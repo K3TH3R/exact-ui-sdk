@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
 if (!process.env.EXACT) throw new Error('Set EXACT to the pinned Expo Exact checkout.');
@@ -11,17 +12,289 @@ const revision = execFileSync('git', ['-C', exact, 'rev-parse', 'HEAD'], { encod
 if (revision !== pin) throw new Error(`The compatibility tests require Exact ${pin}. Found ${revision}.`);
 const subject = process.cwd();
 const { name } = JSON.parse(readFileSync(join(subject, 'package.json'), 'utf8'));
-const dir = mkdtempSync(join(tmpdir(), 'exact-ui-sdk-test-'));
-try {
+const dirs = [];
+
+function fixture() {
+  const dir = mkdtempSync(join(tmpdir(), 'exact-ui-sdk-test-'));
+  dirs.push(dir);
   cpSync(join(subject, 'test'), dir, { recursive: true });
   const dependency = join(dir, 'node_modules', name);
   mkdirSync(dirname(dependency), { recursive: true });
   symlinkSync(subject, dependency, 'dir');
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fixture', private: true, dependencies: { [name]: 'file:' + subject } }));
   writeFileSync(join(dir, 'app.json'), JSON.stringify({ name: 'Controls', app: { id: 'dev.example.controls', name: 'Controls' }, host: { web: {} } }));
+  return dir;
+}
+
+const PAGE_ERROR = /^(console\.error|exception|error):/;
+const pageErrors = [];
+const AX_LIMIT = 2000;
+const TEXT = `const normal = (value) => value.replace(/[\\u200b\\u00ad]/g, '').trim().replace(/\\s+/g, ' ');
+  const skip = (el) => ['SCRIPT', 'NOSCRIPT', 'STYLE'].includes(el.nodeName) || Boolean(document.head && document.head.contains(el));
+  const full = (el) => {
+    if (el.nodeType === 1 && skip(el)) return '';
+    if (el instanceof HTMLInputElement && ['submit', 'button', 'reset'].includes(el.type)) return el.value;
+    let out = '';
+    for (let child = el.firstChild; child; child = child.nextSibling) {
+      if (child.nodeType === 3) out += child.nodeValue || '';
+      else if (child.nodeType === 1) out += full(child);
+    }
+    if (el.shadowRoot) out += full(el.shadowRoot);
+    return out;
+  };
+  const exactText = (needle) => { const want = normal(needle); return (el) => normal(full(el)) === want; };
+  const laxText = (needle) => { const want = normal(needle).toLowerCase(); return (el) => normal(full(el)).toLowerCase().includes(want); };
+  const selfMatches = (el, matches) => !skip(el) && matches(el) && ![...el.children].some((child) => matches(child)) && !(el.shadowRoot && matches(el.shadowRoot));
+  const deep = (root) => {
+    const out = [];
+    const walk = (node) => {
+      for (const child of node.children) {
+        out.push(child);
+        walk(child);
+        if (child.shadowRoot) walk(child.shadowRoot);
+      }
+    };
+    walk(root);
+    if (root.shadowRoot) walk(root.shadowRoot);
+    return out;
+  };`;
+const CODES = `const codes = (root) => deep(root).filter((el) => el instanceof HTMLInputElement && el.autocomplete === 'one-time-code').map((input) => input.parentElement);
+  const slotsOf = (code) => [...code.children[0].children];
+  const describe = (slot) => ({ testId: slot.dataset.testid ?? null, text: slot.textContent, active: Boolean(slot.querySelector('[data-testid*="-active-"]')), caret: Boolean(slot.querySelector('[data-testid*="-caret-"]')) });`;
+const VISIBLE = `const visible = (el) => {
+  const style = getComputedStyle(el);
+  if (style.display === 'contents') {
+    for (let child = el.firstChild; child; child = child.nextSibling) {
+      if (child.nodeType === 1 && visible(child)) return true;
+      if (child.nodeType === 3) { const range = document.createRange(); range.selectNode(child); const box = range.getBoundingClientRect(); if (box.width > 0 && box.height > 0) return true; }
+    }
+    return false;
+  }
+  if (!el.checkVisibility() || style.visibility !== 'visible') return false;
+  const box = el.getBoundingClientRect();
+  return box.width > 0 && box.height > 0;
+};`;
+const hostErrors = async (s) => (await s.logs({ all: true })).host.filter((line) => PAGE_ERROR.test(line));
+
+function session(s) {
+  const settle = () => s.clock('settle');
+  const byTestId = (reply, testId) => reply.ax.elements.find((element) => element.testId === testId && element.via === 'self');
+  const query = (testId) => `document.querySelector('[data-testid=${JSON.stringify(testId)}]')`;
+  const axTree = async () => {
+    const reply = await s.tree(null, { ax: true, limit: AX_LIMIT });
+    if (reply.ax?.truncated || reply.ax?.coverage?.complete !== true) throw new Error(`tree --ax is incomplete: ${JSON.stringify(reply.ax?.truncated ?? reply.ax?.coverage ?? null)}`);
+    return reply;
+  };
+  const own = (element) => (element.via === 'self' ? element.testId ?? null : null);
+  const normal = (text) => String(text ?? '').replace(/[\u200b\u00ad]/g, '').trim().replace(/\s+/g, ' ');
+  const nameMatches = (actual, name, exact) => (exact ? normal(actual) === normal(name) : normal(actual).toUpperCase().includes(normal(name).toUpperCase()));
+  const matches = async (role, name, { exact = false } = {}) => (await axTree()).ax.elements.filter((element) => element.role === role && nameMatches(element.name, name, exact));
+  const named = async (role, name, options) => (await matches(role, name, options)).map(own);
+  const namedIn = async (container, role, name, options) => {
+    const found = await matches(role, name, options);
+    const inside = await s.carrier.evaluate(`((card, ids) => ids.map((id) => { const el = id == null ? null : exact.views.get(id); return Boolean(card && el && card.contains(el)); }))(${query(container)}, ${JSON.stringify(found.map((element) => element.id))})`);
+    return found.filter((_, index) => inside[index]).map(own);
+  };
+  const single = (found, what) => {
+    if (found.length !== 1) throw new Error(`${what}: ${found.length} found by role and name`);
+    if (found[0] === null) throw new Error(`${what}: found without a test ID of its own to drive it by`);
+    return found[0];
+  };
+  const one = async (role, name, options) => single(await named(role, name, options), `${role} "${name}"`);
+  const focusedTestId = () => s.carrier.evaluate('document.activeElement?.dataset?.testid ?? null');
+  const keyFocused = async (testId, key) => {
+    const focused = await focusedTestId();
+    if (focused !== testId) throw new Error(`key ${JSON.stringify(key)}: focus is on ${JSON.stringify(focused)}, not ${JSON.stringify(testId)}`);
+    await s.type(testId, { key });
+    await settle();
+  };
+  const byText = (text) => s.carrier.evaluate(`((text) => {
+    ${TEXT}
+    const matches = exactText(text);
+    return deep(document.body).filter((el) => selfMatches(el, matches)).map((el) => el.dataset?.testid ?? null);
+  })(${JSON.stringify(text)})`);
+  const textTarget = async (text) => {
+    const found = await byText(text);
+    if (found.length !== 1) throw new Error(`text "${text}": ${found.length} found by exact text`);
+    if (found[0] === null) throw new Error(`text "${text}": found without a test ID to drive it by`);
+    return found[0];
+  };
+  const card = (testId, body) => s.carrier.evaluate(`((card) => { if (!card) return null; ${body} })(${query(testId)})`);
+  return {
+    named,
+    namedIn,
+    one,
+    pressIn: async (container, role, name, options) => { await s.tap(single(await namedIn(container, role, name, options), `${role} "${name}" in ${container}`)); await settle(); },
+    press: async (role, name, options) => { await s.tap(await one(role, name, options)); await settle(); },
+    focusNamed: async (role, name, options) => { await s.carrier.evaluate(`${query(await one(role, name, options))}.focus()`); await settle(); },
+    typeNamed: async (role, name, text, options) => { await s.type(await one(role, name, options), text); await settle(); },
+    keyNamed: async (role, name, key, options) => { await s.type(await one(role, name, options), { key }); await settle(); },
+    keyFocused,
+    byText,
+    pressText: async (text) => { await s.tap(await textTarget(text)); await settle(); },
+    doubleClickText: async (text) => { await s.tap(await textTarget(text), { dblclick: true }); await settle(); },
+    lastAction: async () => s.carrier.evaluate(`${query(await one('status', 'Last action'))}?.textContent ?? null`),
+    statusText: async (name) => s.carrier.evaluate(`${query(await one('status', name))}?.textContent ?? null`),
+    mouseClickOn: async (testId) => {
+      const [x, y] = await s.carrier.evaluate(`(({ left, top, width, height }) => [left + width / 2, top + height / 2])(${query(testId)}.getBoundingClientRect())`);
+      await s.carrier.call('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+      await s.carrier.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+      await settle();
+    },
+    wait: async (ms) => { await s.clock(`+${ms}`); await settle(); },
+    mouseClickAt: async (x, y) => {
+      await s.carrier.call('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+      await s.carrier.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+      await settle();
+    },
+    keyIn: async (container, key) => {
+      const input = await card(container, `const inputs = card.querySelectorAll('input'); return inputs.length === 1 && document.activeElement === inputs[0] ? inputs[0].dataset.testid ?? null : null;`);
+      if (input === null) throw new Error(`key ${JSON.stringify(key)}: focus is not on the one input in ${container}`);
+      await keyFocused(input, key);
+    },
+    insertText: async (text) => { await s.carrier.call('Input.insertText', { text }); await settle(); },
+    text: (testId) => s.carrier.evaluate(`${query(testId)}?.textContent ?? null`),
+    value: (testId) => s.carrier.evaluate(`${query(testId)}?.value ?? null`),
+    focusedId: focusedTestId,
+    count: (selector) => s.carrier.evaluate(`document.querySelectorAll(${JSON.stringify(selector)}).length`),
+    shownErrors: (container) => s.carrier.evaluate(`(() => { ${VISIBLE} const root = ${container ? query(container) : 'document'}; return root ? [...root.querySelectorAll('[aria-live], [id$="-error"], [data-testid$="-error"]')].filter((node) => visible(node)).map((node) => node.dataset.testid || node.id || null) : null; })()`),
+    pageErrors: async () => [...pageErrors, ...(await hostErrors(s))],
+    ownErrors: () => hostErrors(s),
+    focus: async (testId) => { await s.carrier.evaluate(`${query(testId)}.focus()`); await settle(); },
+    blur: async () => { await s.carrier.evaluate('document.activeElement?.blur()'); await settle(); },
+    visible: (testId) => s.carrier.evaluate(`(() => { ${VISIBLE} const el = ${query(testId)}; return el ? visible(el) : false; })()`),
+    cardInput: (testId) => card(testId, `const inputs = card.querySelectorAll('input'); return inputs.length === 1 ? { testId: inputs[0].dataset.testid ?? null, value: inputs[0].value, disabled: inputs[0].disabled, invalid: inputs[0].getAttribute('aria-invalid'), focused: document.activeElement === inputs[0] } : { count: inputs.length };`),
+    focusCardInput: async (testId) => { await card(testId, `card.querySelector('input')?.focus(); return null;`); await settle(); },
+    cardSlots: (testId, id) => card(testId, `return [...card.querySelectorAll(${JSON.stringify(`[data-testid^="${id}-slot-"]`)})].map((slot) => slot.textContent).join('');`),
+    cardsWithoutInput: (prefix) => s.carrier.evaluate(`[...document.querySelectorAll(${JSON.stringify(`[data-testid^="${prefix}"]`)})].filter((card) => !card.querySelector('input')).map((card) => card.dataset.testid)`),
+    pasteAt: async (testId, start, end, text, { cancel = null, keep = false, direction = 'forward', followAnyway = false } = {}) => {
+      await s.carrier.evaluate(`((el, text, cancel, keep, followAnyway) => {
+        window.__pasteInputs = [];
+        window.__pasteHear = (event) => window.__pasteInputs.push(event.target.value);
+        addEventListener('input', window.__pasteHear, true);
+        if (cancel) addEventListener('paste', (event) => { if (cancel !== 'stopOnly') event.preventDefault(); if (cancel !== 'prevent') event.stopImmediatePropagation(); }, { once: true, capture: true });
+        if (!keep) el.setSelectionRange(${start}, ${end}, ${JSON.stringify(direction)});
+        const data = new DataTransfer();
+        data.setData('text/plain', text);
+        if (!el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true })) && !followAnyway) return;
+        if (!el.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertFromPaste', data: text, bubbles: true, cancelable: true }))) return;
+        el.setRangeText(text, el.selectionStart, el.selectionEnd, 'end');
+        el.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste', data: text, bubbles: true }));
+      })(${query(testId)}, ${JSON.stringify(text)}, ${JSON.stringify(cancel)}, ${keep}, ${followAnyway})`);
+      await settle();
+      return s.carrier.evaluate(`(() => { removeEventListener('input', window.__pasteHear, true); return window.__pasteInputs; })()`);
+    },
+    compose: async (text) => { await s.carrier.call('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length }); await settle(); },
+    errorsContaining: (text) => s.carrier.evaluate(`((text) => { ${VISIBLE} ${TEXT} const matches = laxText(text); return deep(document.body).filter((node) => node.matches('[aria-live], [id$="-error"], [data-testid$="-error"]') && visible(node) && matches(node)).map((node) => node.dataset.testid || node.id || null); })(${JSON.stringify(text)})`),
+    textWithin: (container, text) => s.carrier.evaluate(`((root, text) => {
+      if (!root) return null;
+      ${TEXT}
+      const matches = laxText(text);
+      return deep(root).filter((el) => selfMatches(el, matches)).map((el) => el.dataset?.testid ?? null);
+    })(${container ? query(container) : 'document'}, ${JSON.stringify(text)})`),
+    slotIn: async (container, id, index) => {
+      const testId = `${id}-slot-${index}`;
+      const inside = await s.carrier.evaluate(`Boolean(${query(container)}?.contains(${query(testId)}))`);
+      if (!inside) throw new Error(`${testId} is not inside ${container}`);
+      return testId;
+    },
+    codes: (container) => s.carrier.evaluate(`((root) => {
+      if (!root) return null;
+      ${TEXT}
+      ${CODES}
+      return codes(root).map((code) => ({ input: code.querySelector('input').dataset.testid ?? null, containsForm: Boolean(code.querySelector('form, [role="form"]')), slots: slotsOf(code).map(describe) }));
+    })(${container ? query(container) : 'document'})`),
+    slotsIn: (container) => s.carrier.evaluate(`((root) => {
+      if (!root) return null;
+      ${TEXT}
+      ${CODES}
+      return codes(root).flatMap((code) => slotsOf(code).map(describe));
+    })(${container ? query(container) : 'document'})`),
+    rawType: async (text) => {
+      for (const character of text) {
+        const upper = character.toUpperCase();
+        const layout = /^[A-Za-z]$/.test(character) ? [`Key${upper}`, upper.charCodeAt(0)] : /^[0-9]$/.test(character) ? [`Digit${character}`, character.charCodeAt(0)] : character === '-' ? ['Minus', 189] : character === ' ' ? ['Space', 32] : null;
+        if (!layout) {
+          await s.carrier.call('Input.insertText', { text: character });
+          continue;
+        }
+        const [code, windowsVirtualKeyCode] = layout;
+        await s.carrier.call('Input.dispatchKeyEvent', { type: 'keyDown', key: character, code, windowsVirtualKeyCode, text: character, unmodifiedText: character });
+        await s.carrier.call('Input.dispatchKeyEvent', { type: 'keyUp', key: character, code, windowsVirtualKeyCode });
+      }
+      await settle();
+    },
+    rawKey: async (key) => {
+      const codes = { Backspace: 8, Tab: 9, Enter: 13, ArrowLeft: 37, ArrowRight: 39 };
+      if (!(key in codes)) throw new Error(`rawKey: no key code for ${key}`);
+      await s.carrier.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code: key, windowsVirtualKeyCode: codes[key] });
+      await s.carrier.call('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: codes[key] });
+      await settle();
+    },
+    forceInput: async (testId, text) => {
+      await s.carrier.evaluate(`((el, text) => { el.value = text; el.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: text, bubbles: true })); })(${query(testId)}, ${JSON.stringify(text)})`);
+      await settle();
+    },
+    scriptPaste: async (text) => {
+      await s.carrier.evaluate(`((text) => {
+        const data = new DataTransfer();
+        data.setData('text/plain', text);
+        document.activeElement?.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+      })(${JSON.stringify(text)})`);
+      await settle();
+    },
+    tap: async (testId) => { await s.tap(testId); await settle(); },
+    type: async (testId, text) => { await s.type(testId, text); await settle(); },
+    key: async (testId, key) => { await s.type(testId, { key }); await settle(); },
+    ax: async (testId) => byTestId(await axTree(), testId),
+    findings: async () => (await axTree()).ax.findings,
+    elements: async () => (await axTree()).ax.elements,
+    exposed: async (testId) => (await axTree()).ax.elements.some((element) => element.testId === testId),
+    doubleClick: async (testId) => { await s.tap(testId, { dblclick: true }); await settle(); },
+    selection: () => s.carrier.evaluate('getSelection().toString()'),
+    attribute: (testId, attribute) => s.carrier.evaluate(`document.querySelector('[data-testid=${JSON.stringify(testId)}]')?.getAttribute(${JSON.stringify(attribute)}) ?? null`),
+    range: (testId) => s.carrier.evaluate(`(({ selectionStart, selectionEnd, selectionDirection }) => [selectionStart, selectionEnd, selectionDirection])(document.querySelector('[data-testid=${JSON.stringify(testId)}]'))`),
+    select: async (testId, start, end, direction = 'forward') => { await s.carrier.evaluate(`document.querySelector('[data-testid=${JSON.stringify(testId)}]').setSelectionRange(${start}, ${end}, ${JSON.stringify(direction)})`); await settle(); },
+    equal: (actual, expected, what) => {
+      if (!isDeepStrictEqual(actual, expected)) throw new Error(`${what}: ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+    },
+  };
+}
+
+async function runChecks(run) {
+  const { default: checks } = await import(pathToFileURL(join(subject, 'test/app.ax.mjs')).href);
+  const dir = fixture();
+  if (await run({ dir, name: 'controls', exact2: exact, args: ['web-build'] })) throw new Error('the accessibility checks could not build the fixture');
+  process.env.EXACT_APP_DIR = dir;
+  const { open } = await import(pathToFileURL(join(exact, 'scripts/agent.mjs')).href);
+  let failed = 0;
+  for (const check of checks) {
+    const s = await open({ host: 'web', app: 'controls', webDist: join(dir, 'target/web-dist') });
+    try {
+      await s.clock('settle');
+      await check.run(session(s));
+      console.log(`check "${check.name}": ok`);
+    } catch (error) {
+      failed += 1;
+      console.log(`check "${check.name}": FAIL\n  ${error.message}`);
+    } finally {
+      pageErrors.push(...(await hostErrors(s)).map((line) => `${check.name}: ${line}`));
+      await s.close();
+    }
+  }
+  console.log(`${checks.length - failed} passed, ${failed} failed`);
+  return failed;
+}
+
+try {
   process.env.EXACT_FEEDBACK = '0';
   const { run } = await import(pathToFileURL(join(exact, 'scripts/app-cli.mjs')).href);
-  process.exitCode = await run({ dir, name: 'controls', exact2: exact, args: ['test', 'web'] });
+  const environment = { ...process.env };
+  const tests = await run({ dir: fixture(), name: 'controls', exact2: exact, args: ['test', 'web'] });
+  for (const key of Object.keys(process.env)) if (!(key in environment)) delete process.env[key];
+  Object.assign(process.env, environment);
+  const checks = existsSync(join(subject, 'test/app.ax.mjs')) ? await runChecks(run) : 0;
+  process.exitCode = tests || checks ? 1 : 0;
 } finally {
-  rmSync(dir, { recursive: true, force: true });
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 }

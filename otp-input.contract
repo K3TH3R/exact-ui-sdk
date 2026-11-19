@@ -1,0 +1,211 @@
+use FieldMessages, fieldDescription from "./field.contract"
+use Label from "./label.contract"
+
+shape OTPSelection
+  start: number
+  end: number
+
+fn otpDigits(): string = "0123456789"
+fn otpLetters(): string = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+fn otpWide(): string = "０１２３４５６７８９ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ"
+fn otpCharFits(c: string, pattern: string): bool = c.length == 1 and (pattern == "letters" ? otpLetters() : pattern == "alphanumeric" ? otpDigits() + otpLetters() : otpDigits()).includes(c)
+fn otpFits(text: string, pattern: string): bool = text.split("").filter(c => not otpCharFits(c, pattern)).length == 0
+fn otpNarrow(index: number, c: string): string = index >= 0 ? (otpDigits() + otpLetters()).slice(index, index + 1) : c
+fn otpPlain(c: string): string = otpNarrow(otpWide().indexOf(c), c)
+fn otpSeparator(c: string): bool = c.length == 1 and " \t\n\u{B}\u{C}\u{D}\u{A0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}-\u{2010}\u{2011}\u{2012}\u{2013}\u{2014}\u{2015}\u{FE31}\u{FE32}\u{FE58}\u{FE63}\u{FF0D}".includes(c)
+fn otpClean(text: string): string = text.split("").map(c => otpPlain(c)).filter(c => not otpSeparator(c)).join("")
+fn otpCleanValue(value: string, pattern: string, size: number): string = value.split("").filter(c => otpCharFits(c, pattern)).join("").slice(0, size)
+fn otpWhole(code: string, pattern: string): string = otpFits(code, pattern) ? code : ""
+fn otpPasted(text: string, pattern: string): string = otpWhole(otpClean(text), pattern)
+fn otpInsert(value: string, start: number, end: number, code: string, size: number): string = code.length >= size ? code.slice(0, size) : (value.slice(0, start) + code + value.slice(end)).slice(0, size)
+fn otpSlot(index: number): OTPSelection = OTPSelection(start=index, end=index + 1)
+fn otpFocusSelection(count: number, size: number): OTPSelection = count >= size ? otpSlot(size - 1) : OTPSelection(start=count, end=count)
+fn otpPressSelection(index: number, count: number, size: number): OTPSelection = index >= count ? otpFocusSelection(count, size) : otpSlot(index)
+fn otpBack(s: OTPSelection): number = max(0, s.start - (s.start == s.end or s.end - s.start == 1 ? 1 : 0))
+fn otpForward(s: OTPSelection): number = s.start == s.end ? s.start : s.start + 1
+fn otpForwardTo(index: number, count: number, size: number): OTPSelection = index < count ? otpSlot(index) : otpFocusSelection(count, size)
+fn otpMoveKey(key: string): bool = key == "Home" or key == "End" or key == "ArrowLeft" or key == "ArrowRight"
+fn otpKeySelection(key: string, s: OTPSelection, count: number, size: number): OTPSelection = key == "Home" ? otpForwardTo(0, count, size) : key == "ArrowLeft" ? (count > 0 ? otpSlot(otpBack(s)) : otpFocusSelection(count, size)) : key == "ArrowRight" ? otpForwardTo(otpForward(s), count, size) : otpFocusSelection(count, size)
+fn otpSlotIndex(s: OTPSelection, previous: OTPSelection, size: number): number = s.start < previous.end and not (previous.start == previous.end and previous.start < size) ? s.start - 1 : s.start
+fn otpSlotMoves(s: OTPSelection, count: number, size: number): bool = s.start == s.end and count > 0 and not (s.start == count and count < size)
+fn otpSlotSelection(s: OTPSelection, previous: OTPSelection, size: number): OTPSelection = s.start >= size ? otpSlot(size - 1) : s.start == 0 ? otpSlot(0) : otpSlot(otpSlotIndex(s, previous, size))
+fn otpSlotDirection(s: OTPSelection, previous: OTPSelection, size: number): string = s.start >= size or (s.start > 0 and s.start < previous.end) ? "backward" : "forward"
+fn otpActive(i: number, s: OTPSelection): bool = s.start == s.end ? i == s.start : i >= s.start and i < s.end
+
+component OTPInput
+  props
+    id: string
+    label: string
+    hint: string
+    error: string
+    value: string
+    length: number
+    pattern: enum<"digits", "letters", "alphanumeric">
+    disabled: bool
+    onChange: action
+    onComplete: action
+  state selection = OTPSelection(start=0, end=0)
+  state known = ""
+  state focused = false
+  state afterDelete = false
+  state composed = ""
+  state pendingSlot = -1
+  state pasting = ""
+  derive size = max(1, floor(length))
+  derive cleanValue = otpCleanValue(value, pattern, size)
+  derive shown = cleanValue == known ? selection : otpFocusSelection(cleanValue.length, size)
+  action commit(next: string, completes: bool)
+    known = next
+    onChange(next)
+    if completes and next.length == size
+      onComplete(next)
+  action settle(next: string)
+    composed = ""
+    if next.length == size
+      onComplete(next)
+  action place(s: OTPSelection)
+    setSelectionRange(id, s.start, s.end)
+    selection = s
+  action placeToward(s: OTPSelection, direction: string)
+    setSelectionRange(id, s.start, s.end, direction)
+    selection = s
+  action insertMany(text: string, start: number, end: number)
+    let code = otpPasted(text, pattern)
+    if code != ""
+      let next = otpInsert(cleanValue, start, end, code, size)
+      if next != cleanValue
+        commit(next, true)
+        place(otpFocusSelection(next.length, size))
+  action screen(e: InputEvent)
+    if disabled
+      preventDefault()
+    else if e.inputType == "insertFromPaste"
+      let text = match e.data { case some(d) => d, case none => pasting }
+      pasting = ""
+      preventDefault()
+      afterDelete = false
+      composed = ""
+      insertMany(text, e.selectionStart, e.selectionEnd)
+    else if e.inputType.startsWith("insert") and e.inputType != "insertCompositionText"
+      let text = match e.data { case some(d) => d, case none => "" }
+      if not (text.length <= 1 and otpFits(text, pattern))
+        preventDefault()
+        insertMany(text, e.selectionStart, e.selectionEnd)
+  action edit(text: string, e: InputEvent)
+    pasting = ""
+    if disabled
+      if text != cleanValue
+        setRangeText(id, cleanValue, 0, text.length)
+    else
+      change(text, e)
+  action change(text: string, e: InputEvent)
+    let cleaned = otpPasted(text, pattern)
+    let fits = cleaned != "" and cleaned.length <= size
+    let waiting = composed
+    afterDelete = e.inputType.startsWith("delete")
+    if text == cleanValue or (text.length <= size and otpFits(text, pattern))
+      composed = ""
+      if text != cleanValue
+        commit(text, true)
+      else if waiting != "" and waiting == text
+        settle(text)
+    else if e.isComposing
+      if fits and cleaned != cleanValue
+        commit(cleaned, false)
+        composed = cleaned
+    else
+      let kept = fits ? cleaned : cleanValue
+      let caret = max(0, e.selectionStart - max(0, text.length - kept.length))
+      composed = ""
+      setRangeText(id, kept, 0, text.length, "end")
+      place(otpPressSelection(caret, kept.length, size))
+      if waiting != "" and waiting == kept
+        settle(kept)
+  action pasteCode(e: ClipboardEvent)
+    pasting = ""
+    if disabled
+      preventDefault()
+    else if e.text != ""
+      let code = otpPasted(e.text, pattern)
+      if code == "" or code.length >= size or cleanValue == ""
+        preventDefault()
+        afterDelete = false
+        composed = ""
+        if code != ""
+          let next = code.slice(0, size)
+          if next != cleanValue
+            commit(next, true)
+            place(otpFocusSelection(next.length, size))
+      else
+        pasting = e.text
+  action follow(e: InputEvent)
+    pasting = ""
+    if composed != "" and e.value == composed and cleanValue == composed
+      settle(composed)
+    if focused
+      let current = OTPSelection(start=e.selectionStart, end=e.selectionEnd)
+      let previous = shown
+      known = e.value
+      if not afterDelete and otpSlotMoves(current, e.value.length, size)
+        placeToward(otpSlotSelection(current, previous, size), otpSlotDirection(current, previous, size))
+      else
+        selection = current
+  action enter
+    focused = true
+    known = cleanValue
+    place(pendingSlot >= 0 ? otpPressSelection(pendingSlot, cleanValue.length, size) : otpFocusSelection(cleanValue.length, size))
+    pendingSlot = -1
+  action leave
+    focused = false
+    pasting = ""
+  action move(k: string, e: KeyboardEvent)
+    pasting = ""
+    let outside = cleanValue != known
+    let target = shown
+    if k != "Backspace" and k != "Delete"
+      afterDelete = false
+    known = cleanValue
+    if not e.isComposing and not e.shiftKey and not e.altKey and not e.ctrlKey and not e.metaKey and otpMoveKey(k)
+      preventDefault()
+      place(otpKeySelection(k, target, cleanValue.length, size))
+    else if outside
+      place(target)
+  action pressAt(x: number, y: number)
+    afterDelete = false
+    known = cleanValue
+    let hits = elementsFromPoint(x, y)
+    match first(range(size).filter(i => hits.includes(`${id}-slot-${i}`)))
+      case some(i)
+        if focused
+          place(otpPressSelection(i, cleanValue.length, size))
+        else
+          pendingSlot = i
+          focus(id)
+      case none
+        if not focused
+          focus(id)
+  action down(e: PointerEvent)
+    if e.pointerType == "mouse" and e.button == 0
+      preventDefault()
+      if not disabled
+        pressAt(e.clientX, e.clientY)
+  action up(e: PointerEvent)
+    if not disabled and e.pointerType != "mouse"
+      pressAt(e.clientX, e.clientY)
+  view
+    column gap=8
+      Label(id=`${id}-label`, control=id, label=label)
+      box position="relative" align-self="flex-start"
+        row gap=8 aria-hidden=true testId=`${id}-slots` pointerdown=down pointerup=up
+          for i in range(size) key=`${i}`
+            row id=`${id}-slot-${i}` testId=`${id}-slot-${i}` aria-hidden=true position="relative" width=40 height=48 border-width=1 border-style="solid" border-color=(error != "" ? "-exact-system-red" : "-exact-separator") border-radius=8 align-items="center" justify-content="center" opacity=(disabled ? 0.5 : 1)
+              if focused and otpActive(i, shown)
+                box testId=`${id}-active-${i}` position="absolute" top=-1 left=-1 width=40 height=48 box-sizing="border-box" border-width=2 border-style="solid" border-color="-exact-system-blue" border-radius=8 pointer-events="none"
+              text cleanValue.slice(i, i + 1) testId=`${id}-char-${i}` font-size=20 font-variant-numeric="tabular-nums"
+              if focused and otpActive(i, shown) and i >= cleanValue.length
+                box testId=`${id}-caret-${i}` width=2 height=24 background-color="-exact-label"
+        input id=id testId=id value=cleanValue position="absolute" top=0 left=0 width="100%" height="100%" opacity=0 pointer-events="none"
+          maxlength=size inputmode=(pattern == "digits" ? "numeric" : "text") autocomplete="one-time-code" autocapitalize="off" spellcheck=false disabled=disabled
+          beforeinput=screen input=edit paste=pasteCode selectionchange=follow focus=enter blur=leave key=move
+          aria-labelledby=`${id}-label` aria-describedby=fieldDescription(id, error) aria-invalid=(error != "")
+      FieldMessages(id=id, hint=hint, error=error)

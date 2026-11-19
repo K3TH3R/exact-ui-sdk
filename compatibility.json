@@ -4,15 +4,1587 @@
   "components": {
     "alert-dialog": {
       "implementation": "alert-dialog.contract",
-      "webTest": "Alert Dialog cancellation and confirmation are independent"
+      "upstream": {
+        "packages/core/test/action-source.test.ts": {
+          "a Close part's action hears how it was pressed, and the dialog closes with that source once it settles": "gap: asynchronous actions"
+        },
+        "packages/core/test/after-mount.test.ts": {
+          "alert dialog › names values for every option and prop it doesn't skip": "inapplicable: tests the option schema the JavaScript primitive exports"
+        },
+        "packages/core/test/alert-dialog.test.ts": {
+          "confirm with your own alert dialog › a question asked while another is open waits for it, and gets its own answer": {
+            "tests": [
+              "Alert Dialog shows a caller's queued question as soon as the one before is cancelled or confirmed"
+            ],
+            "gap": "a queue of questions",
+            "inapplicable": "the Promise result needs an awaitable confirm(); Contract actions cannot await a dialog's answer"
+          },
+          "confirm with your own alert dialog › an idle alert dialog opens at once": {
+            "tests": [
+              "Alert Dialog asked while idle opens at once, and so does the next question once it is confirmed"
+            ],
+            "gap": "a controller with payloads",
+            "inapplicable": "the Promise result needs an awaitable confirm(); Contract actions cannot await a dialog's answer"
+          }
+        },
+        "packages/core/test/check-pattern.test.ts": {
+          "our primitives pass › alert dialog": "inapplicable: tests upstream's checkPattern utility"
+        },
+        "packages/core/test/controlled-open.test.ts": {
+          "alertDialog open from its first render mounts its content": "gap: open from the start"
+        },
+        "packages/core/test/controller-writes.test.ts": {
+          "alertDialog › setOpen, close and toggle say whether it opened or closed": "gap: a controller with payloads",
+          "alertDialog › a canceled change returns false": "gap: a controller with payloads",
+          "alertDialog › a controlled change it asked for returns true": "gap: a controller with payloads"
+        },
+        "packages/core/test/dialog.test.ts": {
+          "labelling › an alert dialog has its own role": [
+            "Alert Dialog named Delete project? is a modal alertdialog named by its heading, described by its message, with its actions in order"
+          ],
+          "modality › an alert dialog is always modal": [
+            "Alert Dialog named Delete project? is a modal alertdialog named by its heading, described by its message, with its actions in order"
+          ],
+          "closing › an outside press never closes an alert dialog": {
+            "tests": [
+              "Alert Dialog cycles Tab between its actions and an outside press keeps it open"
+            ],
+            "inapplicable": "drives the JavaScript primitive's internal API, which a Contract component does not expose; the cited step drives the real interaction that API stands for"
+          },
+          "confirm › resolves true for a Close part with the confirm value, false for anything else": {
+            "tests": [
+              "Alert Dialog Cancel and Escape call only its cancel action, and confirming calls only its confirm action"
+            ],
+            "gap": "a controller with payloads",
+            "inapplicable": "an awaitable confirm(); Contract actions cannot await a dialog's answer"
+          },
+          "actions › a Close part's async action keeps the dialog open and pending, then closes with reason action": "gap: asynchronous actions",
+          "actions › a rejected action keeps the dialog open and shows the error until the next press": "gap: asynchronous actions"
+        },
+        "packages/core/test/focus-return-everywhere.test.ts": {
+          "alert dialog › Escape gives focus back to the trigger a key opened it from": [
+            "Alert Dialog returns focus to what opened it, by key or from code",
+            "Alert Dialog leaves the accessibility tree and the page once Escape, Cancel or its action closes it, and the modal under it stays"
+          ],
+          "alert dialog › Escape gives focus back to the trigger a press opened it from": [
+            "Alert Dialog Cancel and Escape call only its cancel action, and confirming calls only its confirm action"
+          ],
+          "alert dialog › closing after its trigger left the page gives focus to what came after it": "gap: focus return beyond the opener",
+          "alert dialog › opened from code, closing gives focus back to what had it": [
+            "Alert Dialog returns focus to what opened it, by key or from code"
+          ],
+          "alert dialog › open from the start, closing gives focus back to what had it": "gap: open from the start",
+          "alert dialog › closing from code while focus is outside it leaves focus alone": "gap: focus return beyond the opener",
+          "alert dialog opened without its trigger › opened from the start, it hands what had focus to the next dialog": "gap: focus return beyond the opener",
+          "alert dialog opened without its trigger › opened from code, it hands what had focus to the next dialog": "gap: focus return beyond the opener",
+          "alert dialog opened by a press that leaves focus elsewhere › gives focus to its trigger, after an open from the start: false": "gap: focus return beyond the opener",
+          "alert dialog opened by a press that leaves focus elsewhere › gives focus to its trigger, after an open from the start: true": "gap: focus return beyond the opener",
+          "alert dialog handing focus on after what had it can't take it › opened from code, its trigger takes focus when what had it is disabled": "gap: focus return beyond the opener",
+          "alert dialog handing focus on after what had it can't take it › opened from code, its trigger takes focus when what had it is hidden": "gap: focus return beyond the opener",
+          "alert dialog handing focus on after what had it stops taking focus › opened from code, its trigger takes focus when what had it loses its tabindex": "gap: focus return beyond the opener"
+        },
+        "packages/core/test/leaks.test.ts": {
+          "alert dialog › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "packages/core/test/popup-payload.test.ts": {
+          "alert dialog controller opens while open › a new payload replaces the shown one, with reason imperative and the same promise": "gap: a controller with payloads",
+          "alert dialog controller opens while open › canceling the new payload keeps the shown one": "gap: a controller with payloads",
+          "alert dialog controller opens while open › an open without a payload, or with the same one, changes nothing": "gap: a controller with payloads",
+          "alert dialog controller opens while open › setOpen and toggle carry no payload, so the payload hears imperative": "gap: a controller with payloads",
+          "payload changes elsewhere › an alert dialog reports the payload it opens with": "gap: a controller with payloads"
+        },
+        "packages/core/test/presentation.test.ts": {
+          "presentation › an alert dialog has none": "inapplicable: tests the JavaScript presentation option, which AlertDialog does not take"
+        },
+        "packages/core/test/toast.test.ts": {
+          "confirm › without an alert dialog of yours, the overlay host renders one and it answers": "inapplicable: tests the overlay host that renders confirm() questions; Contract actions cannot await a dialog's answer",
+          "confirm › questions the host renders wait for the one before": "inapplicable: tests the overlay host that renders confirm() questions; Contract actions cannot await a dialog's answer"
+        },
+        "packages/core/test/unchanged-render.test.ts": {
+          "alert dialog › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call"
+        },
+        "tests/specs/cached-page.spec.ts": {
+          "an open alert-dialog rendered in place goes with its cached page and comes back as it was": "gap: hiding with a covered route",
+          "an open alert-dialog rendered into a container goes with its cached page and comes back as it was": "gap: hiding with a covered route"
+        },
+        "tests/specs/dialog.a11y.spec.ts": {
+          "no axe violations while the alert dialog is open": {
+            "tests": [
+              "Alert Dialog driven by role and name opens on Cancel, answers each button and Escape, and returns focus",
+              "Alert Dialog named Delete project? is a modal alertdialog named by its heading, described by its message, with its actions in order"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "the alert dialog is named by its title and described by its message": [
+            "Alert Dialog driven by role and name opens on Cancel, answers each button and Escape, and returns focus",
+            "Alert Dialog named Delete project? is a modal alertdialog named by its heading, described by its message, with its actions in order"
+          ],
+          "enhancements › the alert dialog is marked modal for assistive technology": [
+            "Alert Dialog driven by role and name opens on Cancel, answers each button and Escape, and returns focus",
+            "Alert Dialog named Delete project? is a modal alertdialog named by its heading, described by its message, with its actions in order"
+          ],
+          "alert dialog accessibility tree": [
+            "Alert Dialog driven by role and name opens on Cancel, answers each button and Escape, and returns focus",
+            "Alert Dialog named Delete project? is a modal alertdialog named by its heading, described by its message, with its actions in order"
+          ],
+          "checkPattern finds no problems with the alert dialog pattern": "inapplicable: tests upstream's checkPattern utility"
+        },
+        "tests/specs/dialog.enhancements.spec.ts": {
+          "opening from anywhere › a confirm helper resolves true for the action and false otherwise": {
+            "tests": [
+              "Alert Dialog driven by role and name opens on Cancel, answers each button and Escape, and returns focus",
+              "Alert Dialog Cancel and Escape call only its cancel action, and confirming calls only its confirm action"
+            ],
+            "inapplicable": "an awaitable confirm(); Contract actions cannot await a dialog's answer"
+          },
+          "opening from anywhere › a confirm opened from inside a modal dialog takes focus and stays usable": {
+            "tests": [
+              "Alert Dialog leaves the accessibility tree and the page once Escape, Cancel or its action closes it, and the modal under it stays",
+              "Alert Dialog opened from inside a modal dialog takes focus and stays usable",
+              "Alert Dialog driven by role and name opens on Cancel, answers each button and Escape, and returns focus"
+            ],
+            "inapplicable": "an awaitable confirm(); Contract actions cannot await a dialog's answer"
+          },
+          "opening from anywhere › a confirm opened over a modal dialog with nothing focused stays usable": {
+            "tests": [
+              "Alert Dialog opened over a modal dialog with nothing focused takes focus and stays usable",
+              "Alert Dialog leaves the accessibility tree and the page once Escape, Cancel or its action closes it, and the modal under it stays",
+              "Alert Dialog driven by role and name opens on Cancel, answers each button and Escape, and returns focus"
+            ],
+            "inapplicable": "an awaitable confirm(); Contract actions cannot await a dialog's answer"
+          },
+          "opening from anywhere › a confirm opened as a modal dialog shows, before the page freezes, stays usable": {
+            "tests": [
+              "Alert Dialog opened in the same action as the modal dialog under it takes focus and stays usable",
+              "Alert Dialog leaves the accessibility tree and the page once Escape, Cancel or its action closes it, and the modal under it stays",
+              "Alert Dialog driven by role and name opens on Cancel, answers each button and Escape, and returns focus"
+            ],
+            "inapplicable": "an awaitable confirm(); Contract actions cannot await a dialog's answer"
+          }
+        },
+        "tests/specs/dialog.kitchen-sink.spec.ts": {
+          "every kitchen sink variant opens and closes": {
+            "tests": [
+              "Alert Dialog leaves the accessibility tree and the page once Escape, Cancel or its action closes it, and the modal under it stays",
+              "The fixture raises no console or page error across every check"
+            ],
+            "gap": [
+              "asynchronous actions",
+              "a controller with payloads"
+            ]
+          }
+        },
+        "tests/specs/dialog.patterns.spec.ts": {
+          "async actions › keep the alert dialog open and pending, then close with reason action": "gap: asynchronous actions",
+          "async actions › a failed action keeps the alert dialog open and stops pending": "gap: asynchronous actions"
+        },
+        "tests/specs/dialog.spec.ts": {
+          "alert dialog › opens with focus on the least destructive action": [
+            "Alert Dialog named Delete project? opens with focus on its least destructive action"
+          ],
+          "alert dialog › is described by its message": [
+            "Alert Dialog named Delete project? is described by its message"
+          ],
+          "alert dialog › an outside press keeps it open": [
+            "Alert Dialog named Delete project? stays open after a press outside it"
+          ],
+          "alert dialog › Escape closes it and returns focus to the trigger": [
+            "Alert Dialog named Delete project? closes on Escape and returns focus to its trigger"
+          ],
+          "alert dialog › Tab cycles between its actions": [
+            "Alert Dialog named Delete project? cycles Tab between its actions"
+          ],
+          "alert dialog › the action reports and closes": [
+            "Alert Dialog named Delete project? reports its action and closes"
+          ],
+          "animation › an alert dialog animates in from its starting style": "gap: an entrance animation"
+        },
+        "tests/specs/dialog.sr.spec.ts": {
+          "announcements while using the alert dialog with a keyboard": {
+            "tests": [
+              "Alert Dialog named Delete project? used from the keyboard moves focus through its actions and back to its trigger",
+              "Alert Dialog named Delete project? opens with focus on its least destructive action",
+              "Alert Dialog named Delete project? is described by its message"
+            ],
+            "inapplicable": "needs a screen reader or its spoken log, which the Exact driver lacks"
+          }
+        },
+        "tests/specs/toast.a11y.spec.ts": {
+          "no axe violations with the overlay host's toasts and question": {
+            "tests": [
+              "Alert Dialog named Delete project? is a modal alertdialog named by its heading, described by its message, with its actions in order"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          }
+        },
+        "tests/specs/toast.host.spec.ts": {
+          "the overlay host › confirm() asks with an alert dialog, starting on Cancel, and resolves true for the agreeing button": {
+            "tests": [
+              "Alert Dialog driven by role and name opens on Cancel, answers each button and Escape, and returns focus",
+              "Alert Dialog named Delete project? is a modal alertdialog named by its heading, described by its message, with its actions in order"
+            ],
+            "inapplicable": "an awaitable confirm(); Contract actions cannot await a dialog's answer"
+          },
+          "the overlay host › confirm() resolves false for Escape, and asks again": {
+            "tests": [
+              "Alert Dialog driven by role and name opens on Cancel, answers each button and Escape, and returns focus",
+              "Alert Dialog Cancel and Escape call only its cancel action, and confirming calls only its confirm action"
+            ],
+            "inapplicable": "an awaitable confirm(); Contract actions cannot await a dialog's answer"
+          },
+          "the overlay host › a toast from inside the confirm dialog stays usable above it": "unrelated: is about a Toast shown above the confirm dialog"
+        },
+        "packages/core/test/popup-presets.test.ts": {
+          "alertDialogPreset › is an alert dialog named after its trigger, and leaves `modal` to its primitive": "inapplicable: tests a JavaScript preset helper",
+          "alertDialogPreset › never presents as a sheet": "inapplicable: tests a JavaScript preset helper"
+        }
+      },
+      "tests": [
+        "Alert Dialog shows a caller's queued question as soon as the one before is cancelled or confirmed",
+        "Alert Dialog asked while idle opens at once, and so does the next question once it is confirmed",
+        "Alert Dialog named Delete project? is a modal alertdialog named by its heading, described by its message, with its actions in order",
+        "Alert Dialog cycles Tab between its actions and an outside press keeps it open",
+        "Alert Dialog Cancel and Escape call only its cancel action, and confirming calls only its confirm action",
+        "Alert Dialog returns focus to what opened it, by key or from code",
+        "Alert Dialog leaves the accessibility tree and the page once Escape, Cancel or its action closes it, and the modal under it stays",
+        "Alert Dialog driven by role and name opens on Cancel, answers each button and Escape, and returns focus",
+        "Alert Dialog opened from inside a modal dialog takes focus and stays usable",
+        "Alert Dialog opened over a modal dialog with nothing focused takes focus and stays usable",
+        "Alert Dialog opened in the same action as the modal dialog under it takes focus and stays usable",
+        "The fixture raises no console or page error across every check",
+        "Alert Dialog named Delete project? opens with focus on its least destructive action",
+        "Alert Dialog named Delete project? is described by its message",
+        "Alert Dialog named Delete project? stays open after a press outside it",
+        "Alert Dialog named Delete project? closes on Escape and returns focus to its trigger",
+        "Alert Dialog named Delete project? cycles Tab between its actions",
+        "Alert Dialog named Delete project? reports its action and closes",
+        "Alert Dialog named Delete project? used from the keyboard moves focus through its actions and back to its trigger"
+      ],
+      "include": [
+        "packages/core/test/toast.test.ts: confirm › questions the host renders wait for the one before",
+        "packages/core/test/popup-presets.test.ts: alertDialogPreset › is an alert dialog named after its trigger, and leaves `modal` to its primitive",
+        "packages/core/test/popup-presets.test.ts: alertDialogPreset › never presents as a sheet"
+      ]
     },
     "button": {
       "implementation": "button.contract",
-      "webTest": "Pending Button keeps keyboard focus and ignores repeat activation"
+      "upstream": {
+        "packages/core/test/action-source.test.ts": {
+          "a press hands its action how the button was pressed": "gap: the press source",
+          "Enter and Space on a button rendered as a span hand its action the keyboard": "gap: rendering as another element",
+          "a change the action makes after an await reports the agent that pressed, and undo reverts only it": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/after-mount.test.ts": {
+          "toolbar › names values for every option and prop it doesn't skip": "unrelated: is about Toolbar, whose case uses buttons",
+          "button › names values for every option and prop it doesn't skip": "inapplicable: tests the option schema the JavaScript primitive exports"
+        },
+        "packages/core/test/agent-marks.test.ts": {
+          "data-agent-confirm › without allow, a marked press fails, says what it does and leaves the click to the person": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "data-agent-confirm › the snapshot says which component needs a person": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "data-agent-confirm › with allow, a marked press waits for the answer and carries what it does": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "data-agent-confirm › through WebMCP, a refusal by registerTools' allow isn't reported as the person's": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "data-agent-confirm › through WebMCP, registerTools' allow answers for the person": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "data-agent-confirm › through WebMCP, a call the browser cancels stops waiting and frees the next call": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "data-agent-confirm › a step nobody answers fails after the timeout, aborts allow's signal and frees the next call": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "data-agent-hidden › its buttons can't be pressed, and its fields aren't kept after they leave": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "data-agent-secret › a failed action's error stays out of the snapshot and the step": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a mark on a custom element's host › covers the controls in its shadow root": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "mark names › development warns about a misspelled mark, and not about an app's own data-agent attribute": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/agent.test.ts": {
+          "agent › a toolbar's buttons are pressed by their text": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent › a press waits for the button's action, and a failed action fails the step": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent › a button rendered as a link lists press and takes it": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent › a press takes a button's own text": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent query › finds components by the words of their label, and lists with matching items under them": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent query › kind keeps one kind of component, and a query needs something to look for": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent query › a long page's snapshot stops at 100, keeps what's open and ends with how many were left out": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent press › presses the button a component is, and a button inside an open one": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent act › a press by label on a Button that opens a tooltip and a menu presses the Button": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent act › the snapshot leaves out a closed tooltip whose trigger is a listed Button": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent act › a press with the text of a button in the dialog a Button opens is on the dialog": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/button.test.ts": {
+          "button › debug logs the pending and error changes a press makes": "inapplicable: tests the JavaScript debug logging option",
+          "button › without debug, a press logs nothing": "inapplicable: tests the JavaScript debug logging option",
+          "button › the next press clears the last error, and a success keeps it clear": "gap: an error state from a failed press",
+          "button › a handler that throws sets the error without going pending": "gap: an error state from a failed press",
+          "button › a failed action warns with the error in development, thrown or rejected": "gap: an error state from a failed press",
+          "button › a failed action keeps its error in strict mode instead of throwing": "gap: an error state from a failed press",
+          "button › a successful action warns nothing": "gap: an error state from a failed press",
+          "pending announcement › says nothing before a second, then Loading once": "gap: a Loading announcement after a second",
+          "pending announcement › an action that settles within a second says nothing": "gap: a Loading announcement after a second",
+          "pending announcement › a button that leaves the page while pending says nothing": "gap: a Loading announcement after a second",
+          "pending announcement › a button that settles or leaves while the announcer loads says nothing": "gap: a Loading announcement after a second",
+          "pending announcement › pendingAnnouncement replaces the text, and an empty one says nothing": "gap: a Loading announcement after a second",
+          "pending announcement › a pending button is aria-disabled until it settles, without the native attribute": {
+            "tests": [
+              "Button exposes pending as busy and unavailable while keeping its native enabled state, and clears both when the request settles"
+            ],
+            "gap": [
+              "pending from a returned Promise",
+              "aria-busy and aria-disabled written as false rather than removed"
+            ]
+          },
+          "pending announcement › a button disabled anyway stays aria-disabled after it settles": {
+            "tests": [
+              "Button exposes pending as busy and unavailable while keeping its native enabled state, and clears both when the request settles"
+            ],
+            "gap": "focusable-when-disabled buttons"
+          }
+        },
+        "packages/core/test/debug-production.test.ts": {
+          "in a production build, a button's debug logs nothing": "inapplicable: tests the JavaScript debug logging option"
+        },
+        "packages/core/test/dev.test.ts": {
+          "devtools hook › hears a button's action going pending and failing, which no one can refuse": "inapplicable: tests the JavaScript devtools hook"
+        },
+        "packages/core/test/disabled-everywhere.test.ts": {
+          "a component disabled by its disabled option › button › marks every part a person uses disabled": {
+            "tests": [
+              "Button runs on Space and a disabled one is skipped and stays disabled"
+            ],
+            "gap": "data attributes",
+            "inapplicable": "counts upstream's registry of usable parts, which belongs to its own test harness"
+          },
+          "a component disabled by a disabled fieldset › button › marks every part a person uses disabled": "gap: disabling by a field set",
+          "a component disabled by its disabled option › button › changes nothing when its parts are pressed": [
+            "Button disabled ignores a mouse press"
+          ],
+          "a component disabled by a disabled fieldset › button › changes nothing when its parts are pressed": "gap: disabling by a field set",
+          "a component disabled by its disabled option › button › shows an agent it disabled, with no actions": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a component disabled by a disabled fieldset › button › shows an agent it disabled, with no actions": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/fieldset-live.test.ts": {
+          "a button rendered as a span runs no action while its fieldset is disabled, and runs it once enabled": "gap: disabling by a field set",
+          "a button moved out of a disabled fieldset is enabled without binding again": "gap: disabling by a field set"
+        },
+        "packages/core/test/leaks.test.ts": {
+          "toolbar › leaves nothing running after it unmounts": "unrelated: is about Toolbar, whose case uses buttons",
+          "button › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "packages/core/test/toggle.test.ts": {
+          "button attributes › a disabled button renders its pre-bind attributes until it binds": "inapplicable: tests attributes rendered before the JavaScript primitive binds; a Contract button renders its own at once",
+          "button › a returned Promise makes it pending, and presses wait for it": {
+            "tests": [
+              "Button exposes pending as busy and unavailable while keeping its native enabled state, and clears both when the request settles",
+              "Pending Button keeps keyboard focus and ignores repeat activation"
+            ],
+            "gap": [
+              "pending from a returned Promise",
+              "data attributes"
+            ],
+            "inapplicable": "drives the JavaScript primitive's internal API, which a Contract component does not expose; the cited step drives the real interaction that API stands for"
+          },
+          "button › a rejection is its error until the next press": "gap: an error state from a failed press",
+          "button › a disabled button refuses presses and cancels the click": {
+            "tests": [
+              "Button disabled ignores a mouse press"
+            ],
+            "inapplicable": [
+              "drives the JavaScript primitive's internal API, which a Contract component does not expose; the cited step drives the real interaction that API stands for",
+              "the press's event object belongs to the JavaScript API, and a natively disabled button dispatches no click to cancel"
+            ]
+          }
+        },
+        "packages/core/test/unchanged-render.test.ts": {
+          "toolbar › does nothing when rendered again unchanged": "unrelated: is about Toolbar, whose case uses buttons",
+          "button › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call"
+        },
+        "tests/specs/button.spec.ts": {
+          "clicking a button runs its handler": [
+            "Button named Save runs its handler on a click"
+          ],
+          "Space presses a focused button": [
+            "Button named Save runs its handler on Space while focused"
+          ],
+          "Enter presses a focused button": [
+            "Button named Save runs its handler on Enter while focused"
+          ],
+          "a submit button submits its form": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "a reset button resets its form": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "a disabled button can't be focused or pressed": [
+            "Button named Delete is disabled and a mouse press on it leaves the last action unchanged"
+          ],
+          "focusable when disabled › it stays focusable and says it's disabled": "gap: focusable-when-disabled buttons",
+          "focusable when disabled › Tab reaches it": "gap: focusable-when-disabled buttons",
+          "focusable when disabled › clicking it runs nothing and submits nothing": "gap: focusable-when-disabled buttons",
+          "focusable when disabled › Space on it runs nothing and submits nothing": "gap: focusable-when-disabled buttons",
+          "focusable when disabled › Enter on it runs nothing and submits nothing": "gap: focusable-when-disabled buttons",
+          "pending › a returned Promise makes it busy, and it keeps focus until the Promise settles": {
+            "tests": [
+              "Button named Publish stays busy and keeps focus while pending, until Finish publishing settles it"
+            ],
+            "gap": [
+              "pending from a returned Promise",
+              "data attributes",
+              "aria-busy and aria-disabled written as false rather than removed"
+            ]
+          },
+          "pending › while pending, it says it's unavailable with aria-disabled and keeps focus": {
+            "tests": [
+              "Button named Publish says it is unavailable while pending and keeps focus"
+            ],
+            "gap": [
+              "pending from a returned Promise",
+              "aria-busy and aria-disabled written as false rather than removed"
+            ]
+          },
+          "pending › still pending after a second, it tells screen readers it's loading": "gap: a Loading announcement after a second",
+          "pending › a rejected Promise ends the pending state": {
+            "tests": [
+              "Button named Publish ends pending when Fail publishing rejects it"
+            ],
+            "gap": [
+              "pending from a returned Promise",
+              "aria-busy and aria-disabled written as false rather than removed"
+            ]
+          },
+          "a button rendered as a link stays a link": "gap: rendering as a link"
+        },
+        "tests/specs/elements.spec.ts": {
+          "a button's replaced child binds in its place": "inapplicable: tests the custom elements of the web-components adapter",
+          "a button keeps a type its author changed later": "inapplicable: tests the custom elements of the web-components adapter"
+        },
+        "tests/specs/toggle.enhancements.spec.ts": {
+          "enhancements › button › a Promise from the handler makes the button pending until it settles": {
+            "tests": [
+              "Button named Publish stays busy and keeps focus while pending, until Finish publishing settles it"
+            ],
+            "gap": [
+              "pending from a returned Promise",
+              "data attributes",
+              "aria-busy and aria-disabled written as false rather than removed"
+            ]
+          },
+          "enhancements › button › a pending button ignores presses": {
+            "tests": [
+              "Button named Publish ignores presses while pending"
+            ],
+            "gap": [
+              "pending from a returned Promise",
+              "aria-busy and aria-disabled written as false rather than removed"
+            ]
+          },
+          "enhancements › button › a pending submit button blocks a second submit, also from Enter in a field": {
+            "tests": [
+              "Field and Button driven by role and name submit, stay pending, ignore presses and settle",
+              "Pending Button keeps keyboard focus and ignores repeat activation"
+            ],
+            "gap": [
+              "pending from a returned Promise",
+              "aria-busy and aria-disabled written as false rather than removed"
+            ],
+            "inapplicable": "Enter in a field submitting its form needs a form element, which Contract does not have"
+          },
+          "enhancements › button › a rejected Promise ends the pending state": {
+            "tests": [
+              "Button named Publish ends pending when Fail publishing rejects it"
+            ],
+            "gap": [
+              "pending from a returned Promise",
+              "aria-busy and aria-disabled written as false rather than removed"
+            ]
+          },
+          "enhancements › button › the handler hears whether a mouse or the keyboard pressed the button": "gap: the press source",
+          "enhancements › button › a button rendered as a link stays a link, and follows it": "gap: rendering as a link"
+        },
+        "tests/specs/toggle.kitchen-sink.spec.ts": {
+          "every kitchen sink variant renders and responds": {
+            "tests": [
+              "The fixture raises no console or page error across every check"
+            ],
+            "gap": [
+              "data attributes",
+              "rendering as another element"
+            ],
+            "inapplicable": "its submit variant needs a form element, which Contract does not have"
+          }
+        },
+        "tests/specs/toggle.render.spec.ts": {
+          "custom rendering › a button rendered as a span is still a button": "gap: rendering as another element",
+          "custom rendering › Space presses a button rendered as a span": "gap: rendering as another element",
+          "custom rendering › Enter presses a button rendered as a span": "gap: rendering as another element"
+        },
+        "tests/specs/toggle.ssr.spec.ts": {
+          "the server disables a native button, and hydration leaves it natively disabled": "gap: server rendering",
+          "the server disables a button rendered as a link, and hydration leaves it a disabled link": "gap: rendering as a link",
+          "a button rendered as a link hydrates and stays a link": "gap: rendering as a link"
+        }
+      },
+      "tests": [
+        "Button exposes pending as busy and unavailable while keeping its native enabled state, and clears both when the request settles",
+        "Button runs on Space and a disabled one is skipped and stays disabled",
+        "Button disabled ignores a mouse press",
+        "Pending Button keeps keyboard focus and ignores repeat activation",
+        "Button named Save runs its handler on a click",
+        "Button named Save runs its handler on Space while focused",
+        "Button named Save runs its handler on Enter while focused",
+        "Button named Delete is disabled and a mouse press on it leaves the last action unchanged",
+        "Button named Publish stays busy and keeps focus while pending, until Finish publishing settles it",
+        "Button named Publish says it is unavailable while pending and keeps focus",
+        "Button named Publish ends pending when Fail publishing rejects it",
+        "Button named Publish ignores presses while pending",
+        "Field and Button driven by role and name submit, stay pending, ignore presses and settle",
+        "The fixture raises no console or page error across every check"
+      ]
     },
     "field": {
       "implementation": "field.contract",
-      "webTest": "Field focuses from its label and keeps the hint alongside validation errors"
+      "upstream": {
+        "packages/core/test/after-mount.test.ts": {
+          "field › names values for every option and prop it doesn't skip": "inapplicable: tests the option schema the JavaScript primitive exports"
+        },
+        "packages/core/test/author-ids.test.ts": {
+          "a field set points at its legend's and description's author ids as they change": "gap: field sets",
+          "an id a slot reads names its part in place of the one the slot makes without it": "inapplicable: tests ids the JavaScript primitive generates for its parts; Contract components take every id from the caller"
+        },
+        "packages/core/test/field-control-name.test.ts": {
+          "the control the field named follows the field's new name": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "a new control that names itself what the field named the old one keeps its own name": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "a new control without a name takes the field's": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+        },
+        "packages/core/test/field.test.ts": {
+          "the browser's validation shows once a submit finds the control invalid": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "edits refresh what shows, and a reset hides it again": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "an error in the page replaces the browser's message, and the control takes focus": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "an error part nothing holds doesn't replace the browser's message": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "an error that stops showing, or leaves the page, gives the message back to the browser": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "`invalid` shows the field as invalid right away, with no element": {
+            "tests": [
+              "Field shows an error it has at first render before any interaction",
+              "Field with an error at first render is invalid and described by the error before any interaction"
+            ],
+            "gap": "data attributes",
+            "inapplicable": [
+              "reads the JavaScript primitive's part state object, whose observable effect is asserted instead",
+              "a validity flag is the browser's constraint validation, which Contract does not have"
+            ]
+          },
+          "`invalid={false}` hides the browser's validation, and `match` still decides for itself": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "passing `invalid`, then leaving it out, starts the browser's validation over": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "`valid` never shows while `invalid` is passed, even as false": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "the control's own description comes before the field's": "gap: a control's own description",
+          "an error that appears or changes later is announced, one from the first render or a submit isn't": "inapplicable: needs a screen reader or its spoken log, which the Exact driver lacks"
+        },
+        "packages/core/test/forms.test.ts": {
+          "field › ties the label and control together by id": {
+            "tests": [
+              "Field names its input by the label and describes it by the hint, then the error until an edit clears it"
+            ],
+            "inapplicable": "Contract has no label element with a for attribute, so the label names its control through aria-labelledby instead"
+          },
+          "field › errors stay hidden until the field is invalid and shown": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "field › a disabled field disables its control": "gap: a disabled field"
+        },
+        "packages/core/test/leaks.test.ts": {
+          "field › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "packages/core/test/text-fields.test.ts": {
+          "field set › renders disabled natively and marks every part": "gap: field sets"
+        },
+        "packages/core/test/unchanged-render.test.ts": {
+          "field › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call"
+        },
+        "tests/specs/date-input.spec.ts": {
+          "Enter submits a form with no submit button, in a segment or the form's one text field": "unrelated: uses 'field' for the control's own input",
+          "the field's label focuses the first segment": "gap: fields around controls other than text inputs"
+        },
+        "tests/specs/date-picker.field.spec.ts": {
+          "the field's label names the input, and the format hint and its description describe it": "gap: fields around controls other than text inputs",
+          "the date submits under the field's name": "gap: fields around controls other than text inputs",
+          "a disabled field disables the input and the trigger": "gap: fields around controls other than text inputs",
+          "a required date left empty shows the field's error, which describes the input": "gap: fields around controls other than text inputs",
+          "text that isn't a date shows the field's error until it's fixed": "gap: fields around controls other than text inputs",
+          "removing a date picker whose text isn't a date leaves the field valid": "gap: fields around controls other than text inputs"
+        },
+        "tests/specs/field.a11y.spec.ts": {
+          "no axe violations with labels wrapping fields": "gap: labels wrapping fields"
+        },
+        "tests/specs/field.set.spec.ts": {
+          "the legend names the group": "gap: field sets",
+          "a disabled field set disables the controls inside and leaves them out of the form": "gap: field sets",
+          "enabling it again restores the controls": "gap: field sets",
+          "a field set disabled from the start disables its required fields": "gap: field sets",
+          "fields in a disabled field set mark their parts disabled": "gap: field sets",
+          "enhancements › the description describes the group": "gap: field sets"
+        },
+        "tests/specs/field.spec.ts": {
+          "labelling › the label names the control": {
+            "tests": [
+              "Field on the forms page names its Email textbox by its label and describes it by its hint, and a press on the label focuses it"
+            ],
+            "gap": "fields around controls other than text inputs"
+          },
+          "labelling › the description describes the control": {
+            "tests": [
+              "Field on the forms page names its Email textbox by its label and describes it by its hint, and a press on the label focuses it"
+            ],
+            "gap": "fields around controls other than text inputs"
+          },
+          "labelling › clicking the label of a text field focuses it": [
+            "Field on the forms page names its Email textbox by its label and describes it by its hint, and a press on the label focuses it"
+          ],
+          "a label wrapping a field › names the control inside it": "gap: labels wrapping fields",
+          "a label wrapping a field › checks its control when clicked anywhere": "gap: labels wrapping fields",
+          "a label wrapping a field › keeps the field's description on its control": "gap: labels wrapping fields",
+          "a label wrapping a field › names a control that renders after it": "gap: labels wrapping fields",
+          "a label wrapping a field › keeps the part's data-slot": "gap: data attributes",
+          "a label wrapping a field › warns in development only when a label outside a field labels nothing": "gap: field parts used outside a field",
+          "a label wrapping a field › a description and an error outside a field keep their data-slot": "gap: data attributes",
+          "a label wrapping a field › a hidden error outside a field stays hidden whatever display its class gives": "gap: field parts used outside a field",
+          "a label wrapping a field › an error outside a field follows its match": "gap: field parts used outside a field",
+          "a label wrapping a field › an error outside a field shows a child that arrives after it": "gap: field parts used outside a field",
+          "errors › stay hidden until the form tries to submit": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "errors › show the browser's message when they have no text of their own": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "errors › count another library's form-associated element inside the field": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "errors › describe the control while they show": "gap: fields around controls other than text inputs",
+          "errors › update as the value changes once shown": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "errors › update as state set from script changes the value once shown": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "errors › a field marked invalid shows its error right away": [
+            "Field marked invalid on the forms page is invalid at once, with the only visible error on the page"
+          ],
+          "errors › a field marked valid never shows the browser's errors": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "errors › a form reset hides them again": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "errors › errors in the page replace the browser's message, and the first invalid control takes focus": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+        },
+        "tests/specs/file-input.a11y.spec.ts": {
+          "no axe violations with the field's error showing": "gap: fields around controls other than text inputs"
+        },
+        "tests/specs/file-input.spec.ts": {
+          "forms › a required file input blocks submission and shows the field's error": "gap: fields around controls other than text inputs",
+          "forms › files set from script update the field even when the announcement throws": "unrelated: uses 'field' for the control's own input",
+          "forms › the field's label and the button's text name the trigger, and its description describes it": "gap: fields around controls other than text inputs",
+          "forms › a press on the field's label opens the picker": "gap: fields around controls other than text inputs"
+        },
+        "tests/specs/form.a11y.spec.ts": {
+          "no axe violations at first": {
+            "tests": [
+              "Form page exposes its Username, Email and Website textboxes"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations with errors showing": "inapplicable: its required-field submit needs a form element, which Contract does not have",
+          "no axe violations with errors from the server and a clear button": {
+            "tests": [
+              "Field on the form page with server errors shows This email bounced. inside the form named Sign up after a fill of Website"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations in a disabled fieldset": "gap: field sets",
+          "required inputs are announced as required": "gap: required marking",
+          "accessibility tree": {
+            "tests": [
+              "Form page exposes its Username, Email and Website textboxes"
+            ],
+            "gap": [
+              "field sets",
+              "fields around controls other than text inputs"
+            ]
+          }
+        },
+        "tests/specs/form.kitchen-sink.spec.ts": {
+          "every text field kitchen sink variant works": {
+            "tests": [
+              "Field and Input form kitchen-sink cards render, take text where editable, and raise no console or page error in their session"
+            ],
+            "gap": [
+              "fields around controls other than text inputs",
+              "field sets",
+              "a disabled field",
+              "a read-only field",
+              "required marking",
+              "input types other than text",
+              "cancelable changes",
+              "a controller",
+              "a `debug` option that logs each change",
+              "fields around input groups"
+            ],
+            "inapplicable": "its Submit and Reset presses need a form element, which Contract does not have"
+          },
+          "a field set's legend rendered as another element names the group": "gap: field sets"
+        },
+        "tests/specs/form.render.spec.ts": {
+          "custom rendering › a legend rendered as another element still names its field set": "gap: field sets",
+          "custom rendering › class names follow the part's state": "gap: custom rendering",
+          "custom rendering › a clear button rendered as a span still clears": "unrelated: is about Input's clear button",
+          "custom rendering › a field keeps its text when its parts render again": "gap: custom rendering"
+        },
+        "tests/specs/form.spec.ts": {
+          "a valid submit sends the form's data": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "invalid controls stop the submit and the first one takes focus": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "an error from the server shows on the field with its name": {
+            "tests": [
+              "Field on the form page shows the server error for a taken username on that field"
+            ],
+            "gap": "errors routed by field name"
+          },
+          "once its field changes, an error from the server goes away": {
+            "tests": [
+              "Field on the form page drops the server error once its username changes, and the next save submits"
+            ],
+            "gap": "errors routed by field name",
+            "inapplicable": "submitting again needs a form element, which Contract does not have"
+          },
+          "errors passed at first render show before any submit, every message for a name": {
+            "tests": [
+              "Field on the form page with server errors shows the Email error before any submit, invalid and described by it"
+            ],
+            "gap": [
+              "errors routed by field name",
+              "fields around controls other than text inputs"
+            ]
+          },
+          "a reset hides the browser's errors and the server's": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+        },
+        "tests/specs/form.sr.spec.ts": {
+          "announcements while tabbing into the form": {
+            "tests": [
+              "Form page takes Tab from Before to the Username textbox",
+              "Input on the form page names its Username textbox by its label and describes it by its hint, a press on the label focuses it, and the Email textbox holds its value"
+            ],
+            "gap": [
+              "fields around controls other than text inputs",
+              "required marking"
+            ],
+            "inapplicable": "needs a screen reader or its spoken log, which the Exact driver lacks"
+          }
+        },
+        "tests/specs/form.ssr.spec.ts": {
+          "text fields hydrate without mismatches": "gap: server rendering",
+          "errors from the server hydrate without mismatches": "gap: server rendering",
+          "the server markup shows errors from the server before hydration": "gap: server rendering",
+          "the server markup names fields and groups before hydration": "gap: server rendering",
+          "a disabled fieldset disables its controls before hydration": "gap: field sets"
+        },
+        "tests/specs/forms.a11y.spec.ts": {
+          "no axe violations at first": "gap: fields around controls other than text inputs",
+          "no axe violations with errors showing": "gap: fields around controls other than text inputs",
+          "no axe violations with everything checked": "gap: fields around controls other than text inputs",
+          "no axe violations in a disabled fieldset": "gap: field sets",
+          "no axe violations when read-only or disabled": "gap: fields around controls other than text inputs",
+          "disabled controls are announced as disabled": "gap: fields around controls other than text inputs",
+          "controls in a disabled fieldset are announced as disabled": "gap: field sets",
+          "required controls are announced as required": "gap: fields around controls other than text inputs",
+          "accessibility tree": "gap: fields around controls other than text inputs"
+        },
+        "tests/specs/forms.enhancements.spec.ts": {
+          "enhancements › the first invalid control takes focus in document order": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "enhancements › a later required field without an error part doesn't take focus from the first": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+        },
+        "tests/specs/forms.form.spec.ts": {
+          "the form submits every checked control's name and value": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "unchecked controls submit nothing": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "required controls block submission": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "a form reset returns every control to its default": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "a reset returns to the default value, not to nothing": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "a disabled fieldset disables the controls inside it": "gap: field sets",
+          "a read-only control still submits": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "a user's change fires native input and change events on the form": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+        },
+        "tests/specs/forms.kitchen-sink.spec.ts": {
+          "every form controls kitchen sink variant works": {
+            "tests": [
+              "The fixture raises no console or page error across every check"
+            ],
+            "inapplicable": "its Reset press needs a form element, which Contract does not have"
+          }
+        },
+        "tests/specs/forms.render.spec.ts": {
+          "custom rendering › radios rendered as spans keep arrow keys and selection": "gap: fields around controls other than text inputs",
+          "custom rendering › render functions receive the part's state": "gap: fields around controls other than text inputs",
+          "custom rendering › class names follow the part's state": "gap: fields around controls other than text inputs",
+          "custom rendering › a controlled field control keeps every keystroke": [
+            "Field and Button driven by role and name submit, stay pending, ignore presses and settle",
+            "Field keeps every keystroke of its controlled value"
+          ]
+        },
+        "tests/specs/forms.rtl.spec.ts": {
+          "ArrowDown and ArrowUp keep their direction": "gap: fields around controls other than text inputs"
+        },
+        "tests/specs/forms.sr.spec.ts": {
+          "announcements while checking boxes with a keyboard": "gap: fields around controls other than text inputs"
+        },
+        "tests/specs/forms.ssr.spec.ts": {
+          "form controls hydrate without mismatches": "gap: fields around controls other than text inputs",
+          "form controls with values hydrate without mismatches": "gap: fields around controls other than text inputs",
+          "the server markup submits the defaults before hydration": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "the server markup validates before hydration": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "controls work after hydrating late": "gap: fields around controls other than text inputs"
+        },
+        "tests/specs/input.spec.ts": {
+          "input group › the clear button empties the field, reports why, and returns focus": "unrelated: is about Input, where 'field' names the input",
+          "input group › pressing the group's text focuses its field": "unrelated: is about Input, where 'field' names the input",
+          "input group › the clear button hides while its field is disabled": "unrelated: is about Input, where 'field' names the input",
+          "<ui-input>'s value property writes the field quietly, and its api reports": "inapplicable: tests the custom elements of the web-components adapter",
+          "the label names the input and the description describes it": [
+            "Input on the form page names its Username textbox by its label and describes it by its hint, a press on the label focuses it, and the Email textbox holds its value"
+          ],
+          "clicking the label focuses the input": [
+            "Input on the form page names its Username textbox by its label and describes it by its hint, a press on the label focuses it, and the Email textbox holds its value"
+          ],
+          "enhancements › a required input marks its label required": "gap: required marking"
+        },
+        "tests/specs/list.touch.spec.ts": {
+          "a screen reader's tap moves real focus into the list › searchable select: tapping the trigger focuses the selected item, not the search field": "unrelated: uses 'field' for the control's own input"
+        },
+        "tests/specs/listbox.kitchen-sink.spec.ts": {
+          "every kitchen sink variant renders and responds": "gap: fields around controls other than text inputs"
+        },
+        "tests/specs/number-input.a11y.spec.ts": {
+          "no axe violations when a required field is empty": "gap: fields around controls other than text inputs",
+          "the input is named and described by its field": "gap: fields around controls other than text inputs"
+        },
+        "tests/specs/number-input.enhancements.spec.ts": {
+          "a form reset returns every field to its default": "unrelated: uses 'field' for the control's own input",
+          "a field with cents asks for a decimal keypad": "unrelated: uses 'field' for the control's own input"
+        },
+        "tests/specs/number-input.kitchen-sink.spec.ts": {
+          "every number input kitchen sink variant works": "gap: fields around controls other than text inputs"
+        },
+        "tests/specs/number-input.spec.ts": {
+          "state and forms › a disabled field can't be focused or changed": "unrelated: uses 'field' for the control's own input",
+          "state and forms › a read-only field can be focused, but not changed": "unrelated: uses 'field' for the control's own input",
+          "state and forms › a required empty field blocks the form": "gap: fields around controls other than text inputs",
+          "state and forms › the mouse wheel steps a focused field when turned on": "unrelated: uses 'field' for the control's own input",
+          "state and forms › a controlled field follows its value": "unrelated: uses 'field' for the control's own input"
+        },
+        "tests/specs/password-input.a11y.spec.ts": {
+          "the field is named by its label, and the toggle by its aria-label": "gap: fields around controls other than text inputs"
+        },
+        "tests/specs/password-input.enhancements.spec.ts": {
+          "showing the password keeps focus in the field, with the caret where it was": "unrelated: uses 'field' for the control's own input",
+          "a click on the toggle while typing never blurs the field": "unrelated: uses 'field' for the control's own input",
+          "a click on the toggle from elsewhere brings focus back to the field": "unrelated: uses 'field' for the control's own input",
+          "the field asks password managers for the current password, or a new one": "unrelated: uses 'field' for the control's own input",
+          "Caps Lock marks the input while the field has focus": "unrelated: uses 'field' for the control's own input",
+          "a click into the field with Caps Lock on shows the warning before any key": "unrelated: uses 'field' for the control's own input",
+          "a web field keeps an autocomplete changed after it connects": "unrelated: uses 'field' for the control's own input",
+          "the toggle has its own id and controls the field": "unrelated: uses 'field' for the control's own input"
+        },
+        "tests/specs/password-input.kitchen-sink.spec.ts": {
+          "every kitchen sink variant renders and responds": "gap: fields around controls other than text inputs"
+        },
+        "tests/specs/password-input.spec.ts": {
+          "the field is a password field named by its label and described by its description": "gap: fields around controls other than text inputs",
+          "Enter in the field submits the form, and never presses the toggle": "unrelated: uses 'field' for the control's own input",
+          "a disabled password input disables the field and the toggle": "unrelated: uses 'field' for the control's own input",
+          "a read-only field can still be shown": "unrelated: uses 'field' for the control's own input"
+        },
+        "tests/specs/password-input.ssr.spec.ts": {
+          "the server renders a password field, or a shown one": "unrelated: uses 'field' for the control's own input"
+        },
+        "tests/specs/radio.field.spec.ts": {
+          "with every radio enabled › each radio is named by the label of its own field": "gap: fields around controls other than text inputs",
+          "with every radio enabled › the field around the group still names the group": "gap: fields around controls other than text inputs",
+          "with every radio enabled › clicking a radio's label checks it and unchecks the others": "gap: fields around controls other than text inputs",
+          "with every radio enabled › the group keeps one tab stop": "gap: fields around controls other than text inputs",
+          "with every radio enabled › arrow keys move between the radios and check them": "gap: fields around controls other than text inputs",
+          "a disabled radio › a disabled field around the first radio moves the tab stop to the next": "gap: fields around controls other than text inputs",
+          "a disabled radio › disabling the first radio after it renders moves the tab stop to the next": "gap: fields around controls other than text inputs",
+          "a disabled radio › enabling the first radio again gives it back the tab stop": "gap: fields around controls other than text inputs"
+        },
+        "tests/specs/radio.field.ssr.spec.ts": {
+          "each radio is named by the label of its own field before hydration": "gap: fields around controls other than text inputs",
+          "radios in fields of their own hydrate without mismatches": "gap: fields around controls other than text inputs"
+        },
+        "tests/specs/select.search.spec.ts": {
+          "searchable select › opening focuses the search field and highlights the selected item": "unrelated: uses 'field' for the control's own input",
+          "searchable select › the search field is a combobox that controls the listbox in the list": "unrelated: uses 'field' for the control's own input",
+          "searchable select › typing never jumps by first letter: the characters go into the field": "unrelated: uses 'field' for the control's own input",
+          "searchable select › arrow keys move the highlight while focus stays in the field": "unrelated: uses 'field' for the control's own input",
+          "searchable select › Home and End are the field's, so the highlight stays": "unrelated: uses 'field' for the control's own input",
+          "searchable select › with multiple, choosing keeps the list open and focus in the field": "unrelated: uses 'field' for the control's own input"
+        },
+        "tests/specs/select.spec.ts": {
+          "forms › Enter in the form's one text field submits it, with no submit button": "unrelated: uses 'field' for the control's own input"
+        },
+        "tests/specs/select.ssr.spec.ts": {
+          "a field's label points at a trigger outside its select in the server markup": "gap: fields around controls other than text inputs"
+        },
+        "tests/specs/slider.a11y.spec.ts": {
+          "a single thumb is named by its field's label": "gap: fields around controls other than text inputs"
+        },
+        "tests/specs/slider.kitchen-sink.spec.ts": {
+          "every slider kitchen sink variant works": "gap: fields around controls other than text inputs"
+        },
+        "tests/specs/file-input.kitchen-sink.spec.ts": {
+          "every file input kitchen sink variant works": {
+            "tests": [
+              "The fixture raises no console or page error across every check"
+            ],
+            "gap": "fields around controls other than text inputs",
+            "inapplicable": "its required-field submit needs a form element, which Contract does not have"
+          }
+        }
+      },
+      "tests": [
+        "Field shows an error it has at first render before any interaction",
+        "Field with an error at first render is invalid and described by the error before any interaction",
+        "Field names its input by the label and describes it by the hint, then the error until an edit clears it",
+        "Field on the forms page names its Email textbox by its label and describes it by its hint, and a press on the label focuses it",
+        "Field marked invalid on the forms page is invalid at once, with the only visible error on the page",
+        "Form page exposes its Username, Email and Website textboxes",
+        "Field on the form page with server errors shows This email bounced. inside the form named Sign up after a fill of Website",
+        "Field and Input form kitchen-sink cards render, take text where editable, and raise no console or page error in their session",
+        "Field on the form page shows the server error for a taken username on that field",
+        "Field on the form page drops the server error once its username changes, and the next save submits",
+        "Field on the form page with server errors shows the Email error before any submit, invalid and described by it",
+        "Form page takes Tab from Before to the Username textbox",
+        "Input on the form page names its Username textbox by its label and describes it by its hint, a press on the label focuses it, and the Email textbox holds its value",
+        "The fixture raises no console or page error across every check",
+        "Field and Button driven by role and name submit, stay pending, ignore presses and settle",
+        "Field keeps every keystroke of its controlled value"
+      ],
+      "include": [
+        "tests/specs/input.spec.ts: the label names the input and the description describes it",
+        "tests/specs/input.spec.ts: clicking the label focuses the input",
+        "tests/specs/input.spec.ts: enhancements › a required input marks its label required"
+      ]
+    },
+    "input": {
+      "implementation": "input.contract",
+      "upstream": {
+        "packages/core/test/action-source.test.ts": {
+          "a change the action makes after an await reports the agent that pressed, and undo reverts only it": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/after-mount.test.ts": {
+          "input › names values for every option and prop it doesn't skip": "inapplicable: tests the option schema the JavaScript primitive exports",
+          "date picker › names values for every option and prop it doesn't skip": "unrelated: is about Date Picker, whose case uses an input"
+        },
+        "packages/core/test/agent-marks.test.ts": {
+          "data-agent-confirm › a mark on a region covers every control inside it, for any action": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "data-agent-confirm › through WebMCP, a refusal by registerTools' allow isn't reported as the person's": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "data-agent-confirm › through WebMCP, registerTools' allow answers for the person": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "data-agent-confirm › through WebMCP, a call the browser cancels stops waiting and frees the next call": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "while allow decides › a mark the page adds asks again, and a field disabled meanwhile refuses the step": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "data-agent-hidden › a component inside is left out of the snapshot, and a step that names it is told so": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "data-agent-hidden › its buttons can't be pressed, and its fields aren't kept after they leave": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "data-agent-hidden › a hidden input is left out too, and isn't kept after it leaves": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "data-agent-hidden › the agent doesn't hear its changes, and the app's observe does": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "data-agent-secret › the agent sees a value is filled, never what it is, and can still type it": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "data-agent-secret › a password field is secret whatever the case of its type": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "data-agent-secret › observe redacts it too": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a mark on a custom element's host › covers the controls in its shadow root": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/agent.test.ts": {
+          "agent › a component inside a disabled fieldset takes no actions": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent › a input inside a disabled fieldset takes no actions": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent › a read-only input takes no actions, and a required one says so": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent › a date picker whose input a disabled fieldset disables takes no actions": "unrelated: is about the agent and Date Picker, whose input it names",
+          "agent › a date picker whose keyed input a disabled fieldset disables takes no actions, as adapters bind it": "unrelated: is about the agent and Date Picker, whose input it names",
+          "agent › a password field isn't kept once it leaves the page": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent › registerTools registers the three methods as WebMCP tools, and unregisters them": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent › a date picker takes a date without opening its calendar to look for an item": "unrelated: is about the agent and Date Picker, whose input it names",
+          "agent › a date picker is named by its input's label, not by the month its calendar shows": "unrelated: is about the agent and Date Picker, whose input it names",
+          "agent refs › only the last 500 labels that left keep a ref for when they come back": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a primitive's agent key › an input in a group with a clear button is one input, and clears by its label": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/canvas-blocks.test.ts": {
+          "createHistory › keeps a person's changes made while an undo waits for permission": "inapplicable: tests upstream's agent history and staged changes",
+          "createHistory › a password's change is marked redacted, and seeking or undoing leaves it and reports it": "inapplicable: tests upstream's agent history and staged changes",
+          "stageChanges › revert leaves a filled password field as staged and resolves with it": "inapplicable: tests upstream's agent history and staged changes"
+        },
+        "packages/core/test/controller-writes.test.ts": {
+          "value writes say whether the value changed › input": "gap: a controller"
+        },
+        "packages/core/test/history.test.ts": {
+          "a replaced act method is rejected before restoring can bypass its guard": "inapplicable: tests upstream's agent history and staged changes",
+          "undo preserves a human edit to same control while permission is pending": "inapplicable: tests upstream's agent history and staged changes",
+          "undo preserves a human edit to another control while permission is pending": "inapplicable: tests upstream's agent history and staged changes",
+          "undo preserves a human edit to no edit while permission is pending": "inapplicable: tests upstream's agent history and staged changes",
+          "seek preserves a human edit to same control while permission is pending": "inapplicable: tests upstream's agent history and staged changes",
+          "seek preserves a human edit to another control while permission is pending": "inapplicable: tests upstream's agent history and staged changes",
+          "seek preserves a human edit to no edit while permission is pending": "inapplicable: tests upstream's agent history and staged changes"
+        },
+        "packages/core/test/input.test.ts": {
+          "input group › finds its field a microtask after binding, and shows the clear button while it has text": {
+            "tests": [
+              "Input Clear shows only while there is editable text, empties the input and returns focus"
+            ],
+            "inapplicable": "counts the JavaScript primitive's mutation observers, which the package does not use"
+          },
+          "input group › an unbind before the first find leaves nothing watching the field": "inapplicable: tests the JavaScript bind and unbind lifecycle, which Contract components do not expose",
+          "input group › the clear button hides while the field is disabled or read-only": {
+            "tests": [
+              "Input Clear shows only while there is editable text, empties the input and returns focus"
+            ],
+            "inapplicable": "drives the JavaScript primitive's internal API, which a Contract component does not expose; the cited step drives the real interaction that API stands for"
+          },
+          "input › the controller reports its changes with a reason, and a cancel keeps the value": "gap: a controller",
+          "input › a controlled input keeps its value until the new one arrives": "inapplicable: Exact keeps typed text in a field whose bound value does not change, so a controlled input never waits for its value"
+        },
+        "packages/core/test/leaks.test.ts": {
+          "input › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime",
+          "date picker › leaves nothing running after it unmounts": "unrelated: is about Date Picker, whose case uses an input"
+        },
+        "packages/core/test/observe.test.ts": {
+          "observe › redacts a password field's value": "inapplicable: tests upstream's observe API"
+        },
+        "packages/core/test/text-field-default.test.ts": {
+          "the default of a number input reads back as the browser keeps it": "unrelated: is about Number Input",
+          "the default of a text input reads back as the browser keeps it": "inapplicable: tests an uncontrolled default value; Contract inputs are always bound to state"
+        },
+        "packages/core/test/text-fields.test.ts": {
+          "input › marks whether it holds text, and the native states it's given": "gap: data attributes",
+          "input › reports changes with their reason, and cancel keeps the value": "gap: change reasons",
+          "input › a controlled input waits for its new value": "inapplicable: Exact keeps typed text in a field whose bound value does not change, so a controlled input never waits for its value",
+          "input › a clear button shows only while there's text it can clear": {
+            "tests": [
+              "Input Clear shows only while there is editable text, empties the input and returns focus",
+              "Input Clear is a button named by its label, with no findings while it, a server error and a field error show"
+            ],
+            "gap": "data attributes"
+          }
+        },
+        "packages/core/test/unchanged-render.test.ts": {
+          "input › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call",
+          "date picker › does nothing when rendered again unchanged": "unrelated: is about Date Picker, whose case uses an input"
+        },
+        "tests/specs/elements.spec.ts": {
+          "an input's data attributes follow its native disabled, readonly and required": "inapplicable: tests the custom elements of the web-components adapter"
+        },
+        "tests/specs/form.a11y.spec.ts": {
+          "no axe violations at first": {
+            "tests": [
+              "Form page exposes its Username, Email and Website textboxes"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations with errors showing": "inapplicable: its required-field submit needs a form element, which Contract does not have",
+          "no axe violations with errors from the server and a clear button": {
+            "tests": [
+              "Field on the form page with server errors shows This email bounced. inside the form named Sign up after a fill of Website"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations in a disabled fieldset": "gap: disabling by a field set",
+          "required inputs are announced as required": "gap: required marking",
+          "accessibility tree": {
+            "tests": [
+              "Form page exposes its Username, Email and Website textboxes"
+            ],
+            "gap": "field sets"
+          }
+        },
+        "tests/specs/form.kitchen-sink.spec.ts": {
+          "every text field kitchen sink variant works": {
+            "tests": [
+              "Field and Input form kitchen-sink cards render, take text where editable, and raise no console or page error in their session"
+            ],
+            "gap": [
+              "field sets",
+              "required marking",
+              "cancelable changes",
+              "a controller",
+              "a `debug` option that logs each change",
+              "adornment text in an input group",
+              "right-to-left layout"
+            ],
+            "inapplicable": "its Submit and Reset presses need a form element, which Contract does not have"
+          },
+          "a field set's legend rendered as another element names the group": "unrelated: is about Field's field sets"
+        },
+        "tests/specs/form.render.spec.ts": {
+          "custom rendering › a render function receives the input's state": "gap: custom rendering",
+          "custom rendering › class names follow the part's state": "gap: custom rendering",
+          "custom rendering › a clear button rendered as a span still clears": "gap: custom rendering"
+        },
+        "tests/specs/form.rtl.spec.ts": {
+          "an input group lays out from the right, and its clear button still works": "gap: right-to-left layout"
+        },
+        "tests/specs/form.spec.ts": {
+          "a valid submit sends the form's data": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "invalid controls stop the submit and the first one takes focus": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "errors passed at first render show before any submit, every message for a name": "unrelated: is about Field's errors",
+          "a reset hides the browser's errors and the server's": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+        },
+        "tests/specs/form.sr.spec.ts": {
+          "announcements while tabbing into the form": {
+            "tests": [
+              "Form page takes Tab from Before to the Username textbox",
+              "Input on the form page names its Username textbox by its label and describes it by its hint, a press on the label focuses it, and the Email textbox holds its value"
+            ],
+            "gap": "required marking",
+            "inapplicable": "needs a screen reader or its spoken log, which the Exact driver lacks"
+          }
+        },
+        "tests/specs/form.ssr.spec.ts": {
+          "text fields hydrate without mismatches": "gap: server rendering",
+          "errors from the server hydrate without mismatches": "gap: server rendering",
+          "the server markup shows errors from the server before hydration": "gap: server rendering",
+          "the server markup names fields and groups before hydration": "gap: server rendering",
+          "a disabled fieldset disables its controls before hydration": "gap: disabling by a field set"
+        },
+        "tests/specs/input.spec.ts": {
+          "the label names the input and the description describes it": [
+            "Input on the form page names its Username textbox by its label and describes it by its hint, a press on the label focuses it, and the Email textbox holds its value"
+          ],
+          "clicking the label focuses the input": [
+            "Input on the form page names its Username textbox by its label and describes it by its hint, a press on the label focuses it, and the Email textbox holds its value"
+          ],
+          "an invalid input is marked once the form tries to submit": {
+            "tests": [
+              "Input on the form page does not mark a short username invalid before a save"
+            ],
+            "gap": "data attributes",
+            "inapplicable": "native constraint validation on submit needs a form element, which Contract does not have"
+          },
+          "data-filled follows the text": "gap: data attributes",
+          "an input group's clear button shows only while there's text": [
+            "Input Clear on the form page shows only while the Website textbox holds text"
+          ],
+          "enhancements › changes report their reason: typing, then a reset": "gap: change reasons",
+          "enhancements › a canceled change keeps the text as it was": "gap: cancelable changes",
+          "enhancements › a canceled change keeps a controlled input's text as it was": "gap: cancelable changes",
+          "enhancements › a canceled change waits for an IME to finish before the text goes back": "gap: cancelable changes",
+          "enhancements › a controlled input keeps every keystroke": {
+            "tests": [
+              "Input on the form page keeps every keystroke of its controlled Username and reports the change"
+            ],
+            "gap": "change reasons"
+          },
+          "enhancements › a required input marks its label required": "gap: required marking",
+          "input group › the clear button empties the field, reports why, and returns focus": {
+            "tests": [
+              "Input Clear on the form page empties the Website textbox, reports the clear and returns focus"
+            ],
+            "gap": "change reasons"
+          },
+          "input group › pressing the group's text focuses its field": "gap: adornment text in an input group",
+          "input group › the clear button hides while its field is disabled": {
+            "tests": [
+              "Input, Input Clear and Label driven by role and name",
+              "Input Clear shows only while there is editable text, empties the input and returns focus",
+              "Input Clear is a button named by its label, with no findings while it, a server error and a field error show"
+            ],
+            "gap": "disabling by a field set"
+          },
+          "<ui-input>'s value property writes the field quietly, and its api reports": "inapplicable: tests the custom elements of the web-components adapter"
+        },
+        "tests/specs/textarea.spec.ts": {
+          "submit shortcut › Enter while an input method composes doesn't submit": "unrelated: is about Textarea"
+        },
+        "tests/specs/web-lifecycle.spec.ts": {
+          "a checkbox and a radio group put back on the page fire no input or change events": "inapplicable: tests the custom elements of the web-components adapter",
+          "state set from script fires no input or change events, like a native control's, and the api still does": "inapplicable: tests the custom elements of the web-components adapter"
+        }
+      },
+      "tests": [
+        "Input Clear shows only while there is editable text, empties the input and returns focus",
+        "Input Clear is a button named by its label, with no findings while it, a server error and a field error show",
+        "Form page exposes its Username, Email and Website textboxes",
+        "Field on the form page with server errors shows This email bounced. inside the form named Sign up after a fill of Website",
+        "Field and Input form kitchen-sink cards render, take text where editable, and raise no console or page error in their session",
+        "Form page takes Tab from Before to the Username textbox",
+        "Input on the form page names its Username textbox by its label and describes it by its hint, a press on the label focuses it, and the Email textbox holds its value",
+        "Input on the form page does not mark a short username invalid before a save",
+        "Input Clear on the form page shows only while the Website textbox holds text",
+        "Input on the form page keeps every keystroke of its controlled Username and reports the change",
+        "Input Clear on the form page empties the Website textbox, reports the clear and returns focus",
+        "Input, Input Clear and Label driven by role and name"
+      ]
+    },
+    "label": {
+      "implementation": "label.contract",
+      "upstream": {
+        "packages/core/test/label.test.ts": {
+          "a label renders an id, which a control it names points at": {
+            "tests": [
+              "Label on the label page names an input, a slider with its value, a radio group and its checked radio, a disabled radio group and an input rendered later"
+            ],
+            "gap": "data attributes",
+            "inapplicable": "compares the primitive's whole attribute object, while the Contract label also carries the tabindex and handlers its press needs"
+          },
+          "a native label around a group names it, and leaves a native control to the browser": "gap: wrapping a control inside a label",
+          "a label stops naming a control its author names, or that stops being the one it's for": "inapplicable: Label never writes the control's attributes; the caller sets aria-labelledby",
+          "a label names its control again once the control's id or role comes back": "inapplicable: Label never writes the control's attributes; the caller sets aria-labelledby"
+        },
+        "tests/specs/label.spec.ts": {
+          "a label names a native input, and a press focuses it": [
+            "Label on the label page names an input, a slider with its value, a radio group and its checked radio, a disabled radio group and an input rendered later"
+          ],
+          "a label names a radio group, and a press focuses its checked radio": [
+            "Label on the label page names an input, a slider with its value, a radio group and its checked radio, a disabled radio group and an input rendered later"
+          ],
+          "a label for a slider names its thumb, and a press focuses it": [
+            "Label on the label page names an input, a slider with its value, a radio group and its checked radio, a disabled radio group and an input rendered later"
+          ],
+          "a label around a checkbox names it, and a press toggles it": "gap: toggling a checkbox or switch from its label",
+          "a press on the label of a disabled group moves no focus": [
+            "Label on the label page names an input, a slider with its value, a radio group and its checked radio, a disabled radio group and an input rendered later"
+          ],
+          "a control its author names keeps that name": "inapplicable: Label never writes the control's attributes; the caller sets aria-labelledby",
+          "a label names a control that renders after it": [
+            "Label on the label page names an input, a slider with its value, a radio group and its checked radio, a disabled radio group and an input rendered later"
+          ],
+          "a double click on a label doesn't select its text": [
+            "Label text is not selected by a double click"
+          ]
+        },
+        "tests/specs/label.ssr.spec.ts": {
+          "labels hydrate without mismatches, and name their controls": "gap: server rendering"
+        }
+      },
+      "tests": [
+        "Label on the label page names an input, a slider with its value, a radio group and its checked radio, a disabled radio group and an input rendered later",
+        "Label text is not selected by a double click"
+      ]
+    },
+    "otp-input": {
+      "implementation": "otp-input.contract",
+      "upstream": {
+        "packages/core/test/after-mount.test.ts": {
+          "otp input › names values for every option and prop it doesn't skip": "inapplicable: tests the option schema the JavaScript primitive exports"
+        },
+        "packages/core/test/controller-writes.test.ts": {
+          "value writes say whether the value changed › otp input": "gap: a controller"
+        },
+        "packages/core/test/disabled-everywhere.test.ts": {
+          "a component disabled by its disabled option › otp input › marks every part a person uses disabled": {
+            "tests": [
+              "OTP Input disabled takes no focus or typing and its label moves no focus"
+            ],
+            "gap": "data attributes",
+            "inapplicable": "counts upstream's registry of usable parts, which belongs to its own test harness"
+          },
+          "a component disabled by a disabled fieldset › otp input › marks every part a person uses disabled": "gap: disabling by a field set",
+          "a component disabled by its disabled option › otp input › changes nothing when its parts are pressed": [
+            "OTP Input disabled takes no focus or typing and its label moves no focus"
+          ],
+          "a component disabled by a disabled fieldset › otp input › changes nothing when its parts are pressed": "gap: disabling by a field set",
+          "a component disabled by its disabled option › otp input › shows an agent it disabled, with no actions": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a component disabled by a disabled fieldset › otp input › shows an agent it disabled, with no actions": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/leaks.test.ts": {
+          "otp input › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "packages/core/test/otp-input.test.ts": {
+          "input otp patterns › accepts characters by preset": [
+            "OTP Input typing fills the slots in order and drops rejected characters",
+            "OTP Input letters pattern takes letters only",
+            "OTP Input alphanumeric pattern takes letters and digits"
+          ],
+          "input otp patterns › tests each character against a custom expression, whatever its flags": "gap: custom patterns",
+          "input otp patterns › drops spaces and dashes from a paste, and ignores one with anything else": [
+            "OTP Input paste strips the separator and fills every slot",
+            "OTP Input paste ignores inner, leading and trailing spaces"
+          ],
+          "input otp editing › inserts over the selection, cut to the length": [
+            "OTP Input inserting over the selection is cut to the length",
+            "OTP Input pastes over the native selection even before selectionchange reports it, as upstream computes it, with no write when nothing changes",
+            "OTP Input tapping a filled slot lets you retype it"
+          ],
+          "input otp editing › a whole code replaces the value, wherever the caret is": [
+            "OTP Input takes a whole code inserted at once and normalizes full-width digits"
+          ],
+          "input otp selection › a caret after the code, while it isn't full, stays to take the next character": [
+            "OTP Input selects a slot wherever the browser collapses the native selection, with the direction upstream gives it"
+          ],
+          "input otp selection › a caret inside the code selects the character after it": [
+            "OTP Input selects a slot wherever the browser collapses the native selection, with the direction upstream gives it"
+          ],
+          "input otp selection › ArrowLeft from a selected slot selects the one before it": [
+            "OTP Input selects a slot wherever the browser collapses the native selection, with the direction upstream gives it"
+          ],
+          "input otp selection › ArrowLeft from the empty slot at the end selects the last character": [
+            "OTP Input selects a slot wherever the browser collapses the native selection, with the direction upstream gives it"
+          ],
+          "input otp selection › a caret at the end of a full code selects its last character": [
+            "OTP Input selects a slot wherever the browser collapses the native selection, with the direction upstream gives it"
+          ],
+          "input otp selection › a real selection stays": [
+            "OTP Input selects a slot wherever the browser collapses the native selection, with the direction upstream gives it",
+            "OTP Input a real selection stays, so typing replaces all of it"
+          ],
+          "input otp selection › focus goes after the code, or onto its last character when full": [
+            "OTP Input focus and a full code select the last character, so typing replaces it"
+          ],
+          "input otp selection › a press selects that slot's character, or the slot after the code": [
+            "OTP Input pressing past the code selects the empty slot after it, without a caret on a filled one"
+          ],
+          "input otp keys › arrows move a slot at a time, and past the code to the empty slot after it": [
+            "OTP Input arrow keys on four characters of six move one slot and stop at the ends"
+          ],
+          "input otp keys › right to left, the arrows swap": "gap: right-to-left arrows",
+          "input otp keys › Home selects the first character and End the slot after the code": [
+            "OTP Input Home and End on three characters of six",
+            "OTP Input End on a full code selects its last character and other keys are left to the browser",
+            "OTP Input typing fills the slots in order and drops rejected characters"
+          ],
+          "input otp keys › other keys are left to the browser": [
+            "OTP Input arrow keys on four characters of six move one slot and stop at the ends"
+          ],
+          "input otp slots › render characters, and the active slot with a caret while empty": [
+            "OTP Input is one textbox named by its label, with one-time-code hints and the slots hidden",
+            "OTP Input of four slots draws its characters, the active slot and its caret"
+          ],
+          "input otp slots › a selected character is active without a caret": [
+            "OTP Input of four slots draws its characters, the active slot and its caret"
+          ],
+          "input otp slots › nothing is active without focus": [
+            "OTP Input of two slots has no active slot without focus",
+            "OTP Input draws no active slot without focus"
+          ],
+          "input otp › keeps a default value to what fits the pattern and the length": [
+            "OTP Input shows the caller's value filtered by the pattern and cut to the length"
+          ],
+          "input otp › renders the input's attributes from its options": {
+            "tests": [
+              "OTP Input is one textbox named by its label, with one-time-code hints and the slots hidden"
+            ],
+            "inapplicable": "its pattern, minlength, required and name attributes serve constraint validation and form submission, which Contract does not have"
+          },
+          "input otp › a controller sets the code, reports the reason and completes it": "gap: a controller",
+          "input otp › a controller hands its event to onValueChange": "gap: a controller",
+          "input otp › a code echoed back from onValueChange completes once, and a cancel after it still holds": "gap: cancelable changes with reasons",
+          "input otp › a canceled change keeps the code": "gap: cancelable changes with reasons",
+          "constraint validation › the pattern attribute asks for a whole code, so a partial one is invalid wherever it came from": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "constraint validation › the pattern leaves the length out while the browser flags a typed code as too short": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+        },
+        "packages/core/test/unchanged-render.test.ts": {
+          "otp input › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call"
+        },
+        "tests/specs/elements.spec.ts": {
+          "an OTP input with a pattern that doesn't compile takes digits instead of throwing": "inapplicable: tests the custom elements of the web-components adapter",
+          "ARIA set on an OTP input or a slider thumb later reaches the input that takes focus": "inapplicable: tests the custom elements of the web-components adapter"
+        },
+        "tests/specs/otp-input.a11y.spec.ts": {
+          "no axe violations at rest": {
+            "tests": [
+              "OTP page has no accessibility findings at rest or while typing"
+            ],
+            "gap": "groups or separators",
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations while typing": {
+            "tests": [
+              "OTP page has no accessibility findings at rest or while typing"
+            ],
+            "gap": "groups or separators",
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations when disabled": {
+            "tests": [
+              "OTP page with a disabled code has no accessibility findings"
+            ],
+            "gap": "groups or separators",
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          }
+        },
+        "tests/specs/otp-input.enhancements.spec.ts": {
+          "correcting a middle character keeps the others in their slots": {
+            "tests": [
+              "OTP page correcting a middle character keeps the others in their slots"
+            ],
+            "gap": "groups or separators"
+          },
+          "an incomplete code stops the form, and typing carries on": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "full-width digits from an input method become digits": {
+            "tests": [
+              "OTP page turns full-width digits from an input method into digits"
+            ],
+            "gap": "groups or separators"
+          },
+          "undo after a paste brings back the code before it": "gap: undo after a paste",
+          "the code is one textbox, so screen readers read it as one field": {
+            "tests": [
+              "OTP page has the form named Verify with the code then its Verify and Reset buttons",
+              "OTP Input is one textbox named by its label, with one-time-code hints and the slots hidden"
+            ],
+            "gap": "groups or separators"
+          },
+          "the slot where typing goes is active, and draws a caret while empty": {
+            "tests": [
+              "OTP page marks the slot where typing goes active, with a caret while empty"
+            ],
+            "gap": [
+              "groups or separators",
+              "data attributes"
+            ]
+          },
+          "a password manager's badge is pushed past the last slot": "gap: password-manager badge spacing",
+          "a form reset returns to the default code": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "a controller fills the code and completes it": "gap: a controller"
+        },
+        "tests/specs/otp-input.kitchen-sink.spec.ts": {
+          "every OTP input kitchen sink variant takes a code": {
+            "tests": [
+              "OTP Input kitchen-sink variants each take the code upstream types, in one session that raises no console or page error"
+            ],
+            "gap": [
+              "custom patterns",
+              "cancelable changes with reasons",
+              "read-only state",
+              "groups or separators",
+              "overrides of `inputMode` or `autocomplete`",
+              "a controller",
+              "disabling by a field set",
+              "a `textAlign` option",
+              "custom slot rendering",
+              "a `debug` option that logs each change"
+            ],
+            "inapplicable": [
+              "its pattern, minlength, required and name attributes serve constraint validation and form submission, which Contract does not have",
+              "its form-required and form-default variants submit and reset a form element, which Contract does not have"
+            ]
+          },
+          "a controlled OTP input keeps the caret where a character was deleted or typed": {
+            "tests": [
+              "OTP Input kitchen-sink controlled variant keeps the native caret where a character was deleted or typed"
+            ],
+            "gap": "groups or separators"
+          }
+        },
+        "tests/specs/otp-input.rtl.spec.ts": {
+          "typing fills the slots from the first": {
+            "tests": [
+              "OTP page right to left fills the slots from the first"
+            ],
+            "gap": "groups or separators"
+          },
+          "ArrowRight goes back a slot": "gap: right-to-left arrows"
+        },
+        "tests/specs/otp-input.spec.ts": {
+          "typing fills the slots in order": {
+            "tests": [
+              "OTP page typing 123 fills the slots in order and reports the change"
+            ],
+            "gap": [
+              "groups or separators",
+              "cancelable changes with reasons"
+            ]
+          },
+          "characters the pattern doesn't accept are ignored": {
+            "tests": [
+              "OTP page drops the characters the pattern rejects"
+            ],
+            "gap": "groups or separators"
+          },
+          "filling every slot completes the code": {
+            "tests": [
+              "OTP page completes the code when every slot fills"
+            ],
+            "gap": "groups or separators"
+          },
+          "Backspace deletes the last character": {
+            "tests": [
+              "OTP page Backspace deletes the last character"
+            ],
+            "gap": "groups or separators"
+          },
+          "ArrowLeft goes back a slot, and typing replaces its character": {
+            "tests": [
+              "OTP page ArrowLeft goes back a slot and typing replaces its character"
+            ],
+            "gap": "groups or separators"
+          },
+          "pressing a filled slot lets you retype it": {
+            "tests": [
+              "OTP page pressing a filled slot lets you retype it"
+            ],
+            "gap": "groups or separators"
+          },
+          "pasting a code with a dash fills every slot": {
+            "tests": [
+              "OTP page takes a code with a dash pasted by a script on the focused input, with nothing after the paste event"
+            ],
+            "gap": "groups or separators"
+          },
+          "the form submits the code under its name": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "a partial default code is too short to submit": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "a typed partial code is too short, not the wrong format": {
+            "tests": [
+              "OTP page shows a typed partial code"
+            ],
+            "gap": "groups or separators",
+            "inapplicable": "native constraint validation on submit needs a form element, which Contract does not have"
+          },
+          "a canceled change keeps the code": "gap: cancelable changes with reasons",
+          "a disabled code can't be typed into": {
+            "tests": [
+              "OTP page with a disabled code takes no typing"
+            ],
+            "gap": "groups or separators"
+          },
+          "a code of letters and digits takes both": [
+            "OTP page takes letters and digits in its last code outside a form"
+          ],
+          "the input asks for a one-time code and a numeric keyboard": {
+            "tests": [
+              "OTP page asks for a one-time code and a numeric keyboard"
+            ],
+            "gap": "groups or separators"
+          },
+          "typing a whole code with no waits fills it": {
+            "tests": [
+              "OTP page fills a whole code typed with no waits"
+            ],
+            "gap": "groups or separators"
+          }
+        },
+        "tests/specs/otp-input.sr.spec.ts": {
+          "the code is announced once, as one field, not slot by slot": {
+            "tests": [
+              "OTP page takes Tab from Before to the code and on to Verify after typing"
+            ],
+            "gap": "groups or separators",
+            "inapplicable": "needs a screen reader or its spoken log, which the Exact driver lacks"
+          }
+        },
+        "tests/specs/otp-input.ssr.spec.ts": {
+          "a code hydrates without mismatches and takes typing": "gap: server rendering"
+        },
+        "tests/specs/web-lifecycle.spec.ts": {
+          "a otp input put back on the page renders from its state again": "inapplicable: tests the custom elements of the web-components adapter"
+        }
+      },
+      "tests": [
+        "OTP Input disabled takes no focus or typing and its label moves no focus",
+        "OTP Input typing fills the slots in order and drops rejected characters",
+        "OTP Input letters pattern takes letters only",
+        "OTP Input alphanumeric pattern takes letters and digits",
+        "OTP Input paste strips the separator and fills every slot",
+        "OTP Input paste ignores inner, leading and trailing spaces",
+        "OTP Input inserting over the selection is cut to the length",
+        "OTP Input pastes over the native selection even before selectionchange reports it, as upstream computes it, with no write when nothing changes",
+        "OTP Input tapping a filled slot lets you retype it",
+        "OTP Input takes a whole code inserted at once and normalizes full-width digits",
+        "OTP Input selects a slot wherever the browser collapses the native selection, with the direction upstream gives it",
+        "OTP Input a real selection stays, so typing replaces all of it",
+        "OTP Input focus and a full code select the last character, so typing replaces it",
+        "OTP Input pressing past the code selects the empty slot after it, without a caret on a filled one",
+        "OTP Input arrow keys on four characters of six move one slot and stop at the ends",
+        "OTP Input Home and End on three characters of six",
+        "OTP Input End on a full code selects its last character and other keys are left to the browser",
+        "OTP Input is one textbox named by its label, with one-time-code hints and the slots hidden",
+        "OTP Input of four slots draws its characters, the active slot and its caret",
+        "OTP Input of two slots has no active slot without focus",
+        "OTP Input draws no active slot without focus",
+        "OTP Input shows the caller's value filtered by the pattern and cut to the length",
+        "OTP page has no accessibility findings at rest or while typing",
+        "OTP page with a disabled code has no accessibility findings",
+        "OTP page correcting a middle character keeps the others in their slots",
+        "OTP page turns full-width digits from an input method into digits",
+        "OTP page has the form named Verify with the code then its Verify and Reset buttons",
+        "OTP page marks the slot where typing goes active, with a caret while empty",
+        "OTP Input kitchen-sink variants each take the code upstream types, in one session that raises no console or page error",
+        "OTP Input kitchen-sink controlled variant keeps the native caret where a character was deleted or typed",
+        "OTP page right to left fills the slots from the first",
+        "OTP page typing 123 fills the slots in order and reports the change",
+        "OTP page drops the characters the pattern rejects",
+        "OTP page completes the code when every slot fills",
+        "OTP page Backspace deletes the last character",
+        "OTP page ArrowLeft goes back a slot and typing replaces its character",
+        "OTP page pressing a filled slot lets you retype it",
+        "OTP page takes a code with a dash pasted by a script on the focused input, with nothing after the paste event",
+        "OTP page shows a typed partial code",
+        "OTP page with a disabled code takes no typing",
+        "OTP page takes letters and digits in its last code outside a form",
+        "OTP page asks for a one-time code and a numeric keyboard",
+        "OTP page fills a whole code typed with no waits",
+        "OTP page takes Tab from Before to the code and on to Verify after typing"
+      ]
     }
   },
   "helpers": {}

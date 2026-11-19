@@ -1,17 +1,138 @@
 use AlertDialog from "exact-ui-sdk"
 use Button from "exact-ui-sdk"
 use Field from "exact-ui-sdk"
+use Input from "exact-ui-sdk"
+use InputClear from "exact-ui-sdk"
+use Label from "exact-ui-sdk"
+use OTPInput from "exact-ui-sdk"
+
+component Fixture
+  state question = ""
+  state waiting: string[] = []
+  state answers = ""
+  state askLater = false
+  state lastAction = ""
+  state page = "all"
+  action report(text: string)
+    lastAction = text
+  action showPage(name: string)
+    page = name
+  action ask(text: string)
+    if question == ""
+      question = text
+      showModal("queue")
+    else
+      waiting = waiting.concat([text])
+  action askFirst
+    ask("Delete A?")
+    askLater = true
+  action askSecond
+    askLater = false
+    ask("Delete B?")
+  action askOther
+    ask("Archive C?")
+  action askAgain
+    ask("Rename D?")
+  action finishQuestion(reply: string)
+    answers = `${answers}${question}=${reply};`
+    match first(waiting)
+      case some(text)
+        question = text
+        waiting = waiting.slice(1)
+        showModal("queue")
+      case none
+        question = ""
+  action answer
+    finishQuestion("yes")
+  action decline
+    finishQuestion("no")
+  task second when askLater
+    after(10, askSecond)
+  view
+    column testId="page-root"
+      if page == "label"
+        LabelPage()
+      else if page == "forms"
+        FormsPage(invalid=false)
+      else if page == "forms-invalid"
+        FormsPage(invalid=true)
+      else if page == "form"
+        FormPage(onReport=report, errors=false)
+      else if page == "form-errors"
+        FormPage(onReport=report, errors=true)
+      else if page == "form-kitchen-sink"
+        FormKitchenSink()
+      else if page == "otp-input"
+        OtpPage(onReport=report, disabled=false)
+      else if page == "otp-input-disabled"
+        OtpPage(onReport=report, disabled=true)
+      else if page == "otp-input-rtl"
+        column direction="rtl"
+          OtpPage(onReport=report, disabled=false)
+      else
+        button "Label page" testId="page-label" press=showPage("label")
+        button "Forms page" testId="page-forms" press=showPage("forms")
+        button "Invalid forms page" testId="page-forms-invalid" press=showPage("forms-invalid")
+        button "Form page" testId="page-form" press=showPage("form")
+        button "Form page with server errors" testId="page-form-errors" press=showPage("form-errors")
+        button "Form kitchen sink page" testId="page-form-kitchen-sink" press=showPage("form-kitchen-sink")
+        button "OTP page" testId="page-otp-input" press=showPage("otp-input")
+        button "Disabled OTP page" testId="page-otp-input-disabled" press=showPage("otp-input-disabled")
+        button "Right-to-left OTP page" testId="page-otp-input-rtl" press=showPage("otp-input-rtl")
+        Everything(onReport=report, askAgain=askAgain, askFirst=askFirst, askOther=askOther, answer=answer, decline=decline, question=question, answers=answers, waiting=waiting.length)
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component Everything
+  props
+    onReport: action
+    askAgain: action
+    askFirst: action
+    askOther: action
+    answer: action
+    decline: action
+    question: string
+    answers: string
+    waiting: number
+  view
+    column
+      button "Ask once more" testId="ask-again" press=askAgain
+      button "Ask a question" testId="ask-first" press=askFirst
+      button "Ask another" testId="ask-other" press=askOther
+      AlertDialog(id="queue", title=question, description="Answer to go on.", confirmLabel="Yes", cancelLabel="No", destructive=false, onConfirm=answer, onCancel=decline)
+      text answers testId="answers"
+      text `${waiting}` testId="waiting"
+      AuthControls(onReport=onReport)
+      CodeControls(onReport=onReport)
+      KitchenCodes()
+      TextControls()
 
 component AuthControls
+  props
+    onReport: action
   state identifier = ""
   state error = ""
   state busy = false
   state activations = 0
   state submissions = 0
   state confirmations = 0
+  state cancels = 0
+  state dialogLast = ""
+  state publishing = false
+  state failures = 0
+  state finishes = 0
+  state email = "ada@example.com"
+  state emailError = "This email bounced."
   action edit(value: string)
     identifier = value
     error = ""
+  action save
+    onReport("save")
+  action editEmail(value: string)
+    email = value
+    emailError = ""
+  action fail
+    busy = false
+    failures = failures + 1
   action pressSubmit
     activations = activations + 1
     submit()
@@ -23,17 +144,452 @@ component AuthControls
       else
         busy = true
         submissions = submissions + 1
+        onReport("publishing")
   action finish
     busy = false
+    finishes = finishes + 1
+    onReport("published")
   action confirm
     confirmations = confirmations + 1
+    dialogLast = "confirmed"
+  action cancel
+    cancels = cancels + 1
+    dialogLast = "declined"
+  action pressDelete
+    onReport("delete")
+  action publish
+    if not publishing
+      publishing = true
+      onReport("publishing")
+  action finishPublishing
+    publishing = false
+    onReport("published")
+  action failPublishing
+    publishing = false
+  action deleteProject
+    onReport("delete")
+  action keepProject
+    onReport("keep")
+  action openReview
+    showModal("review")
+  action askBlurred
+    blur()
+    showModal("nested")
+  action openBoth
+    showModal("settings")
+    showModal("nested")
   view
-    column
+    column testId="auth-form"
       Field(id="identifier", label="Identifier", hint="Use your sign-in identifier.", error=error, value=identifier, autocomplete="username", inputMode="text", onInput=edit, onSubmit=submit)
       Button(id="submit", label="Sign in", disabled=false, pending=busy, onPress=pressSubmit)
+      Button(id="delete", label="Delete", disabled=true, pending=busy, onPress=pressDelete)
       button "Finish request" testId="finish" press=finish
+      Button(id="save", label="Save", disabled=false, pending=false, onPress=save)
+      button "Fail request" testId="fail" press=fail
+      text identifier testId="identifier-value"
+      text `${activations}/${failures}/${finishes}` testId="request-log"
+      Field(id="email", label="Email", hint="Use a work address.", error=emailError, value=email, autocomplete="email", inputMode="email", onInput=editEmail, onSubmit=finish)
       button "Review" testId="open" commandfor="review" command="show-modal"
-      AlertDialog(id="review", title="Continue?", description="Confirm this action.", confirmLabel="Continue", cancelLabel="Cancel", destructive=false, onConfirm=confirm)
+      button "Open from code" testId="open-from-code" press=openReview
+      button "Settings" testId="open-settings" commandfor="settings" command="show-modal"
+      button "Open both dialogs" testId="open-both" press=openBoth
+      dialog id="settings" testId="settings" aria-label="Settings"
+        text "Settings"
+        button "Delete account" testId="open-nested" commandfor="nested" command="show-modal"
+        button "Ask after blur" testId="ask-blurred" press=askBlurred
+        button "Done" testId="settings-done" commandfor="settings" command="close"
+        AlertDialog(id="nested", title="Delete account?", description="This cannot be undone.", confirmLabel="Delete", cancelLabel="Keep", destructive=true, onConfirm=confirm, onCancel=cancel)
+      AlertDialog(id="review", title="Continue?", description="Confirm this action.", confirmLabel="Continue", cancelLabel="Cancel", destructive=false, onConfirm=confirm, onCancel=cancel)
       text `${activations}` testId="activations"
       text `${submissions}` testId="submissions"
       text `${confirmations}` testId="confirmations"
+      text `${cancels}` testId="cancels"
+      text dialogLast testId="dialog-last"
+      Button(id="publish", label="Publish", disabled=false, pending=publishing, onPress=publish)
+      button "Finish publishing" testId="finish-publishing" press=finishPublishing
+      button "Fail publishing" testId="fail-publishing" press=failPublishing
+      button "Delete project" testId="open-project" commandfor="project" command="show-modal"
+      AlertDialog(id="project", title="Delete project?", description="This permanently deletes the project and its files.", confirmLabel="Delete", cancelLabel="Cancel", destructive=true, onConfirm=deleteProject, onCancel=keepProject)
+
+component CodeControls
+  props
+    onReport: action
+  state code = ""
+  state error = ""
+  state recovery = ""
+  state letters = ""
+  state rtl = ""
+  state locked = "12"
+  state completions = 0
+  state completed = ""
+  state clearOnComplete = false
+  state otpLength = 6
+  state calls = ""
+  action edit(value: string)
+    code = value
+    error = ""
+    calls = `change ${value}`
+    onReport(`code: ${value == "" ? "empty" : value}`)
+  action complete(value: string)
+    completions = completions + 1
+    completed = value
+    calls = `complete ${value}`
+    onReport(`complete: ${value}`)
+    if clearOnComplete
+      code = ""
+  action shorten
+    otpLength = 5
+  action widen
+    code = "１２３４５6"
+  action mix
+    code = "12a3456789"
+  action clearWhenComplete
+    clearOnComplete = true
+  action editLetters(value: string)
+    letters = value
+  action editRtl(value: string)
+    rtl = value
+  action editLocked(value: string)
+    locked = value
+  action refuse
+    code = ""
+    error = "That code didn't work. Enter the new code."
+    focus("otp")
+  action editRecovery(value: string)
+    recovery = value
+  state ignored = ""
+  action ignore(value: string)
+    ignored = ""
+  view
+    column
+      button "Before code" testId="before-otp"
+      column role="form" aria-label="Verify" testId="verify-form"
+        OTPInput(id="otp", label="Verification code", hint="Enter the 6-digit code we sent.", error=error, value=code, length=otpLength, pattern="digits", disabled=false, onChange=edit, onComplete=complete)
+        row
+          button "Verify" testId="verify"
+          button "Reset" testId="reset-code"
+      OTPInput(id="locked", label="Locked code", hint="", error="", value=locked, length=4, pattern="digits", disabled=true, onChange=editLocked, onComplete=ignore)
+      button "Refuse code" testId="refuse-otp" press=refuse
+      OTPInput(id="recovery", label="Recovery code", hint="", error="", value=recovery, length=8, pattern="alphanumeric", disabled=false, onChange=editRecovery, onComplete=ignore)
+      OTPInput(id="letters", label="Letter code", hint="", error="", value=letters, length=4, pattern="letters", disabled=false, onChange=editLetters, onComplete=ignore)
+      column direction="rtl" testId="rtl-box"
+        OTPInput(id="rtl", label="Right-to-left code", hint="", error="", value=rtl, length=4, pattern="digits", disabled=false, onChange=editRtl, onComplete=ignore)
+      text rtl testId="rtl-code"
+      button "Clear when complete" testId="clear-on-complete" press=clearWhenComplete
+      button "Shorten code" testId="shorten-otp" press=shorten
+      button "Full-width code" testId="widen-otp" press=widen
+      button "Mixed code" testId="mix-otp" press=mix
+      text code testId="code"
+      text calls testId="otp-calls"
+      text recovery testId="recovery-code"
+      text letters testId="letters-code"
+      text locked testId="locked-code"
+      text `${completions}` testId="completions"
+      text completed testId="completed"
+
+component KitchenCode
+  props
+    id: string
+    length: number
+    pattern: enum<"digits", "letters", "alphanumeric">
+    start: string
+    disabled: bool
+    invalid: bool
+    upper: bool
+    verifies: bool
+    preset: string
+  state typed = ""
+  state edited = false
+  state wrong = false
+  state log = ""
+  derive code = edited ? typed : start
+  action edit(value: string)
+    typed = upper ? value.toUpperCase() : value
+    edited = true
+    wrong = false
+  action done(value: string)
+    log = `complete "${value}"`
+    if verifies and value != "123456"
+      wrong = true
+  action clear
+    typed = ""
+    edited = true
+  action set
+    typed = preset
+    edited = true
+  view
+    column testId=`card-${id}`
+      OTPInput(id=id, label=id, hint="", error=((invalid or wrong) ? "Wrong code." : ""), value=code, length=length, pattern=pattern, disabled=disabled, onChange=edit, onComplete=done)
+      text code testId=`${id}-value`
+      text log testId=`${id}-log`
+      if preset != ""
+        row
+          button "clear" testId=`${id}-clear` press=clear
+          button `set ${preset}` testId=`${id}-set` press=set
+
+component KitchenCodes
+  view
+    column
+      KitchenCode(id="ks-length-4", length=4, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-length-6", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-length-8", length=8, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-length-overflow", length=4, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-pattern-digits", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-pattern-letters", length=6, pattern="letters", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-pattern-alphanumeric", length=6, pattern="alphanumeric", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-input-mode-text", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-input-mode-tel", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-groups-3-3", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-groups-2-2-2", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-groups-singles", length=4, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-default-value", length=6, pattern="digits", start="12", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-default-value-invalid", length=6, pattern="digits", start="12ab", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-controlled", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="123456")
+      KitchenCode(id="ks-controlled-uppercase", length=6, pattern="alphanumeric", start="", disabled=false, invalid=false, upper=true, verifies=false, preset="abc123")
+      KitchenCode(id="ks-controller", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-verify", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=true, preset="")
+      KitchenCode(id="ks-disabled", length=6, pattern="digits", start="12", disabled=true, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-fieldset", length=6, pattern="digits", start="12", disabled=true, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-invalid", length=6, pattern="digits", start="12", disabled=false, invalid=true, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-form-required", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-form-default", length=4, pattern="digits", start="4242", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-align-left", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-align-center", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-align-right", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      column direction="rtl"
+        KitchenCode(id="ks-rtl", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-masked", length=4, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-debug", length=4, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="recovery4", length=4, pattern="alphanumeric", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="pair", length=2, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="off", length=6, pattern="digits", start="", disabled=true, invalid=false, upper=false, verifies=false, preset="")
+
+component TextControls
+  state website = ""
+  state websiteReadOnly = false
+  state websiteDisabled = false
+  state clears = 0
+  state websiteLast = ""
+  state plan = "pro"
+  state showQuantity = false
+  state quantity = "1"
+  action editWebsite(value: string)
+    website = value
+    websiteLast = "input"
+  action clearWebsite
+    website = ""
+    clears = clears + 1
+    websiteLast = "clear"
+  action lockWebsite
+    websiteReadOnly = true
+  action unlockWebsite
+    websiteReadOnly = false
+  action disableWebsite
+    websiteDisabled = true
+  action pick(value: string)
+    plan = value
+  action reveal
+    showQuantity = true
+  action editQuantity(value: string)
+    quantity = value
+  action submitNothing
+    clears = clears
+  view
+    column
+      button "Before labels" testId="before-labels"
+      Label(id="website-label", control="website", label="Website")
+      row
+        Input(id="website", value=website, type="url", autocomplete="url", inputMode="url", labelledBy="website-label", describedBy="", invalid=false, disabled=websiteDisabled, readOnly=websiteReadOnly, onInput=editWebsite, onSubmit=submitNothing)
+        InputClear(id="website-clear", control="website", value=website, label="Clear website", disabled=websiteDisabled, readOnly=websiteReadOnly, onClear=clearWebsite)
+      button "Read-only website" testId="lock-website" press=lockWebsite
+      button "Editable website" testId="unlock-website" press=unlockWebsite
+      button "Disable website" testId="disable-website" press=disableWebsite
+      text website testId="website-value"
+      text `${clears}` testId="clears"
+      text websiteLast testId="website-last"
+      Label(id="volume-label", control="volume", label="Volume")
+      input type="range" id="volume" testId="volume" min=0 max=100 value=40 aria-labelledby="volume-label"
+      Label(id="plan-label", control=`plan-${plan}`, label="Plan")
+      column role="radiogroup" aria-labelledby="plan-label" testId="plan-group"
+        input type="radio" name="plan" value="free" id="plan-free" testId="plan-free" checked=(plan == "free") change=pick aria-label="Free"
+        input type="radio" name="plan" value="pro" id="plan-pro" testId="plan-pro" checked=(plan == "pro") change=pick aria-label="Pro"
+      Label(id="region-label", control="region-east", label="Region")
+      column role="radiogroup" aria-labelledby="region-label" aria-disabled=true testId="region-group"
+        input type="radio" name="region" value="east" id="region-east" testId="region-east" checked=false disabled=true aria-label="East"
+        input type="radio" name="region" value="west" id="region-west" testId="region-west" checked=false disabled=true aria-label="West"
+      Label(id="branch-label", control="branch", label="Branch")
+      Input(id="branch", value="North", type="text", autocomplete="off", inputMode="text", labelledBy="branch-label", describedBy="", invalid=false, disabled=true, readOnly=false, onInput=editQuantity, onSubmit=submitNothing)
+      Label(id="quantity-label", control="quantity", label="Quantity")
+      if showQuantity
+        Input(id="quantity", value=quantity, type="text", autocomplete="off", inputMode="numeric", labelledBy="quantity-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=editQuantity, onSubmit=submitNothing)
+      else
+        button "Show quantity" testId="show-quantity" press=reveal
+
+component LabelPage
+  state plan = "pro"
+  state showQuantity = false
+  state email = ""
+  state quantity = "1"
+  action pick(value: string)
+    plan = value
+  action reveal
+    showQuantity = true
+  action editEmail(value: string)
+    email = value
+  action editQuantity(value: string)
+    quantity = value
+  action nothing
+    showQuantity = showQuantity
+  view
+    column
+      Label(id="label-email-label", control="label-email", label="Email")
+      Input(id="label-email", value=email, type="email", autocomplete="off", inputMode="email", labelledBy="label-email-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=editEmail, onSubmit=nothing)
+      Label(id="plan-label", control=`plan-${plan}`, label="Plan")
+      column role="radiogroup" aria-labelledby="plan-label" testId="plan-group"
+        input type="radio" name="plan" value="free" id="plan-free" testId="plan-free" checked=(plan == "free") change=pick aria-label="Free"
+        input type="radio" name="plan" value="pro" id="plan-pro" testId="plan-pro" checked=(plan == "pro") change=pick aria-label="Pro"
+      Label(id="volume-label", control="volume", label="Volume")
+      input type="range" id="volume" testId="volume" min=0 max=100 value=40 aria-labelledby="volume-label"
+      Label(id="region-label", control="region-east", label="Region")
+      column role="radiogroup" aria-labelledby="region-label" aria-disabled=true testId="region-group"
+        input type="radio" name="region" value="east" id="region-east" testId="region-east" checked=false disabled=true aria-label="East"
+        input type="radio" name="region" value="west" id="region-west" testId="region-west" checked=false disabled=true aria-label="West"
+      Label(id="quantity-label", control="quantity", label="Quantity")
+      if showQuantity
+        Input(id="quantity", value=quantity, type="text", autocomplete="off", inputMode="numeric", labelledBy="quantity-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=editQuantity, onSubmit=nothing)
+      else
+        button "Show quantity" testId="show-quantity" press=reveal
+
+component FormsPage
+  props
+    invalid: bool
+  state email = ""
+  action editEmail(value: string)
+    email = value
+  action nothing
+    email = email
+  view
+    column
+      Field(id="forms-email", label="Email", hint="We never share it.", error=(invalid ? "Enter a valid email." : ""), value=email, autocomplete="email", inputMode="email", onInput=editEmail, onSubmit=nothing)
+
+component FormPage
+  props
+    onReport: action
+    errors: bool
+  state username = ""
+  state usernameError = ""
+  state email = "ada@example.com"
+  state website = ""
+  state submitted = ""
+  action editUsername(value: string)
+    username = value
+    usernameError = ""
+    onReport(`username:${value}`)
+  action editEmail(value: string)
+    email = value
+  action editWebsite(value: string)
+    website = value
+    onReport(`website:${value}`)
+  action clearWebsite
+    website = ""
+    onReport("website:")
+  action save
+    if username == "taken"
+      usernameError = "That username is taken."
+    else
+      submitted = `username=${username}`
+  view
+    column
+      button "Before" testId="form-before"
+      column role="form" aria-label="Sign up" testId="signup"
+        Field(id="username", label="Username", hint="Letters and numbers, at least 3.", error=usernameError, value=username, autocomplete="username", inputMode="text", onInput=editUsername, onSubmit=save)
+        Field(id="form-email", label="Email", hint="", error=(errors ? "This email bounced." : ""), value=email, autocomplete="email", inputMode="email", onInput=editEmail, onSubmit=save)
+        Label(id="form-website-label", control="form-website", label="Website")
+        row
+          Input(id="form-website", value=website, type="url", autocomplete="url", inputMode="url", labelledBy="form-website-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=editWebsite, onSubmit=save)
+          InputClear(id="form-website-clear", control="form-website", value=website, label="Clear website", disabled=false, readOnly=false, onClear=clearWebsite)
+        Button(id="form-save", label="Save", disabled=false, pending=false, onPress=save)
+      text submitted testId="submitted" role="status" aria-label="Submitted"
+
+component FormCard
+  props
+    id: string
+    kind: enum<"field", "input", "group">
+    start: string
+    type: string
+    disabled: bool
+    readOnly: bool
+    error: string
+  state typed = ""
+  state edited = false
+  derive value = edited ? typed : start
+  action edit(next: string)
+    typed = next
+    edited = true
+  action clear
+    typed = ""
+    edited = true
+  action nothing
+    edited = edited
+  view
+    column testId=`card-${id}`
+      text id
+      if kind == "field"
+        Field(id=`${id}-input`, label="Value", hint="", error=error, value=value, autocomplete="off", inputMode="text", onInput=edit, onSubmit=nothing)
+      else
+        Label(id=`${id}-label`, control=`${id}-input`, label="Value")
+        row
+          Input(id=`${id}-input`, value=value, type=type, autocomplete="off", inputMode="text", labelledBy=`${id}-label`, describedBy="", invalid=false, disabled=disabled, readOnly=readOnly, onInput=edit, onSubmit=nothing)
+          if kind == "group"
+            InputClear(id=`${id}-clear`, control=`${id}-input`, value=value, label="Clear", disabled=disabled, readOnly=readOnly, onClear=clear)
+
+component FormKitchenSink
+  view
+    column
+      FormCard(id="input-default", kind="field", start="", type="text", disabled=false, readOnly=false, error="")
+      FormCard(id="input-default-value", kind="field", start="Ada", type="text", disabled=false, readOnly=false, error="")
+      FormCard(id="input-controlled", kind="field", start="", type="text", disabled=false, readOnly=false, error="")
+      FormCard(id="input-disabled", kind="input", start="Ada", type="text", disabled=true, readOnly=false, error="")
+      FormCard(id="input-readonly", kind="input", start="Ada", type="text", disabled=false, readOnly=true, error="")
+      FormCard(id="input-required", kind="field", start="", type="text", disabled=false, readOnly=false, error="")
+      FormCard(id="input-email", kind="input", start="", type="email", disabled=false, readOnly=false, error="")
+      FormCard(id="input-digits", kind="field", start="", type="text", disabled=false, readOnly=false, error="")
+      FormCard(id="input-controller", kind="field", start="", type="text", disabled=false, readOnly=false, error="")
+      FormCard(id="input-debug", kind="field", start="", type="text", disabled=false, readOnly=false, error="")
+      FormCard(id="input-bare", kind="input", start="", type="text", disabled=false, readOnly=false, error="")
+      column direction="rtl"
+        FormCard(id="input-rtl", kind="field", start="", type="text", disabled=false, readOnly=false, error="")
+      FormCard(id="group-prefix", kind="group", start="", type="text", disabled=false, readOnly=false, error="")
+      FormCard(id="group-clear", kind="group", start="shoes", type="text", disabled=false, readOnly=false, error="")
+      FormCard(id="group-clear-controlled", kind="group", start="", type="text", disabled=false, readOnly=false, error="")
+      FormCard(id="group-disabled", kind="group", start="shoes", type="text", disabled=true, readOnly=false, error="")
+      FormCard(id="group-readonly", kind="group", start="shoes", type="text", disabled=false, readOnly=true, error="")
+      column direction="rtl"
+        FormCard(id="group-rtl", kind="group", start="shoes", type="text", disabled=false, readOnly=false, error="")
+      FormCard(id="field-invalid", kind="field", start="", type="text", disabled=false, readOnly=false, error="Taken.")
+
+component OtpPage
+  props
+    onReport: action
+    disabled: bool
+  state code = ""
+  state recovery = ""
+  action edit(value: string)
+    code = value
+    onReport(`code: ${value == "" ? "empty" : value}`)
+  action complete(value: string)
+    onReport(`complete: ${value}`)
+  state recoveryDone = ""
+  action editRecovery(value: string)
+    recovery = value
+  action finishRecovery(value: string)
+    recoveryDone = value
+  view
+    column
+      button "Before" testId="otp-before"
+      column role="form" aria-label="Verify" testId="otp-form"
+        OTPInput(id="code", label="Verification code", hint="", error="", value=code, length=6, pattern="digits", disabled=disabled, onChange=edit, onComplete=complete)
+        button "Verify" testId="otp-verify"
+        button "Reset" testId="otp-reset"
+      OTPInput(id="recovery-code", label="Recovery code", hint="", error="", value=recovery, length=4, pattern="alphanumeric", disabled=false, onChange=editRecovery, onComplete=finishRecovery)
+      button "After" testId="otp-after"

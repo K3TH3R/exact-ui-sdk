@@ -1,0 +1,35 @@
+component Input
+  props
+    id: string
+    value: string
+    type: string
+    autocomplete: string
+    inputMode: string
+    labelledBy: string
+    describedBy: string
+    invalid: bool
+    disabled: bool
+    readOnly: bool
+    onInput: action
+    onSubmit: action
+  view
+    input id=id testId=id type=type value=value input=onInput submit=onSubmit
+      inputmode=inputMode autocomplete=autocomplete disabled=disabled readonly=readOnly
+      aria-labelledby=labelledBy aria-describedby=describedBy aria-invalid=invalid
+
+component InputClear
+  props
+    id: string
+    control: string
+    value: string
+    label: string
+    disabled: bool
+    readOnly: bool
+    onClear: action
+  action clear
+    onClear()
+    focus(control)
+  view
+    if value != "" and not disabled and not readOnly
+      button id=id testId=id press=clear aria-label=label
+        text "×" aria-hidden=true

@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const [mode, checkout] = process.argv.slice(2);
 if (!['--check', '--write'].includes(mode)) {
@@ -12,9 +13,12 @@ const source = 'https://github.com/vercel-labs/ui/blob/' + pins.upstream + '/';
 const docs = 'apps/docs/content/docs/';
 const componentDir = docs + 'react/components';
 const snapshot = join(dir, 'upstream-inventory.json');
+const TEST_FILE = /^(tests\/specs\/.+\.spec\.tsx?|packages\/core\/test\/.+\.test\.tsx?)$/;
+const SPEC = /^tests\/specs\//;
 
-function readUpstream() {
-  const git = (...args) => execFileSync('git', ['-C', checkout, ...args], { encoding: 'utf8' });
+async function readUpstream() {
+  const { Upstream, fixtureComponentsOf } = await import('./upstream-cases.mjs');
+  const git = (...args) => execFileSync('git', ['-C', checkout, ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
   const file = (path) => git('show', pins.upstream + ':' + path);
   const files = git('ls-tree', '--name-only', pins.upstream + ':' + componentDir);
   const components = files.trim().split('\n')
@@ -28,21 +32,206 @@ function readUpstream() {
   }
   const { name, version, exports } = JSON.parse(file('packages/core/package.json'));
   const otherExports = Object.fromEntries(Object.entries(exports).filter(([path]) => !components.includes(path.slice(2))));
-  return { revision: pins.upstream, name, version, components, helpers, otherExports };
+  const all = git('ls-tree', '-r', '--name-only', pins.upstream).trim().split('\n');
+  const present = new Set(all);
+  const texts = new Map();
+  const wanted = all.filter((path) => /^(tests\/|packages\/core\/|apps\/playground\/src\/)/.test(path) && !/\.(png|jpe?g|gif|webp|woff2?|ico|mp4|webm)$/.test(path));
+  const batch = execFileSync('git', ['-C', checkout, 'cat-file', '--batch'], { input: wanted.map((path) => `${pins.upstream}:${path}`).join('\n') + '\n', maxBuffer: 1 << 30 });
+  let offset = 0;
+  for (const path of wanted) {
+    const header = batch.subarray(offset, batch.indexOf(10, offset)).toString();
+    const size = Number(header.split(' ')[2]);
+    const start = batch.indexOf(10, offset) + 1;
+    texts.set(path, batch.subarray(start, start + size).toString('utf8'));
+    offset = start + size + 1;
+  }
+  const read = (path) => {
+    if (!present.has(path)) throw new Error(`no upstream file ${path}`);
+    if (!texts.has(path)) texts.set(path, file(path));
+    return texts.get(path);
+  };
+  const upstream = new Upstream({ read, exists: (path) => present.has(path), components });
+  const fixtureComponents = fixtureComponentsOf({ read, list: () => all, components });
+  const byFile = {};
+  const fixtures = {};
+  for (const path of all.filter((candidate) => TEST_FILE.test(candidate))) {
+    const found = upstream.scan(path, fixtureComponents);
+    if (!found.length) throw new Error(`${path} yielded no test cases; check the reader in upstream-cases.mjs`);
+    byFile[path] = Object.fromEntries(found.map(({ title, uses }) => [title, uses]));
+    if (SPEC.test(path)) for (const { uses } of found) for (const fixture of uses.fixtures) fixtures[fixture] = fixtureComponents(fixture);
+  }
+  return { revision: pins.upstream, name, version, components, helpers, otherExports, fixtures: Object.fromEntries(Object.entries(fixtures).sort()), files: byFile };
 }
 
-const inventory = checkout ? readUpstream() : JSON.parse(readFileSync(snapshot, 'utf8'));
+const inventory = checkout ? await readUpstream() : JSON.parse(readFileSync(snapshot, 'utf8'));
+const inventoryText = JSON.stringify(inventory, null, 2) + '\n';
+if (checkout && mode === '--write') writeFileSync(snapshot, inventoryText);
+if (checkout && mode === '--check' && readFileSync(snapshot, 'utf8') !== inventoryText) throw new Error(`${snapshot} differs from upstream. Run catalog:update with the checkout to regenerate it.`);
 if (inventory.revision !== pins.upstream) throw new Error('Refresh the inventory from the newly pinned upstream checkout.');
-const { components, helpers, otherExports } = inventory;
+const { components, helpers, otherExports, fixtures, files } = inventory;
+const cases = Object.entries(files).flatMap(([path, titles]) => Object.keys(titles).map((title) => `${path}: ${title}`));
 const helperNames = Object.keys(helpers);
-const tests = readFileSync(join(dir, 'test/app.test.contract'), 'utf8').split('\n');
-function evidenceCells(entry) {
-  if (!entry) return '— | —';
-  const declaration = 'test ' + JSON.stringify(entry.webTest);
-  if (!existsSync(join(dir, entry.implementation)) || !tests.includes(declaration)) {
-    throw new Error(`Missing implementation or named test for ${entry.webTest}`);
+
+const spoken = (component) => component.replaceAll('-', ' ');
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const ownFile = (component, path) => path === `packages/core/test/${component}.test.ts`
+  || new RegExp(`^tests/specs/${escape(component)}(\\.[^/]+)?\\.spec\\.ts$`).test(path);
+const topicFile = (component, path) => new RegExp(`^tests/specs/[^/]+\\.${escape(component)}(\\.[^/]+)?\\.spec\\.ts$`).test(path);
+const owner = (path) => components.find((component) => ownFile(component, path));
+const normal = (text) => text.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().replaceAll('-', ' ');
+
+function mentions(component, title) {
+  const name = spoken(component);
+  let text = normal(title);
+  for (const other of components.map(spoken)) {
+    if (other !== name && new RegExp(`(?<!\\w)${escape(name)}(?!\\w)`).test(other)) text = text.replace(new RegExp(`(?<!\\w)${escape(other)}(?!\\w)`, 'g'), '#');
   }
-  return `[Contract](${entry.implementation}) | [${entry.webTest}](test/app.test.contract)`;
+  return new RegExp(`(?<!\\w)${escape(name)}(?!\\w)`).test(text);
+}
+
+function usedBy(path, title, listed) {
+  if (!SPEC.test(path)) return listed;
+  const uses = [...new Set(listed.fixtures.flatMap((fixture) => fixtures[fixture]?.components ?? []))];
+  if (uses.length <= 1) return [...new Set([...uses, ...listed.names])];
+  if (listed.fixtures.some((fixture) => fixture.endsWith('-kitchen-sink'))) {
+    const variants = listed.fixtures.flatMap((fixture) => fixtures[fixture]?.variants ?? []);
+    const owners = uses.filter((component) => ownFile(component, path) || topicFile(component, path));
+    const kept = new Set([...owners, ...variants.filter((component) => uses.includes(component)), ...listed.names]);
+    return kept.size ? [...kept] : uses;
+  }
+  const kept = new Set([
+    ...uses.filter((component) => ownFile(component, path) || topicFile(component, path) || mentions(component, title)),
+    ...listed.names,
+  ]);
+  if (kept.size) return [...kept];
+  const fixtureNamed = listed.fixtures.filter((fixture) => uses.includes(fixture));
+  return fixtureNamed.length ? fixtureNamed : uses;
+}
+
+function upstreamCasesOf(component, include = []) {
+  const selected = [];
+  for (const [path, titles] of Object.entries(files)) {
+    for (const [title, listed] of Object.entries(titles)) {
+      if (ownFile(component, path) || topicFile(component, path) || usedBy(path, title, listed).includes(component)) selected.push(`${path}: ${title}`);
+    }
+  }
+  const problems = [];
+  const known = new Set(cases);
+  for (const id of include) {
+    if (!known.has(id)) problems.push(`include names a case the inventory lacks: ${id}`);
+    else if (selected.includes(id)) problems.push(`include names a case usage already selects: ${id}`);
+    else selected.push(id);
+  }
+  return { selected, problems };
+}
+
+const webTests = readFileSync(join(dir, 'test/app.test.contract'), 'utf8').split('\n')
+  .filter((line) => line.startsWith('test "')).map((line) => JSON.parse(line.slice(5)));
+const { default: axChecks } = await import(pathToFileURL(join(dir, 'test/app.ax.mjs')).href);
+const axNames = axChecks.map((check) => check.name);
+for (const name of new Set([...webTests, ...axNames])) {
+  if ([...webTests, ...axNames].filter((other) => other === name).length > 1) throw new Error(`Test name used twice: ${name}`);
+}
+const testFile = (name) => (webTests.includes(name) ? 'test/app.test.contract' : axNames.includes(name) ? 'test/app.ax.mjs' : null);
+
+const readme = readFileSync(join(dir, 'README.md'), 'utf8');
+function readmeGaps(componentName) {
+  const lines = readme.split('\n');
+  const start = lines.indexOf(`Not implemented in \`${componentName}\`:`);
+  if (start === -1) return null;
+  const items = [];
+  for (let k = start + 1; k < lines.length; k += 1) {
+    if (lines[k] === '' && !items.length) continue;
+    if (!lines[k].startsWith('- ')) break;
+    items.push(lines[k].slice(2));
+  }
+  return items;
+}
+
+const REASON = /^(gap|inapplicable|unrelated): \S/;
+function mappedCases(component, entry) {
+  const componentName = readFileSync(join(dir, entry.implementation), 'utf8').match(/^component (\w+)/m)?.[1];
+  const gaps = readmeGaps(componentName);
+  const mapping = Object.entries(entry.upstream ?? {}).flatMap(([path, titles]) =>
+    Object.entries(titles).map(([title, target]) => [`${path}: ${title}`, target]));
+  const { selected, problems } = upstreamCasesOf(component, entry.include);
+  const known = new Set(selected);
+  const mapped = new Set(mapping.map(([id]) => id));
+  for (const id of known) if (!mapped.has(id)) problems.push(`unmapped upstream case: ${id}`);
+  const counts = { covered: 0, partial: 0, gap: 0, inapplicable: 0, unrelated: 0 };
+  const checkTests = (id, names) => {
+    for (const name of names) {
+      if (!entry.tests.includes(name)) problems.push(`${id} names ${name}, which tests does not list`);
+    }
+  };
+  const checkReason = (id, reason) => {
+    if (typeof reason !== 'string' || !REASON.test(reason)) {
+      problems.push(`${id} must map to test names, a partial { tests, gap | inapplicable }, or a reason starting "gap: ", "inapplicable: " or "unrelated: "`);
+      return null;
+    }
+    const kind = reason.slice(0, reason.indexOf(':'));
+    if (kind === 'gap') {
+      const what = reason.slice(5);
+      if (!gaps) problems.push(`${id}: the README has no "Not implemented in \`${componentName}\`:" list`);
+      else if (!gaps.includes(what)) problems.push(`${id}: the README's list for ${componentName} does not name the gap "${what}"`);
+    }
+    return kind;
+  };
+  for (const [id, target] of mapping) {
+    if (!known.has(id)) problems.push(`mapping names a case the rule does not select: ${id}`);
+    if (Array.isArray(target) && target.length) {
+      counts.covered += 1;
+      checkTests(id, target);
+    } else if (target && typeof target === 'object' && !Array.isArray(target)) {
+      const keys = Object.keys(target);
+      const supplied = ['gap', 'inapplicable'].filter((kind) => kind in target);
+      const badShape = supplied.filter((kind) => {
+        const value = target[kind];
+        const list = Array.isArray(value) ? value : [value];
+        return !list.length || list.some((reason) => typeof reason !== 'string' || !reason.trim());
+      });
+      if (badShape.length) {
+        problems.push(`${id}: a partial "${badShape.join('" and "')}" must be a non-empty reason string or a non-empty list of them`);
+        continue;
+      }
+      const reasons = supplied.flatMap((kind) => [target[kind]].flat().map((reason) => [kind, reason]));
+      if (!keys.every((key) => ['tests', 'gap', 'inapplicable'].includes(key)) || !Array.isArray(target.tests) || !target.tests.length || !reasons.length) {
+        problems.push(`${id}: a partial mapping is { "tests": [...] } with a "gap", an "inapplicable" or both, each a reason or a list of reasons`);
+        continue;
+      }
+      checkTests(id, target.tests);
+      const empty = ['gap', 'inapplicable'].filter((kind) => Array.isArray(target[kind]) && !target[kind].length);
+      if (empty.length) {
+        problems.push(`${id}: a partial "${empty.join('" and "')}" list must not be empty`);
+        continue;
+      }
+      const malformed = reasons.filter(([, reason]) => typeof reason !== 'string' || !reason.trim());
+      if (malformed.length) {
+        problems.push(`${id}: every partial reason must be a non-empty string, not ${JSON.stringify(malformed.map(([, reason]) => reason))}`);
+        continue;
+      }
+      if (reasons.map(([kind, reason]) => checkReason(id, `${kind}: ${reason}`)).every(Boolean)) counts.partial += 1;
+    } else {
+      const kind = checkReason(id, target);
+      if (kind) counts[kind] += 1;
+    }
+  }
+  if (problems.length) throw new Error(`${component}:\n  ${problems.join('\n  ')}`);
+  return counts;
+}
+
+const coverage = [];
+function evidenceCells(entry, component) {
+  if (!entry) return '— | —';
+  if (!existsSync(join(dir, entry.implementation)) || !entry.tests?.length) {
+    throw new Error(`Missing implementation or named tests for ${entry.implementation}`);
+  }
+  for (const name of entry.tests) {
+    if (!testFile(name)) throw new Error(`Missing named test ${name}`);
+  }
+  if (component) coverage.push([component, mappedCases(component, entry)]);
+  const links = entry.tests.map((name) => `[${name}](${testFile(name)})`).join('<br>');
+  return `[Contract](${entry.implementation}) | ${links}`;
 }
 for (const name of Object.keys(pins.components)) {
   if (!components.includes(name)) throw new Error(`Upstream component missing: ${name}`);
@@ -60,7 +249,12 @@ const lines = [
 for (const name of components) {
   const title = name.split('-').map((part) => part === 'otp' ? 'OTP' : part[0].toUpperCase() + part.slice(1)).join(' ');
   const definition = `[${title}](${source}${componentDir}/${name}.mdx)`;
-  lines.push(`| ${definition} | ${evidenceCells(pins.components[name])} |`);
+  lines.push(`| ${definition} | ${evidenceCells(pins.components[name], name)} |`);
+}
+lines.push('', '## Upstream test cases of implemented components', '', 'The README section "Check compatibility" states which upstream cases belong to a component. Each maps to Exact tests or a reason in compatibility.json.', '', '| Component | Cases | Covered | Partly covered | Gap | Inapplicable | Unrelated |', '| --- | --- | --- | --- | --- | --- | --- |');
+for (const [component, counts] of coverage) {
+  const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
+  lines.push(`| ${component} | ${total} | ${counts.covered} | ${counts.partial} | ${counts.gap} | ${counts.inapplicable} | ${counts.unrelated} |`);
 }
 lines.push('', `## Named helpers (${helperNames.length})`, '', '| Helper | Exact implementation or recipe | Web evidence |', '| --- | --- | --- |');
 for (const [name, target] of Object.entries(helpers)) {
@@ -78,9 +272,8 @@ for (const [path, target] of Object.entries(otherExports)) {
 const rendered = lines.join('\n') + '\n';
 const catalog = join(dir, 'CATALOG.md');
 const outputs = [[catalog, rendered]];
-if (checkout) outputs.push([snapshot, JSON.stringify(inventory, null, 2) + '\n']);
 for (const [path, content] of outputs) {
   if (mode === '--write') writeFileSync(path, content);
   else if (readFileSync(path, 'utf8') !== content) throw new Error(`${path} differs. Run catalog:update to regenerate it.`);
 }
-console.log(components.length + ' components, ' + helperNames.length + ' named helpers');
+console.log(components.length + ' components, ' + helperNames.length + ' named helpers, ' + cases.length + ' upstream cases');

@@ -7,11 +7,35 @@ component AlertDialog
     cancelLabel: string
     destructive: bool
     onConfirm: action
+    onCancel: action
+  state focused = ""
+  state confirmed = false
+  action accept
+    confirmed = true
+  action closed
+    if confirmed
+      confirmed = false
+      onConfirm()
+    else
+      onCancel()
+  action track(e: FocusEvent)
+    focused = e.target
+  action cycle(k: string, e: KeyboardEvent)
+    if k == "Tab"
+      preventDefault()
+      if focused == `${id}-cancel`
+        focus(`${id}-confirm`)
+      else if focused == `${id}-confirm`
+        focus(`${id}-cancel`)
+      else if e.shiftKey
+        focus(`${id}-confirm`)
+      else
+        focus(`${id}-cancel`)
   view
-    dialog id=id role="alertdialog" aria-labelledby=`${id}-title` aria-describedby=`${id}-description`
+    dialog id=id testId=id role="alertdialog" aria-modal=true aria-labelledby=`${id}-title` aria-describedby=`${id}-description` focusin=track keycapture=cycle close=closed
       text title id=`${id}-title` testId=`${id}-title` role="heading" aria-level=2
-      text description id=`${id}-description` testId=`${id}-description`
-      button commandfor=id command="close" testId=`${id}-cancel`
+      text description id=`${id}-description` testId=`${id}-description` role="paragraph"
+      button id=`${id}-cancel` commandfor=id command="close" testId=`${id}-cancel`
         text cancelLabel
-      button press=onConfirm destructive=destructive commandfor=id command="close" testId=`${id}-confirm`
+      button id=`${id}-confirm` press=accept destructive=destructive commandfor=id command="close" testId=`${id}-confirm`
         text confirmLabel
