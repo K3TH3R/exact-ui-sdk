@@ -1,0 +1,39 @@
+use AlertDialog from "exact-ui-sdk"
+use Button from "exact-ui-sdk"
+use Field from "exact-ui-sdk"
+
+component AuthControls
+  state identifier = ""
+  state error = ""
+  state busy = false
+  state activations = 0
+  state submissions = 0
+  state confirmations = 0
+  action edit(value: string)
+    identifier = value
+    error = ""
+  action pressSubmit
+    activations = activations + 1
+    submit()
+  action submit
+    if not busy
+      if identifier.trim() == ""
+        error = "Enter your identifier."
+        focus("identifier")
+      else
+        busy = true
+        submissions = submissions + 1
+  action finish
+    busy = false
+  action confirm
+    confirmations = confirmations + 1
+  view
+    column
+      Field(id="identifier", label="Identifier", hint="Use your sign-in identifier.", error=error, value=identifier, autocomplete="username", inputMode="text", onInput=edit, onSubmit=submit)
+      Button(id="submit", label="Sign in", disabled=false, pending=busy, onPress=pressSubmit)
+      button "Finish request" testId="finish" press=finish
+      button "Review" testId="open" commandfor="review" command="show-modal"
+      AlertDialog(id="review", title="Continue?", description="Confirm this action.", confirmLabel="Continue", cancelLabel="Cancel", destructive=false, onConfirm=confirm)
+      text `${activations}` testId="activations"
+      text `${submissions}` testId="submissions"
+      text `${confirmations}` testId="confirmations"

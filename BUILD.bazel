@@ -1,0 +1,26 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library", "js_test")
+
+js_library(
+    name = "manifest",
+    srcs = ["package.json"],
+    visibility = ["//product/tooling/boundaries:__pkg__"],
+)
+
+js_test(
+    name = "catalog_test",
+    size = "small",
+    args = ["--check"],
+    data = glob(["*.contract"]) + [
+        "CATALOG.md",
+        "compatibility.json",
+        "test/app.test.contract",
+        "upstream-inventory.json",
+    ],
+    entry_point = "catalog.mjs",
+    visibility = ["//:__pkg__"],
+)
+
+exports_files(
+    ["BUILD.bazel"],
+    visibility = ["//:__pkg__"],
+)

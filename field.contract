@@ -1,0 +1,21 @@
+component Field
+  props
+    id: string
+    label: string
+    hint: string
+    error: string
+    value: string
+    autocomplete: string
+    inputMode: string
+    onInput: action
+    onSubmit: action
+  action focusInput
+    focus(id)
+  view
+    column
+      text label id=`${id}-label` testId=`${id}-label` press=focusInput tabindex=-1
+      input id=id testId=id value=value input=onInput submit=onSubmit
+        inputmode=inputMode autocomplete=autocomplete
+        aria-labelledby=`${id}-label` aria-describedby=(error == "" ? `${id}-hint` : `${id}-hint ${id}-error`) aria-invalid=(error != "")
+      text hint id=`${id}-hint` testId=`${id}-hint`
+      text error id=`${id}-error` testId=`${id}-error` aria-live="polite"
