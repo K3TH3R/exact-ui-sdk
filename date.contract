@@ -1,0 +1,62 @@
+shape DateParts
+  year: number
+  month: number
+  day: number
+
+fn dateDigits(s: string): bool = s.length > 0 and s.split("").filter(c => "0123456789".includes(c)).length == s.length
+fn dateShaped(s: string): bool = s.length == 10 and s.slice(4, 5) == "-" and s.slice(7, 8) == "-" and dateDigits(s.slice(0, 4)) and dateDigits(s.slice(5, 7)) and dateDigits(s.slice(8, 10))
+fn dateNumber(s: string): number = match parseNumber(s) { case some(n) => n, case none => 0 }
+fn dateWhole(n: number): bool = floor(n) == n
+fn dateLeap(year: number): bool = (year % 4 == 0 and year % 100 != 0) or year % 400 == 0
+fn daysInMonth(year: number, month: number): number = not dateWhole(month) ? 0 : month == 2 and dateLeap(year) ? 29 : match [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31].at(month - 1) { case some(n) => month >= 1 ? n : 0, case none => 0 }
+fn dateReal(year: number, month: number, day: number): bool = dateWhole(year) and dateWhole(month) and dateWhole(day) and year >= 1 and year <= 9999 and month >= 1 and month <= 12 and day >= 1 and day <= daysInMonth(year, month)
+fn datePad(n: number, width: number): string = `0000${n}`.slice(0 - width)
+fn dateFormat(year: number, month: number, day: number): string = `${datePad(year, 4)}-${datePad(month, 2)}-${datePad(day, 2)}`
+fn isISODate(value: string): bool = dateShaped(value) and dateReal(dateNumber(value.slice(0, 4)), dateNumber(value.slice(5, 7)), dateNumber(value.slice(8, 10)))
+fn dateParts(date: string): option<DateParts> = isISODate(date) ? some(DateParts(year=dateNumber(date.slice(0, 4)), month=dateNumber(date.slice(5, 7)), day=dateNumber(date.slice(8, 10)))) : none
+fn isoDate(year: number, month: number, day: number): string = dateReal(year, month, day) ? dateFormat(year, month, day) : ""
+fn toISODate(epochMs: number, utcOffset: number): string = formatDate(epochMs, utcOffset, "iso")
+fn dateMod(a: number, b: number): number = a - floor(a / b) * b
+fn dateToDays(year: number, month: number, day: number): number = dateEraDays(month <= 2 ? year - 1 : year, month, day)
+fn dateEraDays(shifted: number, month: number, day: number): number = floor(shifted / 400) * 146097 + dateOfEra(shifted - floor(shifted / 400) * 400, floor((153 * dateMod(month + 9, 12) + 2) / 5) + day - 1) - 719468
+fn dateOfEra(yearOfEra: number, dayOfYear: number): number = yearOfEra * 365 + floor(yearOfEra / 4) - floor(yearOfEra / 100) + dayOfYear
+fn dateFromDays(days: number): string = dateFromEra(floor((days + 719468) / 146097), days + 719468 - floor((days + 719468) / 146097) * 146097)
+fn dateFromEra(era: number, dayOfEra: number): string = dateFromYearOfEra(era, dayOfEra, floor((dayOfEra - floor(dayOfEra / 1460) + floor(dayOfEra / 36524) - floor(dayOfEra / 146096)) / 365))
+fn dateFromYearOfEra(era: number, dayOfEra: number, yearOfEra: number): string = dateFromDayOfYear(yearOfEra + era * 400, dayOfEra - (365 * yearOfEra + floor(yearOfEra / 4) - floor(yearOfEra / 100)))
+fn dateFromDayOfYear(year: number, dayOfYear: number): string = dateFromShiftedMonth(year, dayOfYear, floor((5 * dayOfYear + 2) / 153))
+fn dateFromShiftedMonth(year: number, dayOfYear: number, shiftedMonth: number): string = dateFormat(year + (shiftedMonth >= 10 ? 1 : 0), (shiftedMonth < 10 ? shiftedMonth + 3 : shiftedMonth - 9), dayOfYear - floor((153 * shiftedMonth + 2) / 5) + 1)
+fn dateFirstDay(): number = dateToDays(1, 1, 1)
+fn dateLastDay(): number = dateToDays(9999, 12, 31)
+fn dateClampDays(days: number): number = min(max(days, dateFirstDay()), dateLastDay())
+fn dateDays(date: string): number = dateToDays(dateNumber(date.slice(0, 4)), dateNumber(date.slice(5, 7)), dateNumber(date.slice(8, 10)))
+fn addDays(date: string, days: number): string = isISODate(date) ? dateFromDays(dateClampDays(dateDays(date) + days)) : ""
+fn addMonths(date: string, months: number): string = isISODate(date) ? dateMonthIndex(dateNumber(date.slice(0, 4)) * 12 + dateNumber(date.slice(5, 7)) - 1 + months, dateNumber(date.slice(8, 10))) : ""
+fn dateMonthIndex(index: number, day: number): string = floor(index / 12) < 1 ? "0001-01-01" : floor(index / 12) > 9999 ? "9999-12-31" : dateFormat(floor(index / 12), index - floor(index / 12) * 12 + 1, min(day, daysInMonth(floor(index / 12), index - floor(index / 12) * 12 + 1)))
+fn addYears(date: string, years: number): string = addMonths(date, years * 12)
+fn daysBetween(from: string, to: string): option<number> = isISODate(from) and isISODate(to) ? some(dateDays(to) - dateDays(from)) : none
+fn dateWeekday(date: string): number = dateMod(dateDays(date) + 4, 7)
+fn weekday(date: string): option<number> = isISODate(date) ? some(dateWeekday(date)) : none
+fn dateWeekOffset(date: string, weekStartsOn: number): number = dateMod(dateWeekday(date) - weekStartsOn, 7)
+fn dateInRange(days: number): bool = days >= dateFirstDay() and days <= dateLastDay()
+fn dateFromDaysInRange(days: number): string = dateInRange(days) ? dateFromDays(days) : ""
+fn startOfWeek(date: string, weekStartsOn: number): string = isISODate(date) ? dateFromDaysInRange(dateDays(date) - dateWeekOffset(date, weekStartsOn)) : ""
+fn endOfWeek(date: string, weekStartsOn: number): string = isISODate(date) ? dateFromDaysInRange(dateDays(date) - dateWeekOffset(date, weekStartsOn) + 6) : ""
+fn startOfMonth(date: string): string = isISODate(date) ? `${date.slice(0, 8)}01` : ""
+fn endOfMonth(date: string): string = isISODate(date) ? isoDate(dateNumber(date.slice(0, 4)), dateNumber(date.slice(5, 7)), daysInMonth(dateNumber(date.slice(0, 4)), dateNumber(date.slice(5, 7)))) : ""
+fn isSameMonth(a: string, b: string): bool = a.slice(0, 7) == b.slice(0, 7)
+fn clampDate(date: string, earliest: string, latest: string): string = earliest != "" and date < earliest ? earliest : latest != "" and date > latest ? latest : date
+fn dateGridStart(month: string, weekStartsOn: number): number = dateDays(startOfMonth(month)) - dateWeekOffset(startOfMonth(month), weekStartsOn)
+fn monthGrid(month: string, weekStartsOn: number, fixedWeeks: bool): string[][] = isISODate(month) ? dateGridFrom(dateGridStart(month, weekStartsOn), (fixedWeeks ? 6 : ceil((dateDays(endOfMonth(month)) - dateGridStart(month, weekStartsOn) + 1) / 7))) : []
+fn dateGridFrom(start: number, count: number): string[][] = range(count).map(row => range(7).map(column => dateFromDaysInRange(start + row * 7 + column)))
+fn dateWeekDays(): string[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
+fn dateSunday(): string[] = ["AG", "AS", "BD", "BR", "BS", "BT", "BW", "BZ", "CA", "CO", "DM", "DO", "ET", "GT", "GU", "HK", "HN", "ID", "IL", "IN", "IS", "JM", "JP", "KE", "KH", "KR", "LA", "MH", "MM", "MO", "MT", "MX", "MZ", "NI", "NP", "PA", "PE", "PH", "PK", "PR", "PT", "PY", "SA", "SG", "SV", "TH", "TT", "TW", "UM", "US", "VE", "VI", "WS", "YE", "ZA", "ZW"]
+fn dateSaturday(): string[] = ["AF", "BH", "DJ", "DZ", "EG", "IQ", "IR", "JO", "KW", "LY", "OM", "QA", "SD", "SY"]
+fn dateRegionDay(region: string): number = dateSunday().includes(region) ? 0 : region == "MV" ? 5 : dateSaturday().includes(region) ? 6 : 1
+fn weekTags(locale: string): string[] = locale.toLowerCase().split("-")
+fn weekAt(tags: string[], i: number): string = match tags.at(i) { case some(t) => t, case none => "" }
+fn weekAfterScript(tags: string[]): number = weekAt(tags, 1).length == 4 ? 2 : 1
+fn weekRegion(tags: string[]): string = weekAt(tags, weekAfterScript(tags)).length == 2 ? weekAt(tags, weekAfterScript(tags)).toUpperCase() : ""
+fn weekKeyword(tags: string[], key: string): string = tags.indexOf("u") > 0 and tags.indexOf(key) > tags.indexOf("u") ? weekAt(tags, tags.indexOf(key) + 1) : ""
+fn weekRg(tags: string[]): string = weekKeyword(tags, "rg").length == 6 and weekKeyword(tags, "rg").slice(2) == "zzzz" ? weekKeyword(tags, "rg").slice(0, 2).toUpperCase() : ""
+fn weekDay(tags: string[]): number = dateWeekDays().indexOf(weekKeyword(tags, "fw")) >= 0 ? dateWeekDays().indexOf(weekKeyword(tags, "fw")) : dateRegionDay(weekRg(tags) != "" ? weekRg(tags) : weekRegion(tags))
+fn firstDayOfWeek(locale: string): number = locale.split("").filter(c => "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-".includes(c)).length == locale.length ? weekDay(weekTags(locale)) : 1

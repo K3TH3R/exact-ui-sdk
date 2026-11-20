@@ -1,4 +1,9 @@
+import { readFileSync } from 'node:fs';
+
 const EXACT = { exact: true };
+const WEEK = JSON.parse(readFileSync(new URL('./week-corpus.json', import.meta.url), 'utf8'));
+const weekChunks = () => Array.from({ length: Math.ceil(WEEK.cases.length / 25) }, (_, i) => WEEK.cases.slice(i * 25, i * 25 + 25).map(([tag]) => tag));
+const weekMismatches = (answers) => WEEK.cases.map(([tag, expected], i) => [tag, expected, answers[i]]).filter(([, expected, answer]) => answer !== String(expected)).map(([tag, expected, answer]) => `${JSON.stringify(tag)} gave ${answer}, expected ${expected}`);
 const pick = (element, keys) => element && Object.fromEntries(keys.map((key) => [key, key === 'states' ? element.states : element[key]]));
 
 export default [
@@ -3494,6 +3499,146 @@ export default [
     },
   },
   {
+    name: 'Announcements have a polite status and an assertive alert region before the first announcement, and read text 100 ms later, politely unless asked to interrupt',
+    async run({ tap, press, ax, attribute, text, wait, findings, equal }) {
+      await tap('page-announce');
+      equal([pick(await ax('announcements-polite'), ['role']), pick(await ax('announcements-assertive'), ['role'])], [{ role: 'status' }, { role: 'alert' }], 'the live regions before the first announcement');
+      equal([await attribute('announcements-polite', 'aria-live'), await attribute('announcements-polite', 'aria-atomic'), await attribute('announcements-assertive', 'aria-live'), await attribute('announcements-assertive', 'aria-atomic')], ['polite', 'true', 'assertive', 'true'], 'aria-live and aria-atomic on the live regions');
+      equal([await text('announcements-polite'), await text('announcements-assertive')], ['', ''], 'the live regions before the first announcement');
+      await press('button', 'Copy', EXACT);
+      equal(await text('announcements-polite'), '', 'the polite region as Copy announces');
+      await wait(83);
+      equal(await text('announcements-polite'), '', 'the polite region 83 ms after Copy');
+      await wait(34);
+      equal(await text('announcements-polite'), 'Copied', 'the polite region 117 ms after Copy');
+      await press('button', 'Fail to copy', EXACT);
+      await wait(117);
+      equal([await text('announcements-assertive'), await text('announcements-polite')], ["Couldn't copy", 'Copied'], 'the assertive and polite regions 117 ms after Fail to copy');
+      equal(await findings(), [], 'findings with both regions holding text');
+    },
+  },
+  {
+    name: 'Announcements read the same text twice by clearing the region first, replace text still waiting with a newer one and ignore empty text',
+    async run({ tap, press, wait, evaluate, equal }) {
+      const watch = () => evaluate(`(() => {
+        window.__heard = { polite: [], assertive: [] };
+        for (const which of ['polite', 'assertive']) {
+          const region = document.querySelector('[data-testid="announcements-' + which + '"]');
+          new MutationObserver(() => window.__heard[which].push(region.textContent)).observe(region, { childList: true, characterData: true, subtree: true });
+        }
+      })()`);
+      const runs = (texts) => texts.filter((text, index) => index === 0 || text !== texts[index - 1]);
+      const heard = async () => { const all = await evaluate('window.__heard'); return { polite: runs(all.polite), assertive: runs(all.assertive) }; };
+      await tap('page-announce');
+      await watch();
+      await press('button', 'Copy', EXACT);
+      await wait(200);
+      await press('button', 'Copy', EXACT);
+      await wait(200);
+      equal((await heard()).polite, ['Copied', '', 'Copied'], 'the polite region after Copy twice');
+      await watch();
+      await press('button', 'Save', EXACT);
+      await wait(50);
+      await press('button', 'Saved', EXACT);
+      await wait(200);
+      equal((await heard()).polite, ['', 'Saved'], 'the polite region, repeats collapsed, after Save and Saved 50 ms apart');
+      await watch();
+      await press('button', 'Announce nothing', EXACT);
+      await wait(200);
+      equal(await heard(), { polite: [], assertive: [] }, 'the live regions after an empty announcement');
+    },
+  },
+  {
+    name: 'Inline notice shows its text and announces it, politely for a status and assertively for an error, without being a live region itself',
+    async run({ tap, press, byText, exposed, attribute, text, visible, wait, equal }) {
+      await tap('page-announce');
+      await press('button', 'Send code', EXACT);
+      equal([await text('notice'), await visible('notice'), await attribute('notice', 'aria-live'), await attribute('notice', 'role')], ['Code sent. Check your email.', true, null, null], 'the notice after Send code');
+      equal([await byText('Code sent. Check your email.'), await exposed('notice')], [['notice'], true], 'the one text Code sent. Check your email., in the accessibility tree');
+      await wait(117);
+      equal([await text('announcements-polite'), await text('announcements-assertive')], ['Code sent. Check your email.', ''], 'the live regions 117 ms after Send code');
+      await press('button', 'Check code', EXACT);
+      await wait(117);
+      equal([await text('notice'), await text('announcements-assertive')], ["That code didn't work. Check it and try again.", "That code didn't work. Check it and try again."], 'the notice and the assertive region 117 ms after Check code');
+    },
+  },
+  {
+    name: 'Inline notice in a dialog is announced through the dialog\'s own regions while the page\'s are out of the accessibility tree',
+    async run({ tap, press, exposed, text, wait, equal }) {
+      await tap('page-announce');
+      equal([await exposed('announcements-polite'), await exposed('dialog-announcements-polite')], [true, false], 'the page and dialog regions in the accessibility tree while the dialog is closed');
+      await press('button', 'Confirm it is you', EXACT);
+      await press('button', 'Check code in dialog', EXACT);
+      await wait(117);
+      equal([await text('dialog-notice'), await text('dialog-announcements-assertive')], ['That code has expired. We sent a new one.', 'That code has expired. We sent a new one.'], 'the dialog notice and the dialog\'s assertive region 117 ms after Check code in dialog');
+      equal([await exposed('dialog-announcements-assertive'), await exposed('announcements-assertive')], [true, false], 'the dialog and page regions in the accessibility tree while the dialog is open');
+      await press('button', 'Close', EXACT);
+      equal([await exposed('dialog-announcements-assertive'), await exposed('announcements-assertive')], [false, true], 'the dialog and page regions in the accessibility tree once the dialog closes');
+    },
+  },
+  {
+    name: 'Announcements page has no layout finding at the largest text size, with a notice on the page or in its dialog, other than its live regions holding text',
+    async run({ tap, press, wait, text, largestText, equal }) {
+      const judged = (lines) => lines.filter((line) => !/^\s+clipped\s+(dialog-)?announcements-(polite|assertive) /.test(line));
+      await tap('page-announce');
+      await press('button', 'Check code', EXACT);
+      await wait(117);
+      equal(await text('announcements-assertive'), "That code didn't work. Check it and try again.", 'the assertive region before the layout check');
+      equal(judged(await largestText('the announcements page with a notice')), [], 'largest text size findings on the announcements page, other than its live regions clipping their text');
+      await press('button', 'Confirm it is you', EXACT);
+      await press('button', 'Check code in dialog', EXACT);
+      await wait(117);
+      equal(await text('dialog-announcements-assertive'), 'That code has expired. We sent a new one.', "the dialog's assertive region before the layout check");
+      equal(judged(await largestText('the announcements dialog with a notice')), [], 'largest text size findings with the dialog notice, other than the live regions clipping their text');
+    },
+  },
+  {
+    name: 'Focus recovery page has no layout finding at the largest text size',
+    async run({ tap, largestText, equal }) {
+      await tap('page-focus');
+      equal(await largestText('the focus page'), [], 'largest text size findings on the focus page');
+    },
+  },
+  {
+    name: 'Date page has no layout finding at the largest text size',
+    async run({ tap, largestText, equal }) {
+      await tap('page-date');
+      equal(await largestText('the date page'), [], 'largest text size findings on the date page');
+    },
+  },
+  {
+    name: 'Focus moves to the caller\'s target from an ancestor that holds it',
+    async run({ tap, focus, evaluate, focusedId, equal }) {
+      await tap('page-focus');
+      await focus('focus-main');
+      equal(await focusedId(), 'focus-main', 'the focus on the ancestor');
+      await evaluate(`document.querySelector('[data-testid="focus-into-main"]').click()`);
+      equal(await focusedId(), 'main-next', 'the focus after the caller moved it from the ancestor');
+    },
+  },
+  {
+    name: 'Focus recovery holder is empty in Chromium once a removed row\'s focus falls back outside every part',
+    async run({ tap, text, focusedId, equal }) {
+      await tap('page-focus');
+      for (const id of ['laptop', 'phone', 'tablet']) await tap(`end-${id}`);
+      equal([await focusedId(), await text('focus-holder')], ['devices-heading', 'holder:none'], 'the focus and the holder after the last session ended');
+    },
+  },
+  {
+    name: 'Date first day of the week gives the expected day for every tag in the recorded corpus',
+    async run({ tap, evaluate, text, equal }) {
+      await tap('page-date');
+      const answers = [];
+      for (const chunk of weekChunks()) {
+        await evaluate(`((el, value) => { el.value = value; el.dispatchEvent(new InputEvent('input', { inputType: 'insertText', bubbles: true })); })(document.querySelector('[data-testid="week-corpus"]'), ${JSON.stringify(chunk.join('\n'))})`);
+        const found = (await text('week-answers')).split('');
+        equal(found.length, chunk.length, `the number of answers for the corpus from ${JSON.stringify(chunk[0])}`);
+        answers.push(...found);
+      }
+      equal(weekMismatches(answers), [], `tags whose first day differs from the corpus's expected column, of ${WEEK.cases.length}`);
+    },
+  },
+  {
     name: 'The fixture raises no console or page error across every check',
     async run({ tap, key, type, pageErrors, equal }) {
       await tap('open');
@@ -3825,6 +3970,104 @@ export default [
       const page = await pageAt(null);
       const look = (testId) => page.locator(`[data-testid="${testId}"]`).evaluate((el) => { const s = getComputedStyle(el); return [s.minWidth, s.minHeight, s.borderTopStyle, s.borderTopLeftRadius, s.paddingTop, s.backgroundColor]; });
       equal(await look('rename-session'), await look('raw-rename'), 'the look of the icon Button beside a native button holding the same symbol');
+    },
+  },
+  {
+    name: 'WebKit: focus recovery moves focus from an ended session to the row that takes its place, then the last row, then the heading, and leaves focus that moved elsewhere',
+    engine: 'webkit',
+    async run({ pageAt, click, focusedId, equal }) {
+      const page = await pageAt('page-focus');
+      await click(page, 'end-laptop');
+      equal(await focusedId(page), 'end-phone', 'the focus after ending laptop, the first session');
+      await click(page, 'end-tablet');
+      equal(await focusedId(page), 'end-phone', 'the focus after ending tablet, the last session');
+      await click(page, 'end-phone');
+      equal(await focusedId(page), 'devices-heading', 'the focus after ending phone, the only session');
+      equal(await page.locator('[data-testid="focus-holder"]').textContent(), 'holder:[phone]', 'the holder once the last session ended, which WebKit leaves as the removed row since it sends no focusout');
+      await click(page, 'focus-restore');
+      await click(page, 'tree-b');
+      equal(await focusedId(page), 'tree-a', 'the focus after removing the child b');
+      await click(page, 'focus-end-phone');
+      equal(await focusedId(page), 'focus-end-phone', 'the focus after a press outside the rows ended phone');
+    },
+  },
+  {
+    name: 'WebKit: focus follows a task the caller moves to another list, a later removal recovers focus, and a later move leaves focus that went elsewhere',
+    engine: 'webkit',
+    async run({ pageAt, click, key, focus, focusedId, equal }) {
+      const page = await pageAt('page-focus', { clock: 'real' });
+      await focus(page, 'task-write');
+      await key(page, 'Enter');
+      equal([await focusedId(page), await page.locator('[data-testid="done-tasks"]').textContent()], ['task-write', 'write'], 'the focus and the done list after Enter on write');
+      await click(page, 'later-laptop');
+      await page.waitForTimeout(450);
+      equal(await focusedId(page), 'end-phone', 'the focus once laptop ended 300 ms after its press');
+      await click(page, 'task-later-review');
+      await click(page, 'focus-outside');
+      await page.waitForTimeout(450);
+      equal(await focusedId(page), 'focus-outside', 'the focus once review moved 300 ms after focus went outside');
+      await click(page, 'focus-lock');
+      equal(await focusedId(page), 'focus-after', 'the focus after Lock disabled itself');
+    },
+  },
+  {
+    name: 'WebKit: focus recovery reports nothing for moves inside a part, and recovers a row keyed with an empty string and a part whose key changed',
+    engine: 'webkit',
+    async run({ pageAt, click, key, focus, focusedId, equal }) {
+      const page = await pageAt('page-focus');
+      const log = () => page.locator('[data-testid="focus-log"]').textContent();
+      await focus(page, 'end-laptop');
+      await key(page, 'Tab');
+      equal([await focusedId(page), await log()], ['later-laptop', '[laptop]'], 'the focus and the reports after Tab inside the laptop row');
+      await key(page, 'Tab');
+      equal([await focusedId(page), await log()], ['end-phone', '[laptop],none,[phone]'], 'the focus and the reports after Tab into the phone row');
+      await click(page, 'blank-');
+      equal(await focusedId(page), 'blank-x', 'the focus after removing the row keyed with an empty string');
+      await click(page, 'draft-save');
+      await key(page, 'Tab');
+      equal([await focusedId(page), await page.locator('[data-testid="focus-holder"]').textContent()], ['draft-remove', 'holder:[saved]'], 'the focus and the holder after saving the draft and Tab inside it');
+      await key(page, 'Enter');
+      equal(await focusedId(page), 'draft-fallback', 'the focus after removing the part whose key changed from draft to saved');
+    },
+  },
+  {
+    name: 'WebKit: date first day of the week gives the expected day for every tag in the recorded corpus',
+    engine: 'webkit',
+    async run({ pageAt, equal }) {
+      const page = await pageAt('page-date');
+      const answers = [];
+      for (const chunk of weekChunks()) {
+        await page.locator('[data-testid="week-corpus"]').evaluate((el, value) => { el.value = value; el.dispatchEvent(new InputEvent('input', { inputType: 'insertText', bubbles: true })); }, chunk.join('\n'));
+        await page.waitForTimeout(150);
+        const found = (await page.locator('[data-testid="week-answers"]').textContent()).split('');
+        equal(found.length, chunk.length, `the number of answers for the corpus from ${JSON.stringify(chunk[0])}`);
+        answers.push(...found);
+      }
+      equal(weekMismatches(answers), [], `tags whose first day differs from the corpus's expected column, of ${WEEK.cases.length}`);
+    },
+  },
+  {
+    name: 'WebKit: announcements clear the region and write each text 100 ms later, the same text twice included',
+    engine: 'webkit',
+    async run({ pageAt, equal }) {
+      const page = await pageAt('page-announce', { clock: 'real' });
+      await page.evaluate(() => {
+        window.__heard = [];
+        window.__pressed = [];
+        const region = document.querySelector('[data-testid="announcements-polite"]');
+        document.querySelector('[data-testid="announce-copy"]').addEventListener('click', () => window.__pressed.push(performance.now()), true);
+        new MutationObserver(() => window.__heard.push([region.textContent, performance.now()])).observe(region, { childList: true, characterData: true, subtree: true });
+      });
+      for (let press = 0; press < 2; press += 1) {
+        await page.locator('[data-testid="announce-copy"]').click();
+        await page.waitForTimeout(500);
+      }
+      const { heard, pressed } = await page.evaluate(() => ({ heard: window.__heard, pressed: window.__pressed }));
+      const runs = heard.filter(([text], index) => index === 0 || text !== heard[index - 1][0]);
+      equal(runs.map(([text]) => text), ['Copied', '', 'Copied'], 'every text the polite region held after Copy twice');
+      const written = runs.filter(([text]) => text === 'Copied').map(([, at], index) => Math.round(at - pressed[index]));
+      equal(written.map((after) => after >= 100 && after < 450), [true, true], `each Copied written 100 to 450 ms after its press (${written.join(' and ')} ms)`);
+      equal(Math.round(runs[1][1] - pressed[1]) < 100, true, 'the region emptied within 100 ms of the second press');
     },
   },
 ];

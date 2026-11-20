@@ -1,0 +1,27 @@
+shape Announcement
+  text: string
+  next: string
+  writeAt: number
+
+shape Announcer
+  polite: Announcement
+  assertive: Announcement
+
+fn announceQuiet(): Announcement = Announcement(text="", next="", writeAt=-1)
+fn announcer(): Announcer = Announcer(polite=announceQuiet(), assertive=announceQuiet())
+fn announceClear(a: Announcement, text: string, now: number): Announcement = Announcement(text="", next=text, writeAt=now + 100)
+fn announce(a: Announcer, text: string, priority: enum<"polite", "assertive">, now: number): Announcer = text == "" ? a : priority == "assertive" ? Announcer(polite=a.polite, assertive=announceClear(a.assertive, text, now)) : Announcer(polite=announceClear(a.polite, text, now), assertive=a.assertive)
+fn announceReady(a: Announcement, now: number): bool = a.writeAt >= 0 and now >= a.writeAt
+fn announceStep(a: Announcement, now: number): Announcement = announceReady(a, now) ? Announcement(text=a.next, next="", writeAt=-1) : a
+fn announceDue(a: Announcer, now: number): bool = announceReady(a.polite, now) or announceReady(a.assertive, now)
+fn announceWrite(a: Announcer, now: number): Announcer = Announcer(polite=announceStep(a.polite, now), assertive=announceStep(a.assertive, now))
+fn announcing(a: Announcer): bool = a.polite.writeAt >= 0 or a.assertive.writeAt >= 0
+
+component Announcements
+  props
+    id: string
+    announcer: Announcer
+  view
+    column id=id testId=id position="absolute" width="0.0625rem" height="0.0625rem" margin="-0.0625rem" padding=0 border-width=0 overflow="hidden" clip-path="inset(50%)" white-space="nowrap"
+      text announcer.polite.text id=`${id}-polite` testId=`${id}-polite` role="status" aria-live="polite" aria-atomic=true
+      text announcer.assertive.text id=`${id}-assertive` testId=`${id}-assertive` role="alert" aria-live="assertive" aria-atomic=true

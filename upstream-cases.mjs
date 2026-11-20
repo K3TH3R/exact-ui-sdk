@@ -88,10 +88,12 @@ const METHODS = {
 };
 
 export class Upstream {
-  constructor({ read, exists, components }) {
+  constructor({ read, exists, components, helpers = [] }) {
     this.read = read;
     this.exists = exists;
     this.components = new Set(components);
+    this.helpers = new Set(helpers);
+    this.entries = [];
     this.sources = new Map();
   }
 
@@ -409,6 +411,34 @@ export class Upstream {
     return used;
   }
 
+  unitsUsed(reached) {
+    const used = new Set();
+    const count = (from, specifier, name) => {
+      const target = this.resolve(from.path, specifier);
+      if (!target?.startsWith('packages/core/src/')) return;
+      if (this.helpers.has(name)) used.add(name);
+      for (const [entry, { file, names, from: sources }] of this.entries) if ((target === file && names.has(name)) || sources.get(target)?.has(name)) used.add(entry);
+    };
+    for (const { node, file } of reached) {
+      const walk = (child) => {
+        if (ts.isCallExpression(child) && child.expression.kind === ts.SyntaxKind.ImportKeyword && child.arguments[0] && ts.isStringLiteralLike(child.arguments[0])) {
+          let holder = child.parent;
+          while (holder && (ts.isAwaitExpression(holder) || ts.isParenthesizedExpression(holder))) holder = holder.parent;
+          if (holder && ts.isVariableDeclaration(holder) && ts.isObjectBindingPattern(holder.name)) {
+            for (const element of holder.name.elements) count(file, child.arguments[0].text, (element.propertyName ?? element.name).getText());
+          }
+        }
+        if (ts.isIdentifier(child) && !(ts.isPropertyAccessExpression(child.parent) && child.parent.name === child)) {
+          const imported = file.imports.get(child.text);
+          if (imported) count(file, imported.specifier, imported.name);
+        }
+        ts.forEachChild(child, walk);
+      };
+      walk(node);
+    }
+    return used;
+  }
+
   fixturesIn(reached, scope) {
     const fixtures = new Set();
     const names = new Set();
@@ -482,7 +512,7 @@ export class Upstream {
       const reached = this.reach([{ node: callback, file }, ...rowNodes(env.bindings)], file);
       const used = this.componentsUsed(reached);
       for (const value of Object.values(env.bindings)) markers(value, used);
-      return [...used];
+      return Object.assign([...used], { units: [...this.unitsUsed(reached)].sort() });
     };
     const visit = (node, envs) => {
       if (ts.isForOfStatement(node) && ts.isVariableDeclarationList(node.initializer) && node.initializer.declarations.length === 1) {
@@ -530,7 +560,7 @@ export class Upstream {
             } else {
               for (const env of next) {
                 const uses = callback ? usesOf(callback, env) : SPEC.test(path) ? { fixtures: [], names: [] } : [];
-                cases.push({ title: [...env.path, env.title].join(' › '), uses: Array.isArray(uses) ? uses.sort() : uses });
+                cases.push({ title: [...env.path, env.title].join(' › '), uses: Array.isArray(uses) ? [...uses].sort() : uses, units: uses.units ?? [] });
               }
             }
             return;

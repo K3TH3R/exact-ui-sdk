@@ -82,6 +82,18 @@ The README section "Check compatibility" states which upstream cases belong to a
 | tabs | 150 | 34 | 10 | 64 | 31 | 11 |
 | toast | 130 | 43 | 14 | 58 | 12 | 3 |
 
+## Upstream test cases of implemented helpers and entry points
+
+A helper or entry point owns the core test cases that reach it, as the README section "Check compatibility" states. Each maps to Exact tests or a reason in compatibility.json.
+
+| Helper or entry point | Cases | Covered | Partly covered | Gap | Inapplicable | Unrelated |
+| --- | --- | --- | --- | --- | --- | --- |
+| createFocusRecovery | 23 | 2 | 0 | 0 | 0 | 21 |
+| keepFocus | 5 | 4 | 1 | 0 | 0 | 0 |
+| announce | 5 | 1 | 0 | 0 | 4 | 0 |
+| prepareAnnouncements | 1 | 1 | 0 | 0 | 0 | 0 |
+| @ui-sdk/core/date | 47 | 18 | 5 | 24 | 0 | 0 |
+
 ## Named helpers (134)
 
 | Helper | Exact implementation or recipe | Web evidence |
@@ -92,8 +104,8 @@ The README section "Check compatibility" states which upstream cases belong to a
 | [spatialMove](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/behaviors/focus.mdx#spatial-focus) | — | — |
 | [nearestInDirection](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/behaviors/focus.mdx#choose-a-target-without-moving-focus) | — | — |
 | [createTypeahead](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/behaviors/focus.mdx#typeahead) | — | — |
-| [createFocusRecovery](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/behaviors/focus.mdx#focus-recovery) | — | — |
-| [keepFocus](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/behaviors/focus.mdx#focus-that-follows-a-move) | — | — |
+| [createFocusRecovery](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/behaviors/focus.mdx#focus-recovery) | [Contract](focus.contract) | [Focus recovery moves focus from an ended session to the row that takes its place, then the last row, then the heading](test/app.test.contract)<br>[Focus recovery leaves focus where it is when the removed row does not hold it](test/app.test.contract)<br>[Focus recovery after a later removal goes to the row that takes its place while the removed row still holds focus](test/app.test.contract)<br>[Focus recovery lets the caller choose its own target, such as a removed child's parent](test/app.test.contract)<br>[Focus recovery page has no layout finding at the largest text size](test/app.ax.mjs)<br>[Focus recovery holder is empty in Chromium once a removed row's focus falls back outside every part](test/app.ax.mjs)<br>[Focus recovery names the part focus entered, and the outermost of nested parts](test/app.test.contract)<br>[WebKit: focus recovery moves focus from an ended session to the row that takes its place, then the last row, then the heading, and leaves focus that moved elsewhere](test/app.ax.mjs)<br>[WebKit: focus follows a task the caller moves to another list, a later removal recovers focus, and a later move leaves focus that went elsewhere](test/app.ax.mjs)<br>[Focus recovery moves focus from a removed row whose key is empty to the row that takes its place](test/app.test.contract)<br>[Focus recovery follows a part whose key the caller changes while it holds focus](test/app.test.contract)<br>[Focus recovery reports nothing while focus moves between a part's own elements](test/app.test.contract)<br>[WebKit: focus recovery reports nothing for moves inside a part, and recovers a row keyed with an empty string and a part whose key changed](test/app.ax.mjs) |
+| [keepFocus](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/behaviors/focus.mdx#focus-that-follows-a-move) | [Contract](focus.contract) | [Focus follows a task the caller moves to another list, and stays put when it moved elsewhere first](test/app.test.contract)<br>[Focus moves to the caller's target when the focused button is disabled or made inert](test/app.test.contract)<br>[Focus moves to the caller's target from an ancestor that holds it](test/app.ax.mjs)<br>[WebKit: focus follows a task the caller moves to another list, a later removal recovers focus, and a later move leaves focus that went elsewhere](test/app.ax.mjs) |
 | [inputHints](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/behaviors/focus.mdx#input-hints) | — | — |
 | [createInputHistory](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/text.mdx#bring-back-earlier-messages) | — | — |
 | [isTypeaheadKey](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/text.mdx#find-an-item-by-typing) | — | — |
@@ -187,8 +199,8 @@ The README section "Check compatibility" states which upstream cases belong to a
 | [createViewport](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/behaviors/canvas.mdx#panning-and-zooming) | — | — |
 | [createConnect](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/behaviors/canvas.mdx#connections) | — | — |
 | [connectMessage](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/behaviors/canvas.mdx#snapping-words-and-code) | — | — |
-| [announce](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/platform.mdx#announcements) | — | — |
-| [prepareAnnouncements](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/platform.mdx#urgent-announcements) | — | — |
+| [announce](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/platform.mdx#announcements) | [Contract](announce.contract) | [Announcements have a polite status and an assertive alert region before the first announcement, and read text 100 ms later, politely unless asked to interrupt](test/app.ax.mjs)<br>[Announcements read the same text twice by clearing the region first, replace text still waiting with a newer one and ignore empty text](test/app.ax.mjs)<br>[Inline notice shows its text and announces it, politely for a status and assertively for an error, without being a live region itself](test/app.ax.mjs)<br>[Inline notice in a dialog is announced through the dialog's own regions while the page's are out of the accessibility tree](test/app.ax.mjs)<br>[Announcements page has no layout finding at the largest text size, with a notice on the page or in its dialog, other than its live regions holding text](test/app.ax.mjs)<br>[WebKit: announcements clear the region and write each text 100 ms later, the same text twice included](test/app.ax.mjs) |
+| [prepareAnnouncements](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/platform.mdx#urgent-announcements) | [Contract](announce.contract) | [Announcements have a polite status and an assertive alert region before the first announcement, and read text 100 ms later, politely unless asked to interrupt](test/app.ax.mjs)<br>[Inline notice in a dialog is announced through the dialog's own regions while the page's are out of the accessibility tree](test/app.ax.mjs) |
 | [isRTL](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/platform.mdx#direction) | — | — |
 | [matchesShortcut](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/platform.mdx#shortcuts) | — | — |
 | [formatShortcut](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/apps/docs/content/docs/core/platform.mdx#shortcuts) | — | — |
@@ -223,22 +235,24 @@ The README section "Check compatibility" states which upstream cases belong to a
 
 ## Other core package entry points
 
-These exports also belong to the pinned release. Their individual functions have no recorded compatibility tests here.
+These exports also belong to the pinned release. An em dash means the entry point has no recorded compatibility test.
 
-- [@ui-sdk/core](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/index.ts)
-- [@ui-sdk/core/overlays](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/page/overlays/overlays.ts)
-- [@ui-sdk/core/shortcuts](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/page/shortcuts/shortcuts.ts)
-- [@ui-sdk/core/async-options](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/foundation/lists/async-options.ts)
-- [@ui-sdk/core/text-match](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/foundation/text/text-match.ts)
-- [@ui-sdk/core/date](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/foundation/date/date.ts)
-- [@ui-sdk/core/number](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/foundation/number/number.ts)
-- [@ui-sdk/core/color](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/foundation/color/color.ts)
-- [@ui-sdk/core/image](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/foundation/image/image.ts)
-- [@ui-sdk/core/agent](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/page/agent/agent.ts)
-- [@ui-sdk/core/observe](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/page/observe/observe.ts)
-- [@ui-sdk/core/history](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/page/history/history.ts)
-- [@ui-sdk/core/gesture](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/foundation/motion/gesture.ts)
-- [@ui-sdk/core/renderer](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/renderer.ts)
-- [@ui-sdk/core/testing](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/testing.ts)
-- [@ui-sdk/core/internal/*](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/package.json)
-- [@ui-sdk/core/web.css](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/web.css)
+| Entry point | Exact implementation or recipe | Web evidence |
+| --- | --- | --- |
+| [@ui-sdk/core](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/index.ts) | — | — |
+| [@ui-sdk/core/overlays](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/page/overlays/overlays.ts) | — | — |
+| [@ui-sdk/core/shortcuts](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/page/shortcuts/shortcuts.ts) | — | — |
+| [@ui-sdk/core/async-options](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/foundation/lists/async-options.ts) | — | — |
+| [@ui-sdk/core/text-match](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/foundation/text/text-match.ts) | — | — |
+| [@ui-sdk/core/date](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/foundation/date/date.ts) | [Contract](date.contract) | [Date strings are real ISO dates, split into parts and back](test/app.test.contract)<br>[Date of a real moment is the day its viewer saw, and today is the date in their time zone](test/app.test.contract)<br>[Date arithmetic crosses months and years, keeps the day where it can and stays within years 1 to 9999](test/app.test.contract)<br>[Date weekdays count from Sunday and weeks and months start and end where asked](test/app.test.contract)<br>[Date that is not real gives an empty date and no number](test/app.test.contract)<br>[Date month grids have six weeks, or only the weeks the month touches, starting on the day asked for](test/app.test.contract)<br>[Date first day of the week follows the tag's region and its fw extension, and gives Monday for a tag outside ASCII](test/app.test.contract)<br>[Date labels and last-used days follow the app's language without moving a day in any time zone](test/app.test.contract)<br>[Date page has no layout finding at the largest text size](test/app.ax.mjs)<br>[Date first day of the week reads a region override, and its fw extension wins over it](test/app.test.contract)<br>[Date weeks and month grids keep each day in its weekday's column at years 1 and 9999](test/app.test.contract)<br>[Date first day of the week gives the expected day for every tag in the recorded corpus](test/app.ax.mjs)<br>[WebKit: date first day of the week gives the expected day for every tag in the recorded corpus](test/app.ax.mjs) |
+| [@ui-sdk/core/number](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/foundation/number/number.ts) | — | — |
+| [@ui-sdk/core/color](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/foundation/color/color.ts) | — | — |
+| [@ui-sdk/core/image](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/foundation/image/image.ts) | — | — |
+| [@ui-sdk/core/agent](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/page/agent/agent.ts) | — | — |
+| [@ui-sdk/core/observe](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/page/observe/observe.ts) | — | — |
+| [@ui-sdk/core/history](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/page/history/history.ts) | — | — |
+| [@ui-sdk/core/gesture](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/foundation/motion/gesture.ts) | — | — |
+| [@ui-sdk/core/renderer](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/renderer.ts) | — | — |
+| [@ui-sdk/core/testing](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/testing.ts) | — | — |
+| [@ui-sdk/core/internal/*](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/package.json) | — | — |
+| [@ui-sdk/core/web.css](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/packages/core/src/web.css) | — | — |

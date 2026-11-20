@@ -3985,5 +3985,267 @@
       ]
     }
   },
-  "helpers": {}
+  "helpers": {
+    "announce": {
+      "implementation": "announce.contract",
+      "tests": [
+        "Announcements have a polite status and an assertive alert region before the first announcement, and read text 100 ms later, politely unless asked to interrupt",
+        "Announcements read the same text twice by clearing the region first, replace text still waiting with a newer one and ignore empty text",
+        "Inline notice shows its text and announces it, politely for a status and assertively for an error, without being a live region itself",
+        "Inline notice in a dialog is announced through the dialog's own regions while the page's are out of the accessibility tree",
+        "Announcements page has no layout finding at the largest text size, with a notice on the page or in its dialog, other than its live regions holding text",
+        "WebKit: announcements clear the region and write each text 100 ms later, the same text twice included"
+      ],
+      "upstream": {
+        "packages/core/test/building-blocks.test.ts": {
+          "announce › reads text through a live region, politely unless asked to interrupt": [
+            "Announcements have a polite status and an assertive alert region before the first announcement, and read text 100 ms later, politely unless asked to interrupt"
+          ]
+        },
+        "packages/core/test/mount-announcements.test.ts": {
+          "a mounted primitive still hears announcements after another one unmounts": "inapplicable: tests upstream's testing kit, whose mount captures what is announced while a primitive is mounted",
+          "once every mount is gone, announcements go to the page's live regions again": "inapplicable: tests upstream's testing kit, whose mount captures what is announced while a primitive is mounted"
+        },
+        "packages/core/test/testing-kit.test.ts": {
+          "a mount that throws leaves no markup and gives announcements back to the page": "inapplicable: tests upstream's testing kit, whose mount captures what is announced while a primitive is mounted",
+          "unmount runs every step when a cleanup throws, once": "inapplicable: tests upstream's testing kit, whose mount captures what is announced while a primitive is mounted"
+        }
+      }
+    },
+    "prepareAnnouncements": {
+      "implementation": "announce.contract",
+      "tests": [
+        "Announcements have a polite status and an assertive alert region before the first announcement, and read text 100 ms later, politely unless asked to interrupt",
+        "Inline notice in a dialog is announced through the dialog's own regions while the page's are out of the accessibility tree"
+      ],
+      "upstream": {
+        "packages/core/test/building-blocks.test.ts": {
+          "announce › reads text through a live region, politely unless asked to interrupt": [
+            "Announcements have a polite status and an assertive alert region before the first announcement, and read text 100 ms later, politely unless asked to interrupt"
+          ]
+        }
+      }
+    },
+    "createFocusRecovery": {
+      "implementation": "focus.contract",
+      "tests": [
+        "Focus recovery moves focus from an ended session to the row that takes its place, then the last row, then the heading",
+        "Focus recovery leaves focus where it is when the removed row does not hold it",
+        "Focus recovery after a later removal goes to the row that takes its place while the removed row still holds focus",
+        "Focus recovery lets the caller choose its own target, such as a removed child's parent",
+        "Focus recovery page has no layout finding at the largest text size",
+        "Focus recovery holder is empty in Chromium once a removed row's focus falls back outside every part",
+        "Focus recovery names the part focus entered, and the outermost of nested parts",
+        "WebKit: focus recovery moves focus from an ended session to the row that takes its place, then the last row, then the heading, and leaves focus that moved elsewhere",
+        "WebKit: focus follows a task the caller moves to another list, a later removal recovers focus, and a later move leaves focus that went elsewhere",
+        "Focus recovery moves focus from a removed row whose key is empty to the row that takes its place",
+        "Focus recovery follows a part whose key the caller changes while it holds focus",
+        "Focus recovery reports nothing while focus moves between a part's own elements",
+        "WebKit: focus recovery reports nothing for moves inside a part, and recovers a row keyed with an empty string and a part whose key changed"
+      ],
+      "upstream": {
+        "packages/core/test/building-blocks.test.ts": {
+          "createRovingFocus › before items bind, one item claims the stop, so server markup has one": "unrelated: a createRovingFocus case; the list primitive it renders also binds createFocusRecovery",
+          "createRovingFocus › once items bind, the stop goes to the preferred item, and follows focus": "unrelated: a createRovingFocus case; the list primitive it renders also binds createFocusRecovery",
+          "createRovingFocus › items that can't take focus are skipped, and joining or leaving is reported": "unrelated: a createRovingFocus case; the list primitive it renders also binds createFocusRecovery",
+          "createRovingFocus › horizontal groups swap Left and Right right to left": "unrelated: a createRovingFocus case; the list primitive it renders also binds createFocusRecovery",
+          "createRovingFocus › both orientations use every arrow, with Left and Right swapped right to left": "unrelated: a createRovingFocus case; the list primitive it renders also binds createFocusRecovery",
+          "createRovingFocus › a custom move serves any shape, like a grid": "unrelated: a createRovingFocus case; the list primitive it renders also binds createFocusRecovery",
+          "createRovingFocus › a move to an item that isn't rendered yet focuses it once it binds": "unrelated: a createRovingFocus case; the list primitive it renders also binds createFocusRecovery",
+          "createRovingFocus › focus follows an item to its new element, like a card an undo moves to another list": "unrelated: a createRovingFocus case; the list primitive it renders also binds createFocusRecovery",
+          "createRovingFocus › an item that renders again doesn't take focus it didn't have": "unrelated: a createRovingFocus case; the list primitive it renders also binds createFocusRecovery",
+          "createRovingFocus › a move to an item that can't take focus yet focuses it once it can": "unrelated: a createRovingFocus case; the list primitive it renders also binds createFocusRecovery",
+          "createRovingFocus › a pending move doesn't take focus that went elsewhere meanwhile": "unrelated: a createRovingFocus case; the list primitive it renders also binds createFocusRecovery",
+          "createRovingFocus › a move to an item that never renders gives the stop back to the group's rules": "unrelated: a createRovingFocus case; the list primitive it renders also binds createFocusRecovery",
+          "createRovingFocus › focus on an item that isn't rendered yet waits for it": "unrelated: a createRovingFocus case; the list primitive it renders also binds createFocusRecovery",
+          "createRovingFocus › remember moves the stop to an item whose focus went elsewhere": "unrelated: a createRovingFocus case; the list primitive it renders also binds createFocusRecovery",
+          "createRovingFocus › Shift is reported, so a list can extend its selection": "unrelated: a createRovingFocus case; the list primitive it renders also binds createFocusRecovery",
+          "createSelection › choose, toggle and select all": "unrelated: a createSelection case; the list primitive it renders also binds createFocusRecovery",
+          "createSelection › ranges start at the anchor, keep its base, skip disabled items and can shrink": "unrelated: a createSelection case; the list primitive it renders also binds createFocusRecovery",
+          "createSelection › a controlled value that comes back in another order keeps the anchor": "unrelated: a createSelection case; the list primitive it renders also binds createFocusRecovery",
+          "createSelection › a value from outside starts ranges over, and a refused change moves no anchor": "unrelated: a createSelection case; the list primitive it renders also binds createFocusRecovery",
+          "createSelection › single mode chooses, and toggling the selected item clears it": "unrelated: a createSelection case; the list primitive it renders also binds createFocusRecovery",
+          "createFocusRecovery › focus that leaves with its part goes to the fallback": [
+            "Focus recovery lets the caller choose its own target, such as a removed child's parent",
+            "WebKit: focus recovery moves focus from an ended session to the row that takes its place, then the last row, then the heading, and leaves focus that moved elsewhere"
+          ],
+          "createFocusRecovery › focus that moved elsewhere first stays there": [
+            "Focus recovery leaves focus where it is when the removed row does not hold it",
+            "WebKit: focus follows a task the caller moves to another list, a later removal recovers focus, and a later move leaves focus that went elsewhere"
+          ],
+          "reading parts › attributes, state and presence, the way adapters read them": "unrelated: tests how adapters read parts; the list primitive it renders also binds createFocusRecovery"
+        }
+      }
+    },
+    "keepFocus": {
+      "implementation": "focus.contract",
+      "tests": [
+        "Focus follows a task the caller moves to another list, and stays put when it moved elsewhere first",
+        "Focus moves to the caller's target when the focused button is disabled or made inert",
+        "Focus moves to the caller's target from an ancestor that holds it",
+        "WebKit: focus follows a task the caller moves to another list, a later removal recovers focus, and a later move leaves focus that went elsewhere"
+      ],
+      "upstream": {
+        "packages/core/test/drag-helpers.test.ts": {
+          "keepFocus › focuses the element again once a render moves it, or replaces it": {
+            "tests": [
+              "Focus follows a task the caller moves to another list, and stays put when it moved elsewhere first",
+              "WebKit: focus follows a task the caller moves to another list, a later removal recovers focus, and a later move leaves focus that went elsewhere"
+            ],
+            "inapplicable": "its check that moving the element took its focus away tests the DOM, which keepFocus does not change"
+          },
+          "keepFocus › moves focus off a button disabled while it has focus": [
+            "Focus moves to the caller's target when the focused button is disabled or made inert",
+            "WebKit: focus follows a task the caller moves to another list, a later removal recovers focus, and a later move leaves focus that went elsewhere"
+          ],
+          "keepFocus › moves focus off an element made inert while it has focus": [
+            "Focus moves to the caller's target when the focused button is disabled or made inert"
+          ],
+          "keepFocus › takes focus from an ancestor that a click focused instead": [
+            "Focus moves to the caller's target from an ancestor that holds it"
+          ],
+          "keepFocus › leaves focus that went somewhere else": [
+            "Focus follows a task the caller moves to another list, and stays put when it moved elsewhere first",
+            "WebKit: focus follows a task the caller moves to another list, a later removal recovers focus, and a later move leaves focus that went elsewhere"
+          ]
+        }
+      }
+    }
+  },
+  "entries": {
+    "./date": {
+      "implementation": "date.contract",
+      "tests": [
+        "Date strings are real ISO dates, split into parts and back",
+        "Date of a real moment is the day its viewer saw, and today is the date in their time zone",
+        "Date arithmetic crosses months and years, keeps the day where it can and stays within years 1 to 9999",
+        "Date weekdays count from Sunday and weeks and months start and end where asked",
+        "Date that is not real gives an empty date and no number",
+        "Date month grids have six weeks, or only the weeks the month touches, starting on the day asked for",
+        "Date first day of the week follows the tag's region and its fw extension, and gives Monday for a tag outside ASCII",
+        "Date labels and last-used days follow the app's language without moving a day in any time zone",
+        "Date page has no layout finding at the largest text size",
+        "Date first day of the week reads a region override, and its fw extension wins over it",
+        "Date weeks and month grids keep each day in its weekday's column at years 1 and 9999",
+        "Date first day of the week gives the expected day for every tag in the recorded corpus",
+        "WebKit: date first day of the week gives the expected day for every tag in the recorded corpus"
+      ],
+      "upstream": {
+        "packages/core/test/date.test.ts": {
+          "ISO dates › a real date is an ISO date, and an impossible one isn't": {
+            "tests": [
+              "Date strings are real ISO dates, split into parts and back"
+            ],
+            "inapplicable": "a null value, which a Contract string cannot hold; the empty string stands in for it"
+          },
+          "ISO dates › dates split into their parts and back": [
+            "Date strings are real ISO dates, split into parts and back"
+          ],
+          "ISO dates › a Date gives the year, month and day its user saw, in any time zone": [
+            "Date of a real moment is the day its viewer saw, and today is the date in their time zone"
+          ],
+          "ISO dates › anything with a year, month and day converts, like a Temporal.PlainDate": {
+            "tests": [
+              "Date strings are real ISO dates, split into parts and back"
+            ],
+            "gap": "one toISODate for strings, records and real dates"
+          },
+          "ISO dates › months have their lengths, with February 29 in leap years only": [
+            "Date strings are real ISO dates, split into parts and back"
+          ],
+          "date arithmetic › adding days crosses months, years and daylight saving changes": [
+            "Date arithmetic crosses months and years, keeps the day where it can and stays within years 1 to 9999"
+          ],
+          "date arithmetic › adding months keeps the day where it can": [
+            "Date arithmetic crosses months and years, keeps the day where it can and stays within years 1 to 9999"
+          ],
+          "date arithmetic › adding years moves February 29 to February 28 in a common year": [
+            "Date arithmetic crosses months and years, keeps the day where it can and stays within years 1 to 9999"
+          ],
+          "date arithmetic › arithmetic stays within the years an ISO date can hold": [
+            "Date arithmetic crosses months and years, keeps the day where it can and stays within years 1 to 9999"
+          ],
+          "date arithmetic › days between counts whole days, whatever the time zone": [
+            "Date arithmetic crosses months and years, keeps the day where it can and stays within years 1 to 9999"
+          ],
+          "date arithmetic › weekdays count from Sunday, like Date#getDay": [
+            "Date weekdays count from Sunday and weeks and months start and end where asked"
+          ],
+          "date arithmetic › weeks start on the day asked for": [
+            "Date weekdays count from Sunday and weeks and months start and end where asked",
+            "Date weeks and month grids keep each day in its weekday's column at years 1 and 9999"
+          ],
+          "date arithmetic › the end of the month is its last day": [
+            "Date weekdays count from Sunday and weeks and months start and end where asked"
+          ],
+          "date arithmetic › a date is clamped between optional bounds": [
+            "Date weekdays count from Sunday and weeks and months start and end where asked"
+          ],
+          "date arithmetic › a date that isn't real throws, so a bad value fails loudly": {
+            "tests": [
+              "Date that is not real gives an empty date and no number"
+            ],
+            "inapplicable": "Contract has no exceptions, so a date that isn't real gives an empty date or none, as Exact's formatDate and calendarDiff do"
+          },
+          "month grids › six weeks starting on Sunday, with the months around it filling in": [
+            "Date month grids have six weeks, or only the weeks the month touches, starting on the day asked for",
+            "Date weeks and month grids keep each day in its weekday's column at years 1 and 9999"
+          ],
+          "month grids › weeks start on the locale's day": [
+            "Date month grids have six weeks, or only the weeks the month touches, starting on the day asked for"
+          ],
+          "month grids › without fixed weeks, a grid has only the weeks the month touches": [
+            "Date month grids have six weeks, or only the weeks the month touches, starting on the day asked for"
+          ],
+          "first day of the week › follows the locale's region": [
+            "Date first day of the week follows the tag's region and its fw extension, and gives Monday for a tag outside ASCII",
+            "Date first day of the week gives the expected day for every tag in the recorded corpus"
+          ],
+          "first day of the week › a tag's -u-fw- extension wins": [
+            "Date first day of the week follows the tag's region and its fw extension, and gives Monday for a tag outside ASCII",
+            "Date first day of the week gives the expected day for every tag in the recorded corpus"
+          ],
+          "first day of the week › engines without week info fall back to CLDR's regions": {
+            "tests": [
+              "Date first day of the week follows the tag's region and its fw extension, and gives Monday for a tag outside ASCII"
+            ],
+            "gap": "the likely region of a tag without one, such as `ja`"
+          },
+          "first day of the week › a tag Intl rejects starts weeks on Monday": "gap: tags outside the supported form, region aliases such as numeric `840`, and engine differences in upstream itself such as `en-US-u-rg-aazzzz`",
+          "names and labels › a date's label is its long form in the locale": "gap: the long date with its weekday, and Intl's other format options",
+          "names and labels › labels never move a day, whatever the runtime's time zone": [
+            "Date labels and last-used days follow the app's language without moving a day in any time zone"
+          ],
+          "names and labels › a locale on another calendar labels the Gregorian grid it shows": "gap: years in a locale's own calendar where its months are Gregorian, such as Thai Buddhist years",
+          "names and labels › ranges read as one phrase, with the same spaces on every ICU": "gap: date ranges",
+          "names and labels › month names stand alone, as a heading or a select shows them": "gap: month names",
+          "names and labels › weekday names start on the day asked for": "gap: weekday names",
+          "names and labels › today is the date in the time zone asked for": {
+            "tests": [
+              "Date of a real moment is the day its viewer saw, and today is the date in their time zone"
+            ],
+            "gap": "a time zone given by name, other than the viewer's"
+          },
+          "typing a date › each locale's numeric order and separator": "gap: a locale's numeric date pattern",
+          "typing a date › placeholders use the locale's own letters where its script has capitals": "gap: a locale's numeric date pattern",
+          "typing a date › right-to-left locales have no invisible marks in their hint": "gap: a locale's numeric date pattern",
+          "typing a date › reads the locale's order with any separator": "gap: reading a typed date",
+          "typing a date › reads the full-width digits East Asian input methods commit": "gap: reading a typed date",
+          "typing a date › reads ISO dates in any locale": "gap: reading a typed date",
+          "typing a date › reads digits alone, as a phone's number pad types them": "gap: reading a typed date",
+          "typing a date › two-digit years land near the reference year": "gap: reading a typed date",
+          "typing a date › a missing year is the reference year": "gap: reading a typed date",
+          "typing a date › reads month names, short or long, in the locale": "gap: reading a typed date",
+          "typing a date › reads a pasted label with its weekday": "gap: reading a typed date",
+          "typing a date › reads the words some locales write between numbers": "gap: reading a typed date",
+          "typing a date › reads the long date each locale shows, with its month name as written there": "gap: reading a typed date",
+          "typing a date › reads a month name date in the numeric order when the long one doesn't fit, and numbers as numbers": "gap: reading a typed date",
+          "typing a date › reads a locale's own order before the ISO shape, and the short date's order when typed with its separator": "gap: reading a typed date",
+          "typing a date › reads years in the calendar the locale writes them in": "gap: reading a typed date",
+          "typing a date › reads the locale's own digits": "gap: reading a typed date",
+          "typing a date › text that isn't a real date gives undefined": "gap: reading a typed date"
+        }
+      }
+    }
+  }
 }

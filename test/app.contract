@@ -10,10 +10,21 @@ use Menu, MenuCheckboxItem, MenuGroup, MenuItem, MenuRadioItem, MenuSeparator fr
 use RadioGroup, RadioOption from "exact-ui-sdk"
 use Tabs, TabsPanel, TabsTab, tabsSelected from "exact-ui-sdk"
 use Toast, ToastQueue, ToastRegion, toastAdd, toastAway, toastDismiss, toastDismissAll, toastDue, toastExpire, toastHas, toastHold, toastQueue, toastRunning, toastUpdate from "exact-ui-sdk"
+use Announcements, Announcer, announce, announceDue, announceWrite, announcer, announcing from "exact-ui-sdk"
+use FocusRecovery, FocusRecoveryPart, focusHeld, focusRecovery, focusRekey, focusReplacement from "exact-ui-sdk"
+use DateParts, addDays, addMonths, addYears, clampDate, dateParts, daysBetween, daysInMonth, endOfMonth, endOfWeek, firstDayOfWeek, isISODate, isSameMonth, isoDate, monthGrid, startOfMonth, startOfWeek, toISODate, weekday from "exact-ui-sdk"
 
 shape PageState
   hasFocus: bool
   visibilityState: string
+
+shape ClockState
+  epochAtZero: number
+  utcOffset: number
+
+shape TreeItem
+  value: string
+  parent: string
 
 component Fixture
   resource pageState = exactPage() as shape PageState
@@ -23,6 +34,80 @@ component Fixture
   state askLater = false
   state lastAction = ""
   state page = "all"
+  state said = announcer()
+  action say(text: string, urgent: bool)
+    said = announce(said, text, (urgent ? "assertive" : "polite"), performanceNow())
+  action tickAnnouncer
+    if announceDue(said, performanceNow())
+      said = announceWrite(said, performanceNow())
+  state recovery = focusRecovery()
+  state sessions = ["laptop", "phone", "tablet"]
+  state endingLater = ""
+  state tree = [TreeItem(value="a", parent=""), TreeItem(value="b", parent="a"), TreeItem(value="c", parent="")]
+  state todo = ["write", "review"]
+  state done: string[] = []
+  state movingLater = ""
+  state recoveryLog: string[] = []
+  state blanks = ["", "x"]
+  state draftKey = "draft"
+  state draftShown = true
+  action recovered(next: FocusRecovery)
+    recovery = next
+    recoveryLog = recoveryLog.concat([(next.held ? `[${next.holder}]` : "none")])
+  action removeBlank(key: string)
+    if focusHeld(recovery, key)
+      match focusReplacement(blanks, key)
+        case some(next)
+          focus(`blank-${next}`)
+        case none
+          focus("tree-heading")
+    blanks = blanks.filter(k => k != key)
+  action saveDraft
+    recovery = focusRekey(recovery, draftKey, "saved")
+    draftKey = "saved"
+  action removeDraft
+    if focusHeld(recovery, draftKey)
+      focus("draft-fallback")
+    draftShown = false
+  action endSession(id: string)
+    if focusHeld(recovery, id)
+      match focusReplacement(sessions, id)
+        case some(next)
+          focus(`end-${next}`)
+        case none
+          focus("devices-heading")
+    sessions = sessions.filter(s => s != id)
+  action endLater(id: string)
+    endingLater = id
+  action endPending
+    let id = endingLater
+    endingLater = ""
+    endSession(id)
+  action restoreSessions
+    sessions = ["laptop", "phone", "tablet"]
+  action removeTreeItem(value: string)
+    if focusHeld(recovery, value)
+      match first(tree.filter(t => t.value == value and t.parent != ""))
+        case some(t)
+          focus(`tree-${t.parent}`)
+        case none
+          focus("tree-heading")
+    tree = tree.filter(t => t.value != value)
+  action moveTask(t: string)
+    if todo.includes(t)
+      todo = todo.filter(x => x != t)
+      done = done.concat([t])
+    else
+      done = done.filter(x => x != t)
+      todo = todo.concat([t])
+    if focusHeld(recovery, t)
+      focus(`task-${t}`)
+  action moveTaskLater(t: string)
+    movingLater = t
+  action movePending
+    let t = movingLater
+    movingLater = ""
+    moveTask(t)
   action report(text: string)
     lastAction = text
   action showPage(name: string)
@@ -144,6 +229,12 @@ component Fixture
     after(300, settlePromise)
   task second when askLater
     after(10, askSecond)
+  task announceClock when announcing(said)
+    every(frame, tickAnnouncer)
+  task sessionEnding when endingLater != ""
+    after(300, endPending)
+  task taskMoving when movingLater != ""
+    after(300, movePending)
   view
     column testId="page-root"
       if page == "label"
@@ -215,6 +306,12 @@ component Fixture
         column direction="rtl"
           TabsPage(onReport=report, onBack=showPage("all"), start="account", cancel="", orientation="horizontal", activation="automatic")
 
+      else if page == "announce"
+        AnnouncePage(said=said, onSay=say)
+      else if page == "focus"
+        FocusPage(holder=(recovery.held ? `[${recovery.holder}]` : "none"), log=recoveryLog.join(","), blanks=blanks, draftKey=draftKey, draftShown=draftShown, onRemoveBlank=removeBlank, onSaveDraft=saveDraft, onRemoveDraft=removeDraft, sessions=sessions, tree=tree, todo=todo, done=done, onRecovery=recovered, onEnd=endSession, onEndLater=endLater, onRestore=restoreSessions, onRemoveTreeItem=removeTreeItem, onMove=moveTask, onMoveLater=moveTaskLater)
+      else if page == "date"
+        DatePage()
       else if page == "form"
         FormPage(onReport=report, errors=false)
       else if page == "form-errors"
@@ -270,6 +367,9 @@ component Fixture
         button "Toast page with Alt+T" testId="page-toast-alt-t" press=showToasts(3, 5000, "bottom", "end", "Alt+T")
         button "Toast page without a shortcut" testId="page-toast-no-shortcut" press=showToasts(3, 5000, "bottom", "end", "")
         button "Tabs page" testId="page-tabs" press=showPage("tabs")
+        button "Announcements page" testId="page-announce" press=showPage("announce")
+        button "Focus recovery page" testId="page-focus" press=showPage("focus")
+        button "Date page" testId="page-date" press=showPage("date")
         button "Tabs page with manual activation" testId="page-tabs-manual" press=showPage("tabs-manual")
         button "Vertical tabs page" testId="page-tabs-vertical" press=showPage("tabs-vertical")
         button "Tabs page that cancels Notifications" testId="page-tabs-cancel" press=showPage("tabs-cancel")
@@ -1191,3 +1291,185 @@ component ToastPage
         button "Notify while held" id="toast-from-held" testId="toast-from-held" press=notify(Toast(id="", title="Code sent", description="Check your email.", type="success", action="", duration=0, dismissible=true))
         DialogClose(id="toast-held-close", dialog="toast-held-dialog", label="Close held")
       text `${acts}` testId="toast-acts"
+
+component AnnouncePage
+  props
+    said: Announcer
+    onSay: action
+  state notice = ""
+  state noticeError = false
+  state dialogNotice = ""
+  action sent
+    notice = "Code sent. Check your email."
+    noticeError = false
+    onSay("Code sent. Check your email.", false)
+  action refused
+    notice = "That code didn't work. Check it and try again."
+    noticeError = true
+    onSay("That code didn't work. Check it and try again.", true)
+  action refusedInDialog
+    dialogNotice = "That code has expired. We sent a new one."
+    onSay("That code has expired. We sent a new one.", true)
+  action dialogClosed
+    dialogNotice = ""
+  view
+    column gap=8 align-items="flex-start"
+      button "Copy" testId="announce-copy" press=onSay("Copied", false)
+      button "Fail to copy" testId="announce-fail" press=onSay("Couldn't copy", true)
+      button "Announce nothing" testId="announce-empty" press=onSay("", false)
+      button "Save" testId="announce-saving" press=onSay("Saving", false)
+      button "Saved" testId="announce-saved" press=onSay("Saved", false)
+      button "Send code" testId="notice-send" press=sent
+      button "Check code" testId="notice-check" press=refused
+      if notice != ""
+        text notice testId="notice" color=(noticeError ? "-exact-system-red" : "-exact-label")
+      DialogTrigger(id="announce-dialog-trigger", dialog="announce-dialog", label="Confirm it is you")
+      Dialog(id="announce-dialog", title="Confirm it is you", description="Enter the code we sent.", closeOnOutsidePress=false, onClose=dialogClosed)
+        if dialogNotice != ""
+          text dialogNotice testId="dialog-notice" color="-exact-system-red"
+        button "Check code in dialog" testId="dialog-check" press=refusedInDialog
+        DialogClose(id="announce-dialog-close", dialog="announce-dialog", label="Close")
+        Announcements(id="dialog-announcements", announcer=said)
+      Announcements(id="announcements", announcer=said)
+
+component FocusPage
+  props
+    holder: string
+    log: string
+    blanks: string[]
+    draftKey: string
+    draftShown: bool
+    onRemoveBlank: action
+    onSaveDraft: action
+    onRemoveDraft: action
+    sessions: string[]
+    tree: TreeItem[]
+    todo: string[]
+    done: string[]
+    onRecovery: action
+    onEnd: action
+    onEndLater: action
+    onRestore: action
+    onRemoveTreeItem: action
+    onMove: action
+    onMoveLater: action
+  state locked = false
+  state frozen = false
+  action lock
+    locked = true
+    focus("focus-after")
+  action freeze
+    frozen = true
+    focus("focus-after")
+  action intoMain
+    focus("main-next")
+  view
+    column gap=8 align-items="flex-start"
+      text "Devices" id="devices-heading" testId="devices-heading" role="heading" aria-level=2 tabindex=-1
+      for s in sessions key=s
+        FocusRecoveryPart(part=s, ids=[`end-${s}`, `later-${s}`], onChange=onRecovery)
+          row gap=8 flex-wrap="wrap" testId=`session-${s}`
+            text s
+            button `End ${s}` id=`end-${s}` testId=`end-${s}` press=onEnd(s)
+            button `End ${s} later` id=`later-${s}` testId=`later-${s}` press=onEndLater(s)
+      button "Outside" id="focus-outside" testId="focus-outside"
+      button "End phone from outside" testId="focus-end-phone" press=onEnd("phone")
+      button "Restore sessions" testId="focus-restore" press=onRestore
+      text "Tree" id="tree-heading" testId="tree-heading" role="heading" aria-level=2 tabindex=-1
+      for t in tree key=t.value
+        FocusRecoveryPart(part=t.value, ids=[`tree-${t.value}`], onChange=onRecovery)
+          button `Remove ${t.value}` id=`tree-${t.value}` testId=`tree-${t.value}` press=onRemoveTreeItem(t.value)
+      text "To do" role="heading" aria-level=2
+      column testId="todo-list"
+        for x in todo key=x
+          FocusRecoveryPart(part=x, ids=[`task-${x}`, `task-later-${x}`], onChange=onRecovery)
+            row gap=8 flex-wrap="wrap"
+              button `Move ${x}` id=`task-${x}` testId=`task-${x}` press=onMove(x)
+              button `Move ${x} later` id=`task-later-${x}` testId=`task-later-${x}` press=onMoveLater(x)
+      text "Done" role="heading" aria-level=2
+      text done.join(",") testId="done-tasks"
+      column testId="done-list"
+        for x in done key=x
+          FocusRecoveryPart(part=x, ids=[`task-${x}`, `task-later-${x}`], onChange=onRecovery)
+            row gap=8 flex-wrap="wrap"
+              button `Move ${x}` id=`task-${x}` testId=`task-${x}` press=onMove(x)
+              button `Move ${x} later` id=`task-later-${x}` testId=`task-later-${x}` press=onMoveLater(x)
+      button "Lock" id="focus-lock" testId="focus-lock" disabled=locked press=lock
+      column inert=frozen
+        button "Freeze" id="focus-freeze" testId="focus-freeze" press=freeze
+      button "After" id="focus-after" testId="focus-after"
+      column id="focus-main" testId="focus-main" tabindex=-1
+        button "Next" id="main-next" testId="main-next"
+      button "Into main" testId="focus-into-main" press=intoMain
+      for k in blanks key=k
+        FocusRecoveryPart(part=k, ids=[`blank-${k}`], onChange=onRecovery)
+          button `Remove blank ${k}` id=`blank-${k}` testId=`blank-${k}` press=onRemoveBlank(k)
+      if draftShown
+        FocusRecoveryPart(part=draftKey, ids=["draft-save", "draft-remove"], onChange=onRecovery)
+          row gap=8 flex-wrap="wrap"
+            button `Save ${draftKey}` id="draft-save" testId="draft-save" press=onSaveDraft
+            button `Remove ${draftKey}` id="draft-remove" testId="draft-remove" press=onRemoveDraft
+      button "Draft fallback" id="draft-fallback" testId="draft-fallback"
+      FocusRecoveryPart(part="outer", ids=["focus-outer"], onChange=onRecovery)
+        column
+          button "Outer" id="focus-outer" testId="focus-outer"
+          FocusRecoveryPart(part="inner", ids=["focus-inner"], onChange=onRecovery)
+            button "Inner" id="focus-inner" testId="focus-inner"
+      text `holder:${holder}` testId="focus-holder"
+      text log testId="focus-log"
+
+fn shownNumber(n: option<number>): string = match n { case some(v) => `${v}`, case none => "none" }
+fn shownParts(p: option<DateParts>): string = match p { case some(v) => `${v.year}/${v.month}/${v.day}`, case none => "none" }
+fn shownWeek(g: string[][], i: number): string = match g.at(i) { case some(w) => w.join(","), case none => "none" }
+fn shownCell(g: string[][], i: number, j: number): string = match g.at(i) { case some(w) => match w.at(j) { case some(d) => d, case none => "none" }, case none => "none" }
+
+component DatePage
+  resource time = exactTime() as shape ClockState
+  action german
+    setLocale("de")
+  action system
+    setLocale("")
+  action british
+    setLocale("en-GB")
+  state weekCorpus = ""
+  action weekEdited(value: string)
+    weekCorpus = value
+  view
+    column gap=4 align-items="flex-start"
+      button "Deutsch" testId="date-german" press=german
+      button "System language" testId="date-system" press=system
+      button "British English" testId="date-british" press=british
+      textarea id="week-corpus" testId="week-corpus" aria-label="First-day corpus" value=weekCorpus input=weekEdited width="100%" min-width=0 box-sizing="border-box"
+      text weekCorpus.split("\n").map(t => `${firstDayOfWeek(t)}`).join("") testId="week-answers"
+      text `${isISODate("2026-10-16")} ${isISODate("2028-02-29")} ${isISODate("2026-02-29")} ${isISODate("2026-13-01")} ${isISODate("2026-1-16")} ${isISODate("2026-10-16T00:00")} ${isISODate("")} ${isISODate("October 16")}` testId="date-iso"
+      text `${shownParts(dateParts("2026-10-16"))} ${isoDate(2026, 10, 16)} ${isoDate(33, 1, 5)} [${isoDate(2026, 2, 30)}] ${shownParts(dateParts("2026-02-30"))}` testId="date-parts"
+      text `${toISODate(1792076400000, time.utcOffset)} ${toISODate(1792162740000, time.utcOffset)} [${toISODate(0 / 0, 0)}]` testId="date-seen"
+      text `${toISODate(time.epochAtZero, time.utcOffset)} ${toISODate(time.epochAtZero, 0)} ${toISODate(time.epochAtZero, -420)}` testId="date-today"
+      text `${daysInMonth(2026, 1)} ${daysInMonth(2026, 4)} ${daysInMonth(2026, 2)} ${daysInMonth(2028, 2)} ${daysInMonth(1900, 2)} ${daysInMonth(2000, 2)} ${daysInMonth(2026, 13)}` testId="date-months"
+      text `${addDays("2026-10-31", 1)} ${addDays("2026-12-31", 1)} ${addDays("2026-03-01", -1)} ${addDays("2026-03-29", -1)} ${addDays("2026-10-16", 365)}` testId="date-add-days"
+      text `${addMonths("2026-01-31", 1)} ${addMonths("2028-01-31", 1)} ${addMonths("2026-03-31", -1)} ${addMonths("2026-11-16", 2)} ${addMonths("2026-01-16", -13)}` testId="date-add-months"
+      text `${addYears("2028-02-29", 1)} ${addYears("2026-10-16", -10)}` testId="date-add-years"
+      text `${addDays("9999-12-31", 1)} ${addMonths("0001-01-16", -1)} ${addYears("9999-06-01", 1)}` testId="date-bounds"
+      text `${shownNumber(daysBetween("2026-03-01", "2026-04-01"))} ${shownNumber(daysBetween("2026-10-20", "2026-10-16"))} ${shownNumber(daysBetween("2000-01-01", "2026-10-16"))}` testId="date-between"
+      text `${shownNumber(weekday("2026-10-16"))} ${shownNumber(weekday("2026-10-18"))} ${shownNumber(weekday("1970-01-01"))} ${shownNumber(weekday("1969-12-31"))} ${shownNumber(weekday("0001-01-01"))}` testId="date-weekday"
+      text `${startOfWeek("2026-10-16", 0)} ${startOfWeek("2026-10-16", 1)} ${startOfWeek("2026-10-12", 1)} ${startOfWeek("2026-10-16", 6)} ${endOfWeek("2026-10-16", 1)}` testId="date-weeks"
+      text `${endOfMonth("2026-02-10")} ${endOfMonth("2026-10-16")} ${endOfMonth("2028-02-10")} ${startOfMonth("2026-10-16")} ${isSameMonth("2026-10-01", "2026-10-31")} ${isSameMonth("2026-10-31", "2026-11-01")}` testId="date-month-ends"
+      text `${clampDate("2026-10-16", "2026-10-20", "")} ${clampDate("2026-10-16", "", "2026-10-01")} ${clampDate("2026-10-16", "", "")}` testId="date-clamp"
+      text `[${addDays("2026-02-30", 1)}] [${addMonths("2026-13-01", 1)}] [${startOfWeek("2026-02-30", 0)}] ${shownNumber(daysBetween("2026-02-30", "2026-03-01"))} ${shownNumber(weekday("2026-02-30"))}` testId="date-unreal"
+      text `${monthGrid("2026-10-16", 0, true).length} ${shownWeek(monthGrid("2026-10-16", 0, true), 0)} ${shownCell(monthGrid("2026-10-16", 0, true), 5, 6)}` testId="date-grid"
+      text `${shownCell(monthGrid("2026-10-01", 1, true), 0, 0)} ${shownCell(monthGrid("2026-11-01", 1, true), 0, 0)}` testId="date-grid-start"
+      text `${monthGrid("2026-02-01", 0, false).length} ${monthGrid("2026-10-01", 0, false).length} ${monthGrid("2026-08-01", 0, false).length} ${monthGrid("2026-02-30", 0, true).length}` testId="date-grid-weeks"
+      text `${firstDayOfWeek("en-US")} ${firstDayOfWeek("en-GB")} ${firstDayOfWeek("de")} ${firstDayOfWeek("pt-BR")} ${firstDayOfWeek("ar-EG")}` testId="date-first-day"
+      text `${firstDayOfWeek("en-US-u-fw-mon")} ${firstDayOfWeek("de-u-fw-sun")} ${firstDayOfWeek("zh-Hant-TW")} ${firstDayOfWeek("en-GB-u-fw-sun")}` testId="date-first-day-tag"
+      text `${firstDayOfWeek("en-CA")} ${firstDayOfWeek("fr-FR")} ${firstDayOfWeek("fa-IR")} ${firstDayOfWeek("dv-MV")}` testId="date-first-day-cldr"
+      text `${firstDayOfWeek("en-uſ")} ${firstDayOfWeek("en-US-u-fw-Kon")}` testId="date-first-day-bad"
+      text `${firstDayOfWeek("en-US-u-rg-gbzzzz")} ${firstDayOfWeek("en-u-rg-uszzzz")} ${firstDayOfWeek("de-DE-u-rg-egzzzz")} ${firstDayOfWeek("en-US-u-rg-gbzzzz-fw-sun")} ${firstDayOfWeek("en-US-u-fw-sat-rg-gbzzzz")}` testId="date-first-day-rg"
+      text `${endOfWeek("0001-01-01", 0)} [${startOfWeek("0001-01-01", 0)}] ${startOfWeek("0001-01-01", 1)} [${endOfWeek("9999-12-31", 1)}] [${endOfWeek("9999-12-31", 0)}] ${startOfWeek("9999-12-31", 0)}` testId="date-week-edges"
+      text `${shownWeek(monthGrid("0001-01-15", 0, true), 0)} | ${shownWeek(monthGrid("9999-12-15", 0, true), 4)} | ${shownWeek(monthGrid("9999-12-15", 0, true), 5)} | ${monthGrid("9999-12-15", 1, false).length} ${shownWeek(monthGrid("9999-12-15", 1, false), 4)}` testId="date-grid-edges"
+      text formatDate("2026-10-16", 0, "medium") testId="date-label"
+      text `${formatDate("2026-10-16", 0, "month-day")} ${formatDate("0033-01-05", 0, "medium")}` testId="date-label-day"
+      text formatDate("2026-10-16", 0, "month-year") testId="date-label-month"
+      text "Last used" role="heading" aria-level=2
+      text formatDay(time.epochAtZero - 3600000, time.epochAtZero, time.utcOffset, "day") testId="last-used-today"
+      text formatDay(time.epochAtZero - 86400000, time.epochAtZero, time.utcOffset, "day") testId="last-used-yesterday"
+      text formatDay(time.epochAtZero - 10 * 86400000, time.epochAtZero, time.utcOffset, "day") testId="last-used-older"

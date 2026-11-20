@@ -459,6 +459,157 @@ Not implemented in `ToastRegion`:
 - server rendering
 - a `debug` option that logs each change
 
+## Announce a change
+
+`announce(announcer, text, priority, now)` asks screen readers to read `text`, politely once they are idle, or at once with `"assertive"`, as upstream's `announce` does. The caller keeps an `Announcer` from `announcer()` in its root's state. `Announcements` renders its two visually hidden live regions, a polite `status` and an assertive `alert`, both atomic. They are there from the first render, which is what upstream's `prepareAnnouncements` makes sure of. `announce` empties that priority's region and writes the text 100 ms later, so the same text twice is read twice. A newer text at the same priority replaces one still waiting and starts the 100 ms again, and an empty text changes nothing. A library component owns no task, so the root runs the clock, as it does for `ToastRegion`: a task gated on `announcing` ticks every frame, and `announceWrite` writes what `announceDue` says is due. `now` is always `performanceNow()`.
+
+```contract
+use Announcements, announce, announceDue, announceWrite, announcer, announcing from "exact-ui-sdk"
+
+component App
+  state said = announcer()
+  action copied
+    said = announce(said, "Copied", "polite", performanceNow())
+  action tick
+    if announceDue(said, performanceNow())
+      said = announceWrite(said, performanceNow())
+  task announceClock when announcing(said)
+    every(frame, tick)
+  view
+    column
+      button "Copy" press=copied
+      Announcements(id="announcements", announcer=said)
+```
+
+A screen below the root passes its text and priority to the root through an action prop, and the root announces it. Exact keeps everything outside an open modal dialog inert and out of the accessibility tree, live regions included, where upstream's regions stay live over modals. So put another `Announcements`, with the same announcer and its own ID, inside each `Dialog` that announces while it is open. A closed dialog's content is out of the accessibility tree, and so is everything around an open one, so one pair of regions is exposed at a time. `AlertDialog` takes no content, so nothing is announced while one is open. The checks read the regions with a mutation watcher and the accessibility tree; what a screen reader speaks is unverified. The regions are visually hidden. With text in them, Exact's layout check at the largest text size reported the regions inside the dialog as clipped, as it does a toast region's, and those on the page not; an app that runs `verify` accepts `clipped` on `<id>-polite` and `<id>-assertive`. Native hosts remain unverified.
+
+Not implemented in `announce`:
+
+- a shared announcer called from anywhere, without the root's state and clock
+- live regions that stay live over a modal dialog without regions inside it
+- announcing while an `AlertDialog` is open
+- announcing into another document, such as a frame's
+- an announcer replaced for unit tests
+
+## Show an inline notice
+
+Upstream has no notice component. This recipe builds one on `announce`: the screen shows the status or error where it happened and announces the same text, assertively for an error. The visible text is no live region, so a screen reader hears it once, through the announcement.
+
+```contract
+component CodeNotice
+  props
+    onSay: action
+  state notice = ""
+  state failed = false
+  action show(text: string, error: bool)
+    notice = text
+    failed = error
+    onSay(text, error)
+  view
+    column
+      button "Send code" press=show("Code sent. Check your email.", false)
+      if notice != ""
+        text notice color=(failed ? "-exact-system-red" : "-exact-label")
+```
+
+The root binds `onSay` to an action that calls `announce(said, text, (error ? "assertive" : "polite"), performanceNow())`. Inside a `Dialog`, render the notice and the dialog's own `Announcements` there.
+
+## Recover focus
+
+`FocusRecoveryPart` wraps each part that may leave the page while it holds focus, such as a row, and keeps the caller's `FocusRecovery`, from `focusRecovery()`, naming the part that holds focus. `ids` lists the IDs of the part's own elements that take focus. Focus entering the part reports through `onChange` that the part holds focus, focus leaving it reports that none does, and focus moving between two elements in `ids` reports nothing. A Contract focus handler learns only the other element's ID, not whether the part contains it, so a move between an element in `ids` and one of the part's elements left out of it reports that focus left and came back. Any string is a key, `""` included; give each part its own. Exact sends a component no event when a prop changes, so a part whose key changes while it holds focus stays the holder under its old key: the action that changes the key calls `focusRekey(recovery, from, to)`. If the change also gives the part's `for` item a new `key`, Exact renders that item anew and its focused control loses focus, so that action also calls `focus(id)` with the replacement control's ID. In the action that removes a part, `focusHeld(recovery, key)` says whether that part holds focus. If it does, call `focus(id)` with the element to focus instead, as upstream's `fallback` chooses one. `focusReplacement(keys, key)` picks the part that takes its place in `keys`, the parts before the removal, or else the new last part, and gives `none` when no part remains. `focus(id)` runs after the render that removes the part. When focus moved elsewhere first, `focusHeld` is false and focus stays where it is.
+
+```contract
+use FocusRecovery, FocusRecoveryPart, focusHeld, focusRecovery, focusReplacement from "exact-ui-sdk"
+
+component Devices
+  state sessions = ["laptop", "phone", "tablet"]
+  state recovery = focusRecovery()
+  action recovered(next: FocusRecovery)
+    recovery = next
+  action ended(id: string)
+    if focusHeld(recovery, id)
+      match focusReplacement(sessions, id)
+        case some(next)
+          focus(`end-${next}`)
+        case none
+          focus("devices-heading")
+    sessions = sessions.filter(s => s != id)
+  view
+    column
+      text "Devices" id="devices-heading" role="heading" aria-level=2 tabindex=-1
+      for s in sessions key=s
+        FocusRecoveryPart(part=s, ids=[`end-${s}`], onChange=recovered)
+          row
+            text s
+            button `End ${s}` id=`end-${s}` press=ended(s)
+```
+
+Exact moves focus only to an element by its ID, so each target and the fallback need one. Upstream recovers whenever a bound part leaves. Here recovery happens only in an action of the caller's that removes the part, such as the `then` of the request that ended a session, so a part that leaves any other way, such as in a resource refresh, leaves focus on the page. Chromium sends `focusout` when the focused part is removed, which clears the holder. WebKit 2388 sends none, so the holder keeps the removed part's key until focus enters another part, and a new part given that key before then counts as holding focus. When parts nest, each listing only its own elements in `ids`, the outermost one holds focus in Chromium, where upstream gives it to the innermost; WebKit is untested for nesting.
+
+A part that moves to another list renders as a new element, which loses focus. In the action that moves it, call `focus(id)` with the new element's ID when `focusHeld` says the part holds focus, as `keepFocus` does: the move renders first, so focus reaches the new element. An action that disables the focused control, or makes it inert, can move focus on the same way, as `keepFocus` moves it off a disabled or inert element. For example, a `Dialog` that disables its code field while it checks a code can focus its Cancel button. Upstream's `keepFocus` decides from where focus is whether to move it, and tries again a task later. Here the caller decides, with `focusHeld` or from what the action did.
+
+Not implemented in `createFocusRecovery`:
+
+- recovery when a part leaves outside an action of the caller's, such as in a resource refresh
+- clearing the holder when the focused part is removed, in WebKit
+- the innermost of nested parts holding focus
+- noticing by itself that a focused part's key changed
+
+Not implemented in `keepFocus`:
+
+- deciding from where focus is whether to move it
+- a second try a task later, for frameworks that render late
+
+## Work with dates
+
+`date.contract` ports the arithmetic of upstream's `@ui-sdk/core/date`. A date is an ISO string, `YYYY-MM-DD`, with no time and no time zone, so no time zone moves it a day. `isISODate` says whether a string is a real date, `dateParts` splits one into a `DateParts`, and `isoDate(year, month, day)` joins them. `toISODate(epochMs, utcOffset)` is the date a moment falls on at an offset in minutes east of UTC, Exact's `formatDate(…, "iso")`; with `exactTime()`'s `utcOffset` it is the day the viewer saw, and today is `toISODate(time.epochAtZero + performanceNow(), time.utcOffset)`. These behave as upstream's, for dates between years 1 and 9999:
+
+- `daysInMonth`;
+- `addDays`, `addMonths` and `addYears`, which keep the day where the month has it, so January 31 plus a month is February's last day;
+- `daysBetween`, and `weekday`, 0 for Sunday;
+- `startOfWeek` and `endOfWeek`, given the first day of the week;
+- `startOfMonth`, `endOfMonth` and `isSameMonth`;
+- `clampDate`, with `""` for a missing bound;
+- `monthGrid(month, weekStartsOn, fixedWeeks)`.
+
+`addDays`, `addMonths` and `addYears` stop at 0001-01-01 and 9999-12-31, as upstream's do. A week or a grid can reach past those dates, and there upstream clamps too, which moves days out of their weekday's column: its `endOfWeek("0001-01-01", 0)` is Sunday 0001-01-07 and its January of year 1 puts the first in the Sunday column. Here `startOfWeek` and `endOfWeek` give `""` when the week's first or last day falls outside those years, and a `monthGrid` cell outside them is `""`, so every other day stays in its weekday's column: `endOfWeek("0001-01-01", 0)` is Saturday 0001-01-06, and January of year 1 starts with an empty Sunday.
+
+Contract has no default arguments, so pass every one. It has no exceptions either: where upstream throws for a date that isn't real, a function returns `""` for a date or `none` for a number, as Exact's `formatDate` and `calendarDiff` do; `monthGrid` returns `[]` and `daysInMonth` 0. `firstDayOfWeek(locale)` supports a well-formed ASCII tag of a language, an optional script and an optional two-letter region, with at most one `-u-fw-<day>` and one `-u-rg-<region>zzzz` keyword, such as `en-US`, `zh-Hant-TW` or `de-DE-u-fw-sun-rg-gbzzzz`. For such a tag it gives the `fw` day, else the `rg` region's day, else the region's, from CLDR's week data, the table upstream falls back to, and Monday for a region not listed or a tag without a region. A tag with a character outside ASCII gives Monday. For any other tag the result is unspecified: this package does not reimplement `Intl.Locale`'s validation and alias canonicalization. `week-corpus.mjs` keeps a test of 300 generated tags of the supported form, each answered by upstream's `firstDayOfWeek` from the pinned `week.ts` in Node, and the checks compare this function with every answer. It leaves out tags without a region, unless `fw` or `rg` decides the day, because upstream then reads the engine's likely region. Pass `exactTime()`'s `formatLocale`. On the web that is the browser's language, which often has no region (`ja`, `ar`, `en`), and a tag without a region gives Monday, where upstream infers the likely region (Sunday for `ja` and `en`, Saturday for `ar`).
+
+Contract has no `Intl`, so names and labels come from Exact's own formatters. `formatDate(date, 0, style)` labels an ISO date as `"medium"` (`Oct 16, 2026`), `"month-year"` (`October 2026`) or `"month-day"` (`Oct 16`). `formatDay(then, now, utcOffset, "day")` labels a moment's day as `Today`, `Yesterday`, `Tomorrow` or its medium date. Both follow the string table the app shows, which `setLocale` chooses, rather than the viewer's region: Exact formats as CLDR's locale for that table's tag, the longest prefix of the tag CLDR lists, and as `en` when it lists none. `en` prints the en-US forms, and so does an app with no table. So a `de` table prints `16.10.2026`, `Oktober 2026`, `16. Okt.` and `Heute`, an `en-GB` table `16 Oct 2026`, `October 2026` and `16 Oct`, and an `en` or `en-US` table `Oct 16, 2026` (`contract/lower/src/formats.rs` at the Exact pin). Exact writes every locale's dates in the Gregorian calendar. Upstream has no "last used" label, so this recipe builds one on `formatDay`:
+
+```contract
+component DeviceRow
+  props
+    name: string
+    lastUsedAt: number
+    now: number
+    utcOffset: number
+  view
+    row
+      text name
+      text formatDay(lastUsedAt, now, utcOffset, "day")
+```
+
+`now` is the root's clock in state, which a `task … every` updates, as Exact's dates recipe shows, and `utcOffset` is `exactTime()`'s. The words around the label, such as "Last used", are the app's own, for its string table. `utcOffset` is the zone's offset now, and `formatDay` uses that one offset for both moments. So within an hour of midnight, a moment on the other side of a daylight-saving change can fall on the neighbouring day, for `toISODate` too.
+
+Not implemented in `@ui-sdk/core/date`:
+
+- one toISODate for strings, records and real dates
+- the likely region of a tag without one, such as `ja`
+- the long date with its weekday, and Intl's other format options
+- years in a locale's own calendar where its months are Gregorian, such as Thai Buddhist years
+- date ranges
+- month names
+- weekday names
+- the parts of a formatted date
+- a `dateFormatter` of Intl's
+- formatting in a locale other than the app's language
+- a time zone given by name, other than the viewer's
+- a locale's numeric date pattern
+- reading a typed date
+- tags outside the supported form, region aliases such as numeric `840`, and engine differences in upstream itself such as `en-US-u-rg-aazzzz`
+
 ## Check compatibility
 
 From the monorepo root, after installing workspace dependencies and setting up the pinned Exact toolchain, run the SDK fixture and its Calliope consumer:
@@ -471,13 +622,13 @@ pnpm --filter @musefunnel/calliope run test:web
 
 For a standalone SDK checkout, set `EXACT` to the prepared Expo Exact checkout and run `bun test-web.mjs` from the package directory. Each fixture imports its subject by package name in an isolated temporary app.
 
-Two kinds of test run: the web tests in [test/app.test.contract](test/app.test.contract), and the accessibility checks in [test/app.ax.mjs](test/app.ax.mjs). The layout checks run Exact's own largest-text pass (`largestText` in scripts/verify.mjs, the one `verify` runs: a 390×844 window at a 53 px root font, iOS's body at its largest) with each component open, an AlertDialog, a Dialog with a field, a nested Dialog or an `OTPInput`, a Menu, a RadioGroup, Tabs horizontal and vertical, toasts of every kind, the first screen and the single-fixture pages, and fail on any clipped, overflowing, overlapping or squeezed text it reports, except where an open menu, a nested dialog or a toast lies over the page or dialog under it, as they are meant to, and the text of the toast region's visually hidden live regions, which that check reports as clipped; the Menu check also requires the menu to fit the window's width. Exact's `verify` itself reports these findings without failing, takes about five minutes over this fixture, and reported none at the largest size and none at the default size other than the fixture's page-by-state warning when last run; it is not part of `test:web`. The checks named `WebKit:` drive the same build in Playwright's WebKit, on the driver's agent clock, which stands still there, except the toast check, which loads the page without the agent so its timers run on the real clock, the one Exact's Playwright pins, with touch where they say so; they need it installed once with `node $EXACT/node_modules/playwright-core/cli.js install webkit`, and fail on any console error or uncaught exception in their pages. `EXACT_UI_SDK_WEBKIT_CLIENTS`, a colon-separated list of other `playwright-core` directories, runs them again in each one's WebKit, such as Playwright 1.64.1's WebKit 2370 installed outside the repository, where the label tap checks fail as described under Label. The checks drive the same fixture app and read Chrome's accessibility tree through the Exact driver's `tree --ax`, plus DOM attributes on web. Some checks find controls by role and accessible name and press, focus or type into them; a lookup matches names as Playwright's `getByRole` does, a case-insensitive substring unless upstream asks for the exact name, and counts every match in the tree, with or without a test ID. A press on a label's text finds it as `getByText` with `exact: true` does, and requires exactly one match; text lookups, error filters and accessible names are normalized as Playwright 1.65.1 does, dropping soft hyphens and zero-width spaces and collapsing whitespace, and text lookups reach into open shadow roots. On the OTP Input page, keys that upstream types into whatever has focus go through the DevTools protocol's key events with no wait between them, and a code's slots are found by DOM order inside the scope upstream names. A key sent to the focused element fails unless the element upstream sends it to has focus. The Dialog, Menu, Radio, Tabs and Toast checks press keys where upstream's `page.keyboard` does, at whatever has focus, through the driver's DevTools key events, with Alt or Shift held where upstream holds them; where focus may be on the page itself, as after a focused control is disabled or removed, they send the key from there, and otherwise a key fails if nothing with a test ID has focus; a page check that upstream runs as a script, such as a focus listener or a script click, runs as the same script in the page. The kitchen-sink check drives 29 of upstream's 32 OTP Input variants; a custom pattern, cancelled changes and read-only state have no card. Each card takes its variant's length, pattern, starting value and disabled or invalid state, and a card whose variant sets an option this package lacks (groups, `inputMode`, `textAlign`, masked slots, debug logging, a controller, a field set or form attributes) is a plain card without it. For each card the check types upstream's characters one key at a time into the input inside that card, unless the input is disabled or upstream types nothing, then reads that input's value and the joined characters of its slots. It also presses the controlled card's clear and set buttons, presses Backspace in the form-default card and reads the verify card's invalid state, and fails on any console error or uncaught exception in its own session. The fixture can also show one of upstream's single-fixture pages on its own (the label, forms, form, form kitchen-sink, OTP Input, dialog, dialog patterns, menu, menu cases, field radios, tabs and toast fixtures, and the forms and dialog pages in the URL options their specs use), so a check that counts across the page sees only that configuration; the forms page holds the Airplane mode switch, the Plan radio group and the Email field from upstream's, without its checkboxes, the dialog patterns and menu cases pages hold only the menus and dialogs their ported cases use, and the menu page lacks upstream's Share submenu; the tabs pages hold upstream's Settings tabs, with a field in the Password panel, in each configuration their specs open (manual activation, vertical, right to left, a refused change, no default), and the toast pages hold upstream's buttons and dialog, with a button for each toast a spec shows through `window.showToast`, and the region at each duration, visible count, placement and shortcut their specs ask for; the toast checks advance the driver's clock where upstream waits, and stand the driver's `prefer has-focus` and `prefer visibility-state` in for the window and page events upstream dispatches; the form kitchen-sink page has a card for 19 of upstream's 29 text-field variants, and its check fills each editable one and fails on any console error or uncaught exception in its own session. The last check fails on any the driver recorded in any check's session. `test:web` runs both.
+Two kinds of test run: the web tests in [test/app.test.contract](test/app.test.contract), and the accessibility checks in [test/app.ax.mjs](test/app.ax.mjs). The layout checks run Exact's own largest-text pass (`largestText` in scripts/verify.mjs, the one `verify` runs: a 390×844 window at a 53 px root font, iOS's body at its largest) with each component open, an AlertDialog, a Dialog with a field, a nested Dialog or an `OTPInput`, a Menu, a RadioGroup, Tabs horizontal and vertical, toasts of every kind, an inline notice on the page and in a dialog, the first screen, the focus and date pages and the single-fixture pages, and fail on any clipped, overflowing, overlapping or squeezed text it reports, except where an open menu, a nested dialog or a toast lies over the page or dialog under it, as they are meant to, and the text of the visually hidden live regions of the toast region and of `Announcements`, which that check can report as clipped; the Menu check also requires the menu to fit the window's width. Exact's `verify` itself reports these findings without failing, takes about five minutes over this fixture, and reported none at the largest size and none at the default size other than the fixture's page-by-state warning when last run; it is not part of `test:web`. The checks named `WebKit:` drive the same build in Playwright's WebKit, on the driver's agent clock, which stands still there, except the toast and announcement checks and the focus check with a later removal, which load the page without the agent so their timers run on the real clock, the one Exact's Playwright pins, with touch where they say so; they need it installed once with `node $EXACT/node_modules/playwright-core/cli.js install webkit`, and fail on any console error or uncaught exception in their pages. `EXACT_UI_SDK_WEBKIT_CLIENTS`, a colon-separated list of other `playwright-core` directories, runs them again in each one's WebKit, such as Playwright 1.64.1's WebKit 2370 installed outside the repository, where the label tap checks fail as described under Label. The checks drive the same fixture app and read Chrome's accessibility tree through the Exact driver's `tree --ax`, plus DOM attributes on web. Some checks find controls by role and accessible name and press, focus or type into them; a lookup matches names as Playwright's `getByRole` does, a case-insensitive substring unless upstream asks for the exact name, and counts every match in the tree, with or without a test ID. A press on a label's text finds it as `getByText` with `exact: true` does, and requires exactly one match; text lookups, error filters and accessible names are normalized as Playwright 1.65.1 does, dropping soft hyphens and zero-width spaces and collapsing whitespace, and text lookups reach into open shadow roots. On the OTP Input page, keys that upstream types into whatever has focus go through the DevTools protocol's key events with no wait between them, and a code's slots are found by DOM order inside the scope upstream names. A key sent to the focused element fails unless the element upstream sends it to has focus. The Dialog, Menu, Radio, Tabs and Toast checks press keys where upstream's `page.keyboard` does, at whatever has focus, through the driver's DevTools key events, with Alt or Shift held where upstream holds them; where focus may be on the page itself, as after a focused control is disabled or removed, they send the key from there, and otherwise a key fails if nothing with a test ID has focus; a page check that upstream runs as a script, such as a focus listener or a script click, runs as the same script in the page. The kitchen-sink check drives 29 of upstream's 32 OTP Input variants; a custom pattern, cancelled changes and read-only state have no card. Each card takes its variant's length, pattern, starting value and disabled or invalid state, and a card whose variant sets an option this package lacks (groups, `inputMode`, `textAlign`, masked slots, debug logging, a controller, a field set or form attributes) is a plain card without it. For each card the check types upstream's characters one key at a time into the input inside that card, unless the input is disabled or upstream types nothing, then reads that input's value and the joined characters of its slots. It also presses the controlled card's clear and set buttons, presses Backspace in the form-default card and reads the verify card's invalid state, and fails on any console error or uncaught exception in its own session. The fixture can also show one of upstream's single-fixture pages on its own (the label, forms, form, form kitchen-sink, OTP Input, dialog, dialog patterns, menu, menu cases, field radios, tabs and toast fixtures, and the forms and dialog pages in the URL options their specs use), or one of its own pages for announcements, focus recovery and dates, which upstream tests in unit tests rather than fixtures. The date page shows the values each upstream date assertion reads, and the fixture's empty `strings/en.json` and `strings/de.json` tables let its check switch the labels to German with `setLocale("de")`, so a check that counts across the page sees only that configuration; the forms page holds the Airplane mode switch, the Plan radio group and the Email field from upstream's, without its checkboxes, the dialog patterns and menu cases pages hold only the menus and dialogs their ported cases use, and the menu page lacks upstream's Share submenu; the tabs pages hold upstream's Settings tabs, with a field in the Password panel, in each configuration their specs open (manual activation, vertical, right to left, a refused change, no default), and the toast pages hold upstream's buttons and dialog, with a button for each toast a spec shows through `window.showToast`, and the region at each duration, visible count, placement and shortcut their specs ask for; the toast checks advance the driver's clock where upstream waits, and stand the driver's `prefer has-focus` and `prefer visibility-state` in for the window and page events upstream dispatches; the form kitchen-sink page has a card for 19 of upstream's 29 text-field variants, and its check fills each editable one and fails on any console error or uncaught exception in its own session. The last check fails on any the driver recorded in any check's session. `test:web` runs both.
 
-[compatibility.json](compatibility.json) pins both upstream revisions. For each implemented component it lists `tests`, the web tests and accessibility checks that exercise it, and `upstream`, which maps each of the component's upstream test cases, by file and title, to one of these:
+[compatibility.json](compatibility.json) pins both upstream revisions. For each implemented component, named helper (`helpers`) and core entry point (`entries`, keyed as upstream's package exports name it, such as `./date`) it lists `tests`, the web tests and accessibility checks that exercise it, and `upstream`, which maps each of its upstream test cases, by file and title, to one of these:
 
 - some of those tests;
 - a partial, for a case the tests cover only in part: `{ "tests": [...] }` with a `"gap"`, an `"inapplicable"` or both, where each is one reason string or a non-empty list of reason strings, written without the `gap: ` or `inapplicable: ` prefix, for example `{ "tests": [...], "gap": ["a controller", "cancelable changes"], "inapplicable": "its Reset press needs a form element" }`;
-- `gap: <what>`, behavior this package does not implement, where `<what>` is a bullet of that component's "Not implemented in" list in this README;
+- `gap: <what>`, behavior this package does not implement, where `<what>` is a bullet of its "Not implemented in" list in this README: a component's list is named after its Contract component, a helper's after upstream's helper (`announce`) and an entry point's after upstream's package name (`@ui-sdk/core/date`);
 - `inapplicable: <why>`, a case Exact web cannot express, such as a form, a JavaScript-only API, or a check the Exact driver cannot make;
 - `unrelated: <why>`, a case the rule below selects that is about something else.
 
@@ -493,11 +644,13 @@ A component's cases are those in its own files (`tests/specs/<name>.spec.ts`, `t
 2. Any other fixture keeps the file's own component, those whose name a describe title or the title mentions (camelCase and hyphens read as spaces) and the case's names.
 3. If that keeps none, the component the fixture is named after, else all of them.
 
-A component's `include` list in compatibility.json adds cases usage cannot attribute, such as an alert dialog built by a preset in another module; each must exist in the inventory and must not already be selected.
+A core case also records `units`, the named helpers and core entry points it reaches: a name its body, the local helpers it calls or its `.each` or loop rows use, imported from `packages/core/src`, counts for the helper of that name, and for an entry point when the entry point's module exports that name and the import comes from that module or from the module it re-exports the name from. Every entry point CATALOG.md lists under other core package entry points counts, `./renderer` and `./testing` included, except the package's main entry `.`, whose names are the helpers and components, `./internal/*` and `./web.css`; a name an entry point re-exports from a path the reader cannot resolve, such as `#dev`, does not count for it. A dynamic `import()` with a string-literal specifier inside the case's body or a local helper it calls counts for the names its result is destructured into, as in `const { attrs, bind } = await import("../src/foundation/kernel/part")`; one at module scope counts for nothing, nor does one with any other specifier, or whose result is kept whole, as in `const exported = await import(…)`, counts for nothing. A helper's or entry point's cases are the core cases whose `units` name it.
+
+A component's, helper's or entry point's `include` list in compatibility.json adds cases usage cannot attribute, such as an alert dialog built by a preset in another module; each must exist in the inventory and must not already be selected.
 
 Before implementing a component, read its cases. Port every case that applies to Exact web and is in scope as a named test, and map the rest. Mark a case inapplicable only when Exact or its driver cannot express it, never because porting it is work.
 
-`catalog:check`, which the pre-push Bazel test also runs offline, applies the rule to the checked-in inventory. It fails when an implemented component leaves a selected case unmapped, maps a case the rule does not select, lists an `include` the inventory lacks or usage already selects, names a test missing from `tests` or from both test files, gives a reason without its prefix, or names a gap that is not a bullet of the component's list in this README. It also regenerates the catalog in memory and compares it with CATALOG.md. The offline check trusts the checked-in inventory; `catalog:check` with the clone's path is the authority, because it reads upstream again and fails when the inventory differs. After a local coverage change, run these in this directory:
+`catalog:check`, which the pre-push Bazel test also runs offline, applies the rule to the checked-in inventory. It fails when an implemented component, helper or entry point leaves a selected case unmapped, maps a case the rule does not select, lists an `include` the inventory lacks or usage already selects, names a test missing from `tests` or from both test files, gives a reason without its prefix, or names a gap that is not a bullet of its list in this README. It also regenerates the catalog in memory and compares it with CATALOG.md. The offline check trusts the checked-in inventory; `catalog:check` with the clone's path is the authority, because it reads upstream again and fails when the inventory differs. After a local coverage change, run these in this directory:
 
 ```sh
 pnpm run catalog:update
@@ -509,6 +662,13 @@ To refresh or verify the upstream inventory, pass a local clone of `vercel-labs/
 ```sh
 pnpm run catalog:update /path/to/vercel-labs-ui
 pnpm run catalog:check /path/to/vercel-labs-ui
+```
+
+`firstDayOfWeek`'s corpus, [test/week-corpus.json](test/week-corpus.json), comes from the same clone, through upstream's `week.ts` run in Node; regenerate it, or check that it still matches, with:
+
+```sh
+pnpm run week:update /path/to/vercel-labs-ui
+pnpm run week:check /path/to/vercel-labs-ui
 ```
 
 On a revision change, use `git diff <old> <new> -- packages/core tests/specs apps/docs/content/docs` in that clone to find behavior changes even when names stay the same. Review the affected entries, update their tests, and rerun them before recording coverage. Initial verification targets web. Extraction depends on behavior coverage for the agreed hosts at the selected revision.

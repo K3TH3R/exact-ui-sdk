@@ -1,0 +1,32 @@
+shape FocusRecovery
+  held: bool
+  holder: string
+
+fn focusRecovery(): FocusRecovery = FocusRecovery(held=false, holder="")
+fn focusHeld(recovery: FocusRecovery, part: string): bool = recovery.held and recovery.holder == part
+fn focusRekey(recovery: FocusRecovery, from: string, to: string): FocusRecovery = focusHeld(recovery, from) ? FocusRecovery(held=true, holder=to) : recovery
+fn focusReplacement(parts: string[], removed: string): option<string> = parts.indexOf(removed) < 0 ? none : match parts.filter(p => p != removed).at(parts.indexOf(removed)) { case some(p) => some(p), case none => parts.filter(p => p != removed).at(-1) }
+
+component FocusRecoveryPart
+  props
+    part: string
+    ids: string[]
+    onChange: action
+  slot
+  action entered(e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        if not (ids.includes(other) and ids.includes(e.target))
+          onChange(FocusRecovery(held=true, holder=part))
+      case none
+        onChange(FocusRecovery(held=true, holder=part))
+  action left(e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        if not (ids.includes(other) and ids.includes(e.target))
+          onChange(FocusRecovery(held=false, holder=""))
+      case none
+        onChange(FocusRecovery(held=false, holder=""))
+  view
+    column focusin=entered focusout=left
+      children
