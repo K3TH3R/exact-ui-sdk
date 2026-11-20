@@ -1,0 +1,32 @@
+fn avatarBlank(): string = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+fn avatarStatus(src: string, drawn: string, failed: string): string = src == "" ? "idle" : src == drawn ? "loaded" : src == failed ? "error" : drawn != "" ? "loaded" : "loading"
+
+component Avatar
+  props
+    id: string
+    src: string
+    alt: string
+    fallback: string
+    size: string
+    onStatus: action
+  state drawn = ""
+  state failed = ""
+  derive status = avatarStatus(src, drawn, failed)
+  action loaded
+    if src == ""
+      drawn = ""
+      failed = ""
+    else
+      drawn = src
+      failed = ""
+      onStatus("loaded")
+  action broke(message: string)
+    drawn = ""
+    failed = src
+    if src != ""
+      onStatus("error")
+  view
+    row id=id testId=id position="relative" width=size height=size min-width=size flex-shrink=0 align-items="center" justify-content="center" border-radius="50%" overflow="hidden" background-color="-exact-secondary-fill"
+      image (src == "" ? avatarBlank() : src) testId=`${id}-image` alt=alt load=loaded error=broke aria-hidden=(status != "loaded") object-fit="cover" position=(status == "loaded" ? "static" : "absolute") width=(status == "loaded" ? size : "1px") height=(status == "loaded" ? size : "1px") opacity=(status == "loaded" ? 1 : 0) pointer-events=(status == "loaded" ? "auto" : "none")
+      if status != "loaded"
+        text fallback testId=`${id}-fallback`

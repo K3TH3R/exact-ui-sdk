@@ -1,0 +1,93 @@
+shape Tooltips
+  open: string
+  trigger: string
+  by: string
+  pending: string
+  pendingTrigger: string
+  openAt: number
+  closeAt: number
+  closedAt: number
+  instant: bool
+  pressed: string
+
+fn tooltips(): Tooltips = Tooltips(open="", trigger="", by="", pending="", pendingTrigger="", openAt=0, closeAt=-1, closedAt=-1000000, instant=false, pressed="")
+fn tooltipWarm(t: Tooltips, now: number): bool = t.open != "" or now - t.closedAt < 400
+fn tooltipOpen(t: Tooltips, id: string, trigger: string, by: string, now: number): Tooltips = Tooltips(open=id, trigger=trigger, by=by, pending="", pendingTrigger="", openAt=0, closeAt=-1, closedAt=t.closedAt, instant=(t.open == id ? t.instant : tooltipWarm(t, now)), pressed=t.pressed)
+fn tooltipShut(t: Tooltips, now: number): Tooltips = t.open == "" ? t : Tooltips(open="", trigger="", by="", pending=t.pending, pendingTrigger=t.pendingTrigger, openAt=t.openAt, closeAt=-1, closedAt=now, instant=false, pressed=t.pressed)
+fn tooltipWait(t: Tooltips, id: string, trigger: string, at: number): Tooltips = Tooltips(open=t.open, trigger=t.trigger, by=t.by, pending=id, pendingTrigger=trigger, openAt=at, closeAt=t.closeAt, closedAt=t.closedAt, instant=t.instant, pressed=t.pressed)
+fn tooltipCloseAt(t: Tooltips, at: number): Tooltips = Tooltips(open=t.open, trigger=t.trigger, by=t.by, pending=t.pending, pendingTrigger=t.pendingTrigger, openAt=t.openAt, closeAt=at, closedAt=t.closedAt, instant=t.instant, pressed=t.pressed)
+fn tooltipPressedOn(t: Tooltips, pressed: string): Tooltips = Tooltips(open=t.open, trigger=t.trigger, by=t.by, pending=t.pending, pendingTrigger=t.pendingTrigger, openAt=t.openAt, closeAt=t.closeAt, closedAt=t.closedAt, instant=t.instant, pressed=pressed)
+fn tooltipForget(t: Tooltips, id: string): Tooltips = t.pending == id ? Tooltips(open=t.open, trigger=t.trigger, by=t.by, pending="", pendingTrigger="", openAt=0, closeAt=t.closeAt, closedAt=t.closedAt, instant=t.instant, pressed=t.pressed) : t
+fn tooltipLeft(t: Tooltips, id: string): Tooltips = tooltipPressedOn(tooltipForget(t, id), (t.pressed == id ? "" : t.pressed))
+fn tooltipEnter(t: Tooltips, id: string, trigger: string, delay: number, now: number): Tooltips = t.pressed == id ? t : t.open == id ? tooltipCloseAt(t, -1) : (tooltipWarm(t, now) or delay <= 0) ? tooltipOpen(t, id, trigger, "hover", now) : tooltipWait(t, id, trigger, now + delay)
+fn tooltipLeave(t: Tooltips, id: string, closeDelay: number, now: number): Tooltips = t.open == id and t.by == "hover" ? (closeDelay <= 0 ? tooltipShut(tooltipLeft(t, id), now) : tooltipCloseAt(tooltipLeft(t, id), now + closeDelay)) : tooltipLeft(t, id)
+fn tooltipHover(t: Tooltips, id: string, trigger: string, over: bool, delay: number, closeDelay: number, now: number): Tooltips = over ? tooltipEnter(t, id, trigger, delay, now) : tooltipLeave(t, id, closeDelay, now)
+fn tooltipFocus(t: Tooltips, id: string, trigger: string, now: number): Tooltips = tooltipOpen(t, id, trigger, "focus", now)
+fn tooltipBlur(t: Tooltips, id: string, now: number): Tooltips = t.open == id and t.by != "hover" ? tooltipShut(t, now) : t
+fn tooltipClose(t: Tooltips, id: string, now: number): Tooltips = t.open == id ? tooltipShut(tooltipForget(t, id), now) : tooltipForget(t, id)
+fn tooltipPress(t: Tooltips, id: string, trigger: string, toggleable: bool, closeOnPress: bool, pointer: bool, now: number): Tooltips = toggleable ? ((t.open == id and t.by != "hover") ? tooltipShut(t, now) : tooltipOpen(t, id, trigger, "press", now)) : not closeOnPress ? t : tooltipPressedOn(tooltipClose(t, id, now), (pointer ? id : t.pressed))
+fn tooltipOutside(t: Tooltips, now: number): Tooltips = t.open != "" and t.by == "press" ? tooltipShut(t, now) : t
+fn tooltipOpening(t: Tooltips, now: number): bool = t.pending != "" and now >= t.openAt
+fn tooltipClosing(t: Tooltips, now: number): bool = t.open != "" and t.closeAt >= 0 and now >= t.closeAt
+fn tooltipDue(t: Tooltips, now: number): bool = tooltipOpening(t, now) or tooltipClosing(t, now)
+fn tooltipRunning(t: Tooltips): bool = t.pending != "" or (t.open != "" and t.closeAt >= 0)
+fn tooltipFire(t: Tooltips, now: number): Tooltips = tooltipClosing(t, now) and (not tooltipOpening(t, now) or t.closeAt <= t.openAt) ? tooltipShut(t, t.closeAt) : tooltipOpening(t, now) ? tooltipOpen(t, t.pending, t.pendingTrigger, "hover", t.openAt) : t
+fn tooltipTick(t: Tooltips, now: number): Tooltips = tooltipFire(tooltipFire(t, now), now)
+fn tooltipArea(side: string): string = side == "bottom" ? "bottom" : side == "left" ? "left" : side == "right" ? "right" : "top"
+fn tooltipFlips(side: string): string = side == "left" or side == "right" ? "flip-inline" : "flip-block"
+
+component Tooltip
+  props
+    id: string
+    trigger: string
+    label: string
+    tooltips: Tooltips
+    side: enum<"top", "bottom", "left", "right">
+    delay: number
+    closeDelay: number
+    disabled: bool
+    toggleable: bool
+    closeOnPress: bool
+    onChange: action
+  slot
+  state pointing = false
+  state touched = false
+  action hovered(over: bool)
+    if not over and not touched
+      pointing = false
+    if not disabled or not over
+      onChange(tooltipHover(tooltips, id, trigger, over, delay, closeDelay, performanceNow()))
+  action down(e: PointerEvent)
+    pointing = true
+    touched = e.pointerType == "touch"
+    if e.button == 0 and not disabled
+      if toggleable
+        stopPropagation()
+      else
+        onChange(tooltipPress(tooltips, id, trigger, false, closeOnPress, true, performanceNow()))
+  action keys(k: string, e: KeyboardEvent)
+    pointing = false
+    touched = false
+  action activated
+    if not disabled
+      if not toggleable and closeOnPress and tooltips.open == id
+        hidePopover(id)
+      onChange(tooltipPress(tooltips, id, trigger, toggleable, closeOnPress, false, performanceNow()))
+  action entered(e: FocusEvent)
+    if e.target == trigger and not disabled and not pointing
+      onChange(tooltipFocus(tooltips, id, trigger, performanceNow()))
+  action left(e: FocusEvent)
+    if e.target == trigger
+      pointing = false
+      touched = false
+      onChange(tooltipBlur(tooltips, id, performanceNow()))
+  action escaped
+    onChange(tooltipClose(tooltips, id, performanceNow()))
+  view
+    row hover=hovered focusin=entered focusout=left
+      row tabindex=-1 pointerdown=down keycapture=keys press=activated
+        children
+      column id=id testId=id popover="manual" role="tooltip" position-area=tooltipArea(side) position-try-fallbacks=tooltipFlips(side) margin=0 padding=(side == "left" or side == "right" ? "0px 4px" : "4px 0px") border-width=0 background-color="transparent" overflow="visible"
+        column padding="4px 8px" border-radius=6 border-width=1 border-style="solid" border-color="-exact-separator" background-color="-exact-background" max-width="min(20rem, calc(100vw - 16px))"
+          text label testId=`${id}-text`
+        button testId=`${id}-escape` aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"

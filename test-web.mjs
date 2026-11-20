@@ -137,6 +137,7 @@ function session(s) {
       await settle();
     },
     evaluate: (expression) => s.carrier.evaluate(expression),
+    carrierCall: (method, params) => s.carrier.call(method, params),
     focusWithin: (role) => s.carrier.evaluate(`Boolean(document.activeElement?.closest(${JSON.stringify(`[role="${role}"]`)}))`),
     boxOf: (testId) => s.carrier.evaluate(`((el) => { if (el.getBoundingClientRect().bottom < 0 || el.getBoundingClientRect().top > innerHeight) el.scrollIntoView({ block: 'center' }); const { left, top, width, height } = el.getBoundingClientRect(); return { x: left, y: top, width, height }; })(${query(testId)})`),
     mouseAt: async (x, y, { button = 'left', steps = 1, to = null } = {}) => {
@@ -170,6 +171,19 @@ function session(s) {
       await settle();
     },
     wait: async (ms) => { await s.clock(`+${ms}`); await settle(); },
+    realWait: (ms) => s.carrier.evaluate(`new Promise((resolve) => setTimeout(resolve, ${ms}))`),
+    latency: async (ms) => {
+      await s.carrier.call('Network.enable', {});
+      await s.carrier.call('Network.emulateNetworkConditions', { offline: false, latency: ms, downloadThroughput: -1, uploadThroughput: -1 });
+    },
+    touchTap: async (testId) => {
+      await s.carrier.call('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+      await settle();
+      const [x, y] = await s.carrier.evaluate(`(({ left, top, width, height }) => [left + width / 2, top + height / 2])(${query(testId)}.getBoundingClientRect())`);
+      await s.carrier.call('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await s.carrier.call('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await settle();
+    },
     prefer: async (facts) => { await s.prefer(facts); await settle(); },
     mouseClickAt: async (x, y) => {
       await s.carrier.call('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
@@ -264,7 +278,7 @@ function session(s) {
       const key = parts.pop();
       const held = { Alt: ['AltLeft', 18, 1], Shift: ['ShiftLeft', 16, 8] };
       for (const name of parts) if (!(name in held)) throw new Error(`keyAtPage: no modifier ${name}`);
-      const codes = { Tab: [9, 'Tab'], Enter: [13, 'Enter'], Escape: [27, 'Escape'], ArrowUp: [38, 'ArrowUp'], ArrowDown: [40, 'ArrowDown'], ArrowLeft: [37, 'ArrowLeft'], ArrowRight: [39, 'ArrowRight'], Home: [36, 'Home'], End: [35, 'End'], F6: [117, 'F6'], KeyT: [84, 'KeyT', 't'] };
+      const codes = { Tab: [9, 'Tab'], Enter: [13, 'Enter'], Escape: [27, 'Escape'], ArrowUp: [38, 'ArrowUp'], ArrowDown: [40, 'ArrowDown'], ArrowLeft: [37, 'ArrowLeft'], ArrowRight: [39, 'ArrowRight'], Home: [36, 'Home'], End: [35, 'End'], F6: [117, 'F6'], KeyT: [84, 'KeyT', 't'], KeyB: [66, 'KeyB', 'b'] };
       if (!(key in codes)) throw new Error(`keyAtPage: no key code for ${key}`);
       const [windowsVirtualKeyCode, code, name = key] = codes[key];
       let modifiers = 0;
@@ -355,6 +369,8 @@ function webkitSession(browser, url) {
     focus: async (page, testId) => { await at(page, testId).focus(); await settle(page); },
     key: async (page, key) => { await page.keyboard.press(key); await settle(page); },
     click: async (page, testId, options) => { await at(page, testId).click(options); await settle(page); },
+    hoverOn: async (page, testId) => { await at(page, testId).hover(); await settle(page); },
+    moveAway: async (page) => { await page.mouse.move(990, 890, { steps: 4 }); await settle(page); },
     tapOn: async (page, testId) => { await at(page, testId).tap(); await settle(page); },
     scriptClick: async (page, testId) => { await at(page, testId).evaluate((el) => el.click()); await settle(page); },
     pressFromBeside: async (page, from, testId) => {

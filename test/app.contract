@@ -12,7 +12,14 @@ use Tabs, TabsPanel, TabsTab, tabsSelected from "exact-ui-sdk"
 use Toast, ToastQueue, ToastRegion, toastAdd, toastAway, toastDismiss, toastDismissAll, toastDue, toastExpire, toastHas, toastHold, toastQueue, toastRunning, toastUpdate from "exact-ui-sdk"
 use Announcements, Announcer, announce, announceDue, announceWrite, announcer, announcing from "exact-ui-sdk"
 use FocusRecovery, FocusRecoveryPart, focusHeld, focusRecovery, focusRekey, focusReplacement from "exact-ui-sdk"
+use Avatar from "exact-ui-sdk"
+use Tooltip, Tooltips, tooltipClose, tooltipDue, tooltipHover, tooltipOutside, tooltipPress, tooltipRunning, tooltipTick, tooltips from "exact-ui-sdk"
 use DateParts, addDays, addMonths, addYears, clampDate, dateParts, daysBetween, daysInMonth, endOfMonth, endOfWeek, firstDayOfWeek, isISODate, isSameMonth, isoDate, monthGrid, startOfMonth, startOfWeek, toISODate, weekday from "exact-ui-sdk"
+
+fn replayWord(p: string[], i: number): string = match p.at(i) { case some(w) => w, case none => "" }
+fn replayNumber(p: string[], i: number): number = match parseNumber(replayWord(p, i)) { case some(n) => n, case none => 0 }
+fn replayEvent(t: Tooltips, p: string[], now: number): Tooltips = replayWord(p, 1) == "enter" ? tooltipHover(t, replayWord(p, 2), replayWord(p, 2), true, replayNumber(p, 3), replayNumber(p, 4), now) : replayWord(p, 1) == "leave" ? tooltipHover(t, replayWord(p, 2), replayWord(p, 2), false, replayNumber(p, 3), replayNumber(p, 4), now) : replayWord(p, 1) == "press" ? tooltipPress(t, replayWord(p, 2), replayWord(p, 2), replayWord(p, 5) == "1", replayWord(p, 6) == "1", true, now) : replayWord(p, 1) == "escape" ? tooltipClose(t, t.open, now) : t
+fn replayStep(t: Tooltips, p: string[]): Tooltips = replayWord(p, 0) == "reset" ? tooltips() : tooltipTick(replayEvent(tooltipTick(t, replayNumber(p, 0)), p, replayNumber(p, 0)), replayNumber(p, 0))
 
 shape PageState
   hasFocus: bool
@@ -110,6 +117,37 @@ component Fixture
     moveTask(t)
   action report(text: string)
     lastAction = text
+  state tips = tooltips()
+  state tipDelay = 100
+  state tipCloseDelay = 0
+  state tipSide = "top"
+  state tipCloseOnPress = true
+  state tipsOff = false
+  state tipPublish = false
+  state tipTop = false
+  action showTooltips(delay: number, closeDelay: number, side: string, closeOnPress: bool, off: bool, publish: bool, top: bool)
+    tipDelay = delay
+    tipCloseDelay = closeDelay
+    tipSide = side
+    tipCloseOnPress = closeOnPress
+    tipsOff = off
+    tipPublish = publish
+    tipTop = top
+    page = "tooltip"
+  action tipsChanged(next: Tooltips)
+    tips = next
+  action tickTips
+    if tooltipDue(tips, performanceNow())
+      tips = tooltipTick(tips, performanceNow())
+  state tipShown = ""
+  action pressedAnywhere
+    tips = tooltipOutside(tips, performanceNow())
+  action placeTip
+    if tipShown != "" and tipShown != tips.open
+      hidePopover(tipShown)
+    if tips.open != ""
+      showPopover(tips.open, source=tips.trigger)
+    tipShown = tips.open
   action showPage(name: string)
     page = name
   action ask(text: string)
@@ -229,6 +267,10 @@ component Fixture
     after(300, settlePromise)
   task second when askLater
     after(10, askSecond)
+  task tooltipClock when tooltipRunning(tips)
+    every(frame, tickTips)
+  task tooltipPlace key=`${tips.open} ${tips.by}`
+    change(placeTip)
   task announceClock when announcing(said)
     every(frame, tickAnnouncer)
   task sessionEnding when endingLater != ""
@@ -236,7 +278,7 @@ component Fixture
   task taskMoving when movingLater != ""
     after(300, movePending)
   view
-    column testId="page-root"
+    column testId="page-root" pointerdown=pressedAnywhere
       if page == "label"
         LabelPage()
       else if page == "forms"
@@ -306,6 +348,12 @@ component Fixture
         column direction="rtl"
           TabsPage(onReport=report, onBack=showPage("all"), start="account", cancel="", orientation="horizontal", activation="automatic")
 
+      else if page == "avatar"
+        AvatarPage(onReport=report)
+      else if page == "tooltip"
+        TooltipPage(tips=tips, onTips=tipsChanged, onReport=report, onBack=showPage("all"), delay=tipDelay, closeDelay=tipCloseDelay, side=tipSide, closeOnPress=tipCloseOnPress, off=tipsOff, publish=tipPublish, top=tipTop)
+      else if page == "tooltip-replay"
+        TooltipReplay()
       else if page == "announce"
         AnnouncePage(said=said, onSay=say)
       else if page == "focus"
@@ -367,6 +415,21 @@ component Fixture
         button "Toast page with Alt+T" testId="page-toast-alt-t" press=showToasts(3, 5000, "bottom", "end", "Alt+T")
         button "Toast page without a shortcut" testId="page-toast-no-shortcut" press=showToasts(3, 5000, "bottom", "end", "")
         button "Tabs page" testId="page-tabs" press=showPage("tabs")
+        button "Avatar page" testId="page-avatar" press=showPage("avatar")
+        button "Tooltip page" testId="page-tooltip" press=showTooltips(100, 0, "top", true, false, false, false)
+        button "Tooltip page waiting 400 ms" testId="page-tooltip-400" press=showTooltips(400, 0, "top", true, false, false, false)
+        button "Tooltip page waiting 300 ms" testId="page-tooltip-300" press=showTooltips(300, 0, "top", true, false, false, false)
+        button "Tooltip page waiting 600 ms" testId="page-tooltip-600" press=showTooltips(600, 0, "top", true, false, false, false)
+        button "Tooltip page waiting 800 ms" testId="page-tooltip-800" press=showTooltips(800, 0, "top", true, false, false, false)
+        button "Tooltip page waiting 2000 ms" testId="page-tooltip-2000" press=showTooltips(2000, 0, "top", true, false, false, false)
+        button "Tooltip page opening at once" testId="page-tooltip-0" press=showTooltips(0, 0, "top", true, false, false, false)
+        button "Tooltip page closing after 300 ms" testId="page-tooltip-close-300" press=showTooltips(100, 300, "top", true, false, false, false)
+        button "Tooltip page below" testId="page-tooltip-bottom" press=showTooltips(100, 0, "bottom", true, false, false, false)
+        button "Tooltip page at the top" testId="page-tooltip-top" press=showTooltips(100, 0, "top", true, false, false, true)
+        button "Tooltip page open on press" testId="page-tooltip-keep" press=showTooltips(100, 0, "top", false, false, false, false)
+        button "Tooltip page with disabled tooltips" testId="page-tooltip-off" press=showTooltips(100, 0, "top", true, true, false, false)
+        button "Tooltip page with Publish" testId="page-tooltip-publish" press=showTooltips(100, 0, "top", true, false, true, false)
+        button "Tooltip replay page" testId="page-tooltip-replay" press=showPage("tooltip-replay")
         button "Announcements page" testId="page-announce" press=showPage("announce")
         button "Focus recovery page" testId="page-focus" press=showPage("focus")
         button "Date page" testId="page-date" press=showPage("date")
@@ -1473,3 +1536,123 @@ component DatePage
       text formatDay(time.epochAtZero - 3600000, time.epochAtZero, time.utcOffset, "day") testId="last-used-today"
       text formatDay(time.epochAtZero - 86400000, time.epochAtZero, time.utcOffset, "day") testId="last-used-yesterday"
       text formatDay(time.epochAtZero - 10 * 86400000, time.epochAtZero, time.utcOffset, "day") testId="last-used-older"
+
+component AvatarPage
+  props
+    onReport: action
+  state src = "assets/avatars/ada.png"
+  state missing = "assets/avatars/broken.png"
+  state mounts = 0
+  state log: string[] = []
+  action changeImage
+    src = "assets/avatars/ada-2.png"
+  action nextImage
+    src = "assets/avatars/ada-3.png"
+  action removeImage
+    src = ""
+  action restoreImage
+    src = "assets/avatars/ada.png"
+  action breakImage
+    src = missing
+  action remount
+    mounts = mounts + 1
+  action adaStatus(s: string)
+    onReport(`ada: ${s}`)
+    log = log.concat([`ada:${s}`])
+  action noted(who: string, s: string)
+    log = log.concat([`${who}:${s}`])
+  view
+    column gap=8 align-items="flex-start"
+      button "Before" testId="avatar-before"
+      row gap=8 flex-wrap="wrap"
+        for m in [mounts] key=`${m}`
+          Avatar(id="avatar-ada", src=src, alt="Ada Lovelace", fallback="AL", size="2.5rem", onStatus=adaStatus)
+        Avatar(id="avatar-grace", src=missing, alt="Grace Hopper", fallback="GH", size="2.5rem", onStatus=noted("grace"))
+        Avatar(id="avatar-alan", src="", alt="Alan Turing", fallback="AT", size="2.5rem", onStatus=noted("alan"))
+        Avatar(id="avatar-katherine", src="assets/avatars/slow.png", alt="Katherine Johnson", fallback="KJ", size="2.5rem", onStatus=noted("katherine"))
+        Avatar(id="avatar-hedy", src="assets/avatars/private.png", alt="Hedy Lamarr", fallback="HL", size="2.5rem", onStatus=noted("hedy"))
+      button "Change image" testId="avatar-change" press=changeImage
+      button "Next image" testId="avatar-next" press=nextImage
+      button "Remove image" testId="avatar-remove" press=removeImage
+      button "Restore image" testId="avatar-restore" press=restoreImage
+      button "Break image" testId="avatar-break" press=breakImage
+      button "Remount" testId="avatar-remount" press=remount
+      button "After" testId="avatar-after"
+      text log.join(", ") testId="avatar-log" overflow-wrap="anywhere"
+
+component TooltipPage
+  props
+    tips: Tooltips
+    onTips: action
+    onReport: action
+    onBack: action
+    delay: number
+    closeDelay: number
+    side: string
+    closeOnPress: bool
+    off: bool
+    publish: bool
+    top: bool
+  state titled = false
+  state note = ""
+  action noted(text: string)
+    note = text
+  action publishing
+    if titled
+      onReport("publish")
+  view
+    column gap=8 align-items="flex-start" padding-top=(top ? 0 : 64)
+      if not top
+        button "Before" id="tooltip-before" testId="tooltip-before"
+      Tooltip(id="save-tip", trigger="save", label="Save your changes", tooltips=tips, side=(side == "bottom" ? "bottom" : "top"), delay=delay, closeDelay=closeDelay, disabled=off, toggleable=false, closeOnPress=closeOnPress, onChange=onTips)
+        button "Save" id="save" testId="save" aria-describedby="save-tip" press=onReport("save")
+      if top
+        button "Before" id="tooltip-before" testId="tooltip-before"
+      row role="group" aria-label="Formatting" gap=4
+        Tooltip(id="bold-tip", trigger="bold", label="Bold", tooltips=tips, side="top", delay=delay, closeDelay=closeDelay, disabled=off, toggleable=false, closeOnPress=closeOnPress, onChange=onTips)
+          button id="bold" testId="bold" aria-labelledby="bold-tip" press=onReport("bold") min-width=32 min-height=32
+            text "B" aria-hidden=true
+        Tooltip(id="italic-tip", trigger="italic", label="Italic", tooltips=tips, side="top", delay=delay, closeDelay=closeDelay, disabled=off, toggleable=false, closeOnPress=closeOnPress, onChange=onTips)
+          button id="italic" testId="italic" aria-labelledby="italic-tip" press=onReport("italic") min-width=32 min-height=32
+            text "I" aria-hidden=true
+        Tooltip(id="underline-tip", trigger="underline", label="Underline", tooltips=tips, side="top", delay=delay, closeDelay=closeDelay, disabled=off, toggleable=false, closeOnPress=closeOnPress, onChange=onTips)
+          button id="underline" testId="underline" aria-labelledby="underline-tip" press=onReport("underline") min-width=32 min-height=32
+            text "U" aria-hidden=true
+      Tooltip(id="profile-tip", trigger="profile", label="Edit your profile", tooltips=tips, side="top", delay=delay, closeDelay=closeDelay, disabled=off, toggleable=false, closeOnPress=closeOnPress, onChange=onTips)
+        button "Profile" id="profile" testId="profile" aria-describedby="profile-tip" popovertarget="profile-popover"
+      column id="profile-popover" testId="profile-popover" popover="auto" role="dialog" aria-label="Profile settings" position-area="bottom span-right" margin=0 padding=12 gap=8
+        text "Profile settings" font="-exact-headline"
+        row gap=8
+          Tooltip(id="help-tip", trigger="help", label="Opens the help center", tooltips=tips, side="top", delay=delay, closeDelay=closeDelay, disabled=off, toggleable=false, closeOnPress=closeOnPress, onChange=onTips)
+            button "Help" id="help" testId="help" aria-describedby="help-tip" press=onReport("help")
+          button "Close" testId="profile-close" popovertarget="profile-popover" popovertargetaction="hide"
+      button "Plain popover" id="plain" testId="plain" popovertarget="plain-popover"
+      column id="plain-popover" testId="plain-popover" popover="auto" role="dialog" aria-label="Plain settings" position-area="bottom span-right" margin=0 padding=12 gap=8
+        button "Plain inside" id="plain-inside" testId="plain-inside"
+      Tooltip(id="info-tip", trigger="info", label="Billing runs on the first of the month.", tooltips=tips, side="top", delay=delay, closeDelay=closeDelay, disabled=off, toggleable=true, closeOnPress=closeOnPress, onChange=onTips)
+        button id="info" testId="info" aria-label="About billing" aria-describedby="info-tip" min-width=32 min-height=32 aria-keyshortcuts="Alt+B"
+          text "i" aria-hidden=true
+      Tooltip(id="rename-tip", trigger="rename", label="Rename session", tooltips=tips, side="top", delay=delay, closeDelay=closeDelay, disabled=off, toggleable=false, closeOnPress=closeOnPress, onChange=onTips)
+        Button(id="rename", label="Rename session", icon="symbol:pencil", command="", commandfor="", disabled=false, pending=false, onPress=onReport("rename"))
+      Tooltip(id="changelog-tip", trigger="changelog", label="What changed in each release", tooltips=tips, side="top", delay=delay, closeDelay=closeDelay, disabled=off, toggleable=false, closeOnPress=closeOnPress, onChange=onTips)
+        link id="changelog" testId="changelog" href="https://example.com/changelog" aria-describedby="changelog-tip"
+          text "Changelog"
+      Tooltip(id="note-tip", trigger="note", label="Only you can see this note", tooltips=tips, side="top", delay=delay, closeDelay=closeDelay, disabled=off, toggleable=false, closeOnPress=closeOnPress, onChange=onTips)
+        textarea id="note" testId="note" aria-label="Note" aria-describedby="note-tip" value=note input=noted
+      if publish
+        Tooltip(id="publish-tip", trigger="publish", label="Add a title to publish", tooltips=tips, side="top", delay=delay, closeDelay=closeDelay, disabled=off, toggleable=false, closeOnPress=closeOnPress, onChange=onTips)
+          button "Publish" id="publish" testId="publish" aria-disabled=true aria-describedby="publish-tip" press=publishing
+      button "After" id="tooltip-after" testId="tooltip-after"
+      text `${tips.open}|${tips.by}|${tips.pending}` testId="tooltip-state"
+      button "Back to all pages" testId="tooltip-back" press=onBack
+
+component TooltipReplay
+  state t = tooltips()
+  state line = ""
+  action stepped(text: string)
+    line = text
+    t = replayStep(t, text.split(" "))
+  view
+    column gap=8
+      textarea id="tooltip-replay" testId="tooltip-replay" aria-label="Tooltip replay" value=line input=stepped width="100%" min-width=0 box-sizing="border-box"
+      text (t.open == "" ? "-" : `${t.open}:${t.instant ? 1 : 0}`) testId="tooltip-replay-result"
