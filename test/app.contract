@@ -5,6 +5,9 @@ use Input from "exact-ui-sdk"
 use InputClear from "exact-ui-sdk"
 use Label from "exact-ui-sdk"
 use OTPInput from "exact-ui-sdk"
+use Dialog, DialogClose, DialogTrigger from "exact-ui-sdk"
+use Menu, MenuCheckboxItem, MenuGroup, MenuItem, MenuRadioItem, MenuSeparator from "exact-ui-sdk"
+use RadioGroup, RadioOption from "exact-ui-sdk"
 
 component Fixture
   state question = ""
@@ -53,9 +56,52 @@ component Fixture
       if page == "label"
         LabelPage()
       else if page == "forms"
-        FormsPage(invalid=false)
+        FormsPage(onReport=report, invalid=false, plan="", disabled=false, cancel=false)
       else if page == "forms-invalid"
-        FormsPage(invalid=true)
+        FormsPage(onReport=report, invalid=true, plan="", disabled=false, cancel=false)
+      else if page == "forms-free"
+        FormsPage(onReport=report, invalid=false, plan="free", disabled=false, cancel=false)
+      else if page == "forms-pro"
+        FormsPage(onReport=report, invalid=false, plan="pro", disabled=false, cancel=false)
+      else if page == "forms-enterprise"
+        FormsPage(onReport=report, invalid=false, plan="enterprise", disabled=false, cancel=false)
+      else if page == "forms-cancel"
+        FormsPage(onReport=report, invalid=false, plan="", disabled=false, cancel=true)
+      else if page == "forms-pro-cancel"
+        FormsPage(onReport=report, invalid=false, plan="pro", disabled=false, cancel=true)
+      else if page == "forms-disabled"
+        FormsPage(onReport=report, invalid=false, plan="", disabled=true, cancel=false)
+      else if page == "forms-rtl"
+        column direction="rtl"
+          FormsPage(onReport=report, invalid=false, plan="free", disabled=false, cancel=false)
+      else if page == "field-radios"
+        FieldRadiosPage(disabledField=false)
+      else if page == "radio-isolation"
+        RadioIsolationPage()
+      else if page == "field-radios-disabled"
+        FieldRadiosPage(disabledField=true)
+      else if page == "dialog"
+        DialogPage(onReport=report, nested=false, outside=true, radios=false)
+      else if page == "dialog-radios"
+        DialogPage(onReport=report, nested=false, outside=true, radios=true)
+      else if page == "dialog-nested"
+        DialogPage(onReport=report, nested=true, outside=true, radios=false)
+      else if page == "dialog-outside"
+        DialogPage(onReport=report, nested=false, outside=false, radios=false)
+      else if page == "dialog-rtl"
+        column direction="rtl"
+          DialogPage(onReport=report, nested=false, outside=true, radios=false)
+      else if page == "dialog-traps"
+        DialogTrapsPage()
+      else if page == "dialog-verify"
+        VerifyDialogPage()
+      else if page == "dialog-patterns"
+        DialogPatternsPage(onReport=report)
+      else if page == "menu"
+        MenuPage(onReport=report)
+      else if page == "menu-cases"
+        MenuCasesPage(onReport=report)
+
       else if page == "form"
         FormPage(onReport=report, errors=false)
       else if page == "form-errors"
@@ -79,6 +125,26 @@ component Fixture
         button "OTP page" testId="page-otp-input" press=showPage("otp-input")
         button "Disabled OTP page" testId="page-otp-input-disabled" press=showPage("otp-input-disabled")
         button "Right-to-left OTP page" testId="page-otp-input-rtl" press=showPage("otp-input-rtl")
+        button "Forms page with Free" testId="page-forms-free" press=showPage("forms-free")
+        button "Forms page with Pro" testId="page-forms-pro" press=showPage("forms-pro")
+        button "Forms page with Enterprise" testId="page-forms-enterprise" press=showPage("forms-enterprise")
+        button "Forms page that cancels plan changes" testId="page-forms-cancel" press=showPage("forms-cancel")
+        button "Forms page with Pro that cancels plan changes" testId="page-forms-pro-cancel" press=showPage("forms-pro-cancel")
+        button "Forms page with a disabled plan" testId="page-forms-disabled" press=showPage("forms-disabled")
+        button "Right-to-left forms page" testId="page-forms-rtl" press=showPage("forms-rtl")
+        button "Field radios page" testId="page-field-radios" press=showPage("field-radios")
+        button "Radio isolation page" testId="page-radio-isolation" press=showPage("radio-isolation")
+        button "Field radios page with a disabled field" testId="page-field-radios-disabled" press=showPage("field-radios-disabled")
+        button "Dialog page" testId="page-dialog" press=showPage("dialog")
+        button "Dialog page with radios" testId="page-dialog-radios" press=showPage("dialog-radios")
+        button "Nested dialog page" testId="page-dialog-nested" press=showPage("dialog-nested")
+        button "Dialog page without outside presses" testId="page-dialog-outside" press=showPage("dialog-outside")
+        button "Right-to-left dialog page" testId="page-dialog-rtl" press=showPage("dialog-rtl")
+        button "Dialog patterns page" testId="page-dialog-patterns" press=showPage("dialog-patterns")
+        button "Verify dialog page" testId="page-dialog-verify" press=showPage("dialog-verify")
+        button "Dialog traps page" testId="page-dialog-traps" press=showPage("dialog-traps")
+        button "Menu page" testId="page-menu" press=showPage("menu")
+        button "Menu cases page" testId="page-menu-cases" press=showPage("menu-cases")
         Everything(onReport=report, askAgain=askAgain, askFirst=askFirst, askOther=askOther, answer=answer, decline=decline, question=question, answers=answers, waiting=waiting.length)
       text lastAction testId="last-action" role="status" aria-label="Last action"
 
@@ -397,7 +463,7 @@ component TextControls
   view
     column
       button "Before labels" testId="before-labels"
-      Label(id="website-label", control="website", label="Website")
+      Label(id="website-label", control="website", label="Website", disabled=websiteDisabled)
       row
         Input(id="website", value=website, type="url", autocomplete="url", inputMode="url", labelledBy="website-label", describedBy="", invalid=false, disabled=websiteDisabled, readOnly=websiteReadOnly, onInput=editWebsite, onSubmit=submitNothing)
         InputClear(id="website-clear", control="website", value=website, label="Clear website", disabled=websiteDisabled, readOnly=websiteReadOnly, onClear=clearWebsite)
@@ -407,19 +473,19 @@ component TextControls
       text website testId="website-value"
       text `${clears}` testId="clears"
       text websiteLast testId="website-last"
-      Label(id="volume-label", control="volume", label="Volume")
-      input type="range" id="volume" testId="volume" min=0 max=100 value=40 aria-labelledby="volume-label"
-      Label(id="plan-label", control=`plan-${plan}`, label="Plan")
+      Label(id="volume-label", control="volume", label="Volume", disabled=false)
+      input type="range" id="volume" testId="volume" min=0 max=100 value=40 min-height=24 aria-labelledby="volume-label"
+      Label(id="plan-label", control=`plan-${plan}`, label="Plan", disabled=false)
       column role="radiogroup" aria-labelledby="plan-label" testId="plan-group"
         input type="radio" name="plan" value="free" id="plan-free" testId="plan-free" checked=(plan == "free") change=pick aria-label="Free"
         input type="radio" name="plan" value="pro" id="plan-pro" testId="plan-pro" checked=(plan == "pro") change=pick aria-label="Pro"
-      Label(id="region-label", control="region-east", label="Region")
+      Label(id="region-label", control="region-east", label="Region", disabled=true)
       column role="radiogroup" aria-labelledby="region-label" aria-disabled=true testId="region-group"
         input type="radio" name="region" value="east" id="region-east" testId="region-east" checked=false disabled=true aria-label="East"
         input type="radio" name="region" value="west" id="region-west" testId="region-west" checked=false disabled=true aria-label="West"
-      Label(id="branch-label", control="branch", label="Branch")
+      Label(id="branch-label", control="branch", label="Branch", disabled=true)
       Input(id="branch", value="North", type="text", autocomplete="off", inputMode="text", labelledBy="branch-label", describedBy="", invalid=false, disabled=true, readOnly=false, onInput=editQuantity, onSubmit=submitNothing)
-      Label(id="quantity-label", control="quantity", label="Quantity")
+      Label(id="quantity-label", control="quantity", label="Quantity", disabled=false)
       if showQuantity
         Input(id="quantity", value=quantity, type="text", autocomplete="off", inputMode="numeric", labelledBy="quantity-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=editQuantity, onSubmit=submitNothing)
       else
@@ -442,19 +508,19 @@ component LabelPage
     showQuantity = showQuantity
   view
     column
-      Label(id="label-email-label", control="label-email", label="Email")
+      Label(id="label-email-label", control="label-email", label="Email", disabled=false)
       Input(id="label-email", value=email, type="email", autocomplete="off", inputMode="email", labelledBy="label-email-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=editEmail, onSubmit=nothing)
-      Label(id="plan-label", control=`plan-${plan}`, label="Plan")
+      Label(id="plan-label", control=`plan-${plan}`, label="Plan", disabled=false)
       column role="radiogroup" aria-labelledby="plan-label" testId="plan-group"
         input type="radio" name="plan" value="free" id="plan-free" testId="plan-free" checked=(plan == "free") change=pick aria-label="Free"
         input type="radio" name="plan" value="pro" id="plan-pro" testId="plan-pro" checked=(plan == "pro") change=pick aria-label="Pro"
-      Label(id="volume-label", control="volume", label="Volume")
-      input type="range" id="volume" testId="volume" min=0 max=100 value=40 aria-labelledby="volume-label"
-      Label(id="region-label", control="region-east", label="Region")
+      Label(id="volume-label", control="volume", label="Volume", disabled=false)
+      input type="range" id="volume" testId="volume" min=0 max=100 value=40 min-height=24 aria-labelledby="volume-label"
+      Label(id="region-label", control="region-east", label="Region", disabled=true)
       column role="radiogroup" aria-labelledby="region-label" aria-disabled=true testId="region-group"
         input type="radio" name="region" value="east" id="region-east" testId="region-east" checked=false disabled=true aria-label="East"
         input type="radio" name="region" value="west" id="region-west" testId="region-west" checked=false disabled=true aria-label="West"
-      Label(id="quantity-label", control="quantity", label="Quantity")
+      Label(id="quantity-label", control="quantity", label="Quantity", disabled=false)
       if showQuantity
         Input(id="quantity", value=quantity, type="text", autocomplete="off", inputMode="numeric", labelledBy="quantity-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=editQuantity, onSubmit=nothing)
       else
@@ -462,15 +528,286 @@ component LabelPage
 
 component FormsPage
   props
+    onReport: action
     invalid: bool
+    plan: string
+    disabled: bool
+    cancel: bool
   state email = ""
+  state airplane = false
+  state chosen = ""
+  state picked = false
+  state changes = 0
+  derive value = picked ? chosen : plan
   action editEmail(value: string)
     email = value
+  action fly(next: bool)
+    airplane = next
+  action choose(next: string)
+    changes = changes + 1
+    onReport(`plan:${next}`)
+    if not cancel
+      chosen = next
+      picked = true
   action nothing
     email = email
   view
     column
+      button "Before" testId="forms-before"
+      input type="checkbox" switch id="forms-airplane" testId="forms-airplane" checked=airplane change=fly aria-label="Airplane mode"
+      RadioGroup(id="forms-plan", label="Plan", hint="You can change it later.", value=value, options=[RadioOption(value="free", label="Free", description="", disabled=false), RadioOption(value="pro", label="Pro", description="", disabled=false), RadioOption(value="team", label="Team", description="", disabled=true), RadioOption(value="enterprise", label="Enterprise", description="For large teams.", disabled=false)], disabled=disabled, onChange=choose)
       Field(id="forms-email", label="Email", hint="We never share it.", error=(invalid ? "Enter a valid email." : ""), value=email, autocomplete="email", inputMode="email", onInput=editEmail, onSubmit=nothing)
+      button "After" testId="forms-after"
+      text `${changes}` testId="forms-changes"
+
+component FieldRadiosPage
+  props
+    disabledField: bool
+  state size = ""
+  state firstDisabled = false
+  action pick(next: string)
+    size = next
+  action flip
+    firstDisabled = not firstDisabled
+  view
+    column
+      button "Before" testId="sizes-before"
+      RadioGroup(id="sizes", label="Size", hint="", value=size, options=[RadioOption(value="small", label="Small", description="", disabled=(disabledField or firstDisabled)), RadioOption(value="medium", label="Medium", description="", disabled=false), RadioOption(value="large", label="Large", description="", disabled=false)], disabled=false, onChange=pick)
+      button "After" testId="sizes-after"
+      button "Disable Small" testId="sizes-disable" press=flip
+
+component RadioIsolationPage
+  state size = ""
+  state color = ""
+  state smallDisabled = false
+  action pickSize(next: string)
+    size = next
+  action pickColor(next: string)
+    color = next
+  action disableSmall
+    smallDisabled = true
+  view
+    column
+      RadioGroup(id="pair", label="Size", hint="", value=size, options=[RadioOption(value="small", label="Small", description="", disabled=smallDisabled), RadioOption(value="medium", label="Medium", description="", disabled=false)], disabled=false, onChange=pickSize)
+      RadioGroup(id="pair-small-alone", label="Colour", hint="", value=color, options=[RadioOption(value="red", label="Red", description="", disabled=false), RadioOption(value="blue", label="Blue", description="", disabled=false)], disabled=false, onChange=pickColor)
+      button "Disable Small" testId="pair-disable" press=disableSmall
+      text `${size}/${color}` testId="pair-values"
+
+component DialogPage
+  props
+    onReport: action
+    nested: bool
+    outside: bool
+    radios: bool
+  state name = "Ada"
+  state speed = "standard"
+  state closes = 0
+  state nestedCloses = 0
+  action edit(value: string)
+    name = value
+  action pickSpeed(next: string)
+    speed = next
+  action closed
+    closes = closes + 1
+  action nestedClosed
+    nestedCloses = nestedCloses + 1
+  action fromCode
+    showModal("profile")
+  action nothing
+    name = name
+  view
+    column
+      button "Before" testId="dialog-before"
+      DialogTrigger(id="profile-trigger", dialog="profile", label="Edit profile")
+      Dialog(id="profile", title="Profile settings", description="Make changes to your profile.", closeOnOutsidePress=outside, onClose=closed)
+        Field(id="profile-name", label="Display name", hint="", error="", value=name, autocomplete="off", inputMode="text", onInput=edit, onSubmit=nothing)
+        row flex-wrap="wrap" gap=8
+          button "Save" id="profile-save" testId="profile-save" press=onReport("save")
+          DialogClose(id="profile-close", dialog="profile", label="Close")
+        if nested
+          DialogTrigger(id="advanced-trigger", dialog="advanced", label="Advanced")
+          Dialog(id="advanced", title="Advanced settings", description="", closeOnOutsidePress=outside, onClose=nestedClosed)
+            DialogClose(id="advanced-done", dialog="advanced", label="Done")
+        if radios
+          RadioGroup(id="profile-speed", label="Speed", hint="", value=speed, options=[RadioOption(value="standard", label="Standard", description="", disabled=false), RadioOption(value="express", label="Express", description="", disabled=false)], disabled=false, onChange=pickSpeed)
+      button "Delete project" testId="dialog-project-trigger" commandfor="dialog-project" command="show-modal"
+      AlertDialog(id="dialog-project", title="Delete project?", description="This permanently deletes the project and its files.", confirmLabel="Delete", cancelLabel="Cancel", destructive=true, onConfirm=onReport("delete"), onCancel=nothing)
+      button "After" testId="dialog-after"
+      button "Open with controller" testId="dialog-from-code" press=fromCode
+      text `${closes}` testId="dialog-closes"
+      text `${nestedCloses}` testId="dialog-nested-closes"
+
+component DialogTrapsPage
+  state speed = "express"
+  state code = ""
+  state locked = false
+  state removed = false
+  state held = false
+  state finished = false
+  state gone = false
+  action goAway
+    gone = true
+  action pickSpeed(next: string)
+    speed = next
+  action edit(value: string)
+    code = value
+  action lock
+    locked = not locked
+  action remove
+    removed = true
+  action hold
+    held = true
+  action finish
+    finished = true
+  action nothing
+    code = code
+  view
+    column
+      button "Before" testId="traps-before"
+      DialogTrigger(id="speed-trigger", dialog="speed", label="Choose speed")
+      Dialog(id="speed", title="Shipping speed", description="", closeOnOutsidePress=true, onClose=nothing)
+        RadioGroup(id="speed-choice", label="Speed", hint="", value=speed, options=[RadioOption(value="standard", label="Standard", description="", disabled=false), RadioOption(value="express", label="Express", description="", disabled=false)], disabled=false, onChange=pickSpeed)
+        DialogClose(id="speed-close", dialog="speed", label="Close")
+      DialogTrigger(id="lock-trigger", dialog="lock", label="Enter code")
+      Dialog(id="lock", title="Code", description="", closeOnOutsidePress=true, onClose=nothing)
+        if not removed
+          Input(id="lock-code", value=code, type="text", autocomplete="off", inputMode="text", labelledBy="lock-title", describedBy="", invalid=false, disabled=locked, readOnly=false, onInput=edit, onSubmit=nothing)
+        button "Lock" id="lock-toggle" testId="lock-toggle" press=lock
+        button "Hold" id="lock-hold" testId="lock-hold" press=hold disabled=held
+        button "Remove code" id="lock-remove" testId="lock-remove" press=remove
+        DialogClose(id="lock-close", dialog="lock", label="Close")
+        button "Finish" id="lock-finish" testId="lock-finish" press=finish disabled=finished
+      DialogTrigger(id="empty-trigger", dialog="empty", label="Show notice")
+      Dialog(id="empty", title="Notice", description="Press Escape to close.", closeOnOutsidePress=true, onClose=nothing)
+      DialogTrigger(id="five-trigger", dialog="five", label="Five buttons")
+      Dialog(id="five", title="Five", description="", closeOnOutsidePress=true, onClose=nothing)
+        button "One" id="five-1" testId="five-1"
+        button "Two" id="five-2" testId="five-2"
+        if not gone
+          button "Three" id="five-3" testId="five-3" press=goAway
+        button "Four" id="five-4" testId="five-4"
+        button "Five" id="five-5" testId="five-5"
+      DialogTrigger(id="busy-trigger", dialog="busy", label="Verify while busy")
+      Dialog(id="busy", title="Checking your code", description="", closeOnOutsidePress=false, onClose=nothing)
+        OTPInput(id="busy-code", label="Verification code", hint="", error="", value="123456", length=6, pattern="digits", disabled=true, onChange=edit, onComplete=edit)
+        DialogClose(id="busy-cancel", dialog="busy", label="Cancel")
+      DialogTrigger(id="plans-trigger", dialog="plans", label="See plans")
+      Dialog(id="plans", title="Plans", description="", closeOnOutsidePress=true, onClose=nothing)
+        RadioGroup(id="plans-choice", label="Plan", hint="", value="pro", options=[RadioOption(value="free", label="Free", description="", disabled=false), RadioOption(value="pro", label="Pro", description="", disabled=false)], disabled=true, onChange=pickSpeed)
+        DialogClose(id="plans-close", dialog="plans", label="Close")
+      button "After" testId="traps-after"
+
+component VerifyDialogPage
+  state code = ""
+  state log = ""
+  state verified = false
+  action edit(value: string)
+    code = value
+  action complete(value: string)
+    log = `${log}complete ${value};`
+    verified = true
+    close("proof")
+  action closed
+    code = ""
+    log = verified ? `${log}closed;` : `${log}cancelled;`
+    verified = false
+    showModal("proof-done")
+  action nothing
+    code = code
+  view
+    column
+      DialogTrigger(id="proof-trigger", dialog="proof", label="Verify it is you")
+      Dialog(id="proof", title="Confirm it is you", description="Enter the code we sent.", closeOnOutsidePress=true, onClose=closed)
+        OTPInput(id="proof-code", label="Verification code", hint="", error="", value=code, length=6, pattern="digits", disabled=false, onChange=edit, onComplete=complete)
+        DialogClose(id="proof-cancel", dialog="proof", label="Cancel")
+      Dialog(id="proof-done", title="Verified", description="", closeOnOutsidePress=true, onClose=nothing)
+        DialogClose(id="proof-done-close", dialog="proof-done", label="Done")
+      text log testId="proof-log"
+
+component DialogPatternsPage
+  props
+    onReport: action
+  state fileName = "notes.txt"
+  action edit(value: string)
+    fileName = value
+  action rename
+    showModal("rename")
+  action details
+    showModal("details")
+  action nothing
+    fileName = fileName
+  view
+    column
+      button "Before" testId="patterns-before"
+      Menu(id="patterns-file", label="File", disabled=false)
+        MenuItem(id="patterns-rename-item", menu="patterns-file", label="Rename", disabled=false, onSelect=rename)
+        MenuItem(id="patterns-close-item", menu="patterns-file", label="Close file", disabled=false, onSelect=onReport("close"))
+      DialogTrigger(id="patterns-rename-trigger", dialog="rename", label="Rename")
+      Dialog(id="rename", title="Rename file", description="", closeOnOutsidePress=true, onClose=nothing)
+        Field(id="rename-name", label="Name", hint="", error="", value=fileName, autocomplete="off", inputMode="text", onInput=edit, onSubmit=nothing)
+        DialogClose(id="rename-cancel", dialog="rename", label="Cancel")
+      Menu(id="patterns-edit", label="Edit", disabled=false)
+        MenuItem(id="patterns-details-item", menu="patterns-edit", label="Details", disabled=false, onSelect=details)
+      Dialog(id="details", title="File details", description="", closeOnOutsidePress=true, onClose=nothing)
+        DialogClose(id="details-done", dialog="details", label="Done")
+      button "After" testId="patterns-after"
+
+component MenuCasesPage
+  props
+    onReport: action
+  state align = "left"
+  action alignTo(next: string)
+    align = next
+  action keepPinned(next: bool)
+    onReport(next ? "pinned" : "unpinned")
+  action alignRight
+    align = "right"
+  view
+    column
+      button "Align right" testId="cases-align-right" press=alignRight
+      Menu(id="cases-edit", label="Edit", disabled=false)
+        MenuCheckboxItem(id="cases-pinned", label="Pinned", checked=true, disabled=false, onChange=keepPinned)
+        MenuSeparator()
+        MenuGroup(id="cases-align", label="Align")
+          MenuRadioItem(id="cases-left", value="left", label="Left", checked=(align == "left"), disabled=false, onChange=alignTo)
+          MenuRadioItem(id="cases-right", value="right", label="Right", checked=(align == "right"), disabled=false, onChange=alignTo)
+      Menu(id="cases-locked", label="Locked", disabled=true)
+        MenuItem(id="cases-unlock", menu="cases-locked", label="Unlock", disabled=false, onSelect=onReport("unlock"))
+
+component MenuPage
+  props
+    onReport: action
+  state sidebar = true
+  state statusbar = false
+  state sort = "name"
+  action showSidebar(next: bool)
+    sidebar = next
+  action showStatusbar(next: bool)
+    statusbar = next
+  action sortBy(next: string)
+    sort = next
+  action fromCode
+    showPopover("menu-file", source="menu-file-trigger")
+  view
+    column
+      button "Before" testId="menu-before"
+      Menu(id="menu-file", label="File", disabled=false)
+        MenuItem(id="menu-new", menu="menu-file", label="New file", disabled=false, onSelect=onReport("new"))
+        MenuItem(id="menu-open", menu="menu-file", label="Open…", disabled=false, onSelect=onReport("open"))
+        MenuItem(id="menu-save", menu="menu-file", label="Save", disabled=true, onSelect=onReport("save"))
+        MenuSeparator()
+        MenuGroup(id="menu-view", label="View")
+          MenuCheckboxItem(id="menu-sidebar", label="Show sidebar", checked=sidebar, disabled=false, onChange=showSidebar)
+          MenuCheckboxItem(id="menu-statusbar", label="Show status bar", checked=statusbar, disabled=false, onChange=showStatusbar)
+        MenuSeparator()
+        MenuGroup(id="menu-sort", label="Sort by")
+          MenuRadioItem(id="menu-by-name", value="name", label="Name", checked=(sort == "name"), disabled=false, onChange=sortBy)
+          MenuRadioItem(id="menu-by-date", value="date", label="Date", checked=(sort == "date"), disabled=false, onChange=sortBy)
+          MenuRadioItem(id="menu-by-size", value="size", label="Size", checked=(sort == "size"), disabled=false, onChange=sortBy)
+        MenuSeparator()
+        MenuItem(id="menu-delete", menu="menu-file", label="Delete", disabled=false, onSelect=onReport("delete"))
+      button "After" testId="menu-after"
+      button "Open with controller" testId="menu-from-code" press=fromCode
 
 component FormPage
   props
@@ -504,7 +841,7 @@ component FormPage
       column role="form" aria-label="Sign up" testId="signup"
         Field(id="username", label="Username", hint="Letters and numbers, at least 3.", error=usernameError, value=username, autocomplete="username", inputMode="text", onInput=editUsername, onSubmit=save)
         Field(id="form-email", label="Email", hint="", error=(errors ? "This email bounced." : ""), value=email, autocomplete="email", inputMode="email", onInput=editEmail, onSubmit=save)
-        Label(id="form-website-label", control="form-website", label="Website")
+        Label(id="form-website-label", control="form-website", label="Website", disabled=false)
         row
           Input(id="form-website", value=website, type="url", autocomplete="url", inputMode="url", labelledBy="form-website-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=editWebsite, onSubmit=save)
           InputClear(id="form-website-clear", control="form-website", value=website, label="Clear website", disabled=false, readOnly=false, onClear=clearWebsite)
@@ -537,7 +874,7 @@ component FormCard
       if kind == "field"
         Field(id=`${id}-input`, label="Value", hint="", error=error, value=value, autocomplete="off", inputMode="text", onInput=edit, onSubmit=nothing)
       else
-        Label(id=`${id}-label`, control=`${id}-input`, label="Value")
+        Label(id=`${id}-label`, control=`${id}-input`, label="Value", disabled=disabled)
         row
           Input(id=`${id}-input`, value=value, type=type, autocomplete="off", inputMode="text", labelledBy=`${id}-label`, describedBy="", invalid=false, disabled=disabled, readOnly=readOnly, onInput=edit, onSubmit=nothing)
           if kind == "group"

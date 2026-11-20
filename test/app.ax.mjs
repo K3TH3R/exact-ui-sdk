@@ -1114,6 +1114,1214 @@ export default [
     },
   },
   {
+    name: 'Dialog trigger named Edit profile advertises a dialog, has no aria-expanded, and a click opens the dialog named Profile settings',
+    async run({ tap, one, named, press, attribute, visible, equal }) {
+      await tap('page-dialog');
+      const trigger = await one('button', 'Edit profile');
+      equal([trigger, await attribute(trigger, 'aria-haspopup'), await attribute(trigger, 'aria-expanded')], ['profile-trigger', 'dialog', null], 'the trigger named Edit profile before it opens');
+      equal(await named('dialog', 'Profile settings'), [], 'the dialog named Profile settings before it opens');
+      await press('button', 'Edit profile');
+      equal([await one('dialog', 'Profile settings'), await visible('profile')], ['profile', true], 'the dialog named Profile settings after a click on its trigger');
+    },
+  },
+  {
+    name: 'Dialog opens on Enter and on Space at its focused trigger',
+    async run({ tap, one, named, focusNamed, keyFocused, visible, equal }) {
+      await tap('page-dialog');
+      await focusNamed('button', 'Edit profile');
+      await keyFocused('profile-trigger', 'Enter');
+      equal([await one('dialog', 'Profile settings'), await visible('profile')], ['profile', true], 'the dialog named Profile settings after Enter on its trigger');
+      await keyFocused('profile-name', 'Escape');
+      equal(await named('dialog', 'Profile settings'), [], 'the dialog named Profile settings after Escape');
+      await focusNamed('button', 'Edit profile');
+      await keyFocused('profile-trigger', ' ');
+      equal([await one('dialog', 'Profile settings'), await visible('profile')], ['profile', true], 'the dialog named Profile settings after Space on its trigger');
+    },
+  },
+  {
+    name: 'Dialog opening by a click moves focus to its first field, named Display name',
+    async run({ tap, press, one, focusedId, equal }) {
+      await tap('page-dialog');
+      await press('button', 'Edit profile');
+      equal([await one('textbox', 'Display name'), await focusedId()], ['profile-name', 'profile-name'], 'the textbox named Display name after a click on the trigger');
+    },
+  },
+  {
+    name: 'Dialog is named by its title and described by its description each time focus moves in',
+    async run({ tap, focusNamed, keyFocused, one, focusedId, evaluate, equal }) {
+      await tap('page-dialog');
+      await evaluate(`(() => {
+        const names = [];
+        window.__dialogNames = names;
+        const textOf = (ids) => ids?.split(' ').map((id) => document.getElementById(id)?.textContent).join(' ');
+        document.addEventListener('focusin', (event) => {
+          const dialog = event.target.closest('[role="dialog"], [role="alertdialog"]');
+          if (!dialog) return;
+          const name = textOf(dialog.getAttribute('aria-labelledby')) ?? dialog.getAttribute('aria-label');
+          names.push(name + ' / ' + textOf(dialog.getAttribute('aria-describedby')));
+        });
+      })()`);
+      for (const time of [1, 2]) {
+        await focusNamed('button', 'Edit profile');
+        await keyFocused('profile-trigger', 'Enter');
+        equal([await one('textbox', 'Display name'), await focusedId()], ['profile-name', 'profile-name'], `the textbox named Display name after Enter, open ${time}`);
+        await keyFocused('profile-name', 'Escape');
+        equal([await one('button', 'Edit profile'), await focusedId()], ['profile-trigger', 'profile-trigger'], `the trigger named Edit profile after Escape, open ${time}`);
+        equal(await evaluate('window.__dialogNames'), Array(time).fill('Profile settings / Make changes to your profile.'), `the dialog's name and description at each focus moving in, open ${time}`);
+      }
+    },
+  },
+  {
+    name: 'Dialog Tab moves through it in order and wraps at both ends through the dialog itself',
+    async run({ tap, focusNamed, keyFocused, keyAtFocus, one, focusedId, equal }) {
+      await tap('page-dialog');
+      await focusNamed('button', 'Edit profile');
+      await keyFocused('profile-trigger', 'Enter');
+      equal([await one('textbox', 'Display name'), await focusedId()], ['profile-name', 'profile-name'], 'the textbox named Display name after Enter on the trigger');
+      await keyAtFocus('Tab');
+      equal([await one('button', 'Save'), await focusedId()], ['profile-save', 'profile-save'], 'the button named Save after Tab');
+      await keyAtFocus('Tab');
+      equal([await one('button', 'Close'), await focusedId()], ['profile-close', 'profile-close'], 'the button named Close after another Tab');
+      await focusNamed('button', 'Close');
+      await keyAtFocus('Tab');
+      equal(await focusedId(), 'profile', 'the dialog itself after Tab from the focused button named Close');
+      await keyAtFocus('Tab');
+      equal(await focusedId(), 'profile-name', 'the textbox named Display name after Tab from the dialog itself');
+      await keyAtFocus('Shift+Tab');
+      equal(await focusedId(), 'profile', 'the dialog itself after Shift+Tab from the textbox named Display name');
+      await keyAtFocus('Shift+Tab');
+      equal(await focusedId(), 'profile-close', 'the button named Close after Shift+Tab from the dialog itself');
+    },
+  },
+  {
+    name: 'Dialog Shift+Tab right after it opens wraps through the dialog itself to its last control',
+    async run({ tap, focusNamed, keyFocused, keyAtFocus, one, focusedId, equal }) {
+      await tap('page-dialog');
+      await focusNamed('button', 'Edit profile');
+      await keyFocused('profile-trigger', 'Enter');
+      equal(await focusedId(), 'profile-name', 'the textbox named Display name after Enter on the trigger');
+      await keyAtFocus('Shift+Tab');
+      equal(await focusedId(), 'profile', 'the dialog itself after Shift+Tab');
+      await keyAtFocus('Shift+Tab');
+      equal([await one('button', 'Close'), await focusedId()], ['profile-close', 'profile-close'], 'the button named Close after another Shift+Tab');
+    },
+  },
+  {
+    name: 'Dialog Shift+Tab from its first control wraps through the dialog itself to the checked radio of a group at its end',
+    async run({ tap, focusNamed, keyFocused, keyAtFocus, one, focusedId, equal }) {
+      await tap('page-dialog-radios');
+      await focusNamed('button', 'Edit profile');
+      await keyFocused('profile-trigger', 'Enter');
+      equal(await focusedId(), 'profile-name', 'the textbox named Display name after Enter on the trigger');
+      await keyAtFocus('Shift+Tab');
+      equal(await focusedId(), 'profile', 'the dialog itself after Shift+Tab');
+      await keyAtFocus('Shift+Tab');
+      equal([await one('radio', 'Standard', EXACT), await focusedId()], ['profile-speed-standard', 'profile-speed-standard'], 'the radio named Standard after another Shift+Tab');
+    },
+  },
+  {
+    name: 'Dialog whose first content is a radio group opens on its checked radio and moves Tab and Shift+Tab among its Tab stops, wrapping through the dialog itself',
+    async run({ tap, press, keyAtFocus, focusedId, equal }) {
+      await tap('page-dialog-traps');
+      await press('button', 'Choose speed');
+      const walk = async (keys) => { const seen = []; for (const key of keys) { await keyAtFocus(key); seen.push(await focusedId()); } return seen; };
+      equal(await focusedId(), 'speed-choice-express', 'the focus once the dialog opens, on the checked radio named Express');
+      equal(await walk(['Tab', 'Tab', 'Tab', 'Tab']), ['speed-close', 'speed', 'speed-choice-express', 'speed-close'], 'the focus after each of four Tabs');
+      equal(await walk(['Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']), ['speed-choice-express', 'speed', 'speed-close', 'speed-choice-express'], 'the focus after each of four Shift+Tabs');
+    },
+  },
+  {
+    name: 'Dialog keeps Tab and Shift+Tab among its Tab stops once a control is disabled or removed while it is open',
+    async run({ tap, press, keyAtFocus, focusedId, equal }) {
+      await tap('page-dialog-traps');
+      await press('button', 'Enter code');
+      equal(await focusedId(), 'lock-code', 'the focus once the dialog opens');
+      await press('button', 'Lock');
+      const walk = async (keys) => { const seen = []; for (const key of keys) { await keyAtFocus(key); seen.push(await focusedId()); } return seen; };
+      equal(await walk(['Tab', 'Tab', 'Tab', 'Tab', 'Tab', 'Tab']), ['lock-hold', 'lock-remove', 'lock-close', 'lock-finish', 'lock', 'lock-toggle'], 'the focus after each of six Tabs, with the code disabled');
+      equal(await walk(['Shift+Tab', 'Shift+Tab', 'Shift+Tab']), ['lock', 'lock-finish', 'lock-close'], 'the focus after each of three Shift+Tabs, with the code disabled');
+      await press('button', 'Remove code');
+      equal(await walk(['Tab', 'Tab', 'Tab', 'Tab']), ['lock-close', 'lock-finish', 'lock', 'lock-toggle'], 'the focus after each of four Tabs from Remove code, with the code removed');
+    },
+  },
+  {
+    name: 'Dialog whose focused control is disabled or removed leaves focus on the page, and the next keys continue from where that control was',
+    async run({ tap, press, focus, focusNamed, keyFocused, keyAtPage, focusedId, evaluate, equal }) {
+      const onBody = () => evaluate('document.activeElement === document.body');
+      await tap('page-dialog-traps');
+      await press('button', 'Enter code');
+      await focusNamed('button', 'Finish');
+      await keyFocused('lock-finish', 'Enter');
+      equal(await onBody(), true, 'the page body holding focus after the focused last control, Finish, disables itself');
+      await keyAtPage('Tab');
+      equal(await onBody(), true, 'the page body still holding focus after one Tab');
+      await keyAtPage('Tab');
+      equal(await focusedId(), 'lock-code', 'the code after a second Tab');
+      await focusNamed('button', 'Hold');
+      await keyFocused('lock-hold', 'Enter');
+      equal(await onBody(), true, 'the page body holding focus after the focused middle control, Hold, disables itself');
+      await keyAtPage('Tab');
+      equal(await focusedId(), 'lock-remove', 'the button named Remove code after one Tab');
+      await focus('lock-code');
+      await evaluate(`document.querySelector('[data-testid="lock-toggle"]').click()`);
+      equal(await onBody(), true, 'the page body holding focus after the focused first control, the code, is disabled');
+      await keyAtPage('Shift+Tab');
+      equal(await onBody(), true, 'the page body still holding focus after one Shift+Tab');
+      await keyAtPage('Shift+Tab');
+      equal(await focusedId(), 'lock-close', 'the button named Close, the last enabled control, after a second Shift+Tab');
+      await focus('lock-toggle');
+      await evaluate(`document.querySelector('[data-testid="lock-toggle"]').click()`);
+      await focus('lock-code');
+      await evaluate(`document.querySelector('[data-testid="lock-remove"]').click()`);
+      equal(await onBody(), true, 'the page body holding focus after the focused code is removed');
+      await keyAtPage('Tab');
+      equal(await focusedId(), 'lock-toggle', 'the button named Lock after one Tab from where the code was');
+    },
+  },
+  {
+    name: 'Dialog opening on a disabled OTP Input or a disabled radio group focuses the next control, not their labels',
+    async run({ tap, focusNamed, keyFocused, focusedId, evaluate, keyAtFocus, equal }) {
+      const ring = () => evaluate(`[...document.querySelectorAll(':focus-visible')].map((el) => el.dataset.testid ?? el.nodeName)`);
+      await tap('page-dialog-traps');
+      await focusNamed('button', 'Verify while busy');
+      await keyFocused('busy-trigger', 'Enter');
+      equal([await focusedId(), await ring()], ['busy-cancel', ['busy-cancel']], 'the focus and what shows a focus ring once the dialog with the disabled code opens');
+      await keyAtFocus('Escape');
+      await focusNamed('button', 'See plans');
+      await keyFocused('plans-trigger', 'Enter');
+      equal([await focusedId(), await ring()], ['plans-close', ['plans-close']], 'the focus and what shows a focus ring once the dialog with the disabled radio group opens');
+    },
+  },
+  {
+    name: 'Dialog with nothing focusable in it focuses the dialog itself and keeps Tab and Shift+Tab there',
+    async run({ tap, press, keyAtFocus, focusedId, named, equal }) {
+      await tap('page-dialog-traps');
+      await press('button', 'Show notice');
+      equal(await focusedId(), 'empty', 'the focus once the dialog opens');
+      const walk = async (keys) => { const seen = []; for (const key of keys) { await keyAtFocus(key); seen.push(await focusedId()); } return seen; };
+      equal(await walk(['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab']), ['empty', 'empty', 'empty', 'empty'], 'the focus after two Tabs and two Shift+Tabs');
+      await keyAtFocus('Escape');
+      equal([await named('dialog', 'Notice'), await focusedId()], [[], 'empty-trigger'], 'the dialog and the focus after Escape');
+    },
+  },
+  {
+    name: 'Dialog Tab never leaves it',
+    async run({ tap, focusNamed, keyFocused, keyAtFocus, focusWithin, focusedId, equal }) {
+      await tap('page-dialog');
+      await focusNamed('button', 'Edit profile');
+      await keyFocused('profile-trigger', 'Enter');
+      equal(await focusedId(), 'profile-name', 'the textbox named Display name after Enter on the trigger');
+      for (let i = 0; i < 5; i += 1) {
+        await keyAtFocus('Tab');
+        equal(await focusWithin('dialog'), true, `focus inside the dialog after Tab ${i + 1}`);
+      }
+    },
+  },
+  {
+    name: 'Dialog opening focuses the first field even when a later control has a positive tabindex',
+    async run({ tap, focusNamed, keyFocused, focusedId, evaluate, equal }) {
+      await tap('page-dialog');
+      await evaluate(`(() => {
+        const raise = () => document.querySelectorAll('button').forEach((el) => el.textContent === 'Save' && (el.tabIndex = 1));
+        raise();
+        new MutationObserver(raise).observe(document.body, { childList: true, subtree: true });
+      })()`);
+      await focusNamed('button', 'Edit profile');
+      await keyFocused('profile-trigger', 'Enter');
+      equal(await focusedId(), 'profile-name', 'the textbox named Display name after Enter on the trigger');
+    },
+  },
+  {
+    name: 'Dialog closes on Escape and on its Close button, returning focus to the trigger after a key or a click opened it',
+    async run({ tap, press, focusNamed, keyFocused, one, named, focusedId, visible, attribute, equal }) {
+      await tap('page-dialog');
+      await focusNamed('button', 'Edit profile');
+      await keyFocused('profile-trigger', 'Enter');
+      equal(await focusedId(), 'profile-name', 'the textbox named Display name after Enter on the trigger');
+      await keyFocused('profile-name', 'Escape');
+      equal([await named('dialog', 'Profile settings'), await visible('profile'), await one('button', 'Edit profile'), await focusedId()], [[], false, 'profile-trigger', 'profile-trigger'], 'the dialog and the trigger after Escape, opened by Enter');
+      await press('button', 'Edit profile');
+      equal(await focusedId(), 'profile-name', 'the textbox named Display name after a click on the trigger');
+      await keyFocused('profile-name', 'Escape');
+      equal([await named('dialog', 'Profile settings'), await visible('profile'), await focusedId(), await attribute('profile-trigger', 'aria-expanded')], [[], false, 'profile-trigger', null], 'the dialog and the trigger after Escape, opened by a click');
+      await focusNamed('button', 'Edit profile');
+      await keyFocused('profile-trigger', 'Enter');
+      await focusNamed('button', 'Close');
+      await keyFocused('profile-close', 'Enter');
+      equal([await named('dialog', 'Profile settings'), await visible('profile'), await focusedId()], [[], false, 'profile-trigger'], 'the dialog and the trigger after Enter on the button named Close');
+    },
+  },
+  {
+    name: 'Dialog stays open on an Escape keydown an input method is composing, and closes on the next Escape',
+    async run({ tap, focusNamed, keyFocused, keyAtFocus, one, named, visible, evaluate, wait, equal }) {
+      await tap('page-dialog');
+      await focusNamed('button', 'Edit profile');
+      await keyFocused('profile-trigger', 'Enter');
+      equal(await one('textbox', 'Display name'), 'profile-name', 'the textbox named Display name after Enter on the trigger');
+      await evaluate(`document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, cancelable: true }))`);
+      await wait(100);
+      equal([await one('dialog', 'Profile settings'), await visible('profile')], ['profile', true], 'the dialog after a composing Escape');
+      await keyAtFocus('Escape');
+      equal(await named('dialog', 'Profile settings'), [], 'the dialog after Escape');
+    },
+  },
+  {
+    name: 'Dialog opened by a virtual click on its trigger moves focus into it',
+    async run({ tap, one, focusedId, evaluate, equal }) {
+      await tap('page-dialog');
+      const trigger = await one('button', 'Edit profile');
+      await evaluate(`document.querySelector('[data-testid="${trigger}"]').click()`);
+      equal(await focusedId(), 'profile-name', 'the textbox named Display name after a virtual click on the trigger');
+    },
+  },
+  {
+    name: 'Dialog stays open when a button inside it is pressed, or its heading clicked',
+    async run({ tap, press, one, text, visible, mouseClickOn, keyAtFocus, focusedId, equal }) {
+      await tap('page-dialog');
+      await press('button', 'Edit profile');
+      await press('button', 'Save');
+      equal([await text('last-action'), await one('dialog', 'Profile settings'), await visible('profile')], ['save', 'profile', true], 'the last action and the dialog after the button named Save');
+      await mouseClickOn(await one('heading', 'Profile settings'));
+      equal([await one('dialog', 'Profile settings'), await visible('profile'), await focusedId()], ['profile', true, 'profile'], 'the dialog after a click on its heading, which focuses the dialog itself');
+      await keyAtFocus('Shift+Tab');
+      equal(await focusedId(), 'profile-close', 'the button named Close after Shift+Tab from the dialog itself');
+    },
+  },
+  {
+    name: 'Dialog closes on a press on its backdrop and returns focus to its trigger, where Space opens it again',
+    async run({ tap, press, focusNamed, keyFocused, one, named, focusedId, visible, mouseClickAt, equal }) {
+      await tap('page-dialog');
+      await press('button', 'Edit profile');
+      equal(await visible('profile'), true, 'the dialog after a click on its trigger');
+      await mouseClickAt(5, 5);
+      equal([await named('dialog', 'Profile settings'), await visible('profile')], [[], false], 'the dialog after a press at 5, 5');
+      await focusNamed('button', 'Edit profile');
+      await keyFocused('profile-trigger', 'Enter');
+      await mouseClickAt(5, 5);
+      equal([await named('dialog', 'Profile settings'), await one('button', 'Edit profile'), await focusedId()], [[], 'profile-trigger', 'profile-trigger'], 'the dialog and the trigger after a press at 5, 5, opened by Enter');
+      await keyFocused('profile-trigger', ' ');
+      equal([await one('dialog', 'Profile settings'), await visible('profile')], ['profile', true], 'the dialog after Space on the trigger');
+    },
+  },
+  {
+    name: 'Dialog closed by a press outside it keeps the press from the page',
+    async run({ tap, press, named, boxOf, evaluate, mouseClickAt, equal }) {
+      await tap('page-dialog');
+      await evaluate(`document.querySelector('[data-testid="dialog-after"]').addEventListener('click', (event) => { event.currentTarget.dataset.clicked = ''; })`);
+      const box = await boxOf('dialog-after');
+      await press('button', 'Edit profile');
+      await mouseClickAt(box.x + box.width / 2, box.y + box.height / 2);
+      equal([await named('dialog', 'Profile settings'), await evaluate(`document.querySelector('[data-testid="dialog-after"]').hasAttribute('data-clicked')`)], [[], false], 'the dialog and the button After after a press on it');
+    },
+  },
+  {
+    name: 'Dialog stays open after a text selection released over the backdrop, a press released inside it, or a right click on the backdrop',
+    async run({ tap, focusNamed, keyFocused, one, boxOf, visible, mouseAt, wait, equal }) {
+      await tap('page-dialog');
+      await focusNamed('button', 'Edit profile');
+      await keyFocused('profile-trigger', 'Enter');
+      const field = await boxOf('profile-name');
+      await mouseAt(field.x + field.width - 4, field.y + field.height / 2, { to: [5, 5], steps: 6 });
+      await wait(100);
+      equal([await one('dialog', 'Profile settings'), await visible('profile')], ['profile', true], 'the dialog after a selection from the field released at 5, 5');
+      const heading = await boxOf(await one('heading', 'Profile settings'));
+      await mouseAt(5, 5, { to: [heading.x + 4, heading.y + 4], steps: 6 });
+      await wait(100);
+      equal([await one('dialog', 'Profile settings'), await visible('profile')], ['profile', true], 'the dialog after a press at 5, 5 released on its heading');
+      await mouseAt(5, 5, { button: 'right' });
+      await wait(100);
+      equal([await one('dialog', 'Profile settings'), await visible('profile')], ['profile', true], 'the dialog after a right click at 5, 5');
+    },
+  },
+  {
+    name: 'Dialog that ignores outside presses stays open on a backdrop press and closes on Escape',
+    async run({ tap, focusNamed, keyAtFocus, keyFocused, one, named, visible, mouseClickAt, wait, equal }) {
+      await tap('page-dialog-outside');
+      await focusNamed('button', 'Edit profile');
+      await keyFocused('profile-trigger', 'Enter');
+      await mouseClickAt(5, 5);
+      await wait(100);
+      equal([await one('dialog', 'Profile settings'), await visible('profile')], ['profile', true], 'the dialog after a press at 5, 5');
+      await keyAtFocus('Escape');
+      equal([await named('dialog', 'Profile settings'), await visible('profile')], [[], false], 'the dialog after Escape');
+    },
+  },
+  {
+    name: 'Dialog hides the rest of the page from the accessibility tree while open, and shows it again after Escape',
+    async run({ tap, press, keyFocused, exposed, equal }) {
+      await tap('page-dialog');
+      equal(await exposed('dialog-after'), true, 'the button After before the dialog opens');
+      await press('button', 'Edit profile');
+      equal(await exposed('dialog-after'), false, 'the button After while the dialog is open');
+      await keyFocused('profile-name', 'Escape');
+      equal(await exposed('dialog-after'), true, 'the button After after Escape');
+    },
+  },
+  {
+    name: 'Dialog opened from code returns focus to the button that opened it',
+    async run({ tap, press, keyFocused, one, focusedId, equal }) {
+      await tap('page-dialog');
+      await press('button', 'Open with controller');
+      equal([await one('dialog', 'Profile settings'), await focusedId()], ['profile', 'profile-name'], 'the dialog and the focus after Open with controller');
+      await keyFocused('profile-name', 'Escape');
+      equal(await focusedId(), 'dialog-from-code', 'the focus after Escape');
+    },
+  },
+  {
+    name: 'Dialog is a modal dialog named by its title and described by its description, with its parts in order',
+    async run({ tap, press, one, ax, attribute, elements, findings, equal }) {
+      await tap('page-dialog');
+      equal(await findings(), [], 'findings while closed');
+      await press('button', 'Edit profile');
+      const id = await one('dialog', 'Profile settings');
+      const dialog = await ax(id);
+      equal([id, pick(dialog, ['role', 'name', 'description'])], ['profile', { role: 'dialog', name: 'Profile settings', description: 'Make changes to your profile.' }], 'the dialog');
+      equal([dialog.states.modal, await attribute(id, 'aria-modal'), await attribute(id, 'role')], [true, 'true', 'dialog'], 'the dialog marked modal');
+      const all = await elements();
+      const inside = (element) => {
+        for (let at = element; at; at = all.find((other) => other.i === at.parent)) if (at.i === dialog.i) return true;
+        return false;
+      };
+      const named = (element) => { for (let at = all.find((other) => other.i === element.parent); at && at.i !== dialog.i; at = all.find((other) => other.i === at.parent)) if (['heading', 'button', 'textbox'].includes(at.role)) return true; return false; };
+      const tree = all.filter((element) => element.i !== dialog.i && inside(element) && element.role !== 'generic' && element.role !== 'none' && !(element.role === 'StaticText' && named(element))).map((element) => [element.role, element.name ?? '', element.value ?? null, element.states?.level ?? null]);
+      equal(tree, [['heading', 'Profile settings', null, 2], ['paragraph', '', null, null], ['StaticText', 'Make changes to your profile.', null, null], ['StaticText', 'Display name', null, null], ['textbox', 'Display name', 'Ada', null], ['button', 'Save', null, null], ['button', 'Close', null, null]], 'the accessibility tree inside the dialog');
+      equal(await findings(), [], 'findings while open');
+    },
+  },
+  {
+    name: 'Dialog nested in another closes alone on Escape, its Close button or a backdrop press, and keeps Tab inside it',
+    async run({ tap, focusNamed, keyFocused, keyAtFocus, press, one, named, text, focusedId, visible, mouseClickAt, attribute, ax, findings, equal }) {
+      await tap('page-dialog-nested');
+      const openNested = async () => {
+        await focusNamed('button', 'Edit profile');
+        await keyFocused('profile-trigger', 'Enter');
+        await press('button', 'Advanced');
+        equal([await one('dialog', 'Advanced settings'), await visible('advanced')], ['advanced', true], 'the dialog named Advanced settings once opened');
+      };
+      await openNested();
+      equal([await one('button', 'Done'), await focusedId()], ['advanced-done', 'advanced-done'], 'the button named Done in the nested dialog');
+      equal([await attribute('advanced', 'aria-describedby'), (await ax('advanced')).description ?? ''], ['', ''], 'aria-describedby and the description of the nested dialog, which has none');
+      equal(await findings(), [], 'findings while the nested dialog is open');
+      await keyAtFocus('Tab');
+      equal(await focusedId(), 'advanced', 'the nested dialog itself after Tab');
+      await keyAtFocus('Tab');
+      equal(await focusedId(), 'advanced-done', 'the button named Done after another Tab');
+      await keyAtFocus('Escape');
+      equal([await named('dialog', 'Advanced settings'), await visible('advanced'), await one('dialog', 'Profile settings'), await one('button', 'Advanced'), await focusedId(), await text('dialog-closes'), await text('dialog-nested-closes')], [[], false, 'profile', 'advanced-trigger', 'advanced-trigger', '0', '1'], 'the dialogs, the focus and their close counts after Escape in the nested dialog');
+      await keyAtFocus('Escape');
+      equal([await named('dialog', 'Profile settings'), await one('button', 'Edit profile'), await focusedId(), await text('dialog-closes')], [[], 'profile-trigger', 'profile-trigger', '1'], 'the outer dialog and the focus after a second Escape');
+      await openNested();
+      await press('button', 'Done');
+      equal([await named('dialog', 'Advanced settings'), await one('dialog', 'Profile settings')], [[], 'profile'], 'the dialogs after the button named Done');
+      await press('button', 'Advanced');
+      await mouseClickAt(5, 5);
+      equal([await named('dialog', 'Advanced settings'), await one('dialog', 'Profile settings'), await one('button', 'Advanced'), await focusedId()], [[], 'profile', 'advanced-trigger', 'advanced-trigger'], 'the dialogs and the focus after a press at 5, 5 over the nested dialog');
+      await focusNamed('button', 'Advanced');
+      await keyFocused('advanced-trigger', 'Enter');
+      await keyAtFocus('Escape');
+      equal([await named('dialog', 'Advanced settings'), await one('dialog', 'Profile settings')], [[], 'profile'], 'the dialogs after Escape right after Enter opened the nested one');
+    },
+  },
+  {
+    name: 'Dialog in a right-to-left layout opens, wraps Shift+Tab, closes on Escape and on a backdrop press',
+    async run({ tap, press, focusNamed, keyFocused, keyAtFocus, one, named, focusedId, visible, mouseClickAt, evaluate, equal }) {
+      await tap('page-dialog-rtl');
+      await focusNamed('button', 'Edit profile');
+      await keyFocused('profile-trigger', 'Enter');
+      equal([await one('textbox', 'Display name'), await focusedId()], ['profile-name', 'profile-name'], 'the textbox named Display name after Enter on the trigger');
+      await keyAtFocus('Shift+Tab');
+      equal(await focusedId(), 'profile', 'the dialog itself after Shift+Tab');
+      await keyAtFocus('Shift+Tab');
+      equal([await one('button', 'Close'), await focusedId()], ['profile-close', 'profile-close'], 'the button named Close after another Shift+Tab');
+      await keyAtFocus('Escape');
+      equal([await named('dialog', 'Profile settings'), await one('button', 'Edit profile'), await focusedId()], [[], 'profile-trigger', 'profile-trigger'], 'the dialog and the trigger after Escape');
+      await press('button', 'Edit profile');
+      equal(await visible('profile'), true, 'the dialog after a click on its trigger');
+      const width = await evaluate('innerWidth');
+      await mouseClickAt(width - 5, 5);
+      equal([await named('dialog', 'Profile settings'), await visible('profile')], [[], false], 'the dialog after a press at the top right corner');
+    },
+  },
+  {
+    name: 'Dialog opened from a menu item takes focus into its field, closes the menu, and returns focus to the menu trigger',
+    async run({ tap, press, focusNamed, keyFocused, keyAtFocus, one, named, focusedId, exposed, evaluate, equal }) {
+      await tap('page-dialog-patterns');
+      await press('button', 'File', EXACT);
+      await press('menuitem', 'Rename');
+      equal([await one('dialog', 'Rename file'), await named('menu', 'File', EXACT), await one('textbox', 'Name'), await focusedId()], ['rename', [], 'rename-name', 'rename-name'], 'the dialog, the menu and the focus after a click on the item named Rename');
+      equal([await exposed('patterns-file-trigger'), await evaluate(`document.querySelector('[data-testid="patterns-file-trigger"]').matches(':modal') || document.querySelector('dialog:modal')?.contains(document.querySelector('[data-testid="patterns-file-trigger"]'))`)], [false, false], 'the menu trigger hidden from the accessibility tree, outside the open modal dialog');
+      await keyAtFocus('Escape');
+      equal([await named('dialog', 'Rename file'), await focusedId()], [[], 'patterns-file-trigger'], 'the dialog and the focus after Escape');
+      await focusNamed('button', 'File', EXACT);
+      await keyFocused('patterns-file-trigger', 'Enter');
+      equal([await one('menuitem', 'Rename'), await focusedId()], ['patterns-rename-item', 'patterns-rename-item'], 'the item named Rename after Enter on the trigger');
+      await keyAtFocus('Enter');
+      equal([await one('textbox', 'Name'), await focusedId()], ['rename-name', 'rename-name'], 'the textbox named Name after Enter on the item');
+      await keyAtFocus('Escape');
+      equal([await named('dialog', 'Rename file'), await one('button', 'File', EXACT), await focusedId()], [[], 'patterns-file-trigger', 'patterns-file-trigger'], 'the dialog and the trigger named File after Escape');
+      await focusNamed('button', 'Edit', EXACT);
+      await keyFocused('patterns-edit-trigger', 'Enter');
+      equal([await one('menuitem', 'Details'), await focusedId()], ['patterns-details-item', 'patterns-details-item'], 'the item named Details after Enter on the trigger named Edit');
+      await keyAtFocus('Enter');
+      equal(await one('dialog', 'File details'), 'details', 'the dialog named File details after Enter on the item');
+      await keyAtFocus('Escape');
+      equal([await named('dialog', 'File details'), await one('button', 'Edit', EXACT), await focusedId()], [[], 'patterns-edit-trigger', 'patterns-edit-trigger'], 'the dialog and the trigger named Edit after Escape');
+    },
+  },
+  {
+    name: 'Dialog holding an OTP Input opens on the code, keeps Tab inside, and runs its close action after focus has returned, however it closes',
+    async run({ tap, press, keyAtFocus, focusedId, one, text, rawType, named, mouseClickAt, equal }) {
+      await tap('page-dialog-verify');
+      await press('button', 'Verify it is you');
+      equal([await one('dialog', 'Confirm it is you'), await one('textbox', 'Verification code'), await focusedId()], ['proof', 'proof-code', 'proof-code'], 'the dialog and the code after it opens');
+      await keyAtFocus('Shift+Tab');
+      equal(await focusedId(), 'proof', 'the dialog itself after Shift+Tab from the code');
+      await keyAtFocus('Shift+Tab');
+      equal(await focusedId(), 'proof-cancel', 'the button named Cancel after Shift+Tab from the dialog itself');
+      await keyAtFocus('Tab');
+      equal(await focusedId(), 'proof', 'the dialog itself after Tab from the button named Cancel');
+      await keyAtFocus('Tab');
+      equal(await focusedId(), 'proof-code', 'the code after Tab from the dialog itself');
+      await rawType('123456');
+      equal([await text('proof-log'), await named('dialog', 'Confirm it is you'), await one('dialog', 'Verified'), await focusedId()], ['complete 123456;closed;', [], 'proof-done', 'proof-done-close'], 'the log and the dialogs after typing 123456, whose close action opened the next dialog');
+      await keyAtFocus('Escape');
+      equal([await named('dialog', 'Verified'), await focusedId()], [[], 'proof-trigger'], 'the focus after Escape closes the next dialog, back on the trigger the first had returned it to');
+      for (const [how, close] of [['Cancel', () => press('button', 'Cancel')], ['Escape', () => keyAtFocus('Escape')], ['a press outside', () => mouseClickAt(5, 5)]]) {
+        await press('button', 'Verify it is you');
+        await close();
+        equal([await named('dialog', 'Confirm it is you'), await one('dialog', 'Verified'), await focusedId()], [[], 'proof-done', 'proof-done-close'], `the dialogs after ${how}, whose close action opened the next dialog`);
+        await keyAtFocus('Escape');
+        equal([await named('dialog', 'Verified'), await focusedId()], [[], 'proof-trigger'], `the focus after Escape closes the next dialog opened after ${how}`);
+      }
+      equal(await text('proof-log'), 'complete 123456;closed;cancelled;cancelled;cancelled;', 'the log');
+    },
+  },
+  {
+    name: 'Menu trigger named File advertises its menu, reflects whether it is open, and a click opens it with focus inside and closes it again',
+    async run({ tap, press, one, named, attribute, visible, focusWithin, equal }) {
+      await tap('page-menu');
+      const trigger = await one('button', 'File', EXACT);
+      equal([trigger, await attribute(trigger, 'aria-haspopup'), await attribute(trigger, 'aria-expanded')], ['menu-file-trigger', 'menu', 'false'], 'the trigger named File before it opens');
+      await press('button', 'File', EXACT);
+      equal([await attribute(trigger, 'aria-expanded'), await one('menu', 'File', EXACT), await visible('menu-file'), await focusWithin('menu')], ['true', 'menu-file', true, true], 'the trigger, the menu named File and the focus after a click on the trigger');
+      await press('button', 'File', EXACT);
+      equal([await named('menu', 'File', EXACT), await visible('menu-file'), await attribute(trigger, 'aria-expanded')], [[], false, 'false'], 'the menu and the trigger after a second click');
+    },
+  },
+  {
+    name: 'Menu opens on Enter, Space and ArrowDown at its trigger with the first item focused, and on ArrowUp with the last',
+    async run({ tap, focusNamed, keyFocused, keyAtFocus, one, focusedId, equal }) {
+      await tap('page-menu');
+      for (const key of ['Enter', ' ', 'ArrowDown']) {
+        await focusNamed('button', 'File', EXACT);
+        await keyFocused('menu-file-trigger', key);
+        equal([await one('menuitem', 'New file'), await focusedId()], ['menu-new', 'menu-new'], `the item named New file after ${JSON.stringify(key)} on the trigger`);
+        await keyAtFocus('Escape');
+        equal(await focusedId(), 'menu-file-trigger', `the trigger named File after Escape, opened by ${JSON.stringify(key)}`);
+      }
+      await focusNamed('button', 'File', EXACT);
+      await keyFocused('menu-file-trigger', 'ArrowUp');
+      equal([await one('menuitem', 'Delete'), await focusedId()], ['menu-delete', 'menu-delete'], 'the item named Delete after ArrowUp on the trigger');
+    },
+  },
+  {
+    name: 'Menu arrow keys skip separators, group labels and a disabled item, wrap at both ends, and Home and End reach the ends',
+    async run({ tap, focusNamed, keyFocused, keyAtFocus, one, focusedId, equal }) {
+      await tap('page-menu');
+      await focusNamed('button', 'File', EXACT);
+      await keyFocused('menu-file-trigger', 'Enter');
+      equal(await focusedId(), 'menu-new', 'the item named New file after Enter on the trigger');
+      await keyAtFocus('ArrowDown');
+      equal([await one('menuitem', 'Open…'), await focusedId()], ['menu-open', 'menu-open'], 'the item named Open… after ArrowDown');
+      await keyAtFocus('ArrowDown');
+      equal([await one('menuitemcheckbox', 'Show sidebar'), await focusedId()], ['menu-sidebar', 'menu-sidebar'], 'the checkbox item named Show sidebar after ArrowDown past Save, a separator and the label View');
+      await keyAtFocus('ArrowUp');
+      equal(await focusedId(), 'menu-open', 'the item named Open… after ArrowUp');
+      await keyAtFocus('ArrowUp');
+      await keyAtFocus('ArrowUp');
+      equal([await one('menuitem', 'Delete'), await focusedId()], ['menu-delete', 'menu-delete'], 'the item named Delete after ArrowUp from the first item');
+      await keyAtFocus('ArrowDown');
+      equal(await focusedId(), 'menu-new', 'the item named New file after ArrowDown from the last item');
+      await keyAtFocus('End');
+      equal(await focusedId(), 'menu-delete', 'the item named Delete after End');
+      await keyAtFocus('Home');
+      equal(await focusedId(), 'menu-new', 'the item named New file after Home');
+    },
+  },
+  {
+    name: 'Menu typing a character moves to the next item that starts with it',
+    async run({ tap, focusNamed, keyFocused, keyAtFocus, one, focusedId, equal }) {
+      await tap('page-menu');
+      await focusNamed('button', 'File', EXACT);
+      await keyFocused('menu-file-trigger', 'Enter');
+      await keyAtFocus('d');
+      equal([await one('menuitemradio', 'Date'), await focusedId()], ['menu-by-date', 'menu-by-date'], 'the radio item named Date after d');
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      await keyAtFocus('d');
+      equal([await one('menuitem', 'Delete'), await focusedId()], ['menu-delete', 'menu-delete'], 'the item named Delete after d again');
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      await keyAtFocus('s');
+      equal([await one('menuitemcheckbox', 'Show sidebar'), await focusedId()], ['menu-sidebar', 'menu-sidebar'], 'the checkbox item named Show sidebar after s, past the disabled item named Save');
+    },
+  },
+  {
+    name: 'Menu typing several characters quickly matches the whole prefix',
+    async run({ tap, focusNamed, keyFocused, rawType, one, focusedId, equal }) {
+      await tap('page-menu');
+      await focusNamed('button', 'File', EXACT);
+      await keyFocused('menu-file-trigger', 'Enter');
+      await rawType('sho');
+      equal([await one('menuitemcheckbox', 'Show sidebar'), await focusedId()], ['menu-sidebar', 'menu-sidebar'], 'the checkbox item named Show sidebar after sho');
+    },
+  },
+  {
+    name: 'Menu Enter on an item runs it, closes the menu and returns focus to the trigger',
+    async run({ tap, focusNamed, keyFocused, keyAtFocus, one, named, lastAction, focusedId, visible, equal }) {
+      await tap('page-menu');
+      await focusNamed('button', 'File', EXACT);
+      await keyFocused('menu-file-trigger', 'Enter');
+      await keyAtFocus('ArrowDown');
+      await keyAtFocus('Enter');
+      equal([await lastAction(), await named('menu', 'File', EXACT), await visible('menu-file'), await one('button', 'File', EXACT), await focusedId()], ['open', [], false, 'menu-file-trigger', 'menu-file-trigger'], 'the last action, the menu and the trigger after Enter on Open…');
+    },
+  },
+  {
+    name: 'Menu a click on an item runs it and closes the menu, and a click on a disabled item does nothing',
+    async run({ tap, press, mouseClickOn, one, named, attribute, lastAction, visible, wait, equal }) {
+      await tap('page-menu');
+      await press('button', 'File', EXACT);
+      const save = await one('menuitem', 'Save');
+      equal(await attribute(save, 'aria-disabled'), 'true', 'aria-disabled on the item named Save');
+      await mouseClickOn(save);
+      await wait(100);
+      equal([await lastAction(), await one('menu', 'File', EXACT), await visible('menu-file')], ['', 'menu-file', true], 'the last action and the menu after a click on the disabled item named Save');
+      await press('menuitem', 'Delete');
+      equal([await lastAction(), await named('menu', 'File', EXACT), await visible('menu-file')], ['delete', [], false], 'the last action and the menu after a click on Delete');
+      await press('button', 'File', EXACT);
+      equal(await lastAction(), 'delete', 'the last action after a quick click opens the menu again');
+    },
+  },
+  {
+    name: 'Menu checkbox items toggle on a click and on Space, and radio items check one value, keeping the menu open',
+    async run({ tap, press, focusNamed, keyFocused, one, attribute, visible, equal }) {
+      await tap('page-menu');
+      await press('button', 'File', EXACT);
+      const sidebar = await one('menuitemcheckbox', 'Show sidebar');
+      equal(await attribute(sidebar, 'aria-checked'), 'true', 'the checkbox item named Show sidebar at first');
+      await press('menuitemcheckbox', 'Show sidebar');
+      equal([await attribute(sidebar, 'aria-checked'), await visible('menu-file')], ['false', true], 'the checkbox item and the menu after a click');
+      await focusNamed('menuitemcheckbox', 'Show sidebar');
+      await keyFocused('menu-sidebar', ' ');
+      equal([await attribute(sidebar, 'aria-checked'), await visible('menu-file')], ['true', true], 'the checkbox item and the menu after Space');
+      const name = await one('menuitemradio', 'Name');
+      const date = await one('menuitemradio', 'Date');
+      equal(await attribute(name, 'aria-checked'), 'true', 'the radio item named Name at first');
+      await press('menuitemradio', 'Date');
+      equal([await attribute(date, 'aria-checked'), await attribute(name, 'aria-checked'), await visible('menu-file')], ['true', 'false', true], 'the radio items and the menu after a click on Date');
+    },
+  },
+  {
+    name: 'Menu hovering an item focuses it',
+    async run({ tap, press, hover, one, focusedId, equal }) {
+      await tap('page-menu');
+      await press('button', 'File', EXACT);
+      await hover(await one('menuitem', 'Open…'));
+      equal(await focusedId(), 'menu-open', 'the focus after hovering the item named Open…');
+    },
+  },
+  {
+    name: 'Menu closes on Escape with focus back on its trigger, on a click outside, and on Tab and Shift+Tab, which move on from the trigger',
+    async run({ tap, press, focusNamed, keyFocused, keyAtFocus, one, named, focusedId, focusWithin, mouseClickAt, equal }) {
+      await tap('page-menu');
+      await press('button', 'File', EXACT);
+      await keyAtFocus('Escape');
+      equal([await named('menu', 'File', EXACT), await one('button', 'File', EXACT), await focusedId()], [[], 'menu-file-trigger', 'menu-file-trigger'], 'the menu and the trigger after Escape');
+      await press('button', 'File', EXACT);
+      await mouseClickAt(5, 5);
+      equal([await named('menu', 'File', EXACT), await focusedId() === 'menu-file-trigger', await focusWithin('menu')], [[], false, false], 'the menu, and focus off the trigger and the menu, after a click at 5, 5');
+      await focusNamed('button', 'File', EXACT);
+      await keyFocused('menu-file-trigger', 'Enter');
+      equal(await focusedId(), 'menu-new', 'the item named New file after Enter on the trigger');
+      await keyAtFocus('Tab');
+      equal([await named('menu', 'File', EXACT), await focusWithin('menu'), await one('button', 'After', EXACT), await focusedId()], [[], false, 'menu-after', 'menu-after'], 'the menu and the focus after Tab');
+      await focusNamed('button', 'File', EXACT);
+      await keyFocused('menu-file-trigger', 'Enter');
+      await keyAtFocus('Shift+Tab');
+      equal([await named('menu', 'File', EXACT), await one('button', 'Before', EXACT), await focusedId()], [[], 'menu-before', 'menu-before'], 'the menu and the focus after Shift+Tab');
+    },
+  },
+  {
+    name: 'Menu stays open on an Escape keydown an input method is composing, and closes on the next Escape',
+    async run({ tap, focusNamed, keyFocused, keyAtFocus, one, named, evaluate, wait, equal }) {
+      await tap('page-menu');
+      await focusNamed('button', 'File', EXACT);
+      await keyFocused('menu-file-trigger', 'Enter');
+      await evaluate(`document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, cancelable: true }))`);
+      await wait(100);
+      equal(await one('menu', 'File', EXACT), 'menu-file', 'the menu after a composing Escape');
+      await keyAtFocus('Escape');
+      equal(await named('menu', 'File', EXACT), [], 'the menu after Escape');
+    },
+  },
+  {
+    name: 'Menu opened by a virtual click on its trigger or from code focuses its first item',
+    async run({ tap, press, one, focusedId, evaluate, keyAtFocus, equal }) {
+      await tap('page-menu');
+      await evaluate(`document.querySelector('[data-testid="${await one('button', 'File', EXACT)}"]').click()`);
+      equal(await focusedId(), 'menu-new', 'the focus after a virtual click on the trigger');
+      await keyAtFocus('Escape');
+      await press('button', 'Open with controller');
+      equal([await one('menuitem', 'New file'), await focusedId()], ['menu-new', 'menu-new'], 'the item named New file after Open with controller');
+    },
+  },
+  {
+    name: 'Menu opens below its trigger, lined up with its left edge',
+    async run({ tap, press, boxOf, equal }) {
+      await tap('page-menu');
+      await press('button', 'File', EXACT);
+      const menu = await boxOf('menu-file');
+      const anchor = await boxOf('menu-file-trigger');
+      equal([menu.y >= anchor.y + anchor.height - 1, Math.abs(menu.x - anchor.x) <= 1], [true, true], 'the menu below the trigger, its left edge on the trigger\'s');
+    },
+  },
+  {
+    name: 'Menu checkbox item whose caller keeps it checked stays checked, and radio items follow the caller and a choice',
+    async run({ tap, press, one, attribute, lastAction, equal }) {
+      await tap('page-menu-cases');
+      await press('button', 'Edit', EXACT);
+      const pinned = await one('menuitemcheckbox', 'Pinned');
+      equal(await attribute(pinned, 'aria-checked'), 'true', 'the checkbox item named Pinned at first');
+      await press('menuitemcheckbox', 'Pinned');
+      equal([await attribute(pinned, 'aria-checked'), await lastAction()], ['true', 'unpinned'], 'the checkbox item named Pinned and the reported change after a click');
+      await press('menuitemradio', 'Right');
+      equal([await attribute(await one('menuitemradio', 'Right'), 'aria-checked'), await attribute(await one('menuitemradio', 'Left'), 'aria-checked')], ['true', 'false'], 'the radio items named Right and Left after a click on Right');
+    },
+  },
+  {
+    name: 'Menu radio items follow a value the caller changes while the menu is closed',
+    async run({ tap, press, one, attribute, equal }) {
+      await tap('page-menu-cases');
+      await press('button', 'Align right');
+      await press('button', 'Edit', EXACT);
+      equal([await attribute(await one('menuitemradio', 'Right'), 'aria-checked'), await attribute(await one('menuitemradio', 'Left'), 'aria-checked')], ['true', 'false'], 'the radio items named Right and Left after Align right');
+    },
+  },
+  {
+    name: 'Menu with a disabled trigger is a disabled button that opens nothing',
+    async run({ tap, one, ax, named, mouseClickOn, equal }) {
+      await tap('page-menu-cases');
+      const locked = await one('button', 'Locked', EXACT);
+      equal((await ax(locked)).states.disabled, true, 'the trigger named Locked, disabled');
+      await mouseClickOn(locked);
+      equal(await named('menu', 'Locked', EXACT), [], 'the menu named Locked after a click on its trigger');
+    },
+  },
+  {
+    name: 'Menu opens again after each way it closes: its trigger, Escape and an item',
+    async run({ tap, press, keyAtFocus, one, named, equal }) {
+      await tap('page-menu');
+      for (const [how, close] of [['its trigger', () => press('button', 'File', EXACT)], ['Escape', () => keyAtFocus('Escape')], ['an item', () => press('menuitem', 'New file')]]) {
+        await press('button', 'File', EXACT);
+        equal(await one('menu', 'File', EXACT), 'menu-file', `the menu once opened before closing by ${how}`);
+        await close();
+        equal(await named('menu', 'File', EXACT), [], `the menu after closing by ${how}`);
+      }
+      await press('button', 'File', EXACT);
+      equal(await one('menu', 'File', EXACT), 'menu-file', 'the menu opened once more');
+    },
+  },
+  {
+    name: 'Menu is named by its trigger and exposes its items, separators and groups, with no findings',
+    async run({ tap, press, one, ax, elements, findings, equal }) {
+      await tap('page-menu');
+      equal(await findings(), [], 'findings while closed');
+      await press('button', 'File', EXACT);
+      const id = await one('menu', 'File', EXACT);
+      const menu = await ax(id);
+      const all = await elements();
+      const parentOf = (element) => all.find((other) => other.i === element.parent);
+      const depth = (element) => { let n = 0; for (let at = parentOf(element); at && at.i !== menu.i; at = parentOf(at)) if (!['generic', 'none'].includes(at.role)) n += 1; return n; };
+      const inside = (element) => { for (let at = parentOf(element); at; at = parentOf(at)) if (at.i === menu.i) return true; return false; };
+      const tree = all.filter((element) => inside(element) && ['menuitem', 'menuitemcheckbox', 'menuitemradio', 'separator', 'group'].includes(element.role)).map((element) => [depth(element), element.role, element.name ?? '', element.states?.checked ?? null, element.states?.disabled ?? null]);
+      equal([id, menu.role, menu.name], ['menu-file', 'menu', 'File'], 'the menu');
+      equal(tree, [
+        [0, 'menuitem', 'New file', null, null], [0, 'menuitem', 'Open…', null, null], [0, 'menuitem', 'Save', null, true], [0, 'separator', '', null, null],
+        [0, 'group', 'View', null, null], [1, 'menuitemcheckbox', 'Show sidebar', true, null], [1, 'menuitemcheckbox', 'Show status bar', false, null], [0, 'separator', '', null, null],
+        [0, 'group', 'Sort by', null, null], [1, 'menuitemradio', 'Name', true, null], [1, 'menuitemradio', 'Date', false, null], [1, 'menuitemradio', 'Size', false, null], [0, 'separator', '', null, null],
+        [0, 'menuitem', 'Delete', null, null],
+      ], 'the accessibility tree of the menu named File');
+      equal(await findings(), [], 'findings while open');
+    },
+  },
+  {
+    name: 'Radio group on the forms page starts with nothing checked, and a click on an item checks it alone and reports the change',
+    async run({ tap, press, one, ax, lastAction, equal }) {
+      await tap('page-forms');
+      const checked = async () => Promise.all(['Free', 'Pro', 'Team', 'Enterprise'].map(async (name) => (await ax(await one('radio', name, EXACT))).states.checked ?? false));
+      equal(await checked(), [false, false, false, false], 'the radios named Free, Pro, Team and Enterprise at first');
+      await press('radio', 'Pro', EXACT);
+      equal([await checked(), await lastAction()], [[false, true, false, false], 'plan:pro'], 'the radios and the last action after a click on Pro');
+      await press('radio', 'Free', EXACT);
+      equal(await checked(), [true, false, false, false], 'the radios after a click on Free');
+    },
+  },
+  {
+    name: 'Radio label named Enterprise checks its radio when clicked',
+    async run({ tap, pressText, one, ax, focusedId, equal }) {
+      await tap('page-forms');
+      await pressText('Enterprise');
+      equal([(await ax(await one('radio', 'Enterprise', EXACT))).states.checked, await focusedId()], [true, 'forms-plan-enterprise'], 'the radio named Enterprise after a click on its label');
+    },
+  },
+  {
+    name: 'Radio named Team, disabled, stays unchecked and reports nothing when clicked',
+    async run({ tap, mouseClickOn, one, ax, lastAction, equal }) {
+      await tap('page-forms');
+      const team = await one('radio', 'Team', EXACT);
+      equal((await ax(team)).states.disabled, true, 'the radio named Team, disabled');
+      await mouseClickOn(team);
+      equal([(await ax(team)).states.checked ?? false, await lastAction()], [false, ''], 'the radio named Team and the last action after a click');
+    },
+  },
+  {
+    name: 'Radio group whose caller refuses the change keeps nothing checked after a click',
+    async run({ tap, press, one, ax, lastAction, equal }) {
+      await tap('page-forms-cancel');
+      await press('radio', 'Pro', EXACT);
+      equal([(await ax(await one('radio', 'Pro', EXACT))).states.checked ?? false, await lastAction()], [false, 'plan:pro'], 'the radio named Pro and the reported change after a click');
+    },
+  },
+  {
+    name: 'Radio group with nothing checked takes Tab on its first radio, still unchecked',
+    async run({ tap, focusNamed, keyFocused, keyAtFocus, one, ax, focusedId, equal }) {
+      const enter = async () => { await focusNamed('switch', 'Airplane mode'); await keyFocused('forms-airplane', 'Tab'); };
+      await tap('page-forms');
+      await enter();
+      equal([await one('radio', 'Free', EXACT), await focusedId(), (await ax('forms-plan-free')).states.checked ?? false], ['forms-plan-free', 'forms-plan-free', false], 'the radio named Free, focused and unchecked, after Tab from Airplane mode with nothing checked');
+    },
+  },
+  {
+    name: 'Radio group with nothing checked takes Shift+Tab on its last enabled radio',
+    async run({ tap, focusNamed, keyFocused, one, ax, focusedId, equal }) {
+      await tap('page-forms');
+      await focusNamed('textbox', 'Email');
+      await keyFocused('forms-email', 'Shift+Tab');
+      equal([await one('radio', 'Enterprise', EXACT), await focusedId(), (await ax('forms-plan-enterprise')).states.checked ?? false], ['forms-plan-enterprise', 'forms-plan-enterprise', false], 'the radio named Enterprise, focused and unchecked, after Shift+Tab from the textbox named Email');
+    },
+  },
+  {
+    name: 'Radio group whose caller refuses a change keeps its checked radio after a click or an arrow key',
+    async run({ tap, press, focusNamed, keyAtFocus, ax, lastAction, focusedId, equal }) {
+      await tap('page-forms-pro-cancel');
+      const checked = async () => Promise.all(['free', 'pro', 'enterprise'].map(async (value) => (await ax(`forms-plan-${value}`)).states.checked ?? false));
+      equal(await checked(), [false, true, false], 'the radios Free, Pro and Enterprise at first');
+      await press('radio', 'Free', EXACT);
+      equal([await checked(), await lastAction()], [[false, true, false], 'plan:free'], 'the radios and the reported change after a click on Free');
+      await focusNamed('radio', 'Pro', EXACT);
+      await keyAtFocus('ArrowDown');
+      equal([await checked(), await lastAction()], [[false, true, false], 'plan:enterprise'], 'the radios and the reported change after ArrowDown from Pro');
+    },
+  },
+  {
+    name: 'Radio group with Enterprise checked takes Tab on Enterprise',
+    async run({ tap, focusNamed, keyFocused, one, focusedId, equal }) {
+      await tap('page-forms-enterprise');
+      await focusNamed('switch', 'Airplane mode');
+      await keyFocused('forms-airplane', 'Tab');
+      equal([await one('radio', 'Enterprise', EXACT), await focusedId()], ['forms-plan-enterprise', 'forms-plan-enterprise'], 'the radio named Enterprise after Tab from Airplane mode');
+    },
+  },
+  {
+    name: 'Radio group with Pro checked takes Tab on Pro, and the next Tab leaves for the Email textbox',
+    async run({ tap, focusNamed, keyFocused, keyAtFocus, one, focusedId, equal }) {
+      await tap('page-forms-pro');
+      await focusNamed('switch', 'Airplane mode');
+      await keyFocused('forms-airplane', 'Tab');
+      equal([await one('radio', 'Pro', EXACT), await focusedId()], ['forms-plan-pro', 'forms-plan-pro'], 'the radio named Pro after Tab from Airplane mode');
+      await keyAtFocus('Tab');
+      equal([await one('textbox', 'Email'), await focusedId()], ['forms-email', 'forms-email'], 'the textbox named Email after Tab');
+    },
+  },
+  {
+    name: 'Radio Space checks the focused radio and Enter never does',
+    async run({ tap, focusNamed, keyFocused, keyAtFocus, ax, focusedId, equal }) {
+      await tap('page-forms');
+      await focusNamed('switch', 'Airplane mode');
+      await keyFocused('forms-airplane', 'Tab');
+      await keyAtFocus('Enter');
+      equal([await focusedId(), (await ax('forms-plan-free')).states.checked ?? false], ['forms-plan-free', false], 'the radio named Free after Enter');
+      await keyAtFocus(' ');
+      equal((await ax('forms-plan-free')).states.checked, true, 'the radio named Free after Space');
+    },
+  },
+  {
+    name: 'Radio arrow keys move to the next or previous radio and check it, skip the disabled one and wrap at both ends',
+    async run({ tap, focusNamed, keyFocused, keyAtFocus, one, ax, lastAction, focusedId, equal }) {
+      const enter = async () => { await focusNamed('switch', 'Airplane mode'); await keyFocused('forms-airplane', 'Tab'); };
+      const at = async (name) => [await one('radio', name, EXACT), await focusedId(), (await ax(await one('radio', name, EXACT))).states.checked];
+      await tap('page-forms-free');
+      await enter();
+      await keyAtFocus('ArrowDown');
+      equal([...(await at('Pro')), await lastAction()], ['forms-plan-pro', 'forms-plan-pro', true, 'plan:pro'], 'the radio named Pro and the last action after ArrowDown from Free');
+      await keyAtFocus('ArrowRight');
+      equal(await at('Enterprise'), ['forms-plan-enterprise', 'forms-plan-enterprise', true], 'the radio named Enterprise after ArrowRight from Pro, past Team');
+      await keyAtFocus('ArrowDown');
+      equal(await at('Free'), ['forms-plan-free', 'forms-plan-free', true], 'the radio named Free after ArrowDown from Enterprise');
+      await keyAtFocus('ArrowUp');
+      equal(await at('Enterprise'), ['forms-plan-enterprise', 'forms-plan-enterprise', true], 'the radio named Enterprise after ArrowUp from Free');
+      await keyAtFocus('ArrowUp');
+      equal(await at('Pro'), ['forms-plan-pro', 'forms-plan-pro', true], 'the radio named Pro after ArrowUp from Enterprise, past Team');
+      await keyAtFocus('ArrowLeft');
+      equal(await at('Free'), ['forms-plan-free', 'forms-plan-free', true], 'the radio named Free after ArrowLeft from Pro');
+    },
+  },
+  {
+    name: 'Radio arrow keys pressed in quick succession are never lost',
+    async run({ tap, focusNamed, keyFocused, rawKeys, one, ax, focusedId, equal }) {
+      await tap('page-forms-free');
+      await focusNamed('switch', 'Airplane mode');
+      await keyFocused('forms-airplane', 'Tab');
+      await rawKeys(['ArrowDown', 'ArrowDown', 'ArrowDown']);
+      equal([await one('radio', 'Free', EXACT), await focusedId(), (await ax('forms-plan-free')).states.checked], ['forms-plan-free', 'forms-plan-free', true], 'the radio named Free after three ArrowDown with no waits');
+    },
+  },
+  {
+    name: 'Radio group disabled takes no focus, no Tab stop and no check from a click on a radio or its label',
+    async run({ tap, mouseClickOn, pressText, focusNamed, keyFocused, one, ax, focusedId, equal }) {
+      await tap('page-forms-disabled');
+      for (const name of ['Free', 'Pro', 'Team', 'Enterprise']) equal((await ax(await one('radio', name, EXACT))).states.disabled, true, `the radio named ${name}, disabled`);
+      await mouseClickOn(await one('radio', 'Pro', EXACT));
+      equal([(await ax('forms-plan-pro')).states.checked ?? false, await focusedId() === 'forms-plan-pro'], [false, false], 'the radio named Pro after a click');
+      await pressText('Pro');
+      equal([(await ax('forms-plan-pro')).states.checked ?? false, await focusedId() === 'forms-plan-pro'], [false, false], 'the radio named Pro after a click on its label');
+      await focusNamed('switch', 'Airplane mode');
+      await keyFocused('forms-airplane', 'Tab');
+      equal([await one('textbox', 'Email'), await focusedId()], ['forms-email', 'forms-email'], 'the textbox named Email after Tab from Airplane mode');
+    },
+  },
+  {
+    name: 'Radio group right to left takes ArrowLeft to the next radio and ArrowRight to the previous one, while ArrowDown and ArrowUp keep their direction',
+    async run({ tap, focusNamed, keyAtFocus, one, ax, focusedId, equal }) {
+      await tap('page-forms-rtl');
+      await focusNamed('radio', 'Free', EXACT);
+      await keyAtFocus('ArrowLeft');
+      equal([await one('radio', 'Pro', EXACT), await focusedId(), (await ax('forms-plan-pro')).states.checked], ['forms-plan-pro', 'forms-plan-pro', true], 'the radio named Pro after ArrowLeft');
+      await keyAtFocus('ArrowRight');
+      equal([await one('radio', 'Free', EXACT), await focusedId(), (await ax('forms-plan-free')).states.checked], ['forms-plan-free', 'forms-plan-free', true], 'the radio named Free after ArrowRight');
+      await keyAtFocus('ArrowDown');
+      equal([await one('radio', 'Pro', EXACT), await focusedId()], ['forms-plan-pro', 'forms-plan-pro'], 'the radio named Pro after ArrowDown');
+      await keyAtFocus('ArrowUp');
+      equal([await one('radio', 'Free', EXACT), await focusedId()], ['forms-plan-free', 'forms-plan-free'], 'the radio named Free after ArrowUp');
+    },
+  },
+  {
+    name: 'Radio group named Plan exposes its radios, the disabled one disabled, its hint as description, with no findings',
+    async run({ tap, one, ax, elements, findings, equal }) {
+      await tap('page-forms');
+      const id = await one('radiogroup', 'Plan', EXACT);
+      const group = await ax(id);
+      equal([id, group.role, group.name, group.description], ['forms-plan', 'radiogroup', 'Plan', 'You can change it later.'], 'the radio group');
+      const all = await elements();
+      const inside = (element) => { for (let at = all.find((other) => other.i === element.parent); at; at = all.find((other) => other.i === at.parent)) if (at.i === group.i) return true; return false; };
+      equal(all.filter((element) => inside(element) && element.role === 'radio').map((element) => [element.name, element.states?.disabled ?? false]), [['Free', false], ['Pro', false], ['Team', true], ['Enterprise', false]], 'the radios in the group');
+      equal([(await ax('forms-plan-enterprise')).description, (await ax('forms-plan-pro')).description ?? ''], ['For large teams.', ''], 'the description of the radio named Enterprise, and of Pro, which has none');
+      equal(await findings(), [], 'findings');
+    },
+  },
+  {
+    name: 'Radio group label named Plan focuses the checked radio when pressed',
+    async run({ tap, pressText, focusedId, equal }) {
+      await tap('page-forms-pro');
+      await pressText('Plan');
+      equal(await focusedId(), 'forms-plan-pro', 'the focus after a press on the label Plan');
+    },
+  },
+  {
+    name: 'Radio group label named Plan focuses the first enabled radio when nothing is checked',
+    async run({ tap, pressText, focusedId, equal }) {
+      await tap('page-forms');
+      await pressText('Plan');
+      equal(await focusedId(), 'forms-plan-free', 'the focus after a press on the label Plan');
+    },
+  },
+  {
+    name: 'Radio group whose radios each have their own label keeps one Tab stop, checks by label and arrow keys, and is named by its label',
+    async run({ tap, focusNamed, keyFocused, keyAtFocus, pressText, one, ax, focusedId, visible, equal }) {
+      await tap('page-field-radios');
+      for (const name of ['Small', 'Medium', 'Large']) equal(await visible(await one('radio', name, EXACT)), true, `the radio named ${name}, visible`);
+      equal(await one('radiogroup', 'Size'), 'sizes', 'the radio group named Size');
+      const checked = async () => Promise.all(['Small', 'Medium', 'Large'].map(async (name) => (await ax(await one('radio', name, EXACT))).states.checked ?? false));
+      for (const [index, name] of ['Small', 'Medium', 'Large'].entries()) {
+        await pressText(name);
+        equal(await checked(), [0, 1, 2].map((k) => k === index), `the radios after a click on the label ${name}`);
+      }
+    },
+  },
+  {
+    name: 'Radio group whose radios each have their own label takes Tab on the first and arrow keys check the next',
+    async run({ tap, focusNamed, keyFocused, keyAtFocus, one, ax, focusedId, equal }) {
+      await tap('page-field-radios');
+      await focusNamed('button', 'Before');
+      await keyFocused('sizes-before', 'Tab');
+      equal([await one('radio', 'Small', EXACT), await focusedId()], ['sizes-small', 'sizes-small'], 'the radio named Small after Tab from Before');
+      await keyAtFocus('Tab');
+      equal([await one('button', 'After'), await focusedId()], ['sizes-after', 'sizes-after'], 'the button named After after another Tab');
+      await focusNamed('button', 'Before');
+      await keyFocused('sizes-before', 'Tab');
+      await keyAtFocus('ArrowDown');
+      equal([await focusedId(), (await ax('sizes-medium')).states.checked], ['sizes-medium', true], 'the radio named Medium after ArrowDown');
+      await keyAtFocus('ArrowDown');
+      equal((await ax('sizes-large')).states.checked, true, 'the radio named Large after ArrowDown');
+      await keyAtFocus('ArrowUp');
+      equal((await ax('sizes-medium')).states.checked, true, 'the radio named Medium after ArrowUp');
+    },
+  },
+  {
+    name: 'Radio disabled from the start, first in its group, gives its Tab stop to the next',
+    async run({ tap, press, focusNamed, keyFocused, one, ax, focusedId, equal }) {
+      await tap('page-field-radios-disabled');
+      equal((await ax(await one('radio', 'Small', EXACT))).states.disabled, true, 'the radio named Small, disabled from the start');
+      await focusNamed('button', 'Before');
+      await keyFocused('sizes-before', 'Tab');
+      equal([await one('radio', 'Medium', EXACT), await focusedId()], ['sizes-medium', 'sizes-medium'], 'the radio named Medium after Tab from Before');
+    },
+  },
+  {
+    name: 'Radio disabled after it renders gives its Tab stop to the next',
+    async run({ tap, press, focusNamed, keyFocused, one, ax, focusedId, equal }) {
+      await tap('page-field-radios');
+      await press('button', 'Disable Small');
+      equal((await ax(await one('radio', 'Small', EXACT))).states.disabled, true, 'the radio named Small after Disable Small');
+      await focusNamed('button', 'Before');
+      await keyFocused('sizes-before', 'Tab');
+      equal([await one('radio', 'Medium', EXACT), await focusedId()], ['sizes-medium', 'sizes-medium'], 'the radio named Medium after Tab from Before');
+    },
+  },
+  {
+    name: 'Radio group whose checked radio is disabled keeps one Tab stop on an enabled radio when Tab enters it',
+    async run({ tap, press, pressText, focusNamed, keyFocused, keyAtFocus, ax, focusedId, equal }) {
+      await tap('page-field-radios');
+      await pressText('Small');
+      await press('button', 'Disable Small');
+      equal([(await ax('sizes-small')).states.checked, (await ax('sizes-small')).states.disabled], [true, true], 'the radio named Small, checked and disabled');
+      await focusNamed('button', 'Before');
+      await keyFocused('sizes-before', 'Tab');
+      equal(await focusedId(), 'sizes-medium', 'the radio named Medium after Tab from Before');
+      await keyAtFocus('Tab');
+      equal(await focusedId(), 'sizes-after', 'the button named After after another Tab');
+    },
+  },
+  {
+    name: 'Radio group whose checked radio is disabled keeps one Tab stop on an enabled radio when Shift+Tab enters it',
+    async run({ tap, press, pressText, focusNamed, keyFocused, keyAtFocus, focusedId, equal }) {
+      await tap('page-field-radios');
+      await pressText('Small');
+      await press('button', 'Disable Small');
+      await focusNamed('button', 'After');
+      await keyFocused('sizes-after', 'Shift+Tab');
+      equal(await focusedId(), 'sizes-large', 'the radio named Large after Shift+Tab from After');
+      await keyAtFocus('Shift+Tab');
+      equal(await focusedId(), 'sizes-before', 'the button named Before after another Shift+Tab');
+    },
+  },
+  {
+    name: 'Radio disabled after it renders takes its Tab stop back once enabled again',
+    async run({ tap, press, focusNamed, keyFocused, one, ax, focusedId, equal }) {
+      await tap('page-field-radios');
+      await press('button', 'Disable Small');
+      equal((await ax(await one('radio', 'Small', EXACT))).states.disabled, true, 'the radio named Small after Disable Small');
+      await press('button', 'Disable Small');
+      equal((await ax(await one('radio', 'Small', EXACT))).states.disabled ?? false, false, 'the radio named Small after Disable Small again');
+      await focusNamed('button', 'Before');
+      await keyFocused('sizes-before', 'Tab');
+      equal([await one('radio', 'Small', EXACT), await focusedId()], ['sizes-small', 'sizes-small'], 'the radio named Small after Tab from Before');
+    },
+  },
+  {
+    name: 'Label of a Field and of an OTP Input moves focus on a touch, a mouse click or a script click with no pointer events, and not on a right click or a press that starts elsewhere',
+    async run({ tap, focus, focusedId, mouseAt, boxOf, evaluate, equal }) {
+      const away = async () => focus('before-labels');
+      const click = (testId) => evaluate(`document.querySelector('[data-testid="${testId}"]').click()`);
+      for (const [label, control] of [['identifier-label', 'identifier'], ['otp-label', 'otp']]) {
+        await away();
+        await tap(label);
+        equal(await focusedId(), control, `the focus after a touch on ${label}`);
+        await away();
+        const box = await boxOf(label);
+        await mouseAt(box.x + 2, box.y + box.height / 2);
+        equal(await focusedId(), control, `the focus after a mouse click on ${label}`);
+        await away();
+        await click(label);
+        equal(await focusedId(), control, `the focus after a script click on ${label}`);
+        await away();
+        await mouseAt(box.x + 2, box.y + box.height / 2, { button: 'right' });
+        equal(await focusedId(), 'before-labels', `the focus after a right click on ${label}`);
+        const from = await boxOf('before-labels');
+        await mouseAt(from.x + from.width + 40, from.y + from.height / 2, { to: [box.x + 2, box.y + box.height / 2], steps: 4 });
+        equal((await focusedId()) === control, false, `whether a press that starts beside Before and ends on ${label} focused its control`);
+      }
+    },
+  },
+  {
+    name: 'Radio group label and option labels act on a script click with no pointer events',
+    async run({ tap, focus, focusedId, ax, evaluate, equal }) {
+      await tap('page-forms');
+      const click = (testId) => evaluate(`document.querySelector('[data-testid="${testId}"]').click()`);
+      await focus('forms-before');
+      await click('forms-plan-label');
+      equal(await focusedId(), 'forms-plan-free', 'the focus after a script click on the label Plan with nothing checked');
+      await focus('forms-before');
+      await click('forms-plan-enterprise-label');
+      equal([await focusedId(), (await ax('forms-plan-enterprise')).states.checked], ['forms-plan-enterprise', true], 'the radio named Enterprise after a script click on its label');
+    },
+  },
+  {
+    name: 'Radio option label activates once per touch, mouse click or script click',
+    async run({ tap, mouseAt, boxOf, evaluate, text, equal }) {
+      await tap('page-forms-cancel');
+      await tap('forms-plan-pro-label');
+      equal(await text('forms-changes'), '1', 'the changes reported after one touch on the label Pro');
+      const box = await boxOf('forms-plan-pro-label');
+      await mouseAt(box.x + 2, box.y + box.height / 2);
+      equal(await text('forms-changes'), '2', 'the changes reported after one mouse click on it');
+      await evaluate(`document.querySelector('[data-testid="forms-plan-pro-label"]').click()`);
+      equal(await text('forms-changes'), '3', 'the changes reported after one script click on it');
+    },
+  },
+  {
+    name: 'Radio group whose checked radio is disabled leaves another group with a similar ID alone',
+    async run({ tap, pressText, press, ax, text, equal }) {
+      await tap('page-radio-isolation');
+      await pressText('Small');
+      await pressText('Red');
+      await press('button', 'Disable Small');
+      equal([(await ax('pair-small')).states.checked, (await ax('pair-small-alone-red')).states.checked, await text('pair-values')], [true, true, 'small/red'], 'Small and Red, and what their callers hold, after Disable Small');
+      await pressText('Blue');
+      equal([(await ax('pair-small')).states.checked, (await ax('pair-small-alone-blue')).states.checked, await text('pair-values')], [true, true, 'small/blue'], 'Small and Blue, and what their callers hold, after a press on Blue');
+    },
+  },
+  {
+    name: 'Dialog whose focused middle control removes itself continues Tab from where it was',
+    async run({ tap, press, focusNamed, keyFocused, keyAtPage, focusedId, evaluate, equal }) {
+      await tap('page-dialog-traps');
+      await press('button', 'Five buttons');
+      await focusNamed('button', 'Three');
+      await keyFocused('five-3', 'Enter');
+      equal(await evaluate('document.activeElement === document.body'), true, 'the page body holding focus after Three removes itself');
+      await keyAtPage('Tab');
+      equal(await focusedId(), 'five-4', 'the button named Four after Tab');
+    },
+  },
+  {
+    name: 'Dialog whose focused middle control removes itself continues Shift+Tab from where it was',
+    async run({ tap, press, focusNamed, keyFocused, keyAtPage, focusedId, equal }) {
+      await tap('page-dialog-traps');
+      await press('button', 'Five buttons');
+      await focusNamed('button', 'Three');
+      await keyFocused('five-3', 'Enter');
+      await keyAtPage('Shift+Tab');
+      equal(await focusedId(), 'five-2', 'the button named Two after Shift+Tab');
+    },
+  },
+  {
+    name: 'Alert Dialog has no layout finding at the largest text size',
+    async run({ tap, focus, keyAtFocus, largestText, equal }) {
+      await tap('open');
+      equal(await largestText('the alert dialog Continue?'), [], 'largest text size findings with the alert dialog Continue? open');
+      await keyAtFocus('Escape');
+      await tap('open-project');
+      equal(await largestText('the alert dialog Delete project?'), [], 'largest text size findings with the alert dialog Delete project? open');
+    },
+  },
+  {
+    name: 'Dialog has no layout finding at the largest text size, with a field, a nested dialog or an OTP Input in it',
+    async run({ tap, press, largestText, equal }) {
+      await tap('page-dialog-nested');
+      await press('button', 'Edit profile');
+      equal(await largestText('the dialog Profile settings'), [], 'largest text size findings with the dialog Profile settings open');
+      await press('button', 'Advanced');
+      equal((await largestText('the dialog Advanced settings')).filter((line) => !/^\s+overlap\s/.test(line)), [], 'largest text size findings other than the nested dialog overlapping the one under it, with the nested dialog Advanced settings open');
+    },
+  },
+  {
+    name: 'Dialog holding an OTP Input has no layout finding at the largest text size',
+    async run({ tap, press, largestText, equal }) {
+      await tap('page-dialog-verify');
+      await press('button', 'Verify it is you');
+      equal(await largestText('the dialog Confirm it is you'), [], 'largest text size findings with the dialog Confirm it is you open');
+    },
+  },
+  {
+    name: 'Menu has no clipped or overflowing layout at the largest text size',
+    async run({ tap, press, largestText, evaluate, equal }) {
+      const judged = (lines) => lines.filter((line) => !/^\s+overlap\s/.test(line));
+      await tap('page-menu');
+      await press('button', 'File', EXACT);
+      equal(judged(await largestText('the menu File')), [], 'largest text size findings other than the open menu overlapping the page, with the menu File open');
+      equal(await evaluate(`(() => { const r = document.querySelector('[data-testid="menu-file"]').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })()`), true, 'the menu File inside the viewport\'s width');
+    },
+  },
+  {
+    name: 'Radio group has no layout finding at the largest text size',
+    async run({ tap, largestText, equal }) {
+      await tap('page-forms-pro');
+      equal(await largestText('the forms page'), [], 'largest text size findings on the forms page');
+    },
+  },
+  {
+    name: 'Field, Button, Input, Label and OTP Input have no layout finding at the largest text size, an eight-slot code and a typed right-to-left code included',
+    async run({ tap, key, largestText, equal }) {
+      equal(await largestText('the first screen'), [], 'largest text size findings on the first screen');
+      await tap('rtl-slot-0');
+      for (const digit of ['1', '2', '3', '4']) await key('rtl', digit);
+      equal(await largestText('the first screen after a right-to-left code'), [], 'largest text size findings after typing the right-to-left code');
+    },
+  },
+  {
+    name: 'Largest text size: the field radios page has no layout finding',
+    async run({ tap, press, largestText, equal }) {
+      await tap('page-field-radios');
+      equal((await largestText('the field radios page')), [], 'largest text size findings on the field radios page');
+    },
+  },
+  {
+    name: 'Largest text size: the form page has no layout finding',
+    async run({ tap, press, largestText, equal }) {
+      await tap('page-form');
+      equal((await largestText('the form page')), [], 'largest text size findings on the form page');
+    },
+  },
+  {
+    name: 'Largest text size: the label page has no layout finding',
+    async run({ tap, press, largestText, equal }) {
+      await tap('page-label');
+      equal((await largestText('the label page')), [], 'largest text size findings on the label page');
+    },
+  },
+  {
+    name: 'Largest text size: the OTP Input page has no layout finding',
+    async run({ tap, press, largestText, equal }) {
+      await tap('page-otp-input');
+      equal((await largestText('the OTP Input page')), [], 'largest text size findings on the OTP Input page');
+    },
+  },
+  {
+    name: 'Largest text size: the menu Edit has no layout finding',
+    async run({ tap, press, largestText, equal }) {
+      await tap('page-menu-cases');
+      await press('button', 'Edit', EXACT);
+      equal((await largestText('the menu Edit')).filter((line) => !/^\s+overlap\s/.test(line)), [], 'largest text size findings other than the open menu overlapping the page, with the menu Edit open');
+    },
+  },
+  {
+    name: 'Largest text size: the dialog Checking your code has no layout finding',
+    async run({ tap, press, largestText, equal }) {
+      await tap('page-dialog-traps');
+      await press('button', 'Verify while busy');
+      equal((await largestText('the dialog Checking your code')), [], 'largest text size findings on the dialog Checking your code');
+    },
+  },
+  {
     name: 'The fixture raises no console or page error across every check',
     async run({ tap, key, type, pageErrors, equal }) {
       await tap('open');
@@ -1125,6 +2333,164 @@ export default [
       await tap('ask-first');
       await tap('queue-confirm');
       equal(await pageErrors(), [], 'console errors and page errors');
+    },
+  },
+  {
+    name: 'WebKit: Field and OTP Input labels move focus on a touch tap, a mouse click and a script click, and not on a right click or a press that starts elsewhere',
+    engine: 'webkit',
+    async run({ pageAt, focusedId, focus, tapOn, click, scriptClick, pressFromBeside, equal }) {
+      const touch = await pageAt(null, { touch: true });
+      const mouse = await pageAt(null);
+      for (const [label, control] of [['identifier-label', 'identifier'], ['otp-label', 'otp']]) {
+        await focus(touch, 'before-labels');
+        await tapOn(touch, label);
+        equal(await focusedId(touch), control, `the focus after a touch tap on ${label}`);
+        await focus(mouse, 'before-labels');
+        await click(mouse, label);
+        equal(await focusedId(mouse), control, `the focus after a mouse click on ${label}`);
+        await focus(mouse, 'before-labels');
+        await scriptClick(mouse, label);
+        equal(await focusedId(mouse), control, `the focus after a script click on ${label}`);
+        await focus(mouse, 'before-labels');
+        await click(mouse, label, { button: 'right' });
+        equal(await focusedId(mouse), 'before-labels', `the focus after a right click on ${label}`);
+        await pressFromBeside(mouse, 'before-labels', label);
+        equal((await focusedId(mouse)) === control, false, `whether a press that starts beside Before and ends on ${label} focused its control`);
+      }
+    },
+  },
+  {
+    name: 'WebKit: radio group and option labels act on a touch tap, a mouse click and a script click',
+    engine: 'webkit',
+    async run({ pageAt, focusedId, focus, checked, tapOn, click, scriptClick, equal }) {
+      for (const [how, options, press] of [['touch tap', { touch: true }, tapOn], ['mouse click', {}, click], ['script click', {}, scriptClick]]) {
+        const page = await pageAt('page-forms', options);
+        await focus(page, 'forms-before');
+        await press(page, 'forms-plan-label');
+        equal(await focusedId(page), 'forms-plan-free', `the focus after a ${how} on the label Plan`);
+        await press(page, 'forms-plan-enterprise-label');
+        equal([await focusedId(page), await checked(page, 'forms-plan-enterprise')], ['forms-plan-enterprise', true], `the radio named Enterprise after a ${how} on its label`);
+      }
+    },
+  },
+  {
+    name: 'WebKit: radio group whose checked radio is disabled keeps one Tab stop on an enabled radio in each direction',
+    engine: 'webkit',
+    async run({ pageAt, focusedId, focus, click, key, checked, equal }) {
+      const forward = await pageAt('page-field-radios');
+      await click(forward, 'sizes-small-label');
+      await click(forward, 'sizes-disable');
+      equal(await checked(forward, 'sizes-small'), true, 'the radio named Small, still checked once disabled');
+      await focus(forward, 'sizes-before');
+      await key(forward, 'Tab');
+      equal(await focusedId(forward), 'sizes-medium', 'the radio named Medium after Tab from Before');
+      await key(forward, 'Tab');
+      equal(await focusedId(forward), 'sizes-after', 'the button named After after another Tab');
+      const back = await pageAt('page-field-radios');
+      await click(back, 'sizes-small-label');
+      await click(back, 'sizes-disable');
+      await focus(back, 'sizes-after');
+      await key(back, 'Shift+Tab');
+      equal(await focusedId(back), 'sizes-large', 'the radio named Large after Shift+Tab from After');
+      await key(back, 'Shift+Tab');
+      equal(await focusedId(back), 'sizes-before', 'the button named Before after another Shift+Tab');
+    },
+  },
+  {
+    name: 'WebKit: dialog opening on a disabled OTP Input or a disabled radio group focuses the next control, not their labels',
+    engine: 'webkit',
+    async run({ pageAt, focusedId, ringed, focus, key, equal }) {
+      const page = await pageAt('page-dialog-traps');
+      await focus(page, 'busy-trigger');
+      await key(page, 'Enter');
+      equal([await focusedId(page), await ringed(page)], ['busy-cancel', ['busy-cancel']], 'the focus and what shows a focus ring once the dialog with the disabled code opens');
+      await key(page, 'Escape');
+      await focus(page, 'plans-trigger');
+      await key(page, 'Enter');
+      equal([await focusedId(page), await ringed(page)], ['plans-close', ['plans-close']], 'the focus and what shows a focus ring once the dialog with the disabled radio group opens');
+    },
+  },
+  {
+    name: 'WebKit: dialog keeps Tab and Shift+Tab inside, wrapping through the dialog itself, and an empty dialog focuses itself',
+    engine: 'webkit',
+    async run({ pageAt, focusedId, click, key, equal }) {
+      const page = await pageAt('page-dialog-traps');
+      await click(page, 'speed-trigger');
+      const walk = async (keys) => { const seen = []; for (const k of keys) { await key(page, k); seen.push(await focusedId(page)); } return seen; };
+      equal(await focusedId(page), 'speed-choice-express', 'the focus once the dialog with the radio group opens');
+      equal(await walk(['Tab', 'Tab', 'Tab']), ['speed-close', 'speed', 'speed-choice-express'], 'the focus after each of three Tabs');
+      equal(await walk(['Shift+Tab', 'Shift+Tab', 'Shift+Tab']), ['speed', 'speed-close', 'speed-choice-express'], 'the focus after each of three Shift+Tabs');
+      await key(page, 'Escape');
+      await click(page, 'empty-trigger');
+      equal(await focusedId(page), 'empty', 'the focus once the empty dialog opens');
+      equal(await walk(['Tab', 'Shift+Tab']), ['empty', 'empty'], 'the focus after Tab and Shift+Tab in the empty dialog');
+    },
+  },
+  {
+    name: 'WebKit: dialog whose focused control is disabled leaves focus on the page, and the next Tab or Shift+Tab reaches its first or last control',
+    engine: 'webkit',
+    async run({ pageAt, focusedId, focus, click, scriptClick, key, equal }) {
+      const page = await pageAt('page-dialog-traps');
+      await click(page, 'lock-trigger');
+      await focus(page, 'lock-finish');
+      await key(page, 'Enter');
+      equal(await focusedId(page), 'body', 'the focus after the focused last control, Finish, disables itself');
+      await key(page, 'Tab');
+      equal(await focusedId(page), 'lock-code', 'the code after one Tab, where Chromium needs two');
+      await focus(page, 'lock-hold');
+      await key(page, 'Enter');
+      equal(await focusedId(page), 'body', 'the focus after the focused middle control, Hold, disables itself');
+      await key(page, 'Tab');
+      equal(await focusedId(page), 'lock-code', 'the code after one Tab, where Chromium moves on from Hold');
+      await focus(page, 'lock-code');
+      await scriptClick(page, 'lock-toggle');
+      equal(await focusedId(page), 'body', 'the focus after the focused first control, the code, is disabled');
+      await key(page, 'Shift+Tab');
+      equal(await focusedId(page), 'lock-close', 'the button named Close, the last enabled control, after one Shift+Tab, where Chromium needs two');
+    },
+  },
+  {
+    name: 'WebKit: radio option label activates once per touch tap, mouse click or script click',
+    engine: 'webkit',
+    async run({ pageAt, tapOn, click, scriptClick, equal }) {
+      const touch = await pageAt('page-forms-cancel', { touch: true });
+      const changes = (page) => page.locator('[data-testid="forms-changes"]').textContent();
+      await tapOn(touch, 'forms-plan-pro-label');
+      equal(await changes(touch), '1', 'the changes reported after one touch tap on the label Pro');
+      const mouse = await pageAt('page-forms-cancel');
+      await click(mouse, 'forms-plan-pro-label');
+      equal(await changes(mouse), '1', 'the changes reported after one mouse click on it');
+      await scriptClick(mouse, 'forms-plan-pro-label');
+      equal(await changes(mouse), '2', 'the changes reported after one script click on it');
+    },
+  },
+  {
+    name: 'WebKit: radio group whose checked radio is disabled leaves another group with a similar ID alone',
+    engine: 'webkit',
+    async run({ pageAt, click, checked, equal }) {
+      const page = await pageAt('page-radio-isolation');
+      const values = () => page.locator('[data-testid="pair-values"]').textContent();
+      await click(page, 'pair-small-label');
+      await click(page, 'pair-small-alone-red-label');
+      await click(page, 'pair-disable');
+      equal([await checked(page, 'pair-small'), await checked(page, 'pair-small-alone-red'), await values()], [true, true, 'small/red'], 'Small and Red, and what their callers hold, after Disable Small');
+      await click(page, 'pair-small-alone-blue-label');
+      equal([await checked(page, 'pair-small'), await checked(page, 'pair-small-alone-blue'), await values()], [true, true, 'small/blue'], 'Small and Blue, and what their callers hold, after a press on Blue');
+    },
+  },
+  {
+    name: 'WebKit: dialog whose focused middle control removes itself continues Tab and Shift+Tab from where it was',
+    engine: 'webkit',
+    async run({ pageAt, focusedId, focus, click, key, equal }) {
+      for (const [chord, expected] of [['Tab', 'five-4'], ['Shift+Tab', 'five-2']]) {
+        const page = await pageAt('page-dialog-traps');
+        await click(page, 'five-trigger');
+        await focus(page, 'five-3');
+        await key(page, 'Enter');
+        equal(await focusedId(page), 'body', 'the focus after Three removes itself');
+        await key(page, chord);
+        equal(await focusedId(page), expected, `the focus after ${chord}`);
+      }
     },
   },
 ];

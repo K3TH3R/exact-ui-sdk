@@ -3,9 +3,13 @@ component Label
     id: string
     control: string
     label: string
+    disabled: bool
   action keepFocus(e: PointerEvent)
     preventDefault()
   action reach
     focus(control)
   view
-    text label id=id testId=id press=reach pointerdown=keepFocus tabindex=-1 user-select="none"
+    if disabled
+      text label id=id testId=id pointerdown=keepFocus user-select="none"
+    else
+      text label id=id testId=id press=reach focus=reach pointerdown=keepFocus tabindex=-1 min-height=24 user-select="none"

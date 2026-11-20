@@ -64,7 +64,7 @@ Not implemented in `Button`:
 
 ## Label a control
 
-`Label` names a control by its ID. Put the label's ID in the control's `aria-labelledby`. Pressing the label focuses the control and does not focus the label itself. Pressing the label of a disabled control leaves focus where it was. Because the label looks up the control when pressed, the control may render after it. For a radio group, pass the checked radio's ID so that the press reaches it. `Input` is a controlled native input that takes its name, description, invalid state, `disabled` and `readOnly` from the caller. `InputClear` appears while its input holds text and is neither disabled nor read-only. Pressing it calls `onClear` and returns focus to the input.
+`Label` names a control by its ID. Put the label's ID in the control's `aria-labelledby`. Pressing the label focuses the control, whether by a tap, a mouse click or a click with no pointer events, such as a script's `click()`; a right click or a press that starts elsewhere does not, and each tap acts once. The label acts on the `click` a press delivers. The checks verify a tap under emulated touch in Chromium and in Playwright's pinned WebKit 2388. In WebKit 2370 a tap on a label delivers no `click`, so it does nothing. Physical iOS Safari is unverified, so a tap there is a known risk; verifying it on a real iOS device is a follow-up. The label is focusable without being a Tab stop, so when something focuses the label itself, as a dialog opening on it does, it passes the focus on to the control. A pressable label is at least 24 px tall, the smallest target `verify` accepts. Pass the control's disabled state as `disabled`: a disabled label is plain text that takes no focus and moves none, so a dialog opening on a disabled control focuses the next one instead of the label. Pressing the label of a disabled control leaves focus where it was. Because the label looks up the control when pressed, the control may render after it. For a radio group, pass the checked radio's ID so that the press reaches it. `Input` is a controlled native input that takes its name, description, invalid state, `disabled` and `readOnly` from the caller. `InputClear` appears while its input holds text and is neither disabled nor read-only. Pressing it calls `onClear` and returns focus to the input.
 
 ```contract
 use Input, InputClear, Label from "exact-ui-sdk"
@@ -77,7 +77,7 @@ component Website
     onSave: action
   view
     column
-      Label(id="website-label", control="website", label="Website")
+      Label(id="website-label", control="website", label="Website", disabled=false)
       row
         Input(id="website", value=url, type="url", autocomplete="url", inputMode="url", labelledBy="website-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=onEdit, onSubmit=onSave)
         InputClear(id="website-clear", control="website", value=url, label="Clear website", disabled=false, readOnly=false, onClear=onClear)
@@ -145,7 +145,7 @@ Not implemented in `OTPInput`:
 - a partial paste into a non-empty code that no browser insertion follows
 - disabling by a field set
 
-Normalization covers only full-width ASCII letters and digits, because Contract has no `normalize`; other forms that upstream's NFKC maps, such as `①②③④⑤⑥`, are rejected. Composed text that the pattern rejects stays visible until the next edit, because Contract has no `compositionend` handler. On touch hosts, a tap selects the slot when the finger lifts, and the input's own long-press paste menu is not offered. Touch, autofill and native hosts have no recorded tests. Composition has one, in Chromium on the web only: the paste check composes `に` in the empty code through the DevTools protocol's `Input.imeSetComposition`, pastes `2` at the caret, checks that the caller receives `2` once and no `input` listener sees the composing text, then ends the composition with `Input.insertText` and checks that the field shows `2`. Other input methods, other browsers and mobile keyboards are unverified.
+Normalization covers only full-width ASCII letters and digits, because Contract has no `normalize`; other forms that upstream's NFKC maps, such as `①②③④⑤⑥`, are rejected. Composed text that the pattern rejects stays visible until the next edit, because Contract has no `compositionend` handler. On touch hosts, a tap selects the slot when the finger lifts, and the input's own long-press paste menu is not offered. Touch on the slots, autofill and native hosts have no recorded tests. Composition has one, in Chromium on the web only: the paste check composes `に` in the empty code through the DevTools protocol's `Input.imeSetComposition`, pastes `2` at the caret, checks that the caller receives `2` once and no `input` listener sees the composing text, then ends the composition with `Input.insertText` and checks that the field shows `2`. Other input methods, other browsers and mobile keyboards are unverified.
 
 ## Use a confirmation dialog
 
@@ -179,6 +179,149 @@ Not implemented in `AlertDialog`:
 - hiding with a covered route
 - an entrance animation
 
+## Ask for something in a dialog
+
+`Dialog` is a modal dialog around any content: a field, an `OTPInput`, a `RadioGroup` or another `Dialog`. It is a native modal `dialog` with the `dialog` role and `aria-modal`, named by its title and described by its description. `DialogTrigger` opens it and says it has a dialog popup, with no `aria-expanded`; an action can open it with `showModal(id)` instead. Opening focuses the first focusable element in it, as the browser does: a `Label` there passes that focus on to its control, so a `RadioGroup` opens on its checked radio, and a dialog with nothing focusable focuses itself. While it is open the rest of the page leaves the accessibility tree. Tab and Shift+Tab move through its controls in the browser's order, and at either end they move to the dialog itself, which is focusable but no Tab stop, and from there on to the other end, a checked radio included, passing over disabled and removed controls; Tab and Shift+Tab never take focus out of it. A focused control that is disabled or removed while the dialog is open leaves focus on the page, as the browser does, and no event reaches the dialog until focus comes back. After a removal, the next Tab or Shift+Tab continues from where the control was, in Chromium and WebKit alike. After disabling, Chromium also continues from where the control was, so after the last control the first Tab leaves focus on the page and the second reaches the first control, and before the first Shift+Tab does the same in reverse, while WebKit's next Tab reaches the first control and its next Shift+Tab the last, wherever the disabled control was. A caller that disables the focused control, such as an `OTPInput` while a code is checked, can call `focus(id)` to place focus itself. Escape and `DialogClose` close it, and so does a press outside when `closeOnOutsidePress` is true; a press that starts or ends inside it, a right click, or an Escape an input method is composing leaves it open. Focus returns to the trigger, or to whatever had focus when an action opened it.
+
+```contract
+use Dialog, DialogClose, DialogTrigger, OTPInput from "exact-ui-sdk"
+
+component Confirm
+  props
+    code: string
+    onEdit: action
+    onCode: action
+    onDone: action
+  view
+    column
+      DialogTrigger(id="confirm-trigger", dialog="confirm", label="Confirm it is you")
+      Dialog(id="confirm", title="Confirm it is you", description="Enter the code we sent.", closeOnOutsidePress=false, onClose=onDone)
+        OTPInput(id="confirm-code", label="Verification code", hint="", error="", value=code, length=6, pattern="digits", disabled=false, onChange=onEdit, onComplete=onCode)
+        DialogClose(id="confirm-cancel", dialog="confirm", label="Cancel")
+```
+
+Give the dialog a unique ID. `onClose` runs once the dialog has closed and focus has returned, however it closed: Escape, a Close button, a press outside or `close(id)` from an action. So it can open the next dialog at once, and that one returns focus to the trigger. The caller owns what the dialog asks; to close it from an action, such as after `onComplete`, call `close(id)`. A `Dialog` inside another's content opens over it, and Escape, its Close button and a press outside close only the top one. Contract binds `aria-describedby`, so a dialog without a description has it empty rather than removed. Native hosts remain unverified.
+
+Not implemented in `Dialog`:
+
+- a controller with payloads
+- open from the start
+- a non-modal dialog
+- refusing dismissal while a form is dirty
+- open-change reasons and return values
+- asynchronous close actions
+- focus return beyond the opener
+- initial and final focus options
+- a dialog named by its trigger
+- scroll locking
+- persistent elements outside the dialog
+- keyboard shortcuts on triggers
+- entrance and exit animations
+- sheet presentation
+- rendering into a container or inline
+- hiding with a covered route
+- custom rendering
+- data attributes
+- server rendering
+- Tab and Shift+Tab wrapping straight between the last control and the first
+- keeping focus in the dialog when its focused control is disabled or removed
+- a positive tabindex in the dialog's Tab order
+- an iframe at an edge of the dialog's Tab order
+- a radio group whose checked radio is behind the dialog
+- focusing the dialog itself on a touch press
+- Escape marked as handled for an ancestor
+- aria-describedby written empty rather than removed
+- closing nested dialogs with their parent
+- Android's back gesture
+- a `debug` option that logs each change
+
+## Choose an action from a menu
+
+`Menu` renders its trigger, a button that says it has a menu popup and whether it is expanded, and a native popover with the `menu` role named by the trigger, below the trigger and lined up with its left edge. Put `MenuItem`, `MenuCheckboxItem`, `MenuRadioItem`, `MenuGroup` and `MenuSeparator` inside. Exact's web host gives the rows the `menuitem` role, focuses the first item as the menu opens and returns focus to the trigger as it closes, moves between items with the arrow keys, wrapping, and with Home and End, skipping group labels and separators, and moves to the next item whose name starts with what was typed. Enter, Space and ArrowDown on the trigger open the menu on its first item, and ArrowUp on its last. Escape, a press outside, a second press on the trigger, Tab and Shift+Tab close it. Escape returns focus to the trigger, Tab and Shift+Tab then move on from it, and a press outside leaves focus where the press put it.
+
+```contract
+use Menu, MenuItem, MenuSeparator from "exact-ui-sdk"
+
+component RowActions
+  props
+    onRemove: action
+    onMakeOwner: action
+    canRemove: bool
+  view
+    Menu(id="row-actions", label="Actions", disabled=false)
+      MenuItem(id="row-owner", menu="row-actions", label="Make owner", disabled=false, onSelect=onMakeOwner)
+      MenuSeparator()
+      MenuItem(id="row-remove", menu="row-actions", label="Remove", disabled=(not canRemove), onSelect=onRemove)
+```
+
+Give each item its menu's ID. Choosing a `MenuItem` with a press or Enter closes the menu and then runs `onSelect`, once focus is back on the trigger, so an item that calls `showModal(id)` opens a dialog that returns focus to the trigger. A disabled item has `aria-disabled`, and pressing it does nothing and leaves the menu open; Exact's arrow keys and typeahead pass over it, where upstream lets it take focus. `MenuCheckboxItem` and `MenuRadioItem` are controlled: they pass the new state to `onChange`, keep the menu open and show what the caller holds. `MenuGroup` names its rows by a visible label. A disabled trigger is a disabled button. Exact places a popover only by physical areas (`lower-css-position-area`), so the menu does not follow the text direction. Native hosts remain unverified.
+
+Not implemented in `Menu`:
+
+- submenus
+- disabled items the arrow keys and typeahead reach
+- an outside press that only closes the menu
+- a press on a scrollbar outside that keeps the menu open
+- context menus
+- a controller with payloads and triggers outside the menu
+- a controlled open state
+- open from the start
+- menus as data, with registered shortcuts
+- shortcut hints
+- item icons
+- asynchronous actions
+- items that keep the menu open after choosing
+- open-change and value-change reasons, and canceling them
+- refusing dismissal
+- a modal menu, or one whose outside press reaches the page
+- arrow keys that stop at the ends
+- placement options, right-to-left placement and flipping
+- a typeahead label apart from the item text
+- a disabled trigger that stays focusable
+- press, drag and release to choose an item
+- closing when the window loses focus
+- focus return beyond the trigger
+- content rendered only while the menu is open
+- sheet presentation
+- entrance and exit animations
+- rendering into a container
+- custom rendering and links
+- data attributes
+- server rendering
+- a `debug` option that logs each change
+
+## Choose one option
+
+`RadioGroup` is a labelled `radiogroup` of native radios, one per `RadioOption`, each named by its own label and described by its description when it has one. The group is described by its hint. The browser gives the group one Tab stop: its checked radio, or with nothing checked its first enabled radio when Tab enters the group and its last when Shift+Tab does. A checked radio that is disabled leaves the group's keyboard order, and the enabled radios are then a group with nothing checked, so they keep the Tab stop in Chromium and WebKit alike; the arrow keys move to the next or previous enabled radio and check it, wrapping, with Left and Right mirrored right to left; Space checks the focused radio and Enter checks nothing. Pressing an option's label checks it and focuses its radio, and pressing the group's label focuses the checked radio, or the first enabled one.
+
+```contract
+use RadioGroup, RadioOption from "exact-ui-sdk"
+
+component InviteRole
+  props
+    role: string
+    onRole: action
+  view
+    RadioGroup(id="invite-role", label="Role", hint="", value=role, options=[RadioOption(value="member", label="Member", description="Can use the workspace.", disabled=false), RadioOption(value="owner", label="Owner", description="Can also manage members.", disabled=false)], disabled=false, onChange=onRole)
+```
+
+The caller owns `value` and receives each choice in `onChange`; a caller that keeps the old value keeps the old radio checked. `disabled` disables the group and every radio in it, and an option's `disabled` disables that radio, which then gives up the Tab stop. Each radio's ID is the group's ID and the option's value joined by a hyphen, so give options unique values that make valid IDs. Contract has no form element, so `name` submission, `required`, reset and constraint validation do not apply. Contract does not carry `aria-readonly`, so there is no read-only group. Native hosts remain unverified.
+
+Not implemented in `RadioGroup`:
+
+- a read-only group
+- required marking
+- a radio indicator and its animation
+- a controller
+- change reasons and canceling them
+- arrow keys that stop at the ends
+- disabling by a field set
+- radios with content beyond a label and a description
+- custom rendering
+- data attributes
+- server rendering
+- a `debug` option that logs each change
+
 ## Check compatibility
 
 From the monorepo root, after installing workspace dependencies and setting up the pinned Exact toolchain, run the SDK fixture and its Calliope consumer:
@@ -191,7 +334,7 @@ pnpm --filter @musefunnel/calliope run test:web
 
 For a standalone SDK checkout, set `EXACT` to the prepared Expo Exact checkout and run `bun test-web.mjs` from the package directory. Each fixture imports its subject by package name in an isolated temporary app.
 
-Two kinds of test run: the web tests in [test/app.test.contract](test/app.test.contract), and the accessibility checks in [test/app.ax.mjs](test/app.ax.mjs). The checks drive the same fixture app and read Chrome's accessibility tree through the Exact driver's `tree --ax`, plus DOM attributes on web. Some checks find controls by role and accessible name and press, focus or type into them; a lookup matches names as Playwright's `getByRole` does, a case-insensitive substring unless upstream asks for the exact name, and counts every match in the tree, with or without a test ID. A press on a label's text finds it as `getByText` with `exact: true` does, and requires exactly one match; text lookups, error filters and accessible names are normalized as Playwright 1.65.1 does, dropping soft hyphens and zero-width spaces and collapsing whitespace, and text lookups reach into open shadow roots. On the OTP Input page, keys that upstream types into whatever has focus go through the DevTools protocol's key events with no wait between them, and a code's slots are found by DOM order inside the scope upstream names. A key sent to the focused element fails unless the element upstream sends it to has focus. The kitchen-sink check drives 29 of upstream's 32 OTP Input variants; a custom pattern, cancelled changes and read-only state have no card. Each card takes its variant's length, pattern, starting value and disabled or invalid state, and a card whose variant sets an option this package lacks (groups, `inputMode`, `textAlign`, masked slots, debug logging, a controller, a field set or form attributes) is a plain card without it. For each card the check types upstream's characters one key at a time into the input inside that card, unless the input is disabled or upstream types nothing, then reads that input's value and the joined characters of its slots. It also presses the controlled card's clear and set buttons, presses Backspace in the form-default card and reads the verify card's invalid state, and fails on any console error or uncaught exception in its own session. The fixture can also show one of upstream's single-fixture pages on its own (the label, forms, form, form kitchen-sink and OTP Input fixtures), so a check that counts across the page sees only that configuration; the form kitchen-sink page has a card for 19 of upstream's 29 text-field variants, and its check fills each editable one and fails on any console error or uncaught exception in its own session. The last check fails on any the driver recorded in any check's session. `test:web` runs both.
+Two kinds of test run: the web tests in [test/app.test.contract](test/app.test.contract), and the accessibility checks in [test/app.ax.mjs](test/app.ax.mjs). The layout checks run Exact's own largest-text pass (`largestText` in scripts/verify.mjs, the one `verify` runs: a 390×844 window at a 53 px root font, iOS's body at its largest) with each component open, an AlertDialog, a Dialog with a field, a nested Dialog or an `OTPInput`, a Menu, a RadioGroup, the first screen and the single-fixture pages, and fail on any clipped, overflowing, overlapping or squeezed text it reports, except where an open menu or a nested dialog lies over the page or dialog under it, as they are meant to; the Menu check also requires the menu to fit the window's width. Exact's `verify` itself reports these findings without failing, takes about five minutes over this fixture, and reported none at the largest size and none at the default size other than the fixture's page-by-state warning when last run; it is not part of `test:web`. The checks named `WebKit:` drive the same build in Playwright's WebKit, the one Exact's Playwright pins, with touch where they say so; they need it installed once with `node $EXACT/node_modules/playwright-core/cli.js install webkit`, and fail on any console error or uncaught exception in their pages. `EXACT_UI_SDK_WEBKIT_CLIENTS`, a colon-separated list of other `playwright-core` directories, runs them again in each one's WebKit, such as Playwright 1.64.1's WebKit 2370 installed outside the repository, where the label tap checks fail as described under Label. The checks drive the same fixture app and read Chrome's accessibility tree through the Exact driver's `tree --ax`, plus DOM attributes on web. Some checks find controls by role and accessible name and press, focus or type into them; a lookup matches names as Playwright's `getByRole` does, a case-insensitive substring unless upstream asks for the exact name, and counts every match in the tree, with or without a test ID. A press on a label's text finds it as `getByText` with `exact: true` does, and requires exactly one match; text lookups, error filters and accessible names are normalized as Playwright 1.65.1 does, dropping soft hyphens and zero-width spaces and collapsing whitespace, and text lookups reach into open shadow roots. On the OTP Input page, keys that upstream types into whatever has focus go through the DevTools protocol's key events with no wait between them, and a code's slots are found by DOM order inside the scope upstream names. A key sent to the focused element fails unless the element upstream sends it to has focus. The Dialog, Menu and Radio checks press keys where upstream's `page.keyboard` does, at whatever has focus, through the driver's DevTools key events; where focus may be on the page itself, as after a focused control is disabled or removed, they send the key from there, and otherwise a key fails if nothing with a test ID has focus; a page check that upstream runs as a script, such as a focus listener or a script click, runs as the same script in the page. The kitchen-sink check drives 29 of upstream's 32 OTP Input variants; a custom pattern, cancelled changes and read-only state have no card. Each card takes its variant's length, pattern, starting value and disabled or invalid state, and a card whose variant sets an option this package lacks (groups, `inputMode`, `textAlign`, masked slots, debug logging, a controller, a field set or form attributes) is a plain card without it. For each card the check types upstream's characters one key at a time into the input inside that card, unless the input is disabled or upstream types nothing, then reads that input's value and the joined characters of its slots. It also presses the controlled card's clear and set buttons, presses Backspace in the form-default card and reads the verify card's invalid state, and fails on any console error or uncaught exception in its own session. The fixture can also show one of upstream's single-fixture pages on its own (the label, forms, form, form kitchen-sink, OTP Input, dialog, dialog patterns, menu, menu cases and field radios fixtures, and the forms and dialog pages in the URL options their specs use), so a check that counts across the page sees only that configuration; the forms page holds the Airplane mode switch, the Plan radio group and the Email field from upstream's, without its checkboxes, the dialog patterns and menu cases pages hold only the menus and dialogs their ported cases use, and the menu page lacks upstream's Share submenu; the form kitchen-sink page has a card for 19 of upstream's 29 text-field variants, and its check fills each editable one and fails on any console error or uncaught exception in its own session. The last check fails on any the driver recorded in any check's session. `test:web` runs both.
 
 [compatibility.json](compatibility.json) pins both upstream revisions. For each implemented component it lists `tests`, the web tests and accessibility checks that exercise it, and `upstream`, which maps each of the component's upstream test cases, by file and title, to one of these:
 

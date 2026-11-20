@@ -130,6 +130,34 @@ function session(s) {
     typeNamed: async (role, name, text, options) => { await s.type(await one(role, name, options), text); await settle(); },
     keyNamed: async (role, name, key, options) => { await s.type(await one(role, name, options), { key }); await settle(); },
     keyFocused,
+    keyAtFocus: async (key) => {
+      const focused = await focusedTestId();
+      if (focused === null) throw new Error(`key ${JSON.stringify(key)}: nothing with a test ID has focus`);
+      await s.type(focused, { key });
+      await settle();
+    },
+    evaluate: (expression) => s.carrier.evaluate(expression),
+    focusWithin: (role) => s.carrier.evaluate(`Boolean(document.activeElement?.closest(${JSON.stringify(`[role="${role}"]`)}))`),
+    boxOf: (testId) => s.carrier.evaluate(`((el) => { if (el.getBoundingClientRect().bottom < 0 || el.getBoundingClientRect().top > innerHeight) el.scrollIntoView({ block: 'center' }); const { left, top, width, height } = el.getBoundingClientRect(); return { x: left, y: top, width, height }; })(${query(testId)})`),
+    mouseAt: async (x, y, { button = 'left', steps = 1, to = null } = {}) => {
+      const press = (kind, at) => s.carrier.call('Input.dispatchMouseEvent', { type: kind, x: at[0], y: at[1], button, buttons: kind === 'mouseReleased' ? 0 : button === 'right' ? 2 : 1, clickCount: 1 });
+      await s.carrier.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
+      await press('mousePressed', [x, y]);
+      let at = [x, y];
+      if (to) {
+        for (let step = 1; step <= steps; step += 1) {
+          at = [x + ((to[0] - x) * step) / steps, y + ((to[1] - y) * step) / steps];
+          await s.carrier.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at[0], y: at[1], button, buttons: button === 'right' ? 2 : 1 });
+        }
+      }
+      await press('mouseReleased', at);
+      await settle();
+    },
+    hover: async (testId) => {
+      const [x, y] = await s.carrier.evaluate(`(({ left, top, width, height }) => [left + width / 2, top + height / 2])(${query(testId)}.getBoundingClientRect())`);
+      await s.carrier.call('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
+      await settle();
+    },
     byText,
     pressText: async (text) => { await s.tap(await textTarget(text)); await settle(); },
     doubleClickText: async (text) => { await s.tap(await textTarget(text), { dblclick: true }); await settle(); },
@@ -224,6 +252,33 @@ function session(s) {
       }
       await settle();
     },
+    largestText: async (screen) => {
+      const { largestText } = await import(pathToFileURL(join(exact, 'scripts/verify.mjs')).href);
+      const result = await largestText(s, screen);
+      if (result?.error) throw new Error(`largest text size on ${screen}: ${result.error}`);
+      return result.lines;
+    },
+    keyAtPage: async (chord) => {
+      const shift = chord.startsWith('Shift+');
+      const key = shift ? chord.slice(6) : chord;
+      const codes = { Tab: 9, Enter: 13, Escape: 27, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39 };
+      if (!(key in codes)) throw new Error(`keyAtPage: no key code for ${key}`);
+      const modifiers = shift ? 8 : 0;
+      if (shift) await s.carrier.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16, modifiers });
+      await s.carrier.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code: key, windowsVirtualKeyCode: codes[key], modifiers });
+      await s.carrier.call('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: codes[key], modifiers });
+      if (shift) await s.carrier.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16, modifiers: 0 });
+      await settle();
+    },
+    rawKeys: async (keys) => {
+      const codes = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39 };
+      for (const key of keys) {
+        if (!(key in codes)) throw new Error(`rawKeys: no key code for ${key}`);
+        await s.carrier.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code: key, windowsVirtualKeyCode: codes[key] });
+        await s.carrier.call('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: codes[key] });
+      }
+      await settle();
+    },
     rawKey: async (key) => {
       const codes = { Backspace: 8, Tab: 9, Enter: 13, ArrowLeft: 37, ArrowRight: 39 };
       if (!(key in codes)) throw new Error(`rawKey: no key code for ${key}`);
@@ -261,8 +316,54 @@ function session(s) {
   };
 }
 
+function webkitSession(browser, url) {
+  const settle = (page) => page.waitForTimeout(150);
+  const contexts = [];
+  const errors = [];
+  const pageAt = async (button, { touch = false } = {}) => {
+    const context = await browser.newContext({ hasTouch: touch, viewport: { width: 1000, height: 900 } });
+    contexts.push(context);
+    const page = await context.newPage();
+    page.on('pageerror', (error) => errors.push(`exception: ${error.message}`));
+    page.on('console', (message) => message.type() === 'error' && errors.push(`console.error: ${message.text()}`));
+    await page.goto(url);
+    await page.locator('[data-testid="page-root"]').waitFor();
+    await settle(page);
+    if (button) { await page.locator(`[data-testid="${button}"]`).click(); await settle(page); }
+    return page;
+  };
+  const at = (page, testId) => page.locator(`[data-testid="${testId}"]`);
+  return {
+    pageAt,
+    focusedId: (page) => page.evaluate(() => (document.activeElement === document.body ? 'body' : document.activeElement?.dataset?.testid ?? null)),
+    ringed: (page) => page.evaluate(() => [...document.querySelectorAll(':focus-visible')].map((el) => el.dataset.testid ?? el.nodeName)),
+    checked: (page, testId) => at(page, testId).evaluate((el) => el.checked),
+    focus: async (page, testId) => { await at(page, testId).focus(); await settle(page); },
+    key: async (page, key) => { await page.keyboard.press(key); await settle(page); },
+    click: async (page, testId, options) => { await at(page, testId).click(options); await settle(page); },
+    tapOn: async (page, testId) => { await at(page, testId).tap(); await settle(page); },
+    scriptClick: async (page, testId) => { await at(page, testId).evaluate((el) => el.click()); await settle(page); },
+    pressFromBeside: async (page, from, testId) => {
+      const start = await at(page, from).boundingBox();
+      const end = await at(page, testId).boundingBox();
+      await page.mouse.move(start.x + start.width + 40, start.y + start.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(end.x + 2, end.y + end.height / 2, { steps: 4 });
+      await page.mouse.up();
+      await settle(page);
+    },
+    errors: () => [...errors],
+    close: async () => { for (const context of contexts) await context.close(); },
+    equal: (actual, expected, what) => {
+      if (!isDeepStrictEqual(actual, expected)) throw new Error(`${what}: ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+    },
+  };
+}
+
 async function runChecks(run) {
-  const { default: checks } = await import(pathToFileURL(join(subject, 'test/app.ax.mjs')).href);
+  const { default: all } = await import(pathToFileURL(join(subject, 'test/app.ax.mjs')).href);
+  const checks = all.filter((check) => !check.engine);
+  const webkitChecks = all.filter((check) => check.engine === 'webkit');
   const dir = fixture();
   if (await run({ dir, name: 'controls', exact2: exact, args: ['web-build'] })) throw new Error('the accessibility checks could not build the fixture');
   process.env.EXACT_APP_DIR = dir;
@@ -282,7 +383,45 @@ async function runChecks(run) {
       await s.close();
     }
   }
-  console.log(`${checks.length - failed} passed, ${failed} failed`);
+  let webkitRuns = 0;
+  if (webkitChecks.length) {
+    const server = await open({ host: 'web', app: 'controls', webDist: join(dir, 'target/web-dist') });
+    const url = await server.carrier.evaluate('location.href');
+    const clients = [join(exact, 'node_modules/playwright-core'), ...(process.env.EXACT_UI_SDK_WEBKIT_CLIENTS ?? '').split(':').filter(Boolean)];
+    try {
+      for (const client of clients) {
+        const { webkit } = await import(pathToFileURL(join(client, 'index.mjs')).href);
+        let browser;
+        try {
+          browser = await webkit.launch();
+        } catch (error) {
+          throw new Error(`the WebKit checks need Playwright's WebKit: node ${join(client, 'cli.js')} install webkit\n  ${error.message.split('\n')[0]}`);
+        }
+        const build = JSON.parse(readFileSync(join(client, 'browsers.json'), 'utf8')).browsers.find((entry) => entry.name === 'webkit').revision;
+        try {
+          for (const check of webkitChecks) {
+            const w = webkitSession(browser, url);
+            webkitRuns += 1;
+            try {
+              await check.run(w);
+              w.equal(w.errors(), [], 'console errors and page errors in WebKit');
+              console.log(`check "${check.name}" (WebKit ${build}): ok`);
+            } catch (error) {
+              failed += 1;
+              console.log(`check "${check.name}" (WebKit ${build}): FAIL\n  ${error.message}`);
+            } finally {
+              await w.close();
+            }
+          }
+        } finally {
+          await browser.close();
+        }
+      }
+    } finally {
+      await server.close();
+    }
+  }
+  console.log(`${checks.length + webkitRuns - failed} passed, ${failed} failed`);
   return failed;
 }
 

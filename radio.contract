@@ -1,0 +1,59 @@
+use Label from "./label.contract"
+
+shape RadioOption
+  value: string
+  label: string
+  description: string
+  disabled: bool
+
+fn radioEnabled(options: RadioOption[]): RadioOption[] = options.filter(o => not o.disabled)
+fn radioChecked(options: RadioOption[], value: string): RadioOption[] = radioEnabled(options).filter(o => o.value == value)
+fn radioFirst(options: RadioOption[]): string = match options.at(0) { case some(o) => o.value, case none => "" }
+fn radioEntry(options: RadioOption[], value: string): string = radioChecked(options, value).length > 0 ? value : radioEnabled(options).length > 0 ? radioFirst(radioEnabled(options)) : radioFirst(options)
+
+component RadioGroup
+  props
+    id: string
+    label: string
+    hint: string
+    value: string
+    options: RadioOption[]
+    disabled: bool
+    onChange: action
+  derive entry = radioEntry(options, value)
+  action pick(next: string)
+    if not disabled and next != value
+      onChange(next)
+  view
+    column gap=8
+      Label(id=`${id}-label`, control=`${id}-${entry}`, label=label, disabled=(disabled or radioEnabled(options).length == 0))
+      column id=id testId=id role="radiogroup" aria-labelledby=`${id}-label` aria-describedby=(hint == "" ? "" : `${id}-hint`) aria-disabled=disabled gap=4
+        for option in options key=option.value
+          RadioItem(group=id, option=option, checked=(option.value == value), disabled=(disabled or option.disabled), onPick=pick)
+      if hint != ""
+        text hint id=`${id}-hint` testId=`${id}-hint`
+
+component RadioItem
+  props
+    group: string
+    option: RadioOption
+    checked: bool
+    disabled: bool
+    onPick: action
+  action keepFocus(e: PointerEvent)
+    preventDefault()
+  action forward
+    focus(`${group}-${option.value}`)
+  action choose
+    focus(`${group}-${option.value}`)
+    onPick(option.value)
+  view
+    column
+      row gap=8 align-items="center"
+        input type="radio" id=`${group}-${option.value}` testId=`${group}-${option.value}` name=(checked and disabled ? `${group} ${option.value}` : group) value=option.value checked=checked disabled=disabled change=onPick aria-labelledby=`${group}-${option.value}-label` aria-describedby=(option.description == "" ? "" : `${group}-${option.value}-description`)
+        if disabled
+          text option.label id=`${group}-${option.value}-label` testId=`${group}-${option.value}-label` pointerdown=keepFocus user-select="none"
+        else
+          text option.label id=`${group}-${option.value}-label` testId=`${group}-${option.value}-label` press=choose focus=forward pointerdown=keepFocus tabindex=-1 user-select="none"
+      if option.description != ""
+        text option.description id=`${group}-${option.value}-description` testId=`${group}-${option.value}-description`

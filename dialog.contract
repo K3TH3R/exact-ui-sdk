@@ -1,0 +1,64 @@
+component Dialog
+  props
+    id: string
+    title: string
+    description: string
+    closeOnOutsidePress: bool
+    onClose: action
+  slot
+  state focused = ""
+  state tabbing = false
+  state back = false
+  action keys(k: string, e: KeyboardEvent)
+    tabbing = k == "Tab"
+    if k == "Tab" and e.shiftKey and not e.altKey and not e.ctrlKey and not e.metaKey and focused == id
+      back = true
+      focus(`${id}-end`)
+  action entered(e: FocusEvent)
+    if e.target != `${id}-end`
+      focused = e.target
+      tabbing = false
+  action left(e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        focused = focused
+      case none
+        if tabbing
+          stopPropagation()
+          tabbing = false
+          focus(id)
+  action reachedEnd
+    if back
+      back = false
+    else
+      focus(id)
+  action closed
+    focused = ""
+    tabbing = false
+    back = false
+    onClose()
+  view
+    dialog id=id testId=id role="dialog" aria-modal=true tabindex=-1 max-width="calc(100% - 32px)" aria-labelledby=`${id}-title` aria-describedby=(description == "" ? "" : `${id}-description`) closedby=(closeOnOutsidePress ? "any" : "closerequest") focusin=entered focusout=left keycapture=keys close=closed
+      text title id=`${id}-title` testId=`${id}-title` role="heading" aria-level=2 font="-exact-headline"
+      if description != ""
+        text description id=`${id}-description` testId=`${id}-description` role="paragraph"
+      children
+      box id=`${id}-end` testId=`${id}-end` tabindex=-1 aria-hidden=true focus=reachedEnd width=0 height=0
+
+component DialogTrigger
+  props
+    id: string
+    dialog: string
+    label: string
+  view
+    button id=id testId=id commandfor=dialog command="show-modal" aria-haspopup="dialog"
+      text label
+
+component DialogClose
+  props
+    id: string
+    dialog: string
+    label: string
+  view
+    button id=id testId=id commandfor=dialog command="close"
+      text label

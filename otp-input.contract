@@ -194,17 +194,17 @@ component OTPInput
       pressAt(e.clientX, e.clientY)
   view
     column gap=8
-      Label(id=`${id}-label`, control=id, label=label)
+      Label(id=`${id}-label`, control=id, label=label, disabled=disabled)
       box position="relative" align-self="flex-start"
         row gap=8 aria-hidden=true testId=`${id}-slots` pointerdown=down pointerup=up
           for i in range(size) key=`${i}`
-            row id=`${id}-slot-${i}` testId=`${id}-slot-${i}` aria-hidden=true position="relative" width=40 height=48 border-width=1 border-style="solid" border-color=(error != "" ? "-exact-system-red" : "-exact-separator") border-radius=8 align-items="center" justify-content="center" opacity=(disabled ? 0.5 : 1)
+            row id=`${id}-slot-${i}` testId=`${id}-slot-${i}` aria-hidden=true position="relative" width=40 height=48 box-sizing="border-box" border-width=1 border-style="solid" border-color=(error != "" ? "-exact-system-red" : "-exact-separator") border-radius=8 align-items="center" justify-content="center"
               if focused and otpActive(i, shown)
                 box testId=`${id}-active-${i}` position="absolute" top=-1 left=-1 width=40 height=48 box-sizing="border-box" border-width=2 border-style="solid" border-color="-exact-system-blue" border-radius=8 pointer-events="none"
-              text cleanValue.slice(i, i + 1) testId=`${id}-char-${i}` font-size=20 font-variant-numeric="tabular-nums"
+              text cleanValue.slice(i, i + 1) testId=`${id}-char-${i}` font-size=20 font-variant-numeric="tabular-nums" color=(disabled ? "-exact-secondary-label" : "-exact-label")
               if focused and otpActive(i, shown) and i >= cleanValue.length
                 box testId=`${id}-caret-${i}` width=2 height=24 background-color="-exact-label"
-        input id=id testId=id value=cleanValue position="absolute" top=0 left=0 width="100%" height="100%" opacity=0 pointer-events="none"
+        input id=id testId=id value=cleanValue position="absolute" top=0 left=0 width="100%" height="100%" box-sizing="border-box" padding=0 border-width=0 opacity=0 pointer-events="none"
           maxlength=size inputmode=(pattern == "digits" ? "numeric" : "text") autocomplete="one-time-code" autocapitalize="off" spellcheck=false disabled=disabled
           beforeinput=screen input=edit paste=pasteCode selectionchange=follow focus=enter blur=leave key=move
           aria-labelledby=`${id}-label` aria-describedby=fieldDescription(id, error) aria-invalid=(error != "")

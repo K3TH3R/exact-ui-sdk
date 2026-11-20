@@ -1,0 +1,79 @@
+component Menu
+  props
+    id: string
+    label: string
+    disabled: bool
+  slot
+  state open = false
+  action toggled(e: ToggleEvent)
+    open = e.newState == "open"
+  action arrow(k: string, e: KeyboardEvent)
+    if (k == "ArrowDown" or k == "ArrowUp") and not open and not e.altKey and not e.ctrlKey and not e.metaKey and not e.shiftKey
+      showPopover(id, source=`${id}-trigger`)
+  action leave(k: string, e: KeyboardEvent)
+    if k == "Tab"
+      hidePopover(id)
+  view
+    column
+      button id=`${id}-trigger` testId=`${id}-trigger` popovertarget=id aria-haspopup="menu" aria-expanded=open aria-controls=id disabled=disabled key=arrow
+        text label
+      column id=id testId=id popover="auto" role="menu" aria-labelledby=`${id}-trigger` position-area="bottom span-right" min-width="min(11rem, calc(100vw - 16px))" max-height="100%" position-try-fallbacks="flip-block, flip-inline, flip-block flip-inline" margin=0 toggle=toggled key=leave
+        children
+
+component MenuItem
+  props
+    id: string
+    menu: string
+    label: string
+    disabled: bool
+    onSelect: action
+  action choose
+    if not disabled
+      hidePopover(menu)
+      onSelect()
+  view
+    button id=id testId=id press=choose aria-disabled=disabled
+      text label
+
+component MenuCheckboxItem
+  props
+    id: string
+    label: string
+    checked: bool
+    disabled: bool
+    onChange: action
+  action toggle
+    if not disabled
+      onChange(not checked)
+  view
+    button id=id testId=id role="menuitemcheckbox" aria-checked=checked press=toggle aria-disabled=disabled
+      text label
+
+component MenuRadioItem
+  props
+    id: string
+    value: string
+    label: string
+    checked: bool
+    disabled: bool
+    onChange: action
+  action choose
+    if not disabled and not checked
+      onChange(value)
+  view
+    button id=id testId=id role="menuitemradio" aria-checked=checked press=choose aria-disabled=disabled
+      text label
+
+component MenuGroup
+  props
+    id: string
+    label: string
+  slot
+  view
+    column id=id testId=id role="group" aria-labelledby=`${id}-label`
+      text label id=`${id}-label` testId=`${id}-label`
+      children
+
+component MenuSeparator
+  view
+    hr
