@@ -833,3 +833,36 @@ test "OTP Input of six in a right-to-left container fills the slots from the fir
   expect text "ks-rtl-slots" == "123"
   expect text "ks-rtl-char-0" == "1"
   expect tree has "ks-rtl-caret-3"
+
+test "Button with only an icon runs its action on a press, Enter and Space"
+  tap "rename-session"
+  expect text "button-log" == "1/0"
+  expect text "last-action" == "rename"
+  type "rename-session" key "Enter"
+  expect text "button-log" == "2/0"
+  type "rename-session" key " "
+  expect text "button-log" == "3/0"
+
+test "Button with a command opens its dialog and returns focus, and a pending or disabled one opens nothing"
+  tap "review-button"
+  clock settle
+  expect focused "review-cancel"
+  expect text "button-log" == "0/1"
+  type "review-cancel" key "Escape"
+  expect focused "review-button"
+  expect text "cancels" == "1"
+  type "review-button" key "Enter"
+  clock settle
+  expect focused "review-cancel"
+  tap "review-cancel"
+  expect focused "review-button"
+  expect text "button-log" == "0/2"
+  tap "review-pending"
+  clock settle
+  expect focused "review-pending"
+  type "review-pending" key "Enter"
+  clock settle
+  expect focused "review-pending"
+  expect disabled "review-disabled"
+  expect text "cancels" == "2"
+  expect text "button-log" == "0/2"

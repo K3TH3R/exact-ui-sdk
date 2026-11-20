@@ -23,10 +23,28 @@ component Search
   view
     column
       Field(id="query", label="Search", hint="Enter a search term.", error=error, value=query, autocomplete="off", inputMode="search", onInput=onEdit, onSubmit=submit)
-      Button(id="search", label="Search", disabled=false, pending=pending, onPress=submit)
+      Button(id="search", label="Search", icon="", command="", commandfor="", disabled=false, pending=pending, onPress=submit)
 ```
 
 Both Return and the button call `submit`. The caller owns the field value, validation error and request state. Set pending when dispatching the request and clear it when the request settles. Contract has no form element, so native constraint validation, field names, submit and reset buttons and `required` do not apply.
+
+`Button` shows `label` as its text. With `icon` set to a symbol, such as `symbol:pencil`, it shows the icon alone and `label` becomes its `aria-label`, which names the button; the symbol adds nothing to that name and is not exposed on its own. An image file as `icon` is shown too, but without the native look, and Chromium exposes it as an unnamed image beside the button's name. `command` and `commandfor` are HTML's invoker command and its target's ID, as upstream passes native button props through: `command="show-modal"` with a dialog's ID opens that dialog when pressed, and the dialog returns focus to the button when it closes. A pending button's `commandfor` is empty, so it opens nothing and keeps focus, and once it settles the command works again; a disabled one is natively disabled. Pass `""` for no icon and no command; a button with no command has no `command` or `commandfor` attribute, while a pending one with a command has an empty `commandfor`, which Contract writes rather than leaving out. Exact gives a `button` its native look only when its content is one plain `text` or `image` and `command` and `commandfor` are bound to a prop or a derive rather than an inline condition, so `Button` renders text and icon forms, with a command or without, as buttons of their own. Changing `pending` or `disabled` keeps the same button, while changing `icon`, `command` or `commandfor` between empty and set replaces it, so a focused button loses focus.
+
+```contract
+use AlertDialog, Button from "exact-ui-sdk"
+
+component SessionRow
+  props
+    onRename: action
+    onAsk: action
+    onEnd: action
+    onKeep: action
+  view
+    row
+      Button(id="rename", label="Rename session", icon="symbol:pencil", command="", commandfor="", disabled=false, pending=false, onPress=onRename)
+      Button(id="end", label="End session", icon="", command="show-modal", commandfor="end-session", disabled=false, pending=false, onPress=onAsk)
+      AlertDialog(id="end-session", title="End this session?", description="That device will need to sign in again.", confirmLabel="End session", cancelLabel="Cancel", destructive=true, onConfirm=onEnd, onCancel=onKeep)
+```
 
 Not implemented in `Field`:
 
@@ -51,6 +69,8 @@ Not implemented in `Field`:
 Not implemented in `Button`:
 
 - an error state from a failed press
+- the native look and an unexposed icon for an image file as the icon
+- switching between text and icon, or adding or removing a command, without replacing the button
 - pending from a returned Promise
 - aria-busy and aria-disabled written as false rather than removed
 - data attributes
@@ -59,6 +79,7 @@ Not implemented in `Button`:
 - the press source
 - rendering as a link
 - rendering as another element
+- an icon beside the label
 - server rendering
 - disabling by a field set
 
@@ -322,6 +343,122 @@ Not implemented in `RadioGroup`:
 - server rendering
 - a `debug` option that logs each change
 
+## Switch between panels
+
+`Tabs` renders a `tablist` named by `label`, with one `tab` for each `TabsTab`, and its slot holds a `TabsPanel` for each tab. The caller owns `value` and receives each choice in `onChange`; `tabsSelected(tabs, value)` is the tab shown, `value` when it names an enabled tab and otherwise the first enabled one, so pass it to each panel as `selected`. Only the selected panel renders. Each tab's ID is `<id>-tab-<value>` and its panel's `<id>-panel-<value>`, and the tab labels its panel. Only the selected tab names its panel in `aria-controls`, since only that panel is in the page; the others have an empty `aria-controls`, which Contract writes rather than leaving out. The keys are Exact's web host's: the tab list is one Tab stop, the selected tab, and the arrow keys move focus along it, Left and Right (mirrored right to left), or Up and Down with `orientation="vertical"`, wrapping at both ends, with Home and End to the ends. With `activation="automatic"` a tab that takes focus is selected, as upstream selects on the arrow keys, and a pointer press that focuses a tab asks once, for the press, so each choice reaches `onChange` once, refused or not; with `"manual"` the arrow keys only move focus and Enter or Space selects. A disabled tab has `aria-disabled`, and a press on it does nothing; Exact's arrow keys pass over it, where upstream lets it take focus. Exact also moves focus on Shift with an arrow key, where upstream leaves an arrow key with a modifier to the browser; an arrow key with Alt is left to it. A panel with `tabStop` true is a Tab stop after the tab list; pass false for a panel that holds a control, so Tab goes to the control, as upstream decides by itself. Native hosts remain unverified.
+
+```contract
+use Tabs, TabsPanel, TabsTab, tabsSelected from "exact-ui-sdk"
+
+component Members
+  props
+    tab: string
+    onTab: action
+  derive tabs = [TabsTab(value="people", label="People", disabled=false), TabsTab(value="invitations", label="Pending invitations", disabled=false)]
+  view
+    Tabs(id="members", label="Members", value=tab, tabs=tabs, orientation="horizontal", activation="automatic", onChange=onTab)
+      TabsPanel(tabs="members", value="people", selected=tabsSelected(tabs, tab), tabStop=true)
+        text "Everyone in this organization."
+      TabsPanel(tabs="members", value="invitations", selected=tabsSelected(tabs, tab), tabStop=true)
+        text "Invitations not yet accepted."
+```
+
+Give tabs unique values that make valid IDs, and give the Tabs an ID that no other element ID in the page extends with `-tab-` or `-panel-`. A caller that keeps the old value refuses the change, and setting `value` from anywhere selects that tab.
+
+Not implemented in `Tabs`:
+
+- disabled tabs the arrow keys reach
+- Shift with an arrow key left to the browser
+- arrow keys that stop at the ends
+- panels kept mounted while hidden
+- an indicator
+- the activation direction
+- panel animations
+- a controller
+- change reasons and canceling them
+- tabs rendered as links
+- tab icons
+- find in page
+- scrolling a tab selected from outside into view
+- tab values that make no valid ID
+- custom rendering
+- data attributes
+- server rendering
+- a `debug` option that logs each change
+
+## Show a notification
+
+`ToastRegion` shows a queue the caller keeps in state, a `ToastQueue` from `toastQueue(max)`, as a list in a region named by `label`, newest first. Each toast is a list item named by its title, described by its description and a Tab stop, with its action button when `action` is set and a button named `dismissLabel` when it is dismissible. Up to `max` toasts show; the others wait, with all their time, until one before them closes. The region is a manual popover in the top layer on its `side` and `align`, and a landmark only while it holds a toast. Announcements follow upstream's: a toast that shows, or shows again after an update, joins a batch for its live region, polite or, for the type `error`, assertive. A toast added less than 100 ms after the batch's last one, and less than 400 ms after its first, by the times passed to the functions, joins it; any other starts the next batch, which the toasts after it join by the same rule, so the grouping never depends on when frames run. When the batch closes the region is cleared, and 100 ms later the title and description of each of its toasts still shown then, newest first and joined by full stops, are written, so the same text is read again, an update is read with its new text, and a toast dismissed or expired before the write is not read. A batch never clears text written less than 100 ms before, so a toast that comes later replaces the text written before it only after that. A toast waiting beyond `max` is announced when it shows. Both live regions exist before the first toast, outside the visible region, which is no live region itself.
+
+`toastAdd(queue, toast, now)` puts a toast first, or replaces the one with its ID in place and restarts its time. `toastUpdate` does that only while the toast is still there, `toastHas` says whether it is, and `toastDismiss` and `toastDismissAll` close one or every toast. A toast leaves after `duration` milliseconds of showing; a `duration` of 0, or the type `loading`, keeps it until it is dismissed or updated. The time runs only while no pause holds: the pointer over the region, focus in it, or the page being away. The region reports each change to the queue through `onChange`: a pointer entering or leaving, focus entering or leaving, Escape on a focused toast, which a toast that is not dismissible ignores, and a Dismiss press. Its action button closes the toast and calls `onAction` with the toast's ID and the queue without it. The `shortcut`, an `aria-keyshortcuts` chord such as `F6`, moves focus to the newest toast and, pressed again, back where it came from, and the region names it in `aria-keyshortcuts`; `""` turns it off. After the shortcut brings focus in, Tab past the last toast's last button, or Shift+Tab before the first toast, goes back too. When the focused toast closes, focus moves to the next toast in the list as it is once that toast is gone, so a waiting toast it reveals counts, or to the one before it after the last, or back where it came from. That holds for Escape, Dismiss and the action button, and also when the caller's own change takes the focused toast out of view, by `toastDismiss`, `toastAdd` pushing it past `max`, or expiry: the queue then names the toast to focus and that toast takes focus as it renders, in Chromium and WebKit. The queue names it only until its next change, so a further change in the same update, as in `toastUpdate(toastDismiss(queue, id, now), toast, now)`, leaves focus on the page; make the dismissal its own update. When no toast is left to take it, as after `toastDismissAll` or the last toast's dismissal by the caller, focus goes back where it came from in Chromium; WebKit sends no event when a focused element is removed, so there it is left on the page. Either way a toast that leaves the view while it has focus no longer pauses the others. Contract moves focus only to an element by its ID, so focus goes back only to an element with an `id`. The region's elements have IDs `<id>-toast-<toast id>`, `<id>-title-…`, `<id>-description-…`, `<id>-action-…` and `<id>-close-…`, beside `<id>-list`, `<id>-shortcut`, `<id>-polite` and `<id>-assertive`, so no toast ID makes one twice; the region takes focus as inside it only on those, so give no other element an ID that starts with `<id>-toast-`, `<id>-action-` or `<id>-close-`.
+
+Contract gives a library component no task, and `after` takes only a literal number, so the caller's root runs the clock, as the example does: a task gated on `toastRunning` ticks every frame while a toast counts down or an announcement waits, and `toastExpire` expires the toasts and writes the announcements that `toastDue` says are due, a `change` task tells the queue whether the window has focus and the page is visible, and a `change` task with `key=true` shows the region in the top layer once, at the start. `now` is always `performanceNow()`.
+
+```contract
+use Toast, ToastQueue, ToastRegion, toastAdd, toastAway, toastDue, toastExpire, toastQueue, toastRunning from "exact-ui-sdk"
+
+shape PageState
+  hasFocus: bool
+  visibilityState: string
+
+component App
+  resource page = exactPage() as shape PageState
+  state toasts = toastQueue(3)
+  action sent
+    toasts = toastAdd(toasts, Toast(id="code-sent", title="Code sent", description="Check your email.", type="success", action="", duration=5000, dismissible=true), performanceNow())
+  action changed(next: ToastQueue)
+    toasts = next
+  action acted(id: string, next: ToastQueue)
+    toasts = next
+  action tick
+    if toastDue(toasts, performanceNow())
+      toasts = toastExpire(toasts, performanceNow())
+  action away
+    toasts = toastAway(toasts, not (page.hasFocus and page.visibilityState == "visible"), performanceNow())
+  action place
+    showPopover("toasts")
+  task toastPlace key=true
+    change(place)
+  task toastClock when toastRunning(toasts)
+    every(frame, tick)
+  task toastAttention key=(page.hasFocus and page.visibilityState == "visible")
+    change(away)
+  view
+    column
+      button "Send code" press=sent
+      ToastRegion(id="toasts", label="Notifications", dismissLabel="Dismiss", queue=toasts, side="bottom", align="end", shortcut="F6", onChange=changed, onAction=acted)
+```
+
+Upstream's `toast()` works from anywhere through a shared toaster; here the queue is the caller's state, and the functions return the next queue. Exact keeps everything outside an open modal dialog inert, so while a `Dialog` or `AlertDialog` is open the region stays under it and out of the accessibility tree, whether it showed before the dialog or after, and so do the live regions beside it. A toast added meanwhile shows once the dialog closes. Its text is written 200 ms after it was added: if the dialog has closed by then, the live regions are back in the accessibility tree when it is written; if the dialog is still open, it is written while they are out of the tree and is already there when they come back, so the checks find no change to announce then. A mutation watcher and the accessibility tree are all the checks read; what a screen reader speaks is unverified. A caller that opens its own dialog can hold announcements meanwhile: `toastHold(queue, true, now)` from the opening action, such as a `Button`'s `onPress` beside its `command="show-modal"`, and `toastHold(queue, false, now)` from the dialog's `onClose`, so the waiting batch is written after the dialog closes. Exact's web host also hears no shortcut from outside an open modal dialog (`host/web/input-glue.js`). Exact's web host hears no shortcut without Control or Meta while a text field has focus, so F6 does nothing there. The live regions are visually hidden, so Exact's layout check reports their text as clipped; an app that runs `verify` accepts `clipped` on `<id>-polite` and `<id>-assertive`. Native hosts remain unverified.
+
+Not implemented in `ToastRegion`:
+
+- a global toaster function
+- promise toasts
+- asynchronous actions
+- a Loading announcement while an action is pending
+- a cancel button with its own label and action
+- actions rendered as links
+- dismiss reasons and keeping a toast open
+- a priority apart from the type
+- toasts above a modal dialog
+- announcing a toast added while a modal dialog it does not hold for is open
+- focus return to the opener when the caller removes the last focused toast, in WebKit
+- focus handoff when the caller changes the queue again in the update that took the focused toast out of view
+- the shortcut from a text field
+- aria-keyshortcuts written empty rather than removed
+- swiping to dismiss
+- a collapsed stack and its expansion
+- stack height and offset variables
+- alignment that follows the writing direction
+- entrance and exit animations
+- an overlay host with confirm questions
+- the press source
+- custom rendering
+- data attributes
+- server rendering
+- a `debug` option that logs each change
+
 ## Check compatibility
 
 From the monorepo root, after installing workspace dependencies and setting up the pinned Exact toolchain, run the SDK fixture and its Calliope consumer:
@@ -334,7 +471,7 @@ pnpm --filter @musefunnel/calliope run test:web
 
 For a standalone SDK checkout, set `EXACT` to the prepared Expo Exact checkout and run `bun test-web.mjs` from the package directory. Each fixture imports its subject by package name in an isolated temporary app.
 
-Two kinds of test run: the web tests in [test/app.test.contract](test/app.test.contract), and the accessibility checks in [test/app.ax.mjs](test/app.ax.mjs). The layout checks run Exact's own largest-text pass (`largestText` in scripts/verify.mjs, the one `verify` runs: a 390×844 window at a 53 px root font, iOS's body at its largest) with each component open, an AlertDialog, a Dialog with a field, a nested Dialog or an `OTPInput`, a Menu, a RadioGroup, the first screen and the single-fixture pages, and fail on any clipped, overflowing, overlapping or squeezed text it reports, except where an open menu or a nested dialog lies over the page or dialog under it, as they are meant to; the Menu check also requires the menu to fit the window's width. Exact's `verify` itself reports these findings without failing, takes about five minutes over this fixture, and reported none at the largest size and none at the default size other than the fixture's page-by-state warning when last run; it is not part of `test:web`. The checks named `WebKit:` drive the same build in Playwright's WebKit, the one Exact's Playwright pins, with touch where they say so; they need it installed once with `node $EXACT/node_modules/playwright-core/cli.js install webkit`, and fail on any console error or uncaught exception in their pages. `EXACT_UI_SDK_WEBKIT_CLIENTS`, a colon-separated list of other `playwright-core` directories, runs them again in each one's WebKit, such as Playwright 1.64.1's WebKit 2370 installed outside the repository, where the label tap checks fail as described under Label. The checks drive the same fixture app and read Chrome's accessibility tree through the Exact driver's `tree --ax`, plus DOM attributes on web. Some checks find controls by role and accessible name and press, focus or type into them; a lookup matches names as Playwright's `getByRole` does, a case-insensitive substring unless upstream asks for the exact name, and counts every match in the tree, with or without a test ID. A press on a label's text finds it as `getByText` with `exact: true` does, and requires exactly one match; text lookups, error filters and accessible names are normalized as Playwright 1.65.1 does, dropping soft hyphens and zero-width spaces and collapsing whitespace, and text lookups reach into open shadow roots. On the OTP Input page, keys that upstream types into whatever has focus go through the DevTools protocol's key events with no wait between them, and a code's slots are found by DOM order inside the scope upstream names. A key sent to the focused element fails unless the element upstream sends it to has focus. The Dialog, Menu and Radio checks press keys where upstream's `page.keyboard` does, at whatever has focus, through the driver's DevTools key events; where focus may be on the page itself, as after a focused control is disabled or removed, they send the key from there, and otherwise a key fails if nothing with a test ID has focus; a page check that upstream runs as a script, such as a focus listener or a script click, runs as the same script in the page. The kitchen-sink check drives 29 of upstream's 32 OTP Input variants; a custom pattern, cancelled changes and read-only state have no card. Each card takes its variant's length, pattern, starting value and disabled or invalid state, and a card whose variant sets an option this package lacks (groups, `inputMode`, `textAlign`, masked slots, debug logging, a controller, a field set or form attributes) is a plain card without it. For each card the check types upstream's characters one key at a time into the input inside that card, unless the input is disabled or upstream types nothing, then reads that input's value and the joined characters of its slots. It also presses the controlled card's clear and set buttons, presses Backspace in the form-default card and reads the verify card's invalid state, and fails on any console error or uncaught exception in its own session. The fixture can also show one of upstream's single-fixture pages on its own (the label, forms, form, form kitchen-sink, OTP Input, dialog, dialog patterns, menu, menu cases and field radios fixtures, and the forms and dialog pages in the URL options their specs use), so a check that counts across the page sees only that configuration; the forms page holds the Airplane mode switch, the Plan radio group and the Email field from upstream's, without its checkboxes, the dialog patterns and menu cases pages hold only the menus and dialogs their ported cases use, and the menu page lacks upstream's Share submenu; the form kitchen-sink page has a card for 19 of upstream's 29 text-field variants, and its check fills each editable one and fails on any console error or uncaught exception in its own session. The last check fails on any the driver recorded in any check's session. `test:web` runs both.
+Two kinds of test run: the web tests in [test/app.test.contract](test/app.test.contract), and the accessibility checks in [test/app.ax.mjs](test/app.ax.mjs). The layout checks run Exact's own largest-text pass (`largestText` in scripts/verify.mjs, the one `verify` runs: a 390×844 window at a 53 px root font, iOS's body at its largest) with each component open, an AlertDialog, a Dialog with a field, a nested Dialog or an `OTPInput`, a Menu, a RadioGroup, Tabs horizontal and vertical, toasts of every kind, the first screen and the single-fixture pages, and fail on any clipped, overflowing, overlapping or squeezed text it reports, except where an open menu, a nested dialog or a toast lies over the page or dialog under it, as they are meant to, and the text of the toast region's visually hidden live regions, which that check reports as clipped; the Menu check also requires the menu to fit the window's width. Exact's `verify` itself reports these findings without failing, takes about five minutes over this fixture, and reported none at the largest size and none at the default size other than the fixture's page-by-state warning when last run; it is not part of `test:web`. The checks named `WebKit:` drive the same build in Playwright's WebKit, on the driver's agent clock, which stands still there, except the toast check, which loads the page without the agent so its timers run on the real clock, the one Exact's Playwright pins, with touch where they say so; they need it installed once with `node $EXACT/node_modules/playwright-core/cli.js install webkit`, and fail on any console error or uncaught exception in their pages. `EXACT_UI_SDK_WEBKIT_CLIENTS`, a colon-separated list of other `playwright-core` directories, runs them again in each one's WebKit, such as Playwright 1.64.1's WebKit 2370 installed outside the repository, where the label tap checks fail as described under Label. The checks drive the same fixture app and read Chrome's accessibility tree through the Exact driver's `tree --ax`, plus DOM attributes on web. Some checks find controls by role and accessible name and press, focus or type into them; a lookup matches names as Playwright's `getByRole` does, a case-insensitive substring unless upstream asks for the exact name, and counts every match in the tree, with or without a test ID. A press on a label's text finds it as `getByText` with `exact: true` does, and requires exactly one match; text lookups, error filters and accessible names are normalized as Playwright 1.65.1 does, dropping soft hyphens and zero-width spaces and collapsing whitespace, and text lookups reach into open shadow roots. On the OTP Input page, keys that upstream types into whatever has focus go through the DevTools protocol's key events with no wait between them, and a code's slots are found by DOM order inside the scope upstream names. A key sent to the focused element fails unless the element upstream sends it to has focus. The Dialog, Menu, Radio, Tabs and Toast checks press keys where upstream's `page.keyboard` does, at whatever has focus, through the driver's DevTools key events, with Alt or Shift held where upstream holds them; where focus may be on the page itself, as after a focused control is disabled or removed, they send the key from there, and otherwise a key fails if nothing with a test ID has focus; a page check that upstream runs as a script, such as a focus listener or a script click, runs as the same script in the page. The kitchen-sink check drives 29 of upstream's 32 OTP Input variants; a custom pattern, cancelled changes and read-only state have no card. Each card takes its variant's length, pattern, starting value and disabled or invalid state, and a card whose variant sets an option this package lacks (groups, `inputMode`, `textAlign`, masked slots, debug logging, a controller, a field set or form attributes) is a plain card without it. For each card the check types upstream's characters one key at a time into the input inside that card, unless the input is disabled or upstream types nothing, then reads that input's value and the joined characters of its slots. It also presses the controlled card's clear and set buttons, presses Backspace in the form-default card and reads the verify card's invalid state, and fails on any console error or uncaught exception in its own session. The fixture can also show one of upstream's single-fixture pages on its own (the label, forms, form, form kitchen-sink, OTP Input, dialog, dialog patterns, menu, menu cases, field radios, tabs and toast fixtures, and the forms and dialog pages in the URL options their specs use), so a check that counts across the page sees only that configuration; the forms page holds the Airplane mode switch, the Plan radio group and the Email field from upstream's, without its checkboxes, the dialog patterns and menu cases pages hold only the menus and dialogs their ported cases use, and the menu page lacks upstream's Share submenu; the tabs pages hold upstream's Settings tabs, with a field in the Password panel, in each configuration their specs open (manual activation, vertical, right to left, a refused change, no default), and the toast pages hold upstream's buttons and dialog, with a button for each toast a spec shows through `window.showToast`, and the region at each duration, visible count, placement and shortcut their specs ask for; the toast checks advance the driver's clock where upstream waits, and stand the driver's `prefer has-focus` and `prefer visibility-state` in for the window and page events upstream dispatches; the form kitchen-sink page has a card for 19 of upstream's 29 text-field variants, and its check fills each editable one and fails on any console error or uncaught exception in its own session. The last check fails on any the driver recorded in any check's session. `test:web` runs both.
 
 [compatibility.json](compatibility.json) pins both upstream revisions. For each implemented component it lists `tests`, the web tests and accessibility checks that exercise it, and `upstream`, which maps each of the component's upstream test cases, by file and title, to one of these:
 

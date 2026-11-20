@@ -526,7 +526,15 @@
         "Button named Publish ends pending when Fail publishing rejects it",
         "Button named Publish ignores presses while pending",
         "Field and Button driven by role and name submit, stay pending, ignore presses and settle",
-        "The fixture raises no console or page error across every check"
+        "The fixture raises no console or page error across every check",
+        "Button keeps the look of a native button, with or without a command",
+        "Button with a command keeps focus when it turns pending, opens nothing meanwhile, and opens its dialog once it settles",
+        "WebKit: button with a command keeps focus when it turns pending, opens nothing meanwhile, and opens its dialog once it settles",
+        "WebKit: icon button keeps the look of a native button holding the same symbol",
+        "Button with only an icon runs its action on a press, Enter and Space",
+        "Button with a command opens its dialog and returns focus, and a pending or disabled one opens nothing",
+        "Button with only an icon is a button named by its label, with the icon hidden from assistive technology",
+        "Button with a command names its dialog, and a pending one keeps it closed and says it is busy"
       ]
     },
     "dialog": {
@@ -3195,6 +3203,785 @@
         "Radio group with nothing checked takes Tab on its first radio, still unchecked",
         "Radio Space checks the focused radio and Enter never does",
         "Radio arrow keys pressed in quick succession are never lost"
+      ]
+    },
+    "tabs": {
+      "implementation": "tabs.contract",
+      "upstream": {
+        "packages/core/test/after-mount.test.ts": {
+          "tabs › names values for every option and prop it doesn't skip": "inapplicable: tests the option schema the JavaScript primitive exports"
+        },
+        "packages/core/test/agent.test.ts": {
+          "agent › item labels read as text: spaces collapsed, and without a nested item's text": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent › a single tab doesn't name its tabs over the list's label": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/alignment.test.ts": {
+          "controllers › expose only the component's methods": "gap: a controller"
+        },
+        "packages/core/test/check-pattern.test.ts": {
+          "our primitives pass › tabs": "inapplicable: tests upstream's checkPattern utility",
+          "our primitives pass › tabs right to left": "inapplicable: tests upstream's checkPattern utility",
+          "our primitives pass › vertical tabs with manual activation": "inapplicable: tests upstream's checkPattern utility"
+        },
+        "packages/core/test/controller-swap.test.ts": {
+          "a controller swapped for another detaches, and the new one attaches": "gap: a controller",
+          "an instance its framework lets go of releases its controller, and takes it back when kept again": "gap: a controller",
+          "a re-render of one instance leaves a shared controller with the instance it's attached to": "gap: a controller",
+          "a controller hands out the same method on every read, calling the instance attached now": "gap: a controller",
+          "a controller lists the attached api's members, without its internal one": "gap: a controller",
+          "a controller's methods can be called before it attaches and once it detaches, and return nothing": "gap: a controller",
+          "a method called before its controller attaches warns once in development, and reads never do": "gap: a controller",
+          "a controller that isn't attached is never taken for a promise, a ref or a React element": "gap: a controller"
+        },
+        "packages/core/test/hidden-guard.test.ts": {
+          "an inactive, kept Tabs panel writes the rule": "gap: panels kept mounted while hidden"
+        },
+        "packages/core/test/leaks.test.ts": {
+          "tabs › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "packages/core/test/orientation.test.ts": {
+          "orientation › a typo renders the default orientation in every component": "inapplicable: renders a misspelled orientation, which the Contract type enum<\"horizontal\", \"vertical\"> refuses when the app builds"
+        },
+        "packages/core/test/selects.test.ts": {
+          "roving items select on the tab stop › tabs select on the selected tab too": "inapplicable: tests the JavaScript primitive's internal API, which a Contract component does not expose"
+        },
+        "packages/core/test/server-kept-work.test.ts": {
+          "an instance made on a server attaches no controller": "gap: server rendering",
+          "checkServer passes tabs in plain Node": "gap: server rendering"
+        },
+        "packages/core/test/slot-types.test.ts": {
+          "slot names are typed, features included": "inapplicable: checks the JavaScript primitive's TypeScript types"
+        },
+        "packages/core/test/store-order.test.ts": {
+          "a tab panel is exiting by the time any panel hears the switch": "gap: panel animations"
+        },
+        "packages/core/test/tabs-indicator-direction.test.ts": {
+          "the indicator has its direction before its variables move": "gap: an indicator"
+        },
+        "packages/core/test/tabs-indicator.test.ts": {
+          "the indicator stops watching tabs that left the page": "gap: an indicator"
+        },
+        "packages/core/test/tabs-links.test.ts": {
+          "a tab rendered as a link drops the button type once it binds, and a button keeps it": "gap: tabs rendered as links"
+        },
+        "packages/core/test/tabs-streamed-default.test.ts": {
+          "a default tab the server streamed in keeps the selection until it hydrates": "gap: server rendering",
+          "without the default's tab in the page, the first tab stands in": "gap: server rendering"
+        },
+        "packages/core/test/tabs.test.ts": {
+          "keys › horizontal lists use left and right, mirrored in right-to-left layouts": [
+            "Tabs move focus with ArrowRight and ArrowLeft and select the focused tab",
+            "Tabs in a right-to-left layout move to the next tab on ArrowLeft and the previous on ArrowRight",
+            "Tabs in a horizontal list ignore ArrowUp and ArrowDown"
+          ],
+          "keys › vertical lists use up and down, whatever the direction": [
+            "Tabs in a vertical list say so, move with ArrowDown and ArrowUp, and ignore ArrowLeft and ArrowRight"
+          ],
+          "keys › Home and End go to the ends": [
+            "Tabs move to the last tab on End and the first on Home"
+          ],
+          "keys › moves wrap or stop at the ends": {
+            "tests": [
+              "Tabs wrap focus and selection at both ends"
+            ],
+            "gap": "arrow keys that stop at the ends"
+          },
+          "direction › follows the screen along the list's axis": "gap: the activation direction",
+          "ids › values with spaces still make valid id references": "gap: tab values that make no valid ID",
+          "selection › starts on the default value and renders it": [
+            "Tabs start on the default tab, selected, with only its panel shown"
+          ],
+          "selection › pairs tabs and panels by value": [
+            "Tabs pair the selected tab and its panel by ID"
+          ],
+          "selection › changing the orientation renders the parts again": "inapplicable: drives the JavaScript primitive's setOptions and reads its render version, which a Contract component does not expose",
+          "selection › only the selected panel is present, unless kept mounted": {
+            "tests": [
+              "Tabs start on the default tab, selected, with only its panel shown"
+            ],
+            "gap": "panels kept mounted while hidden"
+          },
+          "selection › selecting reports the value and a reason": "gap: change reasons and canceling them",
+          "selection › a cancelled change keeps the selection": "gap: change reasons and canceling them",
+          "selection › controlled tabs wait for the new value": [
+            "Tabs whose caller refuses a change keep the selection, and take the next change"
+          ],
+          "selection › a controller selects from outside": "gap: a controller",
+          "selection › a controller reaches only the public api": "gap: a controller",
+          "selection › a controller never selects a disabled tab, even before tabs bind": "gap: a controller",
+          "selection › vertical lists say so": [
+            "Tabs in a vertical list say so, move with ArrowDown and ArrowUp, and ignore ArrowLeft and ArrowRight"
+          ]
+        },
+        "packages/core/test/testing-kit.test.ts": {
+          "tabs move with the arrow keys, as a person's keyboard changes": "inapplicable: tests upstream's testing kit, which renders the JavaScript primitive outside a browser",
+          "a click selects with the mouse as its source": "inapplicable: tests upstream's testing kit, which renders the JavaScript primitive outside a browser",
+          "Tab from elsewhere in the page goes into the markup": "inapplicable: tests upstream's testing kit, which renders the JavaScript primitive outside a browser",
+          "tabs render on a server from state alone": "inapplicable: tests upstream's testing kit, which renders the JavaScript primitive outside a browser",
+          "tabs follow the reading direction": "inapplicable: tests upstream's testing kit, which renders the JavaScript primitive outside a browser",
+          "checks of the reading direction at once each get the page to themselves": "inapplicable: tests upstream's testing kit, which renders the JavaScript primitive outside a browser"
+        },
+        "packages/core/test/unchanged-render.test.ts": {
+          "tabs › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call"
+        },
+        "tests/specs/alignment.spec.ts": {
+          "triggers outside the root › content kept mounted stays in the page, hidden, while closed": "unrelated: is about Popover and Menu triggers outside their root",
+          "awaitable popups › open() resolves with how the popup closed, and a form with method dialog reports its button": "unrelated: is about awaitable Popover and Dialog controllers",
+          "menus that report through the root › a radio group without a label points aria-labelledby at no missing element": "unrelated: is about Menu",
+          "menus that report through the root › checkbox and radio items report the item and the group": "unrelated: is about Menu",
+          "menus that report through the root › item indicators show while their item is checked": "unrelated: is about Menu",
+          "menus that report through the root › Enter while an input method composes text does nothing": "unrelated: is about Menu",
+          "tabs › picking the first tab on mount is not a change": {
+            "tests": [
+              "Tabs without a default select the first enabled tab, already at their first render"
+            ],
+            "gap": "change reasons and canceling them"
+          },
+          "tabs › hidden panels stay findable, and a find in page match selects their tab": "gap: find in page",
+          "tabs › a tab selected from outside scrolls into view inside its list, and the page stays put": "gap: scrolling a tab selected from outside into view",
+          "render counts › checking an item re-renders that item only": "unrelated: is about Menu",
+          "web component attributes › the value attribute on tabs is live and fires no valuechange": "inapplicable: tests the custom elements of the web-components adapter",
+          "web component attributes › canceling a change event keeps the state": "inapplicable: tests the custom elements of the web-components adapter",
+          "web component attributes › an author's hidden attribute on a part survives state changes": "inapplicable: tests the custom elements of the web-components adapter"
+        },
+        "tests/specs/item-icon.enhancements.spec.ts": {
+          "enhancements › an icon part hides itself from assistive technology": "gap: tab icons",
+          "enhancements › items with an icon part have data-has-icon, and their list has data-has-icons": "gap: tab icons",
+          "enhancements › a list keeps data-has-icons while a search hides its items with icons": "unrelated: is about Autocomplete and Combobox suggestions",
+          "enhancements › search marks skip icons": "unrelated: is about Autocomplete and Combobox suggestions",
+          "enhancements › mirrored icons flip in right-to-left text only, and others never": "gap: tab icons",
+          "enhancements › an item with only an icon and no name warns, naming the component and its id": "gap: tab icons"
+        },
+        "tests/specs/item-icon.spec.ts": {
+          "item icons › icons are no images in the accessibility tree": "gap: tab icons",
+          "item icons › choosing a suggestion fills in its text alone, without its icon or the markup's line breaks": "unrelated: is about Autocomplete and Combobox suggestions",
+          "item icons › tabs, toggles and links are named by their text or aria-label, never their icons": "gap: tab icons",
+          "item icons › suggestions with text that mount filtered out don't warn about having only an icon": "unrelated: is about Autocomplete and Combobox suggestions",
+          "item icons › an item with only an icon and an aria-label doesn't warn": "gap: tab icons"
+        },
+        "tests/specs/item-icon.ssr.spec.ts": {
+          "items with icon parts hydrate without mismatches": "gap: tab icons"
+        },
+        "tests/specs/leaks.spec.ts": {
+          "leaks › moving through tabs with the arrow keys 200 times, then mounting and unmounting it 200 times, leaves nothing behind": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime",
+          "leaks › unmounting tabs right after an arrow key 50 times leaves nothing behind": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "tests/specs/tabs.a11y.spec.ts": {
+          "no axe violations with the default tab selected": {
+            "tests": [
+              "Tabs are a tab list named Settings whose panels are named by their tabs, with no findings in any configuration"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations with a panel that holds a field": {
+            "tests": [
+              "Tabs are a tab list named Settings whose panels are named by their tabs, with no findings in any configuration"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations with focus on a disabled tab": {
+            "tests": [
+              "Tabs are a tab list named Settings whose panels are named by their tabs, with no findings in any configuration"
+            ],
+            "gap": "disabled tabs the arrow keys reach",
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations in a vertical tab list": {
+            "tests": [
+              "Tabs are a tab list named Settings whose panels are named by their tabs, with no findings in any configuration"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations with hidden panels kept mounted": "gap: panels kept mounted while hidden",
+          "the tab list is named, and each panel is named by its tab": [
+            "Tabs are a tab list named Settings whose panels are named by their tabs, with no findings in any configuration"
+          ],
+          "accessibility tree": [
+            "Tabs expose a tab list of four tabs with Account selected and Billing disabled, and the panel of Account"
+          ],
+          "checkPattern finds no problems with the tabs pattern": "inapplicable: tests upstream's checkPattern utility"
+        },
+        "tests/specs/tabs.counts.spec.ts": {
+          "work per interaction in a long tab list › arrow keys do no work that grows with the tab count (n=10)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
+          "work per interaction in a long tab list › arrow keys do no work that grows with the tab count (n=500)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation"
+        },
+        "tests/specs/tabs.enhancements.spec.ts": {
+          "enhancements › in manual mode, re-entering the tab list focuses the selected tab": [
+            "Tabs with manual activation give the selected tab back its Tab stop when Shift+Tab re-enters the list"
+          ],
+          "enhancements › a panel that holds a field is not a tab stop of its own": [
+            "Tabs whose panel holds a field take Tab from the tab straight to the field"
+          ],
+          "enhancements › a controller selects a tab from anywhere": {
+            "tests": [
+              "Tabs select the tab their caller sets from outside"
+            ],
+            "gap": "a controller"
+          },
+          "enhancements › an infinite exit animation still unmounts the panel": "gap: panel animations"
+        },
+        "tests/specs/tabs.render.spec.ts": {
+          "custom rendering › a tab rendered as a link is still a tab, and the keyboard follows it": "gap: tabs rendered as links",
+          "custom rendering › an arrow key to a tab rendered as a link reports list navigation": "gap: tabs rendered as links",
+          "custom rendering › Space prevented by an earlier handler doesn't select a link tab": "gap: tabs rendered as links",
+          "custom rendering › clicking a tab rendered as a link follows it": "gap: tabs rendered as links",
+          "custom rendering › Space selects a tab rendered as a link in manual mode": "gap: tabs rendered as links",
+          "custom rendering › render functions receive the part's state": "gap: custom rendering",
+          "custom rendering › class names follow the part's state": "gap: custom rendering"
+        },
+        "tests/specs/tabs.rtl.spec.ts": {
+          "ArrowLeft moves to the next tab and ArrowRight to the previous one": [
+            "Tabs in a right-to-left layout move to the next tab on ArrowLeft and the previous on ArrowRight"
+          ],
+          "the indicator covers the selected tab": "gap: an indicator",
+          "the activation direction follows the screen": "gap: the activation direction"
+        },
+        "tests/specs/tabs.spec.ts": {
+          "selection › the default tab is selected and shows its panel": [
+            "Tabs start on the default tab, selected, with only its panel shown"
+          ],
+          "selection › clicking a tab selects it and shows its panel": [
+            "Tabs select a clicked tab and show its panel, reporting its value"
+          ],
+          "selection › clicking a disabled tab does nothing": [
+            "Tabs ignore a click on a disabled tab"
+          ],
+          "selection › clicking the selected tab keeps it selected": [
+            "Tabs keep the selected tab selected when it is clicked again"
+          ],
+          "selection › a change can be cancelled": [
+            "Tabs whose caller refuses a change keep the selection, and take the next change"
+          ],
+          "selection › without a default value, the first enabled tab is selected": [
+            "Tabs without a default select the first enabled tab, already at their first render"
+          ],
+          "selection › without a default value, the first render already selects the first enabled tab": [
+            "Tabs without a default select the first enabled tab, already at their first render"
+          ],
+          "keyboard navigation › Tab moves focus to the selected tab": [
+            "Tabs take Tab from Before to the selected tab"
+          ],
+          "keyboard navigation › ArrowRight and ArrowLeft move focus and select the tab": [
+            "Tabs move focus with ArrowRight and ArrowLeft and select the focused tab"
+          ],
+          "keyboard navigation › disabled tabs are focusable but never selected": {
+            "tests": [
+              "Tabs pass a disabled tab by with the arrow keys and never select it"
+            ],
+            "gap": "disabled tabs the arrow keys reach"
+          },
+          "keyboard navigation › focus wraps at both ends": [
+            "Tabs wrap focus and selection at both ends"
+          ],
+          "keyboard navigation › Home and End move to the first and last tabs": [
+            "Tabs move to the last tab on End and the first on Home"
+          ],
+          "keyboard navigation › ArrowUp and ArrowDown do nothing in a horizontal tab list": [
+            "Tabs in a horizontal list ignore ArrowUp and ArrowDown"
+          ],
+          "keyboard navigation › arrow keys with a modifier are left to the browser": {
+            "tests": [
+              "Tabs leave an arrow key with Alt to the browser"
+            ],
+            "gap": "Shift with an arrow key left to the browser"
+          },
+          "keyboard navigation › keys pressed in quick succession are never lost": [
+            "Tabs lose no key pressed in quick succession"
+          ],
+          "keyboard navigation › Tab moves focus from the tab list into the selected panel": [
+            "Tabs take Tab from the list to the selected panel, and Shift+Tab back to the selected tab"
+          ],
+          "keyboard navigation › Shift+Tab from the panel returns to the selected tab": [
+            "Tabs take Tab from the list to the selected panel, and Shift+Tab back to the selected tab"
+          ],
+          "manual activation › arrow keys move focus without selecting": [
+            "Tabs with manual activation move focus with the arrow keys without selecting"
+          ],
+          "manual activation › Enter selects the focused tab": [
+            "Tabs with manual activation select the focused tab on Enter and on Space"
+          ],
+          "manual activation › Space selects the focused tab": [
+            "Tabs with manual activation select the focused tab on Enter and on Space"
+          ],
+          "manual activation › Enter on a disabled tab does nothing": "gap: disabled tabs the arrow keys reach",
+          "vertical › the tab list reports its orientation": [
+            "Tabs in a vertical list say so, move with ArrowDown and ArrowUp, and ignore ArrowLeft and ArrowRight"
+          ],
+          "vertical › ArrowDown and ArrowUp move between tabs": [
+            "Tabs in a vertical list say so, move with ArrowDown and ArrowUp, and ignore ArrowLeft and ArrowRight"
+          ],
+          "vertical › ArrowLeft and ArrowRight do nothing in a vertical tab list": [
+            "Tabs in a vertical list say so, move with ArrowDown and ArrowUp, and ignore ArrowLeft and ArrowRight"
+          ],
+          "panels › the selected tab controls its panel, and the panel is labelled by its tab": [
+            "Tabs pair the selected tab and its panel by ID"
+          ],
+          "panels › with keepMounted, hidden panels stay in the page": "gap: panels kept mounted while hidden",
+          "panels › with keepMounted, a class that sets display doesn't show hidden panels": "gap: panels kept mounted while hidden",
+          "indicator › the indicator covers the selected tab": "gap: an indicator",
+          "indicator › the indicator follows the selection": "gap: an indicator",
+          "indicator › the first move animates when styles skip transitions for the first placement": "gap: an indicator",
+          "indicator › the indicator follows the selected tab when it resizes": "gap: an indicator",
+          "indicator › the indicator covers the selected tab in a vertical list": "gap: an indicator",
+          "activation direction › parts report which way the selection moved": "gap: the activation direction",
+          "activation direction › vertical lists report up and down": "gap: the activation direction",
+          "animation › the next panel animates in from its starting style": "gap: panel animations",
+          "animation › the previous panel stays mounted while it animates out": "gap: panel animations",
+          "animation › exit keyframes keyed on the selected state play on the previous panel": "gap: panel animations",
+          "animation › switching tabs quickly while panels animate leaves one panel": "gap: panel animations"
+        },
+        "tests/specs/tabs.sr.spec.ts": {
+          "announcements while using the tabs with a keyboard": "inapplicable: needs a screen reader or its spoken log, which the Exact driver lacks"
+        },
+        "tests/specs/tabs.ssr.spec.ts": {
+          "tabs hydrate without mismatches": "gap: server rendering",
+          "without a default value, the server renders the first enabled tab selected": "gap: server rendering",
+          "the indicator is in place after hydration": "gap: server rendering",
+          "tabs with kept panels hydrate without mismatches": "gap: server rendering"
+        },
+        "tests/specs/web-lifecycle.spec.ts": {
+          "a part whose button arrives later binds it": "inapplicable: tests the custom elements of the web-components adapter",
+          "a part whose button is replaced binds the new one": "inapplicable: tests the custom elements of the web-components adapter",
+          "a button moved out of its tab is a plain button again": "inapplicable: tests the custom elements of the web-components adapter",
+          "inside a shadow root, hidden parts stay hidden, `for` finds its owner and events reach the host": "inapplicable: tests the custom elements of the web-components adapter"
+        }
+      },
+      "tests": [
+        "Tabs move focus with ArrowRight and ArrowLeft and select the focused tab",
+        "Tabs in a right-to-left layout move to the next tab on ArrowLeft and the previous on ArrowRight",
+        "Tabs in a horizontal list ignore ArrowUp and ArrowDown",
+        "Tabs in a vertical list say so, move with ArrowDown and ArrowUp, and ignore ArrowLeft and ArrowRight",
+        "Tabs move to the last tab on End and the first on Home",
+        "Tabs wrap focus and selection at both ends",
+        "Tabs start on the default tab, selected, with only its panel shown",
+        "Tabs pair the selected tab and its panel by ID",
+        "Tabs whose caller refuses a change keep the selection, and take the next change",
+        "Tabs without a default select the first enabled tab, already at their first render",
+        "Tabs are a tab list named Settings whose panels are named by their tabs, with no findings in any configuration",
+        "Tabs expose a tab list of four tabs with Account selected and Billing disabled, and the panel of Account",
+        "Tabs with manual activation give the selected tab back its Tab stop when Shift+Tab re-enters the list",
+        "Tabs whose panel holds a field take Tab from the tab straight to the field",
+        "Tabs select the tab their caller sets from outside",
+        "Tabs select a clicked tab and show its panel, reporting its value",
+        "Tabs ignore a click on a disabled tab",
+        "Tabs keep the selected tab selected when it is clicked again",
+        "Tabs take Tab from Before to the selected tab",
+        "Tabs pass a disabled tab by with the arrow keys and never select it",
+        "Tabs leave an arrow key with Alt to the browser",
+        "Tabs lose no key pressed in quick succession",
+        "Tabs take Tab from the list to the selected panel, and Shift+Tab back to the selected tab",
+        "Tabs with manual activation move focus with the arrow keys without selecting",
+        "Tabs with manual activation select the focused tab on Enter and on Space",
+        "Tabs have no layout finding at the largest text size, horizontal or vertical, with a field in a panel or focus on a tab",
+        "WebKit: tabs select the tab the arrow keys move to and the tab a click or a tap presses",
+        "Tabs ask their caller once for each choice it refuses, by a click, a key or Enter with manual activation",
+        "Tabs select a tab that takes focus after a right click on it",
+        "WebKit: tabs select a tab that takes focus after a right click on it"
+      ]
+    },
+    "toast": {
+      "implementation": "toast.contract",
+      "upstream": {
+        "packages/core/test/action-source.test.ts": {
+          "a toast's action and close buttons hear how they were pressed, and the toast closes with that source": "gap: the press source"
+        },
+        "packages/core/test/after-mount.test.ts": {
+          "toast region › names values for every option and prop it doesn't skip": "inapplicable: tests the option schema the JavaScript primitive exports"
+        },
+        "packages/core/test/agent.test.ts": {
+          "agent › a toast's action and close are pressed by their text, a link action too": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a primitive's agent key › a toast region is listed only while it holds a toast": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/leaks.test.ts": {
+          "toast region › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "packages/core/test/toast-height.test.ts": {
+          "a height that couldn't be measured leaves its variable unset": "gap: stack height and offset variables"
+        },
+        "packages/core/test/toast-swipe.test.ts": {
+          "a second finger can't start another swipe of a toast while one swipes it": "gap: swiping to dismiss",
+          "a swipe cut short by its region going away lets go of the toast": "gap: swiping to dismiss",
+          "a mouse drag swipes a toast from text that can't be selected": "gap: swiping to dismiss",
+          "a mouse drag leaves text that can be selected to select": "gap: swiping to dismiss"
+        },
+        "packages/core/test/toast.test.ts": {
+          "the queue › a message or options make a toast, newest first, with an id": {
+            "tests": [
+              "Toast shows the newest toast first"
+            ],
+            "gap": "a global toaster function"
+          },
+          "the queue › a message with options merges them": "gap: a global toaster function",
+          "the queue › framework elements are content, not options": "gap: custom rendering",
+          "the queue › shorthands set the type, errors are assertive and loading stays": {
+            "tests": [
+              "Toast announcements have live regions before the first toast, polite with its title and description, and assertive for an error",
+              "Toast of the loading type stays, and its caller updates it in place to the result"
+            ],
+            "gap": "a global toaster function"
+          },
+          "the queue › the toaster's duration is the default, and Infinity stays": [
+            "Toast closes after its duration, and one that lasts forever stays"
+          ],
+          "the queue › a toast with an id that's showing is updated, not added again": [
+            "Toast with the ID of one showing updates it in place"
+          ],
+          "the queue › update changes a showing toast and never brings back a closed one": [
+            "Toast of the loading type stays, and its caller updates it in place to the result",
+            "Toast closed and then updated by its caller stays closed, and the caller hears it was gone"
+          ],
+          "the queue › dismiss closes one toast by id, or all of them, and reports why": {
+            "tests": [
+              "Toast closes on its Dismiss button",
+              "Toast region is no Notifications landmark while it has no toasts"
+            ],
+            "gap": "dismiss reasons and keeping a toast open"
+          },
+          "the queue › onDismiss can keep a toast": "gap: dismiss reasons and keeping a toast open",
+          "the queue › a promise toast loads, then shows the result with a fresh duration": "gap: promise toasts",
+          "the queue › a rejected promise turns into an error": "gap: promise toasts",
+          "the queue › a promise toast dismissed while loading stays closed": "gap: promise toasts",
+          "the queue › the first toast asks the overlay host for a region, unless the app placed one": "gap: an overlay host with confirm questions",
+          "timers › a shown toast expires after its duration": [
+            "Toast closes after its duration, and one that lasts forever stays"
+          ],
+          "timers › Infinity never expires": [
+            "Toast closes after its duration, and one that lasts forever stays"
+          ],
+          "timers › pausing keeps the time left, and resuming continues from it": [
+            "Toast pauses its timer while the pointer is over the region, and resumes when it leaves"
+          ],
+          "timers › pause reasons hold separately: one clearing never resumes while another holds": [
+            "Toast pauses its timer while the window has no focus or the page is hidden, each on its own"
+          ],
+          "timers › a toast pushed out of view waits with its time, and one never shown never starts": [
+            "Toast beyond the visible count keeps all its time until it shows"
+          ],
+          "timers › an update restarts the countdown, and a held toast waits": {
+            "tests": [
+              "Toast of the loading type stays, and its caller updates it in place to the result"
+            ],
+            "gap": "asynchronous actions"
+          },
+          "timers › a canceled timeout counts the full duration again, and a pause only pauses it": "gap: dismiss reasons and keeping a toast open",
+          "timers › a duration changed from Infinity to a number starts counting": {
+            "tests": [
+              "Toast of the loading type stays, and its caller updates it in place to the result"
+            ],
+            "gap": "promise toasts"
+          },
+          "swipe › directions follow the side, and the alignment in the writing direction": "gap: swiping to dismiss",
+          "swipe › a press becomes a swipe past a few pixels, on an axis with a direction": "gap: swiping to dismiss",
+          "swipe › movement toward a direction is free, and against it resists": "gap: swiping to dismiss",
+          "swipe › far enough or fast enough dismisses, toward allowed directions only": "gap: swiping to dismiss",
+          "stacking and focus › offsets add up the heights in front, and closing toasts keep their place": "gap: stack height and offset variables",
+          "stacking and focus › focus goes to the next toast, else the one before, else back": [
+            "Toast moves focus to the next toast when the focused one closes, then back where it came from"
+          ],
+          "confirm › without an alert dialog of yours, the overlay host renders one and it answers": "gap: an overlay host with confirm questions",
+          "confirm › questions the host renders wait for the one before": "gap: an overlay host with confirm questions",
+          "buttons › a press that succeeds leaves no entry, and a failed one goes with its toast": "gap: asynchronous actions",
+          "debug › an action going pending and failing logs, like a change": "gap: a `debug` option that logs each change"
+        },
+        "packages/core/test/unchanged-render.test.ts": {
+          "toast region › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call"
+        },
+        "tests/specs/toast.a11y.spec.ts": {
+          "no axe violations without toasts": {
+            "tests": [
+              "Toast region has no findings without toasts, with toasts of every kind, or with a toast focused"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations with toasts of every kind": {
+            "tests": [
+              "Toast region has no findings without toasts, with toasts of every kind, or with a toast focused"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations while the stack is expanded and a toast is focused": {
+            "tests": [
+              "Toast region has no findings without toasts, with toasts of every kind, or with a toast focused"
+            ],
+            "gap": "a collapsed stack and its expansion",
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations with a toast over a modal dialog": "gap: toasts above a modal dialog",
+          "no axe violations with the overlay host's toasts and question": "gap: an overlay host with confirm questions",
+          "a toast is named by its title and described by its description": [
+            "Toast is named by its title and described by its description"
+          ],
+          "the accessibility tree is the same in every framework": [
+            "Toast region exposes a list of toasts, each with its text and buttons, newest first"
+          ]
+        },
+        "tests/specs/toast.enhancements.spec.ts": {
+          "enhancements › update() says whether the toast was still there": [
+            "Toast caller can tell whether a toast it would update is still there"
+          ],
+          "enhancements › a toast beyond maxVisible never expires unseen": [
+            "Toast beyond the visible count keeps all its time until it shows"
+          ],
+          "enhancements › there's no empty Notifications landmark": [
+            "Toast region is no Notifications landmark while it has no toasts"
+          ],
+          "enhancements › focus never falls to the page when a toast focused by the mouse closes": [
+            "Toast moves focus to the next toast when one focused by a mouse press closes"
+          ],
+          "enhancements › a pending action shows it and holds the toast open until it settles": "gap: asynchronous actions",
+          "pausing › a hidden page pauses timers": [
+            "Toast pauses its timer while the window has no focus or the page is hidden, each on its own"
+          ],
+          "pausing › pause reasons hold separately: getting the window back doesn't resume while focus is in the region": [
+            "Toast pauses its timer while the window has no focus or the page is hidden, each on its own"
+          ],
+          "announcements › the live regions exist before the first toast": [
+            "Toast announcements have live regions before the first toast, polite with its title and description, and assertive for an error"
+          ],
+          "announcements › a toast is announced politely, with its title and description": [
+            "Toast announcements have live regions before the first toast, polite with its title and description, and assertive for an error"
+          ],
+          "announcements › an error is announced assertively": [
+            "Toast announcements have live regions before the first toast, polite with its title and description, and assertive for an error"
+          ],
+          "announcements › toasts that arrive together are announced together": [
+            "Toast announcements read toasts that arrive together as one, the newest first, without replacing the first before it is written"
+          ],
+          "announcements › the visible region isn't a live region, so nothing is read twice": [
+            "Toast region is no live region itself, so nothing is read twice"
+          ],
+          "the shortcut › F6 works from a text field and types nothing": "gap: the shortcut from a text field",
+          "the shortcut › a shortcut of null turns it off": {
+            "tests": [
+              "Toast region takes the shortcut it is given and names it, and none turns it off"
+            ],
+            "gap": "aria-keyshortcuts written empty rather than removed"
+          },
+          "the shortcut › Tab past the last toast goes back where F6 came from": [
+            "Toast region sends Tab past the last toast back where F6 came from"
+          ],
+          "over modal dialogs › F6 reaches the toasts from inside a modal dialog, and goes back into it": "gap: toasts above a modal dialog",
+          "over modal dialogs › Escape on a toast closes the toast, not the dialog beneath": "gap: toasts above a modal dialog",
+          "over modal dialogs › a dialog opened after a toast doesn't cover it, and pressing it doesn't close the dialog": "gap: toasts above a modal dialog",
+          "swiping › dragging across a toast's text with a mouse selects it instead of dismissing": [
+            "Toast text a mouse drags across is selected, and the toast stays"
+          ]
+        },
+        "tests/specs/toast.host.spec.ts": {
+          "the overlay host › it renders toasts from their data": "gap: an overlay host with confirm questions",
+          "the overlay host › it takes the region's options": "gap: an overlay host with confirm questions",
+          "the overlay host › confirm() asks with an alert dialog, starting on Cancel, and resolves true for the agreeing button": "gap: an overlay host with confirm questions",
+          "the overlay host › confirm() resolves false for Escape, and asks again": "gap: an overlay host with confirm questions",
+          "the overlay host › a toast from inside the confirm dialog stays usable above it": "gap: toasts above a modal dialog",
+          "the overlay host › an update that adds a cancel shows it, and it runs": "gap: a cancel button with its own label and action",
+          "the overlay host › an update that removes the cancel hides it": "gap: a cancel button with its own label and action",
+          "a web region's renderToast fills its template from the toast's data": "inapplicable: tests the custom elements of the web-components adapter",
+          "a web region's renderToast set later fills the toasts showing, and runs again only when one changes": "inapplicable: tests the custom elements of the web-components adapter"
+        },
+        "tests/specs/toast.kitchen-sink.spec.ts": {
+          "every kitchen sink variant shows a toast": {
+            "tests": [
+              "Toast shows its title, description and action in the Notifications region",
+              "Toast region sits on its side and alignment",
+              "Toast of the loading type stays, and its caller updates it in place to the result",
+              "Toast region is no Notifications landmark while it has no toasts",
+              "Toast caller can tell whether a toast it would update is still there",
+              "The fixture raises no console or page error across every check"
+            ],
+            "gap": [
+              "promise toasts",
+              "asynchronous actions",
+              "a cancel button with its own label and action",
+              "actions rendered as links",
+              "custom rendering"
+            ]
+          }
+        },
+        "tests/specs/toast.rtl.spec.ts": {
+          "a region aligned to the end sits on the left": "gap: alignment that follows the writing direction",
+          "a toast aligned to the end swipes to the left, and a swipe to the right snaps back": "gap: swiping to dismiss"
+        },
+        "tests/specs/toast.spec.ts": {
+          "showing › a toast shows its title, description and action in the Notifications region": [
+            "Toast shows its title, description and action in the Notifications region"
+          ],
+          "showing › newer toasts come first": {
+            "tests": [
+              "Toast shows the newest toast first"
+            ],
+            "gap": "stack height and offset variables"
+          },
+          "showing › the newest toast is marked as the front one": "gap: data attributes",
+          "showing › each toast says what it's about through data-type": "gap: data attributes",
+          "showing › the region sits on its side and alignment": {
+            "tests": [
+              "Toast region sits on its side and alignment"
+            ],
+            "gap": "data attributes"
+          },
+          "showing › it shows above everything, in the top layer": [
+            "Toast region shows above the page, in the top layer"
+          ],
+          "showing › a promise toast loads, then shows the result": {
+            "tests": [
+              "Toast of the loading type stays, and its caller updates it in place to the result"
+            ],
+            "gap": [
+              "promise toasts",
+              "data attributes"
+            ]
+          },
+          "showing › a toast with an id that's showing is updated in place": [
+            "Toast with the ID of one showing updates it in place"
+          ],
+          "closing › a toast closes after its duration": [
+            "Toast closes after its duration, and one that lasts forever stays"
+          ],
+          "closing › Infinity keeps it until it's dismissed": [
+            "Toast closes after its duration, and one that lasts forever stays"
+          ],
+          "closing › the Dismiss button closes it": [
+            "Toast closes on its Dismiss button"
+          ],
+          "closing › the action runs and closes it": [
+            "Toast runs its action and closes"
+          ],
+          "closing › Escape on a focused toast closes it": [
+            "Toast closes on Escape while focused, unless it cannot be dismissed"
+          ],
+          "closing › a closing toast stays while it animates out": "gap: entrance and exit animations",
+          "closing › a toast that can't be dismissed ignores Escape": [
+            "Toast closes on Escape while focused, unless it cannot be dismissed"
+          ],
+          "timers › hovering the region pauses its timers, and leaving resumes them": [
+            "Toast pauses its timer while the pointer is over the region, and resumes when it leaves"
+          ],
+          "timers › focus in the region pauses its timers": [
+            "Toast pauses its timer while focus is in the region"
+          ],
+          "keyboard › F6 moves focus to the newest toast, and again back where it was": [
+            "Toast region takes focus to the newest toast on F6, and back on F6 again"
+          ],
+          "keyboard › the shortcut is configurable": [
+            "Toast region takes the shortcut it is given and names it, and none turns it off"
+          ],
+          "keyboard › the region names its shortcut": [
+            "Toast region takes the shortcut it is given and names it, and none turns it off"
+          ],
+          "keyboard › when the focused toast closes, focus goes to the next one, then back where it was": [
+            "Toast moves focus to the next toast when the focused one closes, then back where it came from"
+          ],
+          "stacking › only maxVisible toasts show; the rest wait for room": [
+            "Toast region shows only as many toasts as it may, and the rest wait for room"
+          ],
+          "stacking › the stack expands while hovered or focused": "gap: a collapsed stack and its expansion",
+          "stacking › expanded keeps the stack expanded": "gap: a collapsed stack and its expansion",
+          "stacking › toasts measure their heights and offsets for the stack": "gap: stack height and offset variables",
+          "stacking › a toast measures its content's height, whatever height it's given": "gap: stack height and offset variables",
+          "stacking › a toast given its measured height animates to a new one when its content changes": "gap: stack height and offset variables",
+          "stacking › a toast measures again when a child, its class or its padding changes": "gap: stack height and offset variables",
+          "stacking › a toast closing from the front stays in front while it animates out": "gap: entrance and exit animations",
+          "swiping › swiping toward the region's side dismisses": "gap: swiping to dismiss",
+          "swiping › swiping toward the aligned edge dismisses too": "gap: swiping to dismiss",
+          "swiping › a short swipe snaps back": "gap: swiping to dismiss",
+          "swiping › swiping away from the side never dismisses": "gap: swiping to dismiss",
+          "swiping › a toast that can't be dismissed doesn't swipe": "gap: swiping to dismiss",
+          "over a modal dialog › a toast shown from a modal dialog is visible, usable and above it": "gap: toasts above a modal dialog",
+          "updates after closing › a promise toast dismissed while loading stays closed": {
+            "tests": [
+              "Toast closed and then updated by its caller stays closed, and the caller hears it was gone"
+            ],
+            "gap": "promise toasts"
+          },
+          "updates after closing › an update after a toast closed never brings it back": [
+            "Toast closed and then updated by its caller stays closed, and the caller hears it was gone"
+          ],
+          "more pausing and keys › the window losing focus pauses timers, and getting it back resumes them": [
+            "Toast pauses its timer while the window has no focus or the page is hidden, each on its own"
+          ],
+          "more pausing and keys › F6 does nothing while there are no toasts, so the browser keeps it": [
+            "Toast region leaves F6 to the browser while it has no toasts"
+          ],
+          "more pausing and keys › a toast on the top edge swipes up, and a swipe down snaps back": "gap: swiping to dismiss"
+        },
+        "tests/specs/toast.sr.spec.ts": {
+          "announcements while reaching a toast with F6 and leaving it": "inapplicable: needs a screen reader or its spoken log, which the Exact driver lacks"
+        },
+        "tests/specs/toast.ssr.spec.ts": {
+          "the region hydrates without mismatches, then shows toasts": "gap: server rendering",
+          "the overlay host hydrates without mismatches, then shows toasts": "gap: server rendering"
+        },
+        "tests/specs/vue-updates.spec.ts": {
+          "a standalone item's remove button follows the item's new file": "unrelated: is about Item",
+          "a navigation menu trigger follows its item's new value": "unrelated: is about Navigation Menu",
+          "a toast region follows a new aria-label": "inapplicable: tests the Vue adapter's prop updates, which belong to that framework",
+          "a shortcut registers again when its options change": "unrelated: is about registered shortcuts"
+        },
+        "tests/specs/web-templates.spec.ts": {
+          "toast › an empty close button shows the toast's cancel label and runs it": "inapplicable: tests the custom elements of the web-components adapter",
+          "toast › an empty close button hides when the toast has no cancel": "inapplicable: tests the custom elements of the web-components adapter",
+          "toast › an overlay host renders its toasts from its template": "inapplicable: tests the custom elements of the web-components adapter"
+        }
+      },
+      "tests": [
+        "Toast shows the newest toast first",
+        "Toast announcements have live regions before the first toast, polite with its title and description, and assertive for an error",
+        "Toast of the loading type stays, and its caller updates it in place to the result",
+        "Toast closes after its duration, and one that lasts forever stays",
+        "Toast with the ID of one showing updates it in place",
+        "Toast closed and then updated by its caller stays closed, and the caller hears it was gone",
+        "Toast closes on its Dismiss button",
+        "Toast region is no Notifications landmark while it has no toasts",
+        "Toast pauses its timer while the pointer is over the region, and resumes when it leaves",
+        "Toast pauses its timer while the window has no focus or the page is hidden, each on its own",
+        "Toast beyond the visible count keeps all its time until it shows",
+        "Toast moves focus to the next toast when the focused one closes, then back where it came from",
+        "Toast region has no findings without toasts, with toasts of every kind, or with a toast focused",
+        "Toast is named by its title and described by its description",
+        "Toast region exposes a list of toasts, each with its text and buttons, newest first",
+        "Toast caller can tell whether a toast it would update is still there",
+        "Toast moves focus to the next toast when one focused by a mouse press closes",
+        "Toast announcements read toasts that arrive together as one, the newest first, without replacing the first before it is written",
+        "Toast region is no live region itself, so nothing is read twice",
+        "Toast region takes the shortcut it is given and names it, and none turns it off",
+        "Toast region sends Tab past the last toast back where F6 came from",
+        "Toast text a mouse drags across is selected, and the toast stays",
+        "Toast shows its title, description and action in the Notifications region",
+        "Toast region sits on its side and alignment",
+        "The fixture raises no console or page error across every check",
+        "Toast region shows above the page, in the top layer",
+        "Toast runs its action and closes",
+        "Toast closes on Escape while focused, unless it cannot be dismissed",
+        "Toast pauses its timer while focus is in the region",
+        "Toast region takes focus to the newest toast on F6, and back on F6 again",
+        "Toast region shows only as many toasts as it may, and the rest wait for room",
+        "Toast region leaves F6 to the browser while it has no toasts",
+        "Toast page has no layout finding at the largest text size without toasts, other than its visually hidden live regions",
+        "Toast has no layout finding at the largest text size, with toasts of every kind, focused or not, other than the toasts lying over the page",
+        "Toast announcements clear the polite region and write it again when the same toast shows after the first expired",
+        "Toast announcements write the same polite text again after an error in between",
+        "Toast announcements clear the assertive region and write it again for the same error",
+        "Toast announcements write an update again, even with the same text",
+        "Toast IDs such as list, polite and shortcut make no element ID twice, and an element outside whose ID starts with the region ID is outside",
+        "Toast region and its live regions are out of the accessibility tree while a modal dialog is open, and back once it closes",
+        "Toast announcements write a toast updated before its text is written once, with the new text",
+        "Toast announcements write nothing for a toast dismissed before its text is written",
+        "Toast announcements write nothing for a toast that expired before its text is written",
+        "Toast announcements write two toasts added 125 ms apart one after the other, whenever the frames run",
+        "Toast updated after it expired but before a frame ran stays closed",
+        "Toast closed by Escape with one waiting moves focus to the toast that now shows",
+        "Toast focused when its caller removes it sends focus back where it came from, by one dismissal or all",
+        "Toast announcements wait while their caller holds them for its dialog, and are written once it releases them",
+        "Toast announcements from a dialog that closes before they are written are written after it closes",
+        "WebKit: toast closed by Escape returns focus and leaves the next toast timed, and so does its caller removing every toast while one has focus",
+        "Toast announcements write three toasts added 130 ms apart one after another",
+        "Toast announcements write three toasts added 50 ms apart as one",
+        "Toast announcements write six toasts added 90 ms apart as one batch up to 400 ms after the first, then the rest",
+        "Toast focused when the caller adds another that pushes it out of view moves focus to the new one",
+        "Toast focused when the caller dismisses it moves focus to the waiting toast it reveals",
+        "WebKit: toast focused when the caller adds another that pushes it out of view lets the new one expire, and one the caller dismisses hands focus to the toast it reveals",
+        "WebKit: toast focused when the caller dismisses it hands focus to the next one shown",
+        "WebKit: toast announcements write three toasts added 130 ms apart one after another, and three 50 ms apart as one"
       ]
     }
   },

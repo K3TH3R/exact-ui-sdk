@@ -170,6 +170,7 @@ function session(s) {
       await settle();
     },
     wait: async (ms) => { await s.clock(`+${ms}`); await settle(); },
+    prefer: async (facts) => { await s.prefer(facts); await settle(); },
     mouseClickAt: async (x, y) => {
       await s.carrier.call('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
       await s.carrier.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
@@ -259,15 +260,26 @@ function session(s) {
       return result.lines;
     },
     keyAtPage: async (chord) => {
-      const shift = chord.startsWith('Shift+');
-      const key = shift ? chord.slice(6) : chord;
-      const codes = { Tab: 9, Enter: 13, Escape: 27, ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39 };
+      const parts = chord.split('+');
+      const key = parts.pop();
+      const held = { Alt: ['AltLeft', 18, 1], Shift: ['ShiftLeft', 16, 8] };
+      for (const name of parts) if (!(name in held)) throw new Error(`keyAtPage: no modifier ${name}`);
+      const codes = { Tab: [9, 'Tab'], Enter: [13, 'Enter'], Escape: [27, 'Escape'], ArrowUp: [38, 'ArrowUp'], ArrowDown: [40, 'ArrowDown'], ArrowLeft: [37, 'ArrowLeft'], ArrowRight: [39, 'ArrowRight'], Home: [36, 'Home'], End: [35, 'End'], F6: [117, 'F6'], KeyT: [84, 'KeyT', 't'] };
       if (!(key in codes)) throw new Error(`keyAtPage: no key code for ${key}`);
-      const modifiers = shift ? 8 : 0;
-      if (shift) await s.carrier.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16, modifiers });
-      await s.carrier.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code: key, windowsVirtualKeyCode: codes[key], modifiers });
-      await s.carrier.call('Input.dispatchKeyEvent', { type: 'keyUp', key, code: key, windowsVirtualKeyCode: codes[key], modifiers });
-      if (shift) await s.carrier.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16, modifiers: 0 });
+      const [windowsVirtualKeyCode, code, name = key] = codes[key];
+      let modifiers = 0;
+      for (const modifier of parts) {
+        const [heldCode, heldKey, bit] = held[modifier];
+        modifiers |= bit;
+        await s.carrier.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: modifier, code: heldCode, windowsVirtualKeyCode: heldKey, modifiers });
+      }
+      await s.carrier.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: name, code, windowsVirtualKeyCode, modifiers });
+      await s.carrier.call('Input.dispatchKeyEvent', { type: 'keyUp', key: name, code, windowsVirtualKeyCode, modifiers });
+      for (const modifier of [...parts].reverse()) {
+        const [heldCode, heldKey, bit] = held[modifier];
+        modifiers &= ~bit;
+        await s.carrier.call('Input.dispatchKeyEvent', { type: 'keyUp', key: modifier, code: heldCode, windowsVirtualKeyCode: heldKey, modifiers });
+      }
       await settle();
     },
     rawKeys: async (keys) => {
@@ -320,13 +332,15 @@ function webkitSession(browser, url) {
   const settle = (page) => page.waitForTimeout(150);
   const contexts = [];
   const errors = [];
-  const pageAt = async (button, { touch = false } = {}) => {
+  const pageAt = async (button, { touch = false, clock = 'agent' } = {}) => {
     const context = await browser.newContext({ hasTouch: touch, viewport: { width: 1000, height: 900 } });
     contexts.push(context);
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(`exception: ${error.message}`));
     page.on('console', (message) => message.type() === 'error' && errors.push(`console.error: ${message.text()}`));
-    await page.goto(url);
+    const address = new URL(url);
+    if (clock === 'real') address.searchParams.delete('agent');
+    await page.goto(address.href);
     await page.locator('[data-testid="page-root"]').waitFor();
     await settle(page);
     if (button) { await page.locator(`[data-testid="${button}"]`).click(); await settle(page); }

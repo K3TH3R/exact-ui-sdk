@@ -1,0 +1,204 @@
+shape Toast
+  id: string
+  title: string
+  description: string
+  type: string
+  action: string
+  duration: number
+  dismissible: bool
+
+shape ToastEntry
+  toast: Toast
+  left: number
+  heard: bool
+
+shape ToastBatch
+  ids: string[]
+  since: number
+  at: number
+
+shape ToastAnnouncer
+  text: string
+  phase: string
+  batches: ToastBatch[]
+  writeAt: number
+  wroteAt: number
+
+shape ToastQueue
+  entries: ToastEntry[]
+  max: number
+  since: number
+  hovered: bool
+  focused: bool
+  focusedOn: string
+  focusedAt: number
+  refocus: string
+  away: bool
+  held: bool
+  polite: ToastAnnouncer
+  assertive: ToastAnnouncer
+
+fn toastSilent(): ToastAnnouncer = ToastAnnouncer(text="", phase="", batches=[], writeAt=0, wroteAt=-1000)
+fn toastQueue(max: number): ToastQueue = ToastQueue(entries=[], max=max(1, max), since=0, hovered=false, focused=false, focusedOn="", focusedAt=0, refocus="", away=false, held=false, polite=toastSilent(), assertive=toastSilent())
+fn toastEntries(q: ToastQueue, entries: ToastEntry[]): ToastQueue = ToastQueue(entries=entries, max=q.max, since=q.since, hovered=q.hovered, focused=q.focused, focusedOn=q.focusedOn, focusedAt=q.focusedAt, refocus=q.refocus, away=q.away, held=q.held, polite=q.polite, assertive=q.assertive)
+fn toastSpeakers(q: ToastQueue, polite: ToastAnnouncer, assertive: ToastAnnouncer): ToastQueue = ToastQueue(entries=q.entries, max=q.max, since=q.since, hovered=q.hovered, focused=q.focused, focusedOn=q.focusedOn, focusedAt=q.focusedAt, refocus=q.refocus, away=q.away, held=q.held, polite=polite, assertive=assertive)
+fn toastAttention(q: ToastQueue, hovered: bool, focused: bool, focusedOn: string, away: bool, held: bool): ToastQueue = toastFocusing(q, hovered, focused, focusedOn, (focusedOn == "" ? q.focusedAt : max(0, toastIds(q).indexOf(focusedOn))), (focused ? "" : q.refocus), away, held)
+fn toastFocusing(q: ToastQueue, hovered: bool, focused: bool, focusedOn: string, focusedAt: number, refocus: string, away: bool, held: bool): ToastQueue = ToastQueue(entries=q.entries, max=q.max, since=q.since, hovered=hovered, focused=focused, focusedOn=focusedOn, focusedAt=focusedAt, refocus=refocus, away=away, held=held, polite=q.polite, assertive=q.assertive)
+fn toastSince(q: ToastQueue, entries: ToastEntry[], since: number): ToastQueue = ToastQueue(entries=entries, max=q.max, since=since, hovered=q.hovered, focused=q.focused, focusedOn=q.focusedOn, focusedAt=q.focusedAt, refocus=q.refocus, away=q.away, held=q.held, polite=q.polite, assertive=q.assertive)
+fn toastShown(q: ToastQueue): ToastEntry[] = q.entries.slice(0, q.max)
+fn toastTimed(e: ToastEntry): bool = e.toast.duration > 0 and e.toast.type != "loading"
+fn toastPaused(q: ToastQueue): bool = q.hovered or q.focused or q.away
+fn toastCounting(q: ToastQueue): bool = not toastPaused(q) and toastShown(q).filter(e => toastTimed(e)).length > 0
+fn toastSpent(q: ToastQueue, elapsed: number): ToastEntry[] = q.entries.map((e, i) => i < q.max and toastTimed(e) ? ToastEntry(toast=e.toast, left=e.left - elapsed, heard=e.heard) : e)
+fn toastElapse(q: ToastQueue, now: number): ToastQueue = toastSince(q, (toastCounting(q) ? toastSpent(q, now - q.since).filter(e => not toastTimed(e) or e.left > 0) : q.entries), now)
+fn toastNext(q: ToastQueue): number = match first(sortBy(toastShown(q).filter(e => toastTimed(e)).map(e => e.left), n => n)) { case some(n) => max(0, n), case none => 0 }
+fn toastText(t: Toast): string = t.description == "" ? t.title : `${t.title}. ${t.description}`
+fn toastPriority(t: Toast): string = t.type == "error" ? "assertive" : "polite"
+fn toastUnion(ids: string[], more: string[]): string[] = ids.concat(more.filter(id => not ids.includes(id)))
+fn toastDeadline(since: number, at: number): number = min(at + 100, since + 400)
+fn toastOpen(b: ToastBatch, now: number): bool = now < toastDeadline(b.since, b.at)
+fn toastJoined(b: ToastBatch, ids: string[], now: number): ToastBatch = ToastBatch(ids=toastUnion(b.ids, ids), since=b.since, at=now)
+fn toastArrive(batches: ToastBatch[], ids: string[], fixed: number, now: number): ToastBatch[] = match batches.at(-1) { case some(last) => batches.length > fixed and toastOpen(last, now) ? batches.slice(0, -1).concat([toastJoined(last, ids, now)]) : batches.concat([ToastBatch(ids=ids, since=now, at=now)]), case none => [ToastBatch(ids=ids, since=now, at=now)] }
+fn toastGather(a: ToastAnnouncer, ids: string[], now: number): ToastAnnouncer = ids.length == 0 ? a : ToastAnnouncer(text=a.text, phase=(a.phase == "" ? "gathering" : a.phase), batches=toastArrive(a.batches, ids, (a.phase == "clearing" ? 1 : 0), now), writeAt=a.writeAt, wroteAt=a.wroteAt)
+fn toastSpeech(q: ToastQueue, ids: string[], priority: string): string = toastShown(q).filter(e => ids.includes(e.toast.id) and toastPriority(e.toast) == priority).map(e => toastText(e.toast)).join(". ")
+fn toastCurrent(a: ToastAnnouncer): string[] = match first(a.batches) { case some(b) => b.ids, case none => [] }
+fn toastClearDue(a: ToastAnnouncer, now: number): bool = a.phase == "gathering" and now >= a.wroteAt + 100 and (match first(a.batches) { case some(b) => not toastOpen(b, now), case none => false })
+fn toastWriteDue(a: ToastAnnouncer, held: bool, now: number): bool = a.phase == "clearing" and now >= a.writeAt and not held
+fn toastClear(a: ToastAnnouncer, now: number): ToastAnnouncer = ToastAnnouncer(text="", phase="clearing", batches=a.batches, writeAt=now + 100, wroteAt=a.wroteAt)
+fn toastWrite(a: ToastAnnouncer, q: ToastQueue, priority: string, now: number): ToastAnnouncer = ToastAnnouncer(text=toastSpeech(q, toastCurrent(a), priority), phase=(a.batches.length > 1 ? "gathering" : ""), batches=a.batches.slice(1), writeAt=0, wroteAt=now)
+fn toastStep(a: ToastAnnouncer, q: ToastQueue, priority: string, now: number): ToastAnnouncer = toastClearDue(a, now) ? toastClear(a, now) : toastWriteDue(a, q.held, now) ? toastWrite(a, q, priority, now) : a
+fn toastFresh(q: ToastQueue, priority: string): string[] = toastShown(q).filter(e => not e.heard and toastPriority(e.toast) == priority).map(e => e.toast.id)
+fn toastHeard(q: ToastQueue): ToastEntry[] = q.entries.map((e, i) => i < q.max ? ToastEntry(toast=e.toast, left=e.left, heard=true) : e)
+fn toastKeep(q: ToastQueue): ToastQueue = q.focusedOn == "" ? q : toastIds(q).includes(q.focusedOn) ? toastFocusing(q, q.hovered, q.focused, q.focusedOn, toastIds(q).indexOf(q.focusedOn), q.refocus, q.away, q.held) : toastFocusing(q, q.hovered, false, "", q.focusedAt, toastPick(q, q.focusedAt), q.away, q.held)
+fn toastUnaimed(q: ToastQueue): ToastQueue = toastFocusing(q, q.hovered, q.focused, q.focusedOn, q.focusedAt, "", q.away, q.held)
+fn toastNotice(q: ToastQueue, now: number): ToastQueue = toastKeep(toastSpeakers(toastEntries(toastUnaimed(q), toastHeard(q)), toastGather(q.polite, toastFresh(q, "polite"), now), toastGather(q.assertive, toastFresh(q, "assertive"), now)))
+fn toastSpeak(q: ToastQueue, now: number): ToastQueue = toastSpeakers(q, toastStep(q.polite, q, "polite", now), toastStep(q.assertive, q, "assertive", now))
+fn toastBusy(a: ToastAnnouncer, held: bool): bool = a.phase == "gathering" or (a.phase == "clearing" and not held)
+fn toastAnnouncing(q: ToastQueue): bool = toastBusy(q.polite, q.held) or toastBusy(q.assertive, q.held)
+fn toastRunning(q: ToastQueue): bool = toastCounting(q) or toastAnnouncing(q)
+fn toastDue(q: ToastQueue, now: number): bool = (toastCounting(q) and now - q.since >= toastNext(q)) or toastClearDue(q.polite, now) or toastClearDue(q.assertive, now) or toastWriteDue(q.polite, q.held, now) or toastWriteDue(q.assertive, q.held, now)
+fn toastHas(q: ToastQueue, id: string): bool = q.entries.filter(e => e.toast.id == id).length > 0
+fn toastPut(q: ToastQueue, t: Toast): ToastEntry[] = toastHas(q, t.id) ? q.entries.map(e => e.toast.id == t.id ? ToastEntry(toast=t, left=t.duration, heard=false) : e) : [ToastEntry(toast=t, left=t.duration, heard=false)].concat(q.entries)
+fn toastAdd(q: ToastQueue, t: Toast, now: number): ToastQueue = toastNotice(toastEntries(toastElapse(q, now), toastPut(toastElapse(q, now), t)), now)
+fn toastUpdate(q: ToastQueue, t: Toast, now: number): ToastQueue = toastHas(toastElapse(q, now), t.id) ? toastAdd(q, t, now) : toastNotice(toastElapse(q, now), now)
+fn toastWithout(q: ToastQueue, id: string): ToastQueue = toastEntries(q, q.entries.filter(e => e.toast.id != id))
+fn toastDismiss(q: ToastQueue, id: string, now: number): ToastQueue = toastNotice(toastWithout(toastElapse(q, now), id), now)
+fn toastDismissAll(q: ToastQueue, now: number): ToastQueue = toastAttention(toastSince(q, [], now), q.hovered, false, "", q.away, q.held)
+fn toastExpire(q: ToastQueue, now: number): ToastQueue = toastSpeak(toastNotice(toastElapse(q, now), now), now)
+fn toastHover(q: ToastQueue, hovered: bool, now: number): ToastQueue = toastAttention(toastElapse(q, now), hovered, q.focused, q.focusedOn, q.away, q.held)
+fn toastFocus(q: ToastQueue, focused: bool, on: string, now: number): ToastQueue = toastAttention(toastElapse(q, now), q.hovered, focused, (focused ? on : ""), q.away, q.held)
+fn toastAway(q: ToastQueue, away: bool, now: number): ToastQueue = toastAttention(toastElapse(q, now), q.hovered, q.focused, q.focusedOn, away, q.held)
+fn toastHold(q: ToastQueue, held: bool, now: number): ToastQueue = toastAttention(toastElapse(q, now), q.hovered, q.focused, q.focusedOn, q.away, held)
+fn toastIds(q: ToastQueue): string[] = toastShown(q).map(e => e.toast.id)
+fn toastPick(q: ToastQueue, index: number): string = match toastIds(q).at(min(max(0, index), toastIds(q).length - 1)) { case some(other) => other, case none => "" }
+fn toastAfterClose(q: ToastQueue, id: string): string = toastPick(toastWithout(q, id), toastIds(q).indexOf(id))
+fn toastLastStop(region: string, q: ToastQueue): string = match toastShown(q).at(-1) { case some(e) => e.toast.dismissible ? `${region}-close-${e.toast.id}` : e.toast.action != "" ? `${region}-action-${e.toast.id}` : `${region}-toast-${e.toast.id}`, case none => "" }
+fn toastFirstStop(region: string, q: ToastQueue): string = match toastShown(q).at(0) { case some(e) => `${region}-toast-${e.toast.id}`, case none => "" }
+fn toastInside(region: string, element: string): bool = element == region or element == `${region}-shortcut` or [`${region}-toast-`, `${region}-action-`, `${region}-close-`].filter(prefix => element.startsWith(prefix)).length > 0
+fn toastOf(region: string, element: string): string = element.startsWith(`${region}-toast-`) ? element.slice(region.length + 7) : element.startsWith(`${region}-action-`) ? element.slice(region.length + 8) : element.startsWith(`${region}-close-`) ? element.slice(region.length + 7) : ""
+
+component ToastRegion
+  props
+    id: string
+    label: string
+    dismissLabel: string
+    queue: ToastQueue
+    side: enum<"top", "bottom">
+    align: enum<"start", "center", "end">
+    shortcut: string
+    onChange: action
+    onAction: action
+  state returnTo = ""
+  state byShortcut = false
+  state at = ""
+  derive shown = toastShown(queue)
+  action hovered(on: bool)
+    onChange(toastHover(queue, on, performanceNow()))
+  action entered(e: FocusEvent)
+    at = e.target
+    match e.relatedTarget
+      case some(other)
+        if not toastInside(id, other)
+          returnTo = other
+        onChange(toastFocus(queue, true, toastOf(id, e.target), performanceNow()))
+      case none
+        onChange(toastFocus(queue, true, toastOf(id, e.target), performanceNow()))
+  action lost
+    byShortcut = false
+    if toastOf(id, at) != "" and not toastIds(queue).includes(toastOf(id, at))
+      if toastPick(queue, queue.focusedAt) != ""
+        focus(`${id}-toast-${toastPick(queue, queue.focusedAt)}`)
+      else if returnTo != ""
+        focus(returnTo)
+    onChange(toastFocus(queue, false, "", performanceNow()))
+  action left(e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        if not toastInside(id, other)
+          byShortcut = false
+          onChange(toastFocus(queue, false, "", performanceNow()))
+      case none
+        lost()
+  action jump
+    if queue.focused
+      byShortcut = false
+      if returnTo != ""
+        focus(returnTo)
+    else
+      match first(shown)
+        case some(e)
+          byShortcut = true
+          focus(`${id}-toast-${e.toast.id}`)
+        case none
+          byShortcut = false
+  action stops(k: string, e: KeyboardEvent)
+    if k == "Tab" and byShortcut and returnTo != "" and not e.altKey and not e.ctrlKey and not e.metaKey
+      if (e.shiftKey and at == toastFirstStop(id, queue)) or (not e.shiftKey and at == toastLastStop(id, queue))
+        preventDefault()
+        byShortcut = false
+        focus(returnTo)
+  action dismiss(toastId: string)
+    if queue.focused and toastAfterClose(queue, toastId) != ""
+      focus(`${id}-toast-${toastAfterClose(queue, toastId)}`)
+      onChange(toastDismiss(queue, toastId, performanceNow()))
+    else if queue.focused
+      if returnTo != ""
+        focus(returnTo)
+      onChange(toastFocus(toastDismiss(queue, toastId, performanceNow()), false, "", performanceNow()))
+    else
+      onChange(toastDismiss(queue, toastId, performanceNow()))
+  action act(toastId: string)
+    if queue.focused and toastAfterClose(queue, toastId) != ""
+      focus(`${id}-toast-${toastAfterClose(queue, toastId)}`)
+      onAction(toastId, toastDismiss(queue, toastId, performanceNow()))
+    else if queue.focused
+      if returnTo != ""
+        focus(returnTo)
+      onAction(toastId, toastFocus(toastDismiss(queue, toastId, performanceNow()), false, "", performanceNow()))
+    else
+      onAction(toastId, toastDismiss(queue, toastId, performanceNow()))
+  action escape(toastId: string, dismissible: bool, k: string, e: KeyboardEvent)
+    if k == "Escape" and dismissible and not e.isComposing
+      preventDefault()
+      dismiss(toastId)
+  view
+    column
+      column id=`${id}-announcements` testId=`${id}-announcements` position="absolute" width="0.0625rem" height="0.0625rem" overflow="hidden" clip-path="inset(50%)" white-space="nowrap"
+        text queue.polite.text id=`${id}-polite` testId=`${id}-polite` aria-live="polite" aria-atomic=true
+        text queue.assertive.text id=`${id}-assertive` testId=`${id}-assertive` aria-live="assertive" aria-atomic=true
+      column id=id testId=id popover="manual" role="region" aria-label=(shown.length > 0 ? label : "") aria-keyshortcuts=(shown.length > 0 ? shortcut : "") margin=0 padding=0 border-width=0 background-color="transparent" overflow="visible" top=(side == "top" ? "16px" : "auto") bottom=(side == "bottom" ? "16px" : "auto") left=(align == "start" ? "16px" : align == "center" ? "0px" : "auto") right=(align == "end" ? "16px" : align == "center" ? "0px" : "auto") margin-left=(align == "center" ? "auto" : "0px") margin-right=(align == "center" ? "auto" : "0px") width="min(22rem, calc(100vw - 32px))" hover=hovered focusin=entered focusout=left key=stops
+        if shown.length > 0 and shortcut != ""
+          button id=`${id}-shortcut` testId=`${id}-shortcut` aria-keyshortcuts=shortcut aria-hidden=true tabindex=-1 press=jump position="absolute" width=1 height=1 overflow="hidden" opacity=0
+        column role="list" id=`${id}-list` testId=`${id}-list` gap=8
+          for e in shown key=e.toast.id
+            column role="listitem" id=`${id}-toast-${e.toast.id}` testId=`${id}-toast-${e.toast.id}` tabindex=0 aria-labelledby=`${id}-title-${e.toast.id}` aria-describedby=(e.toast.description == "" ? "" : `${id}-description-${e.toast.id}`) autofocus=(e.toast.id == queue.refocus) key=escape(e.toast.id, e.toast.dismissible) gap=4 padding=12 border-radius=8 border-width=1 border-style="solid" border-color="-exact-separator" background-color="-exact-background"
+              text e.toast.title id=`${id}-title-${e.toast.id}` testId=`${id}-title-${e.toast.id}` font="-exact-headline"
+              if e.toast.description != ""
+                text e.toast.description id=`${id}-description-${e.toast.id}` testId=`${id}-description-${e.toast.id}`
+              row gap=8 flex-wrap="wrap"
+                if e.toast.action != ""
+                  button id=`${id}-action-${e.toast.id}` testId=`${id}-action-${e.toast.id}` press=act(e.toast.id)
+                    text e.toast.action
+                if e.toast.dismissible
+                  button id=`${id}-close-${e.toast.id}` testId=`${id}-close-${e.toast.id}` press=dismiss(e.toast.id)
+                    text dismissLabel

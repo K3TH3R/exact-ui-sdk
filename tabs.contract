@@ -1,0 +1,58 @@
+shape TabsTab
+  value: string
+  label: string
+  disabled: bool
+
+fn tabsEnabled(tabs: TabsTab[]): TabsTab[] = tabs.filter(t => not t.disabled)
+fn tabsSelected(tabs: TabsTab[], value: string): string = tabsEnabled(tabs).filter(t => t.value == value).length > 0 ? value : match tabsEnabled(tabs).at(0) { case some(t) => t.value, case none => "" }
+fn tabsCanSelect(tabs: TabsTab[], value: string): bool = tabsEnabled(tabs).filter(t => t.value == value).length > 0
+
+component Tabs
+  props
+    id: string
+    label: string
+    value: string
+    tabs: TabsTab[]
+    orientation: enum<"horizontal", "vertical">
+    activation: enum<"automatic", "manual">
+    onChange: action
+  slot
+  derive current = tabsSelected(tabs, value)
+  state pressed = ""
+  action pressing(next: string, e: PointerEvent)
+    pressed = e.button == 0 ? next : ""
+  action released(next: string)
+    if pressed == next
+      pressed = ""
+  action keyed(k: string)
+    pressed = ""
+  action choose(next: string)
+    pressed = ""
+    if next != current and tabsCanSelect(tabs, next)
+      onChange(next)
+  action follow(next: string)
+    if activation == "automatic" and pressed != next and next != current and tabsCanSelect(tabs, next)
+      onChange(next)
+  view
+    column id=id testId=id flex-direction=(orientation == "vertical" ? "row" : "column") flex-wrap=(orientation == "vertical" ? "wrap" : "nowrap") gap=8
+      column id=`${id}-list` testId=`${id}-list` role="tablist" aria-label=label aria-orientation=orientation flex-direction=(orientation == "vertical" ? "column" : "row") flex-wrap="wrap" gap=4
+        for tab in tabs key=tab.value
+          button role="tab" id=`${id}-tab-${tab.value}` testId=`${id}-tab-${tab.value}` aria-selected=(tab.value == current) aria-controls=(tab.value == current ? `${id}-panel-${tab.value}` : "") aria-disabled=tab.disabled pointerdown=pressing(tab.value) blur=released(tab.value) key=keyed press=choose(tab.value) focus=follow(tab.value)
+            text tab.label
+      children
+
+component TabsPanel
+  props
+    tabs: string
+    value: string
+    selected: string
+    tabStop: bool
+  slot
+  view
+    if value == selected
+      if tabStop
+        column role="tabpanel" id=`${tabs}-panel-${value}` testId=`${tabs}-panel-${value}` aria-labelledby=`${tabs}-tab-${value}` tabindex=0 flex-grow=1 min-width=0
+          children
+      else
+        column role="tabpanel" id=`${tabs}-panel-${value}` testId=`${tabs}-panel-${value}` aria-labelledby=`${tabs}-tab-${value}` flex-grow=1 min-width=0
+          children

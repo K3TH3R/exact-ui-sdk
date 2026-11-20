@@ -8,8 +8,15 @@ use OTPInput from "exact-ui-sdk"
 use Dialog, DialogClose, DialogTrigger from "exact-ui-sdk"
 use Menu, MenuCheckboxItem, MenuGroup, MenuItem, MenuRadioItem, MenuSeparator from "exact-ui-sdk"
 use RadioGroup, RadioOption from "exact-ui-sdk"
+use Tabs, TabsPanel, TabsTab, tabsSelected from "exact-ui-sdk"
+use Toast, ToastQueue, ToastRegion, toastAdd, toastAway, toastDismiss, toastDismissAll, toastDue, toastExpire, toastHas, toastHold, toastQueue, toastRunning, toastUpdate from "exact-ui-sdk"
+
+shape PageState
+  hasFocus: bool
+  visibilityState: string
 
 component Fixture
+  resource pageState = exactPage() as shape PageState
   state question = ""
   state waiting: string[] = []
   state answers = ""
@@ -49,6 +56,92 @@ component Fixture
     finishQuestion("yes")
   action decline
     finishQuestion("no")
+  state toasts = toastQueue(3)
+  state toastCount = 0
+  state toastDuration = 5000
+  state toastSide = "bottom"
+  state toastAlign = "end"
+  state toastShortcut = "F6"
+  state saving = ""
+  action showToasts(max: number, duration: number, side: string, align: string, shortcut: string)
+    toastShortcut = shortcut
+    toasts = toastQueue(max)
+    toastDuration = duration
+    toastSide = side
+    toastAlign = align
+    page = "toast"
+  action notify(t: Toast)
+    let next = toastCount + 1
+    toastCount = next
+    toasts = toastAdd(toasts, Toast(id=(t.id == "" ? `toast-${next}` : t.id), title=t.title, description=t.description, type=t.type, action=t.action, duration=(t.duration < 0 ? toastDuration : t.duration), dismissible=t.dismissible), performanceNow())
+  action saveWithPromise
+    saving = "saving"
+    notify(Toast(id="saving", title="Saving…", description="", type="loading", action="", duration=-1, dismissible=true))
+  action settlePromise
+    toasts = toastUpdate(toasts, Toast(id=saving, title="Saved", description="", type="success", action="", duration=toastDuration, dismissible=true), performanceNow())
+    saving = ""
+  action dismissAllToasts
+    toasts = toastDismissAll(toasts, performanceNow())
+  action updateAfterClose
+    lastAction = toastHas(toasts, "gone") ? "update after close: true" : "update after close: false"
+    toasts = toastUpdate(toasts, Toast(id="gone", title="Back", description="", type="default", action="", duration=-1, dismissible=true), performanceNow())
+  action changeToasts(next: ToastQueue)
+    toasts = next
+  state toastActs = 0
+  action toastActed(id: string, next: ToastQueue)
+    toasts = next
+    toastActs = toastActs + 1
+    lastAction = "action:Undo"
+  action dismissFocused
+    toasts = toastDismiss(toasts, toasts.focusedOn, performanceNow())
+  action dismissNewest
+    match first(toasts.entries)
+      case some(e)
+        toasts = toastDismiss(toasts, e.toast.id, performanceNow())
+      case none
+        toasts = toasts
+  action raceUpdate
+    let t = performanceNow()
+    toasts = toastUpdate(toastAdd(toasts, Toast(id="race", title="Race", description="", type="default", action="", duration=40, dismissible=true), t - 50), Toast(id="race", title="Race again", description="", type="default", action="", duration=40, dismissible=true), t)
+  action twoApart
+    let t = performanceNow()
+    toasts = toastAdd(toastAdd(toasts, Toast(id="apart-one", title="Apart one", description="", type="default", action="", duration=0, dismissible=true), t - 125), Toast(id="apart-two", title="Apart two", description="", type="default", action="", duration=0, dismissible=true), t)
+  action spaced(count: number, gap: number)
+    let t = performanceNow()
+    let one = toastAdd(toasts, Toast(id="spaced-1", title="Spaced 1", description="", type="default", action="", duration=0, dismissible=true), t - 5 * gap)
+    let two = toastAdd(one, Toast(id="spaced-2", title="Spaced 2", description="", type="default", action="", duration=0, dismissible=true), t - 4 * gap)
+    let three = toastAdd(two, Toast(id="spaced-3", title="Spaced 3", description="", type="default", action="", duration=0, dismissible=true), t - 3 * gap)
+    let four = toastAdd(three, Toast(id="spaced-4", title="Spaced 4", description="", type="default", action="", duration=0, dismissible=true), t - 2 * gap)
+    let five = toastAdd(four, Toast(id="spaced-5", title="Spaced 5", description="", type="default", action="", duration=0, dismissible=true), t - gap)
+    let six = toastAdd(five, Toast(id="spaced-6", title="Spaced 6", description="", type="default", action="", duration=0, dismissible=true), t)
+    toasts = count == 3 ? three : six
+  action updateBeforeRead
+    let t = performanceNow()
+    toasts = toastUpdate(toastAdd(toasts, Toast(id="upload", title="Uploading", description="", type="default", action="", duration=0, dismissible=true), t), Toast(id="upload", title="Uploaded", description="", type="default", action="", duration=0, dismissible=true), t)
+  action addAndDismiss
+    let t = performanceNow()
+    toasts = toastDismiss(toastAdd(toasts, Toast(id="flash", title="Flash", description="", type="default", action="", duration=0, dismissible=true), t), "flash", t)
+  action holdToasts
+    toasts = toastHold(toasts, true, performanceNow())
+  action releaseToasts
+    toasts = toastHold(toasts, false, performanceNow())
+  action toastDialogClosed
+    lastAction = "dialog closed"
+  action tickToasts
+    if toastDue(toasts, performanceNow())
+      toasts = toastExpire(toasts, performanceNow())
+  action awayToasts
+    toasts = toastAway(toasts, not (pageState.hasFocus and pageState.visibilityState == "visible"), performanceNow())
+  action placeToasts
+    showPopover("toasts")
+  task toastPlace key=true
+    change(placeToasts)
+  task toastTimer when toastRunning(toasts)
+    every(frame, tickToasts)
+  task toastAttention key=(pageState.hasFocus and pageState.visibilityState == "visible")
+    change(awayToasts)
+  task promise when saving != ""
+    after(300, settlePromise)
   task second when askLater
     after(10, askSecond)
   view
@@ -101,6 +194,26 @@ component Fixture
         MenuPage(onReport=report)
       else if page == "menu-cases"
         MenuCasesPage(onReport=report)
+      else if page == "toast"
+        ToastPage(spaced=spaced, notify=notify, saveWithPromise=saveWithPromise, dismissAll=dismissAllToasts, updateAfterClose=updateAfterClose, back=showPage("all"), dismissNewest=dismissNewest, dismissFocused=dismissFocused, raceUpdate=raceUpdate, twoApart=twoApart, updateBeforeRead=updateBeforeRead, addAndDismiss=addAndDismiss, hold=holdToasts, release=releaseToasts, dialogClosed=toastDialogClosed, acts=toastActs)
+      else if page == "tabs"
+        TabsPage(onReport=report, onBack=showPage("all"), start="account", cancel="", orientation="horizontal", activation="automatic")
+      else if page == "tabs-manual"
+        TabsPage(onReport=report, onBack=showPage("all"), start="account", cancel="", orientation="horizontal", activation="manual")
+      else if page == "tabs-vertical"
+        TabsPage(onReport=report, onBack=showPage("all"), start="account", cancel="", orientation="vertical", activation="automatic")
+      else if page == "tabs-cancel"
+        TabsPage(onReport=report, onBack=showPage("all"), start="account", cancel="notifications", orientation="horizontal", activation="automatic")
+      else if page == "tabs-manual-cancel"
+        TabsPage(onReport=report, onBack=showPage("all"), start="account", cancel="notifications", orientation="horizontal", activation="manual")
+      else if page == "tabs-no-default"
+        TabsPage(onReport=report, onBack=showPage("all"), start="", cancel="", orientation="horizontal", activation="automatic")
+      else if page == "tabs-vertical-rtl"
+        column direction="rtl"
+          TabsPage(onReport=report, onBack=showPage("all"), start="account", cancel="", orientation="vertical", activation="automatic")
+      else if page == "tabs-rtl"
+        column direction="rtl"
+          TabsPage(onReport=report, onBack=showPage("all"), start="account", cancel="", orientation="horizontal", activation="automatic")
 
       else if page == "form"
         FormPage(onReport=report, errors=false)
@@ -145,8 +258,29 @@ component Fixture
         button "Dialog traps page" testId="page-dialog-traps" press=showPage("dialog-traps")
         button "Menu page" testId="page-menu" press=showPage("menu")
         button "Menu cases page" testId="page-menu-cases" press=showPage("menu-cases")
+        button "Toast page" testId="page-toast" press=showToasts(3, 5000, "bottom", "end", "F6")
+        button "Toast page lasting 400 ms" testId="page-toast-400" press=showToasts(3, 400, "bottom", "end", "F6")
+        button "Toast page lasting 300 ms" testId="page-toast-300" press=showToasts(3, 300, "bottom", "end", "F6")
+        button "Toast page lasting 500 ms" testId="page-toast-500" press=showToasts(3, 500, "bottom", "end", "F6")
+        button "Toast page lasting 600 ms" testId="page-toast-600" press=showToasts(3, 600, "bottom", "end", "F6")
+        button "Toast page showing two" testId="page-toast-max-2" press=showToasts(2, 5000, "bottom", "end", "F6")
+        button "Toast page showing six" testId="page-toast-max-6" press=showToasts(6, 5000, "bottom", "end", "F6")
+        button "Toast page showing one for 1500 ms" testId="page-toast-max-1" press=showToasts(1, 1500, "bottom", "end", "F6")
+        button "Toast page at the top start" testId="page-toast-top-start" press=showToasts(3, 5000, "top", "start", "F6")
+        button "Toast page with Alt+T" testId="page-toast-alt-t" press=showToasts(3, 5000, "bottom", "end", "Alt+T")
+        button "Toast page without a shortcut" testId="page-toast-no-shortcut" press=showToasts(3, 5000, "bottom", "end", "")
+        button "Tabs page" testId="page-tabs" press=showPage("tabs")
+        button "Tabs page with manual activation" testId="page-tabs-manual" press=showPage("tabs-manual")
+        button "Vertical tabs page" testId="page-tabs-vertical" press=showPage("tabs-vertical")
+        button "Tabs page that cancels Notifications" testId="page-tabs-cancel" press=showPage("tabs-cancel")
+        button "Tabs page with manual activation that cancels Notifications" testId="page-tabs-manual-cancel" press=showPage("tabs-manual-cancel")
+        button "Tabs page without a default" testId="page-tabs-no-default" press=showPage("tabs-no-default")
+        button "Right-to-left tabs page" testId="page-tabs-rtl" press=showPage("tabs-rtl")
+        button "Right-to-left vertical tabs page" testId="page-tabs-vertical-rtl" press=showPage("tabs-vertical-rtl")
         Everything(onReport=report, askAgain=askAgain, askFirst=askFirst, askOther=askOther, answer=answer, decline=decline, question=question, answers=answers, waiting=waiting.length)
       text lastAction testId="last-action" role="status" aria-label="Last action"
+      text `${toasts.hovered ? "hovered" : "-"} ${toasts.focused ? "focused" : "-"} ${toasts.away ? "away" : "-"}` testId="toast-flags"
+      ToastRegion(id="toasts", label="Notifications", dismissLabel="Dismiss", queue=toasts, side=(toastSide == "top" ? "top" : "bottom"), align=(toastAlign == "start" ? "start" : toastAlign == "center" ? "center" : "end"), shortcut=toastShortcut, onChange=changeToasts, onAction=toastActed)
 
 component Everything
   props
@@ -244,13 +378,23 @@ component AuthControls
   action openBoth
     showModal("settings")
     showModal("nested")
+  state renames = 0
+  state reviewPresses = 0
+  action rename
+    renames = renames + 1
+    onReport("rename")
+  action pressReview
+    reviewPresses = reviewPresses + 1
+  state reviewBusy = false
+  action toggleReviewBusy
+    reviewBusy = not reviewBusy
   view
     column testId="auth-form"
       Field(id="identifier", label="Identifier", hint="Use your sign-in identifier.", error=error, value=identifier, autocomplete="username", inputMode="text", onInput=edit, onSubmit=submit)
-      Button(id="submit", label="Sign in", disabled=false, pending=busy, onPress=pressSubmit)
-      Button(id="delete", label="Delete", disabled=true, pending=busy, onPress=pressDelete)
+      Button(id="submit", label="Sign in", icon="", command="", commandfor="", disabled=false, pending=busy, onPress=pressSubmit)
+      Button(id="delete", label="Delete", icon="", command="", commandfor="", disabled=true, pending=busy, onPress=pressDelete)
       button "Finish request" testId="finish" press=finish
-      Button(id="save", label="Save", disabled=false, pending=false, onPress=save)
+      Button(id="save", label="Save", icon="", command="", commandfor="", disabled=false, pending=false, onPress=save)
       button "Fail request" testId="fail" press=fail
       text identifier testId="identifier-value"
       text `${activations}/${failures}/${finishes}` testId="request-log"
@@ -271,10 +415,19 @@ component AuthControls
       text `${confirmations}` testId="confirmations"
       text `${cancels}` testId="cancels"
       text dialogLast testId="dialog-last"
-      Button(id="publish", label="Publish", disabled=false, pending=publishing, onPress=publish)
+      Button(id="publish", label="Publish", icon="", command="", commandfor="", disabled=false, pending=publishing, onPress=publish)
       button "Finish publishing" testId="finish-publishing" press=finishPublishing
       button "Fail publishing" testId="fail-publishing" press=failPublishing
       button "Delete project" testId="open-project" commandfor="project" command="show-modal"
+      Button(id="rename-session", label="Rename session", icon="symbol:pencil", command="", commandfor="", disabled=false, pending=false, onPress=rename)
+      Button(id="review-button", label="Command dialog button", icon="", command="show-modal", commandfor="review", disabled=false, pending=false, onPress=pressReview)
+      Button(id="review-pending", label="Pending command button", icon="", command="show-modal", commandfor="review", disabled=false, pending=true, onPress=pressReview)
+      Button(id="review-busy", label="Busy command button", icon="", command="show-modal", commandfor="review", disabled=false, pending=reviewBusy, onPress=pressReview)
+      button "Toggle busy" testId="toggle-review-busy" press=toggleReviewBusy
+      button testId="raw-rename" aria-label="Native rename"
+        image "symbol:pencil"
+      Button(id="review-disabled", label="Disabled command button", icon="", command="show-modal", commandfor="review", disabled=true, pending=false, onPress=pressReview)
+      text `${renames}/${reviewPresses}` testId="button-log"
       AlertDialog(id="project", title="Delete project?", description="This permanently deletes the project and its files.", confirmLabel="Delete", cancelLabel="Cancel", destructive=true, onConfirm=deleteProject, onCancel=keepProject)
 
 component CodeControls
@@ -845,7 +998,7 @@ component FormPage
         row
           Input(id="form-website", value=website, type="url", autocomplete="url", inputMode="url", labelledBy="form-website-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=editWebsite, onSubmit=save)
           InputClear(id="form-website-clear", control="form-website", value=website, label="Clear website", disabled=false, readOnly=false, onClear=clearWebsite)
-        Button(id="form-save", label="Save", disabled=false, pending=false, onPress=save)
+        Button(id="form-save", label="Save", icon="", command="", commandfor="", disabled=false, pending=false, onPress=save)
       text submitted testId="submitted" role="status" aria-label="Submitted"
 
 component FormCard
@@ -930,3 +1083,111 @@ component OtpPage
         button "Reset" testId="otp-reset"
       OTPInput(id="recovery-code", label="Recovery code", hint="", error="", value=recovery, length=4, pattern="alphanumeric", disabled=false, onChange=editRecovery, onComplete=finishRecovery)
       button "After" testId="otp-after"
+
+component TabsPage
+  props
+    onReport: action
+    onBack: action
+    start: string
+    cancel: string
+    orientation: string
+    activation: string
+  state tab = start
+  state asks = 0
+  state password = ""
+  derive tabs = [TabsTab(value="account", label="Account", disabled=false), TabsTab(value="password", label="Password", disabled=false), TabsTab(value="billing", label="Billing", disabled=true), TabsTab(value="notifications", label="Notifications", disabled=false)]
+  derive shown = tabsSelected(tabs, tab)
+  action pick(next: string)
+    asks = asks + 1
+    if next != cancel
+      tab = next
+      onReport(next)
+  action showNotifications
+    tab = "notifications"
+  action editPassword(next: string)
+    password = next
+  action keep
+    password = password
+  view
+    column
+      button "Before" testId="tabs-before"
+      Tabs(id="settings", label="Settings", value=tab, tabs=tabs, orientation=(orientation == "vertical" ? "vertical" : "horizontal"), activation=(activation == "manual" ? "manual" : "automatic"), onChange=pick)
+        TabsPanel(tabs="settings", value="account", selected=shown, tabStop=true)
+          text "Manage your account details."
+        TabsPanel(tabs="settings", value="password", selected=shown, tabStop=false)
+          text "Change your password."
+          Label(id="current-password-label", control="current-password", label="Current password", disabled=false)
+          Input(id="current-password", value=password, type="password", autocomplete="current-password", inputMode="text", labelledBy="current-password-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=editPassword, onSubmit=keep)
+        TabsPanel(tabs="settings", value="billing", selected=shown, tabStop=true)
+          text "Billing is managed by your organization."
+        TabsPanel(tabs="settings", value="notifications", selected=shown, tabStop=true)
+          text "Choose what we email you about."
+      button "After" testId="tabs-after"
+      button "Show notifications" testId="tabs-show-notifications" press=showNotifications
+      button "Back to all pages" testId="tabs-back" press=onBack
+      text `${asks}` testId="tabs-asks"
+
+component ToastPage
+  props
+    spaced: action
+    notify: action
+    saveWithPromise: action
+    dismissAll: action
+    updateAfterClose: action
+    back: action
+    dismissNewest: action
+    dismissFocused: action
+    raceUpdate: action
+    twoApart: action
+    updateBeforeRead: action
+    addAndDismiss: action
+    hold: action
+    release: action
+    dialogClosed: action
+    acts: number
+  view
+    row flex-wrap="wrap" gap=8 align-items="flex-start"
+      button "Before" id="toast-before" testId="toast-before"
+      button "Show List" testId="toast-id-list" press=notify(Toast(id="list", title="List", description="", type="default", action="Open", duration=0, dismissible=true))
+      button "Show Polite" testId="toast-id-polite" press=notify(Toast(id="polite", title="Polite", description="", type="default", action="", duration=0, dismissible=true))
+      button "Show Shortcut" testId="toast-id-shortcut" press=notify(Toast(id="shortcut", title="Shortcut", description="", type="default", action="", duration=0, dismissible=true))
+      button "Outside the region" id="toasts-outside" testId="toasts-outside"
+      button "Show toast" testId="toast-basic" press=notify(Toast(id="", title="Event created", description="Sunday, December 3 at 9:00 AM", type="default", action="Undo", duration=-1, dismissible=true))
+      button "Show success" testId="toast-success" press=notify(Toast(id="", title="Changes saved", description="", type="success", action="", duration=-1, dismissible=true))
+      button "Show error" testId="toast-error" press=notify(Toast(id="", title="Upload failed", description="The file is too large.", type="error", action="", duration=-1, dismissible=true))
+      button "Save with promise" testId="toast-promise" press=saveWithPromise
+      DialogTrigger(id="toast-dialog-trigger", dialog="toast-dialog", label="Open dialog")
+      Dialog(id="toast-dialog", title="Edit profile", description="", closeOnOutsidePress=false, onClose=dialogClosed)
+        button "Notify from dialog" id="toast-from-dialog" testId="toast-from-dialog" press=notify(Toast(id="", title="Event created", description="Sunday, December 3 at 9:00 AM", type="default", action="Undo", duration=-1, dismissible=true))
+        DialogClose(id="toast-dialog-close", dialog="toast-dialog", label="Close")
+      button "After" id="toast-after" testId="toast-after"
+      button "Show Stays forever" testId="toast-stays" press=notify(Toast(id="", title="Stays", description="", type="default", action="", duration=0, dismissible=true))
+      button "Show Required" testId="toast-required" press=notify(Toast(id="", title="Required", description="", type="default", action="", duration=0, dismissible=false))
+      button "Show One" testId="toast-one" press=notify(Toast(id="", title="One", description="", type="default", action="", duration=0, dismissible=true))
+      button "Show Two" testId="toast-two" press=notify(Toast(id="", title="Two", description="", type="default", action="", duration=0, dismissible=true))
+      button "Show Three" testId="toast-three" press=notify(Toast(id="", title="Three", description="", type="default", action="", duration=0, dismissible=true))
+      button "Show First" testId="toast-first" press=notify(Toast(id="", title="First", description="", type="default", action="", duration=-1, dismissible=true))
+      button "Show Second" testId="toast-second" press=notify(Toast(id="", title="Second", description="", type="default", action="", duration=-1, dismissible=true))
+      button "Show Saved" testId="toast-saved" press=notify(Toast(id="", title="Saved", description="", type="default", action="", duration=-1, dismissible=true))
+      button "Show Synced" testId="toast-synced" press=notify(Toast(id="", title="Synced", description="", type="default", action="", duration=-1, dismissible=true))
+      button "Show Uploading" testId="toast-uploading" press=notify(Toast(id="upload", title="Uploading", description="", type="default", action="", duration=-1, dismissible=true))
+      button "Show Uploaded" testId="toast-uploaded" press=notify(Toast(id="upload", title="Uploaded", description="", type="default", action="", duration=-1, dismissible=true))
+      button "Show Gone" testId="toast-gone" press=notify(Toast(id="gone", title="Gone", description="", type="default", action="", duration=-1, dismissible=true))
+      button "Update Gone after it closed" testId="toast-update-gone" press=updateAfterClose
+      button "Dismiss all" testId="toast-dismiss-all" press=dismissAll
+      button "Back to all pages" testId="toast-back" press=back
+      button "Show Brief" testId="toast-brief" press=notify(Toast(id="", title="Brief", description="", type="default", action="", duration=40, dismissible=true))
+      button "Race an update past expiry" testId="toast-race" press=raceUpdate
+      button "Add two toasts 125 ms apart" testId="toast-apart" press=twoApart
+      button "Add three toasts 130 ms apart" testId="toast-spaced-130" press=spaced(3, 130)
+      button "Add three toasts 50 ms apart" testId="toast-spaced-50" press=spaced(3, 50)
+      button "Add six toasts 90 ms apart" testId="toast-spaced-90" press=spaced(6, 90)
+      button "Update Uploading before it is read" testId="toast-update-early" press=updateBeforeRead
+      button "Add Flash and dismiss it at once" testId="toast-flash" press=addAndDismiss
+      button "Dismiss the newest from the caller" testId="toast-dismiss-newest" press=dismissNewest
+      button "Dismiss the focused toast from the caller" testId="toast-dismiss-focused" press=dismissFocused
+      Button(id="toast-held-trigger", label="Open dialog holding announcements", icon="", command="show-modal", commandfor="toast-held-dialog", disabled=false, pending=false, onPress=hold)
+      Dialog(id="toast-held-dialog", title="Held announcements", description="", closeOnOutsidePress=false, onClose=release)
+        button "Notify while held" id="toast-from-held" testId="toast-from-held" press=notify(Toast(id="", title="Code sent", description="Check your email.", type="success", action="", duration=0, dismissible=true))
+        DialogClose(id="toast-held-close", dialog="toast-held-dialog", label="Close held")
+      text `${acts}` testId="toast-acts"
