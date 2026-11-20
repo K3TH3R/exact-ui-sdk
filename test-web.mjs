@@ -327,6 +327,23 @@ function session(s) {
     tap: async (testId) => { await s.tap(testId); await settle(); },
     type: async (testId, text) => { await s.type(testId, text); await settle(); },
     key: async (testId, key) => { await s.type(testId, { key }); await settle(); },
+    picker: async (testId) => {
+      const { ax } = await axTree();
+      const control = byTestId({ ax }, testId);
+      if (!control) return null;
+      const popup = ax.elements.find((element) => element.parent === control.i && element.via === 'ancestor');
+      const options = ax.elements.filter((element) => popup && element.parent === popup.i && element.role === 'option');
+      const active = popup?.states?.activedescendant;
+      return {
+        role: control.role,
+        name: control.name,
+        value: control.value ?? null,
+        expanded: control.states.expanded ?? null,
+        focused: control.states.focused === true,
+        highlighted: active === undefined || control.states.expanded !== true ? null : options.find((option) => option.id === active)?.name ?? null,
+        options: options.map((option) => [option.name, ...['selected', 'disabled'].filter((state) => option.states[state] === true)].join(' ')),
+      };
+    },
     ax: async (testId) => byTestId(await axTree(), testId),
     findings: async () => (await axTree()).ax.findings,
     elements: async () => (await axTree()).ax.elements,

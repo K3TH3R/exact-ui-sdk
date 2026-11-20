@@ -1,0 +1,33 @@
+use FieldMessages from "./field.contract"
+use Label from "./label.contract"
+
+shape SelectOption
+  value: string
+  label: string
+  disabled: bool
+
+fn selectDescription(id: string, hint: string, error: string): string = hint == "" and error == "" ? "" : hint == "" ? `${id}-error` : error == "" ? `${id}-hint` : `${id}-hint ${id}-error`
+
+component Select
+  props
+    id: string
+    label: string
+    hint: string
+    error: string
+    placeholder: string
+    value: string
+    options: SelectOption[]
+    disabled: bool
+    onChange: action
+  action pick(next: string)
+    if not disabled and next != value
+      onChange(next)
+  view
+    column gap=4 max-width="100%"
+      Label(id=`${id}-label`, control=id, label=label, disabled=disabled)
+      select id=id testId=id value=value change=pick disabled=disabled aria-labelledby=`${id}-label` aria-describedby=selectDescription(id, hint, error) aria-invalid=(error != "") min-width=0
+        if value == ""
+          option placeholder value="" disabled=true testId=`${id}-placeholder`
+        for o in options key=o.value
+          option o.label value=o.value disabled=o.disabled testId=`${id}-${o.value}`
+      FieldMessages(id=id, hint=hint, error=error)

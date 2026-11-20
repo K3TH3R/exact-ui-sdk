@@ -8,6 +8,7 @@ use OTPInput from "exact-ui-sdk"
 use Dialog, DialogClose, DialogTrigger from "exact-ui-sdk"
 use Menu, MenuCheckboxItem, MenuGroup, MenuItem, MenuRadioItem, MenuSeparator from "exact-ui-sdk"
 use RadioGroup, RadioOption from "exact-ui-sdk"
+use Select, SelectOption from "exact-ui-sdk"
 use Tabs, TabsPanel, TabsTab, tabsSelected from "exact-ui-sdk"
 use Toast, ToastQueue, ToastRegion, toastAdd, toastAway, toastDismiss, toastDismissAll, toastDue, toastExpire, toastHas, toastHold, toastQueue, toastRunning, toastUpdate from "exact-ui-sdk"
 use Announcements, Announcer, announce, announceDue, announceWrite, announcer, announcing from "exact-ui-sdk"
@@ -348,6 +349,16 @@ component Fixture
         column direction="rtl"
           TabsPage(onReport=report, onBack=showPage("all"), start="account", cancel="", orientation="horizontal", activation="automatic")
 
+      else if page == "select"
+        SelectPage(onReport=report, start="", cancel=false, disabled=false)
+      else if page == "select-banana"
+        SelectPage(onReport=report, start="banana", cancel=false, disabled=false)
+      else if page == "select-grape"
+        SelectPage(onReport=report, start="grape", cancel=false, disabled=false)
+      else if page == "select-cancel"
+        SelectPage(onReport=report, start="", cancel=true, disabled=false)
+      else if page == "select-disabled"
+        SelectPage(onReport=report, start="banana", cancel=false, disabled=true)
       else if page == "avatar"
         AvatarPage(onReport=report)
       else if page == "tooltip"
@@ -416,6 +427,11 @@ component Fixture
         button "Toast page without a shortcut" testId="page-toast-no-shortcut" press=showToasts(3, 5000, "bottom", "end", "")
         button "Tabs page" testId="page-tabs" press=showPage("tabs")
         button "Avatar page" testId="page-avatar" press=showPage("avatar")
+        button "Select page" testId="page-select" press=showPage("select")
+        button "Select page with Banana" testId="page-select-banana" press=showPage("select-banana")
+        button "Select page with Grape" testId="page-select-grape" press=showPage("select-grape")
+        button "Select page that cancels changes" testId="page-select-cancel" press=showPage("select-cancel")
+        button "Disabled select page" testId="page-select-disabled" press=showPage("select-disabled")
         button "Tooltip page" testId="page-tooltip" press=showTooltips(100, 0, "top", true, false, false, false)
         button "Tooltip page waiting 400 ms" testId="page-tooltip-400" press=showTooltips(400, 0, "top", true, false, false, false)
         button "Tooltip page waiting 300 ms" testId="page-tooltip-300" press=showTooltips(300, 0, "top", true, false, false, false)
@@ -1536,6 +1552,47 @@ component DatePage
       text formatDay(time.epochAtZero - 3600000, time.epochAtZero, time.utcOffset, "day") testId="last-used-today"
       text formatDay(time.epochAtZero - 86400000, time.epochAtZero, time.utcOffset, "day") testId="last-used-yesterday"
       text formatDay(time.epochAtZero - 10 * 86400000, time.epochAtZero, time.utcOffset, "day") testId="last-used-older"
+
+component SelectPage
+  props
+    onReport: action
+    start: string
+    cancel: bool
+    disabled: bool
+  state fruit = ""
+  state picked = false
+  state changes = 0
+  state role = ""
+  state roleError = ""
+  derive value = picked ? fruit : start
+  action choose(next: string)
+    changes = changes + 1
+    onReport(`value:${next}`)
+    if not cancel
+      fruit = next
+      picked = true
+  action chooseRole(next: string)
+    role = next
+    roleError = ""
+  action setMango
+    fruit = "mango"
+    picked = true
+  action clearFruit
+    fruit = ""
+    picked = true
+  action continueInvite
+    if role == ""
+      roleError = "Choose a role."
+  view
+    column gap=8 align-items="flex-start"
+      button "Before" testId="select-before"
+      Select(id="fruit", label="Fruit", hint="", error="", placeholder="Pick a fruit", value=value, options=[SelectOption(value="apple", label="Apple", disabled=false), SelectOption(value="banana", label="Banana", disabled=false), SelectOption(value="blueberry", label="Blueberry", disabled=false), SelectOption(value="cherry", label="Cherry", disabled=false), SelectOption(value="grape", label="Grape", disabled=true), SelectOption(value="lemon", label="Lemon", disabled=false), SelectOption(value="mango", label="Mango", disabled=false), SelectOption(value="orange", label="Orange", disabled=false)], disabled=disabled, onChange=choose)
+      button "After" testId="select-after"
+      button "Choose Mango" testId="select-set-mango" press=setMango
+      button "Clear fruit" testId="select-clear" press=clearFruit
+      text `${changes}` testId="select-changes"
+      Select(id="invite-role", label="Role", hint="Owners can manage members.", error=roleError, placeholder="Choose a role", value=role, options=[SelectOption(value="member", label="Member", disabled=false), SelectOption(value="admin", label="Admin", disabled=false), SelectOption(value="owner", label="Owner", disabled=false)], disabled=false, onChange=chooseRole)
+      button "Continue" testId="invite-continue" press=continueInvite
 
 component AvatarPage
   props
