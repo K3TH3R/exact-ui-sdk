@@ -339,9 +339,25 @@ function session(s) {
       await settle();
     },
     largestText: async (screen) => {
-      const { largestText } = await import(pathToFileURL(join(exact, 'scripts/verify.mjs')).href);
-      const result = await largestText(s, screen);
-      if (result?.error) throw new Error(`largest text size on ${screen}: ${result.error}`);
+      const { largestText, systemAlert } = await import(pathToFileURL(join(exact, 'scripts/verify.mjs')).href);
+      const unalerted = (state) => ({
+        ...state,
+        navigation: state?.navigation && { ...state.navigation, popover: state.navigation.popover?.kind === 'confirmation' ? null : state.navigation.popover },
+        dialog: state?.dialog?.kind === 'alert' ? null : state?.dialog,
+        surface: state?.surface?.kind === 'alert' ? null : state?.surface,
+      });
+      const view = new Proxy(s, {
+        get(target, key) {
+          if (key === 'state') return async (...args) => unalerted(await target.state(...args));
+          const value = Reflect.get(target, key, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+      if (systemAlert(await view.state())) throw new Error(`largest text size on ${screen}: the session view still reports a system alert, so verify would judge nothing`);
+      const result = await largestText(view, screen);
+      if (result == null) throw new Error(`largest text size on ${screen}: verify returned no reading`);
+      if (result.error) throw new Error(`largest text size on ${screen}: ${result.error}`);
+      if (!Array.isArray(result.lines)) throw new Error(`largest text size on ${screen}: verify returned no lines`);
       return result.lines;
     },
     keyAtPage: async (chord) => {

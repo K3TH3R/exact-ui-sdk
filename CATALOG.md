@@ -1,6 +1,6 @@
 # Compatibility catalog
 
-UI SDK 0.1.0-beta.11 at [the pinned revision](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/README.md). Exact [runtime revision](https://github.com/expo/exact/tree/7fe31c322b76af27a60224ec04ffb2180bf20757).
+UI SDK 0.1.0-beta.11 at [the pinned revision](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/README.md). Exact [runtime revision](https://github.com/expo/exact/tree/c71118047eb42971fe69544aeae58e58f2aecf74).
 
 Web evidence covers only the named interaction. An em dash means the entry is tracked and has no recorded compatibility test. Native hosts are unassessed.
 
