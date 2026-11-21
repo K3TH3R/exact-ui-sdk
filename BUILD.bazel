@@ -24,6 +24,30 @@ js_test(
     visibility = ["//:__pkg__"],
 )
 
+js_test(
+    name = "web_test",
+    size = "large",
+    data = glob([
+        "*.contract",
+        "test/**",
+    ]) + [
+        "compatibility.json",
+        "package.json",
+        "test-web.mjs",
+    ],
+    entry_point = "bazel-web.mjs",
+    env_inherit = [
+        "EXACT",
+        "EXACT_TOOL_PATH",
+        "EXACT_UI_SDK_WEBKIT_CLIENTS",
+        "PLAYWRIGHT_BROWSERS_PATH",
+    ],
+    flaky = True,
+    shard_count = 4,
+    tags = ["manual"],
+    visibility = ["//:__pkg__"],
+)
+
 exports_files(
     ["BUILD.bazel"],
     visibility = ["//:__pkg__"],

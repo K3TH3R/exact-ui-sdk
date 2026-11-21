@@ -4138,6 +4138,7 @@ export default [
   },
   {
     name: 'The fixture raises no console or page error across every check',
+    afterAll: true,
     async run({ tap, key, type, pageErrors, equal }) {
       await tap('open');
       await tap('review-confirm');

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -13,11 +13,63 @@ if (revision !== pin) throw new Error(`The compatibility tests require Exact ${p
 const subject = process.cwd();
 const { name } = JSON.parse(readFileSync(join(subject, 'package.json'), 'utf8'));
 const dirs = [];
+const grepAt = process.argv.indexOf('--grep');
+const grep = grepAt === -1 ? null : process.argv[grepAt + 1];
+if (grepAt !== -1 && !grep) throw new Error('--grep needs the text a test or check name contains.');
+const shards = Number(process.env.TEST_TOTAL_SHARDS ?? 1);
+const shard = Number(process.env.TEST_SHARD_INDEX ?? 0);
+if (process.env.TEST_SHARD_STATUS_FILE) writeFileSync(process.env.TEST_SHARD_STATUS_FILE, '');
+
+function testBlocks(source) {
+  const lines = source.split('\n');
+  const starts = lines.flatMap((line, at) => (/^test\s/.test(line) ? [at] : []));
+  const shared = lines.flatMap((line, at) => (at > (starts[0] ?? lines.length) && /^\S/.test(line) && !/^test\s/.test(line) ? [at + 1] : []));
+  const nameOf = (start) => {
+    const declared = /^test\s+("(?:[^"\\]|\\.)*")/.exec(lines[start]);
+    if (!declared) throw new Error(`test/app.test.contract line ${start + 1}: a test declaration this runner cannot read the name of.`);
+    return JSON.parse(declared[1]);
+  };
+  return {
+    head: lines.slice(0, starts[0] ?? lines.length),
+    shared,
+    blocks: starts.map((start, index) => ({ name: nameOf(start), lines: lines.slice(start, starts[index + 1] ?? lines.length) })),
+  };
+}
+
+function select({ tests, checks, webkitChecks }) {
+  const named = (unit) => grep === null || unit.name.toLowerCase().includes(grep.toLowerCase());
+  const units = [
+    ...tests.map((unit) => ({ kind: 'test', unit })),
+    ...checks.filter((check) => !check.afterAll).map((unit) => ({ kind: 'check', unit })),
+    ...webkitChecks.map((unit) => ({ kind: 'webkit', unit })),
+  ];
+  const matched = units.filter(({ unit }) => named(unit));
+  const finals = checks.filter((check) => check.afterAll);
+  const namedFinals = finals.filter(named);
+  if (grep !== null && matched.length === 0 && namedFinals.length === 0) throw new Error(`--grep ${JSON.stringify(grep)} matches no test or check name.`);
+  const mine = matched.filter((_, index) => index % shards === shard);
+  const of = (kind) => mine.filter((entry) => entry.kind === kind).map((entry) => entry.unit);
+  const chosen = { tests: of('test'), checks: of('check'), webkitChecks: of('webkit') };
+  if (chosen.checks.length) chosen.checks.push(...finals);
+  else if (shard === 0) chosen.checks.push(...namedFinals);
+  if (grep !== null || shards > 1) {
+    const where = shards > 1 ? `shard ${shard + 1} of ${shards}` : 'this run';
+    console.log(`${where}: ${chosen.tests.length} of ${tests.length} web tests, ${chosen.checks.length} of ${checks.length} checks, ${chosen.webkitChecks.length} of ${webkitChecks.length} WebKit checks`);
+  }
+  return chosen;
+}
+
+function writable(path) {
+  const stat = statSync(path);
+  chmodSync(path, stat.mode | 0o200);
+  if (stat.isDirectory()) for (const entry of readdirSync(path)) writable(join(path, entry));
+}
 
 function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'exact-ui-sdk-test-'));
   dirs.push(dir);
-  cpSync(join(subject, 'test'), dir, { recursive: true });
+  cpSync(join(subject, 'test'), dir, { recursive: true, dereference: true });
+  writable(dir);
   const dependency = join(dir, 'node_modules', name);
   mkdirSync(dirname(dependency), { recursive: true });
   symlinkSync(subject, dependency, 'dir');
@@ -407,10 +459,7 @@ function webkitSession(browser, url) {
   };
 }
 
-async function runChecks(run) {
-  const { default: all } = await import(pathToFileURL(join(subject, 'test/app.ax.mjs')).href);
-  const checks = all.filter((check) => !check.engine);
-  const webkitChecks = all.filter((check) => check.engine === 'webkit');
+async function runChecks(run, checks, webkitChecks) {
   const dir = fixture();
   if (await run({ dir, name: 'controls', exact2: exact, args: ['web-build'] })) throw new Error('the accessibility checks could not build the fixture');
   process.env.EXACT_APP_DIR = dir;
@@ -475,11 +524,27 @@ async function runChecks(run) {
 try {
   process.env.EXACT_FEEDBACK = '0';
   const { run } = await import(pathToFileURL(join(exact, 'scripts/app-cli.mjs')).href);
-  const environment = { ...process.env };
-  const tests = await run({ dir: fixture(), name: 'controls', exact2: exact, args: ['test', 'web'] });
-  for (const key of Object.keys(process.env)) if (!(key in environment)) delete process.env[key];
-  Object.assign(process.env, environment);
-  const checks = existsSync(join(subject, 'test/app.ax.mjs')) ? await runChecks(run) : 0;
+  const partial = grep !== null || shards > 1;
+  const testFiles = readdirSync(join(subject, 'test')).filter((file) => file.endsWith('.test.contract'));
+  if (partial && testFiles.some((file) => file !== 'app.test.contract')) throw new Error(`--grep and shards choose web tests from test/app.test.contract alone; found ${testFiles.filter((file) => file !== 'app.test.contract').join(', ')}.`);
+  const testFile = join(subject, 'test/app.test.contract');
+  const { head, shared, blocks } = testBlocks(partial && existsSync(testFile) ? readFileSync(testFile, 'utf8') : '');
+  const ax = join(subject, 'test/app.ax.mjs');
+  const all = existsSync(ax) ? (await import(pathToFileURL(ax).href)).default : [];
+  const chosen = select({ tests: blocks, checks: all.filter((check) => !check.engine), webkitChecks: all.filter((check) => check.engine === 'webkit') });
+  let tests = 0;
+  if (!partial || chosen.tests.length) {
+    const dir = fixture();
+    if (partial && chosen.tests.length < blocks.length) {
+      if (shared.length) throw new Error(`test/app.test.contract can be run in part only while no top-level line other than a test follows its first test; found ${shared.map((line) => `line ${line}`).join(', ')}.`);
+      writeFileSync(join(dir, 'app.test.contract'), [...head, ...chosen.tests.flatMap((block) => block.lines), ''].join('\n'));
+    }
+    const environment = { ...process.env };
+    tests = await run({ dir, name: 'controls', exact2: exact, args: ['test', 'web'] });
+    for (const key of Object.keys(process.env)) if (!(key in environment)) delete process.env[key];
+    Object.assign(process.env, environment);
+  }
+  const checks = chosen.checks.length || chosen.webkitChecks.length ? await runChecks(run, chosen.checks, chosen.webkitChecks) : 0;
   process.exitCode = tests || checks ? 1 : 0;
 } finally {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
