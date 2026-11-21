@@ -280,7 +280,12 @@
             ],
             "gap": "data attributes"
           },
-          "avatar \u203a a fallback with a delay isn't rendered at first, server markup included": "gap: a delay before the fallback shows"
+          "avatar \u203a a fallback with a delay isn't rendered at first, server markup included": {
+            "tests": [
+              "AvatarDelayed renders no fallback at first, shows it once its delay passes while its image still loads or after it failed, never for an image that loads first, and leaves the other avatars as upstream exposes them"
+            ],
+            "gap": "server rendering"
+          }
         },
         "packages/core/test/leaks.test.ts": {
           "avatar \u203a leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
@@ -301,12 +306,10 @@
             ],
             "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
           },
-          "accessibility tree": {
-            "tests": [
-              "Avatar exposes a loaded image by its alt text and a fallback by its text, hides a failed image, and has no findings"
-            ],
-            "gap": "a delay before the fallback shows"
-          }
+          "accessibility tree": [
+            "Avatar exposes a loaded image by its alt text and a fallback by its text, hides a failed image, and has no findings",
+            "AvatarDelayed renders no fallback at first, shows it once its delay passes while its image still loads or after it failed, never for an image that loads first, and leaves the other avatars as upstream exposes them"
+          ]
         },
         "tests/specs/avatar.kitchen-sink.spec.ts": {
           "every avatar kitchen sink variant renders and settles": {
@@ -316,10 +319,11 @@
               "Avatar keeps the fallback when a loaded image's new source fails",
               "Avatar keeps showing a loaded image while its next source loads, shows its fallback while a source given after its removal loads, and fetches an image once",
               "WebKit: avatar shows a loaded image, keeps the fallback for a missing one, and keeps the previous image while its next source loads",
+              "AvatarDelayed renders no fallback at first, shows it once its delay passes while its image still loads or after it failed, never for an image that loads first, and leaves the other avatars as upstream exposes them",
+              "AvatarDelayed whose image loaded keeps it while a new source loads, shows its fallback at once when its image breaks or its source is removed, and shows a new image once it loads",
               "The fixture raises no console or page error across every check"
             ],
             "gap": [
-              "a delay before the fallback shows",
               "image attributes such as `srcSet`, `sizes`, `crossOrigin`, `referrerPolicy` and `loading`",
               "an image without a source reported as failed",
               "custom rendering",
@@ -343,7 +347,9 @@
             "Avatar shows its image once it loads, keeps the fallback for one that fails, and shows only the fallback without a source",
             "Avatar exposes a loaded image by its alt text and a fallback by its text, hides a failed image, and has no findings"
           ],
-          "a fallback with a delay waits before showing": "gap: a delay before the fallback shows",
+          "a fallback with a delay waits before showing": [
+            "AvatarDelayed renders no fallback at first, shows it once its delay passes while its image still loads or after it failed, never for an image that loads first, and leaves the other avatars as upstream exposes them"
+          ],
           "the image's loading status is reported": {
             "tests": [
               "Avatar shows its image once it loads, keeps the fallback for one that fails, and shows only the fallback without a source",
@@ -384,6 +390,9 @@
         "Avatar exposes only its fallbacks while its images load, keeps the loading images out of sight and out of the accessibility tree, and has no findings",
         "Avatar keeps showing a loaded image while its next source loads, shows its fallback while a source given after its removal loads, and fetches an image once",
         "Avatar page has no layout finding at the largest text size",
+        "AvatarDelayed renders no fallback at first, shows it once its delay passes while its image still loads or after it failed, never for an image that loads first, and leaves the other avatars as upstream exposes them",
+        "AvatarDelayed whose image loaded keeps it while a new source loads, shows its fallback at once when its image breaks or its source is removed, and shows a new image once it loads",
+        "AvatarDelayed keeps the delay it was mounted with when its fallbackDelay changes while that delay runs",
         "WebKit: avatar shows a loaded image, keeps the fallback for a missing one, and keeps the previous image while its next source loads",
         "The fixture raises no console or page error across every check"
       ]
@@ -4716,6 +4725,7 @@
         "Toast region is no Notifications landmark while it has no toasts",
         "Toast pauses its timer while the pointer is over the region, and resumes when it leaves",
         "Toast region mounted again after it left under the pointer resumes the toast timer once the pointer is elsewhere",
+        "Toast region mounted again after its toast's time ran out while it was gone closes that toast at once",
         "Toast pauses its timer while the window has no focus or the page is hidden, each on its own",
         "Toast beyond the visible count keeps all its time until it shows",
         "Toast moves focus to the next toast when the focused one closes, then back where it came from",
@@ -5184,6 +5194,8 @@
         "Tooltip browsers send hover events to a natively disabled button, and no click",
         "Tooltip page has no layout finding at the largest text size, with a tooltip open, other than the tooltip lying over the page",
         "Tooltip open state follows upstream's tooltip over every pointer sequence in the recorded corpus",
+        "Tooltip group mounted again shows the tooltip its state names as open at once, and opens one whose delay was running when its screen left once that delay ends",
+        "Tooltip group mounted again after its caller reset the tooltips as their screen left shows neither the tooltip that was open nor the one whose delay was running",
         "WebKit: tooltip opens after its delay on hover, closes when the pointer leaves, opens on keyboard focus and closes on Escape with focus kept",
         "WebKit: tooltip on a plain trigger tapped on a touch screen only presses it, and a toggleable one opens and closes on taps and closes on a tap outside",
         "The fixture raises no console or page error across every check",

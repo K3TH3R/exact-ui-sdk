@@ -27,16 +27,36 @@ component Fixture
     tipsOff = off
     tipPublish = publish
     tipTop = top
+    tipControls = false
     page = "tooltip"
+  state tipControls = false
+  action showRemountTooltips(delay: number)
+    showTooltips(delay, 0, "top", true, false, false, false)
+    tipControls = true
   action tipsChanged(next: Tooltips)
     tips = next
   action pressedAnywhere
     tips = tooltipOutside(tips, performanceNow())
   action showPage(name: string)
     page = name
+  state tipScreen = true
+  state tipLeaving = false
+  state tipResetting = false
+  action leaveTipScreenSoon(reset: bool)
+    tipLeaving = true
+    tipResetting = reset
+  action leaveTipScreen
+    tipLeaving = false
+    tipScreen = false
+    if tipResetting
+      tips = tooltips()
+  action returnTipScreen
+    tipScreen = true
+  task tipAway when tipLeaving
+    after(300, leaveTipScreen)
   view
     column testId="page-root" pointerdown=pressedAnywhere
-      if page == "tooltip"
+      if page == "tooltip" and tipScreen
         TooltipPage(tips=tips, onTips=tipsChanged, onReport=report, onBack=showPage("all"), delay=tipDelay, closeDelay=tipCloseDelay, side=tipSide, closeOnPress=tipCloseOnPress, off=tipsOff, publish=tipPublish, top=tipTop)
       else if page == "tooltip-replay"
         TooltipReplay()
@@ -55,8 +75,16 @@ component Fixture
         button "Tooltip page with disabled tooltips" testId="page-tooltip-off" press=showTooltips(100, 0, "top", true, true, false, false)
         button "Tooltip page with Publish" testId="page-tooltip-publish" press=showTooltips(100, 0, "top", true, false, true, false)
         button "Tooltip replay page" testId="page-tooltip-replay" press=showPage("tooltip-replay")
+        button "Tooltip page that can leave" testId="page-tooltip-remount" press=showRemountTooltips(100)
+        button "Tooltip page that can leave, waiting 2000 ms" testId="page-tooltip-remount-2000" press=showRemountTooltips(2000)
       text lastAction testId="last-action" role="status" aria-label="Last action"
-      TooltipGroup(tooltips=tips, onChange=tipsChanged)
+      if page == "tooltip" and tipControls
+        button "Leave soon" testId="tooltip-screen-away" press=leaveTipScreenSoon(false)
+        button "Leave, reset" testId="tooltip-screen-away-reset" press=leaveTipScreenSoon(true)
+        button "Come back" testId="tooltip-screen-back" press=returnTipScreen
+        text `${tips.open}|${tips.by}|${tips.pending}` testId="tooltip-screen-state"
+      if tipScreen
+        TooltipGroup(tooltips=tips, onChange=tipsChanged)
 
 component TooltipPage
   props

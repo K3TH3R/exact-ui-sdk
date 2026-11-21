@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { inflateSync } from 'node:zlib';
 
 const centerColour = (png) => {
@@ -89,6 +90,82 @@ export default [
     },
   },
   {
+    name: 'AvatarDelayed renders no fallback at first, shows it once its delay passes while its image still loads or after it failed, never for an image that loads first, and leaves the other avatars as upstream exposes them',
+    async run({ tap, carrierCall, realWait, wait, count, elements, exposed, findings, equal }) {
+      await carrierCall('Network.enable', {});
+      await carrierCall('Network.emulateNetworkConditionsByRule', { offline: false, matchedNetworkConditions: [{ urlPattern: 'http://127.0.0.1:*/*/assets/avatars/slow.png', latency: 10000, downloadThroughput: -1, uploadThroughput: -1 }] });
+      const shown = async () => {
+        const out = [];
+        for (const id of ['delayed-katherine', 'delay-0', 'delay-300', 'delay-1000', 'delay-loaded', 'delay-late']) if (await count(`[data-testid="${id}-fallback"]`)) out.push(id);
+        return out;
+      };
+      await tap('page-avatar-delays');
+      equal(await shown(), ['delay-0'], 'the fallbacks rendered as the page first renders, before the clock moves');
+      await realWait(400);
+      await wait(20);
+      const tree = (await elements()).filter((e) => /^delay(ed)?-/.test(e.testId ?? '') && ((e.via === 'self' && ['button', 'image'].includes(e.role)) || (e.role === 'StaticText' && e.testId.endsWith('-fallback')))).map((e) => [e.role, e.name]);
+      equal(tree.slice(0, 6), [['button', 'Before'], ['image', 'Ada Lovelace'], ['StaticText', 'GH'], ['StaticText', 'AT'], ['image', 'Hedy Lamarr'], ['button', 'Change image']], 'the accessibility tree of upstream\'s five avatars once the fast images loaded, 20 ms into the delays');
+      equal([await exposed('delayed-katherine-image'), await exposed('delayed-katherine-fallback')], [false, false], 'the loading image and the waiting fallback of Katherine Johnson');
+      await wait(260);
+      equal(await shown(), ['delay-0'], 'the fallbacks 280 ms into the delays');
+      await wait(60);
+      equal(await shown(), ['delay-0', 'delay-300', 'delay-late'], 'the fallbacks 340 ms into the delays');
+      await wait(360);
+      equal(await shown(), ['delayed-katherine', 'delay-0', 'delay-300', 'delay-late'], 'the fallbacks 700 ms into the delays');
+      equal((await elements()).filter((e) => e.role === 'StaticText' && e.testId === 'delayed-katherine-fallback').map((e) => e.name), ['KJ'], 'the fallback of Katherine Johnson in the accessibility tree once her delay passed');
+      await wait(320);
+      equal(await shown(), ['delayed-katherine', 'delay-0', 'delay-300', 'delay-1000', 'delay-late'], 'the fallbacks 1020 ms into the delays');
+      await tap('delay-late-add');
+      await realWait(400);
+      await wait(20);
+      equal(await shown(), ['delayed-katherine', 'delay-0', 'delay-300', 'delay-1000'], 'the fallbacks once the late image loaded');
+      equal([await exposed('delay-loaded-image'), await exposed('delay-late-image')], [true, true], 'the fast and the late images in the accessibility tree');
+      equal(await findings(), [], 'findings once every delay passed');
+    },
+  },
+  {
+    name: 'AvatarDelayed whose image loaded keeps it while a new source loads, shows its fallback at once when its image breaks or its source is removed, and shows a new image once it loads',
+    async run({ tap, carrierCall, realWait, wait, count, exposed, evaluate, equal }) {
+      await carrierCall('Network.enable', {});
+      await carrierCall('Network.emulateNetworkConditionsByRule', { offline: false, matchedNetworkConditions: [{ urlPattern: 'http://127.0.0.1:*/*/assets/avatars/slow.png', latency: 10000, downloadThroughput: -1, uploadThroughput: -1 }] });
+      const card = async () => [await exposed('delay-sources-image'), await count('[data-testid="delay-sources-fallback"]')];
+      const requested = () => evaluate(`document.querySelector('[data-testid="delay-sources-image"]').getAttribute('src')`);
+      const loadedNow = async () => { await realWait(400); await wait(20); };
+      await tap('page-avatar-delays');
+      await loadedNow();
+      await wait(700);
+      equal(await card(), [true, 0], 'the image and the fallback once the image loaded and the delay passed');
+      await tap('delay-sources-slow');
+      await wait(20);
+      equal([await requested(), ...(await card())], ['assets/avatars/slow.png', true, 0], 'the source asked for, the image and the fallback while a slow new source loads');
+      await tap('delay-sources-ada');
+      await loadedNow();
+      equal(await card(), [true, 0], 'the image and the fallback once Ada\'s image loaded again');
+      await tap('delay-sources-remove');
+      await wait(20);
+      equal(await card(), [false, 1], 'the image and the fallback once the loaded image\'s source was removed');
+      await tap('delay-sources-ada');
+      await loadedNow();
+      equal(await card(), [true, 0], 'the image and the fallback once a new image loaded');
+      await tap('delay-sources-break');
+      await loadedNow();
+      equal(await card(), [false, 1], 'the image and the fallback once the loaded image\'s next source failed');
+    },
+  },
+  {
+    name: 'AvatarDelayed keeps the delay it was mounted with when its fallbackDelay changes while that delay runs',
+    async run({ tap, wait, count, equal }) {
+      const fallback = () => count('[data-testid="delay-prop-fallback"]');
+      await tap('page-avatar-delays');
+      await wait(100);
+      await tap('delay-prop-shorten');
+      await wait(150);
+      equal(await fallback(), 0, 'the fallback 250 ms after mount, its delay shortened to 200 ms at 100 ms');
+      await wait(780);
+      equal(await fallback(), 1, 'the fallback 1030 ms after mount');
+    },
+  },
+  {
     name: 'Avatar page has no layout finding at the largest text size',
     async run({ tap, realWait, wait, largestText, equal }) {
       await tap('page-avatar');
@@ -102,22 +179,33 @@ export default [
     engine: 'webkit',
     async run({ pageAt, click, equal }) {
       const page = await pageAt(null);
-      await page.route('**/assets/avatars/ada-2.png', async (route) => { await new Promise((resolve) => setTimeout(resolve, 1500)); await route.continue(); });
-      await click(page, 'page-avatar');
-      await page.waitForTimeout(500);
-      const shown = (testId) => page.locator(`[data-testid="${testId}"]`).isVisible();
-      equal([await shown('avatar-ada-image'), await page.locator('[data-testid="avatar-ada-fallback"]').count(), await shown('avatar-grace-fallback'), await shown('avatar-alan-fallback')], [true, 0, true, true], 'the loaded image, its fallback, and the fallbacks of the missing and the empty images');
-      await click(page, 'avatar-change');
-      const pixel = async () => {
-        const box = await page.locator('[data-testid="avatar-ada"]').boundingBox();
-        return centerColour(await page.screenshot({ clip: { x: box.x + box.width / 2 - 2, y: box.y + box.height / 2 - 2, width: 4, height: 4 } }));
-      };
-      for (let check = 0; check < 4; check += 1) {
-        equal([await shown('avatar-ada-image'), await page.locator('[data-testid="avatar-ada-fallback"]').count(), await pixel()], [true, 0, [51, 102, 153]], `the image, the fallback and the colour drawn, check ${check} while the next source loads`);
-        await page.waitForTimeout(200);
+      let release;
+      const held = new Promise((resolve) => { release = resolve; });
+      await page.route('**/assets/avatars/ada-2.png', async (route) => { await held; await route.continue(); });
+      try {
+        await click(page, 'page-avatar');
+        const firstLoaded = async () => [await page.locator('[data-testid="avatar-ada-image"]').isVisible(), await page.locator('[data-testid="avatar-ada-fallback"]').count()];
+        for (let tries = 0; tries < 50 && !isDeepStrictEqual(await firstLoaded(), [true, 0]); tries += 1) await page.waitForTimeout(100);
+        const shown = (testId) => page.locator(`[data-testid="${testId}"]`).isVisible();
+        equal([await shown('avatar-ada-image'), await page.locator('[data-testid="avatar-ada-fallback"]').count(), await shown('avatar-grace-fallback'), await shown('avatar-alan-fallback')], [true, 0, true, true], 'the loaded image, its fallback, and the fallbacks of the missing and the empty images');
+        const asked = page.waitForRequest('**/assets/avatars/ada-2.png', { timeout: 5000 });
+        await click(page, 'avatar-change');
+        await asked;
+        const pixel = async () => {
+          const box = await page.locator('[data-testid="avatar-ada"]').boundingBox();
+          return centerColour(await page.screenshot({ clip: { x: box.x + box.width / 2 - 2, y: box.y + box.height / 2 - 2, width: 4, height: 4 } }));
+        };
+        for (let check = 0; check < 4; check += 1) {
+          equal([await shown('avatar-ada-image'), await page.locator('[data-testid="avatar-ada-fallback"]').count(), await pixel()], [true, 0, [51, 102, 153]], `the image, the fallback and the colour drawn, check ${check} while the next source loads`);
+          await page.waitForTimeout(200);
+        }
+        release();
+        const loaded = async () => [await page.locator('[data-testid="last-action"]').textContent(), await pixel()];
+        for (let tries = 0; tries < 50 && !isDeepStrictEqual(await loaded(), ['ada: loaded', [220, 0, 0]]); tries += 1) await page.waitForTimeout(100);
+        equal(await loaded(), ['ada: loaded', [220, 0, 0]], 'the status and the colour drawn once the next source loaded');
+      } finally {
+        release();
       }
-      await page.waitForTimeout(1200);
-      equal([await page.locator('[data-testid="last-action"]').textContent(), await pixel()], ['ada: loaded', [220, 0, 0]], 'the status and the colour drawn once the next source loaded');
     },
   },
 ];

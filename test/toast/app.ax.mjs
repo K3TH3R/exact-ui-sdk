@@ -152,6 +152,22 @@ export default [
     },
   },
   {
+    name: 'Toast region mounted again after its toast\'s time ran out while it was gone closes that toast at once',
+    async run({ tap, press, one, named, visible, text, count, wait, equal, evaluate }) {
+      await tap('page-toast-600');
+      await tap('toast-region-away');
+      await press('button', 'Show success', EXACT);
+      equal([await visible(await one('listitem', 'Changes saved')), await text('toast-flags')], [true, '- - -'], 'the toast and the pauses before its region leaves');
+      await wait(400);
+      equal(await count('[data-testid="toasts"]'), 0, 'the region 400 ms after it was asked to leave, before the toast\'s 600 ms ran out');
+      await wait(600);
+      equal(await named('listitem', 'Changes saved'), [], 'the toast while its region is gone');
+      await evaluate(`document.querySelector('[data-testid="toast-region-back"]').click()`);
+      await wait(0);
+      equal([await named('listitem', 'Changes saved'), await count('[data-testid="toasts"]')], [[], 1], 'the toast and the region as the region returns, before the clock moves');
+    },
+  },
+  {
     name: 'Toast pauses its timer while the pointer is over the region, and resumes when it leaves',
     async run({ tap, press, one, named, visible, hover, mouseAt, wait, equal }) {
       await tap('page-toast-600');
@@ -647,7 +663,7 @@ export default [
       const page = await pageAt('page-toast-300', { clock: 'real' });
       await page.mouse.move(0, 0);
       const toasts = () => page.locator('[role="listitem"]').count();
-      await page.locator('[data-testid="toast-success"]').click();
+      await page.locator('[data-testid="toast-stays"]').click();
       await focus(page, 'toast-before');
       await key(page, 'F6');
       equal(await focusedId(page), 'toasts-toast-toast-1', 'the focus after F6');
@@ -656,7 +672,7 @@ export default [
       await page.locator('[data-testid="toast-success"]').click();
       await page.waitForTimeout(1000);
       equal(await toasts(), 0, 'the toasts 1000 ms after a 300 ms toast showed');
-      await page.locator('[data-testid="toast-success"]').click();
+      await page.locator('[data-testid="toast-stays"]').click();
       await focus(page, 'toast-before');
       await key(page, 'F6');
       equal(await focusedId(page), 'toasts-toast-toast-3', 'the focus after F6 on the third toast');

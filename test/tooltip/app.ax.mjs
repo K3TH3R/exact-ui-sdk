@@ -187,6 +187,79 @@ export default [
     },
   },
   {
+    name: 'Tooltip group mounted again shows the tooltip its state names as open at once, and opens one whose delay was running when its screen left once that delay ends',
+    async run({ tap, hover, wait, visible, text, evaluate, carrierCall, equal }) {
+      const pointerAway = () => carrierCall('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0, button: 'none' });
+      const screenBack = () => evaluate(`document.querySelector('[data-testid="tooltip-screen-back"]').click()`);
+      await tap('page-tooltip-remount');
+      await tap('tooltip-screen-away');
+      await hover('save');
+      await wait(150);
+      equal([await visible('save-tip'), await text('tooltip-screen-state')], [true, 'save-tip|hover|'], 'the Save tooltip and the tooltip state before the screen leaves');
+      await wait(200);
+      equal([await visible('save'), await text('tooltip-screen-state')], [false, 'save-tip|hover|'], 'the Save trigger and the tooltip state once the screen left');
+      await pointerAway();
+      await screenBack();
+      await wait(0);
+      equal([await visible('save-tip'), await text('tooltip-screen-state')], [true, 'save-tip|hover|'], 'the Save tooltip and the tooltip state as the screen returns, before the clock moves');
+      await hover('save');
+      await hover('tooltip-after');
+      equal(await text('tooltip-screen-state'), '||', 'the tooltip state once the pointer passed over Save and left');
+      await tap('tooltip-back');
+      await tap('page-tooltip-remount-2000');
+      await wait(500);
+      await tap('tooltip-screen-away');
+      await hover('save');
+      await wait(100);
+      equal([await visible('save-tip'), await text('tooltip-screen-state')], [false, '||save-tip'], 'the Save tooltip and the tooltip state while its 2000 ms delay runs');
+      await wait(250);
+      equal([await visible('save'), await text('tooltip-screen-state')], [false, '||save-tip'], 'the Save trigger and the tooltip state once the screen left');
+      await pointerAway();
+      await wait(400);
+      await screenBack();
+      await wait(0);
+      equal([await visible('save-tip'), await text('tooltip-screen-state')], [false, '||save-tip'], 'the Save tooltip and the tooltip state as the screen returns, 750 ms into the delay');
+      await wait(1100);
+      equal([await visible('save-tip'), await text('tooltip-screen-state')], [false, '||save-tip'], 'the Save tooltip and the tooltip state 1850 ms into the delay');
+      await wait(250);
+      equal([await visible('save-tip'), await text('tooltip-screen-state')], [true, 'save-tip|hover|'], 'the Save tooltip and the tooltip state 2100 ms into the delay');
+    },
+  },
+  {
+    name: 'Tooltip group mounted again after its caller reset the tooltips as their screen left shows neither the tooltip that was open nor the one whose delay was running',
+    async run({ tap, hover, wait, visible, text, evaluate, carrierCall, equal }) {
+      const pointerAway = () => carrierCall('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0, button: 'none' });
+      const screenBack = () => evaluate(`document.querySelector('[data-testid="tooltip-screen-back"]').click()`);
+      await tap('page-tooltip-remount');
+      await tap('tooltip-screen-away-reset');
+      await hover('save');
+      await wait(150);
+      equal([await visible('save-tip'), await text('tooltip-screen-state')], [true, 'save-tip|hover|'], 'the Save tooltip and the tooltip state before the screen leaves');
+      await wait(200);
+      equal([await visible('save'), await text('tooltip-screen-state')], [false, '||'], 'the Save trigger and the tooltip state once the screen left');
+      await pointerAway();
+      await screenBack();
+      await wait(0);
+      equal([await visible('save'), await visible('save-tip'), await text('tooltip-screen-state')], [true, false, '||'], 'the Save trigger, its tooltip and the tooltip state as the screen returns, before the clock moves');
+      await wait(200);
+      equal([await visible('save-tip'), await text('tooltip-screen-state')], [false, '||'], 'the Save tooltip and the tooltip state 200 ms after the screen returned');
+      await tap('tooltip-back');
+      await tap('page-tooltip-remount-2000');
+      await wait(500);
+      await tap('tooltip-screen-away-reset');
+      await hover('save');
+      await wait(100);
+      equal([await visible('save-tip'), await text('tooltip-screen-state')], [false, '||save-tip'], 'the Save tooltip and the tooltip state while its 2000 ms delay runs');
+      await wait(250);
+      equal([await visible('save'), await text('tooltip-screen-state')], [false, '||'], 'the Save trigger and the tooltip state once the screen left');
+      await pointerAway();
+      await wait(400);
+      await screenBack();
+      await wait(1750);
+      equal([await visible('save'), await visible('save-tip'), await text('tooltip-screen-state')], [true, false, '||'], 'the Save trigger, its tooltip and the tooltip state 2500 ms after the pointer came onto its trigger');
+    },
+  },
+  {
     name: 'WebKit: tooltip opens after its delay on hover, closes when the pointer leaves, opens on keyboard focus and closes on Escape with focus kept',
     engine: 'webkit',
     async run({ pageAt, hoverOn, moveAway, focus, key, focusedId, equal }) {

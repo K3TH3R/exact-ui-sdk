@@ -9,6 +9,42 @@ component Avatar
     fallback: string
     size: string
     onStatus: action
+  view
+    AvatarParts(id=id, src=src, alt=alt, fallback=fallback, size=size, fallbackShown=true, onStatus=onStatus)
+
+component AvatarDelayed
+  props
+    id: string
+    src: string
+    alt: string
+    fallback: string
+    size: string
+    fallbackDelay: number
+    onStatus: action
+  state deadline = -1
+  state elapsed = false
+  action started
+    if fallbackDelay > 0
+      deadline = performanceNow() + fallbackDelay
+  action tick
+    if performanceNow() >= deadline
+      elapsed = true
+  task start key=true
+    change(started)
+  task delay when deadline >= 0 and not elapsed
+    every(frame, tick)
+  view
+    AvatarParts(id=id, src=src, alt=alt, fallback=fallback, size=size, fallbackShown=(fallbackDelay <= 0 or elapsed), onStatus=onStatus)
+
+component AvatarParts
+  props
+    id: string
+    src: string
+    alt: string
+    fallback: string
+    size: string
+    fallbackShown: bool
+    onStatus: action
   state drawn = ""
   state failed = ""
   derive status = avatarStatus(src, drawn, failed)
@@ -28,5 +64,5 @@ component Avatar
   view
     row id=id testId=id position="relative" width=size height=size min-width=size flex-shrink=0 align-items="center" justify-content="center" border-radius="50%" overflow="hidden" background-color="-exact-secondary-fill"
       image (src == "" ? avatarBlank() : src) testId=`${id}-image` alt=alt load=loaded error=broke aria-hidden=(status != "loaded") object-fit="cover" position=(status == "loaded" ? "static" : "absolute") width=(status == "loaded" ? size : "1px") height=(status == "loaded" ? size : "1px") opacity=(status == "loaded" ? 1 : 0) pointer-events=(status == "loaded" ? "auto" : "none")
-      if status != "loaded"
+      if status != "loaded" and fallbackShown
         text fallback testId=`${id}-fallback`
