@@ -659,32 +659,36 @@ export default [
   {
     name: 'WebKit: toast closed by Escape returns focus and leaves the next toast timed, and so does its caller removing every toast while one has focus',
     engine: 'webkit',
-    async run({ pageAt, advance, focusedId, focus, key, equal }) {
+    async run({ pageAt, advance, advanceTo, alignDeadline, frameAtOrAfter, stamp, focusedId, focus, key, equal }) {
       const page = await pageAt('page-toast-300', { clock: 'playwright' });
       await page.mouse.move(0, 0);
       const toasts = () => page.locator('[role="listitem"]').count();
+      const expires = async (side, which) => {
+        await alignDeadline(page, 300, side);
+        const pressed = await stamp(page, 'toast-success', 'click');
+        await page.locator('[data-testid="toast-success"]').click();
+        const start = await pressed();
+        equal((start + 300) % 16, side === 'early' ? 1 : 0, `where the 300 ms deadline of ${which} toast falls in its 16 ms frame, for a press at ${start} ms`);
+        const frame = frameAtOrAfter(start + 300);
+        await advanceTo(page, frame - 1);
+        equal(await toasts(), 1, `the toasts ${frame - 1 - start} ms after ${which} 300 ms toast showed, 1 ms before the first 16 ms frame from 300 ms`);
+        await advanceTo(page, frame);
+        equal(await toasts(), 0, `the toasts ${frame - start} ms after ${which} 300 ms toast showed, in the first 16 ms frame from 300 ms`);
+      };
       await page.locator('[data-testid="toast-stays"]').click();
       await focus(page, 'toast-before');
       await key(page, 'F6');
       equal(await focusedId(page), 'toasts-toast-toast-1', 'the focus after F6');
       await key(page, 'Escape');
       equal(await focusedId(page), 'toast-before', 'the focus after Escape');
-      await page.locator('[data-testid="toast-success"]').click();
-      await advance(page, 290);
-      equal(await toasts(), 1, 'the toasts 290 ms after a 300 ms toast showed');
-      await advance(page, 26);
-      equal(await toasts(), 0, 'the toasts 316 ms after a 300 ms toast showed, in the first 16 ms frame from 300 ms');
+      await expires('early', 'a');
       await page.locator('[data-testid="toast-stays"]').click();
       await focus(page, 'toast-before');
       await key(page, 'F6');
       equal(await focusedId(page), 'toasts-toast-toast-3', 'the focus after F6 on the third toast');
       await page.locator('[data-testid="toast-dismiss-all"]').evaluate((el) => el.click());
       await advance(page, 150);
-      await page.locator('[data-testid="toast-success"]').click();
-      await advance(page, 290);
-      equal(await toasts(), 1, 'the toasts 290 ms after another 300 ms toast showed');
-      await advance(page, 26);
-      equal(await toasts(), 0, 'the toasts 316 ms after another 300 ms toast showed, in the first 16 ms frame from 300 ms');
+      await expires('late', 'another');
     },
   },
   {

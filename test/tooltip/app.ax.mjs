@@ -262,17 +262,29 @@ export default [
   {
     name: 'WebKit: tooltip opens after its delay on hover, closes when the pointer leaves, opens on keyboard focus and closes on Escape with focus kept',
     engine: 'webkit',
-    async run({ pageAt, advance, hoverOn, moveAway, focus, key, focusedId, equal }) {
+    async run({ pageAt, advance, advanceTo, alignDeadline, frameAtOrAfter, stamp, hoverOn, moveAway, focus, key, focusedId, equal }) {
       const page = await pageAt('page-tooltip', { clock: 'playwright' });
       const state = () => page.locator('[data-testid="tooltip-state"]').textContent();
       const shown = () => page.locator('[data-testid="save-tip"]').isVisible();
-      await hoverOn(page, 'save');
-      await advance(page, 74);
-      equal([await state(), await shown()], ['||save-tip', false], 'the Save tooltip, pending and closed, 90 ms after the pointer came onto Save, before its 100 ms delay');
-      await advance(page, 26);
-      equal([await state(), await shown()], ['save-tip|hover|', true], 'the Save tooltip 116 ms after the pointer came onto Save, in the first 16 ms frame from its delay');
-      await moveAway(page);
-      equal([await state(), await shown()], ['||', false], 'the Save tooltip once the pointer left');
+      const opens = async (side, which) => {
+        await alignDeadline(page, 100, side);
+        const entered = await stamp(page, 'save', 'pointerover');
+        await hoverOn(page, 'save');
+        const start = await entered();
+        equal((start + 100) % 16, side === 'early' ? 1 : 0, `where the 100 ms deadline of the hover ${which} falls in its 16 ms frame, for a pointer arriving at ${start} ms`);
+        const frame = frameAtOrAfter(start + 100);
+        await advanceTo(page, frame - 1);
+        equal([await state(), await shown()], ['||save-tip', false], `the Save tooltip, pending and closed, ${frame - 1 - start} ms after the pointer came onto Save ${which}, 1 ms before the first 16 ms frame from its 100 ms delay`);
+        await advanceTo(page, frame);
+        equal(await state(), 'save-tip|hover|', `the tooltip state ${frame - start} ms after the pointer came onto Save ${which}, in the first 16 ms frame from its 100 ms delay`);
+        await advanceTo(page, frame + 1);
+        equal([await state(), await shown()], ['save-tip|hover|', true], `the Save tooltip ${frame + 1 - start} ms after the pointer came onto Save ${which}, once the host's 0 ms timer after that frame showed it`);
+        await moveAway(page);
+        equal([await state(), await shown()], ['||', false], `the Save tooltip once the pointer left it ${which}`);
+      };
+      await opens('early', 'first');
+      await advance(page, 400);
+      await opens('late', 'again');
       await focus(page, 'tooltip-before');
       await key(page, 'Tab');
       equal([await focusedId(page), await state(), await shown()], ['save', 'save-tip|focus|', true], 'the focus and the Save tooltip after Tab');

@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
@@ -147,6 +148,16 @@ const VISIBLE = `const visible = (el) => {
   return box.width > 0 && box.height > 0;
 };`;
 const hostErrors = async (s) => (await s.logs({ all: true })).host.filter((line) => PAGE_ERROR.test(line));
+const UNTIL_MS = 5000;
+const until = async (probe, expected, what, timeout = UNTIL_MS) => {
+  const end = Date.now() + timeout;
+  for (;;) {
+    const actual = await probe();
+    if (isDeepStrictEqual(actual, expected)) return;
+    if (Date.now() >= end) throw new Error(`${what}: ${JSON.stringify(actual)} after ${timeout} ms of real time, expected ${JSON.stringify(expected)}`);
+    await sleep(50);
+  }
+};
 
 function session(s) {
   const settle = () => s.clock('settle');
@@ -244,10 +255,7 @@ function session(s) {
     },
     wait: async (ms) => { if (!Number.isFinite(ms) || ms < 0) throw new Error(`wait: ${ms} is not a finite, non-negative number of milliseconds`); let done = 0; do { const step = Math.min(FRAME_MS, ms - done); await s.clock(`+${step}`); done += step; } while (done < ms); await settle(); },
     realWait: (ms) => s.carrier.evaluate(`new Promise((resolve) => setTimeout(resolve, ${ms}))`),
-    latency: async (ms) => {
-      await s.carrier.call('Network.enable', {});
-      await s.carrier.call('Network.emulateNetworkConditions', { offline: false, latency: ms, downloadThroughput: -1, uploadThroughput: -1 });
-    },
+    until,
     touchTap: async (testId) => {
       await s.carrier.call('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
       await settle();
@@ -457,6 +465,34 @@ function webkitSession(browser, url) {
     await page.waitForTimeout(150);
   };
   const settle = async (page) => { await page.waitForTimeout(150); if (stepped.has(page)) await advance(page, FRAME_MS); };
+  const pageTime = async (page) => {
+    const now = await page.evaluate(() => performance.now());
+    if (!Number.isInteger(now)) throw new Error(`the page's clock reads ${now}, not a whole millisecond`);
+    return now;
+  };
+  const advanceTo = async (page, time) => {
+    const now = await pageTime(page);
+    if (time < now) throw new Error(`advanceTo: ${time} is before the page's time, ${now}`);
+    await advance(page, time - now);
+  };
+  const alignDeadline = async (page, ms, side) => {
+    if (!['early', 'late'].includes(side)) throw new Error(`alignDeadline: side ${JSON.stringify(side)} is neither 'early' nor 'late'`);
+    const offset = (side === 'early' ? 1 : 0) - ((await pageTime(page)) + ms);
+    await advance(page, ((offset % FRAME_MS) + FRAME_MS) % FRAME_MS);
+  };
+  const stamp = async (page, testId, type) => {
+    const key = `${testId} ${type}`;
+    await page.locator(`[data-testid="${testId}"]`).evaluate((el, [key, type]) => {
+      window.__stamps ??= {};
+      delete window.__stamps[key];
+      el.addEventListener(type, () => { window.__stamps[key] ??= performance.now(); }, { capture: true, once: true });
+    }, [key, type]);
+    return async () => {
+      const at = await page.evaluate((key) => window.__stamps?.[key] ?? null, key);
+      if (at === null) throw new Error(`no ${type} reached ${testId}`);
+      return at;
+    };
+  };
   const contexts = [];
   const errors = [];
   const pageAt = async (button, { touch = false, clock = 'agent' } = {}) => {
@@ -503,6 +539,10 @@ function webkitSession(browser, url) {
       await settle(page);
     },
     advance,
+    advanceTo,
+    alignDeadline,
+    frameAtOrAfter: (time) => Math.ceil(time / FRAME_MS) * FRAME_MS,
+    stamp,
     errors: () => [...errors],
     close: async () => { for (const context of contexts) await context.close(); },
     equal: (actual, expected, what) => {
