@@ -1,0 +1,37 @@
+test "Avatar shows its image once it loads, keeps the fallback for one that fails, and shows only the fallback without a source"
+  tap "page-avatar"
+  clock +300 real
+  expect text "last-action" == "ada: loaded"
+  expect tree missing "avatar-ada-fallback"
+  expect tree has "avatar-grace-fallback"
+  expect text "avatar-grace-fallback" == "GH"
+  expect tree has "avatar-alan-fallback"
+  expect text "avatar-alan-fallback" == "AT"
+  expect tree missing "avatar-hedy-fallback"
+  expect text "avatar-log" == "ada:loaded, grace:error, katherine:loaded, hedy:loaded"
+
+test "Avatar brings the fallback back when its source is removed, and shows a new source once it loads"
+  tap "page-avatar"
+  clock +300 real
+  expect tree missing "avatar-ada-fallback"
+  tap "avatar-remove"
+  clock settle
+  expect tree has "avatar-ada-fallback"
+  expect text "avatar-ada-fallback" == "AL"
+  tap "avatar-change"
+  clock +300 real
+  expect tree missing "avatar-ada-fallback"
+  expect text "last-action" == "ada: loaded"
+
+test "Avatar keeps the fallback when a loaded image's new source fails"
+  tap "page-avatar"
+  clock +300 real
+  expect tree missing "avatar-ada-fallback"
+  tap "avatar-break"
+  clock +300 real
+  expect tree has "avatar-ada-fallback"
+  expect text "last-action" == "ada: error"
+  tap "avatar-restore"
+  clock +300 real
+  expect tree missing "avatar-ada-fallback"
+  expect text "last-action" == "ada: loaded"

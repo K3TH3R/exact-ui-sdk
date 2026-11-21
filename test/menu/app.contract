@@ -1,0 +1,76 @@
+use Menu, MenuCheckboxItem, MenuGroup, MenuItem, MenuRadioItem, MenuSeparator from "exact-ui-sdk/menu"
+
+component Fixture
+  state lastAction = ""
+  state page = "all"
+  action report(text: string)
+    lastAction = text
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "menu"
+        MenuPage(onReport=report)
+      else if page == "menu-cases"
+        MenuCasesPage(onReport=report)
+      else
+        button "Menu page" testId="page-menu" press=showPage("menu")
+        button "Menu cases page" testId="page-menu-cases" press=showPage("menu-cases")
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component MenuCasesPage
+  props
+    onReport: action
+  state align = "left"
+  action alignTo(next: string)
+    align = next
+  action keepPinned(next: bool)
+    onReport(next ? "pinned" : "unpinned")
+  action alignRight
+    align = "right"
+  view
+    column
+      button "Align right" testId="cases-align-right" press=alignRight
+      Menu(id="cases-edit", label="Edit", disabled=false)
+        MenuCheckboxItem(id="cases-pinned", label="Pinned", checked=true, disabled=false, onChange=keepPinned)
+        MenuSeparator()
+        MenuGroup(id="cases-align", label="Align")
+          MenuRadioItem(id="cases-left", value="left", label="Left", checked=(align == "left"), disabled=false, onChange=alignTo)
+          MenuRadioItem(id="cases-right", value="right", label="Right", checked=(align == "right"), disabled=false, onChange=alignTo)
+      Menu(id="cases-locked", label="Locked", disabled=true)
+        MenuItem(id="cases-unlock", menu="cases-locked", label="Unlock", disabled=false, onSelect=onReport("unlock"))
+
+component MenuPage
+  props
+    onReport: action
+  state sidebar = true
+  state statusbar = false
+  state sort = "name"
+  action showSidebar(next: bool)
+    sidebar = next
+  action showStatusbar(next: bool)
+    statusbar = next
+  action sortBy(next: string)
+    sort = next
+  action fromCode
+    showPopover("menu-file", source="menu-file-trigger")
+  view
+    column
+      button "Before" testId="menu-before"
+      Menu(id="menu-file", label="File", disabled=false)
+        MenuItem(id="menu-new", menu="menu-file", label="New file", disabled=false, onSelect=onReport("new"))
+        MenuItem(id="menu-open", menu="menu-file", label="Open…", disabled=false, onSelect=onReport("open"))
+        MenuItem(id="menu-save", menu="menu-file", label="Save", disabled=true, onSelect=onReport("save"))
+        MenuSeparator()
+        MenuGroup(id="menu-view", label="View")
+          MenuCheckboxItem(id="menu-sidebar", label="Show sidebar", checked=sidebar, disabled=false, onChange=showSidebar)
+          MenuCheckboxItem(id="menu-statusbar", label="Show status bar", checked=statusbar, disabled=false, onChange=showStatusbar)
+        MenuSeparator()
+        MenuGroup(id="menu-sort", label="Sort by")
+          MenuRadioItem(id="menu-by-name", value="name", label="Name", checked=(sort == "name"), disabled=false, onChange=sortBy)
+          MenuRadioItem(id="menu-by-date", value="date", label="Date", checked=(sort == "date"), disabled=false, onChange=sortBy)
+          MenuRadioItem(id="menu-by-size", value="size", label="Size", checked=(sort == "size"), disabled=false, onChange=sortBy)
+        MenuSeparator()
+        MenuItem(id="menu-delete", menu="menu-file", label="Delete", disabled=false, onSelect=onReport("delete"))
+      button "After" testId="menu-after"
+      button "Open with controller" testId="menu-from-code" press=fromCode

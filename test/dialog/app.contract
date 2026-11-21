@@ -1,0 +1,171 @@
+use AlertDialog from "exact-ui-sdk/alert-dialog"
+use Dialog, DialogClose, DialogTrigger from "exact-ui-sdk/dialog"
+use Field from "exact-ui-sdk/field"
+use Input from "exact-ui-sdk/input"
+use OTPInput from "exact-ui-sdk/otp-input"
+use RadioGroup, RadioOption from "exact-ui-sdk/radio"
+
+component Fixture
+  state lastAction = ""
+  state page = "all"
+  action report(text: string)
+    lastAction = text
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "dialog"
+        DialogPage(onReport=report, nested=false, outside=true, radios=false)
+      else if page == "dialog-radios"
+        DialogPage(onReport=report, nested=false, outside=true, radios=true)
+      else if page == "dialog-nested"
+        DialogPage(onReport=report, nested=true, outside=true, radios=false)
+      else if page == "dialog-outside"
+        DialogPage(onReport=report, nested=false, outside=false, radios=false)
+      else if page == "dialog-rtl"
+        column direction="rtl"
+          DialogPage(onReport=report, nested=false, outside=true, radios=false)
+      else if page == "dialog-traps"
+        DialogTrapsPage()
+      else if page == "dialog-verify"
+        VerifyDialogPage()
+      else
+        button "Dialog page" testId="page-dialog" press=showPage("dialog")
+        button "Dialog page with radios" testId="page-dialog-radios" press=showPage("dialog-radios")
+        button "Nested dialog page" testId="page-dialog-nested" press=showPage("dialog-nested")
+        button "Dialog page without outside presses" testId="page-dialog-outside" press=showPage("dialog-outside")
+        button "Right-to-left dialog page" testId="page-dialog-rtl" press=showPage("dialog-rtl")
+        button "Verify dialog page" testId="page-dialog-verify" press=showPage("dialog-verify")
+        button "Dialog traps page" testId="page-dialog-traps" press=showPage("dialog-traps")
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component DialogPage
+  props
+    onReport: action
+    nested: bool
+    outside: bool
+    radios: bool
+  state name = "Ada"
+  state speed = "standard"
+  state closes = 0
+  state nestedCloses = 0
+  action edit(value: string)
+    name = value
+  action pickSpeed(next: string)
+    speed = next
+  action closed
+    closes = closes + 1
+  action nestedClosed
+    nestedCloses = nestedCloses + 1
+  action fromCode
+    showModal("profile")
+  action nothing
+    name = name
+  view
+    column
+      button "Before" testId="dialog-before"
+      DialogTrigger(id="profile-trigger", dialog="profile", label="Edit profile")
+      Dialog(id="profile", title="Profile settings", description="Make changes to your profile.", closeOnOutsidePress=outside, onClose=closed)
+        Field(id="profile-name", label="Display name", hint="", error="", value=name, autocomplete="off", inputMode="text", onInput=edit, onSubmit=nothing)
+        row flex-wrap="wrap" gap=8
+          button "Save" id="profile-save" testId="profile-save" press=onReport("save")
+          DialogClose(id="profile-close", dialog="profile", label="Close")
+        if nested
+          DialogTrigger(id="advanced-trigger", dialog="advanced", label="Advanced")
+          Dialog(id="advanced", title="Advanced settings", description="", closeOnOutsidePress=outside, onClose=nestedClosed)
+            DialogClose(id="advanced-done", dialog="advanced", label="Done")
+        if radios
+          RadioGroup(id="profile-speed", label="Speed", hint="", value=speed, options=[RadioOption(value="standard", label="Standard", description="", disabled=false), RadioOption(value="express", label="Express", description="", disabled=false)], disabled=false, onChange=pickSpeed)
+      button "Delete project" testId="dialog-project-trigger" commandfor="dialog-project" command="show-modal"
+      AlertDialog(id="dialog-project", title="Delete project?", description="This permanently deletes the project and its files.", confirmLabel="Delete", cancelLabel="Cancel", destructive=true, onConfirm=onReport("delete"), onCancel=nothing)
+      button "After" testId="dialog-after"
+      button "Open with controller" testId="dialog-from-code" press=fromCode
+      text `${closes}` testId="dialog-closes"
+      text `${nestedCloses}` testId="dialog-nested-closes"
+
+component DialogTrapsPage
+  state speed = "express"
+  state code = ""
+  state locked = false
+  state removed = false
+  state held = false
+  state finished = false
+  state gone = false
+  action goAway
+    gone = true
+  action pickSpeed(next: string)
+    speed = next
+  action edit(value: string)
+    code = value
+  action lock
+    locked = not locked
+  action remove
+    removed = true
+  action hold
+    held = true
+  action finish
+    finished = true
+  action nothing
+    code = code
+  view
+    column
+      button "Before" testId="traps-before"
+      DialogTrigger(id="speed-trigger", dialog="speed", label="Choose speed")
+      Dialog(id="speed", title="Shipping speed", description="", closeOnOutsidePress=true, onClose=nothing)
+        RadioGroup(id="speed-choice", label="Speed", hint="", value=speed, options=[RadioOption(value="standard", label="Standard", description="", disabled=false), RadioOption(value="express", label="Express", description="", disabled=false)], disabled=false, onChange=pickSpeed)
+        DialogClose(id="speed-close", dialog="speed", label="Close")
+      DialogTrigger(id="lock-trigger", dialog="lock", label="Enter code")
+      Dialog(id="lock", title="Code", description="", closeOnOutsidePress=true, onClose=nothing)
+        if not removed
+          Input(id="lock-code", value=code, type="text", autocomplete="off", inputMode="text", labelledBy="lock-title", describedBy="", invalid=false, disabled=locked, readOnly=false, onInput=edit, onSubmit=nothing)
+        button "Lock" id="lock-toggle" testId="lock-toggle" press=lock
+        button "Hold" id="lock-hold" testId="lock-hold" press=hold disabled=held
+        button "Remove code" id="lock-remove" testId="lock-remove" press=remove
+        DialogClose(id="lock-close", dialog="lock", label="Close")
+        button "Finish" id="lock-finish" testId="lock-finish" press=finish disabled=finished
+      DialogTrigger(id="empty-trigger", dialog="empty", label="Show notice")
+      Dialog(id="empty", title="Notice", description="Press Escape to close.", closeOnOutsidePress=true, onClose=nothing)
+      DialogTrigger(id="five-trigger", dialog="five", label="Five buttons")
+      Dialog(id="five", title="Five", description="", closeOnOutsidePress=true, onClose=nothing)
+        button "One" id="five-1" testId="five-1"
+        button "Two" id="five-2" testId="five-2"
+        if not gone
+          button "Three" id="five-3" testId="five-3" press=goAway
+        button "Four" id="five-4" testId="five-4"
+        button "Five" id="five-5" testId="five-5"
+      DialogTrigger(id="busy-trigger", dialog="busy", label="Verify while busy")
+      Dialog(id="busy", title="Checking your code", description="", closeOnOutsidePress=false, onClose=nothing)
+        OTPInput(id="busy-code", label="Verification code", hint="", error="", value="123456", length=6, pattern="digits", disabled=true, onChange=edit, onComplete=edit)
+        DialogClose(id="busy-cancel", dialog="busy", label="Cancel")
+      DialogTrigger(id="plans-trigger", dialog="plans", label="See plans")
+      Dialog(id="plans", title="Plans", description="", closeOnOutsidePress=true, onClose=nothing)
+        RadioGroup(id="plans-choice", label="Plan", hint="", value="pro", options=[RadioOption(value="free", label="Free", description="", disabled=false), RadioOption(value="pro", label="Pro", description="", disabled=false)], disabled=true, onChange=pickSpeed)
+        DialogClose(id="plans-close", dialog="plans", label="Close")
+      button "After" testId="traps-after"
+
+component VerifyDialogPage
+  state code = ""
+  state log = ""
+  state verified = false
+  action edit(value: string)
+    code = value
+  action complete(value: string)
+    log = `${log}complete ${value};`
+    verified = true
+    close("proof")
+  action closed
+    code = ""
+    log = verified ? `${log}closed;` : `${log}cancelled;`
+    verified = false
+    showModal("proof-done")
+  action nothing
+    code = code
+  view
+    column
+      DialogTrigger(id="proof-trigger", dialog="proof", label="Verify it is you")
+      Dialog(id="proof", title="Confirm it is you", description="Enter the code we sent.", closeOnOutsidePress=true, onClose=closed)
+        OTPInput(id="proof-code", label="Verification code", hint="", error="", value=code, length=6, pattern="digits", disabled=false, onChange=edit, onComplete=complete)
+        DialogClose(id="proof-cancel", dialog="proof", label="Cancel")
+      Dialog(id="proof-done", title="Verified", description="", closeOnOutsidePress=true, onClose=nothing)
+        DialogClose(id="proof-done-close", dialog="proof-done", label="Done")
+      text log testId="proof-log"

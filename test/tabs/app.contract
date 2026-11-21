@@ -1,0 +1,84 @@
+use Input from "exact-ui-sdk/input"
+use Label from "exact-ui-sdk/label"
+use Tabs, TabsPanel, TabsTab, tabsSelected from "exact-ui-sdk/tabs"
+
+component Fixture
+  state lastAction = ""
+  state page = "all"
+  action report(text: string)
+    lastAction = text
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "tabs"
+        TabsPage(onReport=report, onBack=showPage("all"), start="account", cancel="", orientation="horizontal", activation="automatic")
+      else if page == "tabs-manual"
+        TabsPage(onReport=report, onBack=showPage("all"), start="account", cancel="", orientation="horizontal", activation="manual")
+      else if page == "tabs-vertical"
+        TabsPage(onReport=report, onBack=showPage("all"), start="account", cancel="", orientation="vertical", activation="automatic")
+      else if page == "tabs-cancel"
+        TabsPage(onReport=report, onBack=showPage("all"), start="account", cancel="notifications", orientation="horizontal", activation="automatic")
+      else if page == "tabs-manual-cancel"
+        TabsPage(onReport=report, onBack=showPage("all"), start="account", cancel="notifications", orientation="horizontal", activation="manual")
+      else if page == "tabs-no-default"
+        TabsPage(onReport=report, onBack=showPage("all"), start="", cancel="", orientation="horizontal", activation="automatic")
+      else if page == "tabs-vertical-rtl"
+        column direction="rtl"
+          TabsPage(onReport=report, onBack=showPage("all"), start="account", cancel="", orientation="vertical", activation="automatic")
+      else if page == "tabs-rtl"
+        column direction="rtl"
+          TabsPage(onReport=report, onBack=showPage("all"), start="account", cancel="", orientation="horizontal", activation="automatic")
+      else
+        button "Tabs page" testId="page-tabs" press=showPage("tabs")
+        button "Tabs page with manual activation" testId="page-tabs-manual" press=showPage("tabs-manual")
+        button "Vertical tabs page" testId="page-tabs-vertical" press=showPage("tabs-vertical")
+        button "Tabs page that cancels Notifications" testId="page-tabs-cancel" press=showPage("tabs-cancel")
+        button "Tabs page with manual activation that cancels Notifications" testId="page-tabs-manual-cancel" press=showPage("tabs-manual-cancel")
+        button "Tabs page without a default" testId="page-tabs-no-default" press=showPage("tabs-no-default")
+        button "Right-to-left tabs page" testId="page-tabs-rtl" press=showPage("tabs-rtl")
+        button "Right-to-left vertical tabs page" testId="page-tabs-vertical-rtl" press=showPage("tabs-vertical-rtl")
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component TabsPage
+  props
+    onReport: action
+    onBack: action
+    start: string
+    cancel: string
+    orientation: string
+    activation: string
+  state tab = start
+  state asks = 0
+  state password = ""
+  derive tabs = [TabsTab(value="account", label="Account", disabled=false), TabsTab(value="password", label="Password", disabled=false), TabsTab(value="billing", label="Billing", disabled=true), TabsTab(value="notifications", label="Notifications", disabled=false)]
+  derive shown = tabsSelected(tabs, tab)
+  action pick(next: string)
+    asks = asks + 1
+    if next != cancel
+      tab = next
+      onReport(next)
+  action showNotifications
+    tab = "notifications"
+  action editPassword(next: string)
+    password = next
+  action keep
+    password = password
+  view
+    column
+      button "Before" testId="tabs-before"
+      Tabs(id="settings", label="Settings", value=tab, tabs=tabs, orientation=(orientation == "vertical" ? "vertical" : "horizontal"), activation=(activation == "manual" ? "manual" : "automatic"), onChange=pick)
+        TabsPanel(tabs="settings", value="account", selected=shown, tabStop=true)
+          text "Manage your account details."
+        TabsPanel(tabs="settings", value="password", selected=shown, tabStop=false)
+          text "Change your password."
+          Label(id="current-password-label", control="current-password", label="Current password", disabled=false)
+          Input(id="current-password", value=password, type="password", autocomplete="current-password", inputMode="text", labelledBy="current-password-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=editPassword, onSubmit=keep)
+        TabsPanel(tabs="settings", value="billing", selected=shown, tabStop=true)
+          text "Billing is managed by your organization."
+        TabsPanel(tabs="settings", value="notifications", selected=shown, tabStop=true)
+          text "Choose what we email you about."
+      button "After" testId="tabs-after"
+      button "Show notifications" testId="tabs-show-notifications" press=showNotifications
+      button "Back to all pages" testId="tabs-back" press=onBack
+      text `${asks}` testId="tabs-asks"

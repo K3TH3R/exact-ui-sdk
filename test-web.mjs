@@ -7,26 +7,35 @@ import { pathToFileURL } from 'node:url';
 
 if (!process.env.EXACT) throw new Error('Set EXACT to the pinned Expo Exact checkout.');
 const exact = realpathSync(process.env.EXACT);
-const pin = JSON.parse(readFileSync(new URL('./compatibility.json', import.meta.url), 'utf8')).exact;
+const option = (flag, needs) => {
+  const at = process.argv.indexOf(flag);
+  if (at === -1) return null;
+  const value = process.argv[at + 1];
+  if (!value || value.startsWith('--')) throw new Error(`${flag} needs ${needs}.`);
+  return value;
+};
+const pin = option('--exact-commit', 'the Exact commit the tests require') ?? JSON.parse(readFileSync(new URL('./compatibility.json', import.meta.url), 'utf8')).exact;
 const revision = execFileSync('git', ['-C', exact, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 if (revision !== pin) throw new Error(`The compatibility tests require Exact ${pin}. Found ${revision}.`);
 const subject = process.cwd();
 const { name } = JSON.parse(readFileSync(join(subject, 'package.json'), 'utf8'));
+const fixtures = option('--fixture', 'the fixture app directory, such as test/select') ?? 'test';
+const holdsApp = (path) => existsSync(join(subject, path, 'app.contract'));
+const apps = holdsApp(fixtures) ? [fixtures] : existsSync(join(subject, fixtures)) ? readdirSync(join(subject, fixtures), { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => `${fixtures}/${entry.name}`).filter(holdsApp).sort() : [];
+if (!apps.length) throw new Error(`${fixtures} holds no app.contract, and no directory in it does.`);
 const dirs = [];
-const grepAt = process.argv.indexOf('--grep');
-const grep = grepAt === -1 ? null : process.argv[grepAt + 1];
-if (grepAt !== -1 && !grep) throw new Error('--grep needs the text a test or check name contains.');
+const grep = option('--grep', 'the text a test or check name contains');
 const shards = Number(process.env.TEST_TOTAL_SHARDS ?? 1);
 const shard = Number(process.env.TEST_SHARD_INDEX ?? 0);
 if (process.env.TEST_SHARD_STATUS_FILE) writeFileSync(process.env.TEST_SHARD_STATUS_FILE, '');
 
-function testBlocks(source) {
+function testBlocks(app, source) {
   const lines = source.split('\n');
   const starts = lines.flatMap((line, at) => (/^test\s/.test(line) ? [at] : []));
   const shared = lines.flatMap((line, at) => (at > (starts[0] ?? lines.length) && /^\S/.test(line) && !/^test\s/.test(line) ? [at + 1] : []));
   const nameOf = (start) => {
     const declared = /^test\s+("(?:[^"\\]|\\.)*")/.exec(lines[start]);
-    if (!declared) throw new Error(`test/app.test.contract line ${start + 1}: a test declaration this runner cannot read the name of.`);
+    if (!declared) throw new Error(`${app}/app.test.contract line ${start + 1}: a test declaration this runner cannot read the name of.`);
     return JSON.parse(declared[1]);
   };
   return {
@@ -36,7 +45,7 @@ function testBlocks(source) {
   };
 }
 
-function select({ tests, checks, webkitChecks }) {
+function select(app, { tests, checks, webkitChecks }) {
   const named = (unit) => grep === null || unit.name.toLowerCase().includes(grep.toLowerCase());
   const units = [
     ...tests.map((unit) => ({ kind: 'test', unit })),
@@ -46,14 +55,14 @@ function select({ tests, checks, webkitChecks }) {
   const matched = units.filter(({ unit }) => named(unit));
   const finals = checks.filter((check) => check.afterAll);
   const namedFinals = finals.filter(named);
-  if (grep !== null && matched.length === 0 && namedFinals.length === 0) throw new Error(`--grep ${JSON.stringify(grep)} matches no test or check name.`);
+  if (grep !== null && matched.length === 0 && namedFinals.length === 0) return null;
   const mine = matched.filter((_, index) => index % shards === shard);
   const of = (kind) => mine.filter((entry) => entry.kind === kind).map((entry) => entry.unit);
   const chosen = { tests: of('test'), checks: of('check'), webkitChecks: of('webkit') };
   if (chosen.checks.length) chosen.checks.push(...finals);
   else if (shard === 0) chosen.checks.push(...namedFinals);
   if (grep !== null || shards > 1) {
-    const where = shards > 1 ? `shard ${shard + 1} of ${shards}` : 'this run';
+    const where = `${apps.length > 1 ? `${app}, ` : ''}${shards > 1 ? `shard ${shard + 1} of ${shards}` : 'this run'}`;
     console.log(`${where}: ${chosen.tests.length} of ${tests.length} web tests, ${chosen.checks.length} of ${checks.length} checks, ${chosen.webkitChecks.length} of ${webkitChecks.length} WebKit checks`);
   }
   return chosen;
@@ -65,15 +74,25 @@ function writable(path) {
   if (stat.isDirectory()) for (const entry of readdirSync(path)) writable(join(path, entry));
 }
 
-function fixture() {
+let declared = null;
+function declaredCopy() {
+  if (declared) return declared;
+  declared = mkdtempSync(join(tmpdir(), 'exact-ui-sdk-package-'));
+  dirs.push(declared);
+  cpSync(subject, declared, { recursive: true, dereference: true, filter: (path) => path !== join(subject, 'test') });
+  return declared;
+}
+
+function fixture(appDir) {
   const dir = mkdtempSync(join(tmpdir(), 'exact-ui-sdk-test-'));
   dirs.push(dir);
-  cpSync(join(subject, 'test'), dir, { recursive: true, dereference: true });
+  cpSync(appDir, dir, { recursive: true, dereference: true });
   writable(dir);
   const dependency = join(dir, 'node_modules', name);
   mkdirSync(dirname(dependency), { recursive: true });
-  symlinkSync(subject, dependency, 'dir');
-  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fixture', private: true, dependencies: { [name]: 'file:' + subject } }));
+  const source = process.env.TEST_TARGET ? declaredCopy() : subject;
+  symlinkSync(source, dependency, 'dir');
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fixture', private: true, dependencies: { [name]: 'file:' + source } }));
   writeFileSync(join(dir, 'app.json'), JSON.stringify({ name: 'Controls', app: { id: 'dev.example.controls', name: 'Controls' }, host: { web: {} } }));
   return dir;
 }
@@ -459,23 +478,30 @@ function webkitSession(browser, url) {
   };
 }
 
-async function runChecks(run, checks, webkitChecks) {
-  const dir = fixture();
+async function runChecks(run, appDir, checks, webkitChecks) {
+  pageErrors.length = 0;
+  const dir = fixture(appDir);
   if (await run({ dir, name: 'controls', exact2: exact, args: ['web-build'] })) throw new Error('the accessibility checks could not build the fixture');
   process.env.EXACT_APP_DIR = dir;
   const { open } = await import(pathToFileURL(join(exact, 'scripts/agent.mjs')).href);
   let failed = 0;
   for (const check of checks) {
     const s = await open({ host: 'web', app: 'controls', webDist: join(dir, 'target/web-dist') });
+    let passed = false;
     try {
       await s.clock('settle');
       await check.run(session(s));
-      console.log(`check "${check.name}": ok`);
+      passed = true;
     } catch (error) {
       failed += 1;
       console.log(`check "${check.name}": FAIL\n  ${error.message}`);
     } finally {
-      pageErrors.push(...(await hostErrors(s)).map((line) => `${check.name}: ${line}`));
+      const errors = await hostErrors(s);
+      pageErrors.push(...errors.map((line) => `${check.name}: ${line}`));
+      if (passed && errors.length) {
+        failed += 1;
+        console.log(`check "${check.name}": FAIL\n  console errors and page errors in its session: ${JSON.stringify(errors)}`);
+      } else if (passed) console.log(`check "${check.name}": ok`);
       await s.close();
     }
   }
@@ -525,27 +551,40 @@ try {
   process.env.EXACT_FEEDBACK = '0';
   const { run } = await import(pathToFileURL(join(exact, 'scripts/app-cli.mjs')).href);
   const partial = grep !== null || shards > 1;
-  const testFiles = readdirSync(join(subject, 'test')).filter((file) => file.endsWith('.test.contract'));
-  if (partial && testFiles.some((file) => file !== 'app.test.contract')) throw new Error(`--grep and shards choose web tests from test/app.test.contract alone; found ${testFiles.filter((file) => file !== 'app.test.contract').join(', ')}.`);
-  const testFile = join(subject, 'test/app.test.contract');
-  const { head, shared, blocks } = testBlocks(partial && existsSync(testFile) ? readFileSync(testFile, 'utf8') : '');
-  const ax = join(subject, 'test/app.ax.mjs');
-  const all = existsSync(ax) ? (await import(pathToFileURL(ax).href)).default : [];
-  const chosen = select({ tests: blocks, checks: all.filter((check) => !check.engine), webkitChecks: all.filter((check) => check.engine === 'webkit') });
-  let tests = 0;
-  if (!partial || chosen.tests.length) {
-    const dir = fixture();
-    if (partial && chosen.tests.length < blocks.length) {
-      if (shared.length) throw new Error(`test/app.test.contract can be run in part only while no top-level line other than a test follows its first test; found ${shared.map((line) => `line ${line}`).join(', ')}.`);
-      writeFileSync(join(dir, 'app.test.contract'), [...head, ...chosen.tests.flatMap((block) => block.lines), ''].join('\n'));
+  let failed = false;
+  let matched = false;
+  for (const app of apps) {
+    const appDir = join(subject, app);
+    const testFiles = readdirSync(appDir).filter((file) => file.endsWith('.test.contract'));
+    if (partial && testFiles.some((file) => file !== 'app.test.contract')) throw new Error(`--grep and shards choose web tests from ${app}/app.test.contract alone; found ${testFiles.filter((file) => file !== 'app.test.contract').join(', ')}.`);
+    const testFile = join(appDir, 'app.test.contract');
+    const { head, shared, blocks } = testBlocks(app, partial && existsSync(testFile) ? readFileSync(testFile, 'utf8') : '');
+    const ax = join(appDir, 'app.ax.mjs');
+    const all = existsSync(ax) ? (await import(pathToFileURL(ax).href)).default : [];
+    if (apps.length > 1 && !partial) console.log(`${app}:`);
+    const chosen = select(app, { tests: blocks, checks: all.filter((check) => !check.engine), webkitChecks: all.filter((check) => check.engine === 'webkit') });
+    if (!chosen) continue;
+    matched = true;
+    let tests = 0;
+    if (testFiles.length && (!partial || chosen.tests.length)) {
+      const dir = fixture(appDir);
+      if (partial && chosen.tests.length < blocks.length) {
+        if (shared.length) throw new Error(`${app}/app.test.contract can be run in part only while no top-level line other than a test follows its first test; found ${shared.map((line) => `line ${line}`).join(', ')}.`);
+        writeFileSync(join(dir, 'app.test.contract'), [...head, ...chosen.tests.flatMap((block) => block.lines), ''].join('\n'));
+      }
+      const environment = { ...process.env };
+      tests = await run({ dir, name: 'controls', exact2: exact, args: ['test', 'web'] });
+      for (const key of Object.keys(process.env)) if (!(key in environment)) delete process.env[key];
+      Object.assign(process.env, environment);
     }
-    const environment = { ...process.env };
-    tests = await run({ dir, name: 'controls', exact2: exact, args: ['test', 'web'] });
-    for (const key of Object.keys(process.env)) if (!(key in environment)) delete process.env[key];
-    Object.assign(process.env, environment);
+    const checks = chosen.checks.length || chosen.webkitChecks.length ? await runChecks(run, appDir, chosen.checks, chosen.webkitChecks) : 0;
+    if (tests || checks) failed = true;
   }
-  const checks = chosen.checks.length || chosen.webkitChecks.length ? await runChecks(run, chosen.checks, chosen.webkitChecks) : 0;
-  process.exitCode = tests || checks ? 1 : 0;
+  if (grep !== null && !matched) {
+    if (!process.env.TEST_TARGET) throw new Error(`--grep ${JSON.stringify(grep)} matches no test or check name.`);
+    console.log(`--grep ${JSON.stringify(grep)} matches no test or check name in this app.`);
+  }
+  process.exitCode = failed ? 1 : 0;
 } finally {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 }

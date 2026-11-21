@@ -1,0 +1,689 @@
+use AlertDialog from "exact-ui-sdk"
+use Button from "exact-ui-sdk"
+use Field from "exact-ui-sdk"
+use Input from "exact-ui-sdk"
+use InputClear from "exact-ui-sdk"
+use Label from "exact-ui-sdk"
+use OTPInput from "exact-ui-sdk"
+use Dialog, DialogClose, DialogTrigger from "exact-ui-sdk"
+use Menu, MenuCheckboxItem, MenuGroup, MenuItem, MenuRadioItem, MenuSeparator from "exact-ui-sdk"
+use RadioGroup, RadioOption from "exact-ui-sdk"
+use Select, SelectOption from "exact-ui-sdk"
+use Tabs, TabsPanel, TabsTab, tabsSelected from "exact-ui-sdk"
+use Toast, ToastQueue, ToastRegion, toastAdd, toastAway, toastDismiss, toastDismissAll, toastDue, toastExpire, toastHas, toastHold, toastQueue, toastRunning, toastUpdate from "exact-ui-sdk"
+use Announcements, Announcer, announce, announceDue, announceWrite, announcer, announcing from "exact-ui-sdk"
+use FocusRecovery, FocusRecoveryPart, focusHeld, focusRecovery, focusRekey, focusReplacement from "exact-ui-sdk"
+use Avatar from "exact-ui-sdk"
+use Tooltip, Tooltips, tooltipClose, tooltipDue, tooltipHover, tooltipOutside, tooltipPress, tooltipRunning, tooltipTick, tooltips from "exact-ui-sdk"
+use DateParts, addDays, addMonths, addYears, clampDate, dateParts, daysBetween, daysInMonth, endOfMonth, endOfWeek, firstDayOfWeek, isISODate, isSameMonth, isoDate, monthGrid, startOfMonth, startOfWeek, toISODate, weekday from "exact-ui-sdk"
+
+shape PageState
+  hasFocus: bool
+  visibilityState: string
+
+component Fixture
+  resource pageState = exactPage() as shape PageState
+  state question = ""
+  state waiting: string[] = []
+  state answers = ""
+  state askLater = false
+  state lastAction = ""
+  state page = "all"
+  action report(text: string)
+    lastAction = text
+  action showPage(name: string)
+    page = name
+  action ask(text: string)
+    if question == ""
+      question = text
+      showModal("queue")
+    else
+      waiting = waiting.concat([text])
+  action askFirst
+    ask("Delete A?")
+    askLater = true
+  action askSecond
+    askLater = false
+    ask("Delete B?")
+  action askOther
+    ask("Archive C?")
+  action askAgain
+    ask("Rename D?")
+  action finishQuestion(reply: string)
+    answers = `${answers}${question}=${reply};`
+    match first(waiting)
+      case some(text)
+        question = text
+        waiting = waiting.slice(1)
+        showModal("queue")
+      case none
+        question = ""
+  action answer
+    finishQuestion("yes")
+  action decline
+    finishQuestion("no")
+  state toasts = toastQueue(3)
+  state toastCount = 0
+  state toastDuration = 5000
+  state toastSide = "bottom"
+  state toastAlign = "end"
+  state toastShortcut = "F6"
+  state saving = ""
+  action showToasts(max: number, duration: number, side: string, align: string, shortcut: string)
+    toastShortcut = shortcut
+    toasts = toastQueue(max)
+    toastDuration = duration
+    toastSide = side
+    toastAlign = align
+    page = "toast"
+  action notify(t: Toast)
+    let next = toastCount + 1
+    toastCount = next
+    toasts = toastAdd(toasts, Toast(id=(t.id == "" ? `toast-${next}` : t.id), title=t.title, description=t.description, type=t.type, action=t.action, duration=(t.duration < 0 ? toastDuration : t.duration), dismissible=t.dismissible), performanceNow())
+  action saveWithPromise
+    saving = "saving"
+    notify(Toast(id="saving", title="Saving…", description="", type="loading", action="", duration=-1, dismissible=true))
+  action settlePromise
+    toasts = toastUpdate(toasts, Toast(id=saving, title="Saved", description="", type="success", action="", duration=toastDuration, dismissible=true), performanceNow())
+    saving = ""
+  action dismissAllToasts
+    toasts = toastDismissAll(toasts, performanceNow())
+  action updateAfterClose
+    lastAction = toastHas(toasts, "gone") ? "update after close: true" : "update after close: false"
+    toasts = toastUpdate(toasts, Toast(id="gone", title="Back", description="", type="default", action="", duration=-1, dismissible=true), performanceNow())
+  action changeToasts(next: ToastQueue)
+    toasts = next
+  state toastActs = 0
+  action toastActed(id: string, next: ToastQueue)
+    toasts = next
+    toastActs = toastActs + 1
+    lastAction = "action:Undo"
+  action dismissFocused
+    toasts = toastDismiss(toasts, toasts.focusedOn, performanceNow())
+  action dismissNewest
+    match first(toasts.entries)
+      case some(e)
+        toasts = toastDismiss(toasts, e.toast.id, performanceNow())
+      case none
+        toasts = toasts
+  action raceUpdate
+    let t = performanceNow()
+    toasts = toastUpdate(toastAdd(toasts, Toast(id="race", title="Race", description="", type="default", action="", duration=40, dismissible=true), t - 50), Toast(id="race", title="Race again", description="", type="default", action="", duration=40, dismissible=true), t)
+  action twoApart
+    let t = performanceNow()
+    toasts = toastAdd(toastAdd(toasts, Toast(id="apart-one", title="Apart one", description="", type="default", action="", duration=0, dismissible=true), t - 125), Toast(id="apart-two", title="Apart two", description="", type="default", action="", duration=0, dismissible=true), t)
+  action spaced(count: number, gap: number)
+    let t = performanceNow()
+    let one = toastAdd(toasts, Toast(id="spaced-1", title="Spaced 1", description="", type="default", action="", duration=0, dismissible=true), t - 5 * gap)
+    let two = toastAdd(one, Toast(id="spaced-2", title="Spaced 2", description="", type="default", action="", duration=0, dismissible=true), t - 4 * gap)
+    let three = toastAdd(two, Toast(id="spaced-3", title="Spaced 3", description="", type="default", action="", duration=0, dismissible=true), t - 3 * gap)
+    let four = toastAdd(three, Toast(id="spaced-4", title="Spaced 4", description="", type="default", action="", duration=0, dismissible=true), t - 2 * gap)
+    let five = toastAdd(four, Toast(id="spaced-5", title="Spaced 5", description="", type="default", action="", duration=0, dismissible=true), t - gap)
+    let six = toastAdd(five, Toast(id="spaced-6", title="Spaced 6", description="", type="default", action="", duration=0, dismissible=true), t)
+    toasts = count == 3 ? three : six
+  action updateBeforeRead
+    let t = performanceNow()
+    toasts = toastUpdate(toastAdd(toasts, Toast(id="upload", title="Uploading", description="", type="default", action="", duration=0, dismissible=true), t), Toast(id="upload", title="Uploaded", description="", type="default", action="", duration=0, dismissible=true), t)
+  action addAndDismiss
+    let t = performanceNow()
+    toasts = toastDismiss(toastAdd(toasts, Toast(id="flash", title="Flash", description="", type="default", action="", duration=0, dismissible=true), t), "flash", t)
+  action holdToasts
+    toasts = toastHold(toasts, true, performanceNow())
+  action releaseToasts
+    toasts = toastHold(toasts, false, performanceNow())
+  action toastDialogClosed
+    lastAction = "dialog closed"
+  action tickToasts
+    if toastDue(toasts, performanceNow())
+      toasts = toastExpire(toasts, performanceNow())
+  action awayToasts
+    toasts = toastAway(toasts, not (pageState.hasFocus and pageState.visibilityState == "visible"), performanceNow())
+  action placeToasts
+    showPopover("toasts")
+  task toastPlace key=true
+    change(placeToasts)
+  task toastTimer when toastRunning(toasts)
+    every(frame, tickToasts)
+  task toastAttention key=(pageState.hasFocus and pageState.visibilityState == "visible")
+    change(awayToasts)
+  task promise when saving != ""
+    after(300, settlePromise)
+  task second when askLater
+    after(10, askSecond)
+  view
+    column testId="page-root"
+      if page == "dialog-patterns"
+        DialogPatternsPage(onReport=report)
+      else if page == "toast"
+        ToastPage(spaced=spaced, notify=notify, saveWithPromise=saveWithPromise, dismissAll=dismissAllToasts, updateAfterClose=updateAfterClose, back=showPage("all"), dismissNewest=dismissNewest, dismissFocused=dismissFocused, raceUpdate=raceUpdate, twoApart=twoApart, updateBeforeRead=updateBeforeRead, addAndDismiss=addAndDismiss, hold=holdToasts, release=releaseToasts, dialogClosed=toastDialogClosed, acts=toastActs)
+      else
+        button "Label page" testId="page-label" press=showPage("label")
+        button "Forms page" testId="page-forms" press=showPage("forms")
+        button "Invalid forms page" testId="page-forms-invalid" press=showPage("forms-invalid")
+        button "Form page" testId="page-form" press=showPage("form")
+        button "Form page with server errors" testId="page-form-errors" press=showPage("form-errors")
+        button "Form kitchen sink page" testId="page-form-kitchen-sink" press=showPage("form-kitchen-sink")
+        button "OTP page" testId="page-otp-input" press=showPage("otp-input")
+        button "Disabled OTP page" testId="page-otp-input-disabled" press=showPage("otp-input-disabled")
+        button "Right-to-left OTP page" testId="page-otp-input-rtl" press=showPage("otp-input-rtl")
+        button "Forms page with Free" testId="page-forms-free" press=showPage("forms-free")
+        button "Forms page with Pro" testId="page-forms-pro" press=showPage("forms-pro")
+        button "Forms page with Enterprise" testId="page-forms-enterprise" press=showPage("forms-enterprise")
+        button "Forms page that cancels plan changes" testId="page-forms-cancel" press=showPage("forms-cancel")
+        button "Forms page with Pro that cancels plan changes" testId="page-forms-pro-cancel" press=showPage("forms-pro-cancel")
+        button "Forms page with a disabled plan" testId="page-forms-disabled" press=showPage("forms-disabled")
+        button "Right-to-left forms page" testId="page-forms-rtl" press=showPage("forms-rtl")
+        button "Field radios page" testId="page-field-radios" press=showPage("field-radios")
+        button "Radio isolation page" testId="page-radio-isolation" press=showPage("radio-isolation")
+        button "Field radios page with a disabled field" testId="page-field-radios-disabled" press=showPage("field-radios-disabled")
+        button "Dialog page" testId="page-dialog" press=showPage("dialog")
+        button "Dialog page with radios" testId="page-dialog-radios" press=showPage("dialog-radios")
+        button "Nested dialog page" testId="page-dialog-nested" press=showPage("dialog-nested")
+        button "Dialog page without outside presses" testId="page-dialog-outside" press=showPage("dialog-outside")
+        button "Right-to-left dialog page" testId="page-dialog-rtl" press=showPage("dialog-rtl")
+        button "Dialog patterns page" testId="page-dialog-patterns" press=showPage("dialog-patterns")
+        button "Verify dialog page" testId="page-dialog-verify" press=showPage("dialog-verify")
+        button "Dialog traps page" testId="page-dialog-traps" press=showPage("dialog-traps")
+        button "Menu page" testId="page-menu" press=showPage("menu")
+        button "Menu cases page" testId="page-menu-cases" press=showPage("menu-cases")
+        button "Toast page" testId="page-toast" press=showToasts(3, 5000, "bottom", "end", "F6")
+        button "Toast page lasting 400 ms" testId="page-toast-400" press=showToasts(3, 400, "bottom", "end", "F6")
+        button "Toast page lasting 300 ms" testId="page-toast-300" press=showToasts(3, 300, "bottom", "end", "F6")
+        button "Toast page lasting 500 ms" testId="page-toast-500" press=showToasts(3, 500, "bottom", "end", "F6")
+        button "Toast page lasting 600 ms" testId="page-toast-600" press=showToasts(3, 600, "bottom", "end", "F6")
+        button "Toast page showing two" testId="page-toast-max-2" press=showToasts(2, 5000, "bottom", "end", "F6")
+        button "Toast page showing six" testId="page-toast-max-6" press=showToasts(6, 5000, "bottom", "end", "F6")
+        button "Toast page showing one for 1500 ms" testId="page-toast-max-1" press=showToasts(1, 1500, "bottom", "end", "F6")
+        button "Toast page at the top start" testId="page-toast-top-start" press=showToasts(3, 5000, "top", "start", "F6")
+        button "Toast page with Alt+T" testId="page-toast-alt-t" press=showToasts(3, 5000, "bottom", "end", "Alt+T")
+        button "Toast page without a shortcut" testId="page-toast-no-shortcut" press=showToasts(3, 5000, "bottom", "end", "")
+        button "Tabs page" testId="page-tabs" press=showPage("tabs")
+        button "Avatar page" testId="page-avatar" press=showPage("avatar")
+        button "Select page" testId="page-select" press=showPage("select")
+        button "Select page with Banana" testId="page-select-banana" press=showPage("select-banana")
+        button "Select page with Grape" testId="page-select-grape" press=showPage("select-grape")
+        button "Select page that cancels changes" testId="page-select-cancel" press=showPage("select-cancel")
+        button "Disabled select page" testId="page-select-disabled" press=showPage("select-disabled")
+        button "Tooltip page" testId="page-tooltip" press=showPage("tooltip")
+        button "Tooltip page waiting 400 ms" testId="page-tooltip-400" press=showPage("tooltip")
+        button "Tooltip page waiting 300 ms" testId="page-tooltip-300" press=showPage("tooltip")
+        button "Tooltip page waiting 600 ms" testId="page-tooltip-600" press=showPage("tooltip")
+        button "Tooltip page waiting 800 ms" testId="page-tooltip-800" press=showPage("tooltip")
+        button "Tooltip page waiting 2000 ms" testId="page-tooltip-2000" press=showPage("tooltip")
+        button "Tooltip page opening at once" testId="page-tooltip-0" press=showPage("tooltip")
+        button "Tooltip page closing after 300 ms" testId="page-tooltip-close-300" press=showPage("tooltip")
+        button "Tooltip page below" testId="page-tooltip-bottom" press=showPage("tooltip")
+        button "Tooltip page at the top" testId="page-tooltip-top" press=showPage("tooltip")
+        button "Tooltip page open on press" testId="page-tooltip-keep" press=showPage("tooltip")
+        button "Tooltip page with disabled tooltips" testId="page-tooltip-off" press=showPage("tooltip")
+        button "Tooltip page with Publish" testId="page-tooltip-publish" press=showPage("tooltip")
+        button "Tooltip replay page" testId="page-tooltip-replay" press=showPage("tooltip-replay")
+        button "Announcements page" testId="page-announce" press=showPage("announce")
+        button "Focus recovery page" testId="page-focus" press=showPage("focus")
+        button "Date page" testId="page-date" press=showPage("date")
+        button "Tabs page with manual activation" testId="page-tabs-manual" press=showPage("tabs-manual")
+        button "Vertical tabs page" testId="page-tabs-vertical" press=showPage("tabs-vertical")
+        button "Tabs page that cancels Notifications" testId="page-tabs-cancel" press=showPage("tabs-cancel")
+        button "Tabs page with manual activation that cancels Notifications" testId="page-tabs-manual-cancel" press=showPage("tabs-manual-cancel")
+        button "Tabs page without a default" testId="page-tabs-no-default" press=showPage("tabs-no-default")
+        button "Right-to-left tabs page" testId="page-tabs-rtl" press=showPage("tabs-rtl")
+        button "Right-to-left vertical tabs page" testId="page-tabs-vertical-rtl" press=showPage("tabs-vertical-rtl")
+        Everything(onReport=report, askAgain=askAgain, askFirst=askFirst, askOther=askOther, answer=answer, decline=decline, question=question, answers=answers, waiting=waiting.length)
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text `${toasts.hovered ? "hovered" : "-"} ${toasts.focused ? "focused" : "-"} ${toasts.away ? "away" : "-"}` testId="toast-flags"
+      ToastRegion(id="toasts", label="Notifications", dismissLabel="Dismiss", queue=toasts, side=(toastSide == "top" ? "top" : "bottom"), align=(toastAlign == "start" ? "start" : toastAlign == "center" ? "center" : "end"), shortcut=toastShortcut, onChange=changeToasts, onAction=toastActed)
+
+component Everything
+  props
+    onReport: action
+    askAgain: action
+    askFirst: action
+    askOther: action
+    answer: action
+    decline: action
+    question: string
+    answers: string
+    waiting: number
+  view
+    column
+      button "Ask once more" testId="ask-again" press=askAgain
+      button "Ask a question" testId="ask-first" press=askFirst
+      button "Ask another" testId="ask-other" press=askOther
+      AlertDialog(id="queue", title=question, description="Answer to go on.", confirmLabel="Yes", cancelLabel="No", destructive=false, onConfirm=answer, onCancel=decline)
+      text answers testId="answers"
+      text `${waiting}` testId="waiting"
+      AuthControls(onReport=onReport)
+      CodeControls(onReport=onReport)
+      KitchenCodes()
+      TextControls()
+
+component AuthControls
+  props
+    onReport: action
+  state identifier = ""
+  state error = ""
+  state busy = false
+  state activations = 0
+  state submissions = 0
+  state confirmations = 0
+  state cancels = 0
+  state dialogLast = ""
+  state publishing = false
+  state failures = 0
+  state finishes = 0
+  state email = "ada@example.com"
+  state emailError = "This email bounced."
+  action edit(value: string)
+    identifier = value
+    error = ""
+  action save
+    onReport("save")
+  action editEmail(value: string)
+    email = value
+    emailError = ""
+  action fail
+    busy = false
+    failures = failures + 1
+  action pressSubmit
+    activations = activations + 1
+    submit()
+  action submit
+    if not busy
+      if identifier.trim() == ""
+        error = "Enter your identifier."
+        focus("identifier")
+      else
+        busy = true
+        submissions = submissions + 1
+        onReport("publishing")
+  action finish
+    busy = false
+    finishes = finishes + 1
+    onReport("published")
+  action confirm
+    confirmations = confirmations + 1
+    dialogLast = "confirmed"
+  action cancel
+    cancels = cancels + 1
+    dialogLast = "declined"
+  action pressDelete
+    onReport("delete")
+  action publish
+    if not publishing
+      publishing = true
+      onReport("publishing")
+  action finishPublishing
+    publishing = false
+    onReport("published")
+  action failPublishing
+    publishing = false
+  action deleteProject
+    onReport("delete")
+  action keepProject
+    onReport("keep")
+  action openReview
+    showModal("review")
+  action askBlurred
+    blur()
+    showModal("nested")
+  action openBoth
+    showModal("settings")
+    showModal("nested")
+  state renames = 0
+  state reviewPresses = 0
+  action rename
+    renames = renames + 1
+    onReport("rename")
+  action pressReview
+    reviewPresses = reviewPresses + 1
+  state reviewBusy = false
+  action toggleReviewBusy
+    reviewBusy = not reviewBusy
+  view
+    column testId="auth-form"
+      Field(id="identifier", label="Identifier", hint="Use your sign-in identifier.", error=error, value=identifier, autocomplete="username", inputMode="text", onInput=edit, onSubmit=submit)
+      Button(id="submit", label="Sign in", icon="", command="", commandfor="", disabled=false, pending=busy, onPress=pressSubmit)
+      Button(id="delete", label="Delete", icon="", command="", commandfor="", disabled=true, pending=busy, onPress=pressDelete)
+      button "Finish request" testId="finish" press=finish
+      Button(id="save", label="Save", icon="", command="", commandfor="", disabled=false, pending=false, onPress=save)
+      button "Fail request" testId="fail" press=fail
+      text identifier testId="identifier-value"
+      text `${activations}/${failures}/${finishes}` testId="request-log"
+      Field(id="email", label="Email", hint="Use a work address.", error=emailError, value=email, autocomplete="email", inputMode="email", onInput=editEmail, onSubmit=finish)
+      button "Review" testId="open" commandfor="review" command="show-modal"
+      button "Open from code" testId="open-from-code" press=openReview
+      button "Settings" testId="open-settings" commandfor="settings" command="show-modal"
+      button "Open both dialogs" testId="open-both" press=openBoth
+      dialog id="settings" testId="settings" aria-label="Settings"
+        text "Settings"
+        button "Delete account" testId="open-nested" commandfor="nested" command="show-modal"
+        button "Ask after blur" testId="ask-blurred" press=askBlurred
+        button "Done" testId="settings-done" commandfor="settings" command="close"
+        AlertDialog(id="nested", title="Delete account?", description="This cannot be undone.", confirmLabel="Delete", cancelLabel="Keep", destructive=true, onConfirm=confirm, onCancel=cancel)
+      AlertDialog(id="review", title="Continue?", description="Confirm this action.", confirmLabel="Continue", cancelLabel="Cancel", destructive=false, onConfirm=confirm, onCancel=cancel)
+      text `${activations}` testId="activations"
+      text `${submissions}` testId="submissions"
+      text `${confirmations}` testId="confirmations"
+      text `${cancels}` testId="cancels"
+      text dialogLast testId="dialog-last"
+      Button(id="publish", label="Publish", icon="", command="", commandfor="", disabled=false, pending=publishing, onPress=publish)
+      button "Finish publishing" testId="finish-publishing" press=finishPublishing
+      button "Fail publishing" testId="fail-publishing" press=failPublishing
+      button "Delete project" testId="open-project" commandfor="project" command="show-modal"
+      Button(id="rename-session", label="Rename session", icon="symbol:pencil", command="", commandfor="", disabled=false, pending=false, onPress=rename)
+      Button(id="review-button", label="Command dialog button", icon="", command="show-modal", commandfor="review", disabled=false, pending=false, onPress=pressReview)
+      Button(id="review-pending", label="Pending command button", icon="", command="show-modal", commandfor="review", disabled=false, pending=true, onPress=pressReview)
+      Button(id="review-busy", label="Busy command button", icon="", command="show-modal", commandfor="review", disabled=false, pending=reviewBusy, onPress=pressReview)
+      button "Toggle busy" testId="toggle-review-busy" press=toggleReviewBusy
+      button testId="raw-rename" aria-label="Native rename"
+        image "symbol:pencil"
+      Button(id="review-disabled", label="Disabled command button", icon="", command="show-modal", commandfor="review", disabled=true, pending=false, onPress=pressReview)
+      text `${renames}/${reviewPresses}` testId="button-log"
+      AlertDialog(id="project", title="Delete project?", description="This permanently deletes the project and its files.", confirmLabel="Delete", cancelLabel="Cancel", destructive=true, onConfirm=deleteProject, onCancel=keepProject)
+
+component CodeControls
+  props
+    onReport: action
+  state code = ""
+  state error = ""
+  state recovery = ""
+  state letters = ""
+  state rtl = ""
+  state locked = "12"
+  state completions = 0
+  state completed = ""
+  state clearOnComplete = false
+  state otpLength = 6
+  state calls = ""
+  action edit(value: string)
+    code = value
+    error = ""
+    calls = `change ${value}`
+    onReport(`code: ${value == "" ? "empty" : value}`)
+  action complete(value: string)
+    completions = completions + 1
+    completed = value
+    calls = `complete ${value}`
+    onReport(`complete: ${value}`)
+    if clearOnComplete
+      code = ""
+  action shorten
+    otpLength = 5
+  action widen
+    code = "１２３４５6"
+  action mix
+    code = "12a3456789"
+  action clearWhenComplete
+    clearOnComplete = true
+  action editLetters(value: string)
+    letters = value
+  action editRtl(value: string)
+    rtl = value
+  action editLocked(value: string)
+    locked = value
+  action refuse
+    code = ""
+    error = "That code didn't work. Enter the new code."
+    focus("otp")
+  action editRecovery(value: string)
+    recovery = value
+  state ignored = ""
+  action ignore(value: string)
+    ignored = ""
+  view
+    column
+      button "Before code" testId="before-otp"
+      column role="form" aria-label="Verify" testId="verify-form"
+        OTPInput(id="otp", label="Verification code", hint="Enter the 6-digit code we sent.", error=error, value=code, length=otpLength, pattern="digits", disabled=false, onChange=edit, onComplete=complete)
+        row
+          button "Verify" testId="verify"
+          button "Reset" testId="reset-code"
+      OTPInput(id="locked", label="Locked code", hint="", error="", value=locked, length=4, pattern="digits", disabled=true, onChange=editLocked, onComplete=ignore)
+      button "Refuse code" testId="refuse-otp" press=refuse
+      OTPInput(id="recovery", label="Recovery code", hint="", error="", value=recovery, length=8, pattern="alphanumeric", disabled=false, onChange=editRecovery, onComplete=ignore)
+      OTPInput(id="letters", label="Letter code", hint="", error="", value=letters, length=4, pattern="letters", disabled=false, onChange=editLetters, onComplete=ignore)
+      column direction="rtl" testId="rtl-box"
+        OTPInput(id="rtl", label="Right-to-left code", hint="", error="", value=rtl, length=4, pattern="digits", disabled=false, onChange=editRtl, onComplete=ignore)
+      text rtl testId="rtl-code"
+      button "Clear when complete" testId="clear-on-complete" press=clearWhenComplete
+      button "Shorten code" testId="shorten-otp" press=shorten
+      button "Full-width code" testId="widen-otp" press=widen
+      button "Mixed code" testId="mix-otp" press=mix
+      text code testId="code"
+      text calls testId="otp-calls"
+      text recovery testId="recovery-code"
+      text letters testId="letters-code"
+      text locked testId="locked-code"
+      text `${completions}` testId="completions"
+      text completed testId="completed"
+
+component KitchenCode
+  props
+    id: string
+    length: number
+    pattern: enum<"digits", "letters", "alphanumeric">
+    start: string
+    disabled: bool
+    invalid: bool
+    upper: bool
+    verifies: bool
+    preset: string
+  state typed = ""
+  state edited = false
+  state wrong = false
+  state log = ""
+  derive code = edited ? typed : start
+  action edit(value: string)
+    typed = upper ? value.toUpperCase() : value
+    edited = true
+    wrong = false
+  action done(value: string)
+    log = `complete "${value}"`
+    if verifies and value != "123456"
+      wrong = true
+  action clear
+    typed = ""
+    edited = true
+  action set
+    typed = preset
+    edited = true
+  view
+    column testId=`card-${id}`
+      OTPInput(id=id, label=id, hint="", error=((invalid or wrong) ? "Wrong code." : ""), value=code, length=length, pattern=pattern, disabled=disabled, onChange=edit, onComplete=done)
+      text code testId=`${id}-value`
+      text log testId=`${id}-log`
+      if preset != ""
+        row
+          button "clear" testId=`${id}-clear` press=clear
+          button `set ${preset}` testId=`${id}-set` press=set
+
+component KitchenCodes
+  view
+    column
+      KitchenCode(id="ks-length-4", length=4, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-length-6", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-length-8", length=8, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-length-overflow", length=4, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-pattern-digits", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-pattern-letters", length=6, pattern="letters", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-pattern-alphanumeric", length=6, pattern="alphanumeric", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-input-mode-text", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-input-mode-tel", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-groups-3-3", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-groups-2-2-2", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-groups-singles", length=4, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-default-value", length=6, pattern="digits", start="12", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-default-value-invalid", length=6, pattern="digits", start="12ab", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-controlled", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="123456")
+      KitchenCode(id="ks-controlled-uppercase", length=6, pattern="alphanumeric", start="", disabled=false, invalid=false, upper=true, verifies=false, preset="abc123")
+      KitchenCode(id="ks-controller", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-verify", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=true, preset="")
+      KitchenCode(id="ks-disabled", length=6, pattern="digits", start="12", disabled=true, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-fieldset", length=6, pattern="digits", start="12", disabled=true, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-invalid", length=6, pattern="digits", start="12", disabled=false, invalid=true, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-form-required", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-form-default", length=4, pattern="digits", start="4242", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-align-left", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-align-center", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-align-right", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      column direction="rtl"
+        KitchenCode(id="ks-rtl", length=6, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-masked", length=4, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="ks-debug", length=4, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="recovery4", length=4, pattern="alphanumeric", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="pair", length=2, pattern="digits", start="", disabled=false, invalid=false, upper=false, verifies=false, preset="")
+      KitchenCode(id="off", length=6, pattern="digits", start="", disabled=true, invalid=false, upper=false, verifies=false, preset="")
+
+component TextControls
+  state website = ""
+  state websiteReadOnly = false
+  state websiteDisabled = false
+  state clears = 0
+  state websiteLast = ""
+  state plan = "pro"
+  state showQuantity = false
+  state quantity = "1"
+  action editWebsite(value: string)
+    website = value
+    websiteLast = "input"
+  action clearWebsite
+    website = ""
+    clears = clears + 1
+    websiteLast = "clear"
+  action lockWebsite
+    websiteReadOnly = true
+  action unlockWebsite
+    websiteReadOnly = false
+  action disableWebsite
+    websiteDisabled = true
+  action pick(value: string)
+    plan = value
+  action reveal
+    showQuantity = true
+  action editQuantity(value: string)
+    quantity = value
+  action submitNothing
+    clears = clears
+  view
+    column
+      button "Before labels" testId="before-labels"
+      Label(id="website-label", control="website", label="Website", disabled=websiteDisabled)
+      row
+        Input(id="website", value=website, type="url", autocomplete="url", inputMode="url", labelledBy="website-label", describedBy="", invalid=false, disabled=websiteDisabled, readOnly=websiteReadOnly, onInput=editWebsite, onSubmit=submitNothing)
+        InputClear(id="website-clear", control="website", value=website, label="Clear website", disabled=websiteDisabled, readOnly=websiteReadOnly, onClear=clearWebsite)
+      button "Read-only website" testId="lock-website" press=lockWebsite
+      button "Editable website" testId="unlock-website" press=unlockWebsite
+      button "Disable website" testId="disable-website" press=disableWebsite
+      text website testId="website-value"
+      text `${clears}` testId="clears"
+      text websiteLast testId="website-last"
+      Label(id="volume-label", control="volume", label="Volume", disabled=false)
+      input type="range" id="volume" testId="volume" min=0 max=100 value=40 min-height=24 aria-labelledby="volume-label"
+      Label(id="plan-label", control=`plan-${plan}`, label="Plan", disabled=false)
+      column role="radiogroup" aria-labelledby="plan-label" testId="plan-group"
+        input type="radio" name="plan" value="free" id="plan-free" testId="plan-free" checked=(plan == "free") change=pick aria-label="Free"
+        input type="radio" name="plan" value="pro" id="plan-pro" testId="plan-pro" checked=(plan == "pro") change=pick aria-label="Pro"
+      Label(id="region-label", control="region-east", label="Region", disabled=true)
+      column role="radiogroup" aria-labelledby="region-label" aria-disabled=true testId="region-group"
+        input type="radio" name="region" value="east" id="region-east" testId="region-east" checked=false disabled=true aria-label="East"
+        input type="radio" name="region" value="west" id="region-west" testId="region-west" checked=false disabled=true aria-label="West"
+      Label(id="branch-label", control="branch", label="Branch", disabled=true)
+      Input(id="branch", value="North", type="text", autocomplete="off", inputMode="text", labelledBy="branch-label", describedBy="", invalid=false, disabled=true, readOnly=false, onInput=editQuantity, onSubmit=submitNothing)
+      Label(id="quantity-label", control="quantity", label="Quantity", disabled=false)
+      if showQuantity
+        Input(id="quantity", value=quantity, type="text", autocomplete="off", inputMode="numeric", labelledBy="quantity-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=editQuantity, onSubmit=submitNothing)
+      else
+        button "Show quantity" testId="show-quantity" press=reveal
+
+component DialogPatternsPage
+  props
+    onReport: action
+  state fileName = "notes.txt"
+  action edit(value: string)
+    fileName = value
+  action rename
+    showModal("rename")
+  action details
+    showModal("details")
+  action nothing
+    fileName = fileName
+  view
+    column
+      button "Before" testId="patterns-before"
+      Menu(id="patterns-file", label="File", disabled=false)
+        MenuItem(id="patterns-rename-item", menu="patterns-file", label="Rename", disabled=false, onSelect=rename)
+        MenuItem(id="patterns-close-item", menu="patterns-file", label="Close file", disabled=false, onSelect=onReport("close"))
+      DialogTrigger(id="patterns-rename-trigger", dialog="rename", label="Rename")
+      Dialog(id="rename", title="Rename file", description="", closeOnOutsidePress=true, onClose=nothing)
+        Field(id="rename-name", label="Name", hint="", error="", value=fileName, autocomplete="off", inputMode="text", onInput=edit, onSubmit=nothing)
+        DialogClose(id="rename-cancel", dialog="rename", label="Cancel")
+      Menu(id="patterns-edit", label="Edit", disabled=false)
+        MenuItem(id="patterns-details-item", menu="patterns-edit", label="Details", disabled=false, onSelect=details)
+      Dialog(id="details", title="File details", description="", closeOnOutsidePress=true, onClose=nothing)
+        DialogClose(id="details-done", dialog="details", label="Done")
+      button "After" testId="patterns-after"
+
+component ToastPage
+  props
+    spaced: action
+    notify: action
+    saveWithPromise: action
+    dismissAll: action
+    updateAfterClose: action
+    back: action
+    dismissNewest: action
+    dismissFocused: action
+    raceUpdate: action
+    twoApart: action
+    updateBeforeRead: action
+    addAndDismiss: action
+    hold: action
+    release: action
+    dialogClosed: action
+    acts: number
+  view
+    row flex-wrap="wrap" gap=8 align-items="flex-start"
+      button "Before" id="toast-before" testId="toast-before"
+      button "Show List" testId="toast-id-list" press=notify(Toast(id="list", title="List", description="", type="default", action="Open", duration=0, dismissible=true))
+      button "Show Polite" testId="toast-id-polite" press=notify(Toast(id="polite", title="Polite", description="", type="default", action="", duration=0, dismissible=true))
+      button "Show Shortcut" testId="toast-id-shortcut" press=notify(Toast(id="shortcut", title="Shortcut", description="", type="default", action="", duration=0, dismissible=true))
+      button "Outside the region" id="toasts-outside" testId="toasts-outside"
+      button "Show toast" testId="toast-basic" press=notify(Toast(id="", title="Event created", description="Sunday, December 3 at 9:00 AM", type="default", action="Undo", duration=-1, dismissible=true))
+      button "Show success" testId="toast-success" press=notify(Toast(id="", title="Changes saved", description="", type="success", action="", duration=-1, dismissible=true))
+      button "Show error" testId="toast-error" press=notify(Toast(id="", title="Upload failed", description="The file is too large.", type="error", action="", duration=-1, dismissible=true))
+      button "Save with promise" testId="toast-promise" press=saveWithPromise
+      DialogTrigger(id="toast-dialog-trigger", dialog="toast-dialog", label="Open dialog")
+      Dialog(id="toast-dialog", title="Edit profile", description="", closeOnOutsidePress=false, onClose=dialogClosed)
+        button "Notify from dialog" id="toast-from-dialog" testId="toast-from-dialog" press=notify(Toast(id="", title="Event created", description="Sunday, December 3 at 9:00 AM", type="default", action="Undo", duration=-1, dismissible=true))
+        DialogClose(id="toast-dialog-close", dialog="toast-dialog", label="Close")
+      button "After" id="toast-after" testId="toast-after"
+      button "Show Stays forever" testId="toast-stays" press=notify(Toast(id="", title="Stays", description="", type="default", action="", duration=0, dismissible=true))
+      button "Show Required" testId="toast-required" press=notify(Toast(id="", title="Required", description="", type="default", action="", duration=0, dismissible=false))
+      button "Show One" testId="toast-one" press=notify(Toast(id="", title="One", description="", type="default", action="", duration=0, dismissible=true))
+      button "Show Two" testId="toast-two" press=notify(Toast(id="", title="Two", description="", type="default", action="", duration=0, dismissible=true))
+      button "Show Three" testId="toast-three" press=notify(Toast(id="", title="Three", description="", type="default", action="", duration=0, dismissible=true))
+      button "Show First" testId="toast-first" press=notify(Toast(id="", title="First", description="", type="default", action="", duration=-1, dismissible=true))
+      button "Show Second" testId="toast-second" press=notify(Toast(id="", title="Second", description="", type="default", action="", duration=-1, dismissible=true))
+      button "Show Saved" testId="toast-saved" press=notify(Toast(id="", title="Saved", description="", type="default", action="", duration=-1, dismissible=true))
+      button "Show Synced" testId="toast-synced" press=notify(Toast(id="", title="Synced", description="", type="default", action="", duration=-1, dismissible=true))
+      button "Show Uploading" testId="toast-uploading" press=notify(Toast(id="upload", title="Uploading", description="", type="default", action="", duration=-1, dismissible=true))
+      button "Show Uploaded" testId="toast-uploaded" press=notify(Toast(id="upload", title="Uploaded", description="", type="default", action="", duration=-1, dismissible=true))
+      button "Show Gone" testId="toast-gone" press=notify(Toast(id="gone", title="Gone", description="", type="default", action="", duration=-1, dismissible=true))
+      button "Update Gone after it closed" testId="toast-update-gone" press=updateAfterClose
+      button "Dismiss all" testId="toast-dismiss-all" press=dismissAll
+      button "Back to all pages" testId="toast-back" press=back
+      button "Show Brief" testId="toast-brief" press=notify(Toast(id="", title="Brief", description="", type="default", action="", duration=40, dismissible=true))
+      button "Race an update past expiry" testId="toast-race" press=raceUpdate
+      button "Add two toasts 125 ms apart" testId="toast-apart" press=twoApart
+      button "Add three toasts 130 ms apart" testId="toast-spaced-130" press=spaced(3, 130)
+      button "Add three toasts 50 ms apart" testId="toast-spaced-50" press=spaced(3, 50)
+      button "Add six toasts 90 ms apart" testId="toast-spaced-90" press=spaced(6, 90)
+      button "Update Uploading before it is read" testId="toast-update-early" press=updateBeforeRead
+      button "Add Flash and dismiss it at once" testId="toast-flash" press=addAndDismiss
+      button "Dismiss the newest from the caller" testId="toast-dismiss-newest" press=dismissNewest
+      button "Dismiss the focused toast from the caller" testId="toast-dismiss-focused" press=dismissFocused
+      Button(id="toast-held-trigger", label="Open dialog holding announcements", icon="", command="show-modal", commandfor="toast-held-dialog", disabled=false, pending=false, onPress=hold)
+      Dialog(id="toast-held-dialog", title="Held announcements", description="", closeOnOutsidePress=false, onClose=release)
+        button "Notify while held" id="toast-from-held" testId="toast-from-held" press=notify(Toast(id="", title="Code sent", description="Check your email.", type="success", action="", duration=0, dismissible=true))
+        DialogClose(id="toast-held-close", dialog="toast-held-dialog", label="Close held")
+      text `${acts}` testId="toast-acts"

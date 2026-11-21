@@ -1,0 +1,63 @@
+use Dialog, DialogClose, DialogTrigger from "exact-ui-sdk/dialog"
+use Announcements, Announcer, announce, announceDue, announceWrite, announcer, announcing from "exact-ui-sdk/announce"
+
+component Fixture
+  state lastAction = ""
+  state page = "all"
+  state said = announcer()
+  action say(text: string, urgent: bool)
+    said = announce(said, text, (urgent ? "assertive" : "polite"), performanceNow())
+  action tickAnnouncer
+    if announceDue(said, performanceNow())
+      said = announceWrite(said, performanceNow())
+  action showPage(name: string)
+    page = name
+  task announceClock when announcing(said)
+    every(frame, tickAnnouncer)
+  view
+    column testId="page-root"
+      if page == "announce"
+        AnnouncePage(said=said, onSay=say)
+      else
+        button "Announcements page" testId="page-announce" press=showPage("announce")
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component AnnouncePage
+  props
+    said: Announcer
+    onSay: action
+  state notice = ""
+  state noticeError = false
+  state dialogNotice = ""
+  action sent
+    notice = "Code sent. Check your email."
+    noticeError = false
+    onSay("Code sent. Check your email.", false)
+  action refused
+    notice = "That code didn't work. Check it and try again."
+    noticeError = true
+    onSay("That code didn't work. Check it and try again.", true)
+  action refusedInDialog
+    dialogNotice = "That code has expired. We sent a new one."
+    onSay("That code has expired. We sent a new one.", true)
+  action dialogClosed
+    dialogNotice = ""
+  view
+    column gap=8 align-items="flex-start"
+      button "Copy" testId="announce-copy" press=onSay("Copied", false)
+      button "Fail to copy" testId="announce-fail" press=onSay("Couldn't copy", true)
+      button "Announce nothing" testId="announce-empty" press=onSay("", false)
+      button "Save" testId="announce-saving" press=onSay("Saving", false)
+      button "Saved" testId="announce-saved" press=onSay("Saved", false)
+      button "Send code" testId="notice-send" press=sent
+      button "Check code" testId="notice-check" press=refused
+      if notice != ""
+        text notice testId="notice" color=(noticeError ? "-exact-system-red" : "-exact-label")
+      DialogTrigger(id="announce-dialog-trigger", dialog="announce-dialog", label="Confirm it is you")
+      Dialog(id="announce-dialog", title="Confirm it is you", description="Enter the code we sent.", closeOnOutsidePress=false, onClose=dialogClosed)
+        if dialogNotice != ""
+          text dialogNotice testId="dialog-notice" color="-exact-system-red"
+        button "Check code in dialog" testId="dialog-check" press=refusedInDialog
+        DialogClose(id="announce-dialog-close", dialog="announce-dialog", label="Close")
+        Announcements(id="dialog-announcements", announcer=said)
+      Announcements(id="announcements", announcer=said)

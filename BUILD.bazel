@@ -1,4 +1,5 @@
 load("@aspect_rules_js//js:defs.bzl", "js_library", "js_test")
+load(":web_tests.bzl", "web_tests")
 
 js_library(
     name = "manifest",
@@ -10,45 +11,36 @@ js_test(
     name = "catalog_test",
     size = "small",
     args = ["--check"],
-    data = glob(["*.contract"]) + [
+    data = glob([
+        "*.contract",
+        "test/*/*.contract",
+        "test/*/*.json",
+        "test/*/*.mjs",
+    ]) + [
         "CATALOG.md",
         "README.md",
         "compatibility.json",
-        "test/app.ax.mjs",
-        "test/app.test.contract",
-        "test/tooltip-corpus.json",
-        "test/week-corpus.json",
+        "package.json",
         "upstream-inventory.json",
+        "web_test_inputs.bzl",
     ],
     entry_point = "catalog.mjs",
     visibility = ["//:__pkg__"],
 )
 
-js_test(
-    name = "web_test",
-    size = "large",
-    data = glob([
-        "*.contract",
-        "test/**",
-    ]) + [
-        "compatibility.json",
-        "package.json",
-        "test-web.mjs",
-    ],
-    entry_point = "bazel-web.mjs",
-    env_inherit = [
-        "EXACT",
-        "EXACT_TOOL_PATH",
-        "EXACT_UI_SDK_WEBKIT_CLIENTS",
-        "PLAYWRIGHT_BROWSERS_PATH",
-    ],
-    flaky = True,
-    shard_count = 4,
-    tags = ["manual"],
-    visibility = ["//:__pkg__"],
+web_tests(
+    name = "web",
+    shards = {
+        "otp-input": 3,
+        "toast": 2,
+    },
 )
 
 exports_files(
-    ["BUILD.bazel"],
+    [
+        "BUILD.bazel",
+        "web_test_inputs.bzl",
+        "web_tests.bzl",
+    ],
     visibility = ["//:__pkg__"],
 )

@@ -11,7 +11,7 @@ if (!['--check', '--write'].includes(mode) || !checkout) {
 }
 const dir = import.meta.dirname;
 const pins = JSON.parse(readFileSync(join(dir, 'compatibility.json'), 'utf8'));
-const target = join(dir, 'test/tooltip-corpus.json');
+const target = join(dir, 'test/tooltip/tooltip-corpus.json');
 const ts = createRequire(join(dir, 'package.json'))('typescript');
 const tree = mkdtempSync(join(tmpdir(), 'tooltip-corpus-'));
 execFileSync('sh', ['-c', 'git -C "$1" archive "$2" packages/core | tar -x -C "$3"', 'archive', checkout, pins.upstream, tree]);

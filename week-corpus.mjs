@@ -9,7 +9,7 @@ if (!['--check', '--write'].includes(mode) || !checkout) {
 }
 const dir = import.meta.dirname;
 const pins = JSON.parse(readFileSync(join(dir, 'compatibility.json'), 'utf8'));
-const target = join(dir, 'test/week-corpus.json');
+const target = join(dir, 'test/date/week-corpus.json');
 const ts = createRequire(join(dir, 'package.json'))('typescript');
 const source = execFileSync('git', ['-C', checkout, 'show', `${pins.upstream}:packages/core/src/foundation/date/week.ts`], { encoding: 'utf8' });
 const script = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText.replace(/^export \{[^}]*\};?\s*$/m, '');

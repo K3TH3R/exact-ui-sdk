@@ -1,0 +1,74 @@
+use DateParts, addDays, addMonths, addYears, clampDate, dateParts, daysBetween, daysInMonth, endOfMonth, endOfWeek, firstDayOfWeek, isISODate, isSameMonth, isoDate, monthGrid, startOfMonth, startOfWeek, toISODate, weekday from "exact-ui-sdk/date"
+
+shape ClockState
+  epochAtZero: number
+  utcOffset: number
+
+component Fixture
+  state lastAction = ""
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "date"
+        DatePage()
+      else
+        button "Date page" testId="page-date" press=showPage("date")
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+fn shownNumber(n: option<number>): string = match n { case some(v) => `${v}`, case none => "none" }
+fn shownParts(p: option<DateParts>): string = match p { case some(v) => `${v.year}/${v.month}/${v.day}`, case none => "none" }
+fn shownWeek(g: string[][], i: number): string = match g.at(i) { case some(w) => w.join(","), case none => "none" }
+fn shownCell(g: string[][], i: number, j: number): string = match g.at(i) { case some(w) => match w.at(j) { case some(d) => d, case none => "none" }, case none => "none" }
+
+component DatePage
+  resource time = exactTime() as shape ClockState
+  action german
+    setLocale("de")
+  action system
+    setLocale("")
+  action british
+    setLocale("en-GB")
+  state weekCorpus = ""
+  action weekEdited(value: string)
+    weekCorpus = value
+  view
+    column gap=4 align-items="flex-start"
+      button "Deutsch" testId="date-german" press=german
+      button "System language" testId="date-system" press=system
+      button "British English" testId="date-british" press=british
+      textarea id="week-corpus" testId="week-corpus" aria-label="First-day corpus" value=weekCorpus input=weekEdited width="100%" min-width=0 box-sizing="border-box"
+      text weekCorpus.split("\n").map(t => `${firstDayOfWeek(t)}`).join("") testId="week-answers"
+      text `${isISODate("2026-10-16")} ${isISODate("2028-02-29")} ${isISODate("2026-02-29")} ${isISODate("2026-13-01")} ${isISODate("2026-1-16")} ${isISODate("2026-10-16T00:00")} ${isISODate("")} ${isISODate("October 16")}` testId="date-iso"
+      text `${shownParts(dateParts("2026-10-16"))} ${isoDate(2026, 10, 16)} ${isoDate(33, 1, 5)} [${isoDate(2026, 2, 30)}] ${shownParts(dateParts("2026-02-30"))}` testId="date-parts"
+      text `${toISODate(1792076400000, time.utcOffset)} ${toISODate(1792162740000, time.utcOffset)} [${toISODate(0 / 0, 0)}]` testId="date-seen"
+      text `${toISODate(time.epochAtZero, time.utcOffset)} ${toISODate(time.epochAtZero, 0)} ${toISODate(time.epochAtZero, -420)}` testId="date-today"
+      text `${daysInMonth(2026, 1)} ${daysInMonth(2026, 4)} ${daysInMonth(2026, 2)} ${daysInMonth(2028, 2)} ${daysInMonth(1900, 2)} ${daysInMonth(2000, 2)} ${daysInMonth(2026, 13)}` testId="date-months"
+      text `${addDays("2026-10-31", 1)} ${addDays("2026-12-31", 1)} ${addDays("2026-03-01", -1)} ${addDays("2026-03-29", -1)} ${addDays("2026-10-16", 365)}` testId="date-add-days"
+      text `${addMonths("2026-01-31", 1)} ${addMonths("2028-01-31", 1)} ${addMonths("2026-03-31", -1)} ${addMonths("2026-11-16", 2)} ${addMonths("2026-01-16", -13)}` testId="date-add-months"
+      text `${addYears("2028-02-29", 1)} ${addYears("2026-10-16", -10)}` testId="date-add-years"
+      text `${addDays("9999-12-31", 1)} ${addMonths("0001-01-16", -1)} ${addYears("9999-06-01", 1)}` testId="date-bounds"
+      text `${shownNumber(daysBetween("2026-03-01", "2026-04-01"))} ${shownNumber(daysBetween("2026-10-20", "2026-10-16"))} ${shownNumber(daysBetween("2000-01-01", "2026-10-16"))}` testId="date-between"
+      text `${shownNumber(weekday("2026-10-16"))} ${shownNumber(weekday("2026-10-18"))} ${shownNumber(weekday("1970-01-01"))} ${shownNumber(weekday("1969-12-31"))} ${shownNumber(weekday("0001-01-01"))}` testId="date-weekday"
+      text `${startOfWeek("2026-10-16", 0)} ${startOfWeek("2026-10-16", 1)} ${startOfWeek("2026-10-12", 1)} ${startOfWeek("2026-10-16", 6)} ${endOfWeek("2026-10-16", 1)}` testId="date-weeks"
+      text `${endOfMonth("2026-02-10")} ${endOfMonth("2026-10-16")} ${endOfMonth("2028-02-10")} ${startOfMonth("2026-10-16")} ${isSameMonth("2026-10-01", "2026-10-31")} ${isSameMonth("2026-10-31", "2026-11-01")}` testId="date-month-ends"
+      text `${clampDate("2026-10-16", "2026-10-20", "")} ${clampDate("2026-10-16", "", "2026-10-01")} ${clampDate("2026-10-16", "", "")}` testId="date-clamp"
+      text `[${addDays("2026-02-30", 1)}] [${addMonths("2026-13-01", 1)}] [${startOfWeek("2026-02-30", 0)}] ${shownNumber(daysBetween("2026-02-30", "2026-03-01"))} ${shownNumber(weekday("2026-02-30"))}` testId="date-unreal"
+      text `${monthGrid("2026-10-16", 0, true).length} ${shownWeek(monthGrid("2026-10-16", 0, true), 0)} ${shownCell(monthGrid("2026-10-16", 0, true), 5, 6)}` testId="date-grid"
+      text `${shownCell(monthGrid("2026-10-01", 1, true), 0, 0)} ${shownCell(monthGrid("2026-11-01", 1, true), 0, 0)}` testId="date-grid-start"
+      text `${monthGrid("2026-02-01", 0, false).length} ${monthGrid("2026-10-01", 0, false).length} ${monthGrid("2026-08-01", 0, false).length} ${monthGrid("2026-02-30", 0, true).length}` testId="date-grid-weeks"
+      text `${firstDayOfWeek("en-US")} ${firstDayOfWeek("en-GB")} ${firstDayOfWeek("de")} ${firstDayOfWeek("pt-BR")} ${firstDayOfWeek("ar-EG")}` testId="date-first-day"
+      text `${firstDayOfWeek("en-US-u-fw-mon")} ${firstDayOfWeek("de-u-fw-sun")} ${firstDayOfWeek("zh-Hant-TW")} ${firstDayOfWeek("en-GB-u-fw-sun")}` testId="date-first-day-tag"
+      text `${firstDayOfWeek("en-CA")} ${firstDayOfWeek("fr-FR")} ${firstDayOfWeek("fa-IR")} ${firstDayOfWeek("dv-MV")}` testId="date-first-day-cldr"
+      text `${firstDayOfWeek("en-uſ")} ${firstDayOfWeek("en-US-u-fw-Kon")}` testId="date-first-day-bad"
+      text `${firstDayOfWeek("en-US-u-rg-gbzzzz")} ${firstDayOfWeek("en-u-rg-uszzzz")} ${firstDayOfWeek("de-DE-u-rg-egzzzz")} ${firstDayOfWeek("en-US-u-rg-gbzzzz-fw-sun")} ${firstDayOfWeek("en-US-u-fw-sat-rg-gbzzzz")}` testId="date-first-day-rg"
+      text `${endOfWeek("0001-01-01", 0)} [${startOfWeek("0001-01-01", 0)}] ${startOfWeek("0001-01-01", 1)} [${endOfWeek("9999-12-31", 1)}] [${endOfWeek("9999-12-31", 0)}] ${startOfWeek("9999-12-31", 0)}` testId="date-week-edges"
+      text `${shownWeek(monthGrid("0001-01-15", 0, true), 0)} | ${shownWeek(monthGrid("9999-12-15", 0, true), 4)} | ${shownWeek(monthGrid("9999-12-15", 0, true), 5)} | ${monthGrid("9999-12-15", 1, false).length} ${shownWeek(monthGrid("9999-12-15", 1, false), 4)}` testId="date-grid-edges"
+      text formatDate("2026-10-16", 0, "medium") testId="date-label"
+      text `${formatDate("2026-10-16", 0, "month-day")} ${formatDate("0033-01-05", 0, "medium")}` testId="date-label-day"
+      text formatDate("2026-10-16", 0, "month-year") testId="date-label-month"
+      text "Last used" role="heading" aria-level=2
+      text formatDay(time.epochAtZero - 3600000, time.epochAtZero, time.utcOffset, "day") testId="last-used-today"
+      text formatDay(time.epochAtZero - 86400000, time.epochAtZero, time.utcOffset, "day") testId="last-used-yesterday"
+      text formatDay(time.epochAtZero - 10 * 86400000, time.epochAtZero, time.utcOffset, "day") testId="last-used-older"

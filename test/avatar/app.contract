@@ -1,0 +1,59 @@
+use Avatar from "exact-ui-sdk/avatar"
+
+component Fixture
+  state lastAction = ""
+  state page = "all"
+  action report(text: string)
+    lastAction = text
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "avatar"
+        AvatarPage(onReport=report)
+      else
+        button "Avatar page" testId="page-avatar" press=showPage("avatar")
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component AvatarPage
+  props
+    onReport: action
+  state src = "assets/avatars/ada.png"
+  state missing = "assets/avatars/broken.png"
+  state mounts = 0
+  state log: string[] = []
+  action changeImage
+    src = "assets/avatars/ada-2.png"
+  action nextImage
+    src = "assets/avatars/ada-3.png"
+  action removeImage
+    src = ""
+  action restoreImage
+    src = "assets/avatars/ada.png"
+  action breakImage
+    src = missing
+  action remount
+    mounts = mounts + 1
+  action adaStatus(s: string)
+    onReport(`ada: ${s}`)
+    log = log.concat([`ada:${s}`])
+  action noted(who: string, s: string)
+    log = log.concat([`${who}:${s}`])
+  view
+    column gap=8 align-items="flex-start"
+      button "Before" testId="avatar-before"
+      row gap=8 flex-wrap="wrap"
+        for m in [mounts] key=`${m}`
+          Avatar(id="avatar-ada", src=src, alt="Ada Lovelace", fallback="AL", size="2.5rem", onStatus=adaStatus)
+        Avatar(id="avatar-grace", src=missing, alt="Grace Hopper", fallback="GH", size="2.5rem", onStatus=noted("grace"))
+        Avatar(id="avatar-alan", src="", alt="Alan Turing", fallback="AT", size="2.5rem", onStatus=noted("alan"))
+        Avatar(id="avatar-katherine", src="assets/avatars/slow.png", alt="Katherine Johnson", fallback="KJ", size="2.5rem", onStatus=noted("katherine"))
+        Avatar(id="avatar-hedy", src="assets/avatars/private.png", alt="Hedy Lamarr", fallback="HL", size="2.5rem", onStatus=noted("hedy"))
+      button "Change image" testId="avatar-change" press=changeImage
+      button "Next image" testId="avatar-next" press=nextImage
+      button "Remove image" testId="avatar-remove" press=removeImage
+      button "Restore image" testId="avatar-restore" press=restoreImage
+      button "Break image" testId="avatar-break" press=breakImage
+      button "Remount" testId="avatar-remount" press=remount
+      button "After" testId="avatar-after"
+      text log.join(", ") testId="avatar-log" overflow-wrap="anywhere"

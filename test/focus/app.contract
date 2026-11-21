@@ -1,0 +1,176 @@
+use FocusRecovery, FocusRecoveryPart, focusHeld, focusRecovery, focusRekey, focusReplacement from "exact-ui-sdk/focus"
+
+shape TreeItem
+  value: string
+  parent: string
+
+component Fixture
+  state lastAction = ""
+  state page = "all"
+  state recovery = focusRecovery()
+  state sessions = ["laptop", "phone", "tablet"]
+  state endingLater = ""
+  state tree = [TreeItem(value="a", parent=""), TreeItem(value="b", parent="a"), TreeItem(value="c", parent="")]
+  state todo = ["write", "review"]
+  state done: string[] = []
+  state movingLater = ""
+  state recoveryLog: string[] = []
+  state blanks = ["", "x"]
+  state draftKey = "draft"
+  state draftShown = true
+  action recovered(next: FocusRecovery)
+    recovery = next
+    recoveryLog = recoveryLog.concat([(next.held ? `[${next.holder}]` : "none")])
+  action removeBlank(key: string)
+    if focusHeld(recovery, key)
+      match focusReplacement(blanks, key)
+        case some(next)
+          focus(`blank-${next}`)
+        case none
+          focus("tree-heading")
+    blanks = blanks.filter(k => k != key)
+  action saveDraft
+    recovery = focusRekey(recovery, draftKey, "saved")
+    draftKey = "saved"
+  action removeDraft
+    if focusHeld(recovery, draftKey)
+      focus("draft-fallback")
+    draftShown = false
+  action endSession(id: string)
+    if focusHeld(recovery, id)
+      match focusReplacement(sessions, id)
+        case some(next)
+          focus(`end-${next}`)
+        case none
+          focus("devices-heading")
+    sessions = sessions.filter(s => s != id)
+  action endLater(id: string)
+    endingLater = id
+  action endPending
+    let id = endingLater
+    endingLater = ""
+    endSession(id)
+  action restoreSessions
+    sessions = ["laptop", "phone", "tablet"]
+  action removeTreeItem(value: string)
+    if focusHeld(recovery, value)
+      match first(tree.filter(t => t.value == value and t.parent != ""))
+        case some(t)
+          focus(`tree-${t.parent}`)
+        case none
+          focus("tree-heading")
+    tree = tree.filter(t => t.value != value)
+  action moveTask(t: string)
+    if todo.includes(t)
+      todo = todo.filter(x => x != t)
+      done = done.concat([t])
+    else
+      done = done.filter(x => x != t)
+      todo = todo.concat([t])
+    if focusHeld(recovery, t)
+      focus(`task-${t}`)
+  action moveTaskLater(t: string)
+    movingLater = t
+  action movePending
+    let t = movingLater
+    movingLater = ""
+    moveTask(t)
+  action showPage(name: string)
+    page = name
+  task sessionEnding when endingLater != ""
+    after(300, endPending)
+  task taskMoving when movingLater != ""
+    after(300, movePending)
+  view
+    column testId="page-root"
+      if page == "focus"
+        FocusPage(holder=(recovery.held ? `[${recovery.holder}]` : "none"), log=recoveryLog.join(","), blanks=blanks, draftKey=draftKey, draftShown=draftShown, onRemoveBlank=removeBlank, onSaveDraft=saveDraft, onRemoveDraft=removeDraft, sessions=sessions, tree=tree, todo=todo, done=done, onRecovery=recovered, onEnd=endSession, onEndLater=endLater, onRestore=restoreSessions, onRemoveTreeItem=removeTreeItem, onMove=moveTask, onMoveLater=moveTaskLater)
+      else
+        button "Focus recovery page" testId="page-focus" press=showPage("focus")
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component FocusPage
+  props
+    holder: string
+    log: string
+    blanks: string[]
+    draftKey: string
+    draftShown: bool
+    onRemoveBlank: action
+    onSaveDraft: action
+    onRemoveDraft: action
+    sessions: string[]
+    tree: TreeItem[]
+    todo: string[]
+    done: string[]
+    onRecovery: action
+    onEnd: action
+    onEndLater: action
+    onRestore: action
+    onRemoveTreeItem: action
+    onMove: action
+    onMoveLater: action
+  state locked = false
+  state frozen = false
+  action lock
+    locked = true
+    focus("focus-after")
+  action freeze
+    frozen = true
+    focus("focus-after")
+  action intoMain
+    focus("main-next")
+  view
+    column gap=8 align-items="flex-start"
+      text "Devices" id="devices-heading" testId="devices-heading" role="heading" aria-level=2 tabindex=-1
+      for s in sessions key=s
+        FocusRecoveryPart(part=s, ids=[`end-${s}`, `later-${s}`], onChange=onRecovery)
+          row gap=8 flex-wrap="wrap" testId=`session-${s}`
+            text s
+            button `End ${s}` id=`end-${s}` testId=`end-${s}` press=onEnd(s)
+            button `End ${s} later` id=`later-${s}` testId=`later-${s}` press=onEndLater(s)
+      button "Outside" id="focus-outside" testId="focus-outside"
+      button "End phone from outside" testId="focus-end-phone" press=onEnd("phone")
+      button "Restore sessions" testId="focus-restore" press=onRestore
+      text "Tree" id="tree-heading" testId="tree-heading" role="heading" aria-level=2 tabindex=-1
+      for t in tree key=t.value
+        FocusRecoveryPart(part=t.value, ids=[`tree-${t.value}`], onChange=onRecovery)
+          button `Remove ${t.value}` id=`tree-${t.value}` testId=`tree-${t.value}` press=onRemoveTreeItem(t.value)
+      text "To do" role="heading" aria-level=2
+      column testId="todo-list"
+        for x in todo key=x
+          FocusRecoveryPart(part=x, ids=[`task-${x}`, `task-later-${x}`], onChange=onRecovery)
+            row gap=8 flex-wrap="wrap"
+              button `Move ${x}` id=`task-${x}` testId=`task-${x}` press=onMove(x)
+              button `Move ${x} later` id=`task-later-${x}` testId=`task-later-${x}` press=onMoveLater(x)
+      text "Done" role="heading" aria-level=2
+      text done.join(",") testId="done-tasks"
+      column testId="done-list"
+        for x in done key=x
+          FocusRecoveryPart(part=x, ids=[`task-${x}`, `task-later-${x}`], onChange=onRecovery)
+            row gap=8 flex-wrap="wrap"
+              button `Move ${x}` id=`task-${x}` testId=`task-${x}` press=onMove(x)
+              button `Move ${x} later` id=`task-later-${x}` testId=`task-later-${x}` press=onMoveLater(x)
+      button "Lock" id="focus-lock" testId="focus-lock" disabled=locked press=lock
+      column inert=frozen
+        button "Freeze" id="focus-freeze" testId="focus-freeze" press=freeze
+      button "After" id="focus-after" testId="focus-after"
+      column id="focus-main" testId="focus-main" tabindex=-1
+        button "Next" id="main-next" testId="main-next"
+      button "Into main" testId="focus-into-main" press=intoMain
+      for k in blanks key=k
+        FocusRecoveryPart(part=k, ids=[`blank-${k}`], onChange=onRecovery)
+          button `Remove blank ${k}` id=`blank-${k}` testId=`blank-${k}` press=onRemoveBlank(k)
+      if draftShown
+        FocusRecoveryPart(part=draftKey, ids=["draft-save", "draft-remove"], onChange=onRecovery)
+          row gap=8 flex-wrap="wrap"
+            button `Save ${draftKey}` id="draft-save" testId="draft-save" press=onSaveDraft
+            button `Remove ${draftKey}` id="draft-remove" testId="draft-remove" press=onRemoveDraft
+      button "Draft fallback" id="draft-fallback" testId="draft-fallback"
+      FocusRecoveryPart(part="outer", ids=["focus-outer"], onChange=onRecovery)
+        column
+          button "Outer" id="focus-outer" testId="focus-outer"
+          FocusRecoveryPart(part="inner", ids=["focus-inner"], onChange=onRecovery)
+            button "Inner" id="focus-inner" testId="focus-inner"
+      text `holder:${holder}` testId="focus-holder"
+      text log testId="focus-log"

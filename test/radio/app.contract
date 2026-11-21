@@ -1,0 +1,115 @@
+use Field from "exact-ui-sdk/field"
+use RadioGroup, RadioOption from "exact-ui-sdk/radio"
+
+component Fixture
+  state lastAction = ""
+  state page = "all"
+  action report(text: string)
+    lastAction = text
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "forms"
+        FormsPage(onReport=report, invalid=false, plan="", disabled=false, cancel=false)
+      else if page == "forms-free"
+        FormsPage(onReport=report, invalid=false, plan="free", disabled=false, cancel=false)
+      else if page == "forms-pro"
+        FormsPage(onReport=report, invalid=false, plan="pro", disabled=false, cancel=false)
+      else if page == "forms-enterprise"
+        FormsPage(onReport=report, invalid=false, plan="enterprise", disabled=false, cancel=false)
+      else if page == "forms-cancel"
+        FormsPage(onReport=report, invalid=false, plan="", disabled=false, cancel=true)
+      else if page == "forms-pro-cancel"
+        FormsPage(onReport=report, invalid=false, plan="pro", disabled=false, cancel=true)
+      else if page == "forms-disabled"
+        FormsPage(onReport=report, invalid=false, plan="", disabled=true, cancel=false)
+      else if page == "forms-rtl"
+        column direction="rtl"
+          FormsPage(onReport=report, invalid=false, plan="free", disabled=false, cancel=false)
+      else if page == "field-radios"
+        FieldRadiosPage(disabledField=false)
+      else if page == "radio-isolation"
+        RadioIsolationPage()
+      else if page == "field-radios-disabled"
+        FieldRadiosPage(disabledField=true)
+      else
+        button "Forms page" testId="page-forms" press=showPage("forms")
+        button "Forms page with Free" testId="page-forms-free" press=showPage("forms-free")
+        button "Forms page with Pro" testId="page-forms-pro" press=showPage("forms-pro")
+        button "Forms page with Enterprise" testId="page-forms-enterprise" press=showPage("forms-enterprise")
+        button "Forms page that cancels plan changes" testId="page-forms-cancel" press=showPage("forms-cancel")
+        button "Forms page with Pro that cancels plan changes" testId="page-forms-pro-cancel" press=showPage("forms-pro-cancel")
+        button "Forms page with a disabled plan" testId="page-forms-disabled" press=showPage("forms-disabled")
+        button "Right-to-left forms page" testId="page-forms-rtl" press=showPage("forms-rtl")
+        button "Field radios page" testId="page-field-radios" press=showPage("field-radios")
+        button "Radio isolation page" testId="page-radio-isolation" press=showPage("radio-isolation")
+        button "Field radios page with a disabled field" testId="page-field-radios-disabled" press=showPage("field-radios-disabled")
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component FormsPage
+  props
+    onReport: action
+    invalid: bool
+    plan: string
+    disabled: bool
+    cancel: bool
+  state email = ""
+  state airplane = false
+  state chosen = ""
+  state picked = false
+  state changes = 0
+  derive value = picked ? chosen : plan
+  action editEmail(value: string)
+    email = value
+  action fly(next: bool)
+    airplane = next
+  action choose(next: string)
+    changes = changes + 1
+    onReport(`plan:${next}`)
+    if not cancel
+      chosen = next
+      picked = true
+  action nothing
+    email = email
+  view
+    column
+      button "Before" testId="forms-before"
+      input type="checkbox" switch id="forms-airplane" testId="forms-airplane" checked=airplane change=fly aria-label="Airplane mode"
+      RadioGroup(id="forms-plan", label="Plan", hint="You can change it later.", value=value, options=[RadioOption(value="free", label="Free", description="", disabled=false), RadioOption(value="pro", label="Pro", description="", disabled=false), RadioOption(value="team", label="Team", description="", disabled=true), RadioOption(value="enterprise", label="Enterprise", description="For large teams.", disabled=false)], disabled=disabled, onChange=choose)
+      Field(id="forms-email", label="Email", hint="We never share it.", error=(invalid ? "Enter a valid email." : ""), value=email, autocomplete="email", inputMode="email", onInput=editEmail, onSubmit=nothing)
+      button "After" testId="forms-after"
+      text `${changes}` testId="forms-changes"
+
+component FieldRadiosPage
+  props
+    disabledField: bool
+  state size = ""
+  state firstDisabled = false
+  action pick(next: string)
+    size = next
+  action flip
+    firstDisabled = not firstDisabled
+  view
+    column
+      button "Before" testId="sizes-before"
+      RadioGroup(id="sizes", label="Size", hint="", value=size, options=[RadioOption(value="small", label="Small", description="", disabled=(disabledField or firstDisabled)), RadioOption(value="medium", label="Medium", description="", disabled=false), RadioOption(value="large", label="Large", description="", disabled=false)], disabled=false, onChange=pick)
+      button "After" testId="sizes-after"
+      button "Disable Small" testId="sizes-disable" press=flip
+
+component RadioIsolationPage
+  state size = ""
+  state color = ""
+  state smallDisabled = false
+  action pickSize(next: string)
+    size = next
+  action pickColor(next: string)
+    color = next
+  action disableSmall
+    smallDisabled = true
+  view
+    column
+      RadioGroup(id="pair", label="Size", hint="", value=size, options=[RadioOption(value="small", label="Small", description="", disabled=smallDisabled), RadioOption(value="medium", label="Medium", description="", disabled=false)], disabled=false, onChange=pickSize)
+      RadioGroup(id="pair-small-alone", label="Colour", hint="", value=color, options=[RadioOption(value="red", label="Red", description="", disabled=false), RadioOption(value="blue", label="Blue", description="", disabled=false)], disabled=false, onChange=pickColor)
+      button "Disable Small" testId="pair-disable" press=disableSmall
+      text `${size}/${color}` testId="pair-values"
