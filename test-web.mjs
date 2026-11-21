@@ -98,6 +98,7 @@ function fixture(appDir) {
 }
 
 const PAGE_ERROR = /^(console\.error|exception|error):/;
+const FRAME_MS = 16;
 const pageErrors = [];
 const AX_LIMIT = 2000;
 const TEXT = `const normal = (value) => value.replace(/[\\u200b\\u00ad]/g, '').trim().replace(/\\s+/g, ' ');
@@ -241,7 +242,7 @@ function session(s) {
       await s.carrier.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
       await settle();
     },
-    wait: async (ms) => { await s.clock(`+${ms}`); await settle(); },
+    wait: async (ms) => { if (!Number.isFinite(ms) || ms < 0) throw new Error(`wait: ${ms} is not a finite, non-negative number of milliseconds`); let done = 0; do { const step = Math.min(FRAME_MS, ms - done); await s.clock(`+${step}`); done += step; } while (done < ms); await settle(); },
     realWait: (ms) => s.carrier.evaluate(`new Promise((resolve) => setTimeout(resolve, ${ms}))`),
     latency: async (ms) => {
       await s.carrier.call('Network.enable', {});
