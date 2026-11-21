@@ -47,18 +47,20 @@ export default [
   {
     name: 'WebKit: focus follows a task the caller moves to another list, a later removal recovers focus, and a later move leaves focus that went elsewhere',
     engine: 'webkit',
-    async run({ pageAt, click, key, focus, focusedId, equal }) {
-      const page = await pageAt('page-focus', { clock: 'real' });
+    async run({ pageAt, advance, click, key, focus, focusedId, equal }) {
+      const page = await pageAt('page-focus', { clock: 'playwright' });
       await focus(page, 'task-write');
       await key(page, 'Enter');
       equal([await focusedId(page), await page.locator('[data-testid="done-tasks"]').textContent()], ['task-write', 'write'], 'the focus and the done list after Enter on write');
       await click(page, 'later-laptop');
-      await page.waitForTimeout(450);
+      await advance(page, 283);
+      equal(await focusedId(page), 'later-laptop', 'the focus 299 ms after the press on laptop, before it ends');
+      await advance(page, 1);
       equal(await focusedId(page), 'end-phone', 'the focus once laptop ended 300 ms after its press');
       await click(page, 'task-later-review');
       await click(page, 'focus-outside');
-      await page.waitForTimeout(450);
-      equal(await focusedId(page), 'focus-outside', 'the focus once review moved 300 ms after focus went outside');
+      await advance(page, 450);
+      equal([await focusedId(page), await page.locator('[data-testid="done-tasks"]').textContent()], ['focus-outside', 'write,review'], 'the focus and the done list once review moved 300 ms after focus went outside');
       await click(page, 'focus-lock');
       equal(await focusedId(page), 'focus-after', 'the focus after Lock disabled itself');
     },

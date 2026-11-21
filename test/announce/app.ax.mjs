@@ -99,8 +99,8 @@ export default [
   {
     name: 'WebKit: announcements clear the region and write each text 100 ms later, the same text twice included',
     engine: 'webkit',
-    async run({ pageAt, equal }) {
-      const page = await pageAt('page-announce', { clock: 'real' });
+    async run({ pageAt, advance, equal }) {
+      const page = await pageAt('page-announce', { clock: 'playwright' });
       await page.evaluate(() => {
         window.__heard = [];
         window.__pressed = [];
@@ -110,14 +110,14 @@ export default [
       });
       for (let press = 0; press < 2; press += 1) {
         await page.locator('[data-testid="announce-copy"]').click();
-        await page.waitForTimeout(500);
+        await advance(page, 500);
       }
       const { heard, pressed } = await page.evaluate(() => ({ heard: window.__heard, pressed: window.__pressed }));
       const runs = heard.filter(([text], index) => index === 0 || text !== heard[index - 1][0]);
       equal(runs.map(([text]) => text), ['Copied', '', 'Copied'], 'every text the polite region held after Copy twice');
       const written = runs.filter(([text]) => text === 'Copied').map(([, at], index) => Math.round(at - pressed[index]));
-      equal(written.map((after) => after >= 100 && after < 450), [true, true], `each Copied written 100 to 450 ms after its press (${written.join(' and ')} ms)`);
-      equal(Math.round(runs[1][1] - pressed[1]) < 100, true, 'the region emptied within 100 ms of the second press');
+      equal(written.map((after) => after >= 100 && after <= 116), [true, true], `each Copied written in the first 16 ms frame from 100 ms after its press (${written.join(' and ')} ms)`);
+      equal(Math.round(runs[1][1] - pressed[1]), 0, 'the ms from the second press to the region emptying');
     },
   },
 ];

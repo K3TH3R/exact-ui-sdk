@@ -448,17 +448,32 @@ function session(s) {
 }
 
 function webkitSession(browser, url) {
-  const settle = (page) => page.waitForTimeout(150);
+  const stepped = new WeakSet();
+  const advance = async (page, ms) => {
+    if (!stepped.has(page)) throw new Error("advance: the page was not loaded with clock: 'playwright'");
+    if (!Number.isFinite(ms) || ms < 0) throw new Error(`advance: ${ms} is not a finite, non-negative number of milliseconds`);
+    let done = 0;
+    do { const step = Math.min(FRAME_MS, ms - done); await page.clock.runFor(step); done += step; } while (done < ms);
+    await page.waitForTimeout(150);
+  };
+  const settle = async (page) => { await page.waitForTimeout(150); if (stepped.has(page)) await advance(page, FRAME_MS); };
   const contexts = [];
   const errors = [];
   const pageAt = async (button, { touch = false, clock = 'agent' } = {}) => {
+    if (!['agent', 'playwright'].includes(clock)) throw new Error(`pageAt: clock ${JSON.stringify(clock)} is neither 'agent' nor 'playwright'`);
     const context = await browser.newContext({ hasTouch: touch, viewport: { width: 1000, height: 900 } });
     contexts.push(context);
+    const address = new URL(url);
+    if (clock === 'playwright') {
+      address.searchParams.delete('agent');
+      const epoch = Number(address.searchParams.get('epoch') ?? Date.now());
+      await context.clock.install({ time: epoch - 1000 });
+      await context.clock.pauseAt(epoch);
+    }
     const page = await context.newPage();
+    if (clock === 'playwright') stepped.add(page);
     page.on('pageerror', (error) => errors.push(`exception: ${error.message}`));
     page.on('console', (message) => message.type() === 'error' && errors.push(`console.error: ${message.text()}`));
-    const address = new URL(url);
-    if (clock === 'real') address.searchParams.delete('agent');
     await page.goto(address.href);
     await page.locator('[data-testid="page-root"]').waitFor();
     await settle(page);
@@ -487,6 +502,7 @@ function webkitSession(browser, url) {
       await page.mouse.up();
       await settle(page);
     },
+    advance,
     errors: () => [...errors],
     close: async () => { for (const context of contexts) await context.close(); },
     equal: (actual, expected, what) => {

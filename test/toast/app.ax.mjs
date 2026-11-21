@@ -659,8 +659,8 @@ export default [
   {
     name: 'WebKit: toast closed by Escape returns focus and leaves the next toast timed, and so does its caller removing every toast while one has focus',
     engine: 'webkit',
-    async run({ pageAt, focusedId, focus, key, equal }) {
-      const page = await pageAt('page-toast-300', { clock: 'real' });
+    async run({ pageAt, advance, focusedId, focus, key, equal }) {
+      const page = await pageAt('page-toast-300', { clock: 'playwright' });
       await page.mouse.move(0, 0);
       const toasts = () => page.locator('[role="listitem"]').count();
       await page.locator('[data-testid="toast-stays"]').click();
@@ -670,24 +670,28 @@ export default [
       await key(page, 'Escape');
       equal(await focusedId(page), 'toast-before', 'the focus after Escape');
       await page.locator('[data-testid="toast-success"]').click();
-      await page.waitForTimeout(1000);
-      equal(await toasts(), 0, 'the toasts 1000 ms after a 300 ms toast showed');
+      await advance(page, 290);
+      equal(await toasts(), 1, 'the toasts 290 ms after a 300 ms toast showed');
+      await advance(page, 26);
+      equal(await toasts(), 0, 'the toasts 316 ms after a 300 ms toast showed, in the first 16 ms frame from 300 ms');
       await page.locator('[data-testid="toast-stays"]').click();
       await focus(page, 'toast-before');
       await key(page, 'F6');
       equal(await focusedId(page), 'toasts-toast-toast-3', 'the focus after F6 on the third toast');
       await page.locator('[data-testid="toast-dismiss-all"]').evaluate((el) => el.click());
-      await page.waitForTimeout(150);
+      await advance(page, 150);
       await page.locator('[data-testid="toast-success"]').click();
-      await page.waitForTimeout(1000);
-      equal(await toasts(), 0, 'the toasts 1000 ms after another 300 ms toast showed');
+      await advance(page, 290);
+      equal(await toasts(), 1, 'the toasts 290 ms after another 300 ms toast showed');
+      await advance(page, 26);
+      equal(await toasts(), 0, 'the toasts 316 ms after another 300 ms toast showed, in the first 16 ms frame from 300 ms');
     },
   },
   {
     name: 'WebKit: toast focused when the caller adds another that pushes it out of view lets the new one expire, and one the caller dismisses hands focus to the toast it reveals',
     engine: 'webkit',
-    async run({ pageAt, focusedId, focus, key, equal }) {
-      const page = await pageAt('page-toast-max-1', { clock: 'real' });
+    async run({ pageAt, advance, focusedId, focus, key, equal }) {
+      const page = await pageAt('page-toast-max-1', { clock: 'playwright' });
       await page.mouse.move(0, 0);
       const named = (title) => page.locator('[role="listitem"]', { hasText: title }).count();
       const callerPress = (testId) => page.locator(`[data-testid="${testId}"]`).evaluate((el) => el.click());
@@ -696,10 +700,10 @@ export default [
       await key(page, 'F6');
       equal(await focusedId(page), 'toasts-toast-toast-1', 'the focus after F6');
       await callerPress('toast-second');
-      await page.waitForTimeout(150);
+      await advance(page, 150);
       equal(await focusedId(page), 'toasts-toast-toast-2', 'the focus once the caller added Second');
       await focus(page, 'toast-before');
-      await page.waitForTimeout(2000);
+      await advance(page, 2000);
       equal(await named('Second'), 0, 'the toast named Second 2000 ms after focus left it');
       await callerPress('toast-dismiss-all');
       await page.locator('[data-testid="toast-first"]').click();
@@ -708,15 +712,15 @@ export default [
       await key(page, 'F6');
       equal(await focusedId(page), 'toasts-toast-toast-4', 'the focus after F6 on the newest');
       await callerPress('toast-dismiss-newest');
-      await page.waitForTimeout(150);
+      await advance(page, 150);
       equal(await focusedId(page), 'toasts-toast-toast-3', 'the focus once the caller dismissed it, revealing the one waiting');
     },
   },
   {
     name: 'WebKit: toast focused when the caller dismisses it after another arrived above it hands focus to the toast it reveals',
     engine: 'webkit',
-    async run({ pageAt, focusedId, focus, key, equal }) {
-      const page = await pageAt('page-toast-max-2', { clock: 'real' });
+    async run({ pageAt, advance, focusedId, focus, key, equal }) {
+      const page = await pageAt('page-toast-max-2', { clock: 'playwright' });
       const callerPress = (testId) => page.locator(`[data-testid="${testId}"]`).evaluate((el) => el.click());
       await page.locator('[data-testid="toast-one"]').click();
       await page.locator('[data-testid="toast-two"]').click();
@@ -724,37 +728,37 @@ export default [
       await key(page, 'F6');
       equal(await focusedId(page), 'toasts-toast-toast-2', 'the focus after F6');
       await callerPress('toast-three');
-      await page.waitForTimeout(150);
+      await advance(page, 150);
       equal(await focusedId(page), 'toasts-toast-toast-2', 'the focus once the caller added Three');
       await callerPress('toast-dismiss-focused');
-      await page.waitForTimeout(150);
+      await advance(page, 150);
       equal(await focusedId(page), 'toasts-toast-toast-1', 'the focus once the caller dismissed Two, revealing One');
     },
   },
   {
     name: 'WebKit: toast focused when the caller dismisses it hands focus to the next one shown',
     engine: 'webkit',
-    async run({ pageAt, focusedId, focus, key, equal }) {
-      const page = await pageAt('page-toast', { clock: 'real' });
+    async run({ pageAt, advance, focusedId, focus, key, equal }) {
+      const page = await pageAt('page-toast', { clock: 'playwright' });
       await page.locator('[data-testid="toast-first"]').click();
       await page.locator('[data-testid="toast-second"]').click();
       await focus(page, 'toast-before');
       await key(page, 'F6');
       equal(await focusedId(page), 'toasts-toast-toast-2', 'the focus after F6');
       await page.locator('[data-testid="toast-dismiss-newest"]').evaluate((el) => el.click());
-      await page.waitForTimeout(150);
+      await advance(page, 150);
       equal(await focusedId(page), 'toasts-toast-toast-1', 'the focus once the caller dismissed the focused toast');
     },
   },
   {
     name: 'WebKit: toast announcements write three toasts added 130 ms apart one after another, and three 50 ms apart as one',
     engine: 'webkit',
-    async run({ pageAt, equal }) {
+    async run({ pageAt, advance, equal }) {
       for (const [button, expected] of [['toast-spaced-130', ['Spaced 1', '', 'Spaced 2', '', 'Spaced 3']], ['toast-spaced-50', ['Spaced 3. Spaced 2. Spaced 1']]]) {
-        const page = await pageAt('page-toast-max-6', { clock: 'real' });
+        const page = await pageAt('page-toast-max-6', { clock: 'playwright' });
         await page.evaluate(() => { window.__heard = []; const region = document.querySelector('[data-testid="toasts-polite"]'); new MutationObserver(() => window.__heard.push(region.textContent)).observe(region, { childList: true, characterData: true, subtree: true }); });
         await page.locator(`[data-testid="${button}"]`).click();
-        await page.waitForTimeout(1500);
+        await advance(page, 1500);
         equal(await page.evaluate(() => window.__heard), expected, `every text the polite region held after ${button}`);
       }
     },

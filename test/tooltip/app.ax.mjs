@@ -262,13 +262,15 @@ export default [
   {
     name: 'WebKit: tooltip opens after its delay on hover, closes when the pointer leaves, opens on keyboard focus and closes on Escape with focus kept',
     engine: 'webkit',
-    async run({ pageAt, hoverOn, moveAway, focus, key, focusedId, equal }) {
-      const page = await pageAt('page-tooltip', { clock: 'real' });
+    async run({ pageAt, advance, hoverOn, moveAway, focus, key, focusedId, equal }) {
+      const page = await pageAt('page-tooltip', { clock: 'playwright' });
       const state = () => page.locator('[data-testid="tooltip-state"]').textContent();
       const shown = () => page.locator('[data-testid="save-tip"]').isVisible();
       await hoverOn(page, 'save');
-      await page.waitForTimeout(300);
-      equal([await state(), await shown()], ['save-tip|hover|', true], 'the Save tooltip after the pointer rested on Save');
+      await advance(page, 74);
+      equal([await state(), await shown()], ['||save-tip', false], 'the Save tooltip, pending and closed, 90 ms after the pointer came onto Save, before its 100 ms delay');
+      await advance(page, 26);
+      equal([await state(), await shown()], ['save-tip|hover|', true], 'the Save tooltip 116 ms after the pointer came onto Save, in the first 16 ms frame from its delay');
       await moveAway(page);
       equal([await state(), await shown()], ['||', false], 'the Save tooltip once the pointer left');
       await focus(page, 'tooltip-before');
@@ -281,33 +283,33 @@ export default [
   {
     name: 'WebKit: tooltip on a plain trigger tapped on a touch screen only presses it, and a toggleable one opens and closes on taps and closes on a tap outside',
     engine: 'webkit',
-    async run({ pageAt, tapOn, equal }) {
-      const page = await pageAt('page-tooltip-0', { touch: true, clock: 'real' });
+    async run({ pageAt, advance, tapOn, equal }) {
+      const page = await pageAt('page-tooltip-0', { touch: true, clock: 'playwright' });
       const state = () => page.locator('[data-testid="tooltip-state"]').textContent();
       await tapOn(page, 'save');
-      await page.waitForTimeout(200);
+      await advance(page, 200);
       equal([await page.locator('[data-testid="last-action"]').textContent(), await state()], ['save', '||'], 'the last action and the tooltip after a tap on Save');
       await tapOn(page, 'info');
-      await page.waitForTimeout(200);
+      await advance(page, 200);
       equal([await state(), await page.locator('[data-testid="info-tip"]').isVisible()], ['info-tip|press|', true], 'the tooltip after a tap on About billing');
       await tapOn(page, 'info');
-      await page.waitForTimeout(200);
+      await advance(page, 200);
       equal(await state(), '||', 'the tooltip after a second tap on About billing');
       await tapOn(page, 'info');
-      await page.waitForTimeout(200);
+      await advance(page, 200);
       await tapOn(page, 'tooltip-after');
-      await page.waitForTimeout(200);
+      await advance(page, 200);
       equal([await state(), await page.locator('[data-testid="info-tip"]').isVisible()], ['||', false], 'the tooltip after a tap outside');
     },
   },
   {
     name: 'WebKit: tooltip on a popover trigger closes before Enter or a click opens the popover, and Tab after Enter reaches the popover\'s first control',
     engine: 'webkit',
-    async run({ pageAt, hoverOn, focus, key, focusedId, equal }) {
+    async run({ pageAt, advance, hoverOn, focus, key, focusedId, equal }) {
       const state = (page) => page.locator('[data-testid="tooltip-state"]').textContent();
       const log = (page) => page.evaluate(() => { window.__toggles = []; for (const id of ['profile-tip', 'profile-popover']) document.getElementById(id).addEventListener('beforetoggle', (e) => window.__toggles.push(id + ':' + e.newState)); });
       const order = (page) => page.evaluate(() => window.__toggles);
-      const keyboard = await pageAt('page-tooltip', { clock: 'real' });
+      const keyboard = await pageAt('page-tooltip', { clock: 'playwright' });
       await log(keyboard);
       await focus(keyboard, 'underline');
       await key(keyboard, 'Tab');
@@ -316,31 +318,31 @@ export default [
       equal([await order(keyboard), await state(keyboard)], [['profile-tip:open', 'profile-tip:closed', 'profile-popover:open'], '||'], 'the toggles and the tooltip after Enter');
       await key(keyboard, 'Tab');
       equal(await focusedId(keyboard), 'help', 'the focus after Tab from Profile with its popover open');
-      const mouse = await pageAt('page-tooltip', { clock: 'real' });
+      const mouse = await pageAt('page-tooltip', { clock: 'playwright' });
       await hoverOn(mouse, 'profile');
-      await mouse.waitForTimeout(300);
+      await advance(mouse, 300);
       await log(mouse);
       equal(await state(mouse), 'profile-tip|hover|', 'the tooltip after the pointer rested on Profile');
       await mouse.mouse.down();
       await mouse.mouse.up();
-      await mouse.waitForTimeout(150);
+      await advance(mouse, 150);
       equal([await order(mouse), await state(mouse)], [['profile-tip:closed', 'profile-popover:open'], '||'], 'the toggles and the tooltip after a click on Profile where the pointer rests');
     },
   },
   {
     name: 'WebKit: tooltip on a link or a text area stays open on Space and while text is typed, and a toggleable one follows its trigger\'s activation rather than the press',
     engine: 'webkit',
-    async run({ pageAt, focus, focusedId, equal }) {
-      const page = await pageAt('page-tooltip', { clock: 'real' });
+    async run({ pageAt, advance, focus, focusedId, equal }) {
+      const page = await pageAt('page-tooltip', { clock: 'playwright' });
       const state = () => page.locator('[data-testid="tooltip-state"]').textContent();
       await focus(page, 'changelog');
       equal([await focusedId(page), await state()], ['changelog', 'changelog-tip|focus|'], 'the focus and the tooltip once the Changelog link has focus');
       await page.keyboard.press('Space');
-      await page.waitForTimeout(150);
+      await advance(page, 150);
       equal([await focusedId(page), await state()], ['changelog', 'changelog-tip|focus|'], 'the focus and the tooltip after Space on the link');
       await focus(page, 'note');
       await page.keyboard.type('Ada Lovelace');
-      await page.waitForTimeout(150);
+      await advance(page, 150);
       equal([await focusedId(page), await page.locator('[data-testid="note"]').inputValue(), await state()], ['note', 'Ada Lovelace', 'note-tip|focus|'], 'the focus, the note and the tooltip after typing Ada Lovelace');
       await focus(page, 'tooltip-before');
       const info = await page.locator('[data-testid="info"]').boundingBox();
@@ -348,14 +350,14 @@ export default [
       await page.mouse.down();
       await page.mouse.move(info.x + info.width / 2 + 80, info.y + info.height / 2, { steps: 4 });
       await page.mouse.up();
-      await page.waitForTimeout(150);
+      await advance(page, 150);
       equal(await state(), '||', 'the tooltip after a press on About billing released beside it');
       await focus(page, 'tooltip-before');
       await page.keyboard.press('Alt+KeyB');
-      await page.waitForTimeout(150);
+      await advance(page, 150);
       equal(await state(), 'info-tip|press|', 'the tooltip after Alt+B');
       await page.keyboard.press('Alt+KeyB');
-      await page.waitForTimeout(150);
+      await advance(page, 150);
       equal(await state(), '||', 'the tooltip after Alt+B again');
     },
   },

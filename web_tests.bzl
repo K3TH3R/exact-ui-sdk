@@ -31,7 +31,6 @@ def web_tests(name, shards = {}):
                 "EXACT_UI_SDK_WEBKIT_CLIENTS",
                 "PLAYWRIGHT_BROWSERS_PATH",
             ],
-            flaky = True,
             shard_count = shards.get(app),
             tags = ["manual"],
         )
