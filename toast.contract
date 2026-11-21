@@ -24,6 +24,10 @@ shape ToastAnnouncer
   writeAt: number
   wroteAt: number
 
+shape ToastPageState
+  hasFocus: bool
+  visibilityState: string
+
 shape ToastQueue
   entries: ToastEntry[]
   max: number
@@ -88,6 +92,7 @@ fn toastExpire(q: ToastQueue, now: number): ToastQueue = toastSpeak(toastNotice(
 fn toastHover(q: ToastQueue, hovered: bool, now: number): ToastQueue = toastAttention(toastElapse(q, now), hovered, q.focused, q.focusedOn, q.away, q.held)
 fn toastFocus(q: ToastQueue, focused: bool, on: string, now: number): ToastQueue = toastAttention(toastElapse(q, now), q.hovered, focused, (focused ? on : ""), q.away, q.held)
 fn toastAway(q: ToastQueue, away: bool, now: number): ToastQueue = toastAttention(toastElapse(q, now), q.hovered, q.focused, q.focusedOn, away, q.held)
+fn toastMounted(q: ToastQueue, away: bool, now: number): ToastQueue = toastAttention(toastElapse(q, now), false, false, "", away, q.held)
 fn toastHold(q: ToastQueue, held: bool, now: number): ToastQueue = toastAttention(toastElapse(q, now), q.hovered, q.focused, q.focusedOn, q.away, held)
 fn toastIds(q: ToastQueue): string[] = toastShown(q).map(e => e.toast.id)
 fn toastPick(q: ToastQueue, index: number): string = match toastIds(q).at(min(max(0, index), toastIds(q).length - 1)) { case some(other) => other, case none => "" }
@@ -108,10 +113,29 @@ component ToastRegion
     shortcut: string
     onChange: action
     onAction: action
+  resource page = exactPage() as shape ToastPageState
   state returnTo = ""
   state byShortcut = false
   state at = ""
+  state mounted = false
   derive shown = toastShown(queue)
+  action place
+    showPopover(id)
+  action tick
+    if toastDue(queue, performanceNow())
+      onChange(toastExpire(queue, performanceNow()))
+  action attend
+    if mounted
+      onChange(toastAway(queue, not (page.hasFocus and page.visibilityState == "visible"), performanceNow()))
+    else
+      mounted = true
+      onChange(toastMounted(queue, not (page.hasFocus and page.visibilityState == "visible"), performanceNow()))
+  task placement key=true
+    change(place)
+  task clock when toastRunning(queue)
+    every(frame, tick)
+  task attention key=(page.hasFocus and page.visibilityState == "visible")
+    change(attend)
   action hovered(on: bool)
     onChange(toastHover(queue, on, performanceNow()))
   action entered(e: FocusEvent)

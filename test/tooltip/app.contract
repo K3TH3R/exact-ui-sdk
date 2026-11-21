@@ -1,5 +1,5 @@
 use Button from "exact-ui-sdk/button"
-use Tooltip, Tooltips, tooltipClose, tooltipDue, tooltipHover, tooltipOutside, tooltipPress, tooltipRunning, tooltipTick, tooltips from "exact-ui-sdk/tooltip"
+use Tooltip, TooltipGroup, Tooltips, tooltipClose, tooltipHover, tooltipOutside, tooltipPress, tooltipTick, tooltips from "exact-ui-sdk/tooltip"
 
 fn replayWord(p: string[], i: number): string = match p.at(i) { case some(w) => w, case none => "" }
 fn replayNumber(p: string[], i: number): number = match parseNumber(replayWord(p, i)) { case some(n) => n, case none => 0 }
@@ -30,24 +30,10 @@ component Fixture
     page = "tooltip"
   action tipsChanged(next: Tooltips)
     tips = next
-  action tickTips
-    if tooltipDue(tips, performanceNow())
-      tips = tooltipTick(tips, performanceNow())
-  state tipShown = ""
   action pressedAnywhere
     tips = tooltipOutside(tips, performanceNow())
-  action placeTip
-    if tipShown != "" and tipShown != tips.open
-      hidePopover(tipShown)
-    if tips.open != ""
-      showPopover(tips.open, source=tips.trigger)
-    tipShown = tips.open
   action showPage(name: string)
     page = name
-  task tooltipClock when tooltipRunning(tips)
-    every(frame, tickTips)
-  task tooltipPlace key=`${tips.open} ${tips.by}`
-    change(placeTip)
   view
     column testId="page-root" pointerdown=pressedAnywhere
       if page == "tooltip"
@@ -70,6 +56,7 @@ component Fixture
         button "Tooltip page with Publish" testId="page-tooltip-publish" press=showTooltips(100, 0, "top", true, false, true, false)
         button "Tooltip replay page" testId="page-tooltip-replay" press=showPage("tooltip-replay")
       text lastAction testId="last-action" role="status" aria-label="Last action"
+      TooltipGroup(tooltips=tips, onChange=tipsChanged)
 
 component TooltipPage
   props

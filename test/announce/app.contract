@@ -1,5 +1,5 @@
 use Dialog, DialogClose, DialogTrigger from "exact-ui-sdk/dialog"
-use Announcements, Announcer, announce, announceDue, announceWrite, announcer, announcing from "exact-ui-sdk/announce"
+use Announcements, Announcer, announce, announcer from "exact-ui-sdk/announce"
 
 component Fixture
   state lastAction = ""
@@ -7,17 +7,14 @@ component Fixture
   state said = announcer()
   action say(text: string, urgent: bool)
     said = announce(said, text, (urgent ? "assertive" : "polite"), performanceNow())
-  action tickAnnouncer
-    if announceDue(said, performanceNow())
-      said = announceWrite(said, performanceNow())
+  action heard(next: Announcer)
+    said = next
   action showPage(name: string)
     page = name
-  task announceClock when announcing(said)
-    every(frame, tickAnnouncer)
   view
     column testId="page-root"
       if page == "announce"
-        AnnouncePage(said=said, onSay=say)
+        AnnouncePage(said=said, onSay=say, onHeard=heard)
       else
         button "Announcements page" testId="page-announce" press=showPage("announce")
       text lastAction testId="last-action" role="status" aria-label="Last action"
@@ -26,6 +23,7 @@ component AnnouncePage
   props
     said: Announcer
     onSay: action
+    onHeard: action
   state notice = ""
   state noticeError = false
   state dialogNotice = ""
@@ -59,5 +57,5 @@ component AnnouncePage
           text dialogNotice testId="dialog-notice" color="-exact-system-red"
         button "Check code in dialog" testId="dialog-check" press=refusedInDialog
         DialogClose(id="announce-dialog-close", dialog="announce-dialog", label="Close")
-        Announcements(id="dialog-announcements", announcer=said)
-      Announcements(id="announcements", announcer=said)
+        Announcements(id="dialog-announcements", announcer=said, onChange=onHeard)
+      Announcements(id="announcements", announcer=said, onChange=onHeard)

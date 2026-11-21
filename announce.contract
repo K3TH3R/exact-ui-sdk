@@ -21,6 +21,12 @@ component Announcements
   props
     id: string
     announcer: Announcer
+    onChange: action
+  action tick
+    if announceDue(announcer, performanceNow())
+      onChange(announceWrite(announcer, performanceNow()))
+  task clock when announcing(announcer)
+    every(frame, tick)
   view
     column id=id testId=id position="absolute" width="0.0625rem" height="0.0625rem" margin="-0.0625rem" padding=0 border-width=0 overflow="hidden" clip-path="inset(50%)" white-space="nowrap"
       text announcer.polite.text id=`${id}-polite` testId=`${id}-polite` role="status" aria-live="polite" aria-atomic=true

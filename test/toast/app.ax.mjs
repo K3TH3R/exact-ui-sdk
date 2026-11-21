@@ -135,6 +135,23 @@ export default [
     },
   },
   {
+    name: 'Toast region mounted again after it left under the pointer resumes the toast timer once the pointer is elsewhere',
+    async run({ tap, press, one, named, visible, hover, mouseAt, wait, equal, evaluate }) {
+      await tap('page-toast-600');
+      await tap('toast-region-away');
+      await press('button', 'Show success', EXACT);
+      await hover(await one('listitem', 'Changes saved'));
+      await wait(400);
+      equal(await named('listitem', 'Changes saved'), [], 'the toast while its region is gone');
+      await mouseAt(0, 0);
+      await evaluate(`document.querySelector('[data-testid="toast-region-back"]').click()`);
+      await wait(16);
+      equal(await visible(await one('listitem', 'Changes saved')), true, 'the toast as its region returns');
+      await wait(1000);
+      equal(await named('listitem', 'Changes saved'), [], 'the toast 1000 ms after its region returned with the pointer elsewhere');
+    },
+  },
+  {
     name: 'Toast pauses its timer while the pointer is over the region, and resumes when it leaves',
     async run({ tap, press, one, named, visible, hover, mouseAt, wait, equal }) {
       await tap('page-toast-600');

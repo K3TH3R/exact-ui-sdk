@@ -91,3 +91,24 @@ component Tooltip
         column padding="4px 8px" border-radius=6 border-width=1 border-style="solid" border-color="-exact-separator" background-color="-exact-background" max-width="min(20rem, calc(100vw - 16px))"
           text label testId=`${id}-text`
         button testId=`${id}-escape` aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+component TooltipGroup
+  props
+    tooltips: Tooltips
+    onChange: action
+  state shown = ""
+  action tick
+    if tooltipDue(tooltips, performanceNow())
+      onChange(tooltipTick(tooltips, performanceNow()))
+  action place
+    if shown != "" and shown != tooltips.open
+      hidePopover(shown)
+    if tooltips.open != ""
+      showPopover(tooltips.open, source=tooltips.trigger)
+    shown = tooltips.open
+  task clock when tooltipRunning(tooltips)
+    every(frame, tick)
+  task placement key=`${tooltips.open} ${tooltips.by}`
+    change(place)
+  view
+    column display="none"

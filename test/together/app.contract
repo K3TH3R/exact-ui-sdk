@@ -14,15 +14,10 @@ use Toast, ToastQueue, ToastRegion, toastAdd, toastAway, toastDismiss, toastDism
 use Announcements, Announcer, announce, announceDue, announceWrite, announcer, announcing from "exact-ui-sdk"
 use FocusRecovery, FocusRecoveryPart, focusHeld, focusRecovery, focusRekey, focusReplacement from "exact-ui-sdk"
 use Avatar from "exact-ui-sdk"
-use Tooltip, Tooltips, tooltipClose, tooltipDue, tooltipHover, tooltipOutside, tooltipPress, tooltipRunning, tooltipTick, tooltips from "exact-ui-sdk"
+use Tooltip, TooltipGroup, Tooltips, tooltipClose, tooltipDue, tooltipHover, tooltipOutside, tooltipPress, tooltipRunning, tooltipTick, tooltips from "exact-ui-sdk"
 use DateParts, addDays, addMonths, addYears, clampDate, dateParts, daysBetween, daysInMonth, endOfMonth, endOfWeek, firstDayOfWeek, isISODate, isSameMonth, isoDate, monthGrid, startOfMonth, startOfWeek, toISODate, weekday from "exact-ui-sdk"
 
-shape PageState
-  hasFocus: bool
-  visibilityState: string
-
 component Fixture
-  resource pageState = exactPage() as shape PageState
   state question = ""
   state waiting: string[] = []
   state answers = ""
@@ -133,19 +128,6 @@ component Fixture
     toasts = toastHold(toasts, false, performanceNow())
   action toastDialogClosed
     lastAction = "dialog closed"
-  action tickToasts
-    if toastDue(toasts, performanceNow())
-      toasts = toastExpire(toasts, performanceNow())
-  action awayToasts
-    toasts = toastAway(toasts, not (pageState.hasFocus and pageState.visibilityState == "visible"), performanceNow())
-  action placeToasts
-    showPopover("toasts")
-  task toastPlace key=true
-    change(placeToasts)
-  task toastTimer when toastRunning(toasts)
-    every(frame, tickToasts)
-  task toastAttention key=(pageState.hasFocus and pageState.visibilityState == "visible")
-    change(awayToasts)
   task promise when saving != ""
     after(300, settlePromise)
   task second when askLater
