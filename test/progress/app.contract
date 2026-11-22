@@ -1,0 +1,125 @@
+use Progress, progressStatus, progressText from "exact-ui-sdk/progress"
+
+component Fixture
+  state lastAction = ""
+  state page = "all"
+  action report(text: string)
+    lastAction = text
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "progress"
+        ProgressPage(onReport=report)
+      else if page == "progress-rtl"
+        column direction="rtl"
+          ProgressPage(onReport=report)
+      else if page == "progress-kitchen-sink"
+        KitchenPage(onReport=report)
+      else if page == "progress-corpus"
+        CorpusPage()
+      else
+        button "Progress page" testId="page-progress" press=showPage("progress")
+        button "Right-to-left progress page" testId="page-progress-rtl" press=showPage("progress-rtl")
+        button "Progress kitchen sink page" testId="page-progress-kitchen-sink" press=showPage("progress-kitchen-sink")
+        button "Progress corpus page" testId="page-progress-corpus" press=showPage("progress-corpus")
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component ProgressPage
+  props
+    onReport: action
+  state upload = 40
+  action advance
+    upload = min(100, upload + 20)
+    onReport("advance")
+  action restart
+    upload = 40
+    onReport("restart")
+  view
+    column gap=8 testId="progress-page"
+      button "Before" testId="progress-before"
+      Progress(id="uploading", label="Uploading", value=some(upload), min=0, max=100, text="", valueLabel="")
+      Progress(id="loading", label="Loading", value=none, min=0, max=100, text="", valueLabel="")
+      Progress(id="files", label="Files", value=some(3), min=0, max=12, text="", valueLabel="3 of 12 files")
+      Progress(id="disk", label="Disk", value=some(128), min=0, max=512, text=`${formatNumber(128, "decimal")} GB`, valueLabel="")
+      button "Advance" testId="advance" press=advance
+      button "Restart" testId="restart" press=restart
+      button "After" testId="progress-after"
+      text progressStatus(some(upload), 0, 100) testId="uploading-status"
+      text progressStatus(none, 0, 100) testId="loading-status"
+
+component KitchenPage
+  props
+    onReport: action
+  state steps: option<number> = some(0)
+  action advance
+    steps = some(min(100, (match steps { case some(v) => v, case none => 0 }) + 20))
+    onReport("advance")
+  action restart
+    steps = some(0)
+  action unknown
+    steps = none
+  action complete
+    steps = some(100)
+  view
+    column gap=12 testId="progress-kitchen"
+      KitchenCard(id="ks-progress-0", label="Uploading", value=some(0), min=0, max=100, text="", valueLabel="")
+      KitchenCard(id="ks-progress-40", label="Uploading", value=some(40), min=0, max=100, text="", valueLabel="")
+      KitchenCard(id="ks-progress-100", label="Uploaded", value=some(100), min=0, max=100, text="", valueLabel="")
+      KitchenCard(id="ks-progress-indeterminate", label="Loading", value=none, min=0, max=100, text="", valueLabel="")
+      KitchenCard(id="ks-progress-min-max", label="Range", value=some(100), min=50, max=150, text="", valueLabel="")
+      KitchenCard(id="ks-progress-above-max", label="Overshoot", value=some(140), min=0, max=100, text="", valueLabel="")
+      KitchenCard(id="ks-progress-below-min", label="Undershoot", value=some(-20), min=0, max=100, text="", valueLabel="")
+      KitchenCard(id="ks-progress-max-below-min", label="Inverted", value=some(7), min=10, max=5, text="", valueLabel="")
+      KitchenCard(id="ks-format-currency", label="Raised", value=some(40), min=0, max=120, text=formatNumber(40, "currency", "USD"), valueLabel="")
+      KitchenCard(id="ks-format-unit", label="Downloaded", value=some(64), min=0, max=256, text=`${formatNumber(64, "decimal")} MB`, valueLabel="")
+      KitchenCard(id="ks-format-function", label="Files", value=some(3), min=0, max=12, text="3 of 12 files", valueLabel="")
+      KitchenCard(id="ks-format-value-label", label="Files", value=some(3), min=0, max=12, text="", valueLabel="3 of 12 files")
+      KitchenCard(id="ks-format-value-label-formatted", label="Files formatted", value=some(3), min=0, max=12, text="", valueLabel=`3 of 12 files (${progressText(some(3), 0, 12)})`)
+      KitchenCard(id="ks-format-value-label-indeterminate", label="Files", value=none, min=0, max=12, text="", valueLabel="Waiting for files")
+      column testId="ks-progress-steps" gap=4
+        Progress(id="ks-progress-steps-bar", label="Uploading", value=steps, min=0, max=100, text="", valueLabel="")
+        text progressStatus(steps, 0, 100) testId="ks-progress-steps-status"
+        row gap=4 flex-wrap="wrap"
+          button "advance +20" testId="ks-steps-advance" press=advance
+          button "restart" testId="ks-steps-restart" press=restart
+          button "indeterminate" testId="ks-steps-indeterminate" press=unknown
+          button "complete" testId="ks-steps-complete" press=complete
+      column testId="ks-progress-rtl" direction="rtl"
+        Progress(id="ks-progress-rtl-bar", label="Uploading", value=some(30), min=0, max=100, text="", valueLabel="")
+
+component KitchenCard
+  props
+    id: string
+    label: string
+    value: option<number>
+    min: number
+    max: number
+    text: string
+    valueLabel: string
+  view
+    column testId=id
+      Progress(id=`${id}-bar`, label=label, value=value, min=min, max=max, text=text, valueLabel=valueLabel)
+
+fn corpusCell(cells: string[], at: number): string = match cells.at(at) { case some(cell) => cell, case none => "" }
+fn corpusNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn corpusValue(text: string): option<number> = text == "null" ? none : parseNumber(text)
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea id="progress-corpus" testId="progress-corpus" aria-label="Progress corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=i
+        CorpusBar(id=`corpus-${i}`, cells=line.split(";"))
+
+component CorpusBar
+  props
+    id: string
+    cells: string[]
+  view
+    column
+      Progress(id=id, label="Corpus", value=corpusValue(corpusCell(cells, 0)), min=corpusNumber(corpusCell(cells, 1)), max=corpusNumber(corpusCell(cells, 2)), text=corpusCell(cells, 3), valueLabel=corpusCell(cells, 4))
+      text progressStatus(corpusValue(corpusCell(cells, 0)), corpusNumber(corpusCell(cells, 1)), corpusNumber(corpusCell(cells, 2))) testId=`${id}-status`

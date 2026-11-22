@@ -1,0 +1,82 @@
+use Separator from "exact-ui-sdk/separator"
+
+component Fixture
+  state lastAction = ""
+  state page = "all"
+  action report(text: string)
+    lastAction = text
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "toggle"
+        TogglePage(onReport=report)
+      else if page == "separator-kitchen-sink"
+        KitchenPage()
+      else if page == "separator-changes"
+        ChangesPage(onReport=report)
+      else
+        button "Toggle page" testId="page-toggle" press=showPage("toggle")
+        button "Separator kitchen sink page" testId="page-separator-kitchen-sink" press=showPage("separator-kitchen-sink")
+        button "Separator changes page" testId="page-separator-changes" press=showPage("separator-changes")
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component TogglePage
+  props
+    onReport: action
+  view
+    column gap=8 align-items="flex-start"
+      button "Before" testId="toggle-before"
+      row gap=8 align-items="stretch" flex-wrap="wrap" testId="toggle-groups"
+        row role="group" aria-label="Alignment" gap=4 flex-wrap="wrap"
+          button "Left" id="align-left" testId="align-left" press=onReport("left")
+          button "Center" id="align-center" testId="align-center" press=onReport("center")
+          button "Right" id="align-right" testId="align-right" press=onReport("right")
+        Separator(id="rule-vertical", orientation="vertical", decorative=false)
+        row role="group" aria-label="Formatting" gap=4 flex-wrap="wrap"
+          button "Bold" id="format-bold" testId="format-bold" press=onReport("bold")
+          button "Italic" id="format-italic" testId="format-italic" press=onReport("italic")
+      column gap=8 align-self="stretch" testId="toggle-rules"
+        Separator(id="rule", orientation="horizontal", decorative=false)
+        Separator(id="rule-decorative", orientation="horizontal", decorative=true)
+      button "After" id="toggle-after" testId="toggle-after"
+
+component KitchenPage
+  view
+    column gap=16 align-items="flex-start"
+      column testId="ks-separator" gap=4 align-self="stretch"
+        text "Horizontal"
+        text "Blog"
+        Separator(id="ks-separator-rule", orientation="horizontal", decorative=false)
+        text "Docs"
+      column testId="ks-separator-vertical" gap=4
+        text "Vertical"
+        row gap=8 align-items="stretch"
+          text "Blog"
+          Separator(id="ks-separator-vertical-rule", orientation="vertical", decorative=false)
+          text "Docs"
+      column testId="ks-separator-decorative" gap=4 align-self="stretch"
+        text "decorative"
+        text "Blog"
+        Separator(id="ks-separator-decorative-rule", orientation="horizontal", decorative=true)
+        text "Docs"
+
+component ChangesPage
+  props
+    onReport: action
+  state vertical = false
+  state decorative = false
+  action makeVertical
+    vertical = true
+    onReport("vertical")
+  action makeDecorative
+    decorative = true
+    onReport("decorative")
+  view
+    column gap=8 align-items="flex-start"
+      row gap=8 align-items="stretch" align-self="stretch" testId="changes-row"
+        text "Blog"
+        Separator(id="rule-change", orientation=(vertical ? "vertical" : "horizontal"), decorative=decorative)
+        text "Docs"
+      button "Make vertical" testId="make-vertical" press=makeVertical
+      button "Make decorative" testId="make-decorative" press=makeDecorative

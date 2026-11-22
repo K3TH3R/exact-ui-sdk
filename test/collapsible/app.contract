@@ -1,0 +1,243 @@
+use Collapsible, CollapsibleClose from "exact-ui-sdk/collapsible"
+use Input from "exact-ui-sdk/input"
+use Label from "exact-ui-sdk/label"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "collapsible"
+        CollapsiblePage(start=false, disabled=false, keepMounted=false, refuse="")
+      else if page == "collapsible-open"
+        CollapsiblePage(start=true, disabled=false, keepMounted=false, refuse="")
+      else if page == "collapsible-disabled"
+        CollapsiblePage(start=false, disabled=true, keepMounted=false, refuse="")
+      else if page == "collapsible-keep-mounted"
+        CollapsiblePage(start=false, disabled=false, keepMounted=true, refuse="")
+      else if page == "collapsible-cancel-open"
+        CollapsiblePage(start=false, disabled=false, keepMounted=false, refuse="open")
+      else if page == "collapsible-rtl"
+        column direction="rtl"
+          CollapsiblePage(start=false, disabled=false, keepMounted=false, refuse="")
+      else if page == "collapsible-kitchen-sink"
+        KitchenPage()
+      else if page == "collapsible-corpus"
+        CorpusPage()
+      else
+        button "Collapsible page" testId="page-collapsible" press=showPage("collapsible")
+        button "Open collapsible page" testId="page-collapsible-open" press=showPage("collapsible-open")
+        button "Disabled collapsible page" testId="page-collapsible-disabled" press=showPage("collapsible-disabled")
+        button "Kept mounted collapsible page" testId="page-collapsible-keep-mounted" press=showPage("collapsible-keep-mounted")
+        button "Collapsible page that refuses openings" testId="page-collapsible-cancel-open" press=showPage("collapsible-cancel-open")
+        button "Right-to-left collapsible page" testId="page-collapsible-rtl" press=showPage("collapsible-rtl")
+        button "Collapsible kitchen sink page" testId="page-collapsible-kitchen-sink" press=showPage("collapsible-kitchen-sink")
+        button "Collapsible corpus page" testId="page-collapsible-corpus" press=showPage("collapsible-corpus")
+
+component CollapsiblePage
+  props
+    start: bool
+    disabled: bool
+    keepMounted: bool
+    refuse: string
+  state open = start
+  state note = ""
+  state lastAction = ""
+  action change(next: bool)
+    if refuse != (next ? "open" : "close")
+      open = next
+      lastAction = next ? "open" : "closed"
+  action toggleFromOutside
+    change(not open)
+  action editNote(value: string)
+    note = value
+  action submitNote
+    lastAction = "note"
+  view
+    column gap=8 testId="collapsible-page"
+      button "Before" id="collapsible-before" testId="collapsible-before"
+      Collapsible(id="order", label="Order details", open=open, disabled=disabled, keepMounted=keepMounted, onOpenChange=change)
+        text "Shipped on March 3 from the Lisbon warehouse." role="paragraph" testId="order-content"
+        Label(id="order-note-label", control="order-note", label="Delivery note", disabled=false)
+        Input(id="order-note", value=note, type="text", autocomplete="off", inputMode="text", labelledBy="order-note-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=editNote, onSubmit=submitNote)
+        CollapsibleClose(id="order-done", collapsible="order", label="Done", onOpenChange=change)
+      button "After" id="collapsible-after" testId="collapsible-after"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      button "Toggle details" id="toggle-details" testId="toggle-details" press=toggleFromOutside
+
+component KitchenPage
+  view
+    column gap=16 testId="collapsible-kitchen" align-items="stretch"
+      KitchenCard(id="ks-default", title="Default", start=false, disabled=false, keepMounted=false, refuse="")
+      KitchenCard(id="ks-default-open", title="Open at first", start=true, disabled=false, keepMounted=false, refuse="")
+      KitchenCard(id="ks-disabled", title="disabled", start=false, disabled=true, keepMounted=false, refuse="")
+      KitchenCard(id="ks-disabled-open", title="disabled, open", start=true, disabled=true, keepMounted=false, refuse="")
+      KitchenCard(id="ks-unmount", title="Unmounted when closed", start=false, disabled=false, keepMounted=false, refuse="")
+      KitchenCard(id="ks-keep-mounted", title="keepMounted", start=false, disabled=false, keepMounted=true, refuse="")
+      KitchenCard(id="ks-cancel-open", title="Cancel opening", start=false, disabled=false, keepMounted=false, refuse="open")
+      KitchenCard(id="ks-cancel-close", title="Cancel closing", start=true, disabled=false, keepMounted=false, refuse="close")
+      KitchenControlled()
+      KitchenForm()
+      KitchenLong(id="ks-long", title="Long panel", height="auto", overflow="visible")
+      KitchenGrow()
+      KitchenTree()
+      column direction="rtl"
+        KitchenCard(id="ks-rtl", title="Right to left", start=false, disabled=false, keepMounted=false, refuse="")
+      KitchenLong(id="ks-scroll", title="Scroll container", height="160px", overflow="auto")
+      KitchenLong(id="ks-clip", title="overflow: hidden", height="160px", overflow="hidden")
+      column scale=0.9
+        KitchenCard(id="ks-transform", title="Scaled container", start=false, disabled=false, keepMounted=false, refuse="")
+
+component KitchenCard
+  props
+    id: string
+    title: string
+    start: bool
+    disabled: bool
+    keepMounted: bool
+    refuse: string
+  state open = start
+  action change(next: bool)
+    if refuse != (next ? "open" : "close")
+      open = next
+  view
+    column testId=id gap=4
+      text title
+      Collapsible(id=`${id}-box`, label="What's in the box?", open=open, disabled=disabled, keepMounted=keepMounted, onOpenChange=change)
+        text "Three parts, every framework, no styles. A needle hides in this haystack."
+
+component KitchenControlled
+  state open = false
+  action change(next: bool)
+    open = next
+  action show
+    open = true
+  action hide
+    open = false
+  action flip
+    open = not open
+  view
+    column testId="ks-controlled" gap=4
+      text "Controlled"
+      Collapsible(id="ks-controlled-box", label="What's in the box?", open=open, disabled=false, keepMounted=false, onOpenChange=change)
+        text "Three parts, every framework, no styles. A needle hides in this haystack."
+      row gap=4
+        button "Open" testId="ks-controlled-open" press=show
+        button "Close" testId="ks-controlled-close" press=hide
+        button "Toggle" testId="ks-controlled-toggle" press=flip
+
+component KitchenForm
+  state open = false
+  state note = ""
+  action change(next: bool)
+    open = next
+  action edit(value: string)
+    note = value
+  action submit
+    focus("ks-form-box-trigger")
+    open = false
+  view
+    column testId="ks-form" gap=4
+      text "Panel with a field"
+      Collapsible(id="ks-form-box", label="What's in the box?", open=open, disabled=false, keepMounted=false, onOpenChange=change)
+        Label(id="ks-form-note-label", control="ks-form-note", label="Gift note", disabled=false)
+        Input(id="ks-form-note", value=note, type="text", autocomplete="off", inputMode="text", labelledBy="ks-form-note-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=edit, onSubmit=submit)
+        CollapsibleClose(id="ks-form-done", collapsible="ks-form-box", label="Done", onOpenChange=change)
+
+component KitchenLong
+  props
+    id: string
+    title: string
+    height: string
+    overflow: string
+  state open = false
+  action change(next: bool)
+    open = next
+  view
+    column testId=id gap=4 height=height overflow=overflow
+      text title
+      Collapsible(id=`${id}-box`, label="What's in the box?", open=open, disabled=false, keepMounted=false, onOpenChange=change)
+        for line in range(12) key=line
+          text `Line ${line + 1} of a long panel.`
+
+component KitchenGrow
+  state open = false
+  state lines = 1
+  action change(next: bool)
+    open = next
+  action grow
+    lines = lines + 1
+  view
+    column testId="ks-grow" gap=4
+      text "Content that grows while open"
+      Collapsible(id="ks-grow-box", label="What's in the box?", open=open, disabled=false, keepMounted=false, onOpenChange=change)
+        for line in range(lines) key=line
+          text `Line ${line + 1}`
+        button "Add a line" testId="ks-grow-add" press=grow
+
+component KitchenTree
+  state root = false
+  state packages = false
+  state core = false
+  state react = false
+  state tests = false
+  action openRoot(next: bool)
+    root = next
+  action openPackages(next: bool)
+    packages = next
+  action openCore(next: bool)
+    core = next
+  action openReact(next: bool)
+    react = next
+  action openTests(next: bool)
+    tests = next
+  view
+    column testId="ks-tree" gap=4
+      text "Nested collapsibles"
+      Collapsible(id="ks-tree-ui-sdk", label="ui-sdk", open=root, disabled=false, keepMounted=false, onOpenChange=openRoot)
+        column padding-left=16 gap=4
+          Collapsible(id="ks-tree-packages", label="packages", open=packages, disabled=false, keepMounted=false, onOpenChange=openPackages)
+            column padding-left=16 gap=4
+              Collapsible(id="ks-tree-core", label="core", open=core, disabled=false, keepMounted=false, onOpenChange=openCore)
+                column padding-left=16
+                  text "collapsible.ts"
+                  text "disclosure.ts"
+              Collapsible(id="ks-tree-react", label="react", open=react, disabled=false, keepMounted=false, onOpenChange=openReact)
+                column padding-left=16
+                  text "collapsible.tsx"
+          Collapsible(id="ks-tree-tests", label="tests", open=tests, disabled=false, keepMounted=false, onOpenChange=openTests)
+            column padding-left=16
+              text "collapsible.spec.ts"
+          text "package.json"
+
+fn corpusCell(cells: string[], at: number): string = match cells.at(at) { case some(cell) => cell, case none => "" }
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea id="collapsible-corpus" testId="collapsible-corpus" aria-label="Collapsible corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=`${i};${line}`
+        CorpusRow(id=`corpus-${i}`, start=(corpusCell(line.split(";"), 0) == "1"), disabled=(corpusCell(line.split(";"), 1) == "1"), keepMounted=(corpusCell(line.split(";"), 2) == "1"), refuse=(corpusCell(line.split(";"), 3) == "1"))
+
+component CorpusRow
+  props
+    id: string
+    start: bool
+    disabled: bool
+    keepMounted: bool
+    refuse: bool
+  state open = start
+  state reported = ""
+  action change(next: bool)
+    reported = reported == "" ? (next ? "1" : "0") : `${reported},${next ? "1" : "0"}`
+    if not refuse
+      open = next
+  view
+    column
+      Collapsible(id=id, label="Corpus", open=open, disabled=disabled, keepMounted=keepMounted, onOpenChange=change)
+        text "Panel"
+      text reported testId=`${id}-reported`

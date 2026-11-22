@@ -1,0 +1,46 @@
+fn progressTop(lo: number, hi: number): number = max(lo, hi)
+fn progressClamp(value: number, lo: number, hi: number): number = min(max(value, lo), progressTop(lo, hi))
+fn progressShare(value: number, lo: number, hi: number): number = progressTop(lo, hi) <= lo ? (value >= progressTop(lo, hi) ? 100 : 0) : (progressClamp(value, lo, hi) - lo) / (progressTop(lo, hi) - lo) * 100
+fn progressPercent(value: option<number>, lo: number, hi: number): option<number> = match value { case some(v) => some(progressShare(v, lo, hi)), case none => none }
+fn progressStatus(value: option<number>, lo: number, hi: number): string = match value { case some(v) => (v >= progressTop(lo, hi) ? "complete" : "progressing"), case none => "indeterminate" }
+fn progressText(value: option<number>, lo: number, hi: number): string = match value { case some(v) => formatNumber(progressShare(v, lo, hi) / 100, "percent"), case none => "" }
+fn progressWidth(value: number, lo: number, hi: number): string = `${round(progressShare(value, lo, hi) * 10000) / 10000}%`
+
+component Progress
+  props
+    id: string
+    label: string
+    value: option<number>
+    min: number
+    max: number
+    text: string
+    valueLabel: string
+  derive shown = match value { case some(v) => (text == "" ? progressText(value, min, max) : text), case none => "" }
+  view
+    match value
+      case some(v)
+        column id=id testId=id role="progressbar" aria-labelledby=`${id}-label` aria-valuemin=min aria-valuemax=progressTop(min, max) aria-valuenow=progressClamp(v, min, max) aria-valuetext=(valueLabel == "" ? shown : valueLabel) width="100%" min-width=0 box-sizing="border-box"
+          ProgressParts(id=id, label=label, shown=shown, width=progressWidth(v, min, max), determinate=true)
+      case none
+        if valueLabel == ""
+          column id=id testId=id role="progressbar" aria-labelledby=`${id}-label` aria-valuemin=min aria-valuemax=progressTop(min, max) width="100%" min-width=0 box-sizing="border-box"
+            ProgressParts(id=id, label=label, shown="", width="0%", determinate=false)
+        else
+          column id=id testId=id role="progressbar" aria-labelledby=`${id}-label` aria-valuemin=min aria-valuemax=progressTop(min, max) aria-valuetext=valueLabel width="100%" min-width=0 box-sizing="border-box"
+            ProgressParts(id=id, label=label, shown="", width="0%", determinate=false)
+
+component ProgressParts
+  props
+    id: string
+    label: string
+    shown: string
+    width: string
+    determinate: bool
+  view
+    column gap=4
+      row gap=8 justify-content="space-between" flex-wrap="wrap"
+        text label id=`${id}-label` testId=`${id}-label` flex-shrink=1 min-width=0
+        text shown id=`${id}-value` testId=`${id}-value` font-variant-numeric="tabular-nums"
+      row id=`${id}-track` testId=`${id}-track` height=8 border-radius=4 overflow="hidden" background-color="-exact-secondary-fill"
+        if determinate
+          box id=`${id}-indicator` testId=`${id}-indicator` width=width height=8 background-color="AccentColor"
