@@ -158,6 +158,30 @@ export default [
     },
   },
   {
+    name: 'Checkbox group parent All toppings is described by how many options are checked while partly checked, and by nothing once none or all are',
+    async run({ tap, ax, attribute, mouseClickOn, text, exposed, visible, equal }) {
+      await tap('page-forms');
+      const summary = async () => [(await ax('toppings-all')).description ?? '', await attribute('toppings-all', 'aria-describedby'), await exposed('toppings-all-summary') ? await text('toppings-all-summary') : null];
+      equal([...(await summary()), await visible('toppings-all-summary')], ['1 of 3 selected', 'toppings-all-summary', '1 of 3 selected', true], 'the description of All toppings, its aria-describedby and its visible summary with Cheese checked');
+      await mouseClickOn('toppings-option-mushrooms');
+      equal(await summary(), ['2 of 3 selected', 'toppings-all-summary', '2 of 3 selected'], 'the summary with Cheese and Mushrooms checked');
+      await mouseClickOn('toppings-option-olives');
+      equal(await summary(), ['', '', null], 'the summary with every topping checked');
+      await mouseClickOn('toppings-all');
+      equal(await summary(), ['', '', null], 'the summary with no topping checked');
+    },
+  },
+  {
+    name: 'Checkbox group parent summary counts a checked disabled option, and a group with no summary template has none while partly checked',
+    async run({ tap, ax, mouseClickOn, text, exposed, equal }) {
+      await tap('page-checkbox-disabled');
+      equal([(await ax('folders-all')).description, await text('folders-all-summary')], ['1 of 3 synced', '1 of 3 synced'], 'the summary of Select all with only the disabled Desktop checked');
+      await mouseClickOn('folders-option-documents');
+      equal([(await ax('folders-all')).description, await text('folders-all-summary')], ['2 of 3 synced', '2 of 3 synced'], 'the summary of Select all with Desktop and Documents checked');
+      equal([(await ax('backups-option-daily')).states.checked ?? false, (await ax('backups-option-weekly')).states.checked ?? false, (await ax('backups-all')).description ?? '', await exposed('backups-all-summary')], [true, false, '', false], 'Daily and Weekly, and the description and summary of All backups, partly checked with an empty summary template');
+    },
+  },
+  {
     name: 'Checkbox group parent All toppings controls the options by ID',
     async run({ tap, attribute, equal }) {
       await tap('page-forms');
@@ -255,10 +279,11 @@ export default [
   },
   {
     name: 'Checkbox and checkbox group have no layout finding at the largest text size',
-    async run({ tap, largestText, equal }) {
+    async run({ tap, text, largestText, equal }) {
       await tap('page-forms');
       await tap('forms-continue');
-      equal(await largestText('the forms page with the terms error'), [], 'largest text size findings on the forms page');
+      equal(await text('toppings-all-summary'), '1 of 3 selected', 'the summary of All toppings, shown');
+      equal(await largestText('the forms page with the terms error and the toppings summary'), [], 'largest text size findings on the forms page');
     },
   },
   {
