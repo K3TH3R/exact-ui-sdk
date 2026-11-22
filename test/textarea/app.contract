@@ -1,0 +1,129 @@
+use Label from "exact-ui-sdk/label"
+use Textarea, TextareaField from "exact-ui-sdk/textarea"
+
+component Fixture
+  state lastAction = ""
+  state page = "all"
+  action report(text: string)
+    lastAction = text
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "form"
+        FormPage(onReport=report, shortcut="")
+      else if page == "form-enter"
+        FormPage(onReport=report, shortcut="enter")
+      else if page == "form-mod-enter"
+        FormPage(onReport=report, shortcut="mod+enter")
+      else if page == "textarea-states"
+        StatesPage(onReport=report)
+      else if page == "textarea-kitchen-sink"
+        KitchenPage()
+      else
+        button "Form page" testId="page-form" press=showPage("form")
+        button "Form page that submits on Enter" testId="page-form-enter" press=showPage("form-enter")
+        button "Form page that submits on Control or Command with Enter" testId="page-form-mod-enter" press=showPage("form-mod-enter")
+        button "Textarea states page" testId="page-textarea-states" press=showPage("textarea-states")
+        button "Textarea kitchen sink page" testId="page-textarea-kitchen-sink" press=showPage("textarea-kitchen-sink")
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component FormPage
+  props
+    onReport: action
+    shortcut: string
+  state bio = ""
+  state saves = 0
+  state submitted = ""
+  state grow = true
+  state later = ""
+  action edit(value: string)
+    bio = value
+    onReport(`bio:${value.length}`)
+  action save(value: string)
+    saves = saves + 1
+    submitted = `bio=${encodeURIComponent(value)}`
+  action write
+    bio = "One\nTwo\nThree"
+  action clear
+    bio = ""
+  action resize
+    grow = not grow
+  action submitOnEnter
+    later = "enter"
+  view
+    column gap=8
+      button "Before" testId="form-before"
+      TextareaField(id="bio", label="Bio", hint="A few words about you.", error="", value=bio, rows=1, autoResize=grow, minHeight="", maxHeight="110px", submitShortcut=(later == "" ? shortcut : later), disabled=false, onInput=edit, onSubmit=save)
+      button "Write a bio" testId="bio-write" press=write
+      button "Clear the bio" testId="bio-clear" press=clear
+      button (grow ? "Stop resizing the bio" : "Resize the bio") testId="bio-grow" press=resize
+      button "Submit the bio on Enter" testId="bio-enter" press=submitOnEnter
+      button "After" testId="form-after"
+      text `${saves}` testId="saves"
+      text submitted testId="submitted" role="status" aria-label="Submitted"
+
+component StatesPage
+  props
+    onReport: action
+  state reply = "Thanks, see you then."
+  state notes = "Synced from your calendar."
+  state review = "Good."
+  state message = ""
+  state summary = ""
+  action editReply(value: string)
+    reply = value
+    onReport("reply")
+  action editNotes(value: string)
+    notes = value
+    onReport("notes")
+  action editReview(value: string)
+    review = value
+  action editMessage(value: string)
+    message = value
+  action editSummary(value: string)
+    summary = value
+  action nothing(value: string)
+    onReport(`submit:${value}`)
+  view
+    column gap=8
+      button "Before" testId="states-before"
+      TextareaField(id="reply", label="Reply", hint="", error="", value=reply, rows=2, autoResize=false, minHeight="", maxHeight="", submitShortcut="", disabled=true, onInput=editReply, onSubmit=nothing)
+      Label(id="notes-label", control="notes", label="Notes", disabled=false)
+      Textarea(id="notes", value=notes, rows=2, autoResize=false, minHeight="", maxHeight="", submitShortcut="", labelledBy="notes-label", describedBy="", invalid=false, disabled=false, readOnly=true, onInput=editNotes, onSubmit=nothing)
+      TextareaField(id="review", label="Review", hint="Tell others what you thought.", error=(review.length < 20 ? "Write at least 20 characters." : ""), value=review, rows=2, autoResize=false, minHeight="", maxHeight="", submitShortcut="", disabled=false, onInput=editReview, onSubmit=nothing)
+      TextareaField(id="message", label="Message", hint="", error="", value=message, rows=3, autoResize=false, minHeight="", maxHeight="", submitShortcut="", disabled=false, onInput=editMessage, onSubmit=nothing)
+      TextareaField(id="summary", label="Summary", hint="", error="", value=summary, rows=1, autoResize=true, minHeight="84px", maxHeight="110px", submitShortcut="", disabled=false, onInput=editSummary, onSubmit=nothing)
+      button "After" testId="states-after"
+
+component KitchenPage
+  state plain = ""
+  state auto = ""
+  state long = "One\nTwo\nThree\nFour"
+  state controlled = ""
+  state locked = "Ada"
+  action editPlain(value: string)
+    plain = value
+  action editAuto(value: string)
+    auto = value
+  action editLong(value: string)
+    long = value
+  action editControlled(value: string)
+    controlled = value
+  action editLocked(value: string)
+    locked = value
+  action ignore(value: string)
+    locked = locked
+  view
+    column gap=16
+      column testId="textarea-default"
+        TextareaField(id="kitchen-default", label="Default", hint="", error="", value=plain, rows=2, autoResize=false, minHeight="", maxHeight="", submitShortcut="", disabled=false, onInput=editPlain, onSubmit=ignore)
+      column testId="textarea-auto"
+        TextareaField(id="kitchen-auto", label="Auto resize", hint="", error="", value=auto, rows=1, autoResize=true, minHeight="", maxHeight="", submitShortcut="", disabled=false, onInput=editAuto, onSubmit=ignore)
+      column testId="textarea-auto-value"
+        TextareaField(id="kitchen-auto-value", label="Auto resize with a long default", hint="", error="", value=long, rows=1, autoResize=true, minHeight="", maxHeight="", submitShortcut="", disabled=false, onInput=editLong, onSubmit=ignore)
+      column testId="textarea-controlled"
+        TextareaField(id="kitchen-controlled", label="Controlled, auto resize", hint="", error="", value=controlled, rows=1, autoResize=true, minHeight="", maxHeight="", submitShortcut="", disabled=false, onInput=editControlled, onSubmit=ignore)
+        text controlled testId="kitchen-controlled-value"
+      column testId="textarea-disabled"
+        TextareaField(id="kitchen-disabled", label="Disabled", hint="", error="", value=locked, rows=2, autoResize=false, minHeight="", maxHeight="", submitShortcut="", disabled=true, onInput=editLocked, onSubmit=ignore)

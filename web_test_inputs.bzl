@@ -26,6 +26,12 @@ WEB_TEST_CONTRACTS = {
         "label.contract",
         "otp-input.contract",
     ],
+    "checkbox": [
+        "checkbox.contract",
+        "field.contract",
+        "input.contract",
+        "label.contract",
+    ],
     "date": [
         "date.contract",
     ],
@@ -89,10 +95,22 @@ WEB_TEST_CONTRACTS = {
         "label.contract",
         "select.contract",
     ],
+    "switch": [
+        "field.contract",
+        "input.contract",
+        "label.contract",
+        "switch.contract",
+    ],
     "tabs": [
         "input.contract",
         "label.contract",
         "tabs.contract",
+    ],
+    "textarea": [
+        "field.contract",
+        "input.contract",
+        "label.contract",
+        "textarea.contract",
     ],
     "toast": [
         "button.contract",
@@ -104,6 +122,7 @@ WEB_TEST_CONTRACTS = {
         "announce.contract",
         "avatar.contract",
         "button.contract",
+        "checkbox.contract",
         "date.contract",
         "dialog.contract",
         "field.contract",
@@ -115,7 +134,9 @@ WEB_TEST_CONTRACTS = {
         "otp-input.contract",
         "radio.contract",
         "select.contract",
+        "switch.contract",
         "tabs.contract",
+        "textarea.contract",
         "toast.contract",
         "tooltip.contract",
     ],

@@ -13,3 +13,23 @@ component Label
       text label id=id testId=id pointerdown=keepFocus user-select="none"
     else
       text label id=id testId=id press=reach focus=reach pointerdown=keepFocus tabindex=-1 min-height=24 user-select="none"
+
+component ToggleLabel
+  props
+    id: string
+    control: string
+    label: string
+    disabled: bool
+    onPress: action
+  action keepFocus(e: PointerEvent)
+    preventDefault()
+  action reach
+    focus(control)
+  action toggle
+    focus(control)
+    onPress()
+  view
+    if disabled
+      text label id=id testId=id pointerdown=keepFocus flex-shrink=1 min-width=0 user-select="none"
+    else
+      text label id=id testId=id press=toggle focus=reach pointerdown=keepFocus tabindex=-1 min-height=24 flex-shrink=1 min-width=0 user-select="none"

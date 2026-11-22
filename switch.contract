@@ -1,0 +1,21 @@
+use FieldMessages, fieldDescription from "./field.contract"
+use ToggleLabel from "./label.contract"
+
+component Switch
+  props
+    id: string
+    label: string
+    hint: string
+    error: string
+    checked: bool
+    disabled: bool
+    onChange: action
+  action toggle
+    if not disabled
+      onChange(not checked)
+  view
+    column
+      row gap=8 align-items="center" flex-wrap="wrap"
+        input type="checkbox" switch id=id testId=id checked=checked disabled=disabled change=onChange aria-labelledby=`${id}-label` aria-describedby=fieldDescription(id, error) aria-invalid=(error != "")
+        ToggleLabel(id=`${id}-label`, control=id, label=label, disabled=disabled, onPress=toggle)
+      FieldMessages(id=id, hint=hint, error=error)

@@ -1,0 +1,75 @@
+use Switch from "exact-ui-sdk/switch"
+
+component Fixture
+  state lastAction = ""
+  state page = "all"
+  action report(text: string)
+    lastAction = text
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "forms"
+        SwitchesPage(onReport=report, cancel=false)
+      else if page == "forms-cancel"
+        SwitchesPage(onReport=report, cancel=true)
+      else if page == "switch-states"
+        StatesPage(onReport=report)
+      else
+        button "Forms page" testId="page-forms" press=showPage("forms")
+        button "Forms page that cancels Wi-Fi changes" testId="page-forms-cancel" press=showPage("forms-cancel")
+        button "Switch states page" testId="page-switch-states" press=showPage("switch-states")
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component SwitchesPage
+  props
+    onReport: action
+    cancel: bool
+  state wifi = true
+  state airplane = false
+  state changes = 0
+  action turnWifi(next: bool)
+    changes = changes + 1
+    onReport(`wifi:${next}`)
+    if not cancel
+      wifi = next
+  action turnAirplane(next: bool)
+    changes = changes + 1
+    onReport(`airplane:${next}`)
+    airplane = next
+  view
+    column gap=8
+      button "Before" testId="forms-before"
+      Switch(id="wifi", label="Wi-Fi", hint="", error="", checked=wifi, disabled=false, onChange=turnWifi)
+      Switch(id="airplane", label="Airplane mode", hint="", error="", checked=airplane, disabled=false, onChange=turnAirplane)
+      button "After" testId="forms-after"
+      text `${wifi}/${airplane}` testId="switch-values"
+      text `${changes}` testId="forms-changes"
+
+component StatesPage
+  props
+    onReport: action
+  state alerts = true
+  state twoFactor = false
+  state twoFactorError = ""
+  state digest = false
+  action alert(next: bool)
+    onReport(`alerts:${next}`)
+    alerts = next
+  action secure(next: bool)
+    onReport(`two-factor:${next}`)
+    twoFactor = next
+    twoFactorError = ""
+  action summarise(next: bool)
+    onReport(`digest:${next}`)
+    digest = next
+  action proceed
+    twoFactorError = twoFactor ? "" : "Turn on two-factor authentication to continue."
+  view
+    column gap=8
+      button "Before" testId="states-before"
+      Switch(id="alerts", label="Security alerts", hint="", error="", checked=alerts, disabled=true, onChange=alert)
+      Switch(id="two-factor", label="Two-factor authentication", hint="Asks for a code when you sign in.", error=twoFactorError, checked=twoFactor, disabled=false, onChange=secure)
+      Switch(id="digest", label="Weekly digest", hint="A summary of your projects every Monday.", error="", checked=digest, disabled=false, onChange=summarise)
+      button "Continue" testId="states-continue" press=proceed
+      button "After" testId="states-after"

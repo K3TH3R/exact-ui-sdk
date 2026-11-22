@@ -1,0 +1,121 @@
+use Checkbox, CheckboxGroup, CheckboxOption, checkboxPress, checkboxState, checkboxToggle from "exact-ui-sdk/checkbox"
+
+component Fixture
+  state lastAction = ""
+  state page = "all"
+  action report(text: string)
+    lastAction = text
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "forms"
+        FormsPage(onReport=report, cancel="")
+      else if page == "forms-cancel"
+        FormsPage(onReport=report, cancel="terms")
+      else if page == "forms-toppings-cancel"
+        FormsPage(onReport=report, cancel="toppings")
+      else if page == "checkbox-disabled"
+        DisabledPage(onReport=report)
+      else if page == "checkbox-corpus"
+        CorpusPage()
+      else if page == "checkbox-tricky"
+        TrickyPage(onReport=report)
+      else
+        button "Forms page" testId="page-forms" press=showPage("forms")
+        button "Forms page that cancels terms changes" testId="page-forms-cancel" press=showPage("forms-cancel")
+        button "Forms page that cancels topping changes" testId="page-forms-toppings-cancel" press=showPage("forms-toppings-cancel")
+        button "Disabled checkboxes page" testId="page-checkbox-disabled" press=showPage("checkbox-disabled")
+        button "Checkbox corpus page" testId="page-checkbox-corpus" press=showPage("checkbox-corpus")
+        button "Checkbox values that look like IDs page" testId="page-checkbox-tricky" press=showPage("checkbox-tricky")
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component FormsPage
+  props
+    onReport: action
+    cancel: string
+  state terms = false
+  state termsError = ""
+  state toppings = ["cheese"]
+  state changes = 0
+  state submitted = ""
+  action accept(next: bool)
+    changes = changes + 1
+    onReport(`terms:${next}`)
+    if cancel != "terms"
+      terms = next
+      termsError = ""
+  action choose(next: string[])
+    changes = changes + 1
+    onReport(`toppings:${next.join(",")}`)
+    if cancel != "toppings"
+      toppings = next
+  action proceed
+    if terms
+      termsError = ""
+      submitted = `terms=yes&toppings=${toppings.join(",")}`
+    else
+      termsError = "Accept the terms to continue."
+  view
+    column gap=8
+      button "Before" testId="forms-before"
+      Checkbox(id="terms", label="Accept the terms", hint="You must accept them to continue.", error=termsError, checked=terms, disabled=false, onChange=accept)
+      CheckboxGroup(id="toppings", label="Toppings", hint="", parentLabel="All toppings", value=toppings, options=[CheckboxOption(value="cheese", label="Cheese", description="", disabled=false), CheckboxOption(value="mushrooms", label="Mushrooms", description="", disabled=false), CheckboxOption(value="olives", label="Olives", description="Kalamata.", disabled=false)], disabled=false, onChange=choose)
+      button "Continue" testId="forms-continue" press=proceed
+      button "After" testId="forms-after"
+      text `${terms}` testId="terms-value"
+      text toppings.join(",") testId="toppings-value"
+      text `${changes}` testId="forms-changes"
+      text submitted testId="submitted" role="status" aria-label="Submitted"
+
+component DisabledPage
+  props
+    onReport: action
+  state alerts = true
+  state backups = ["daily"]
+  state folders = ["desktop"]
+  action alert(next: bool)
+    onReport(`alerts:${next}`)
+    alerts = next
+  action backup(next: string[])
+    onReport(`backups:${next.join(",")}`)
+    backups = next
+  action sync(next: string[])
+    onReport(`folders:${next.join(",")}`)
+    folders = next
+  view
+    column gap=8
+      button "Before" testId="disabled-before"
+      Checkbox(id="alerts", label="Security alerts", hint="", error="", checked=alerts, disabled=true, onChange=alert)
+      CheckboxGroup(id="backups", label="Backups", hint="Your plan sets these.", parentLabel="All backups", value=backups, options=[CheckboxOption(value="daily", label="Daily", description="", disabled=false), CheckboxOption(value="weekly", label="Weekly", description="", disabled=false)], disabled=true, onChange=backup)
+      CheckboxGroup(id="folders", label="Sync folders", hint="", parentLabel="Select all", value=folders, options=[CheckboxOption(value="desktop", label="Desktop", description="Always synced.", disabled=true), CheckboxOption(value="documents", label="Documents", description="", disabled=false), CheckboxOption(value="downloads", label="Downloads", description="", disabled=false)], disabled=false, onChange=sync)
+      button "After" testId="disabled-after"
+      text folders.join(",") testId="folders-value"
+
+fn corpusList(text: string): string[] = text == "" ? [] : text.split(",")
+fn corpusAnswer(line: string): string = corpusRow(line.split(";"))
+fn corpusCell(cells: string[], at: number): string = match cells.at(at) { case some(cell) => cell, case none => "" }
+fn corpusRow(cells: string[]): string = cells.length < 4 ? "?" : corpusNext(corpusList(corpusCell(cells, 0)), corpusList(corpusCell(cells, 1)), corpusList(corpusCell(cells, 2)), corpusCell(cells, 3))
+fn corpusNext(all: string[], value: string[], locked: string[], press: string): string = corpusShow(value, press == "parent" ? checkboxPress(value, all, locked) : checkboxToggle(value, all, press.slice(7)), all)
+fn corpusShow(value: string[], next: string[], all: string[]): string = `${next.join(",")};${next.join(",") == value.join(",") ? 0 : 1};${checkboxState(next, all)}`
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column
+      textarea id="checkbox-corpus" testId="checkbox-corpus" aria-label="Checkbox corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      text corpus.split("\n").map(line => corpusAnswer(line)).join("\n") testId="checkbox-answers"
+
+component TrickyPage
+  props
+    onReport: action
+  state chosen: string[] = []
+  action pick(next: string[])
+    chosen = next
+    onReport(`tricky:${next.length}`)
+  view
+    column gap=8
+      CheckboxGroup(id="tricky", label="Tricky values", hint="Values that look like the group's own IDs.", parentLabel="Every value", value=chosen, options=[CheckboxOption(value="", label="Empty value", description="", disabled=false), CheckboxOption(value="label", label="Label value", description="", disabled=false), CheckboxOption(value="hint", label="Hint value", description="", disabled=false), CheckboxOption(value="all", label="All value", description="", disabled=false), CheckboxOption(value="all-label", label="All-label value", description="", disabled=false), CheckboxOption(value="x", label="X value", description="Plain.", disabled=false), CheckboxOption(value="x-label", label="X-label value", description="Ends like a label.", disabled=false), CheckboxOption(value="label-x", label="Label-x value", description="", disabled=false), CheckboxOption(value="option-x", label="Option-x value", description="", disabled=false), CheckboxOption(value="description-x", label="Description-x value", description="", disabled=false)], disabled=false, onChange=pick)
+      text `${chosen.length}:${chosen.join("|")}` testId="tricky-value"

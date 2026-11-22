@@ -1,0 +1,51 @@
+use FieldMessages, fieldDescription from "./field.contract"
+use Label from "./label.contract"
+
+fn textareaSubmits(shortcut: string, key: string, shift: bool, mod: bool, alt: bool, composing: bool): bool = key == "Enter" and not composing and (shortcut == "enter" ? (not shift and not mod and not alt) : shortcut == "mod+enter" ? (mod and not shift) : false)
+
+component Textarea
+  props
+    id: string
+    value: string
+    rows: number
+    autoResize: bool
+    minHeight: string
+    maxHeight: string
+    submitShortcut: string
+    labelledBy: string
+    describedBy: string
+    invalid: bool
+    disabled: bool
+    readOnly: bool
+    onInput: action
+    onSubmit: action
+  action pressed(k: string, e: KeyboardEvent)
+    if textareaSubmits(submitShortcut, k, e.shiftKey, e.ctrlKey or e.metaKey, e.altKey, e.isComposing)
+      preventDefault()
+      onSubmit(value)
+  view
+    textarea id=id testId=id value=value input=onInput key=pressed rows=rows disabled=disabled readonly=readOnly
+      aria-labelledby=labelledBy aria-describedby=describedBy aria-invalid=invalid
+      field-sizing=(autoResize ? "content" : "fixed") min-height=(minHeight == "" ? "auto" : minHeight) max-height=(maxHeight == "" ? "none" : maxHeight)
+      width="100%" min-width=0 box-sizing="border-box"
+
+component TextareaField
+  props
+    id: string
+    label: string
+    hint: string
+    error: string
+    value: string
+    rows: number
+    autoResize: bool
+    minHeight: string
+    maxHeight: string
+    submitShortcut: string
+    disabled: bool
+    onInput: action
+    onSubmit: action
+  view
+    column
+      Label(id=`${id}-label`, control=id, label=label, disabled=disabled)
+      Textarea(id=id, value=value, rows=rows, autoResize=autoResize, minHeight=minHeight, maxHeight=maxHeight, submitShortcut=submitShortcut, labelledBy=`${id}-label`, describedBy=fieldDescription(id, error), invalid=(error != ""), disabled=disabled, readOnly=false, onInput=onInput, onSubmit=onSubmit)
+      FieldMessages(id=id, hint=hint, error=error)

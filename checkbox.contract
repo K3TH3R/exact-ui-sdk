@@ -1,0 +1,91 @@
+use FieldMessages, fieldDescription from "./field.contract"
+use ToggleLabel from "./label.contract"
+
+shape CheckboxOption
+  value: string
+  label: string
+  description: string
+  disabled: bool
+
+fn checkboxOrder(values: string[], all: string[]): string[] = all.filter(a => values.includes(a)).concat(values.filter(v => not all.includes(v)))
+fn checkboxCount(values: string[], all: string[]): number = all.filter(a => values.includes(a)).length
+fn checkboxState(values: string[], all: string[]): string = checkboxCount(values, all) == 0 ? "false" : checkboxCount(values, all) == all.length ? "true" : "mixed"
+fn checkboxToggle(values: string[], all: string[], item: string): string[] = checkboxOrder((values.includes(item) ? values.filter(v => v != item) : values.concat([item])), all)
+fn checkboxMissing(values: string[], all: string[], locked: string[]): string[] = all.filter(a => not locked.includes(a) and not values.includes(a))
+fn checkboxPress(values: string[], all: string[], locked: string[]): string[] = (checkboxState(values, all) != "true" and checkboxMissing(values, all, locked).length > 0) ? checkboxOrder(values.concat(checkboxMissing(values, all, locked)), all) : checkboxOrder(values.filter(v => locked.includes(v)), all)
+fn checkboxLocked(options: CheckboxOption[]): string[] = options.filter(o => o.disabled).map(o => o.value)
+fn checkboxAt(values: string[], at: number): string = match values.at(at) { case some(v) => v, case none => "" }
+fn checkboxSame(a: string[], b: string[]): bool = a.length == b.length and range(a.length).filter(i => checkboxAt(a, i) != checkboxAt(b, i)).length == 0
+
+component Checkbox
+  props
+    id: string
+    label: string
+    hint: string
+    error: string
+    checked: bool
+    disabled: bool
+    onChange: action
+  action toggle
+    if not disabled
+      onChange(not checked)
+  view
+    column
+      row gap=8 align-items="center" flex-wrap="wrap"
+        input type="checkbox" id=id testId=id checked=checked disabled=disabled change=onChange aria-labelledby=`${id}-label` aria-describedby=fieldDescription(id, error) aria-invalid=(error != "")
+        ToggleLabel(id=`${id}-label`, control=id, label=label, disabled=disabled, onPress=toggle)
+      FieldMessages(id=id, hint=hint, error=error)
+
+component CheckboxGroup
+  props
+    id: string
+    label: string
+    hint: string
+    parentLabel: string
+    value: string[]
+    options: CheckboxOption[]
+    disabled: bool
+    onChange: action
+  derive all = options.map(o => o.value)
+  action commit(next: string[])
+    if not disabled and not checkboxSame(next, value)
+      onChange(next)
+  action toggle(item: string)
+    commit(checkboxToggle(value, all, item))
+  action pressAll(item: string)
+    commit(checkboxPress(value, all, checkboxLocked(options)))
+  view
+    column gap=8
+      text label id=`${id}-label` testId=`${id}-label`
+      column id=id testId=id role="group" aria-labelledby=`${id}-label` aria-describedby=(hint == "" ? "" : `${id}-hint`) aria-disabled=disabled gap=4
+        if parentLabel != ""
+          CheckboxItem(id=`${id}-all`, labelId=`${id}-all-label`, descriptionId="", value="", label=parentLabel, description="", checked=(checkboxState(value, all) == "true"), disabled=disabled, controls=all.map(v => `${id}-option-${v}`).join(" "), onToggle=pressAll)
+        for option in options key=option.value
+          CheckboxItem(id=`${id}-option-${option.value}`, labelId=`${id}-label-${option.value}`, descriptionId=`${id}-description-${option.value}`, value=option.value, label=option.label, description=option.description, checked=value.includes(option.value), disabled=(disabled or option.disabled), controls="", onToggle=toggle)
+      if hint != ""
+        text hint id=`${id}-hint` testId=`${id}-hint`
+
+component CheckboxItem
+  props
+    id: string
+    labelId: string
+    descriptionId: string
+    value: string
+    label: string
+    description: string
+    checked: bool
+    disabled: bool
+    controls: string
+    onToggle: action
+  action changed(next: bool)
+    onToggle(value)
+  action pressed
+    if not disabled
+      onToggle(value)
+  view
+    column
+      row gap=8 align-items="center" flex-wrap="wrap"
+        input type="checkbox" id=id testId=id checked=checked disabled=disabled change=changed aria-labelledby=labelId aria-describedby=(description == "" ? "" : descriptionId) aria-controls=controls
+        ToggleLabel(id=labelId, control=id, label=label, disabled=disabled, onPress=pressed)
+      if description != ""
+        text description id=descriptionId testId=descriptionId
