@@ -88,6 +88,11 @@ WEB_TEST_CONTRACTS = {
         "label.contract",
         "otp-input.contract",
     ],
+    "popover": [
+        "button.contract",
+        "menu.contract",
+        "popover.contract",
+    ],
     "progress": [
         "progress.contract",
     ],
@@ -144,6 +149,7 @@ WEB_TEST_CONTRACTS = {
         "label.contract",
         "menu.contract",
         "otp-input.contract",
+        "popover.contract",
         "progress.contract",
         "radio.contract",
         "select.contract",

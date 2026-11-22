@@ -1,0 +1,21 @@
+test "Popover trigger opens its dialog with focus on its field and reports the opening"
+  tap "page-popover"
+  tap "profile-trigger"
+  expect focused "profile-name"
+  expect text "popover-opens" == "open;"
+
+test "Popover Close closes it, returns focus to the trigger and reports the closing"
+  tap "page-popover"
+  tap "profile-trigger"
+  tap "profile-close"
+  clock settle
+  expect focused "profile-trigger"
+  expect text "popover-opens" == "open;closed;"
+
+test "Popover Save runs its action and keeps the popover open"
+  tap "page-popover"
+  tap "profile-trigger"
+  tap "profile-save"
+  clock settle
+  expect text "last-action" == "save"
+  expect text "popover-opens" == "open;"

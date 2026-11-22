@@ -3850,6 +3850,757 @@
         "OTP page takes Tab from Before to the code and on to Verify after typing"
       ]
     },
+    "popover": {
+      "implementation": "popover.contract",
+      "tests": [
+        "Popover trigger named Profile advertises a dialog, says whether it is open and controls the dialog, and a click opens it and a second click closes it",
+        "Popover opens on Enter and on Space at its trigger, with focus on its field",
+        "Popover opened by a click moves focus to its field, and Escape then closes it with focus back on the trigger",
+        "Popover opened from the keyboard: Tab moves through its field, Save and Close in order and on to After, which closes it",
+        "Popover Shift+Tab from its field moves focus to its trigger with the popover still open, and Shift+Tab from the trigger to Before closes it",
+        "Popover closes on a second script click on its trigger while focus is in its field, reporting that it opened and then closed",
+        "Popover closes on Escape and on its Close button, returning focus to the trigger after a key or a click opened it",
+        "Popover is named by its title and described by its description each time focus moves into it, as focus arrives",
+        "Popover whose initial focus is its own trigger leaves focus on the trigger as it opens, and Shift+Tab from the trigger to Before closes it",
+        "Popover opened by a script click on its trigger or from code moves focus to its field, and one opened from code returns focus to what opened it",
+        "Popover tapped open on a touch screen focuses the popover itself",
+        "Popover stays open when a button inside it is pressed or its title is clicked",
+        "Popover stays open on a click on a button inside it that has no ID, and that button's press runs",
+        "Popover stays open on a click on an SDK Button inside it whose ID does not start with the popover's, and the Button's press runs",
+        "Popover stays open on a click on a link inside it that has no ID, and the click reaches the link",
+        "Popover holding controls without its ID prefix still closes on a click outside, on Shift+Tab past its trigger and on Tab toward one of those controls, which leaves focus on the page",
+        "Popover tapped inside where the tap moves no focus still closes on Tab toward a control without its ID prefix",
+        "Popover tapped inside where the tap moves no focus closes when a script then moves focus outside it",
+        "Popover tapped open on a touch screen stays open on taps on its ID-less button, its SDK Button and its link, each of which the press reaches",
+        "Popover closes on a click outside it, and a click on After reaches After and leaves focus there",
+        "Popover closed by a click on empty space returns focus to its trigger",
+        "Popover moves no focus when focus has already left it: focus moved to After closes it and stays on After, also after an action closes it",
+        "Popover opened from an action returns focus to the control that opened it when a click on empty space closes it",
+        "Popover selects the text of the field it focuses as it opens, so typing replaces it",
+        "Popover opened from an action while focus is in a rich-text editor returns focus to the editor on Escape",
+        "Popover stays open when focus moves to an element outside it whose ID starts with its own, until Escape closes it",
+        "Popover stays open on an Escape keydown an input method is composing, and closes on the next Escape",
+        "Popover stays open when the window loses focus",
+        "Popover opens below its trigger 8 px away and keeps its padding, border and visible overflow",
+        "Popover asked for the right side opens beside its trigger, past its right edge, in a window as wide as upstream's",
+        "Popover asked for the left side of a trigger near the bottom-left corner, aligned to its start, opens on the right side rather than over the trigger, in a window as wide as upstream's",
+        "Popover at the bottom of the window flips above its trigger and stays against it as its content grows",
+        "Popover follows its trigger when the page scrolls",
+        "Popover nested in another: using it keeps both open, Escape closes only it with focus back on its trigger, and a click outside closes both",
+        "Popover holding a menu: choosing an item closes only the menu with focus on its trigger, Escape closes only the menu, and a click outside closes both",
+        "Popover ends open, once, after nine quick clicks on its trigger",
+        "Popover without a title is named by its trigger, and a title it is given later names it",
+        "Popover exposes its heading, description, field, Save and Close in order, is never modal, and has no findings closed or open",
+        "Popover used from the keyboard: Tab from Before reaches Profile unexpanded with a dialog popup, Enter opens it on Display name, Tab reaches Save and Close, and Enter on Close returns to Profile unexpanded",
+        "Popover opened by a click whose press leaves focus elsewhere still returns focus to its trigger on Escape",
+        "Popover with a disabled trigger is a disabled button that opens nothing",
+        "Popover kitchen sink: every card opens on a click and closes on Escape",
+        "Popover open state, reported changes and trigger attributes follow upstream's popover over every press sequence in the recorded corpus",
+        "Popover page has no layout finding at the largest text size with the popover open, other than the popover lying over the page",
+        "WebKit: popover opens on a click with focus on its field, Tab moves through it and on to After, which closes it, and Escape returns focus to the trigger",
+        "WebKit: popover tapped open on a touch screen focuses the popover itself, and a tap outside closes it",
+        "WebKit: popover stays open on clicks and on taps on its ID-less button, its SDK Button and its link, each of which the press reaches, and Shift+Tab and a second script click close it as upstream does",
+        "WebKit: popover opens below its trigger 8 px away, flips above it at the bottom of the window, and opens right of a trigger near the bottom-left corner that asks for its left",
+        "Popover trigger opens its dialog with focus on its field and reports the opening",
+        "Popover Close closes it, returns focus to the trigger and reports the closing",
+        "Popover Save runs its action and keeps the popover open"
+      ],
+      "upstream": {
+        "packages/core/test/after-mount.test.ts": {
+          "popover \u203a names values for every option and prop it doesn't skip": "inapplicable: tests the option schema the JavaScript primitive exports"
+        },
+        "packages/core/test/agent.test.ts": {
+          "agent act \u203a press opens a closed popup to press a button inside it": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent act \u203a press with no text clicks a closed popup's trigger, which opens it": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent act \u203a press with no text opens a popup whose one trigger has a key, like a web component's id": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent act \u203a a press on a disabled button fails, and closes the popup it opened": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent act \u203a a press on an aria-disabled button fails, and closes the popup it opened": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent act \u203a a press on a disabled button in a popup the person opened fails, and leaves it open": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent act \u203a a press on a button a disabled fieldset disables fails": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent act \u203a a press on a button disabled while its confirmation is pending fails, and closes the popup": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent act \u203a a press allow refuses doesn't open the popup": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent act \u203a a press refused once its button shows closes the popup it opened": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent act \u203a query and a refused step's message read a closed popup without opening it": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/alignment.test.ts": {
+          "attributes \u203a state is boolean presence attributes": "gap: data attributes",
+          "popup controllers \u203a open() resolves once the popup closes, with why and the return value": "gap: a controller with payloads and triggers outside the popover",
+          "popup controllers \u203a a canceled open resolves at once": "gap: a controller with payloads and triggers outside the popover",
+          "popup controllers \u203a setOpen and toggle pass their reason": "gap: a controller with payloads and triggers outside the popover",
+          "popup controllers \u203a several triggers: only the one that opened the popup is expanded": "gap: a controller with payloads and triggers outside the popover"
+        },
+        "packages/core/test/check-pattern.test.ts": {
+          "our primitives pass \u203a a non-modal popover passes as a dialog without aria-modal": "inapplicable: tests upstream's checkPattern utility",
+          "our primitives pass \u203a a popover that only traps focus passes as a dialog without aria-modal": "inapplicable: tests upstream's checkPattern utility",
+          "our primitives pass \u203a a dialog that only traps focus passes as a dialog without aria-modal": "unrelated: is about Dialog"
+        },
+        "packages/core/test/controlled-open.test.ts": {
+          "popover open from its first render mounts its content": "gap: open from the start"
+        },
+        "packages/core/test/controller-writes.test.ts": {
+          "popover \u203a setOpen, close and toggle say whether it opened or closed": "gap: a controlled open state and canceling changes",
+          "popover \u203a a canceled change returns false": "gap: a controlled open state and canceling changes",
+          "popover \u203a a controlled change it asked for returns true": "gap: a controlled open state and canceling changes"
+        },
+        "packages/core/test/create-popup.test.ts": {
+          "our popups on the kit \u203a Popover passes the dialog pattern and its trigger's shortcut opens it": "gap: keyboard shortcuts on triggers",
+          "our popups on the kit \u203a Popover closing after the trigger that opened it is gone moves focus past it, not to its other trigger": "gap: focus return beyond the trigger",
+          "our popups on the kit \u203a Popover whose only trigger renders again while open returns focus to the new one": "gap: focus return beyond the trigger",
+          "our popups on the kit \u203a Popover that mounts open and whose only trigger renders again returns focus to the new one": "gap: focus return beyond the trigger",
+          "our popups on the kit \u203a Popover whose triggers all bind again while open keeps the one that opened it": "gap: focus return beyond the trigger",
+          "our popups on the kit \u203a Popover closing after the trigger that opened it is gone and another binds moves focus past it": "gap: focus return beyond the trigger",
+          "our popups on the kit \u203a Popover whose content binds again after the trigger that opened it is gone moves focus past it": "gap: focus return beyond the trigger",
+          "our popups on the kit \u203a Popover closing from its other trigger after the one that opened it is gone leaves focus there": "gap: focus return beyond the trigger",
+          "our popups on the kit \u203a Dialog opened from a popover whose trigger is then removed returns focus past that trigger": "gap: focus return beyond the trigger",
+          "our popups on the kit \u203a Popover opened from a contenteditable returns focus with the caret where it was": {
+            "tests": [
+              "Popover opened from an action while focus is in a rich-text editor returns focus to the editor on Escape"
+            ],
+            "gap": "restoring the selection of a rich-text editor that focus returns to"
+          },
+          "our popups on the kit \u203a Popover opened from a contenteditable keeps a caret the app placed in it while open": {
+            "tests": [
+              "Popover opened from an action while focus is in a rich-text editor returns focus to the editor on Escape"
+            ],
+            "gap": "restoring the selection of a rich-text editor that focus returns to"
+          },
+          "our popups on the kit \u203a Popover opened from code after the trigger that opened it last is gone returns focus to its other trigger": "gap: focus return beyond the trigger",
+          "our popups on the kit \u203a Popover opened by its open option after the trigger that opened it last is gone returns focus to its other trigger": "gap: focus return beyond the trigger",
+          "a shown popup's modal effects \u203a Popover follows modal from undefined to false while open": "gap: a modal popover, or one that only traps focus",
+          "a shown popup's modal effects \u203a Popover follows modal from undefined to true while open": "gap: a modal popover, or one that only traps focus",
+          "a shown popup's modal effects \u203a Popover follows modal from undefined to trap-focus while open": "gap: a modal popover, or one that only traps focus",
+          "a shown popup's modal effects \u203a Popover follows modal from false to undefined while open": "gap: a modal popover, or one that only traps focus",
+          "a shown popup's modal effects \u203a Popover follows modal from false to true while open": "gap: a modal popover, or one that only traps focus",
+          "a shown popup's modal effects \u203a Popover follows modal from false to trap-focus while open": "gap: a modal popover, or one that only traps focus",
+          "a shown popup's modal effects \u203a Popover follows modal from true to undefined while open": "gap: a modal popover, or one that only traps focus",
+          "a shown popup's modal effects \u203a Popover follows modal from true to false while open": "gap: a modal popover, or one that only traps focus",
+          "a shown popup's modal effects \u203a Popover follows modal from true to trap-focus while open": "gap: a modal popover, or one that only traps focus",
+          "a shown popup's modal effects \u203a Popover follows modal from trap-focus to undefined while open": "gap: a modal popover, or one that only traps focus",
+          "a shown popup's modal effects \u203a Popover follows modal from trap-focus to false while open": "gap: a modal popover, or one that only traps focus",
+          "a shown popup's modal effects \u203a Popover follows modal from trap-focus to true while open": "gap: a modal popover, or one that only traps focus"
+        },
+        "packages/core/test/details.test.ts": {
+          "types \u203a checking the reason narrows the event": "inapplicable: checks the JavaScript primitive's TypeScript types"
+        },
+        "packages/core/test/dev.test.ts": {
+          "devtools hook \u203a hears instances and every change, with its reason and source": "inapplicable: tests the JavaScript devtools hook",
+          "devtools hook \u203a details.event.preventDefault() in a change callback warns once that the change went on": "inapplicable: tests the JavaScript devtools hook",
+          "devtools hook \u203a details.cancel() with the event's preventDefault() doesn't warn": "inapplicable: tests the JavaScript devtools hook",
+          "devtools hook \u203a the console view lists changes by component": "inapplicable: tests the JavaScript devtools hook",
+          "devtools hook \u203a a controlled value the owner never passes back warns once, naming the instance": "inapplicable: tests the JavaScript devtools hook",
+          "devtools hook \u203a a controlled value passed back after a slow navigation doesn't warn": "inapplicable: tests the JavaScript devtools hook",
+          "devtools hook \u203a a controlled value passed back doesn't warn": "inapplicable: tests the JavaScript devtools hook",
+          "devtools hook \u203a a controlled value passed back and changed again before the check doesn't warn": "inapplicable: tests the JavaScript devtools hook"
+        },
+        "packages/core/test/disabled-during-delay.test.ts": {
+          "a popover trigger disabled while the pointer rests on it doesn't open the popover": "gap: opening on hover, with delays"
+        },
+        "packages/core/test/dismissal.test.ts": {
+          "popover dismissible \u203a false keeps it open on Escape and an outside press, and reports each try": "gap: refusing dismissal",
+          "popover dismissible \u203a left out, dismissals close it as before": {
+            "tests": [
+              "Popover closes on Escape and on its Close button, returning focus to the trigger after a key or a click opened it",
+              "Popover closes on a click outside it, and a click on After reaches After and leaves focus there"
+            ],
+            "gap": "open from the start"
+          }
+        },
+        "packages/core/test/focus-return-disabled-trigger.test.ts": {
+          "popover \u203a closed by Escape after its trigger was disabled, focus goes to what follows the trigger": "gap: focus return beyond the trigger",
+          "popover \u203a closed by a controlled close after its trigger was disabled, focus goes to what follows the trigger": "gap: focus return beyond the trigger"
+        },
+        "packages/core/test/focus-return-everywhere.test.ts": {
+          "popover \u203a Escape gives focus back to the trigger a key opened it from": [
+            "Popover closes on Escape and on its Close button, returning focus to the trigger after a key or a click opened it"
+          ],
+          "popover \u203a Escape gives focus back to the trigger a press opened it from": [
+            "Popover opened by a click moves focus to its field, and Escape then closes it with focus back on the trigger",
+            "Popover closes on Escape and on its Close button, returning focus to the trigger after a key or a click opened it",
+            "WebKit: popover opens on a click with focus on its field, Tab moves through it and on to After, which closes it, and Escape returns focus to the trigger"
+          ],
+          "popover \u203a closing after its trigger left the page gives focus to what came after it": "gap: focus return beyond the trigger",
+          "popover \u203a opened from code, closing gives focus back to what had it": [
+            "Popover opened by a script click on its trigger or from code moves focus to its field, and one opened from code returns focus to what opened it",
+            "Popover opened from an action returns focus to the control that opened it when a click on empty space closes it"
+          ],
+          "popover \u203a open from the start, closing gives focus back to what had it": "gap: open from the start",
+          "popover \u203a closing from code while focus is outside it leaves focus alone": [
+            "Popover moves no focus when focus has already left it: focus moved to After closes it and stays on After, also after an action closes it"
+          ],
+          "popover opened without its trigger \u203a opened from the start, it hands what had focus to the next dialog": "gap: open from the start",
+          "popover opened without its trigger \u203a opened from code, it hands what had focus to the next dialog": "gap: focus return beyond the trigger",
+          "popover opened by a press that leaves focus elsewhere \u203a gives focus to its trigger, after an open from the start: false": [
+            "Popover opened by a click whose press leaves focus elsewhere still returns focus to its trigger on Escape",
+            "WebKit: popover opens on a click with focus on its field, Tab moves through it and on to After, which closes it, and Escape returns focus to the trigger"
+          ],
+          "popover opened by a press that leaves focus elsewhere \u203a gives focus to its trigger, after an open from the start: true": "gap: open from the start",
+          "popover handing focus on after what had it can't take it \u203a opened from code, its trigger takes focus when what had it is disabled": "gap: focus return beyond the trigger",
+          "popover handing focus on after what had it can't take it \u203a opened from code, its trigger takes focus when what had it is hidden": "gap: focus return beyond the trigger",
+          "popover handing focus on after what had it stops taking focus \u203a opened from code, its trigger takes focus when what had it loses its tabindex": "gap: focus return beyond the trigger"
+        },
+        "packages/core/test/follow-after-destroy.test.ts": {
+          "a destroyed instance keeps what its framework last delivered, without asking again": "inapplicable: tests what a destroyed JavaScript instance keeps from its framework; Exact's runtime owns a component's lifetime"
+        },
+        "packages/core/test/leaks.test.ts": {
+          "popover \u203a leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "packages/core/test/popover.test.ts": {
+          "arrow \u203a points at the anchor's center": "gap: an arrow",
+          "arrow \u203a stops short of the corners and says so": "gap: an arrow",
+          "arrow \u203a runs along the vertical edge for side placements": "gap: an arrow",
+          "hover bridge \u203a covers the gap between the trigger and the popup": "gap: opening on hover, with delays",
+          "hover bridge \u203a covers a path that leaves the trigger sideways toward the popup": "gap: opening on hover, with delays",
+          "hover bridge \u203a excludes anything beside the trigger away from the popup": "gap: opening on hover, with delays",
+          "hover bridge \u203a works for popups above the trigger": "gap: opening on hover, with delays",
+          "state \u203a before its parts bind, a popover is named by its trigger and described by nothing": {
+            "tests": [
+              "Popover without a title is named by its trigger, and a title it is given later names it"
+            ],
+            "gap": [
+              "open from the start",
+              "aria-describedby written empty rather than removed"
+            ]
+          },
+          "state \u203a only modal popovers are marked modal": {
+            "tests": [
+              "Popover exposes its heading, description, field, Save and Close in order, is never modal, and has no findings closed or open"
+            ],
+            "gap": "a modal popover, or one that only traps focus"
+          },
+          "state \u203a a cancelled change keeps the popover closed": "gap: a controlled open state and canceling changes",
+          "state \u203a a controlled popover reports changes without applying them": "gap: a controlled open state and canceling changes",
+          "state \u203a a trigger that takes over an open popover anchors it instead of the controller's anchor": "gap: a controller with payloads and triggers outside the popover",
+          "state \u203a a controller's new payload on the open popover moves it to the anchor passed with it": "gap: a controller with payloads and triggers outside the popover",
+          "shortcut \u203a the trigger's shortcut reaches it as aria-keyshortcuts, in neutral names until the client binds": "gap: keyboard shortcuts on triggers",
+          "shortcut \u203a the shortcut part shows the keys in neutral names until the client binds": "gap: keyboard shortcuts on triggers",
+          "shortcut \u203a the shortcut part is hidden from screen readers, which hear aria-keyshortcuts": "gap: keyboard shortcuts on triggers",
+          "shortcut \u203a a shortcut part without a shortcut is empty": "gap: keyboard shortcuts on triggers"
+        },
+        "packages/core/test/popup-close-by-options.test.ts": {
+          "autocomplete closed by options it follows leaves the page and reports it": "unrelated: is about Autocomplete",
+          "combobox closed by options it follows leaves the page and reports it": "unrelated: is about Combobox",
+          "menu closed by options it follows leaves the page and reports it": "unrelated: is about Menu",
+          "popover closed by options it follows leaves the page and reports it": "gap: a controlled open state and canceling changes",
+          "select closed by options it follows leaves the page and reports it": "unrelated: is about Select"
+        },
+        "packages/core/test/popup-controller.test.ts": {
+          "why a controlled popup closed \u203a a close the owner canceled leaves nothing for a later close to report": "gap: a controller with payloads and triggers outside the popover",
+          "why a controlled popup closed \u203a a close the owner applies later keeps its reason and return value": "gap: a controller with payloads and triggers outside the popover",
+          "a controller's event \u203a reaches onOpenChange, which still hears imperative": "gap: a controller with payloads and triggers outside the popover",
+          "drift the shared steps removed \u203a onOpenChange hears what closed a popover reported": "gap: a controller with payloads and triggers outside the popover",
+          "drift the shared steps removed \u203a an open given an aborted signal leaves a pending hover open alone": "gap: opening on hover, with delays"
+        },
+        "packages/core/test/popup-exit-release.test.ts": {
+          "a close with nothing to animate leaves no exit to stop at the next open": "gap: entrance and exit animations"
+        },
+        "packages/core/test/popup-payload.test.ts": {
+          "popover payload changes \u203a reports the payload it opens with, then the trigger that takes it over, with no open change": "gap: a controller with payloads and triggers outside the popover",
+          "popover payload changes \u203a the payload changes before the open, so onOpenChange reads the new one": "gap: a controller with payloads and triggers outside the popover",
+          "popover payload changes \u203a reopening with the same payload reports no change": "gap: a controller with payloads and triggers outside the popover",
+          "popover payload changes \u203a canceling a handover keeps the previous payload": "gap: a controller with payloads and triggers outside the popover",
+          "popover payload changes \u203a a controller's new payload keeps the trigger that opened it": "gap: a controller with payloads and triggers outside the popover",
+          "popover payload changes \u203a a canceled open puts the previous payload back": "gap: a controller with payloads and triggers outside the popover",
+          "popover controller opens while open \u203a a new payload replaces the shown one, with reason imperative and the same promise": "gap: a controller with payloads and triggers outside the popover",
+          "popover controller opens while open \u203a canceling the new payload keeps the shown one": "gap: a controller with payloads and triggers outside the popover",
+          "popover controller opens while open \u203a an open without a payload, or with the same one, changes nothing": "gap: a controller with payloads and triggers outside the popover",
+          "popover controller opens while open \u203a setOpen and toggle carry no payload, so the payload hears imperative": "gap: a controller with payloads and triggers outside the popover"
+        },
+        "packages/core/test/popup-title.test.ts": {
+          "a popover open before its parts bind doesn't know yet whether it's titled and is named by its trigger": "gap: open from the start",
+          "a popover whose content binds without a title is named by its trigger": [
+            "Popover without a title is named by its trigger, and a title it is given later names it"
+          ],
+          "a popover whose title binds after its content is named by the title": [
+            "Popover without a title is named by its trigger, and a title it is given later names it"
+          ]
+        },
+        "packages/core/test/presentation.test.ts": {
+          "presentation \u203a is the default unless set, and the content says which": "gap: sheet presentation",
+          "presentation \u203a \"sheet\" presents as a sheet from the start, in a viewport": "gap: sheet presentation",
+          "presentation \u203a is decided again at each open": "gap: sheet presentation"
+        },
+        "packages/core/test/sheet-presentation-pending.test.ts": {
+          "content in the page before a sheet opens stays hidden until the sheet code has loaded": "gap: sheet presentation"
+        },
+        "packages/core/test/shortcut-slot.test.ts": {
+          "a popup with no trigger \u203a a popover's Shortcut part switches to the client's platform": "gap: keyboard shortcuts on triggers"
+        },
+        "packages/core/test/unchanged-render.test.ts": {
+          "popover \u203a does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call"
+        },
+        "tests/specs/alignment.spec.ts": {
+          "triggers outside the root \u203a content kept mounted stays in the page, hidden, while closed": "gap: a controller with payloads and triggers outside the popover",
+          "awaitable popups \u203a open() resolves with how the popup closed, and a form with method dialog reports its button": "gap: a controller with payloads and triggers outside the popover",
+          "awaitable popups \u203a an item that opens a popover leaves focus in it, and closing it returns focus to the menu's trigger": "gap: a controller with payloads and triggers outside the popover",
+          "menus that report through the root \u203a a radio group without a label points aria-labelledby at no missing element": "unrelated: is about Menu",
+          "menus that report through the root \u203a checkbox and radio items report the item and the group": "unrelated: is about Menu",
+          "menus that report through the root \u203a item indicators show while their item is checked": "unrelated: is about Menu",
+          "menus that report through the root \u203a Enter while an input method composes text does nothing": "unrelated: is about Menu",
+          "render counts \u203a checking an item re-renders that item only": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
+          "web component attributes \u203a a false boolean attribute is false, and numbers are numbers": "inapplicable: tests the custom elements of the web-components adapter",
+          "web component attributes \u203a an author's hidden attribute on a part survives state changes": "inapplicable: tests the custom elements of the web-components adapter"
+        },
+        "tests/specs/cached-page.spec.ts": {
+          "an open popover rendered in place goes with its cached page and comes back as it was": "gap: hiding with a covered route",
+          "an open popover rendered into a container goes with its cached page and comes back as it was": "gap: rendering into a container or in place",
+          "an open popover presented as a sheet goes with its cached page and comes back": "gap: sheet presentation"
+        },
+        "tests/specs/controller-shortcuts.ssr.spec.ts": {
+          "off Apple platforms \u203a a popover trigger connected through a controller keeps its aria-keyshortcuts after hydration": "gap: keyboard shortcuts on triggers"
+        },
+        "tests/specs/csp.spec.ts": {
+          "a page that replaces its adopted sheets gets the web components' defaults back": "inapplicable: tests the custom elements of the web-components adapter"
+        },
+        "tests/specs/dialog.patterns.spec.ts": {
+          "shortcuts \u203a menu and popover triggers take shortcuts too": "gap: keyboard shortcuts on triggers",
+          "popups inside a portaled popover \u203a a menu and a dialog inside it render into the popover's container": "gap: rendering into a container or in place"
+        },
+        "tests/specs/elements.spec.ts": {
+          "popover: an arrow replaced by one the same size is placed, with animation: none": "gap: an arrow",
+          "popover: an arrow replaced by one the same size is placed, with animation: running": "gap: an arrow",
+          "popover: an arrow replaced by one the same size is placed, with animation: paused": "gap: an arrow",
+          "popover: an arrow replaced by one the same size is placed, with animation: finished": "gap: an arrow"
+        },
+        "tests/specs/hover-popups.spec.ts": {
+          "a popover that opens on hover opens with the event at its trigger": "gap: opening on hover, with delays"
+        },
+        "tests/specs/leaks.spec.ts": {
+          "leaks \u203a opening and closing a popover 200 times, then mounting and unmounting it 200 times, leaves nothing behind": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime",
+          "leaks \u203a unmounting a popover while it's open 50 times leaves nothing behind": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime",
+          "leaks \u203a unmounting a popover after it opens and closes once leaves none of its parts alive": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "tests/specs/popover.a11y.spec.ts": {
+          "no axe violations while closed": {
+            "tests": [
+              "Popover exposes its heading, description, field, Save and Close in order, is never modal, and has no findings closed or open"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations while open": {
+            "tests": [
+              "Popover exposes its heading, description, field, Save and Close in order, is never modal, and has no findings closed or open"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations while open as a modal": "gap: a modal popover, or one that only traps focus",
+          "the popover is named by its title and described by its description": [
+            "Popover is named by its title and described by its description each time focus moves into it, as focus arrives",
+            "Popover exposes its heading, description, field, Save and Close in order, is never modal, and has no findings closed or open"
+          ],
+          "the trigger advertises a dialog": [
+            "Popover trigger named Profile advertises a dialog, says whether it is open and controls the dialog, and a click opens it and a second click closes it",
+            "Popover used from the keyboard: Tab from Before reaches Profile unexpanded with a dialog popup, Enter opens it on Display name, Tab reaches Save and Close, and Enter on Close returns to Profile unexpanded"
+          ],
+          "only modal popovers are marked modal for assistive technology": {
+            "tests": [
+              "Popover exposes its heading, description, field, Save and Close in order, is never modal, and has no findings closed or open"
+            ],
+            "gap": "a modal popover, or one that only traps focus"
+          },
+          "accessibility tree": [
+            "Popover exposes its heading, description, field, Save and Close in order, is never modal, and has no findings closed or open"
+          ]
+        },
+        "tests/specs/popover.enhancements.spec.ts": {
+          "enhancements \u203a the popup writes --arrow-offset, where the trigger's center falls along its edge": "gap: an arrow",
+          "enhancements \u203a without a title, the trigger names the popover": [
+            "Popover without a title is named by its trigger, and a title it is given later names it"
+          ],
+          "enhancements \u203a Tab from the trigger of a popover opened by hover moves into it": "gap: opening on hover, with delays",
+          "enhancements \u203a a controller opens the popover from anywhere and moves focus in": [
+            "Popover opened by a script click on its trigger or from code moves focus to its field, and one opened from code returns focus to what opened it"
+          ],
+          "enhancements \u203a a popover open from the start leaves focus alone": "gap: open from the start",
+          "enhancements \u203a modal popovers make the rest of the page inert and restore it exactly": "gap: a modal popover, or one that only traps focus",
+          "enhancements \u203a live regions keep announcing while a modal popover makes the page inert": "gap: a modal popover, or one that only traps focus",
+          "enhancements \u203a clicking into an iframe closes the popover": "gap: closing when focus moves into an iframe",
+          "enhancements \u203a an infinite exit animation still unmounts": "gap: entrance and exit animations",
+          "shortcuts \u203a a trigger's shortcut opens and closes the popover": "gap: keyboard shortcuts on triggers",
+          "shortcuts \u203a the trigger advertises its shortcut, and its Shortcut part shows the keys to sighted users only": "gap: keyboard shortcuts on triggers",
+          "shortcuts \u203a a Shortcut part shows its own keys": "gap: keyboard shortcuts on triggers",
+          "shortcuts \u203a a trigger connected through a controller shows and binds its own shortcut": "gap: keyboard shortcuts on triggers",
+          "web components \u203a a title added after the popover connects names it": "inapplicable: tests the custom elements of the web-components adapter",
+          "web components \u203a changing an attribute updates the part": "inapplicable: tests the custom elements of the web-components adapter"
+        },
+        "tests/specs/popover.kitchen-sink.spec.ts": {
+          "every kitchen sink variant opens": {
+            "tests": [
+              "Popover kitchen sink: every card opens on a click and closes on Escape",
+              "Popover asked for the left side of a trigger near the bottom-left corner, aligned to its start, opens on the right side rather than over the trigger, in a window as wide as upstream's"
+            ],
+            "gap": [
+              "the side it landed on, reported to the page",
+              "opening on hover, with delays",
+              "a modal popover, or one that only traps focus",
+              "an arrow",
+              "align offsets and collision padding options",
+              "a controller with payloads and triggers outside the popover",
+              "a controlled open state and canceling changes",
+              "entrance and exit animations",
+              "rendering into a container or in place",
+              "a `debug` option that logs each change"
+            ]
+          }
+        },
+        "tests/specs/popover.payload.spec.ts": {
+          "opening reports the trigger's payload, and the content shows it": "gap: a controller with payloads and triggers outside the popover",
+          "a screen reader's click on another trigger hands the open popover over with its payload, without reopening it": "gap: a controller with payloads and triggers outside the popover",
+          "pressing another trigger while the popover is open shows that trigger's payload": "gap: a controller with payloads and triggers outside the popover",
+          "pressing another trigger with the pointer hands the open popover over without reopening it": "gap: a controller with payloads and triggers outside the popover",
+          "a controller opening the open popover with another payload replaces it, without reopening it": "gap: a controller with payloads and triggers outside the popover",
+          "focus moving to another trigger without a press still closes the open popover": "gap: a controller with payloads and triggers outside the popover"
+        },
+        "tests/specs/popover.render.spec.ts": {
+          "custom rendering \u203a a title rendered as another heading still names the popover": "gap: custom rendering",
+          "custom rendering \u203a a close button rendered as a link follows it, closes the popover and returns focus": "gap: custom rendering",
+          "custom rendering \u203a render functions receive the part's state": "gap: custom rendering",
+          "custom rendering \u203a class names follow the part's state": "gap: custom rendering"
+        },
+        "tests/specs/popover.rtl.spec.ts": {
+          "with align start, the popover lines up with the trigger's right edge": "gap: alignment that follows the writing direction",
+          "the arrow still points at the middle of the trigger": "gap: an arrow"
+        },
+        "tests/specs/popover.spec.ts": {
+          "trigger \u203a reflects the open state": [
+            "Popover trigger named Profile advertises a dialog, says whether it is open and controls the dialog, and a click opens it and a second click closes it",
+            "Popover open state, reported changes and trigger attributes follow upstream's popover over every press sequence in the recorded corpus"
+          ],
+          "trigger \u203a click opens the popover": [
+            "Popover trigger named Profile advertises a dialog, says whether it is open and controls the dialog, and a click opens it and a second click closes it",
+            "Popover trigger opens its dialog with focus on its field and reports the opening",
+            "WebKit: popover opens on a click with focus on its field, Tab moves through it and on to After, which closes it, and Escape returns focus to the trigger"
+          ],
+          "trigger \u203a click on the open trigger closes the popover": [
+            "Popover trigger named Profile advertises a dialog, says whether it is open and controls the dialog, and a click opens it and a second click closes it",
+            "Popover open state, reported changes and trigger attributes follow upstream's popover over every press sequence in the recorded corpus",
+            "Popover closes on a second script click on its trigger while focus is in its field, reporting that it opened and then closed"
+          ],
+          "trigger \u203a Enter opens the popover": [
+            "Popover opens on Enter and on Space at its trigger, with focus on its field"
+          ],
+          "trigger \u203a Space opens the popover": [
+            "Popover opens on Enter and on Space at its trigger, with focus on its field"
+          ],
+          "trigger \u203a points to the popover it controls while open": [
+            "Popover trigger named Profile advertises a dialog, says whether it is open and controls the dialog, and a click opens it and a second click closes it",
+            "Popover open state, reported changes and trigger attributes follow upstream's popover over every press sequence in the recorded corpus"
+          ],
+          "focus \u203a opening moves focus to the first focusable element": {
+            "tests": [
+              "Popover opened by a click moves focus to its field, and Escape then closes it with focus back on the trigger",
+              "Popover trigger opens its dialog with focus on its field and reports the opening",
+              "WebKit: popover opens on a click with focus on its field, Tab moves through it and on to After, which closes it, and Escape returns focus to the trigger",
+              "Popover selects the text of the field it focuses as it opens, so typing replaces it"
+            ],
+            "gap": "focusing the first focusable element without naming it"
+          },
+          "focus \u203a each time focus moves in, the popover is named by its title and described by its description": [
+            "Popover is named by its title and described by its description each time focus moves into it, as focus arrives"
+          ],
+          "focus \u203a Tab moves through the popover in order": {
+            "tests": [
+              "Popover opened from the keyboard: Tab moves through its field, Save and Close in order and on to After, which closes it",
+              "WebKit: popover opens on a click with focus on its field, Tab moves through it and on to After, which closes it, and Escape returns focus to the trigger"
+            ],
+            "gap": "keyboard and scripted focus moving between controls in its content whose ID does not start with `<id>-`, which closes it"
+          },
+          "focus \u203a Shift+Tab from the first element returns focus to the trigger": [
+            "Popover Shift+Tab from its field moves focus to its trigger with the popover still open, and Shift+Tab from the trigger to Before closes it"
+          ],
+          "focus \u203a Tab from the last element moves focus to the element after the trigger": {
+            "tests": [
+              "Popover opened from the keyboard: Tab moves through its field, Save and Close in order and on to After, which closes it",
+              "WebKit: popover opens on a click with focus on its field, Tab moves through it and on to After, which closes it, and Escape returns focus to the trigger"
+            ],
+            "gap": "keyboard and scripted focus moving between controls in its content whose ID does not start with `<id>-`, which closes it"
+          },
+          "focus \u203a focus leaving the popover closes it": {
+            "tests": [
+              "Popover opened from the keyboard: Tab moves through its field, Save and Close in order and on to After, which closes it",
+              "Popover moves no focus when focus has already left it: focus moved to After closes it and stays on After, also after an action closes it",
+              "WebKit: popover opens on a click with focus on its field, Tab moves through it and on to After, which closes it, and Escape returns focus to the trigger",
+              "Popover tapped inside where the tap moves no focus closes when a script then moves focus outside it"
+            ],
+            "gap": "keyboard and scripted focus moving between controls in its content whose ID does not start with `<id>-`, which closes it"
+          },
+          "focus \u203a Escape closes the popover and returns focus to the trigger": [
+            "Popover closes on Escape and on its Close button, returning focus to the trigger after a key or a click opened it"
+          ],
+          "focus \u203a an ancestor hears Escape already handled": "gap: Escape marked as handled for an ancestor",
+          "focus \u203a Escape after a click returns focus to the trigger": [
+            "Popover opened by a click moves focus to its field, and Escape then closes it with focus back on the trigger",
+            "Popover closes on Escape and on its Close button, returning focus to the trigger after a key or a click opened it",
+            "WebKit: popover opens on a click with focus on its field, Tab moves through it and on to After, which closes it, and Escape returns focus to the trigger"
+          ],
+          "focus \u203a the close button closes the popover and returns focus to the trigger": {
+            "tests": [
+              "Popover closes on Escape and on its Close button, returning focus to the trigger after a key or a click opened it",
+              "Popover Close closes it, returns focus to the trigger and reports the closing"
+            ],
+            "gap": "keyboard and scripted focus moving between controls in its content whose ID does not start with `<id>-`, which closes it"
+          },
+          "focus \u203a with initial focus none, opening leaves focus on the trigger": [
+            "Popover whose initial focus is its own trigger leaves focus on the trigger as it opens, and Shift+Tab from the trigger to Before closes it"
+          ],
+          "focus \u203a a virtual click from a screen reader moves focus into the popover": [
+            "Popover opened by a script click on its trigger or from code moves focus to its field, and one opened from code returns focus to what opened it"
+          ],
+          "focus \u203a a touch press focuses the popover itself, so no on-screen keyboard appears": [
+            "Popover tapped open on a touch screen focuses the popover itself",
+            "WebKit: popover tapped open on a touch screen focuses the popover itself, and a tap outside closes it"
+          ],
+          "focus \u203a closing after the trigger is gone moves focus to the element after where it was": "gap: focus return beyond the trigger",
+          "focus \u203a pressing a button inside keeps the popover open": [
+            "Popover stays open when a button inside it is pressed or its title is clicked",
+            "Popover stays open on a click on a button inside it that has no ID, and that button's press runs",
+            "Popover stays open on a click on an SDK Button inside it whose ID does not start with the popover's, and the Button's press runs",
+            "Popover tapped open on a touch screen stays open on taps on its ID-less button, its SDK Button and its link, each of which the press reaches",
+            "WebKit: popover stays open on clicks and on taps on its ID-less button, its SDK Button and its link, each of which the press reaches, and Shift+Tab and a second script click close it as upstream does",
+            "Popover Save runs its action and keeps the popover open"
+          ],
+          "dismissal \u203a clicking outside closes the popover": [
+            "Popover closes on a click outside it, and a click on After reaches After and leaves focus there",
+            "Popover holding controls without its ID prefix still closes on a click outside, on Shift+Tab past its trigger and on Tab toward one of those controls, which leaves focus on the page"
+          ],
+          "dismissal \u203a clicking inside the popover keeps it open": [
+            "Popover stays open when a button inside it is pressed or its title is clicked"
+          ],
+          "dismissal \u203a an outside press reaches what it hits": [
+            "Popover closes on a click outside it, and a click on After reaches After and leaves focus there"
+          ],
+          "dismissal \u203a a press on empty space returns focus to the trigger": [
+            "Popover closed by a click on empty space returns focus to its trigger",
+            "WebKit: popover opens on a click with focus on its field, Tab moves through it and on to After, which closes it, and Escape returns focus to the trigger"
+          ],
+          "dismissal \u203a Escape while an input method is composing text leaves the popover open": [
+            "Popover stays open on an Escape keydown an input method is composing, and closes on the next Escape"
+          ],
+          "dismissal \u203a pressing a scrollbar outside the popover leaves it open": "gap: a press on a scrollbar outside that keeps the popover open",
+          "dismissal \u203a pressing a button in a shadow root inside keeps the popover open": "inapplicable: Contract renders no shadow roots, and a button a script puts in one has no ID that the popover counts as its own",
+          "dismissal \u203a Tab into a button in a shadow root inside keeps the popover open": "inapplicable: Contract renders no shadow roots, and a button a script puts in one has no ID that the popover counts as its own",
+          "dismissal \u203a Escape on a button in a shadow root inside returns focus to the trigger": "inapplicable: Contract renders no shadow roots, and a button a script puts in one has no ID that the popover counts as its own",
+          "dismissal \u203a switching windows leaves the popover open": [
+            "Popover stays open when the window loses focus"
+          ],
+          "not dismissible \u203a Escape reports an attempt and keeps it open": "gap: refusing dismissal",
+          "not dismissible \u203a an outside press reports an attempt and keeps it open": "gap: refusing dismissal",
+          "not dismissible \u203a the trigger and the close button still close it": "gap: refusing dismissal",
+          "modal \u203a with modal true, Tab stays inside the popover": "gap: a modal popover, or one that only traps focus",
+          "modal \u203a with modal trap-focus, Tab stays inside the popover": "gap: a modal popover, or one that only traps focus",
+          "modal \u203a with modal true, an outside press only closes the popover": "gap: a modal popover, or one that only traps focus",
+          "modal \u203a with modal true, the page doesn't scroll while open": "gap: a modal popover, or one that only traps focus",
+          "hover \u203a resting the pointer on the trigger opens the popover": "gap: opening on hover, with delays",
+          "hover \u203a moving the pointer into the popover keeps it open": "gap: opening on hover, with delays",
+          "hover \u203a moving the pointer away closes the popover": "gap: opening on hover, with delays",
+          "hover \u203a opening on hover leaves focus where it was": "gap: opening on hover, with delays",
+          "hover \u203a keyboard focus on the trigger doesn't open the popover": "gap: opening on hover, with delays",
+          "hover \u203a Escape on a popover opened by hover leaves focus where it was": "gap: opening on hover, with delays",
+          "hover \u203a pressing the trigger still opens the popover": "gap: opening on hover, with delays",
+          "positioning \u203a the popover opens below the trigger": {
+            "tests": [
+              "Popover opens below its trigger 8 px away and keeps its padding, border and visible overflow",
+              "WebKit: popover opens below its trigger 8 px away, flips above it at the bottom of the window, and opens right of a trigger near the bottom-left corner that asks for its left"
+            ],
+            "gap": "the side it landed on, reported to the page"
+          },
+          "positioning \u203a the popover sits on whole pixels beside a trigger that doesn't": "gap: placement on whole pixels",
+          "positioning \u203a the popover flips above the trigger when there is no room below": {
+            "tests": [
+              "Popover at the bottom of the window flips above its trigger and stays against it as its content grows",
+              "WebKit: popover opens below its trigger 8 px away, flips above it at the bottom of the window, and opens right of a trigger near the bottom-left corner that asks for its left"
+            ],
+            "gap": "the side it landed on, reported to the page"
+          },
+          "positioning \u203a a popover above its trigger stays against it as its content grows": {
+            "tests": [
+              "Popover at the bottom of the window flips above its trigger and stays against it as its content grows"
+            ],
+            "gap": "the side it landed on, reported to the page"
+          },
+          "positioning \u203a the popover opens on the requested side": [
+            "Popover asked for the right side opens beside its trigger, past its right edge, in a window as wide as upstream's",
+            "Popover asked for the left side of a trigger near the bottom-left corner, aligned to its start, opens on the right side rather than over the trigger, in a window as wide as upstream's"
+          ],
+          "positioning \u203a the popover follows its trigger when the page scrolls": [
+            "Popover follows its trigger when the page scrolls"
+          ],
+          "positioning \u203a the popover exposes the space it has as CSS variables": "gap: CSS variables for the space it has",
+          "positioning \u203a the arrow points at the middle of the trigger": "gap: an arrow",
+          "positioning \u203a the arrow outside the popover isn't clipped, and page styles still apply": {
+            "tests": [
+              "Popover opens below its trigger 8 px away and keeps its padding, border and visible overflow"
+            ],
+            "gap": "an arrow"
+          },
+          "nested popovers \u203a using a nested popover keeps both open": {
+            "tests": [
+              "Popover nested in another: using it keeps both open, Escape closes only it with focus back on its trigger, and a click outside closes both"
+            ],
+            "gap": "keyboard and scripted focus moving between controls in its content whose ID does not start with `<id>-`, which closes it"
+          },
+          "nested popovers \u203a Escape closes only the nested popover and returns focus to its trigger": {
+            "tests": [
+              "Popover nested in another: using it keeps both open, Escape closes only it with focus back on its trigger, and a click outside closes both"
+            ],
+            "gap": "keyboard and scripted focus moving between controls in its content whose ID does not start with `<id>-`, which closes it"
+          },
+          "nested popovers \u203a clicking outside closes every popover": {
+            "tests": [
+              "Popover nested in another: using it keeps both open, Escape closes only it with focus back on its trigger, and a click outside closes both"
+            ],
+            "gap": "keyboard and scripted focus moving between controls in its content whose ID does not start with `<id>-`, which closes it"
+          },
+          "a menu inside the popover \u203a with modal false, using the menu keeps the popover open": {
+            "tests": [
+              "Popover holding a menu: choosing an item closes only the menu with focus on its trigger, Escape closes only the menu, and a click outside closes both"
+            ],
+            "gap": "keyboard and scripted focus moving between controls in its content whose ID does not start with `<id>-`, which closes it"
+          },
+          "a menu inside the popover \u203a with modal true, using the menu keeps the popover open": "gap: a modal popover, or one that only traps focus",
+          "a menu inside the popover \u203a Escape closes only the menu": {
+            "tests": [
+              "Popover holding a menu: choosing an item closes only the menu with focus on its trigger, Escape closes only the menu, and a click outside closes both"
+            ],
+            "gap": "keyboard and scripted focus moving between controls in its content whose ID does not start with `<id>-`, which closes it"
+          },
+          "a menu inside the popover \u203a clicking outside closes the menu and the popover": [
+            "Popover holding a menu: choosing an item closes only the menu with focus on its trigger, Escape closes only the menu, and a click outside closes both"
+          ],
+          "animation \u203a the popup animates in from its starting style": "gap: entrance and exit animations",
+          "animation \u203a the popup transitions in alongside an entrance keyframe animation": "gap: entrance and exit animations",
+          "animation \u203a the popup stays mounted while it animates out": "gap: entrance and exit animations",
+          "animation \u203a exit keyframes keyed on data-closed play before the popup unmounts": "gap: entrance and exit animations",
+          "animation \u203a a popover reopened while its data-closed keyframes play shows open": "gap: entrance and exit animations",
+          "animation \u203a a popover closed without animation reports closed": "gap: data attributes",
+          "animation \u203a a press on a popover animating out reaches what's beneath it": "gap: entrance and exit animations",
+          "animation \u203a rapid toggling ends in a consistent state": {
+            "tests": [
+              "Popover ends open, once, after nine quick clicks on its trigger"
+            ],
+            "gap": "entrance and exit animations"
+          },
+          "top layer \u203a popovers render into their container": "gap: rendering into a container or in place",
+          "top layer \u203a without top layer support, popovers portal to the body": "inapplicable: deletes the browser's popover methods, which Exact's web host needs to show any popover",
+          "inline content stays where it renders, and the page places it": "gap: rendering into a container or in place"
+        },
+        "tests/specs/popover.sr.spec.ts": {
+          "announcements while using the popover with a keyboard": {
+            "tests": [
+              "Popover used from the keyboard: Tab from Before reaches Profile unexpanded with a dialog popup, Enter opens it on Display name, Tab reaches Save and Close, and Enter on Close returns to Profile unexpanded",
+              "Popover opened from the keyboard: Tab moves through its field, Save and Close in order and on to After, which closes it",
+              "Popover is named by its title and described by its description each time focus moves into it, as focus arrives"
+            ],
+            "gap": "keyboard and scripted focus moving between controls in its content whose ID does not start with `<id>-`, which closes it",
+            "inapplicable": "needs a screen reader or its spoken log, which the Exact driver lacks"
+          }
+        },
+        "tests/specs/popover.ssr.spec.ts": {
+          "a closed popover hydrates without mismatches": "gap: server rendering",
+          "shortcut parts hydrate without mismatches, then show the keys for this platform": "gap: server rendering",
+          "an open popover hydrates without mismatches and keeps focus where it was": "gap: server rendering",
+          "an open popover is visible before it hydrates": "gap: server rendering"
+        },
+        "tests/specs/popup-open.counts.spec.ts": {
+          "restyles to open a modal popup \u203a a modal popover restyles the page once as it opens (n=10)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
+          "restyles to open a modal popup \u203a a modal popover restyles the page once as it opens (n=500)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation"
+        },
+        "tests/specs/popup.spec.ts": {
+          "inert outside \u203a a popup inside a shadow root makes the page around its host inert, and restores it": "gap: a modal popover, or one that only traps focus",
+          "inert outside \u203a an element kept later becomes usable, and inert again on release": "gap: a modal popover, or one that only traps focus",
+          "scroll lock \u203a releasing restores only what the lock set": "gap: a modal popover, or one that only traps focus",
+          "scroll lock \u203a a page that scrolls its body gets its body locked": "gap: a modal popover, or one that only traps focus",
+          "presence \u203a an exit waits for a transition on the ::backdrop": "gap: entrance and exit animations"
+        },
+        "tests/specs/position.spec.ts": {
+          "a popup stays where it was when its anchor leaves the page or stops rendering": "inapplicable: drives upstream's JavaScript position module on elements a script adds, which Exact's popovers do not use; CSS anchor positioning places them",
+          "a popup stays beside a new anchor that takes the old one's place": "inapplicable: drives upstream's JavaScript position module on elements a script adds, which Exact's popovers do not use; CSS anchor positioning places them",
+          "a popup leaves with an anchor scrolled off screen sideways, touching its far edge": "inapplicable: drives upstream's JavaScript position module on elements a script adds, which Exact's popovers do not use; CSS anchor positioning places them",
+          "a popup lines up with its anchor under CSS zoom, its offset zoomed too": "inapplicable: drives upstream's JavaScript position module on elements a script adds, which Exact's popovers do not use; CSS anchor positioning places them",
+          "a popup rendered into a scaled container lines up with its anchor": "inapplicable: drives upstream's JavaScript position module on elements a script adds, which Exact's popovers do not use; CSS anchor positioning places them",
+          "a popup follows a scroll inside a shadow root within a few frames": "inapplicable: drives upstream's JavaScript position module on elements a script adds, which Exact's popovers do not use; CSS anchor positioning places them",
+          "a popup follows a scroll in the shadow root its anchor is slotted into": "inapplicable: drives upstream's JavaScript position module on elements a script adds, which Exact's popovers do not use; CSS anchor positioning places them",
+          "a turned popup lines up with its anchor as it would unturned": "inapplicable: drives upstream's JavaScript position module on elements a script adds, which Exact's popovers do not use; CSS anchor positioning places them",
+          "a popup of a fractional height lines up with its anchor under CSS zoom": "inapplicable: drives upstream's JavaScript position module on elements a script adds, which Exact's popovers do not use; CSS anchor positioning places them",
+          "a small popup lines up with its anchor under a slight CSS zoom": "inapplicable: drives upstream's JavaScript position module on elements a script adds, which Exact's popovers do not use; CSS anchor positioning places them",
+          "a popup lines up with an anchor that renders only its text": "inapplicable: drives upstream's JavaScript position module on elements a script adds, which Exact's popovers do not use; CSS anchor positioning places them",
+          "a popup follows an anchor that renders only its children": "inapplicable: drives upstream's JavaScript position module on elements a script adds, which Exact's popovers do not use; CSS anchor positioning places them",
+          "a popup stays in the part of the page a pinch zoom shows": "inapplicable: drives upstream's JavaScript position module on elements a script adds, which Exact's popovers do not use; CSS anchor positioning places them"
+        },
+        "tests/specs/presentation.spec.ts": {
+          "popover \u203a opens at the bottom of the screen, inside a viewport in the top layer": "gap: sheet presentation",
+          "dialog \u203a opens at the bottom of the screen, inside a viewport in the top layer": "unrelated: is about Dialog",
+          "autocomplete \u203a opens at the bottom of the screen, inside a viewport in the top layer": "unrelated: is about Autocomplete",
+          "popover \u203a a swipe down closes it with the swipe reason and returns focus to the trigger": "gap: sheet presentation",
+          "dialog \u203a a swipe down closes it with the swipe reason and returns focus to the trigger": "unrelated: is about Dialog",
+          "autocomplete \u203a a swipe down closes it with the swipe reason and returns focus to the trigger": "unrelated: is about Autocomplete",
+          "popover \u203a a short swipe springs back and keeps it open": "gap: sheet presentation",
+          "dialog \u203a a short swipe springs back and keeps it open": "unrelated: is about Dialog",
+          "autocomplete \u203a a short swipe springs back and keeps it open": "unrelated: is about Autocomplete",
+          "popover \u203a Escape closes it and returns focus to the trigger": "gap: sheet presentation",
+          "dialog \u203a Escape closes it and returns focus to the trigger": "unrelated: is about Dialog",
+          "autocomplete \u203a Escape closes it and returns focus to the trigger": "unrelated: is about Autocomplete",
+          "popover \u203a a press on the dim closes it": "gap: sheet presentation",
+          "dialog \u203a a press on the dim closes it": "unrelated: is about Dialog",
+          "autocomplete \u203a a press on the dim closes it": "unrelated: is about Autocomplete",
+          "popover \u203a a keyboard open moves focus in as the popover presentation does": "gap: sheet presentation",
+          "dialog \u203a a keyboard open moves focus in as the popover presentation does": "unrelated: is about Dialog",
+          "menu \u203a a keyboard open moves focus in as the popover presentation does": "unrelated: is about Menu",
+          "select \u203a a keyboard open moves focus in as the popover presentation does": "unrelated: is about Select",
+          "combobox \u203a a keyboard open moves focus in as the popover presentation does": "unrelated: is about Combobox",
+          "autocomplete \u203a a keyboard open moves focus in as the popover presentation does": "unrelated: is about Autocomplete",
+          "popover \u203a the dim is the viewport's backdrop, colored by --sheet-backdrop": "gap: sheet presentation",
+          "dialog \u203a the dim is the viewport's backdrop, colored by --sheet-backdrop": "unrelated: is about Dialog",
+          "autocomplete \u203a the dim is the viewport's backdrop, colored by --sheet-backdrop": "unrelated: is about Autocomplete",
+          "popover with presentation auto \u203a is a sheet on a phone": "gap: sheet presentation",
+          "popover with presentation auto \u203a stays a popover without a touch screen": "gap: sheet presentation",
+          "open from the start with presentation auto \u203a popover hydrates as its default, then becomes a sheet on a phone": "gap: sheet presentation",
+          "popover modality as a sheet \u203a is modal by default: the page behind is inert and doesn't scroll": "gap: sheet presentation",
+          "popover modality as a sheet \u203a modal={false} keeps the page usable": "gap: sheet presentation",
+          "sheet code preload \u203a a sheet loads it after mount, once, without opening": "gap: sheet presentation",
+          "sheet code preload \u203a \"popover\" never loads it": "gap: sheet presentation",
+          "sheet code preload \u203a \"auto\" with a fine pointer never loads it": "gap: sheet presentation",
+          "sheet code preload \u203a \"auto\" on a touch screen loads it": "gap: sheet presentation",
+          "sheet code that loads late \u203a a popup that leaves the page before the code arrives never shows": "gap: sheet presentation",
+          "sheet code that loads late \u203a code that fails to load shows the popup as it would be without a sheet": "gap: sheet presentation"
+        },
+        "tests/specs/reopen.counts.spec.ts": {
+          "frames to reopen a popup \u203a a popover settles in the frame it reopens (n=10)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
+          "frames to reopen a popup \u203a a popover settles in the frame it reopens (n=500)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation"
+        },
+        "tests/specs/svelte-outro.spec.ts": {
+          "a popup's Svelte outro stays visible until it ends": "inapplicable: tests a Svelte outro transition, which only upstream's Svelte adapter has",
+          "a popup opened again during its outro stays open, and closes again": "inapplicable: tests a Svelte outro transition, which only upstream's Svelte adapter has",
+          "a panel's Svelte outro stays visible until it ends": "unrelated: is about a panel's Svelte outro"
+        },
+        "tests/specs/tooltip.a11y.spec.ts": {
+          "an icon button its tooltip names, shared with a popover, doesn't warn about a missing name": "unrelated: is about Tooltip on a popover trigger, which the tooltip app checks"
+        },
+        "tests/specs/tooltip.enhancements.spec.ts": {
+          "enhancements \u203a focus returning to the trigger after its popover closes doesn't reopen the tooltip": "unrelated: is about Tooltip on a popover trigger, which the tooltip app checks"
+        },
+        "tests/specs/tooltip.kitchen-sink.spec.ts": {
+          "every kitchen sink variant opens": "unrelated: is about Tooltip on a popover trigger, which the tooltip app checks"
+        },
+        "tests/specs/tooltip.spec.ts": {
+          "a tooltip on a popover trigger \u203a hovering shows the tooltip, and pressing opens the popover instead": "unrelated: is about Tooltip on a popover trigger, which the tooltip app checks",
+          "a tooltip on a popover trigger \u203a Escape closes the tooltip and leaves the popover open": "unrelated: is about Tooltip on a popover trigger, which the tooltip app checks",
+          "options and dismissal \u203a Escape closes only a tooltip that keyboard focus opened inside a popover": "unrelated: is about Tooltip on a popover trigger, which the tooltip app checks"
+        },
+        "tests/specs/web-lifecycle.spec.ts": {
+          "inside a shadow root, hidden parts stay hidden, `for` finds its owner and events reach the host": "inapplicable: tests the custom elements of the web-components adapter",
+          "a trigger whose `for` names no popover lets go of its popover": "inapplicable: tests the custom elements of the web-components adapter",
+          "a trigger whose `for` is removed lets go of its popover": "inapplicable: tests the custom elements of the web-components adapter",
+          "a popover in a shadow root stays open when focus moves into it from outside": "inapplicable: tests the custom elements of the web-components adapter",
+          "an open sheet taken off the page takes its viewport with it": "inapplicable: tests the custom elements of the web-components adapter",
+          "a closed popup is hidden again at its next change after the page replaces its shadow root's sheets": "inapplicable: tests the custom elements of the web-components adapter",
+          "a closed popup is hidden again at its next change after the page changes its shadow root's sheets in place": "inapplicable: tests the custom elements of the web-components adapter",
+          "a popover moved into an iframe closes on Escape there": "inapplicable: tests the custom elements of the web-components adapter"
+        },
+        "tests/specs/web-popups.spec.ts": {
+          "<ui-popover-content container> renders the open popover there": "inapplicable: tests the custom elements of the web-components adapter"
+        }
+      }
+    },
     "progress": {
       "implementation": "progress.contract",
       "upstream": {

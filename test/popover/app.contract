@@ -1,0 +1,217 @@
+use Button from "exact-ui-sdk/button"
+use Menu, MenuItem from "exact-ui-sdk/menu"
+use Popover, PopoverClose from "exact-ui-sdk/popover"
+
+fn popoverSide(side: string): enum<"top", "bottom", "left", "right"> = side == "top" ? "top" : side == "right" ? "right" : side == "left" ? "left" : "bottom"
+fn popoverAlign(align: string): enum<"start", "center", "end"> = align == "start" ? "start" : align == "end" ? "end" : "center"
+fn corpusCell(cells: string[], at: number): string = match cells.at(at) { case some(cell) => cell, case none => "" }
+
+component Fixture
+  state page = "all"
+  state side = "bottom"
+  state align = "center"
+  state layout = ""
+  state focusOn = "profile-name"
+  state extra = ""
+  state disabled = false
+  action showPage(name: string)
+    page = name
+  action showProfile(nextSide: string, nextAlign: string, nextLayout: string, nextFocus: string, nextExtra: string, nextDisabled: bool)
+    side = nextSide
+    align = nextAlign
+    layout = nextLayout
+    focusOn = nextFocus
+    extra = nextExtra
+    disabled = nextDisabled
+    page = "popover"
+  view
+    column testId="page-root"
+      if page == "popover"
+        ProfilePage(side=side, align=align, layout=layout, initialFocus=focusOn, extra=extra, disabled=disabled)
+      else if page == "popover-kitchen-sink"
+        KitchenPage()
+      else if page == "popover-corpus"
+        CorpusPage()
+      else if page == "popover-plain"
+        PlainPage()
+      else
+        button "Popover page" testId="page-popover" press=showProfile("bottom", "center", "", "profile-name", "", false)
+        button "Popover page on the right side" testId="page-popover-right" press=showProfile("right", "center", "", "profile-name", "", false)
+        button "Popover page at the bottom of the window" testId="page-popover-bottom" press=showProfile("bottom", "center", "bottom", "profile-name", "", false)
+        button "Popover page taller than the window" testId="page-popover-tall" press=showProfile("bottom", "center", "tall", "profile-name", "", false)
+        button "Popover page focusing nothing" testId="page-popover-focus-none" press=showProfile("bottom", "center", "", "profile-trigger", "", false)
+        button "Popover page with a nested popover" testId="page-popover-nested" press=showProfile("bottom", "center", "", "profile-name", "nested", false)
+        button "Popover page with a menu" testId="page-popover-menu" press=showProfile("bottom", "center", "", "profile-name", "menu", false)
+        button "Popover page untitled" testId="page-popover-untitled" press=showProfile("bottom", "center", "", "profile-name", "untitled", false)
+        button "Popover page with a disabled trigger" testId="page-popover-disabled" press=showProfile("bottom", "center", "", "profile-name", "", true)
+        button "Popover page with a text editor" testId="page-popover-editor" press=showProfile("bottom", "center", "", "profile-name", "editor", false)
+        button "Popover kitchen sink page" testId="page-popover-kitchen-sink" press=showPage("popover-kitchen-sink")
+        button "Popover corpus page" testId="page-popover-corpus" press=showPage("popover-corpus")
+        button "Popover page with controls of its own" testId="page-popover-plain" press=showPage("popover-plain")
+
+component ProfilePage
+  props
+    side: string
+    align: string
+    layout: string
+    initialFocus: string
+    extra: string
+    disabled: bool
+  state name = "Ada"
+  state lastAction = ""
+  state opens = ""
+  state titled = extra != "untitled"
+  state notes = "Hello world"
+  action edit(value: string)
+    name = value
+  action editNotes(value: string)
+    notes = value
+  action report(text: string)
+    lastAction = text
+  action changed(open: bool)
+    opens = `${opens}${open ? "open" : "closed"};`
+  action fromCode
+    showPopover("profile-content", source="profile-trigger")
+  action giveTitle
+    titled = true
+  view
+    column min-height=(layout == "tall" ? "300vh" : layout == "bottom" ? "100vh" : "auto") justify-content=(layout == "bottom" ? "flex-end" : "flex-start")
+      row testId="popover-page" gap=8 align-items="center" padding=24 flex-wrap="wrap"
+        if extra == "editor"
+          textarea id="notes" testId="notes" aria-label="Notes" markup="markdown" value=notes input=editNotes
+        button "Before" id="popover-before" testId="popover-before"
+        Popover(id="profile", label="Profile", title=(titled ? "Edit profile" : ""), description="Your name appears on your posts.", side=popoverSide(side), align=popoverAlign(align), sideOffset=8, initialFocus=initialFocus, disabled=disabled, onOpenChange=changed)
+          column gap=4
+            text "Display name" id="profile-name-label" testId="profile-name-label"
+            input id="profile-name" testId="profile-name" aria-labelledby="profile-name-label" value=name input=edit
+          row gap=8
+            button "Save" id="profile-save" testId="profile-save" press=report("save")
+            PopoverClose(id="profile-close", popover="profile", label="Close")
+          if extra == "menu"
+            Menu(id="profile-actions", label="Actions", disabled=false)
+              MenuItem(id="profile-duplicate", menu="profile-actions", label="Duplicate", disabled=false, onSelect=report("duplicate"))
+              MenuItem(id="profile-rename", menu="profile-actions", label="Rename", disabled=false, onSelect=report("rename"))
+          if extra == "nested"
+            Popover(id="profile-more", label="More", title="More options", description="", side="bottom", align="center", sideOffset=8, initialFocus="profile-more-archive", disabled=false, onOpenChange=changed)
+              button "Archive" id="profile-more-archive" testId="profile-more-archive" press=report("archive")
+        button "After" id="popover-after" testId="popover-after"
+        text lastAction testId="last-action" role="status" aria-label="Last action"
+        button "Open with controller" id="popover-from-code" testId="popover-from-code" press=fromCode
+        button "Elsewhere" id="profile-elsewhere" testId="profile-elsewhere"
+      if not titled
+        button "Give it a title" id="popover-give-title" testId="popover-give-title" press=giveTitle
+      text opens testId="popover-opens"
+
+component KitchenCard
+  props
+    id: string
+    trigger: string
+    title: string
+    side: enum<"top", "bottom", "left", "right">
+    align: enum<"start", "center", "end">
+    sideOffset: number
+    initialFocus: string
+    body: string
+  state note = ""
+  state shown = false
+  action edit(value: string)
+    note = value
+  action changed(open: bool)
+    shown = open
+  view
+    Popover(id=id, label=trigger, title=title, description=(body == "text" ? "" : "Changes apply right away."), side=side, align=align, sideOffset=sideOffset, initialFocus=initialFocus, disabled=false, onOpenChange=changed)
+      if body == "text"
+        text "Popovers hold short, related content beside their trigger." id=`${id}-text` role="paragraph"
+      else if body == "long"
+        column id=`${id}-scroll` max-height="12rem" overflow="auto" gap=8
+          for line in ["Line one", "Line two", "Line three", "Line four", "Line five", "Line six", "Line seven", "Line eight", "Line nine", "Line ten", "Line eleven", "Line twelve"] key=line
+            text line role="paragraph"
+      else if body == "nested"
+        Popover(id=`${id}-inner`, label="Inner", title="Inner popover", description="", side="bottom", align="center", sideOffset=4, initialFocus=`${id}-inner-close`, disabled=false, onOpenChange=changed)
+          PopoverClose(id=`${id}-inner-close`, popover=`${id}-inner`, label="Close inner")
+      else
+        column gap=4
+          text "Name" id=`${id}-label`
+          input id=`${id}-field` aria-labelledby=`${id}-label` value=note input=edit
+        button "Save" id=`${id}-save`
+      PopoverClose(id=`${id}-close`, popover=id, label="Close")
+
+component KitchenPage
+  view
+    column gap=16 padding=16 testId="popover-kitchen"
+      row justify-content="space-between"
+        KitchenCard(id="ks-corner-tl", trigger="↖", title="Top-left corner", side="bottom", align="center", sideOffset=4, initialFocus="ks-corner-tl-field", body="form")
+        KitchenCard(id="ks-corner-tr", trigger="↗", title="Top-right corner", side="bottom", align="center", sideOffset=4, initialFocus="ks-corner-tr-field", body="form")
+      text "Placement" role="heading" aria-level=2
+      row flex-wrap="wrap" gap=8
+        for side in ["top", "right", "bottom", "left"] key=side
+          for align in ["start", "center", "end"] key=align
+            KitchenCard(id=`ks-place-${side}-${align}`, trigger=`${side} / ${align}`, title=`${side} ${align}`, side=popoverSide(side), align=popoverAlign(align), sideOffset=4, initialFocus=`ks-place-${side}-${align}-close`, body="text")
+      text "Offsets" role="heading" aria-level=2
+      row flex-wrap="wrap" gap=8
+        KitchenCard(id="ks-offset-0", trigger="sideOffset 0", title="sideOffset 0", side="bottom", align="center", sideOffset=0, initialFocus="ks-offset-0-field", body="form")
+        KitchenCard(id="ks-offset-16", trigger="sideOffset 16", title="sideOffset 16", side="bottom", align="center", sideOffset=16, initialFocus="ks-offset-16-field", body="form")
+      text "Collisions" role="heading" aria-level=2
+      row flex-wrap="wrap" gap=8
+        KitchenCard(id="ks-long", trigger="Long content", title="Long content", side="bottom", align="center", sideOffset=4, initialFocus="ks-long-close", body="long")
+        column overflow="hidden" height=48 testId="ks-clip-box"
+          KitchenCard(id="ks-clip", trigger="Inside overflow hidden", title="Inside overflow hidden", side="bottom", align="center", sideOffset=4, initialFocus="ks-clip-field", body="form")
+        column overflow="auto" height=64 testId="ks-scroll-box"
+          column padding-top=16 padding-bottom=64
+            KitchenCard(id="ks-scroll", trigger="Inside a scroll area", title="Inside a scroll area", side="bottom", align="center", sideOffset=4, initialFocus="ks-scroll-field", body="form")
+      text "Focus" role="heading" aria-level=2
+      row flex-wrap="wrap" gap=8
+        KitchenCard(id="ks-modal-false", trigger="modal false", title="modal false", side="bottom", align="center", sideOffset=4, initialFocus="ks-modal-false-field", body="form")
+        KitchenCard(id="ks-arrow-none", trigger="No arrow", title="No arrow", side="bottom", align="center", sideOffset=4, initialFocus="ks-arrow-none-field", body="form")
+        KitchenCard(id="ks-focus-content", trigger="initialFocus content", title="initialFocus content", side="bottom", align="center", sideOffset=4, initialFocus="", body="form")
+        KitchenCard(id="ks-focus-none", trigger="initialFocus none", title="initialFocus none", side="bottom", align="center", sideOffset=4, initialFocus="ks-focus-none-trigger", body="form")
+        KitchenCard(id="ks-focus-selector", trigger="initialFocus selector", title="initialFocus selector", side="bottom", align="center", sideOffset=4, initialFocus="ks-focus-selector-save", body="form")
+        KitchenCard(id="ks-untitled", trigger="No title", title="", side="bottom", align="center", sideOffset=4, initialFocus="ks-untitled-field", body="form")
+        KitchenCard(id="ks-nested", trigger="Nested popover", title="Nested popover", side="bottom", align="center", sideOffset=4, initialFocus="ks-nested-inner-trigger", body="nested")
+      text "Right to left" role="heading" aria-level=2
+      row direction="rtl" testId="ks-rtl-box"
+        KitchenCard(id="ks-rtl", trigger="Right to left", title="Right to left", side="bottom", align="start", sideOffset=4, initialFocus="ks-rtl-field", body="form")
+      column min-height="60vh" justify-content="flex-end"
+        KitchenCard(id="ks-corner-bl", trigger="↙", title="Bottom-left corner", side="bottom", align="center", sideOffset=4, initialFocus="ks-corner-bl-field", body="form")
+
+component CorpusRow
+  props
+    id: string
+    disabled: bool
+  state reported = ""
+  action changed(open: bool)
+    reported = reported == "" ? (open ? "1" : "0") : `${reported},${open ? "1" : "0"}`
+  view
+    row gap=8 align-items="center"
+      Popover(id=id, label="Open", title="Row", description="", side="bottom", align="start", sideOffset=4, initialFocus=`${id}-close`, disabled=disabled, onOpenChange=changed)
+        PopoverClose(id=`${id}-close`, popover=id, label="Close")
+      text reported testId=`${id}-reported`
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=8
+      textarea id="popover-corpus" testId="popover-corpus" aria-label="Popover corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=`${i};${line}`
+        CorpusRow(id=`corpus-${i}`, disabled=(corpusCell(line.split(";"), 0) == "1"))
+
+component PlainPage
+  state lastAction = ""
+  state opens = ""
+  action report(text: string)
+    lastAction = text
+  action changed(open: bool)
+    opens = `${opens}${open ? "open" : "closed"};`
+  view
+    row gap=8 align-items="center" padding=24 flex-wrap="wrap"
+      button "Before" testId="plain-before"
+      Popover(id="p", label="Share", title="Share", description="", side="bottom", align="start", sideOffset=8, initialFocus="", disabled=false, onOpenChange=changed)
+        button "Copy" testId="plain-copy" press=report("copy")
+        Button(id="save", label="Save draft", icon="", command="", commandfor="", disabled=false, pending=false, onPress=report("save"))
+        link testId="plain-help" href="#help"
+          text "Help"
+      button "After" testId="plain-after"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text opens testId="popover-opens"
