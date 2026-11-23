@@ -2,6 +2,8 @@
 
 A workspace package for developers building [UI SDK](https://ui-sdk.dev/) interactions in Expo Exact. Look up an upstream name in the [compatibility catalog](CATALOG.md) to find its Contract implementation or native recipe and the specific interactions tested on web.
 
+Changes to Exact that would close this package's gaps are listed in [Requests for the Exact team](exact-requests.md), to be filed upstream together once the primitives are done.
+
 ## Submit a text field
 
 `Field` composes `Label` and `Input` into a controlled text field with a visible label and a description. Pressing the label focuses the input. A validation error marks the input invalid and joins the hint in its accessible description. `Button` uses a native button and disables activation when either `disabled` or `pending` is true. While pending, the button keeps keyboard focus and exposes its busy state. Contract binds `aria-busy` and `aria-disabled` as booleans, so once the request settles they read `false` where upstream removes them. Keep its label stable and announce progress in a separate status region. The caller owns request state, so a failed request leaves no error state on the button. Give each control a unique ID.
