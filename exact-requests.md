@@ -7,6 +7,7 @@ How to use this list:
 - The explanation lives in its [knowledge entry](../knowledge/exact.md) or its README section. Link to it, and don't repeat it here.
 - Delete a row once it is filed, refused or no longer needed. A filed row moves to "Filed" with its link until upstream resolves it.
 - Keep anything about this repository, its product or its people out of what is filed.
+- File each issue with a standalone reproduction, as [UpstreamReports](../../AGENTS.md) requires.
 
 Every row was observed on the JS web target at the pinned Exact commit in [exact.json](../../tooling/exact.json) unless it says otherwise.
 
@@ -14,7 +15,8 @@ Every row was observed on the JS web target at the pinned Exact commit in [exact
 
 | Request | What it would close here | Evidence |
 | --- | --- | --- |
-| Map `aria-multiselectable`. The compiler's WAI-ARIA lint lists it, but `contract/lower/src/tags.rs` has no mapping, so it is refused (`lower-unknown-attr`). | Multiple-choice Listbox and VirtualizedListbox, and later Combobox and Select, can't tell a screen reader they take several choices | exact.md ListboxKeys |
+| Map `aria-multiselectable`. The compiler's WAI-ARIA lint lists it, but `contract/lower/src/tags.rs` has no mapping, so it is refused (`lower-unknown-attr`). | Multiple-choice Listbox, VirtualizedListbox and Combobox, and later Select, can't tell a screen reader they take several choices | exact.md ListboxKeys |
+| Map `aria-autocomplete`, which the lint also lists. | Combobox and Autocomplete can't say their list autocompletes, or that Autocomplete completes inline | exact.md FieldPopup |
 | Map `aria-posinset` and `aria-setsize`, which the lint also lists. | A virtualized list can't give each option its place in the whole list, as upstream's item `index` does | exact.md VirtualizedLists |
 | Let an author set the role of a virtualized list's row wrapper, or leave it without one. `host/web-js/list.js` writes `role="listitem"` on every row. | Chrome exposes VirtualizedListbox's options as generic, so assistive technology finds a listbox with no options | exact.md VirtualizedLists |
 | Accept `"mixed"` for `aria-checked`, and set a native checkbox's `indeterminate`. Today the prop is bool-only. | Checkbox can't show a partly checked parent, so CheckboxGroup writes an "N of M selected" description instead | exact.md AriaChecked |
@@ -29,6 +31,9 @@ Every row was observed on the JS web target at the pinned Exact commit in [exact
 | Give `focus(id)` a `preventScroll` option (`host/web-js/commands.js` calls `.focus()` with no options). | Listbox's keys in its default focus mode also scroll the page or form around the list | SDK README, Listbox |
 | Tell a `focusout` handler whether focus stayed inside an element, even when the new target has no ID. Today `relatedTarget` is `some("")` then. | Popover counts focus as inside only by an `<id>-` ID-prefix rule plus a press guard | exact.md PopoverFocus |
 | Let a component hear its props change, or allow a keyed `change` task in a component used under a `for` over data. Today that is refused (`type-child-resource`). | Listbox keeps an old Tab stop after the value is cleared and restored. AvatarDelayed can't be used in lists. Focus parts can't react when their key changes | exact.md FocusCommand, Notifications |
+| Give a key handler's `KeyboardEvent` the focused field's `selectionStart` and `selectionEnd`, as `InputEvent` has; it carries the key, modifiers, `code`, `repeat` and `isComposing` alone (contract/types/src/selection.rs:277). | Combobox can't move to the last chip on ArrowLeft from the start of text that is not empty, as upstream's does | SDK README Combobox |
+| Let a component hear a press outside its manual popover, or let `showPopover`'s `source` count as inside an auto popover for light dismiss. | Combobox and Autocomplete stay open after a press outside on a control that keeps focus in the field, where upstream's close | exact.md FieldPopup |
+| Give `PointerEvent` a `target`, as `FocusEvent` has. | Combobox can't tell a press on the empty space around its chips, which upstream turns into focus on the input, from a press on a chip | exact.md FieldPopup |
 | Let a component's action scroll a virtualized list whose `id` comes from a prop. The list form of `scrollIntoView` needs a literal (`type-scroll-into-view`). | A caller-rendered virtualized list, as upstream's pattern, can't be scrolled by the component | exact.md VirtualizedLists |
 
 ## Runtime and compiler
@@ -38,7 +43,8 @@ Every row was observed on the JS web target at the pinned Exact commit in [exact
 | Make `derive` inside a component evaluate once per change of what it reads, as `docs/contract-grammar.md` says, or correct the docs. Today it runs at every read. | Listbox's first render was quadratic until it moved its work into the `for` source | exact.md DeriveReads |
 | Report a list-step trap where the author sees it, and don't poison the whole page when a `for` subject traps. Today a trapped action is refused silently (only the driver journal shows it), and a trap in a `for` subject stops every later commit. | Large lists fail with nothing on the page. The SDK's test harness reads the journal to catch it | exact.md EvaluationBudget |
 | Make a handler's captured arguments current during a view transition. A commit that starts a transition leaves its tree update queued, so a key handled meanwhile reads a `for` item from before the commit. | VirtualizedListbox checks its captured index on every action and rebuilds it, which limits keys during a transition to 4,500 options | exact.md EvaluationBudget |
-| Warn when an action reads a state write through an action it calls. Today only a direct read after an assignment warns (`analyze-read-after-assign`). | An action that read a write through a called action sent the wrong request, with no warning | exact.md ActionWrites |
+| Write a field's bound `value` into it when an action assigns it again, even unchanged, or give actions a command that does. Today the field keeps the text typed since the value last changed. | Autocomplete writes an inline completion its caller already holds with `setRangeText`; a refused change leaves the typed text in Autocomplete's field and the refused option in Select | exact.md FieldPopup, SDK README Select |
+| Warn whenever an action reads a state write through an action it calls. At this pin `analyze-read-after-assign` fires for a direct read and for action props a component calls in turn, but an action that set a state and then called a second action reading it went without one. | An action that read a write through a called action sent the wrong request, with no warning | exact.md ActionWrites |
 
 ## Test driver
 

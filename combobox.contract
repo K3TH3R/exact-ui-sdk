@@ -1,0 +1,321 @@
+use Label from "./label.contract"
+use ListboxGroup, ListboxLabelTag, ListboxOption, ListboxRow, ListboxRun, listboxAt, listboxLabelled, listboxEdge, listboxMarkAt, listboxMarks, listboxPart, listboxRunsOf, listboxStepKey from "./listbox.contract"
+use popoverArea, popoverFlips, popoverMarginBottom, popoverMarginLeft, popoverMarginRight, popoverMarginTop from "./popover.contract"
+
+shape ComboboxOption
+  value: string
+  label: string
+  keywords: string[]
+  disabled: bool
+  group: string
+
+shape ComboboxSettings
+  multiple: bool
+  filter: string
+  auto: string
+  loop: bool
+  keepQuery: bool
+  max: number
+  locked: bool
+  rtl: bool
+
+shape ComboboxKnown
+  value: string
+  label: string
+
+shape ComboboxMemory
+  query: string
+  dirty: bool
+  open: bool
+  highlighted: string
+  placed: string
+  cleared: string
+  known: ComboboxKnown[]
+  seenOptions: ComboboxOption[]
+  seenQuery: string
+  seenAuto: string
+
+shape ComboboxTarget
+  defined: bool
+  key: string
+
+shape ComboboxResult
+  memory: ComboboxMemory
+  report: bool
+  value: string[]
+  queried: bool
+  query: string
+  start: ComboboxMemory
+  queryFirst: bool
+  openFirst: bool
+  show: bool
+  hide: bool
+  focus: string
+  reveal: string
+  prevent: bool
+
+shape ComboboxChip
+  value: string
+  label: string
+  part: string
+
+shape ComboboxChips
+  items: ComboboxChip[]
+
+shape ComboboxMarks
+  marks: bool[]
+
+shape ComboboxRuns
+  items: ListboxRun[]
+
+shape ComboboxHead
+  text: string
+  active: string
+  count: number
+
+fn comboboxFold(text: string): string = text.toLowerCase()
+fn comboboxNeedle(query: string): string = comboboxFold(query.trim())
+fn comboboxTextMatches(text: string, needle: string, mode: string): bool = mode == "startsWith" ? comboboxFold(text).trim().startsWith(needle) : comboboxFold(text).includes(needle)
+fn comboboxMatches(o: ComboboxOption, needle: string, mode: string): bool = comboboxTextMatches(o.label, needle, mode) or (o.keywords.length > 0 and o.keywords.filter(k => comboboxTextMatches(k, needle, mode)).length > 0)
+fn comboboxListedBy(options: ComboboxOption[], needle: string, mode: string): ComboboxOption[] = needle == "" or mode == "none" ? options : options.filter(o => comboboxMatches(o, needle, mode))
+fn comboboxListed(options: ComboboxOption[], query: string, mode: string): ComboboxOption[] = comboboxListedBy(options, comboboxNeedle(query), mode)
+fn comboboxNormal(text: string): string = comboboxFold(text).trim()
+fn comboboxLabelled(entries: ComboboxOption[], text: string): string = text == "" ? "" : listboxAt(entries.filter(o => comboboxNormal(o.label) == comboboxNormal(text)).map(o => o.value), 0)
+
+fn comboboxFresh(): ComboboxMemory = ComboboxMemory(query="", dirty=false, open=false, highlighted="", placed="", cleared="", known=[], seenOptions=[], seenQuery="", seenAuto="")
+fn comboboxFilterQuery(s: ComboboxSettings, m: ComboboxMemory): string = s.multiple or m.dirty ? m.query : ""
+fn comboboxEntries(s: ComboboxSettings, options: ComboboxOption[], m: ComboboxMemory): ComboboxOption[] = comboboxListed(options, comboboxFilterQuery(s, m), s.filter)
+fn comboboxHas(entries: ComboboxOption[], key: string): bool = key != "" and entries.filter(o => o.value == key).length > 0
+fn comboboxKnownLabel(m: ComboboxMemory, key: string): string = match m.known.filter(k => k.value == key).at(0) { case some(k) => k.label, case none => key }
+fn comboboxLabelOf(options: ComboboxOption[], m: ComboboxMemory, key: string): string = match options.filter(o => o.value == key).at(0) { case some(o) => o.label, case none => comboboxKnownLabel(m, key) }
+fn comboboxSelectedLabel(options: ComboboxOption[], m: ComboboxMemory, value: string[]): string = match value.at(0) { case some(v) => comboboxLabelOf(options, m, v), case none => "" }
+fn comboboxShownQuery(s: ComboboxSettings, options: ComboboxOption[], m: ComboboxMemory, value: string[]): string = s.multiple or m.dirty ? m.query : comboboxSelectedLabel(options, m, value)
+fn comboboxFull(s: ComboboxSettings, value: string[]): bool = s.multiple and s.max > 0 and value.length >= s.max
+fn comboboxListboxOptions(entries: ComboboxOption[]): ListboxOption[] = entries.map(o => ListboxOption(value=o.value, label=o.label, disabled=o.disabled, group=o.group))
+fn comboboxStepKey(s: ComboboxSettings, entries: ComboboxOption[], from: string, step: number): string = listboxStepKey(comboboxListboxOptions(entries), from, step, s.loop and (step == 1 or step == -1))
+fn comboboxEdgeKey(entries: ComboboxOption[], last: bool): string = listboxEdge(comboboxListboxOptions(entries), last)
+fn comboboxKnowing(m: ComboboxMemory, o: ComboboxOption): ComboboxMemory = m.known.filter(k => k.value == o.value and k.label == o.label).length > 0 ? m : ComboboxMemory(m, known=m.known.filter(k => k.value != o.value).concat([ComboboxKnown(value=o.value, label=o.label)]))
+
+fn comboboxFirstEnabled(entries: ComboboxOption[]): string = listboxAt(entries.filter(o => not o.disabled).map(o => o.value), 0)
+fn comboboxFirstSelectedIn(entries: ComboboxOption[], marks: bool[]): string = match range(entries.length).filter(i => listboxMarkAt(marks, i) and comboboxSelectableAt(entries, i)).at(0) { case some(i) => match entries.at(i) { case some(o) => o.value, case none => "" }, case none => "" }
+fn comboboxSelectableAt(entries: ComboboxOption[], at: number): bool = at < 0 ? false : match entries.at(at) { case some(o) => not o.disabled, case none => false }
+fn comboboxFirstSelected(entries: ComboboxOption[], value: string[]): string = value.length == 0 ? "" : value.length <= 4 ? listboxAt(entries.filter(o => not o.disabled and value.includes(o.value)).map(o => o.value), 0) : comboboxFirstSelectedIn(entries, listboxMarks(entries.map(o => o.value), value))
+fn comboboxUnset(): ComboboxTarget = ComboboxTarget(defined=false, key="")
+fn comboboxAlways(entries: ComboboxOption[], selected: string): ComboboxTarget = ComboboxTarget(defined=true, key=(selected != "" ? selected : comboboxFirstEnabled(entries)))
+fn comboboxSelectedTarget(s: ComboboxSettings, entries: ComboboxOption[], selected: string): ComboboxTarget = s.auto == "selected" ? ComboboxTarget(defined=(selected != ""), key=selected) : comboboxAlways(entries, selected)
+fn comboboxAutoTarget(s: ComboboxSettings, entries: ComboboxOption[], value: string[], query: string): ComboboxTarget = query != "" ? (s.auto != "none" ? ComboboxTarget(defined=true, key=comboboxFirstEnabled(entries)) : comboboxUnset()) : s.auto == "selected" or s.auto == "always" ? comboboxSelectedTarget(s, entries, comboboxFirstSelected(entries, value)) : comboboxUnset()
+fn comboboxSettleTo(m: ComboboxMemory, kept: bool, t: ComboboxTarget, follows: bool): ComboboxMemory = ComboboxMemory(m, highlighted=(follows ? t.key : kept ? m.highlighted : ""), placed=(follows ? t.key : m.placed))
+fn comboboxSettleWith(m: ComboboxMemory, kept: bool, t: ComboboxTarget, fresh: bool): ComboboxMemory = comboboxSettleTo(m, kept, t, t.defined and (fresh or not kept or m.highlighted == m.placed))
+fn comboboxSettleIn(s: ComboboxSettings, entries: ComboboxOption[], value: string[], m: ComboboxMemory, fresh: bool): ComboboxMemory = not m.open ? m : comboboxSettleWith(m, comboboxHas(entries, m.highlighted), comboboxAutoTarget(s, entries, value, comboboxFilterQuery(s, m)), fresh)
+fn comboboxSeen(s: ComboboxSettings, options: ComboboxOption[], m: ComboboxMemory): ComboboxMemory = ComboboxMemory(m, seenOptions=options, seenQuery=comboboxFilterQuery(s, m), seenAuto=s.auto)
+fn comboboxSettle(s: ComboboxSettings, options: ComboboxOption[], value: string[], m: ComboboxMemory, fresh: bool): ComboboxMemory = comboboxSeen(s, options, comboboxSettleIn(s, comboboxEntries(s, options, m), value, m, fresh))
+fn comboboxStale(s: ComboboxSettings, options: ComboboxOption[], m: ComboboxMemory): bool = m.open and (options != m.seenOptions or comboboxFilterQuery(s, m) != m.seenQuery or s.auto != m.seenAuto)
+fn comboboxBeginIn(s: ComboboxSettings, options: ComboboxOption[], value: string[], m: ComboboxMemory): ComboboxMemory = comboboxStale(s, options, m) ? comboboxSettle(s, options, value, m, false) : m
+fn comboboxBegin(s: ComboboxSettings, options: ComboboxOption[], value: string[], m: ComboboxMemory): ComboboxMemory = comboboxBeginIn(s, options, value, m)
+
+fn comboboxIdle(m: ComboboxMemory): ComboboxResult = ComboboxResult(memory=m, report=false, value=[], queried=false, query="", start=m, queryFirst=false, openFirst=false, show=false, hide=false, focus="", reveal="", prevent=false)
+fn comboboxStartWith(s: ComboboxSettings, options: ComboboxOption[], value: string[], b: ComboboxMemory): ComboboxResult = comboboxIdle(b)
+fn comboboxStart(s: ComboboxSettings, options: ComboboxOption[], value: string[], memory: ComboboxMemory): ComboboxResult = comboboxStartWith(s, options, value, comboboxBegin(s, options, value, memory))
+fn comboboxDoneWith(r: ComboboxResult, before: string, after: string): ComboboxResult = ComboboxResult(r, queried=(after != before), query=after)
+fn comboboxChanged(r: ComboboxResult): bool = r.report or r.memory.dirty != r.start.dirty or r.memory.query != r.start.query
+fn comboboxDone(s: ComboboxSettings, options: ComboboxOption[], value: string[], r: ComboboxResult): ComboboxResult = not comboboxChanged(r) ? r : comboboxDoneWith(r, comboboxShownQuery(s, options, r.start, value), comboboxShownQuery(s, options, r.memory, comboboxAfter(r, value)))
+fn comboboxPrevent(r: ComboboxResult): ComboboxResult = ComboboxResult(r, prevent=true)
+fn comboboxAfter(r: ComboboxResult, value: string[]): string[] = r.report ? r.value : value
+fn comboboxReport(r: ComboboxResult, value: string[]): ComboboxResult = ComboboxResult(r, report=true, value=value)
+fn comboboxMemory(r: ComboboxResult, m: ComboboxMemory): ComboboxResult = ComboboxResult(r, memory=m)
+fn comboboxHighlight(r: ComboboxResult, key: string): ComboboxResult = key == "" ? r : ComboboxResult(r, memory=ComboboxMemory(r.memory, highlighted=key, placed=""), reveal=key)
+fn comboboxRevealed(r: ComboboxResult, before: string): ComboboxResult = r.memory.highlighted != "" and r.memory.highlighted != before ? ComboboxResult(r, reveal=r.memory.highlighted) : r
+
+fn comboboxOpenedWith(s: ComboboxSettings, entries: ComboboxOption[], value: string[], r: ComboboxResult, edge: string, t: ComboboxTarget): ComboboxResult = s.auto == "always" or (s.auto == "selected" and t.defined) ? comboboxMemory(r, comboboxSettleWith(r.memory, comboboxHas(entries, r.memory.highlighted), t, false)) : edge == "first" and s.auto != "none" and comboboxFilterQuery(s, r.memory) != "" ? comboboxMemory(r, comboboxSettleWith(r.memory, comboboxHas(entries, r.memory.highlighted), t, true)) : edge == "first" or edge == "last" ? comboboxHighlight(r, comboboxEdgeKey(entries, edge == "last")) : r
+fn comboboxOpenedIn(s: ComboboxSettings, entries: ComboboxOption[], value: string[], r: ComboboxResult, edge: string): ComboboxResult = comboboxOpenedWith(s, entries, value, r, edge, comboboxAutoTarget(s, entries, value, comboboxFilterQuery(s, r.memory)))
+fn comboboxShowIn(s: ComboboxSettings, options: ComboboxOption[], r: ComboboxResult): ComboboxResult = comboboxMemory(r, comboboxSeen(s, options, r.memory))
+fn comboboxShowWith(s: ComboboxSettings, options: ComboboxOption[], entries: ComboboxOption[], value: string[], r: ComboboxResult, edge: string): ComboboxResult = s.locked or r.memory.open ? r : comboboxRevealed(comboboxShowIn(s, options, comboboxOpenedIn(s, entries, value, ComboboxResult(r, memory=ComboboxMemory(r.memory, open=true), show=true, hide=false), edge)), "")
+fn comboboxShow(s: ComboboxSettings, options: ComboboxOption[], value: string[], r: ComboboxResult, edge: string): ComboboxResult = s.locked or r.memory.open ? r : comboboxShowWith(s, options, comboboxEntries(s, options, r.memory), value, r, edge)
+
+fn comboboxRestore(options: ComboboxOption[], value: string[], r: ComboboxResult, cleared: string, escape: bool): ComboboxResult = cleared != "" and escape and comboboxAfter(r, value).length == 0 ? comboboxReport(r, [cleared]) : r
+fn comboboxRevertSingle(options: ComboboxOption[], value: string[], r: ComboboxResult, cleared: string, escape: bool): ComboboxResult = comboboxRevertedTo(options, comboboxRestore(options, value, r, cleared, escape), value)
+fn comboboxRevertedTo(options: ComboboxOption[], r: ComboboxResult, value: string[]): ComboboxResult = comboboxMemory(r, ComboboxMemory(r.memory, query=comboboxSelectedLabel(options, r.memory, comboboxAfter(r, value)), dirty=false))
+fn comboboxRevert(s: ComboboxSettings, options: ComboboxOption[], value: string[], r: ComboboxResult, cleared: string, escape: bool): ComboboxResult = s.multiple ? ((not s.keepQuery and r.memory.query != "") ? comboboxMemory(r, ComboboxMemory(r.memory, query="", dirty=false)) : r) : not r.memory.dirty ? r : comboboxRevertSingle(options, value, r, cleared, escape)
+fn comboboxHide(s: ComboboxSettings, options: ComboboxOption[], value: string[], r: ComboboxResult, escape: bool): ComboboxResult = not r.memory.open ? r : comboboxRevert(s, options, value, ComboboxResult(r, memory=ComboboxMemory(r.memory, open=false, highlighted="", placed="", cleared=""), hide=true, show=false, openFirst=true), r.memory.cleared, escape)
+
+fn comboboxToggled(value: string[], key: string): string[] = value.includes(key) ? value.filter(v => v != key) : value.concat([key])
+fn comboboxEmptied(s: ComboboxSettings, options: ComboboxOption[], value: string[], m: ComboboxMemory, before: string): ComboboxMemory = before == "" ? m : comboboxSettle(s, options, value, m, false)
+fn comboboxAsk(s: ComboboxSettings, options: ComboboxOption[], value: string[], r: ComboboxResult, next: string[]): ComboboxResult = ComboboxResult(r, memory=comboboxEmptied(s, options, value, ComboboxMemory(r.memory, query="", dirty=false), comboboxShownQuery(s, options, r.memory, value)), report=true, value=next)
+fn comboboxChooseMultiple(s: ComboboxSettings, options: ComboboxOption[], value: string[], r: ComboboxResult, o: ComboboxOption): ComboboxResult = not s.keepQuery and r.memory.query != "" ? comboboxAsk(s, options, value, r, comboboxToggled(value, o.value)) : comboboxReport(comboboxMemory(r, ComboboxMemory(r.memory, dirty=false)), comboboxToggled(value, o.value))
+fn comboboxChooseSingle(s: ComboboxSettings, options: ComboboxOption[], value: string[], r: ComboboxResult, o: ComboboxOption): ComboboxResult = ComboboxResult(comboboxHide(s, options, value, comboboxMemory(value == [o.value] ? r : comboboxReport(r, [o.value]), ComboboxMemory(r.memory, query=o.label, dirty=false)), false), openFirst=false)
+fn comboboxChooseOption(s: ComboboxSettings, options: ComboboxOption[], value: string[], r: ComboboxResult, o: ComboboxOption): ComboboxResult = o.disabled or s.locked or (comboboxFull(s, value) and not value.includes(o.value)) ? r : s.multiple ? comboboxChooseMultiple(s, options, value, comboboxMemory(r, comboboxKnowing(r.memory, o)), o) : comboboxChooseSingle(s, options, value, comboboxMemory(r, comboboxKnowing(r.memory, o)), o)
+fn comboboxChoose(s: ComboboxSettings, options: ComboboxOption[], value: string[], r: ComboboxResult, key: string): ComboboxResult = match options.filter(o => o.value == key).at(0) { case some(o) => comboboxChooseOption(s, options, value, r, o), case none => r }
+fn comboboxRemove(s: ComboboxSettings, value: string[], r: ComboboxResult, key: string): ComboboxResult = s.locked or not value.includes(key) ? r : comboboxReport(r, value.filter(v => v != key))
+
+fn comboboxEnterOpen(s: ComboboxSettings, options: ComboboxOption[], value: string[], r: ComboboxResult): ComboboxResult = r.memory.highlighted != "" ? comboboxChoose(s, options, value, r, r.memory.highlighted) : comboboxChoose(s, options, value, r, comboboxLabelled(comboboxEntries(s, options, r.memory), comboboxShownQuery(s, options, r.memory, value).trim()))
+fn comboboxMove(s: ComboboxSettings, options: ComboboxOption[], r: ComboboxResult, step: number, last: string): ComboboxResult = comboboxHighlight(r, last != "" ? comboboxEdgeKey(comboboxEntries(s, options, r.memory), last == "last") : comboboxStepKey(s, comboboxEntries(s, options, r.memory), r.memory.highlighted, step))
+fn comboboxStepOf(k: string, meta: bool): number = k == "ArrowDown" ? 1 : k == "ArrowUp" ? -1 : k == "PageDown" ? 10 : k == "PageUp" ? -10 : 0
+fn comboboxEdgeOf(k: string, meta: bool): string = meta and k == "ArrowDown" ? "last" : meta and k == "ArrowUp" ? "first" : ""
+fn comboboxStepped(s: ComboboxSettings, options: ComboboxOption[], value: string[], r: ComboboxResult, k: string, meta: bool): ComboboxResult = r.memory.open ? comboboxMove(s, options, comboboxPrevent(r), comboboxStepOf(k, meta), comboboxEdgeOf(k, meta)) : comboboxEdgeOf(k, meta) == "" and (k == "ArrowDown" or k == "ArrowUp") ? comboboxShow(s, options, value, comboboxPrevent(r), k == "ArrowUp" ? "last" : "first") : r
+fn comboboxBackward(s: ComboboxSettings, k: string): bool = (k == "ArrowLeft") != s.rtl
+fn comboboxLastChip(value: string[]): string = listboxAt(value, value.length - 1)
+fn comboboxKeyed(s: ComboboxSettings, options: ComboboxOption[], value: string[], r: ComboboxResult, k: string, alt: bool, meta: bool, composing: bool, chipId: string): ComboboxResult = alt and k == "ArrowDown" and not r.memory.open ? comboboxShow(s, options, value, comboboxPrevent(r), "") : alt and k == "ArrowUp" ? comboboxHide(s, options, value, comboboxPrevent(r), true) : comboboxStepOf(k, meta) != 0 ? comboboxStepped(s, options, value, r, k, meta) : k == "Enter" ? (r.memory.open ? comboboxEnterOpen(s, options, value, comboboxPrevent(r)) : r) : k == "Tab" ? comboboxHide(s, options, value, r, false) : k == "Escape" ? (r.memory.open and not composing ? comboboxHide(s, options, value, comboboxPrevent(r), true) : r) : k == "Backspace" ? (s.multiple and comboboxShownQuery(s, options, r.memory, value) == "" and value.length > 0 ? comboboxRemove(s, value, comboboxPrevent(r), comboboxLastChip(value)) : r) : (k == "ArrowLeft" or k == "ArrowRight") and s.multiple and comboboxShownQuery(s, options, r.memory, value) == "" and comboboxBackward(s, k) and value.length > 0 ? ComboboxResult(comboboxPrevent(r), focus=`${chipId}${listboxPart(comboboxLastChip(value))}`) : r
+fn comboboxKey(s: ComboboxSettings, options: ComboboxOption[], value: string[], memory: ComboboxMemory, k: string, alt: bool, meta: bool, composing: bool, chipId: string): ComboboxResult = comboboxDone(s, options, value, comboboxKeyed(s, options, value, comboboxStart(s, options, value, memory), k, alt, meta, composing, chipId))
+
+fn comboboxTypedIn(s: ComboboxSettings, options: ComboboxOption[], entries: ComboboxOption[], value: string[], r: ComboboxResult, before: string): ComboboxResult = comboboxRevealed(comboboxMemory(r, comboboxSeen(s, options, comboboxSettleIn(s, entries, value, r.memory, true))), before)
+fn comboboxTypedWith(s: ComboboxSettings, options: ComboboxOption[], entries: ComboboxOption[], value: string[], r: ComboboxResult, text: string): ComboboxResult = comboboxTypedIn(s, options, entries, value, comboboxShowWith(s, options, entries, value, r, s.auto != "none" and text != "" ? "first" : ""), r.memory.highlighted)
+fn comboboxTypedOpen(s: ComboboxSettings, options: ComboboxOption[], value: string[], r: ComboboxResult, text: string): ComboboxResult = comboboxTypedWith(s, options, comboboxEntries(s, options, r.memory), value, r, text)
+fn comboboxTypedValue(s: ComboboxSettings, value: string[], r: ComboboxResult, text: string): ComboboxResult = not s.multiple and text == "" and value.length > 0 ? comboboxReport(comboboxMemory(r, ComboboxMemory(r.memory, cleared=listboxAt(value, 0))), []) : r
+fn comboboxTypedFrom(s: ComboboxSettings, options: ComboboxOption[], value: string[], r: ComboboxResult, text: string): ComboboxResult = s.locked ? r : comboboxTypedOpen(s, options, value, comboboxTypedValue(s, value, ComboboxResult(r, memory=ComboboxMemory(r.memory, query=text, dirty=true), queryFirst=true), text), text)
+fn comboboxTyped(s: ComboboxSettings, options: ComboboxOption[], value: string[], memory: ComboboxMemory, text: string): ComboboxResult = comboboxDone(s, options, value, comboboxTypedFrom(s, options, value, comboboxStart(s, options, value, memory), text))
+
+fn comboboxPress(s: ComboboxSettings, options: ComboboxOption[], value: string[], memory: ComboboxMemory, key: string): ComboboxResult = comboboxDone(s, options, value, comboboxChoose(s, options, value, comboboxStart(s, options, value, memory), key))
+fn comboboxHoverIn(r: ComboboxResult, options: ComboboxOption[], key: string): ComboboxResult = not r.memory.open or r.memory.highlighted == key or options.filter(o => o.value == key and not o.disabled).length == 0 ? r : ComboboxResult(comboboxHighlight(r, key), reveal="")
+fn comboboxHover(s: ComboboxSettings, options: ComboboxOption[], value: string[], memory: ComboboxMemory, key: string): ComboboxResult = comboboxDone(s, options, value, comboboxHoverIn(comboboxStart(s, options, value, memory), options, key))
+fn comboboxLeave(s: ComboboxSettings, options: ComboboxOption[], value: string[], memory: ComboboxMemory): ComboboxResult = comboboxDone(s, options, value, comboboxHide(s, options, value, comboboxStart(s, options, value, memory), false))
+fn comboboxOpen(s: ComboboxSettings, options: ComboboxOption[], value: string[], memory: ComboboxMemory, edge: string): ComboboxResult = comboboxDone(s, options, value, comboboxShow(s, options, value, comboboxStart(s, options, value, memory), edge))
+fn comboboxTriggerIn(s: ComboboxSettings, options: ComboboxOption[], value: string[], r: ComboboxResult): ComboboxResult = r.memory.open ? comboboxHide(s, options, value, r, false) : comboboxShow(s, options, value, r, "")
+fn comboboxTrigger(s: ComboboxSettings, options: ComboboxOption[], value: string[], memory: ComboboxMemory, inputId: string): ComboboxResult = ComboboxResult(comboboxDone(s, options, value, comboboxTriggerIn(s, options, value, comboboxStart(s, options, value, memory))), focus=inputId)
+fn comboboxClearIn(s: ComboboxSettings, options: ComboboxOption[], value: string[], r: ComboboxResult): ComboboxResult = s.locked ? r : value.length > 0 ? comboboxAsk(s, options, value, comboboxMemory(r, ComboboxMemory(r.memory, cleared="")), []) : comboboxMemory(r, comboboxEmptied(s, options, value, ComboboxMemory(r.memory, query="", dirty=false, cleared=""), comboboxShownQuery(s, options, r.memory, value)))
+fn comboboxClear(s: ComboboxSettings, options: ComboboxOption[], value: string[], memory: ComboboxMemory, inputId: string): ComboboxResult = ComboboxResult(comboboxDone(s, options, value, comboboxClearIn(s, options, value, comboboxStart(s, options, value, memory))), focus=inputId)
+fn comboboxUnchip(s: ComboboxSettings, options: ComboboxOption[], value: string[], memory: ComboboxMemory, key: string, inputId: string): ComboboxResult = ComboboxResult(comboboxDone(s, options, value, comboboxRemove(s, value, comboboxStart(s, options, value, memory), key)), focus=inputId)
+fn comboboxChipAt(value: string[], key: string, step: number): string = value.indexOf(key) < 0 ? "" : listboxAt(value, value.indexOf(key) + step)
+fn comboboxChipStep(s: ComboboxSettings, value: string[], r: ComboboxResult, key: string, k: string, chipId: string, inputId: string): ComboboxResult = comboboxChipAt(value, key, comboboxBackward(s, k) ? -1 : 1) != "" ? ComboboxResult(r, focus=`${chipId}${listboxPart(comboboxChipAt(value, key, comboboxBackward(s, k) ? -1 : 1))}`) : comboboxBackward(s, k) ? r : ComboboxResult(r, focus=inputId)
+fn comboboxNeighbour(value: string[], key: string): string = comboboxChipAt(value, key, -1) != "" ? comboboxChipAt(value, key, -1) : comboboxChipAt(value, key, 1)
+fn comboboxChipKeyed(s: ComboboxSettings, value: string[], r: ComboboxResult, key: string, k: string, chipId: string, inputId: string): ComboboxResult = k == "ArrowLeft" or k == "ArrowRight" ? comboboxChipStep(s, value, comboboxPrevent(r), key, k, chipId, inputId) : k == "Backspace" or k == "Delete" ? ComboboxResult(comboboxRemove(s, value, comboboxPrevent(r), key), focus=(comboboxNeighbour(value, key) != "" ? `${chipId}${listboxPart(comboboxNeighbour(value, key))}` : inputId)) : k == "Escape" ? ComboboxResult(comboboxPrevent(r), focus=inputId) : r
+fn comboboxChipKey(s: ComboboxSettings, options: ComboboxOption[], value: string[], memory: ComboboxMemory, key: string, k: string, chipId: string, inputId: string): ComboboxResult = comboboxDone(s, options, value, comboboxChipKeyed(s, value, comboboxStart(s, options, value, memory), key, k, chipId, inputId))
+
+fn comboboxRowsOf(s: ComboboxSettings, entries: ComboboxOption[], marks: bool[], full: bool, highlighted: string): ListboxRow[] = entries.map((o, i) => ListboxRow(value=o.value, label=o.label, disabled=(o.disabled or (full and not listboxMarkAt(marks, i))), group=o.group, part=listboxPart(o.value), selected=listboxMarkAt(marks, i), stop=(o.value == highlighted)))
+fn comboboxChipLabels(options: ComboboxOption[], m: ComboboxMemory, value: string[]): string[] = listboxLabelled(sortBy(m.known.map(k => ListboxLabelTag(key=k.value, label=k.label, at=-1)).concat(options.map(o => ListboxLabelTag(key=o.value, label=o.label, at=-1))).concat(value.map((v, j) => ListboxLabelTag(key=v, label="", at=j))), t => t.key))
+fn comboboxChipsFrom(value: string[], labels: string[]): ComboboxChip[] = value.map((v, j) => ComboboxChip(value=v, label=(listboxAt(labels, j) != "" ? listboxAt(labels, j) : v), part=listboxPart(v)))
+fn comboboxChipsFew(options: ComboboxOption[], m: ComboboxMemory, value: string[]): ComboboxChip[] = value.map(v => ComboboxChip(value=v, label=comboboxLabelOf(options, m, v), part=listboxPart(v)))
+fn comboboxChipsOf(s: ComboboxSettings, options: ComboboxOption[], m: ComboboxMemory, value: string[]): ComboboxChips = ComboboxChips(items=(not s.multiple or value.length == 0 ? [] : value.length <= 4 ? comboboxChipsFew(options, m, value) : comboboxChipsFrom(value, comboboxChipLabels(options, m, value))))
+
+fn comboboxMarksOf(entries: ComboboxOption[], value: string[]): ComboboxMarks = ComboboxMarks(marks=listboxMarks(entries.map(o => o.value), value))
+fn comboboxRunsOf(s: ComboboxSettings, m: ComboboxMemory, entries: ComboboxOption[], groups: ListboxGroup[], value: string[], k: ComboboxMarks): ComboboxRuns = ComboboxRuns(items=(m.open ? listboxRunsOf(comboboxRowsOf(s, entries, k.marks, comboboxFull(s, value), m.highlighted), groups) : []))
+fn comboboxHeadOf(s: ComboboxSettings, options: ComboboxOption[], m: ComboboxMemory, value: string[], entries: ComboboxOption[], optionPrefix: string): ComboboxHead = ComboboxHead(text=comboboxShownQuery(s, options, m, value), active=(m.open and comboboxHas(entries, m.highlighted) ? `${optionPrefix}${listboxPart(m.highlighted)}` : ""), count=entries.length)
+
+component Combobox
+  props
+    id: string
+    label: string
+    placeholder: string
+    value: string[]
+    options: ComboboxOption[]
+    groups: ListboxGroup[]
+    multiple: bool
+    filter: enum<"contains", "startsWith", "none">
+    autoHighlight: enum<"none", "typing", "always", "selected">
+    loop: bool
+    keepQuery: bool
+    maxSelected: number
+    disabled: bool
+    readOnly: bool
+    direction: enum<"ltr", "rtl">
+    empty: string
+    triggerLabel: string
+    clearLabel: string
+    indicator: string
+    side: enum<"top", "bottom">
+    align: enum<"start", "center", "end">
+    maxHeight: string
+    onChange: action
+    onQueryChange: action
+    onOpenChange: action
+  state memory = comboboxFresh()
+  derive settings = ComboboxSettings(multiple=multiple, filter=filter, auto=autoHighlight, loop=loop, keepQuery=keepQuery, max=maxSelected, locked=(disabled or readOnly), rtl=(direction == "rtl"))
+  derive optionPrefix = `${id}-option-`
+  derive chipPrefix = `${id}-chip-`
+  derive contentId = `${id}-content`
+  derive listId = `${id}-list`
+  derive fieldId = `${id}-field`
+  action commit(r: ComboboxResult)
+    memory = r.memory
+    if r.prevent
+      preventDefault()
+    if r.show
+      showPopover(contentId, source=fieldId)
+    if r.hide
+      hidePopover(contentId)
+    if r.openFirst and (r.show or r.hide)
+      onOpenChange(r.show)
+    if r.queryFirst and r.queried
+      onQueryChange(r.query)
+    if r.report
+      onChange(r.value)
+    if r.queried and not r.queryFirst
+      onQueryChange(r.query)
+    if (r.show or r.hide) and not r.openFirst
+      onOpenChange(r.show)
+    if r.focus != ""
+      focus(r.focus)
+    if r.reveal != ""
+      scrollIntoView(`${optionPrefix}${listboxPart(r.reveal)}`, block="nearest", behavior="instant")
+  action typed(text: string)
+    commit(comboboxTyped(settings, options, value, memory, text))
+  action keyed(k: string, e: KeyboardEvent)
+    commit(comboboxKey(settings, options, value, memory, k, e.altKey, e.metaKey, e.isComposing, chipPrefix))
+  action pressedInput
+    if not memory.open
+      commit(comboboxOpen(settings, options, value, memory, ""))
+  action pressed(key: string)
+    commit(comboboxPress(settings, options, value, memory, key))
+  action hovered(key: string, e: PointerEvent)
+    if e.pointerType != "touch"
+      commit(comboboxHover(settings, options, value, memory, key))
+  action left(e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        if memory.open and other != id and not other.startsWith(`${id}-`)
+          commit(comboboxLeave(settings, options, value, memory))
+      case none
+        if memory.open
+          commit(comboboxLeave(settings, options, value, memory))
+  action triggered
+    commit(comboboxTrigger(settings, options, value, memory, id))
+  action triggerKeyed(k: string)
+    if not memory.open and (k == "ArrowDown" or k == "ArrowUp")
+      commit(ComboboxResult(comboboxOpen(settings, options, value, memory, k == "ArrowUp" ? "last" : "first"), prevent=true, focus=id))
+  action cleared
+    commit(comboboxClear(settings, options, value, memory, id))
+  action unchipped(key: string)
+    commit(comboboxUnchip(settings, options, value, memory, key, id))
+  action chipKeyed(key: string, k: string)
+    commit(comboboxChipKey(settings, options, value, memory, key, k, chipPrefix, id))
+  view
+    for b in [comboboxBegin(settings, options, value, memory)] key="begin"
+      for e in [comboboxEntries(settings, options, b)] key="entries"
+        for c in [comboboxChipsOf(settings, options, b, value)] key="chips"
+          for k in [comboboxMarksOf(b.open ? e : [], value)] key="marks"
+            for u in [comboboxRunsOf(settings, b, e, groups, value, k)] key="runs"
+              for h in [comboboxHeadOf(settings, options, b, value, e, optionPrefix)] key="head"
+                column id=`${id}-root` testId=`${id}-root` gap=4 min-width=0 focusout=left
+                  Label(id=`${id}-label`, control=id, label=label, disabled=disabled)
+                  row id=fieldId testId=fieldId gap=4 align-items="center" flex-wrap="wrap" min-width=0 padding=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 direction=direction
+                    row id=`${id}-chips` testId=`${id}-chips` role=(multiple ? "toolbar" : "none") aria-labelledby=(multiple ? `${id}-label` : "") aria-orientation="horizontal" flex-wrap="wrap" gap=4 align-items="center" flex-grow=1 flex-basis="8rem" min-width=0
+                      for chip in c.items key=chip.value
+                        row id=`${chipPrefix}${chip.part}` testId=`${chipPrefix}${chip.part}` role="group" aria-label=chip.label aria-disabled=disabled tabindex=-1 key=chipKeyed(chip.value) gap=4 align-items="center" min-width=0 max-width="100%" padding-left=8 padding-right=4 border-radius=4 background-color="-exact-separator"
+                          text chip.label flex-shrink=1 min-width=0
+                          button id=`${id}-remove-${chip.part}` testId=`${id}-remove-${chip.part}` aria-label=`Remove ${chip.label}` tabindex=-1 retainFocus=true disabled=disabled press=unchipped(chip.value)
+                            text "×" aria-hidden=true
+                      input id=id testId=id role="combobox" value=h.text placeholder=placeholder autocomplete="off" autocapitalize="none" spellcheck=false aria-labelledby=`${id}-label` aria-expanded=b.open aria-controls=listId aria-activedescendant=h.active disabled=disabled readonly=readOnly input=typed key=keyed press=pressedInput flex-grow=1 flex-basis="4rem" min-width=0 border-width=0 background-color="transparent"
+                    if triggerLabel != ""
+                      button id=`${id}-trigger` testId=`${id}-trigger` aria-label=triggerLabel aria-haspopup="listbox" aria-expanded=b.open aria-controls=listId tabindex=-1 retainFocus=true disabled=disabled press=triggered key=triggerKeyed
+                        text "▾" aria-hidden=true
+                    if clearLabel != "" and (h.text != "" or value.length > 0) and not disabled and not readOnly
+                      button clearLabel id=`${id}-clear` testId=`${id}-clear` tabindex=-1 retainFocus=true press=cleared
+                  column id=contentId testId=contentId popover="manual" retainFocus=true position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) margin=0 margin-top=popoverMarginTop(side, align, 4) margin-bottom=popoverMarginBottom(side, align, 4) margin-left=popoverMarginLeft(side, align, 4) margin-right=popoverMarginRight(side, align, 4) padding=4 gap=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(12rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" direction=direction
+                    text (b.open and h.count == 0 ? empty : "") id=`${id}-empty` testId=`${id}-empty` role="status" aria-live="polite" aria-atomic=true
+                    column id=listId testId=listId role="listbox" aria-labelledby=`${id}-label` gap=2 overflow-y="auto" max-height=maxHeight
+                      for run in u.items key=run.key
+                        if not run.first
+                          row role="none" aria-hidden=true height=1 margin-top=2 margin-bottom=2 background-color="-exact-separator"
+                        if run.group == ""
+                          for item in run.rows key=item.value
+                            row id=`${optionPrefix}${item.part}` testId=`${optionPrefix}${item.part}` role="option" aria-selected=item.selected aria-disabled=item.disabled tabindex=-1 retainFocus=true press=pressed(item.value) pointermove=hovered(item.value) gap=8 align-items="center" justify-content="space-between" padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=(item.disabled ? 0.5 : 1) background-color=(item.stop ? "-exact-separator" : "transparent")
+                              text item.label
+                              if indicator != "" and item.selected
+                                text indicator aria-hidden=true testId=`${id}-check-${item.part}`
+                        else
+                          column id=`${id}-group-${run.part}` testId=`${id}-group-${run.part}` role="group" aria-labelledby=`${id}-grouplabel-${run.part}` gap=2
+                            text run.label id=`${id}-grouplabel-${run.part}` testId=`${id}-grouplabel-${run.part}` font="-exact-footnote" padding-left=8
+                            for item in run.rows key=item.value
+                              row id=`${optionPrefix}${item.part}` testId=`${optionPrefix}${item.part}` role="option" aria-selected=item.selected aria-disabled=item.disabled tabindex=-1 retainFocus=true press=pressed(item.value) pointermove=hovered(item.value) gap=8 align-items="center" justify-content="space-between" padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=(item.disabled ? 0.5 : 1) background-color=(item.stop ? "-exact-separator" : "transparent")
+                                text item.label
+                                if indicator != "" and item.selected
+                                  text indicator aria-hidden=true testId=`${id}-check-${item.part}`

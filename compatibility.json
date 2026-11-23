@@ -266,6 +266,456 @@
         "packages/core/test/popup-presets.test.ts: alertDialogPreset › never presents as a sheet"
       ]
     },
+    "autocomplete": {
+      "implementation": "autocomplete.contract",
+      "tests": [
+        "Autocomplete under test web fills in the highlighted suggestion on Enter",
+        "Autocomplete under test web submits the typed text on Enter with nothing highlighted",
+        "Autocomplete named Fruit is a combobox labelled by its visible label, collapsed, and its listbox is named Fruit while open",
+        "Autocomplete typing opens the suggestions that match and the text stays what was typed, text that matches nothing stays with the empty message, and keywords match too",
+        "Autocomplete typing in the middle of the text keeps the caret where it was",
+        "Autocomplete arrow keys move the highlight while focus and the text stay in the field",
+        "Autocomplete Enter fills in the highlighted suggestion and closes without submitting, and with nothing highlighted closes and submits the text as typed",
+        "Autocomplete a click on a suggestion fills it in, keeps focus in the field and closes, a click on a disabled one does nothing, and the caller holds the chosen text",
+        "Autocomplete Escape closes the suggestions and keeps the text, and takes an inline completion back out",
+        "Autocomplete inline completion fills in the first match with the rest selected after the caret, highlights it, and Backspace takes it out without completing again",
+        "Autocomplete ArrowRight accepts an inline completion, so Escape keeps it, and with inline completion the arrow keys fill in the suggestion they highlight",
+        "Autocomplete with openOnFocus opens every suggestion as the field takes focus, and a press on the field opens them again after Escape",
+        "Autocomplete with autoHighlight highlights the first match, so Enter chooses it, and without loop the arrows stop at the ends",
+        "Autocomplete with submitOnSelect submits a chosen suggestion's text",
+        "Autocomplete Clear empties the field, keeps focus in it and hides while the field is empty, and the trigger opens the suggestions",
+        "Autocomplete a value set by its caller is what filters, a refused change keeps the caller's text filtering, and so does text the caller puts in place of the typed text",
+        "Autocomplete disabled cannot be focused or changed, and read-only opens nothing and ignores Clear",
+        "Autocomplete groups: suggestions sit in groups named by their labels, and a group with no match hides",
+        "Autocomplete suggestions that change while open: a reorder shows the new order and the keys follow it, a replace keeps the highlight on a suggestion that stays, and the typed text stays",
+        "Autocomplete removing the highlighted suggestion keeps the list open and clears the highlight, new suggestions can be chosen, and the new order stays after closing",
+        "Autocomplete Enter after the caller removes the highlighted suggestion closes the suggestions and submits the text",
+        "Autocomplete inline completion reports one change and shows the text the caller keeps",
+        "Autocomplete with no suggestions at first shows the suggestions that arrive while open",
+        "Autocomplete the arrow keys scroll the list to keep the highlighted suggestion in view",
+        "Autocomplete exposes the field and its suggestions with no findings closed, open with one highlighted, with nothing found, and has no layout finding at the largest text size",
+        "Autocomplete right to left: inline completion selects the rest after the caret",
+        "Autocomplete kitchen-sink cards, rendered under one for, each open on ArrowDown and close on Escape, unless disabled or read-only, with no errors",
+        "Autocomplete filtering, inline completion, highlight, open state, submitted text and reported values follow upstream's autocomplete over every event sequence in the recorded corpus",
+        "WebKit: Autocomplete inline completion selects the rest after the caret, and a click on a suggestion fills it in with focus kept in the field"
+      ],
+      "upstream": {
+        "packages/core/test/after-mount.test.ts": {
+          "autocomplete › names values for every option and prop it doesn't skip": "inapplicable: tests the option schema the JavaScript primitive exports"
+        },
+        "packages/core/test/agent.test.ts": {
+          "agent › setValue takes text that matches a disabled suggestion in an autocomplete, as a person can type it": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/autocomplete.test.ts": {
+          "autocomplete headless › Enter with nothing highlighted closes the suggestions as a commit of the text": {
+            "tests": [
+              "Autocomplete Enter fills in the highlighted suggestion and closes without submitting, and with nothing highlighted closes and submits the text as typed"
+            ],
+            "gap": "change reasons and canceling them"
+          },
+          "autocomplete headless › the text is the value, and typing filters and opens the suggestions": {
+            "tests": [
+              "Autocomplete typing opens the suggestions that match and the text stays what was typed, text that matches nothing stays with the empty message, and keywords match too"
+            ],
+            "gap": "change reasons and canceling them"
+          },
+          "autocomplete headless › inline completion fills in the first match, keeps the typed case and selects the rest": [
+            "Autocomplete inline completion fills in the first match with the rest selected after the caret, highlights it, and Backspace takes it out without completing again",
+            "Autocomplete filtering, inline completion, highlight, open state, submitted text and reported values follow upstream's autocomplete over every event sequence in the recorded corpus",
+            "Autocomplete inline completion reports one change and shows the text the caller keeps"
+          ],
+          "autocomplete headless › deleting never completes again": [
+            "Autocomplete inline completion fills in the first match with the rest selected after the caret, highlights it, and Backspace takes it out without completing again"
+          ],
+          "autocomplete headless › disabled suggestions are never completed": [
+            "Autocomplete inline completion fills in the first match with the rest selected after the caret, highlights it, and Backspace takes it out without completing again"
+          ],
+          "autocomplete headless › Enter with nothing highlighted submits the text": {
+            "tests": [
+              "Autocomplete Enter fills in the highlighted suggestion and closes without submitting, and with nothing highlighted closes and submits the text as typed"
+            ],
+            "inapplicable": "reads whether Enter's default was prevented, which only a form element would act on"
+          },
+          "autocomplete headless › Enter on a highlighted suggestion fills it in without submitting": {
+            "tests": [
+              "Autocomplete with autoHighlight highlights the first match, so Enter chooses it, and without loop the arrows stop at the ends"
+            ],
+            "inapplicable": "reads whether Enter's default was prevented, which only a form element would act on"
+          },
+          "autocomplete headless › with submitOnSelect, choosing a suggestion submits it": [
+            "Autocomplete with submitOnSelect submits a chosen suggestion's text"
+          ],
+          "autocomplete headless › a pick says which suggestion it was, though two share a label": "gap: change reasons and canceling them",
+          "autocomplete headless › a value from outside also becomes what filters": [
+            "Autocomplete a value set by its caller is what filters, a refused change keeps the caller's text filtering, and so does text the caller puts in place of the typed text"
+          ],
+          "autocomplete headless › a value that onValueChange puts in place of the typed one is what filters": [
+            "Autocomplete a value set by its caller is what filters, a refused change keeps the caller's text filtering, and so does text the caller puts in place of the typed text"
+          ],
+          "autocomplete headless › items that drop the highlighted suggestion clear the highlight in the same change": [
+            "Autocomplete removing the highlighted suggestion keeps the list open and clears the highlight, new suggestions can be chosen, and the new order stays after closing",
+            "Autocomplete Enter after the caller removes the highlighted suggestion closes the suggestions and submits the text"
+          ],
+          "autocomplete headless › Escape takes an inline completion back out": {
+            "tests": [
+              "Autocomplete Escape closes the suggestions and keeps the text, and takes an inline completion back out"
+            ],
+            "gap": "change reasons and canceling them"
+          },
+          "autocomplete headless › ArrowRight accepts an inline completion, so Escape keeps it": [
+            "Autocomplete ArrowRight accepts an inline completion, so Escape keeps it, and with inline completion the arrow keys fill in the suggestion they highlight"
+          ],
+          "autocomplete headless › a canceled change keeps the text": [
+            "Autocomplete a value set by its caller is what filters, a refused change keeps the caller's text filtering, and so does text the caller puts in place of the typed text"
+          ]
+        },
+        "packages/core/test/controlled-open.test.ts": {
+          "autocomplete open from its first render mounts its content": "gap: open from the start"
+        },
+        "packages/core/test/controller-writes.test.ts": {
+          "autocomplete › setOpen, close and toggle say whether it opened or closed": "gap: a controller",
+          "autocomplete › a canceled change returns false": "gap: a controller",
+          "autocomplete › a controlled change it asked for returns true": "gap: a controller",
+          "value writes say whether the value changed › autocomplete": "gap: a controller"
+        },
+        "packages/core/test/create-popup.test.ts": {
+          "a shown popup's modal effects › Autocomplete follows modal from undefined to false while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Autocomplete follows modal from undefined to true while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Autocomplete follows modal from undefined to pointer while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Autocomplete follows modal from false to undefined while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Autocomplete follows modal from false to true while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Autocomplete follows modal from false to pointer while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Autocomplete follows modal from true to undefined while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Autocomplete follows modal from true to false while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Autocomplete follows modal from true to pointer while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Autocomplete follows modal from pointer to undefined while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Autocomplete follows modal from pointer to false while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Autocomplete follows modal from pointer to true while open": "gap: a modal list, or one whose outside press only dismisses it"
+        },
+        "packages/core/test/disabled-everywhere.test.ts": {
+          "a component disabled by its disabled option › autocomplete › marks every part a person uses disabled": {
+            "tests": [
+              "Autocomplete disabled cannot be focused or changed, and read-only opens nothing and ignores Clear"
+            ],
+            "gap": "data attributes",
+            "inapplicable": "counts upstream's registry of usable parts, which belongs to its own test harness"
+          },
+          "a component disabled by a disabled fieldset › autocomplete › marks every part a person uses disabled": "gap: disabling by a field set",
+          "a component disabled by its disabled option › autocomplete › changes nothing when its parts are pressed": [
+            "Autocomplete disabled cannot be focused or changed, and read-only opens nothing and ignores Clear"
+          ],
+          "a component disabled by a disabled fieldset › autocomplete › changes nothing when its parts are pressed": "gap: disabling by a field set",
+          "a component disabled by its disabled option › autocomplete › shows an agent it disabled, with no actions": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a component disabled by a disabled fieldset › autocomplete › shows an agent it disabled, with no actions": "gap: disabling by a field set"
+        },
+        "packages/core/test/dismissal.test.ts": {
+          "autocomplete dismissible › false keeps it open on Escape and an outside press, and reports each try": "gap: refusing dismissal",
+          "autocomplete dismissible › left out, dismissals close it as before": {
+            "tests": [
+              "Autocomplete Escape closes the suggestions and keeps the text, and takes an inline completion back out"
+            ],
+            "gap": [
+              "open from the start",
+              "a controller"
+            ]
+          }
+        },
+        "packages/core/test/highlight-from-code.test.ts": {
+          "an autocomplete highlights a suggestion from code once it's open": "gap: a highlight from code"
+        },
+        "packages/core/test/leaks.test.ts": {
+          "autocomplete › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "packages/core/test/list-named-by-field.test.ts": {
+          "a autocomplete list takes its field's aria-label, not the text typed in it": "gap: a field named by an aria-label or other elements instead of its label",
+          "a autocomplete list takes the ids that name its field": "gap: a field named by an aria-label or other elements instead of its label"
+        },
+        "packages/core/test/popup-close-by-options.test.ts": {
+          "autocomplete closed by options it follows leaves the page and reports it": "gap: a controlled open state",
+          "combobox closed by options it follows leaves the page and reports it": "unrelated: is about Combobox",
+          "menu closed by options it follows leaves the page and reports it": "unrelated: is about Menu",
+          "popover closed by options it follows leaves the page and reports it": "unrelated: is about Popover",
+          "select closed by options it follows leaves the page and reports it": "unrelated: is about Select"
+        },
+        "packages/core/test/selects.test.ts": {
+          "listbox items select on the highlight › autocomplete": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
+          "listbox items hear only the options they change › autocomplete": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation"
+        },
+        "packages/core/test/unchanged-render.test.ts": {
+          "autocomplete › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call"
+        },
+        "tests/specs/autocomplete.a11y.spec.ts": {
+          "no axe violations while closed": {
+            "tests": [
+              "Autocomplete exposes the field and its suggestions with no findings closed, open with one highlighted, with nothing found, and has no layout finding at the largest text size"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "while open › no axe violations while open, with a suggestion highlighted": {
+            "tests": [
+              "Autocomplete exposes the field and its suggestions with no findings closed, open with one highlighted, with nothing found, and has no layout finding at the largest text size"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "while open › no axe violations with groups": {
+            "tests": [
+              "Autocomplete groups: suggestions sit in groups named by their labels, and a group with no match hides"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "while open › no axe violations with nothing found": {
+            "tests": [
+              "Autocomplete exposes the field and its suggestions with no findings closed, open with one highlighted, with nothing found, and has no layout finding at the largest text size"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "accessibility tree": [
+            "Autocomplete exposes the field and its suggestions with no findings closed, open with one highlighted, with nothing found, and has no layout finding at the largest text size"
+          ],
+          "checkPattern finds no problems with the combobox pattern": "inapplicable: tests upstream's checkPattern utility"
+        },
+        "tests/specs/autocomplete.enhancements.spec.ts": {
+          "enhancements › inline completion fills in the first match with the rest selected after the caret": {
+            "tests": [
+              "Autocomplete inline completion fills in the first match with the rest selected after the caret, highlights it, and Backspace takes it out without completing again",
+              "WebKit: Autocomplete inline completion selects the rest after the caret, and a click on a suggestion fills it in with focus kept in the field"
+            ],
+            "gap": [
+              "aria-autocomplete, which Contract does not carry",
+              "data attributes"
+            ]
+          },
+          "enhancements › Backspace takes an inline completion out and doesn't complete again": [
+            "Autocomplete inline completion fills in the first match with the rest selected after the caret, highlights it, and Backspace takes it out without completing again"
+          ],
+          "enhancements › ArrowRight accepts an inline completion": [
+            "Autocomplete ArrowRight accepts an inline completion, so Escape keeps it, and with inline completion the arrow keys fill in the suggestion they highlight"
+          ],
+          "enhancements › with inline completion, arrow keys fill in the suggestion they highlight": [
+            "Autocomplete ArrowRight accepts an inline completion, so Escape keeps it, and with inline completion the arrow keys fill in the suggestion they highlight"
+          ],
+          "enhancements › the suggestions open when the field gets focus": [
+            "Autocomplete with openOnFocus opens every suggestion as the field takes focus, and a press on the field opens them again after Escape"
+          ],
+          "enhancements › Enter with nothing highlighted runs onSubmit with the text": [
+            "Autocomplete Enter fills in the highlighted suggestion and closes without submitting, and with nothing highlighted closes and submits the text as typed"
+          ],
+          "enhancements › filtering matches a suggestion's keywords": [
+            "Autocomplete typing opens the suggestions that match and the text stays what was typed, text that matches nothing stays with the empty message, and keywords match too"
+          ],
+          "enhancements › a form reset puts the default text back": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "enhancements › the list is named by the field's label": [
+            "Autocomplete named Fruit is a combobox labelled by its visible label, collapsed, and its listbox is named Fruit while open"
+          ],
+          "enhancements › an immediate search runs once when the autocomplete mounts": "gap: asynchronous results, a loading status and loading more at the end",
+          "enhancements › a newer search aborts the older one, and only its results land": "gap: asynchronous results, a loading status and loading more at the end",
+          "enhancements › arrow keys keep the highlighted item in view when the content scrolls": {
+            "tests": [
+              "Autocomplete the arrow keys scroll the list to keep the highlighted suggestion in view"
+            ],
+            "inapplicable": "scrolls the content around the list, where this package's content holds the list as the part that scrolls"
+          },
+          "enhancements › arrow keys keep the highlighted item in view when the list scrolls": [
+            "Autocomplete the arrow keys scroll the list to keep the highlighted suggestion in view"
+          ]
+        },
+        "tests/specs/autocomplete.items.spec.ts": {
+          "items that change while open › reordered items show in their new order, and the arrow keys follow it": [
+            "Autocomplete suggestions that change while open: a reorder shows the new order and the keys follow it, a replace keeps the highlight on a suggestion that stays, and the typed text stays"
+          ],
+          "items that change while open › replaced items keep the highlight on an item that stays": [
+            "Autocomplete suggestions that change while open: a reorder shows the new order and the keys follow it, a replace keeps the highlight on a suggestion that stays, and the typed text stays"
+          ],
+          "items that change while open › the typed text stays through a reorder and a replace": [
+            "Autocomplete suggestions that change while open: a reorder shows the new order and the keys follow it, a replace keeps the highlight on a suggestion that stays, and the typed text stays"
+          ],
+          "items that change while open › removing the highlighted item keeps the list open and clears the highlight": [
+            "Autocomplete removing the highlighted suggestion keeps the list open and clears the highlight, new suggestions can be chosen, and the new order stays after closing"
+          ],
+          "items that change while open › new items show and can be chosen": [
+            "Autocomplete removing the highlighted suggestion keeps the list open and clears the highlight, new suggestions can be chosen, and the new order stays after closing"
+          ],
+          "items that change while open › the new order stays after the list closes and opens again": [
+            "Autocomplete removing the highlighted suggestion keeps the list open and clears the highlight, new suggestions can be chosen, and the new order stays after closing"
+          ],
+          "items that change while open › a reorder keeps the suggestions that match the text, in the new order": [
+            "Autocomplete removing the highlighted suggestion keeps the list open and clears the highlight, new suggestions can be chosen, and the new order stays after closing"
+          ],
+          "items that arrive while open › a content with no children renders items that arrive while it's open": [
+            "Autocomplete with no suggestions at first shows the suggestions that arrive while open"
+          ]
+        },
+        "tests/specs/autocomplete.kitchen-sink.spec.ts": {
+          "every kitchen sink variant opens": {
+            "tests": [
+              "Autocomplete kitchen-sink cards, rendered under one for, each open on ArrowDown and close on Escape, unless disabled or read-only, with no errors"
+            ],
+            "gap": [
+              "the side it landed on, reported to the page",
+              "placement beside the field, on its left or right",
+              "align offsets and collision padding options",
+              "an anchor other than the field",
+              "an arrow",
+              "a fuzzy filter, and a filter function that scores and ranks suggestions",
+              "asynchronous results, a loading status and loading more at the end",
+              "a modal list, or one whose outside press only dismisses it",
+              "a controlled open state",
+              "a controller",
+              "rendering into a container",
+              "entrance and exit animations",
+              "a `debug` option that logs each change"
+            ],
+            "inapplicable": "Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+          },
+          "typing in the middle of a controlled value keeps the caret where it was": [
+            "Autocomplete typing in the middle of the text keeps the caret where it was"
+          ]
+        },
+        "tests/specs/autocomplete.render.spec.ts": {
+          "custom rendering › a suggestion rendered as a link keeps its role and follows the link on Enter": "gap: suggestions rendered as links",
+          "custom rendering › Enter follows a link suggestion that a screen reader's tap focused": "gap: suggestions rendered as links",
+          "custom rendering › render functions receive the part's state": "gap: custom rendering",
+          "custom rendering › class names follow the part's state": "gap: custom rendering"
+        },
+        "tests/specs/autocomplete.rtl.spec.ts": {
+          "the suggestions line up with the field's right edge": "gap: alignment that follows the writing direction",
+          "inline completion selects the rest after the caret": [
+            "Autocomplete right to left: inline completion selects the rest after the caret"
+          ]
+        },
+        "tests/specs/autocomplete.spec.ts": {
+          "field › is a combobox named by its label, with list autocomplete": {
+            "tests": [
+              "Autocomplete named Fruit is a combobox labelled by its visible label, collapsed, and its listbox is named Fruit while open"
+            ],
+            "gap": "aria-autocomplete, which Contract does not carry"
+          },
+          "field › typing opens the suggestions that match, and the text stays what was typed": [
+            "Autocomplete typing opens the suggestions that match and the text stays what was typed, text that matches nothing stays with the empty message, and keywords match too"
+          ],
+          "field › text that matches nothing stays, with the empty message": [
+            "Autocomplete typing opens the suggestions that match and the text stays what was typed, text that matches nothing stays with the empty message, and keywords match too"
+          ],
+          "field › typing in the middle of the text keeps the caret where it was": [
+            "Autocomplete typing in the middle of the text keeps the caret where it was"
+          ],
+          "choosing › arrow keys move the highlight while focus stays in the field": [
+            "Autocomplete arrow keys move the highlight while focus and the text stay in the field"
+          ],
+          "choosing › Enter fills in the highlighted suggestion and closes, without submitting": [
+            "Autocomplete Enter fills in the highlighted suggestion and closes without submitting, and with nothing highlighted closes and submits the text as typed",
+            "Autocomplete under test web fills in the highlighted suggestion on Enter"
+          ],
+          "choosing › clicking a suggestion fills it in and keeps focus in the field": [
+            "Autocomplete a click on a suggestion fills it in, keeps focus in the field and closes, a click on a disabled one does nothing, and the caller holds the chosen text",
+            "WebKit: Autocomplete inline completion selects the rest after the caret, and a click on a suggestion fills it in with focus kept in the field"
+          ],
+          "choosing › a disabled suggestion can't be chosen": [
+            "Autocomplete a click on a suggestion fills it in, keeps focus in the field and closes, a click on a disabled one does nothing, and the caller holds the chosen text"
+          ],
+          "choosing › Escape takes an inline completion back out": [
+            "Autocomplete Escape closes the suggestions and keeps the text, and takes an inline completion back out"
+          ],
+          "choosing › Escape closes the suggestions and keeps the text": [
+            "Autocomplete Escape closes the suggestions and keeps the text, and takes an inline completion back out"
+          ],
+          "forms › Enter with nothing highlighted submits the text as typed": {
+            "tests": [
+              "Autocomplete Enter fills in the highlighted suggestion and closes without submitting, and with nothing highlighted closes and submits the text as typed",
+              "Autocomplete under test web submits the typed text on Enter with nothing highlighted"
+            ],
+            "inapplicable": "submits through the caller's onSubmit, since Contract has no form element"
+          },
+          "forms › the field submits a chosen suggestion's text under its name": {
+            "tests": [
+              "Autocomplete a click on a suggestion fills it in, keeps focus in the field and closes, a click on a disabled one does nothing, and the caller holds the chosen text"
+            ],
+            "inapplicable": "reads the text the caller holds, since Contract has no form element"
+          },
+          "forms › required blocks submitting an empty field": "gap: required marking",
+          "forms › a disabled field can't be focused or changed": [
+            "Autocomplete disabled cannot be focused or changed, and read-only opens nothing and ignores Clear"
+          ],
+          "clear › the clear button empties the field and keeps focus in it": [
+            "Autocomplete Clear empties the field, keeps focus in it and hides while the field is empty, and the trigger opens the suggestions"
+          ]
+        },
+        "tests/specs/autocomplete.sr.spec.ts": {
+          "announcements while typing and choosing with a keyboard": {
+            "tests": [
+              "Autocomplete typing opens the suggestions that match and the text stays what was typed, text that matches nothing stays with the empty message, and keywords match too",
+              "Autocomplete arrow keys move the highlight while focus and the text stay in the field",
+              "Autocomplete Enter fills in the highlighted suggestion and closes without submitting, and with nothing highlighted closes and submits the text as typed"
+            ],
+            "gap": "result counts announced once typing pauses",
+            "inapplicable": "needs a screen reader or its spoken log, which the Exact driver lacks"
+          }
+        },
+        "tests/specs/autocomplete.ssr.spec.ts": {
+          "an async autocomplete loads its first options once, after hydration": "gap: server rendering",
+          "an autocomplete with text hydrates without mismatches, and its text submits before hydration": "gap: server rendering"
+        },
+        "tests/specs/elements.spec.ts": {
+          "autocomplete: an arrow replaced by one the same size is placed, with animation: none": "gap: an arrow",
+          "autocomplete: an arrow replaced by one the same size is placed, with animation: running": "gap: an arrow",
+          "autocomplete: an arrow replaced by one the same size is placed, with animation: paused": "gap: an arrow",
+          "autocomplete: an arrow replaced by one the same size is placed, with animation: finished": "gap: an arrow"
+        },
+        "tests/specs/item-icon.enhancements.spec.ts": {
+          "enhancements › an icon part hides itself from assistive technology": "gap: item icons",
+          "enhancements › items with an icon part have data-has-icon, and their list has data-has-icons": "gap: item icons",
+          "enhancements › a list keeps data-has-icons while a search hides its items with icons": "gap: item icons",
+          "enhancements › search marks skip icons": "gap: item icons",
+          "enhancements › mirrored icons flip in right-to-left text only, and others never": "gap: item icons",
+          "enhancements › an item with only an icon and no name warns, naming the component and its id": "gap: item icons"
+        },
+        "tests/specs/item-icon.spec.ts": {
+          "item icons › icons are no images in the accessibility tree": "gap: item icons",
+          "item icons › an autocomplete's search skips its suggestions' icons": "gap: item icons",
+          "item icons › choosing a suggestion fills in its text alone, without its icon or the markup's line breaks": "gap: item icons",
+          "item icons › suggestions with text that mount filtered out don't warn about having only an icon": "gap: item icons",
+          "item icons › an item with only an icon and an aria-label doesn't warn": "gap: item icons"
+        },
+        "tests/specs/item-icon.ssr.spec.ts": {
+          "items with icon parts hydrate without mismatches": "gap: item icons"
+        },
+        "tests/specs/leaks.spec.ts": {
+          "leaks › opening and closing an autocomplete 200 times, then mounting and unmounting it 200 times, leaves nothing behind": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime",
+          "leaks › unmounting an autocomplete while it's open 50 times leaves nothing behind": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime",
+          "leaks › unmounting an autocomplete after it opens and closes once leaves none of its parts alive": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "tests/specs/list.highlight.spec.ts": {
+          "autocomplete › marks the part of each suggestion the text matched": "gap: marks on the text that matched"
+        },
+        "tests/specs/list.rows.spec.ts": {
+          "items shown while nothing is typed › an autocomplete shows recent searches while the field is empty": "gap: suggestions shown while the text is empty"
+        },
+        "tests/specs/list.touch.spec.ts": {
+          "a screen reader's tap moves real focus into the list › autocomplete: tapping the trigger focuses the first suggestion, and Escape returns": "gap: real focus moved into the list for a touch screen reader",
+          "announcements › autocomplete and searchable select announce counts too": "gap: result counts announced once typing pauses"
+        },
+        "tests/specs/presentation.spec.ts": {
+          "autocomplete with presentation auto › is a sheet on a phone": "gap: sheet presentation",
+          "autocomplete with presentation auto › stays a popover without a touch screen": "gap: sheet presentation",
+          "autocomplete input › ArrowDown opens the sheet at the top of its list, not scrolled under the header": "gap: sheet presentation",
+          "autocomplete input › a tap opens the sheet with the input in its header, unfocused, and focus on the sheet": "gap: sheet presentation",
+          "autocomplete input › tapping the input in the header focuses it and grows the sheet to its largest snap point": "gap: sheet presentation",
+          "autocomplete input › the keyboard going away keeps the sheet open, with the text": "gap: sheet presentation",
+          "autocomplete input › choosing an option closes the sheet and puts the input back in place": "gap: sheet presentation",
+          "autocomplete input › a keyboard open keeps focus in the input as it moves into the header, and typing filters": "gap: sheet presentation",
+          "autocomplete input › the input in the header comes before the options, so it's read and reached first": "gap: sheet presentation"
+        },
+        "tests/specs/web-data-lists.spec.ts": {
+          "a data autocomplete's suggestions copy the item in its template": "inapplicable: tests the custom elements of the web-components adapter"
+        },
+        "tests/specs/web-lifecycle.spec.ts": {
+          "a autocomplete put back on the page renders from its state again": "inapplicable: tests the custom elements of the web-components adapter"
+        },
+        "tests/specs/wrapped-content.spec.ts": {
+          "an autocomplete finds its content inside a wrapping element": "inapplicable: tests that the JavaScript primitive finds a part inside an element the caller wraps around it; a Contract component renders its own parts"
+        }
+      }
+    },
     "avatar": {
       "implementation": "avatar.contract",
       "upstream": {
@@ -1463,6 +1913,846 @@
         "Collapsible trigger mounts its panel and reports the opening to its caller",
         "Collapsible Done closes the panel and focuses the trigger"
       ]
+    },
+    "combobox": {
+      "implementation": "combobox.contract",
+      "tests": [
+        "Combobox under test web filters as the text changes and Enter chooses the highlighted option",
+        "Combobox under test web multiple: Backspace in the empty input removes the last chip",
+        "Combobox named Country is a combobox labelled by its visible label, collapsed with nothing active, and controls its listbox, named Country too, while open",
+        "Combobox typing opens the list with the options that match, ignoring case, and matches keywords as well as labels",
+        "Combobox ArrowDown on the closed list opens it on its first option with every option shown, and ArrowUp opens it on its last",
+        "Combobox page keys stop at the ends while the arrows wrap, Command with an arrow reaches the last or first option, and Control+N moves nothing",
+        "Combobox choosing with the keyboard puts the label in the input with the caret after it",
+        "Combobox arrow keys move the highlight, named by aria-activedescendant, while focus stays in the input, passing over the disabled option",
+        "Combobox the pointer moving over an option highlights it, and over a disabled one leaves the highlight where it was",
+        "Combobox with autoHighlight highlights the first enabled match from the first keystroke, so Enter chooses it, and passes over a disabled match",
+        "Combobox Enter chooses the highlighted option, puts its label in the input, closes the list and reports the value, with focus in the input",
+        "Combobox a press on an option chooses it, keeps focus in the input and closes the list, and a press on a disabled option does nothing",
+        "Combobox opened again after a choice shows every option, with the chosen one selected and its check out of its name",
+        "Combobox whose caller refuses a choice closes the list and keeps the value and its label in the input",
+        "Combobox text that matches nothing shows the empty message and no options",
+        "Combobox Escape closes the list and keeps focus; after the text was deleted it brings the value and its label back, and after Clear it keeps the value cleared",
+        "Combobox Tab closes the list and moves on, and after the text was deleted it keeps the value empty",
+        "Combobox a press outside closes the list, and focus moved elsewhere by a script closes it too",
+        "Combobox the trigger, out of the tab order, opens and closes the list and keeps focus in the input, and Enter and ArrowDown on it open the list, ArrowDown on its first option",
+        "Combobox Clear empties the input and the value and keeps focus in the input, empties typed text with nothing chosen, and a refused clear keeps the value and its label",
+        "Combobox with a value shows its label, a value set by its caller shows its label too, and typing inside the label keeps the caret where it is",
+        "Combobox multiple: choosing adds a chip named by its label with a Remove button, empties the input and keeps the list open with the option selected",
+        "Combobox multiple whose caller refuses a choice adds no chip and keeps the list open, and empties the text as for any choice",
+        "Combobox multiple: Backspace in the empty input removes the last chip, and a chip's Remove button removes its value",
+        "Combobox multiple: the chips are a toolbar named Country, each a group named by its label; ArrowLeft from the empty input reaches the last chip, the arrows move between them, Backspace removes one and focuses its neighbour, and Escape returns to the input",
+        "Combobox right to left: ArrowRight from the empty input reaches the last chip",
+        "Combobox multiple with maxSelected disables the other options once reached, and a press on one changes nothing, while the arrows still reach them",
+        "Combobox groups: options sit in groups named by their labels, and a group with no match hides while filtering",
+        "Combobox disabled cannot be focused or opened, and read-only keeps its value, opens nothing and ignores Clear",
+        "Combobox a press on its label focuses the input and leaves the list closed, a press on the input then opens it, and a press on the label keeps it open",
+        "Combobox options that change while the list is open: a reorder shows the new order, the keys follow it and the highlight and value stay on their items",
+        "Combobox options replaced while the list is open keep the highlight on an option that stays, clear it when its option leaves, and new options can be reached and chosen",
+        "Combobox a reorder of filtered options keeps the matches in the new order and the text, single or multiple, and the highlight stays on its option",
+        "Combobox with no options at first shows the options that arrive while open",
+        "Combobox autoHighlight always highlights the selected option, or the first, as the list opens and the arrows move from it, and selected highlights only the selected option",
+        "Combobox with autoHighlight: options that arrive while open take the highlight it placed and keep one the keys moved, and turning it on after typing highlights the best match",
+        "Combobox PageDown and PageUp move the highlight ten options",
+        "Combobox the pointer moving over an option highlights it with a mouse and not with a touch",
+        "Combobox Tab closes the list itself, even when focus moves on to an element whose ID counts as part of the combobox",
+        "Combobox whose caller filters on a server tells it each text the combobox puts in the input: the empty text after a multiple choice, the chosen label, and the text closing restores",
+        "Combobox multiple keeps its text empty after an accepted choice that its caller stores in another order, and after the caller changes the value later",
+        "Combobox calls onChange, onQueryChange and onOpenChange in upstream's order for typing, choosing, Escape, Clear and a multiple choice",
+        "Combobox leaves Escape to an input method that is composing text, and the list stays open",
+        "Combobox the arrow keys scroll the list to keep the highlighted option in view",
+        "Combobox exposes the input, its expanded state and its options in the accessibility tree, the chosen one selected and the disabled one disabled, with no findings closed, open, filtered, with nothing found, with chips and with groups",
+        "Combobox has no layout finding at the largest text size, closed with a value, open, apart from its list lying over the page, and with chips",
+        "Combobox kitchen-sink cards, rendered under one for, each open on ArrowDown and close on Escape, unless disabled or read-only, with no errors",
+        "Combobox filtering, highlight, open state, shown text and reported values follow upstream's combobox over every event sequence in the recorded corpus",
+        "WebKit: Combobox typing filters, a click on an option chooses it and keeps focus in the input, and Escape after deleting the text brings the value back",
+        "WebKit: Combobox multiple taps on options toggle chips and keep the list open, with focus kept in the input"
+      ],
+      "upstream": {
+        "packages/core/test/after-mount.test.ts": {
+          "combobox › names values for every option and prop it doesn't skip": "inapplicable: tests the option schema the JavaScript primitive exports"
+        },
+        "packages/core/test/agent-marks.test.ts": {
+          "data-agent-confirm on items › a combobox's empty-query suggestion still reads the mark on its option, with no items of its own": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "empty-query suggestions › one a query hides isn't chosen, since its marks can't be read": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "empty-query suggestions › a marked one that mounts after the list opens still needs a person": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/agent.test.ts": {
+          "agent › a combobox refuses a value that isn't in its list, unless it allows custom values": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent › a combobox takes an item it shows while its query is empty, by its value or its label": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent › a combobox or select whose data has no items refuses any value": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent › a combobox that renders its own items and shows none refuses a value, unless it allows custom values": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent › a combobox takes the value it holds, even one its list no longer has": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent › setValue takes labels in a list of values, like a multiple combobox's": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent › setValue takes one value or label for a list, like a multiple combobox's": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/check-pattern.test.ts": {
+          "our primitives pass › combobox, open": "inapplicable: tests upstream's checkPattern utility",
+          "our primitives pass › combobox, closed": "inapplicable: tests upstream's checkPattern utility"
+        },
+        "packages/core/test/combobox-chip-role.test.ts": {
+          "a chip is a group named by its label": [
+            "Combobox multiple: the chips are a toolbar named Country, each a group named by its label; ArrowLeft from the empty input reaches the last chip, the arrows move between them, Backspace removes one and focuses its neighbour, and Escape returns to the input"
+          ]
+        },
+        "packages/core/test/combobox-enter-closed.test.ts": {
+          "Enter adds typed text as a chip while the app keeps the list closed": "gap: text typed that matches no option kept as the value",
+          "Enter in an empty closed chip field is left to the form": "gap: text typed that matches no option kept as the value",
+          "Enter adds the typed text, not a suggestion nobody saw, while the list is kept closed": "gap: text typed that matches no option kept as the value"
+        },
+        "packages/core/test/combobox-focus-out.test.ts": {
+          "focus moved elsewhere by code closes the list with focus-out": {
+            "tests": [
+              "Combobox a press outside closes the list, and focus moved elsewhere by a script closes it too"
+            ],
+            "gap": "change reasons and canceling them"
+          },
+          "canceling a focus-out close keeps the list open": "gap: refusing dismissal"
+        },
+        "packages/core/test/combobox-highlight.test.ts": {
+          "\"always\" highlights the selected item when the list opens, and arrows move from it": [
+            "Combobox autoHighlight always highlights the selected option, or the first, as the list opens and the arrows move from it, and selected highlights only the selected option"
+          ],
+          "\"always\" highlights the first item when nothing is selected": [
+            "Combobox autoHighlight always highlights the selected option, or the first, as the list opens and the arrows move from it, and selected highlights only the selected option"
+          ],
+          "\"selected\" highlights the selected item when the list opens, and arrows move from it": [
+            "Combobox autoHighlight always highlights the selected option, or the first, as the list opens and the arrows move from it, and selected highlights only the selected option"
+          ],
+          "\"selected\" highlights nothing of its own when nothing is selected": [
+            "Combobox autoHighlight always highlights the selected option, or the first, as the list opens and the arrows move from it, and selected highlights only the selected option"
+          ],
+          "results that arrive while open take the highlight autoHighlight placed": [
+            "Combobox with autoHighlight: options that arrive while open take the highlight it placed and keep one the keys moved, and turning it on after typing highlights the best match"
+          ],
+          "items appended while open leave a highlight the user moved": [
+            "Combobox with autoHighlight: options that arrive while open take the highlight it placed and keep one the keys moved, and turning it on after typing highlights the best match"
+          ],
+          "results that keep the first match's item still move the highlight to the new first match": [
+            "Combobox with autoHighlight: options that arrive while open take the highlight it placed and keep one the keys moved, and turning it on after typing highlights the best match"
+          ],
+          "a highlight the user moved back to the first match stays as results arrive": [
+            "Combobox with autoHighlight: options that arrive while open take the highlight it placed and keep one the keys moved, and turning it on after typing highlights the best match"
+          ],
+          "turning autoHighlight on after typing highlights the best match": [
+            "Combobox with autoHighlight: options that arrive while open take the highlight it placed and keep one the keys moved, and turning it on after typing highlights the best match"
+          ],
+          "arrows still reach unchosen items once a multiple combobox is at maxSelected": [
+            "Combobox multiple with maxSelected disables the other options once reached, and a press on one changes nothing, while the arrows still reach them"
+          ],
+          "autoHighlight highlights the match for a controlled query once it arrives": "gap: a controlled query"
+        },
+        "packages/core/test/combobox-native-label.test.ts": {
+          "a click on a native label for the input leaves the list closed": [
+            "Combobox a press on its label focuses the input and leaves the list closed, a press on the input then opens it, and a press on the label keeps it open"
+          ],
+          "a click on the input inside a native label still opens the list": "gap: a label wrapping the input"
+        },
+        "packages/core/test/combobox.test.ts": {
+          "combobox headless › clearing empties the value and the text": [
+            "Combobox Clear empties the input and the value and keeps focus in the input, empties typed text with nothing chosen, and a refused clear keeps the value and its label"
+          ],
+          "combobox headless › a canceled clear keeps the value and its label in the input": [
+            "Combobox Clear empties the input and the value and keeps focus in the input, empties typed text with nothing chosen, and a refused clear keeps the value and its label"
+          ],
+          "combobox headless › a canceled choice keeps the value and its label in the input": [
+            "Combobox whose caller refuses a choice closes the list and keeps the value and its label in the input"
+          ],
+          "combobox headless › a canceled custom value puts the value's label back in the input": "gap: text typed that matches no option kept as the value",
+          "combobox headless › Escape after deleting the text brings the value back with the reason escape-key": {
+            "tests": [
+              "Combobox Escape closes the list and keeps focus; after the text was deleted it brings the value and its label back, and after Clear it keeps the value cleared",
+              "Combobox calls onChange, onQueryChange and onOpenChange in upstream's order for typing, choosing, Escape, Clear and a multiple choice"
+            ],
+            "gap": "change reasons and canceling them"
+          },
+          "combobox headless › Escape after clearing keeps the value cleared": [
+            "Combobox Escape closes the list and keeps focus; after the text was deleted it brings the value and its label back, and after Clear it keeps the value cleared"
+          ],
+          "combobox headless › Escape brings back the value deleted last, not an earlier one": [
+            "Combobox Escape closes the list and keeps focus; after the text was deleted it brings the value and its label back, and after Clear it keeps the value cleared"
+          ],
+          "combobox headless › clearing with nothing selected still empties the text": [
+            "Combobox Clear empties the input and the value and keeps focus in the input, empties typed text with nothing chosen, and a refused clear keeps the value and its label"
+          ],
+          "combobox headless › a read-only combobox ignores clear": [
+            "Combobox disabled cannot be focused or opened, and read-only keeps its value, opens nothing and ignores Clear"
+          ],
+          "combobox headless › a value set before its items load shows their label once they arrive": "gap: object values, and labels for values whose options have not arrived",
+          "combobox headless › a multiple combobox keeps its text when new items arrive": [
+            "Combobox a reorder of filtered options keeps the matches in the new order and the text, single or multiple, and the highlight stays on its option"
+          ],
+          "a create option whose onCreate returns a Promise › resolving after the list closed and reopened leaves it open": "gap: a create option",
+          "a create option whose onCreate returns a Promise › with multiple, text typed while it was pending stays": "gap: a create option"
+        },
+        "packages/core/test/controlled-open.test.ts": {
+          "combobox open from its first render mounts its content": "gap: open from the start"
+        },
+        "packages/core/test/controlled-reset.test.ts": {
+          "a controlled select with no default keeps its value on a form reset": "unrelated: is about Select",
+          "a controlled combobox with no default keeps its value on a form reset": "inapplicable: tests the JavaScript primitive's form reset, which needs a form element Contract does not have",
+          "a controlled listbox with no default keeps its value on a form reset": "unrelated: is about Listbox",
+          "a controlled radioGroup with no default keeps its value on a form reset": "unrelated: is about Radio Group",
+          "a controlled slider with no default keeps its value on a form reset": "unrelated: is about Slider",
+          "a controlled checkboxGroup with no default keeps its value on a form reset": "unrelated: is about Checkbox Group",
+          "a controlled select with a default returns to it on a form reset": "unrelated: is about Select",
+          "a controlled combobox with a default returns to it on a form reset": "inapplicable: tests the JavaScript primitive's form reset, which needs a form element Contract does not have",
+          "a controlled listbox with a default returns to it on a form reset": "unrelated: is about Listbox",
+          "a controlled radioGroup with a default returns to it on a form reset": "unrelated: is about Radio Group",
+          "a controlled slider with a default returns to it on a form reset": "unrelated: is about Slider",
+          "a controlled checkboxGroup with a default returns to it on a form reset": "unrelated: is about Checkbox Group"
+        },
+        "packages/core/test/controller-writes.test.ts": {
+          "combobox › setOpen, close and toggle say whether it opened or closed": "gap: a controller",
+          "combobox › a canceled change returns false": "gap: a controller",
+          "combobox › a controlled change it asked for returns true": "gap: a controller",
+          "value writes say whether the value changed › combobox": "gap: a controller"
+        },
+        "packages/core/test/create-popup.test.ts": {
+          "a shown popup's modal effects › Combobox follows modal from undefined to false while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Combobox follows modal from undefined to true while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Combobox follows modal from undefined to pointer while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Combobox follows modal from false to undefined while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Combobox follows modal from false to true while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Combobox follows modal from false to pointer while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Combobox follows modal from true to undefined while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Combobox follows modal from true to false while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Combobox follows modal from true to pointer while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Combobox follows modal from pointer to undefined while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Combobox follows modal from pointer to false while open": "gap: a modal list, or one whose outside press only dismisses it",
+          "a shown popup's modal effects › Combobox follows modal from pointer to true while open": "gap: a modal list, or one whose outside press only dismisses it"
+        },
+        "packages/core/test/disabled-everywhere.test.ts": {
+          "a component disabled by its disabled option › combobox › marks every part a person uses disabled": {
+            "tests": [
+              "Combobox disabled cannot be focused or opened, and read-only keeps its value, opens nothing and ignores Clear"
+            ],
+            "gap": "data attributes",
+            "inapplicable": "counts upstream's registry of usable parts, which belongs to its own test harness"
+          },
+          "a component disabled by a disabled fieldset › combobox › marks every part a person uses disabled": "gap: disabling by a field set",
+          "a component disabled by its disabled option › combobox › changes nothing when its parts are pressed": [
+            "Combobox disabled cannot be focused or opened, and read-only keeps its value, opens nothing and ignores Clear"
+          ],
+          "a component disabled by a disabled fieldset › combobox › changes nothing when its parts are pressed": "gap: disabling by a field set",
+          "a component disabled by its disabled option › combobox › shows an agent it disabled, with no actions": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a component disabled by a disabled fieldset › combobox › shows an agent it disabled, with no actions": "gap: disabling by a field set"
+        },
+        "packages/core/test/dismissal.test.ts": {
+          "combobox dismissible › false keeps it open on Escape and an outside press, and reports each try": "gap: refusing dismissal",
+          "combobox dismissible › left out, dismissals close it as before": {
+            "tests": [
+              "Combobox Escape closes the list and keeps focus; after the text was deleted it brings the value and its label back, and after Clear it keeps the value cleared"
+            ],
+            "gap": [
+              "open from the start",
+              "a controller"
+            ]
+          }
+        },
+        "packages/core/test/filter-rank.test.ts": {
+          "Combobox sorts items by a filter function's score, best first": "gap: a filter function that scores and ranks options",
+          "Combobox keeps the source order for the built-in filters": [
+            "Combobox typing opens the list with the options that match, ignoring case, and matches keywords as well as labels"
+          ]
+        },
+        "packages/core/test/group-labels.test.ts": {
+          "group labels › a combobox group without a label has no aria-labelledby": "gap: a group without a label",
+          "group labels › a combobox group is named by its label while the label is in the page": [
+            "Combobox groups: options sit in groups named by their labels, and a group with no match hides while filtering"
+          ]
+        },
+        "packages/core/test/highlight-from-code.test.ts": {
+          "a combobox highlights an item from code once its list is open": "gap: a highlight from code",
+          "a combobox highlights only the items its query shows, and no action": "gap: a highlight from code"
+        },
+        "packages/core/test/item-icon.test.ts": {
+          "value icons › a combobox shows no value icon while several items are selected": "gap: item icons and a value icon"
+        },
+        "packages/core/test/leaks.test.ts": {
+          "combobox › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "packages/core/test/list-named-by-field.test.ts": {
+          "a combobox list takes its field's aria-label, not the text typed in it": "gap: an input named by an aria-label or other elements instead of its label",
+          "a combobox list takes the ids that name its field": "gap: an input named by an aria-label or other elements instead of its label"
+        },
+        "packages/core/test/listbox-keyboard.test.ts": {
+          "combobox list keys › Ctrl+N and Ctrl+P move the highlight on Apple platforms": "gap: Ctrl+N and Ctrl+P on Apple platforms",
+          "combobox list keys › Ctrl+N moves nothing on other platforms": [
+            "Combobox page keys stop at the ends while the arrows wrap, Command with an arrow reaches the last or first option, and Control+N moves nothing",
+            "Combobox filtering, highlight, open state, shown text and reported values follow upstream's combobox over every event sequence in the recorded corpus"
+          ],
+          "combobox list keys › Ctrl+N opens a closed list on Apple platforms": "gap: Ctrl+N and Ctrl+P on Apple platforms",
+          "combobox list keys › Cmd with an arrow highlights the last or first item": [
+            "Combobox page keys stop at the ends while the arrows wrap, Command with an arrow reaches the last or first option, and Control+N moves nothing"
+          ]
+        },
+        "packages/core/test/listbox-rows.test.ts": {
+          "items shown while the query is empty › a combobox shows them while its input is empty, not while it shows the chosen label": "gap: options shown while the text is empty",
+          "select all › selects every item that matches and can be chosen, then clears them": "gap: select-all options",
+          "select all › covers only what the text matches, and keeps what else was selected": "gap: select-all options",
+          "select all › is indeterminate while some are selected, and disabled when choosing all would pass maxSelected": "gap: select-all options",
+          "chips that fit › all fit without room for the overflow part": "gap: chips that collapse into an overflow count, and a summary of the chosen labels",
+          "chips that fit › those that fit beside the overflow part and the input, when some don't": "gap: chips that collapse into an overflow count, and a summary of the chosen labels",
+          "chips that fit › a chip never measured shows when everything before it fits, so it can be measured": "gap: chips that collapse into an overflow count, and a summary of the chosen labels",
+          "loading more › the highlight reaching the last item asks for more": "gap: asynchronous results, a loading status and loading more at the end"
+        },
+        "packages/core/test/listbox.test.ts": {
+          "select and combobox headless › a combobox filters by its text and puts the label in it when an item is chosen": [
+            "Combobox Enter chooses the highlighted option, puts its label in the input, closes the list and reports the value, with focus in the input",
+            "Combobox typing opens the list with the options that match, ignoring case, and matches keywords as well as labels"
+          ],
+          "select and combobox headless › a controlled value shows its label as the options land, and onQueryChange still hears it": "gap: object values, and labels for values whose options have not arrived",
+          "select and combobox headless › a value and items that change together show the label from the new items": [
+            "Combobox with a value shows its label, a value set by its caller shows its label too, and typing inside the label keeps the caret where it is",
+            "Combobox options replaced while the list is open keep the highlight on an option that stays, clear it when its option leaves, and new options can be reached and chosen"
+          ],
+          "select and combobox headless › a multiple combobox empties its text after each choice and respects maxSelected": [
+            "Combobox multiple: choosing adds a chip named by its label with a Remove button, empties the input and keeps the list open with the option selected",
+            "Combobox multiple with maxSelected disables the other options once reached, and a press on one changes nothing, while the arrows still reach them"
+          ],
+          "select and combobox headless › allowCustomValue keeps typed text as the value when the list closes": "gap: text typed that matches no option kept as the value",
+          "select and combobox headless › the create option hides on an exact match and respects minLength": "gap: a create option",
+          "select and combobox controller results › an aborted signal closes a combobox with reason imperative": "gap: a controller",
+          "select and combobox controller results › an already aborted signal never opens a combobox": "gap: a controller",
+          "select and combobox controller results › results and details are typed by the component's reasons": "gap: a controller",
+          "select and combobox controller results › change details carry a source": "gap: change reasons and canceling them"
+        },
+        "packages/core/test/page-keys.test.ts": {
+          "a combobox's page keys stop at the ends, and its arrows still wrap": [
+            "Combobox page keys stop at the ends while the arrows wrap, Command with an arrow reaches the last or first option, and Control+N moves nothing",
+            "Combobox PageDown and PageUp move the highlight ten options"
+          ]
+        },
+        "packages/core/test/popup-close-by-options.test.ts": {
+          "autocomplete closed by options it follows leaves the page and reports it": "unrelated: is about Autocomplete",
+          "combobox closed by options it follows leaves the page and reports it": "gap: a controlled open state",
+          "menu closed by options it follows leaves the page and reports it": "unrelated: is about Menu",
+          "popover closed by options it follows leaves the page and reports it": "unrelated: is about Popover",
+          "select closed by options it follows leaves the page and reports it": "unrelated: is about Select"
+        },
+        "packages/core/test/popup-controller.test.ts": {
+          "why a controlled popup closed › a combobox closed by its prop alone reverts its text as imperative, whatever closed it before": "gap: a controlled open state"
+        },
+        "packages/core/test/presentation.test.ts": {
+          "presentation › a combobox's input header shows only while its sheet is open": "gap: sheet presentation"
+        },
+        "packages/core/test/reset-disabled.test.ts": {
+          "a disabled select returns to its default on a form reset": "unrelated: is about Select",
+          "a disabled combobox returns to its default on a form reset": "inapplicable: tests the JavaScript primitive's form reset, which needs a form element Contract does not have",
+          "a disabled listbox returns to its default on a form reset": "unrelated: is about Listbox"
+        },
+        "packages/core/test/restore-guards.test.ts": {
+          "a public write with the reason restore › is refused by a disabled combobox, multiple: false": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a public write with the reason restore › is refused by a readOnly combobox, multiple: false": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a public write with the reason restore › is refused by a formDisabled combobox, multiple: false": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a public write with the reason restore › is refused by a disabled combobox, multiple: true": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a public write with the reason restore › is refused by a readOnly combobox, multiple: true": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a public write with the reason restore › is refused by a formDisabled combobox, multiple: true": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "the browser's restore › lands on a disabled combobox, multiple: false": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "the browser's restore › lands on a readOnly combobox, multiple: false": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "the browser's restore › lands on a formDisabled combobox, multiple: false": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "the browser's restore › lands on a disabled combobox, multiple: true": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "the browser's restore › lands on a readOnly combobox, multiple: true": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "the browser's restore › lands on a formDisabled combobox, multiple: true": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "the browser's restore › of a value that isn't a list of keys selects nothing in a combobox": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have"
+        },
+        "packages/core/test/restore-late-items.test.ts": {
+          "a combobox, multiple: false › restored before its items arrive takes the items' values": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox, multiple: true › restored before its items arrive takes the items' values": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox, multiple: false › submits the saved keys while their items haven't arrived": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox, multiple: true › submits the saved keys while their items haven't arrived": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox, multiple: false › keeps a canceled restore canceled once the items arrive": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox, multiple: true › keeps a canceled restore canceled once the items arrive": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox, multiple: false › keeps a value a callback set during the restore once the items arrive": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox, multiple: true › keeps a value a callback set during the restore once the items arrive": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox, multiple: false › keeps a newer write of the same value once the items arrive": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox, multiple: true › keeps a newer write of the same value once the items arrive": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox, multiple: false › keeps a newer write of another value once the items arrive": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox, multiple: true › keeps a newer write of another value once the items arrive": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox, multiple: false › keeps a form reset once the items arrive": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox, multiple: true › keeps a form reset once the items arrive": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox, multiple: false › stops waiting for the items once destroyed": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox, multiple: true › stops waiting for the items once destroyed": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox, multiple: false › keeps the items already restored as the rest arrive": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox, multiple: true › keeps the items already restored as the rest arrive": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox, multiple: false › waits only for the first saved key": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox, multiple: true › waits only for the first saved key": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have",
+          "a combobox shows its restored item's label as the item arrives, with no query change": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have"
+        },
+        "packages/core/test/selects.test.ts": {
+          "listbox items select on the highlight › combobox": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
+          "listbox items hear only the options they change › combobox, whose items also show a full selection": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation"
+        },
+        "packages/core/test/unchanged-render.test.ts": {
+          "combobox › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call"
+        },
+        "packages/core/test/value-label-locale.test.ts": {
+          "on a Spanish page › a Combobox's value joins its labels like the server's until the input binds, then in Spanish": "gap: chips that collapse into an overflow count, and a summary of the chosen labels",
+          "on a Spanish page › a Combobox whose input is in its popup joins them in Spanish once its trigger binds": "gap: chips that collapse into an overflow count, and a summary of the chosen labels"
+        },
+        "tests/specs/combobox.a11y.spec.ts": {
+          "no axe violations while closed": {
+            "tests": [
+              "Combobox exposes the input, its expanded state and its options in the accessibility tree, the chosen one selected and the disabled one disabled, with no findings closed, open, filtered, with nothing found, with chips and with groups"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "while open › no axe violations while open and filtered, with an item highlighted": {
+            "tests": [
+              "Combobox exposes the input, its expanded state and its options in the accessibility tree, the chosen one selected and the disabled one disabled, with no findings closed, open, filtered, with nothing found, with chips and with groups"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "while open › no axe violations with nothing found": {
+            "tests": [
+              "Combobox exposes the input, its expanded state and its options in the accessibility tree, the chosen one selected and the disabled one disabled, with no findings closed, open, filtered, with nothing found, with chips and with groups"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "while open › no axe violations with chips": {
+            "tests": [
+              "Combobox exposes the input, its expanded state and its options in the accessibility tree, the chosen one selected and the disabled one disabled, with no findings closed, open, filtered, with nothing found, with chips and with groups"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "while open › no axe violations with groups": {
+            "tests": [
+              "Combobox exposes the input, its expanded state and its options in the accessibility tree, the chosen one selected and the disabled one disabled, with no findings closed, open, filtered, with nothing found, with chips and with groups",
+              "Combobox groups: options sit in groups named by their labels, and a group with no match hides while filtering"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "accessibility tree": [
+            "Combobox exposes the input, its expanded state and its options in the accessibility tree, the chosen one selected and the disabled one disabled, with no findings closed, open, filtered, with nothing found, with chips and with groups"
+          ],
+          "checkPattern finds no problems with the combobox pattern": "inapplicable: tests upstream's checkPattern utility"
+        },
+        "tests/specs/combobox.counts.spec.ts": {
+          "work per interaction in a long combobox › arrow keys do no work that grows with the option count (n=10)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
+          "work per interaction in a long combobox › arrow keys do no work that grows with the option count (n=500)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
+          "work per interaction in a long combobox › opening renders each option once (n=10)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
+          "work per interaction in a long combobox › opening renders each option once (n=500)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
+          "work per interaction in a long combobox › typing what every option matches reaches no option (n=10)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
+          "work per interaction in a long combobox › typing what every option matches reaches no option (n=500)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
+          "work per interaction in a long combobox › typing a filter renders no option it hides (n=10)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
+          "work per interaction in a long combobox › typing a filter renders no option it hides (n=500)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation"
+        },
+        "tests/specs/combobox.enhancements.spec.ts": {
+          "enhancements › the list is named by the combobox's label": [
+            "Combobox named Country is a combobox labelled by its visible label, collapsed with nothing active, and controls its listbox, named Country too, while open"
+          ],
+          "enhancements › a click on the label focuses the input and leaves the list closed": [
+            "Combobox a press on its label focuses the input and leaves the list closed, a press on the input then opens it, and a press on the label keeps it open"
+          ],
+          "enhancements › filtering matches an item's keywords as well as its label": [
+            "Combobox typing opens the list with the options that match, ignoring case, and matches keywords as well as labels"
+          ],
+          "enhancements › a create option offers the text, and hides when an item's label matches it exactly": "gap: a create option",
+          "enhancements › Enter on the create option calls onCreate with the text": "gap: a create option",
+          "enhancements › a create option is pending while onCreate's Promise runs": "gap: a create option",
+          "enhancements › with multiple, the list stays open after choosing": [
+            "Combobox multiple: choosing adds a chip named by its label with a Remove button, empties the input and keeps the list open with the option selected"
+          ],
+          "enhancements › maxSelected disables the other items once reached": [
+            "Combobox multiple with maxSelected disables the other options once reached, and a press on one changes nothing, while the arrows still reach them"
+          ],
+          "enhancements › arrow keys move between chips, and Backspace on one removes it": {
+            "tests": [
+              "Combobox multiple: the chips are a toolbar named Country, each a group named by its label; ArrowLeft from the empty input reaches the last chip, the arrows move between them, Backspace removes one and focuses its neighbour, and Escape returns to the input"
+            ],
+            "gap": "data attributes"
+          },
+          "enhancements › the chips are a toolbar named by the combobox's label": [
+            "Combobox multiple: the chips are a toolbar named Country, each a group named by its label; ArrowLeft from the empty input reaches the last chip, the arrows move between them, Backspace removes one and focuses its neighbour, and Escape returns to the input"
+          ],
+          "enhancements › web chips follow a label that changes after they rendered": "inapplicable: tests the custom elements of the web-components adapter",
+          "enhancements › Enter on the trigger opens the list as the keyboard did": {
+            "tests": [
+              "Combobox the trigger, out of the tab order, opens and closes the list and keeps focus in the input, and Enter and ArrowDown on it open the list, ArrowDown on its first option"
+            ],
+            "gap": "keyboard modality reported on the content"
+          },
+          "enhancements › ArrowDown on the trigger opens the list at its first item": {
+            "tests": [
+              "Combobox the trigger, out of the tab order, opens and closes the list and keeps focus in the input, and Enter and ArrowDown on it open the list, ArrowDown on its first option"
+            ],
+            "gap": "data attributes"
+          },
+          "enhancements › the content says whether the keyboard or a pointer is in use, while focus stays in the input": "gap: keyboard modality reported on the content",
+          "enhancements › a form reset returns the combobox to its default value and label": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "enhancements › arrow keys keep the highlighted item in view when the content scrolls": {
+            "tests": [
+              "Combobox the arrow keys scroll the list to keep the highlighted option in view"
+            ],
+            "gap": "data attributes",
+            "inapplicable": "scrolls the content around the list, where this package's content holds the list as the part that scrolls"
+          },
+          "enhancements › arrow keys keep the highlighted item in view when the list scrolls": {
+            "tests": [
+              "Combobox the arrow keys scroll the list to keep the highlighted option in view"
+            ],
+            "gap": "data attributes"
+          }
+        },
+        "tests/specs/combobox.items.spec.ts": {
+          "items that change while open › reordered items show in their new order, and the arrow keys follow it": [
+            "Combobox options that change while the list is open: a reorder shows the new order, the keys follow it and the highlight and value stay on their items"
+          ],
+          "items that change while open › the highlight and the selected value stay on their items after a reorder": {
+            "tests": [
+              "Combobox options that change while the list is open: a reorder shows the new order, the keys follow it and the highlight and value stay on their items"
+            ],
+            "gap": "data attributes"
+          },
+          "items that change while open › the highlight and the selected value stay on their items after a replace": [
+            "Combobox options replaced while the list is open keep the highlight on an option that stays, clear it when its option leaves, and new options can be reached and chosen"
+          ],
+          "items that change while open › removing the highlighted item keeps the list open, pointing at no missing option": [
+            "Combobox options replaced while the list is open keep the highlight on an option that stays, clear it when its option leaves, and new options can be reached and chosen"
+          ],
+          "items that change while open › removing the highlighted item clears the highlight, so the keys start over": [
+            "Combobox options replaced while the list is open keep the highlight on an option that stays, clear it when its option leaves, and new options can be reached and chosen"
+          ],
+          "items that change while open › new items can be reached and chosen": [
+            "Combobox options replaced while the list is open keep the highlight on an option that stays, clear it when its option leaves, and new options can be reached and chosen"
+          ],
+          "items that change while open › the new order stays after the list closes and opens again": [
+            "Combobox options that change while the list is open: a reorder shows the new order, the keys follow it and the highlight and value stay on their items"
+          ],
+          "items that change while open › a reorder keeps the filtered results, in the new order": [
+            "Combobox a reorder of filtered options keeps the matches in the new order and the text, single or multiple, and the highlight stays on its option"
+          ],
+          "items that change while open › the highlight stays on its item when filtered results are reordered": [
+            "Combobox a reorder of filtered options keeps the matches in the new order and the text, single or multiple, and the highlight stays on its option"
+          ],
+          "items that arrive while open › a content with no children renders items that arrive while it's open": [
+            "Combobox with no options at first shows the options that arrive while open"
+          ]
+        },
+        "tests/specs/combobox.kitchen-sink.spec.ts": {
+          "every kitchen sink variant opens": {
+            "tests": [
+              "Combobox kitchen-sink cards, rendered under one for, each open on ArrowDown and close on Escape, unless disabled or read-only, with no errors"
+            ],
+            "gap": [
+              "the side it landed on, reported to the page",
+              "placement beside the input, on its left or right",
+              "align offsets and collision padding options",
+              "an arrow",
+              "a filter function that scores and ranks options",
+              "text typed that matches no option kept as the value",
+              "a create option",
+              "asynchronous results, a loading status and loading more at the end",
+              "options shown while the text is empty",
+              "select-all options",
+              "chips that collapse into an overflow count, and a summary of the chosen labels",
+              "object values, and labels for values whose options have not arrived",
+              "a modal list, or one whose outside press only dismisses it",
+              "a controlled open state",
+              "a controlled query",
+              "a controller",
+              "a `debug` option that logs each change"
+            ],
+            "inapplicable": "Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+          },
+          "typing inside a controlled query's chosen label keeps the caret where it is": {
+            "tests": [
+              "Combobox with a value shows its label, a value set by its caller shows its label too, and typing inside the label keeps the caret where it is"
+            ],
+            "gap": "a controlled query"
+          }
+        },
+        "tests/specs/combobox.render.spec.ts": {
+          "custom rendering › an item rendered as a link keeps its role and follows the link on Enter": "gap: options rendered as links",
+          "custom rendering › Enter follows a link item that a screen reader's tap focused": "gap: options rendered as links",
+          "custom rendering › render functions receive the part's state, and only highlighted state re-renders": "gap: custom rendering",
+          "custom rendering › class names follow the part's state": "gap: custom rendering"
+        },
+        "tests/specs/combobox.rtl.spec.ts": {
+          "the list lines up with the input's right edge": "gap: alignment that follows the writing direction",
+          "ArrowRight at the start of the input moves to the last chip": {
+            "tests": [
+              "Combobox right to left: ArrowRight from the empty input reaches the last chip"
+            ],
+            "gap": "data attributes"
+          }
+        },
+        "tests/specs/combobox.spec.ts": {
+          "input › is a combobox named by its label, with list autocomplete": {
+            "tests": [
+              "Combobox named Country is a combobox labelled by its visible label, collapsed with nothing active, and controls its listbox, named Country too, while open"
+            ],
+            "gap": "aria-autocomplete, which Contract does not carry"
+          },
+          "input › typing opens the list with the items that match": [
+            "Combobox typing opens the list with the options that match, ignoring case, and matches keywords as well as labels"
+          ],
+          "input › matching ignores case and accents": {
+            "tests": [
+              "Combobox typing opens the list with the options that match, ignoring case, and matches keywords as well as labels"
+            ],
+            "gap": "matching that folds accents as the user's language does"
+          },
+          "input › ArrowDown opens the list": [
+            "Combobox ArrowDown on the closed list opens it on its first option with every option shown, and ArrowUp opens it on its last"
+          ],
+          "input › choosing with the keyboard leaves the caret after the text": [
+            "Combobox choosing with the keyboard puts the label in the input with the caret after it"
+          ],
+          "input › points to the list it controls while open": [
+            "Combobox named Country is a combobox labelled by its visible label, collapsed with nothing active, and controls its listbox, named Country too, while open"
+          ],
+          "highlight › arrow keys move the highlight while focus stays in the input": {
+            "tests": [
+              "Combobox arrow keys move the highlight, named by aria-activedescendant, while focus stays in the input, passing over the disabled option"
+            ],
+            "gap": "data attributes"
+          },
+          "highlight › arrow keys skip disabled items": [
+            "Combobox arrow keys move the highlight, named by aria-activedescendant, while focus stays in the input, passing over the disabled option"
+          ],
+          "highlight › moving over a disabled item leaves the highlight where it was": [
+            "Combobox the pointer moving over an option highlights it, and over a disabled one leaves the highlight where it was"
+          ],
+          "highlight › the highlighted option has the id aria-activedescendant names": [
+            "Combobox arrow keys move the highlight, named by aria-activedescendant, while focus stays in the input, passing over the disabled option"
+          ],
+          "autoHighlight › the first match is highlighted from the first keystroke, so Enter chooses it": [
+            "Combobox with autoHighlight highlights the first enabled match from the first keystroke, so Enter chooses it, and passes over a disabled match"
+          ],
+          "autoHighlight › a disabled match is passed over": [
+            "Combobox with autoHighlight highlights the first enabled match from the first keystroke, so Enter chooses it, and passes over a disabled match"
+          ],
+          "choosing › Enter chooses the highlighted item, puts its label in the input and closes": [
+            "Combobox Enter chooses the highlighted option, puts its label in the input, closes the list and reports the value, with focus in the input",
+            "Combobox under test web filters as the text changes and Enter chooses the highlighted option"
+          ],
+          "choosing › clicking an item chooses it and keeps focus in the input": [
+            "Combobox a press on an option chooses it, keeps focus in the input and closes the list, and a press on a disabled option does nothing",
+            "WebKit: Combobox typing filters, a click on an option chooses it and keeps focus in the input, and Escape after deleting the text brings the value back"
+          ],
+          "choosing › a disabled item can't be chosen": [
+            "Combobox a press on an option chooses it, keeps focus in the input and closes the list, and a press on a disabled option does nothing"
+          ],
+          "choosing › after choosing, opening again shows every item with the chosen one selected": [
+            "Combobox opened again after a choice shows every option, with the chosen one selected and its check out of its name"
+          ],
+          "choosing › a canceled choice closes the list and keeps the value's label in the input": [
+            "Combobox whose caller refuses a choice closes the list and keeps the value and its label in the input"
+          ],
+          "choosing › text that matches nothing shows the empty message": [
+            "Combobox text that matches nothing shows the empty message and no options"
+          ],
+          "closing › Escape closes the list and keeps focus in the input": [
+            "Combobox Escape closes the list and keeps focus; after the text was deleted it brings the value and its label back, and after Clear it keeps the value cleared"
+          ],
+          "closing › Escape after deleting the text brings back the value and its label": [
+            "Combobox Escape closes the list and keeps focus; after the text was deleted it brings the value and its label back, and after Clear it keeps the value cleared",
+            "WebKit: Combobox typing filters, a click on an option chooses it and keeps focus in the input, and Escape after deleting the text brings the value back"
+          ],
+          "closing › leaving after deleting the text keeps the value empty": [
+            "Combobox Tab closes the list and moves on, and after the text was deleted it keeps the value empty"
+          ],
+          "closing › clicking outside closes the list": [
+            "Combobox a press outside closes the list, and focus moved elsewhere by a script closes it too"
+          ],
+          "closing › Tab closes the list and moves on": [
+            "Combobox Tab closes the list and moves on, and after the text was deleted it keeps the value empty",
+            "Combobox Tab closes the list itself, even when focus moves on to an element whose ID counts as part of the combobox"
+          ],
+          "trigger and clear › the trigger button opens and closes the list": [
+            "Combobox the trigger, out of the tab order, opens and closes the list and keeps focus in the input, and Enter and ArrowDown on it open the list, ArrowDown on its first option"
+          ],
+          "trigger and clear › clear empties the input and the value": [
+            "Combobox Clear empties the input and the value and keeps focus in the input, empties typed text with nothing chosen, and a refused clear keeps the value and its label"
+          ],
+          "default value › shows its label in the input": [
+            "Combobox with a value shows its label, a value set by its caller shows its label too, and typing inside the label keeps the caret where it is"
+          ],
+          "default value › typing inside the label keeps the caret where it is": [
+            "Combobox with a value shows its label, a value set by its caller shows its label too, and typing inside the label keeps the caret where it is"
+          ],
+          "multiple › choosing adds a chip and empties the input": {
+            "tests": [
+              "Combobox multiple: choosing adds a chip named by its label with a Remove button, empties the input and keeps the list open with the option selected",
+              "Combobox multiple keeps its text empty after an accepted choice that its caller stores in another order, and after the caller changes the value later"
+            ],
+            "gap": "a multiple combobox that says so with aria-multiselectable"
+          },
+          "multiple › a canceled choice adds no chip and keeps the text": {
+            "tests": [
+              "Combobox multiple whose caller refuses a choice adds no chip and keeps the list open, and empties the text as for any choice"
+            ],
+            "gap": "keeping the text after a refused multiple choice"
+          },
+          "multiple › Backspace in an empty input removes the last chip": [
+            "Combobox multiple: Backspace in the empty input removes the last chip, and a chip's Remove button removes its value",
+            "Combobox under test web multiple: Backspace in the empty input removes the last chip"
+          ],
+          "multiple › a chip's remove button removes its value": [
+            "Combobox multiple: Backspace in the empty input removes the last chip, and a chip's Remove button removes its value"
+          ],
+          "groups › items sit in groups named by their labels, and empty groups hide while filtering": [
+            "Combobox groups: options sit in groups named by their labels, and a group with no match hides while filtering"
+          ],
+          "forms › the form submits the value under the combobox's name": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "forms › several values submit under one name": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "forms › a required combobox blocks submission until a value is chosen": "gap: required marking",
+          "forms › a disabled combobox can't be focused": [
+            "Combobox disabled cannot be focused or opened, and read-only keeps its value, opens nothing and ignores Clear"
+          ],
+          "forms › a disabled fieldset disables the combobox and leaves it out of the form": "gap: disabling by a field set",
+          "async › results load for the text, with the list kept while loading": {
+            "tests": [
+              "Combobox whose caller filters on a server tells it each text the combobox puts in the input: the empty text after a multiple choice, the chosen label, and the text closing restores"
+            ],
+            "gap": "asynchronous results, a loading status and loading more at the end"
+          },
+          "async › the chosen item's label survives results that don't include it": [
+            "Combobox whose caller filters on a server tells it each text the combobox puts in the input: the empty text after a multiple choice, the chosen label, and the text closing restores"
+          ]
+        },
+        "tests/specs/combobox.sr.spec.ts": {
+          "announcements while filtering and choosing with a keyboard": {
+            "tests": [
+              "Combobox typing opens the list with the options that match, ignoring case, and matches keywords as well as labels",
+              "Combobox arrow keys move the highlight, named by aria-activedescendant, while focus stays in the input, passing over the disabled option",
+              "Combobox Enter chooses the highlighted option, puts its label in the input, closes the list and reports the value, with focus in the input"
+            ],
+            "gap": "result counts announced once typing pauses, and removed chips announced",
+            "inapplicable": "needs a screen reader or its spoken log, which the Exact driver lacks"
+          }
+        },
+        "tests/specs/combobox.ssr.spec.ts": {
+          "a combobox with a value hydrates without mismatches and shows its label": "gap: server rendering",
+          "chips hydrate without mismatches": "gap: server rendering",
+          "the server markup shows the selected item's label in the input, with composed items": "gap: server rendering",
+          "the server markup shows the selected item's label in the input, with items as data": "gap: server rendering"
+        },
+        "tests/specs/combobox.virtual.spec.ts": {
+          "virtualized › renders only the rows in view, each with its place in the whole list": "gap: a virtualized list",
+          "virtualized › arrow keys reach items that weren't rendered, and the active descendant follows": "gap: a virtualized list",
+          "virtualized › filtering covers every item, rendered or not": "gap: a virtualized list"
+        },
+        "tests/specs/elements.spec.ts": {
+          "combobox: an arrow replaced by one the same size is placed, with animation: none": "gap: an arrow",
+          "combobox: an arrow replaced by one the same size is placed, with animation: running": "gap: an arrow",
+          "combobox: an arrow replaced by one the same size is placed, with animation: paused": "gap: an arrow",
+          "combobox: an arrow replaced by one the same size is placed, with animation: finished": "gap: an arrow"
+        },
+        "tests/specs/item-icon.enhancements.spec.ts": {
+          "enhancements › an icon part hides itself from assistive technology": "gap: item icons and a value icon",
+          "enhancements › items with an icon part have data-has-icon, and their list has data-has-icons": "gap: item icons and a value icon",
+          "enhancements › a list keeps data-has-icons while a search hides its items with icons": "gap: item icons and a value icon",
+          "enhancements › a select and a combobox with a value show its icon before their lists ever open": "gap: item icons and a value icon",
+          "enhancements › a combobox's value icon shows the chosen item's icon": "gap: item icons and a value icon",
+          "enhancements › search marks skip icons": "gap: item icons and a value icon",
+          "enhancements › mirrored icons flip in right-to-left text only, and others never": "gap: item icons and a value icon",
+          "enhancements › an item with only an icon and no name warns, naming the component and its id": "gap: item icons and a value icon"
+        },
+        "tests/specs/item-icon.spec.ts": {
+          "item icons › icons are no images in the accessibility tree": "gap: item icons and a value icon",
+          "item icons › a combobox's search skips its items' icons": "gap: item icons and a value icon",
+          "item icons › choosing a combobox item writes its text, without its icon's": "gap: item icons and a value icon",
+          "item icons › choosing a suggestion fills in its text alone, without its icon or the markup's line breaks": "gap: item icons and a value icon",
+          "item icons › suggestions with text that mount filtered out don't warn about having only an icon": "gap: item icons and a value icon",
+          "item icons › an item with only an icon and an aria-label doesn't warn": "gap: item icons and a value icon"
+        },
+        "tests/specs/item-icon.ssr.spec.ts": {
+          "items with icon parts hydrate without mismatches": "gap: item icons and a value icon",
+          "a select and a combobox with a value hydrate, then show its icon": "gap: item icons and a value icon"
+        },
+        "tests/specs/leaks.spec.ts": {
+          "leaks › opening and closing a combobox 200 times, then mounting and unmounting it 200 times, leaves nothing behind": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime",
+          "leaks › unmounting a combobox while it's open 50 times leaves nothing behind": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime",
+          "leaks › unmounting a combobox after it opens and closes once leaves none of its parts alive": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "tests/specs/list.highlight.spec.ts": {
+          "combobox › marks the part of each label the text matched": "gap: marks on the text that matched",
+          "combobox › marks keep the label's own case and accents while matching without them": "gap: marks on the text that matched",
+          "combobox › an item matched by a keyword has nothing to mark": "gap: marks on the text that matched",
+          "combobox › marks go away when the text is cleared, and the label reads whole": "gap: marks on the text that matched",
+          "highlighting › the chosen label in the input shows every item unmarked": "gap: marks on the text that matched"
+        },
+        "tests/specs/list.rows.spec.ts": {
+          "items shown while nothing is typed › a combobox shows its recent items, as a group, until the user types": "gap: options shown while the text is empty",
+          "select all › selects every item that can be chosen, then clears them, and says which with aria-checked": "gap: select-all options",
+          "select all › is mixed while some are selected": "gap: select-all options",
+          "select all › covers only the items the text matches": "gap: select-all options",
+          "select all › is reached with the arrow keys and chosen with Enter": "gap: select-all options",
+          "select all › in a group, it covers that group": "gap: select-all options",
+          "chips that collapse › chips past the line hide, and a count says how many": "gap: chips that collapse into an overflow count, and a summary of the chosen labels",
+          "chips that collapse › removing chips brings the hidden ones back, and the count goes": "gap: chips that collapse into an overflow count, and a summary of the chosen labels",
+          "chips that collapse › a value text lists two labels and counts the rest, in the page's language": "gap: chips that collapse into an overflow count, and a summary of the chosen labels",
+          "loading more › reaching the last item with the keyboard loads the next page": "gap: asynchronous results, a loading status and loading more at the end",
+          "loading more › scrolling to the end loads the next page, with a status while it does": "gap: asynchronous results, a loading status and loading more at the end",
+          "loading more › the last page loads no more": "gap: asynchronous results, a loading status and loading more at the end",
+          "rows › a recent item is chosen like any other": "gap: options shown while the text is empty"
+        },
+        "tests/specs/list.touch.spec.ts": {
+          "a screen reader's tap moves real focus into the list › combobox › tapping the trigger focuses the selected item, with no aria-activedescendant": "gap: real focus moved into the list for a touch screen reader",
+          "a screen reader's tap moves real focus into the list › combobox › arrow keys move real focus, and choosing returns focus to the input": "gap: real focus moved into the list for a touch screen reader",
+          "a screen reader's tap moves real focus into the list › combobox › Escape closes the list and focus returns to the input": "gap: real focus moved into the list for a touch screen reader",
+          "announcements › how many items match is announced once typing pauses": "gap: result counts announced once typing pauses, and removed chips announced",
+          "announcements › removing a chip announces which": "gap: result counts announced once typing pauses, and removed chips announced",
+          "touch screen readers and announcements › a tap on the input is for typing: focus stays there": {
+            "tests": [
+              "Combobox a press on its label focuses the input and leaves the list closed, a press on the input then opens it, and a press on the label keeps it open"
+            ],
+            "inapplicable": "needs a touch screen reader, which the Exact driver lacks"
+          },
+          "touch screen readers and announcements › a status part says it instead, so nothing is announced twice": "gap: result counts announced once typing pauses, and removed chips announced"
+        },
+        "tests/specs/presentation.spec.ts": {
+          "dialog › opens at the bottom of the screen, inside a viewport in the top layer": "unrelated: is about Dialog",
+          "combobox › opens at the bottom of the screen, inside a viewport in the top layer": "gap: sheet presentation",
+          "autocomplete › opens at the bottom of the screen, inside a viewport in the top layer": "unrelated: is about Autocomplete",
+          "dialog › a swipe down closes it with the swipe reason and returns focus to the trigger": "unrelated: is about Dialog",
+          "combobox › a swipe down closes it with the swipe reason and returns focus to the trigger": "gap: sheet presentation",
+          "autocomplete › a swipe down closes it with the swipe reason and returns focus to the trigger": "unrelated: is about Autocomplete",
+          "dialog › a short swipe springs back and keeps it open": "unrelated: is about Dialog",
+          "combobox › a short swipe springs back and keeps it open": "gap: sheet presentation",
+          "autocomplete › a short swipe springs back and keeps it open": "unrelated: is about Autocomplete",
+          "dialog › Escape closes it and returns focus to the trigger": "unrelated: is about Dialog",
+          "combobox › Escape closes it and returns focus to the trigger": "gap: sheet presentation",
+          "autocomplete › Escape closes it and returns focus to the trigger": "unrelated: is about Autocomplete",
+          "dialog › a press on the dim closes it": "unrelated: is about Dialog",
+          "combobox › a press on the dim closes it": "gap: sheet presentation",
+          "autocomplete › a press on the dim closes it": "unrelated: is about Autocomplete",
+          "combobox › a keyboard open moves focus in as the popover presentation does": "gap: sheet presentation",
+          "dialog › the dim is the viewport's backdrop, colored by --sheet-backdrop": "unrelated: is about Dialog",
+          "combobox › the dim is the viewport's backdrop, colored by --sheet-backdrop": "gap: sheet presentation",
+          "autocomplete › the dim is the viewport's backdrop, colored by --sheet-backdrop": "unrelated: is about Autocomplete",
+          "combobox with presentation auto › is a sheet on a phone": "gap: sheet presentation",
+          "combobox with presentation auto › stays a popover without a touch screen": "gap: sheet presentation",
+          "combobox input › ArrowDown opens the sheet at the top of its list, not scrolled under the header": "gap: sheet presentation",
+          "combobox input › a tap opens the sheet with the input in its header, unfocused, and focus on the sheet": "gap: sheet presentation",
+          "combobox input › tapping the input in the header focuses it and grows the sheet to its largest snap point": "gap: sheet presentation",
+          "combobox input › the keyboard going away keeps the sheet open, with the text": "gap: sheet presentation",
+          "combobox input › choosing an option closes the sheet and puts the input back in place": "gap: sheet presentation",
+          "combobox input › a keyboard open keeps focus in the input as it moves into the header, and typing filters": "gap: sheet presentation",
+          "combobox input › the input in the header comes before the options, so it's read and reached first": "gap: sheet presentation",
+          "combobox modality as a sheet › is modal by default: the page behind is inert and doesn't scroll": "gap: sheet presentation",
+          "combobox modality as a sheet › modal={false} keeps the page usable": "gap: sheet presentation",
+          "sheet code that loads late › code that fails to load shows the popup as it would be without a sheet": "gap: sheet presentation",
+          "combobox with multiple › choosing keeps the sheet open": "gap: sheet presentation"
+        },
+        "tests/specs/web-data-lists.spec.ts": {
+          "a ui-combobox default-value set before items becomes the item's value": "inapplicable: tests the custom elements of the web-components adapter",
+          "a form reset brings a ui-combobox back to the item its default-value names": "inapplicable: tests the custom elements of the web-components adapter"
+        },
+        "tests/specs/web-lifecycle.spec.ts": {
+          "a combobox put back on the page renders from its state again": "inapplicable: tests the custom elements of the web-components adapter"
+        },
+        "tests/specs/web-templates.spec.ts": {
+          "combobox chips › each chip copies the template's chip": "inapplicable: tests the custom elements of the web-components adapter",
+          "combobox chips › a chip keeps the template's remove button, named after its value": "inapplicable: tests the custom elements of the web-components adapter"
+        },
+        "tests/specs/wrapped-content.spec.ts": {
+          "a combobox finds its content inside a wrapping element": "inapplicable: tests that the JavaScript primitive finds a part inside an element the caller wraps around it; a Contract component renders its own parts"
+        }
+      }
     },
     "dialog": {
       "implementation": "dialog.contract",

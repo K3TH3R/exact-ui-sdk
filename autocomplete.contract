@@ -1,0 +1,216 @@
+use ComboboxOption, comboboxEdgeKey, comboboxFirstEnabled, comboboxHas, comboboxListboxOptions, comboboxListed, comboboxNormal from "./combobox.contract"
+use Label from "./label.contract"
+use ListboxGroup, ListboxRow, ListboxRun, listboxAt, listboxPart, listboxRunsOf, listboxStepKey from "./listbox.contract"
+use popoverArea, popoverFlips, popoverMarginBottom, popoverMarginLeft, popoverMarginRight, popoverMarginTop from "./popover.contract"
+
+shape AutocompleteSettings
+  filter: string
+  auto: bool
+  inline: bool
+  openOnFocus: bool
+  submitOnSelect: bool
+  loop: bool
+  locked: bool
+
+shape AutocompleteMemory
+  query: string
+  requested: string
+  open: bool
+  highlighted: string
+  started: bool
+  filled: string
+
+shape AutocompleteResult
+  memory: AutocompleteMemory
+  report: bool
+  value: string
+  select: bool
+  start: number
+  end: number
+  fill: string
+  show: bool
+  hide: bool
+  submit: bool
+  prevent: bool
+  reveal: string
+  focus: string
+
+shape AutocompleteView
+  memory: AutocompleteMemory
+  runs: ListboxRun[]
+  count: number
+  active: string
+
+fn autocompleteFresh(): AutocompleteMemory = AutocompleteMemory(query="", requested="", open=false, highlighted="", started=false, filled="")
+fn autocompleteEntries(s: AutocompleteSettings, options: ComboboxOption[], query: string): ComboboxOption[] = comboboxListed(options, query, s.filter)
+fn autocompleteCompletionIn(entries: ComboboxOption[], text: string): string = comboboxNormal(text) == "" ? "" : listboxAt(entries.filter(o => not o.disabled and comboboxNormal(o.label).startsWith(comboboxNormal(text))).map(o => o.value), 0)
+fn autocompleteLabel(options: ComboboxOption[], key: string): string = listboxAt(options.filter(o => o.value == key).map(o => o.label), 0)
+fn autocompleteBest(s: AutocompleteSettings, entries: ComboboxOption[], query: string): string = s.inline and autocompleteCompletionIn(entries, query) != "" ? autocompleteCompletionIn(entries, query) : comboboxFirstEnabled(entries)
+fn autocompleteSettledIn(s: AutocompleteSettings, entries: ComboboxOption[], m: AutocompleteMemory, fresh: bool, auto: bool): string = fresh and auto ? autocompleteBest(s, entries, m.query) : comboboxHas(entries, m.highlighted) ? m.highlighted : auto ? autocompleteBest(s, entries, m.query) : ""
+fn autocompleteSettle(s: AutocompleteSettings, options: ComboboxOption[], m: AutocompleteMemory, fresh: bool): AutocompleteMemory = AutocompleteMemory(m, highlighted=autocompleteSettledIn(s, autocompleteEntries(s, options, m.query), m, fresh, s.auto and m.query != ""))
+fn autocompleteReconcile(s: AutocompleteSettings, options: ComboboxOption[], m: AutocompleteMemory, value: string): AutocompleteMemory = not m.started ? AutocompleteMemory(m, started=true, requested=value, query=value) : value == m.requested ? m : autocompleteQueried(s, options, AutocompleteMemory(m, requested=value), value)
+fn autocompleteQueried(s: AutocompleteSettings, options: ComboboxOption[], m: AutocompleteMemory, query: string): AutocompleteMemory = query == m.query ? m : autocompleteSettle(s, options, AutocompleteMemory(m, query=query), true)
+
+fn autocompleteIdle(m: AutocompleteMemory): AutocompleteResult = AutocompleteResult(memory=m, report=false, value="", select=false, start=0, end=0, fill="", show=false, hide=false, submit=false, prevent=false, reveal="", focus="")
+fn autocompletePrevent(r: AutocompleteResult): AutocompleteResult = AutocompleteResult(r, prevent=true)
+fn autocompleteMemory(r: AutocompleteResult, m: AutocompleteMemory): AutocompleteResult = AutocompleteResult(r, memory=m)
+fn autocompleteAfter(r: AutocompleteResult, value: string): string = r.report ? r.value : value
+fn autocompleteSet(s: AutocompleteSettings, options: ComboboxOption[], value: string, r: AutocompleteResult, text: string, query: string): AutocompleteResult = autocompleteMemory(text == autocompleteAfter(r, value) ? r : AutocompleteResult(r, report=true, value=text), autocompleteQueried(s, options, AutocompleteMemory(r.memory, requested=text), query))
+fn autocompleteHighlight(r: AutocompleteResult, key: string): AutocompleteResult = key == "" ? r : AutocompleteResult(r, memory=AutocompleteMemory(r.memory, highlighted=key), reveal=key)
+fn autocompleteRevealed(r: AutocompleteResult, before: string): AutocompleteResult = r.memory.highlighted != "" and r.memory.highlighted != before ? AutocompleteResult(r, reveal=r.memory.highlighted) : r
+
+fn autocompleteOpened(s: AutocompleteSettings, options: ComboboxOption[], r: AutocompleteResult, edge: string): AutocompleteResult = edge == "first" and r.memory.query != "" ? autocompleteMemory(r, autocompleteSettle(s, options, r.memory, true)) : edge == "first" or edge == "last" ? autocompleteHighlight(r, comboboxEdgeKey(autocompleteEntries(s, options, r.memory.query), edge == "last")) : r
+fn autocompleteShow(s: AutocompleteSettings, options: ComboboxOption[], r: AutocompleteResult, edge: string): AutocompleteResult = s.locked or r.memory.open ? r : autocompleteRevealed(autocompleteOpened(s, options, AutocompleteResult(r, memory=AutocompleteMemory(r.memory, open=true), show=true, hide=false), edge), "")
+fn autocompleteHide(r: AutocompleteResult): AutocompleteResult = not r.memory.open ? r : AutocompleteResult(r, memory=AutocompleteMemory(r.memory, open=false, highlighted=""), hide=true, show=false)
+
+fn autocompleteFillStart(label: string, query: string): number = comboboxNormal(label).startsWith(comboboxNormal(query)) ? query.length : label.length
+fn autocompleteFillIn(s: AutocompleteSettings, options: ComboboxOption[], value: string, r: AutocompleteResult, key: string): AutocompleteResult = not s.inline or key == "" ? r : AutocompleteResult(autocompleteSet(s, options, value, r, autocompleteLabel(options, key), r.memory.query), select=true, start=autocompleteFillStart(autocompleteLabel(options, key), r.memory.query), end=autocompleteLabel(options, key).length)
+fn autocompleteChosen(s: AutocompleteSettings, options: ComboboxOption[], value: string, r: AutocompleteResult, key: string): bool = not s.locked and options.filter(o => o.value == key and not o.disabled).length > 0
+fn autocompleteChoose(s: AutocompleteSettings, options: ComboboxOption[], value: string, r: AutocompleteResult, key: string): AutocompleteResult = not autocompleteChosen(s, options, value, r, key) ? r : autocompleteHide(autocompleteSet(s, options, value, r, autocompleteLabel(options, key), autocompleteLabel(options, key)))
+fn autocompleteSubmitted(r: AutocompleteResult): AutocompleteResult = AutocompleteResult(r, submit=true)
+fn autocompleteEnter(s: AutocompleteSettings, options: ComboboxOption[], value: string, r: AutocompleteResult): AutocompleteResult = r.memory.open and r.memory.highlighted != "" ? (autocompleteChosen(s, options, value, r, r.memory.highlighted) ? (s.submitOnSelect ? autocompleteSubmitted(autocompleteChoose(s, options, value, r, r.memory.highlighted)) : autocompletePrevent(autocompleteChoose(s, options, value, r, r.memory.highlighted))) : autocompletePrevent(r)) : autocompleteSubmitted(autocompleteHide(r))
+fn autocompleteStepOf(k: string): number = k == "ArrowDown" ? 1 : k == "ArrowUp" ? -1 : k == "PageDown" ? 10 : k == "PageUp" ? -10 : 0
+fn autocompleteEdgeOf(k: string, meta: bool): string = meta and k == "ArrowDown" ? "last" : meta and k == "ArrowUp" ? "first" : ""
+fn autocompleteMoveTo(s: AutocompleteSettings, options: ComboboxOption[], value: string, r: AutocompleteResult, key: string): AutocompleteResult = key == "" ? r : autocompleteFillIn(s, options, value, autocompleteHighlight(r, key), key)
+fn autocompleteMove(s: AutocompleteSettings, options: ComboboxOption[], value: string, r: AutocompleteResult, k: string, meta: bool): AutocompleteResult = autocompleteMoveTo(s, options, value, r, autocompleteEdgeOf(k, meta) != "" ? comboboxEdgeKey(autocompleteEntries(s, options, r.memory.query), autocompleteEdgeOf(k, meta) == "last") : listboxStepKey(comboboxListboxOptions(autocompleteEntries(s, options, r.memory.query)), r.memory.highlighted, autocompleteStepOf(k), s.loop and (autocompleteStepOf(k) == 1 or autocompleteStepOf(k) == -1)))
+fn autocompleteNavigate(s: AutocompleteSettings, options: ComboboxOption[], value: string, r: AutocompleteResult, k: string, alt: bool, meta: bool): AutocompleteResult = r.memory.open ? autocompleteMove(s, options, value, autocompletePrevent(r), k, meta) : autocompleteShow(s, options, autocompletePrevent(r), alt ? "" : k == "ArrowUp" ? "last" : "first")
+fn autocompleteNavigates(r: AutocompleteResult, k: string, alt: bool, meta: bool): bool = autocompleteStepOf(k) != 0 and not (alt and k == "ArrowUp") and (r.memory.open or (autocompleteEdgeOf(k, meta) == "" and (k == "ArrowDown" or k == "ArrowUp")))
+fn autocompleteAccept(s: AutocompleteSettings, options: ComboboxOption[], value: string, r: AutocompleteResult, shift: bool): AutocompleteResult = s.inline and value != r.memory.query and not shift ? autocompleteMemory(r, autocompleteQueried(s, options, r.memory, value)) : r
+fn autocompleteTakenBack(s: AutocompleteSettings, options: ComboboxOption[], value: string, r: AutocompleteResult): AutocompleteResult = value != r.memory.query and not s.locked ? autocompleteSet(s, options, value, r, r.memory.query, r.memory.query) : r
+fn autocompleteEscape(s: AutocompleteSettings, options: ComboboxOption[], value: string, r: AutocompleteResult, composing: bool): AutocompleteResult = not r.memory.open ? r : composing ? autocompleteTakenBack(s, options, value, r) : autocompleteHide(autocompletePrevent(autocompleteTakenBack(s, options, value, r)))
+fn autocompleteKeyed(s: AutocompleteSettings, options: ComboboxOption[], value: string, r: AutocompleteResult, k: string, shift: bool, alt: bool, meta: bool, composing: bool): AutocompleteResult = autocompleteNavigates(r, k, alt, meta) ? autocompleteNavigate(s, options, value, r, k, alt, meta) : k == "ArrowUp" ? (alt and r.memory.open ? autocompleteHide(autocompletePrevent(r)) : r) : k == "Enter" ? autocompleteEnter(s, options, value, r) : k == "ArrowRight" or k == "End" ? autocompleteAccept(s, options, value, r, shift) : k == "Escape" ? autocompleteEscape(s, options, value, r, composing) : k == "Tab" ? autocompleteHide(r) : r
+fn autocompleteDropped(s: AutocompleteSettings, options: ComboboxOption[], m: AutocompleteMemory): AutocompleteMemory = m.open and m.highlighted != "" and not comboboxHas(autocompleteEntries(s, options, m.query), m.highlighted) ? autocompleteSettle(s, options, m, false) : m
+fn autocompleteBegin(s: AutocompleteSettings, options: ComboboxOption[], value: string, memory: AutocompleteMemory): AutocompleteMemory = autocompleteDropped(s, options, autocompleteReconcile(s, options, memory, value))
+fn autocompleteKey(s: AutocompleteSettings, options: ComboboxOption[], value: string, memory: AutocompleteMemory, k: string, shift: bool, alt: bool, meta: bool, composing: bool): AutocompleteResult = autocompleteKeyed(s, options, value, autocompleteIdle(autocompleteBegin(s, options, value, memory)), k, shift, alt, meta, composing)
+
+fn autocompleteCompleting(s: AutocompleteSettings, text: string, inputType: string, composing: bool, caret: number): bool = s.inline and not composing and inputType.startsWith("insert") and inputType != "insertReplacementText" and caret == text.length
+fn autocompleteCompleted(options: ComboboxOption[], text: string, found: string): string = found == "" ? text : `${text}${autocompleteLabel(options, found).slice(text.length)}`
+fn autocompleteTypedWith(s: AutocompleteSettings, options: ComboboxOption[], value: string, r: AutocompleteResult, text: string, completed: string): AutocompleteResult = autocompleteShow(s, options, completed != text ? AutocompleteResult(autocompleteSet(s, options, value, autocompleteMemory(r, AutocompleteMemory(r.memory, filled=(completed == value ? completed : ""))), completed, text), select=true, start=text.length, end=completed.length, fill=(completed == value ? completed.slice(text.length) : "")) : autocompleteSet(s, options, value, r, completed, text), text != "" ? "first" : "")
+fn autocompleteTypedIn(s: AutocompleteSettings, options: ComboboxOption[], value: string, r: AutocompleteResult, text: string, completing: bool): AutocompleteResult = autocompleteRevealed(autocompleteTypedWith(s, options, value, r, text, autocompleteCompleted(options, text, completing ? autocompleteCompletionIn(autocompleteEntries(s, options, r.memory.query), text) : "")), r.memory.highlighted)
+fn autocompleteTyped(s: AutocompleteSettings, options: ComboboxOption[], value: string, memory: AutocompleteMemory, text: string, inputType: string, composing: bool, caret: number): AutocompleteResult = s.locked ? autocompleteIdle(autocompleteBegin(s, options, value, memory)) : inputType == "insertReplacementText" and memory.filled != "" and text == memory.filled ? autocompleteIdle(AutocompleteMemory(autocompleteBegin(s, options, value, memory), filled="")) : autocompleteTypedIn(s, options, value, autocompleteIdle(autocompleteBegin(s, options, value, memory)), text, autocompleteCompleting(s, text, inputType, composing, caret))
+
+fn autocompletePress(s: AutocompleteSettings, options: ComboboxOption[], value: string, memory: AutocompleteMemory, key: string): AutocompleteResult = autocompletePressIn(s, options, value, autocompleteIdle(autocompleteBegin(s, options, value, memory)), key)
+fn autocompletePressIn(s: AutocompleteSettings, options: ComboboxOption[], value: string, r: AutocompleteResult, key: string): AutocompleteResult = autocompleteChosen(s, options, value, r, key) and s.submitOnSelect ? autocompleteSubmitted(autocompleteChoose(s, options, value, r, key)) : autocompleteChoose(s, options, value, r, key)
+fn autocompleteHover(s: AutocompleteSettings, options: ComboboxOption[], value: string, memory: AutocompleteMemory, key: string): AutocompleteResult = autocompleteHoverIn(autocompleteIdle(autocompleteBegin(s, options, value, memory)), options, key)
+fn autocompleteHoverIn(r: AutocompleteResult, options: ComboboxOption[], key: string): AutocompleteResult = not r.memory.open or r.memory.highlighted == key or options.filter(o => o.value == key and not o.disabled).length == 0 ? r : AutocompleteResult(autocompleteHighlight(r, key), reveal="")
+fn autocompleteOpen(s: AutocompleteSettings, options: ComboboxOption[], value: string, memory: AutocompleteMemory): AutocompleteResult = autocompleteShow(s, options, autocompleteIdle(autocompleteBegin(s, options, value, memory)), "")
+fn autocompleteFocused(s: AutocompleteSettings, options: ComboboxOption[], value: string, memory: AutocompleteMemory): AutocompleteResult = s.openOnFocus ? autocompleteOpen(s, options, value, memory) : autocompleteIdle(autocompleteBegin(s, options, value, memory))
+fn autocompleteLeave(s: AutocompleteSettings, options: ComboboxOption[], value: string, memory: AutocompleteMemory): AutocompleteResult = autocompleteHide(autocompleteIdle(autocompleteBegin(s, options, value, memory)))
+fn autocompleteTriggerIn(s: AutocompleteSettings, options: ComboboxOption[], r: AutocompleteResult): AutocompleteResult = r.memory.open ? autocompleteHide(r) : autocompleteShow(s, options, r, "")
+fn autocompleteTrigger(s: AutocompleteSettings, options: ComboboxOption[], value: string, memory: AutocompleteMemory, inputId: string): AutocompleteResult = AutocompleteResult(autocompleteTriggerIn(s, options, autocompleteIdle(autocompleteBegin(s, options, value, memory))), focus=inputId)
+fn autocompleteClear(s: AutocompleteSettings, options: ComboboxOption[], value: string, memory: AutocompleteMemory, inputId: string): AutocompleteResult = AutocompleteResult(s.locked or value == "" ? autocompleteIdle(autocompleteBegin(s, options, value, memory)) : autocompleteSet(s, options, value, autocompleteIdle(autocompleteBegin(s, options, value, memory)), "", ""), focus=inputId)
+
+fn autocompleteRowsOf(entries: ComboboxOption[], highlighted: string): ListboxRow[] = entries.map(o => ListboxRow(value=o.value, label=o.label, disabled=o.disabled, group=o.group, part=listboxPart(o.value), selected=(o.value == highlighted), stop=(o.value == highlighted)))
+fn autocompleteViewIn(groups: ListboxGroup[], m: AutocompleteMemory, entries: ComboboxOption[], optionPrefix: string): AutocompleteView = AutocompleteView(memory=m, runs=(m.open ? listboxRunsOf(autocompleteRowsOf(entries, m.highlighted), groups) : []), count=entries.length, active=(m.open and comboboxHas(entries, m.highlighted) ? `${optionPrefix}${listboxPart(m.highlighted)}` : ""))
+fn autocompleteViewOf(s: AutocompleteSettings, options: ComboboxOption[], groups: ListboxGroup[], m: AutocompleteMemory, optionPrefix: string): AutocompleteView = autocompleteViewIn(groups, m, autocompleteEntries(s, options, m.query), optionPrefix)
+fn autocompleteView(s: AutocompleteSettings, options: ComboboxOption[], groups: ListboxGroup[], value: string, memory: AutocompleteMemory, optionPrefix: string): AutocompleteView = autocompleteViewOf(s, options, groups, autocompleteBegin(s, options, value, memory), optionPrefix)
+
+component Autocomplete
+  props
+    id: string
+    label: string
+    placeholder: string
+    value: string
+    options: ComboboxOption[]
+    groups: ListboxGroup[]
+    filter: enum<"contains", "startsWith", "none">
+    autoHighlight: bool
+    inlineComplete: bool
+    openOnFocus: bool
+    submitOnSelect: bool
+    loop: bool
+    disabled: bool
+    readOnly: bool
+    empty: string
+    triggerLabel: string
+    clearLabel: string
+    side: enum<"top", "bottom">
+    align: enum<"start", "center", "end">
+    maxHeight: string
+    onChange: action
+    onSubmit: action
+    onOpenChange: action
+  state memory = autocompleteFresh()
+  derive settings = AutocompleteSettings(filter=filter, auto=(autoHighlight or inlineComplete), inline=inlineComplete, openOnFocus=openOnFocus, submitOnSelect=submitOnSelect, loop=loop, locked=(disabled or readOnly))
+  derive optionPrefix = `${id}-option-`
+  derive contentId = `${id}-content`
+  derive listId = `${id}-list`
+  derive fieldId = `${id}-field`
+  action commit(r: AutocompleteResult)
+    memory = r.memory
+    if r.prevent
+      preventDefault()
+    if r.report
+      onChange(r.value)
+    if r.fill != ""
+      setRangeText(id, r.fill, r.start, r.end, "select")
+    else if r.select
+      setSelectionRange(id, r.start, r.end)
+    if r.show
+      showPopover(contentId, source=fieldId)
+    if r.hide
+      hidePopover(contentId)
+    if r.submit
+      onSubmit(r.report ? r.value : value)
+    if r.focus != ""
+      focus(r.focus)
+    if r.reveal != ""
+      scrollIntoView(`${optionPrefix}${listboxPart(r.reveal)}`, block="nearest", behavior="instant")
+  action typed(text: string, e: InputEvent)
+    commit(autocompleteTyped(settings, options, value, memory, text, e.inputType, e.isComposing, e.selectionEnd))
+  action keyed(k: string, e: KeyboardEvent)
+    commit(autocompleteKey(settings, options, value, memory, k, e.shiftKey, e.altKey, e.metaKey, e.isComposing))
+  action focused
+    if not memory.open
+      commit(autocompleteFocused(settings, options, value, memory))
+  action pressedInput
+    if not memory.open and openOnFocus
+      commit(autocompleteOpen(settings, options, value, memory))
+  action pressed(key: string)
+    commit(autocompletePress(settings, options, value, memory, key))
+  action hovered(key: string, e: PointerEvent)
+    if e.pointerType != "touch"
+      commit(autocompleteHover(settings, options, value, memory, key))
+  action left(e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        if memory.open and other != id and not other.startsWith(`${id}-`)
+          commit(autocompleteLeave(settings, options, value, memory))
+      case none
+        if memory.open
+          commit(autocompleteLeave(settings, options, value, memory))
+  action triggered
+    commit(autocompleteTrigger(settings, options, value, memory, id))
+  action cleared
+    commit(autocompleteClear(settings, options, value, memory, id))
+  action toggled(e: ToggleEvent)
+    onOpenChange(e.newState == "open")
+  view
+    for b in [autocompleteBegin(settings, options, value, memory)] key="begin"
+      for e in [autocompleteEntries(settings, options, b.query)] key="entries"
+        for v in [autocompleteViewIn(groups, b, e, optionPrefix)] key="view"
+          column id=`${id}-root` testId=`${id}-root` gap=4 min-width=0 focusout=left
+            Label(id=`${id}-label`, control=id, label=label, disabled=disabled)
+            row id=fieldId testId=fieldId gap=4 align-items="center" min-width=0 padding=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8
+              input id=id testId=id role="combobox" value=value placeholder=placeholder autocomplete="off" autocapitalize="none" spellcheck=false aria-labelledby=`${id}-label` aria-expanded=v.memory.open aria-controls=listId aria-activedescendant=v.active disabled=disabled readonly=readOnly input=typed key=keyed focus=focused press=pressedInput flex-grow=1 min-width=0 border-width=0 background-color="transparent"
+              if triggerLabel != ""
+                button id=`${id}-trigger` testId=`${id}-trigger` aria-label=triggerLabel aria-haspopup="listbox" aria-expanded=v.memory.open aria-controls=listId tabindex=-1 retainFocus=true disabled=disabled press=triggered
+                  text "▾" aria-hidden=true
+              if clearLabel != "" and value != "" and not disabled and not readOnly
+                button clearLabel id=`${id}-clear` testId=`${id}-clear` tabindex=-1 retainFocus=true press=cleared
+            column id=contentId testId=contentId popover="manual" retainFocus=true toggle=toggled position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) margin=0 margin-top=popoverMarginTop(side, align, 4) margin-bottom=popoverMarginBottom(side, align, 4) margin-left=popoverMarginLeft(side, align, 4) margin-right=popoverMarginRight(side, align, 4) padding=4 gap=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(12rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))"
+              text (v.memory.open and v.count == 0 ? empty : "") id=`${id}-empty` testId=`${id}-empty` role="status" aria-live="polite" aria-atomic=true
+              column id=listId testId=listId role="listbox" aria-labelledby=`${id}-label` gap=2 overflow-y="auto" max-height=maxHeight
+                for run in v.runs key=run.key
+                  if not run.first
+                    row role="none" aria-hidden=true height=1 margin-top=2 margin-bottom=2 background-color="-exact-separator"
+                  if run.group == ""
+                    for item in run.rows key=item.value
+                      row id=`${optionPrefix}${item.part}` testId=`${optionPrefix}${item.part}` role="option" aria-selected=item.selected aria-disabled=item.disabled tabindex=-1 retainFocus=true press=pressed(item.value) pointermove=hovered(item.value) padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=(item.disabled ? 0.5 : 1) background-color=(item.stop ? "-exact-separator" : "transparent")
+                        text item.label
+                  else
+                    column id=`${id}-group-${run.part}` testId=`${id}-group-${run.part}` role="group" aria-labelledby=`${id}-grouplabel-${run.part}` gap=2
+                      text run.label id=`${id}-grouplabel-${run.part}` testId=`${id}-grouplabel-${run.part}` font="-exact-footnote" padding-left=8
+                      for item in run.rows key=item.value
+                        row id=`${optionPrefix}${item.part}` testId=`${optionPrefix}${item.part}` role="option" aria-selected=item.selected aria-disabled=item.disabled tabindex=-1 retainFocus=true press=pressed(item.value) pointermove=hovered(item.value) padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=(item.disabled ? 0.5 : 1) background-color=(item.stop ? "-exact-separator" : "transparent")
+                          text item.label

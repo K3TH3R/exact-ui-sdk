@@ -1,0 +1,192 @@
+use Combobox, ComboboxMemory, ComboboxOption, ComboboxResult, ComboboxSettings, comboboxBegin, comboboxClear, comboboxEntries, comboboxFresh, comboboxHover, comboboxIdle, comboboxKey, comboboxLeave, comboboxOpen, comboboxPress, comboboxShownQuery, comboboxTrigger, comboboxTyped, comboboxUnchip from "exact-ui-sdk/combobox"
+use ListboxGroup from "exact-ui-sdk/listbox"
+
+fn pageId(config: string): string = `page-${config.replaceAll(" ", "_").replaceAll("=", "-").replaceAll(",", "-")}`
+fn flagOn(config: string, name: string): bool = config.split(" ").includes(name)
+fn flagValue(config: string, name: string): string = match config.split(" ").filter(part => part.startsWith(`${name}=`)).at(0) { case some(part) => part.slice(name.length + 1), case none => "" }
+fn country(value: string, label: string, disabled: bool, group: string): ComboboxOption = ComboboxOption(value=value, label=label, keywords=(value == "de" ? ["deutschland"] : []), disabled=disabled, group=group)
+fn countries(): ComboboxOption[] = [country("ar", "Argentina", false, ""), country("au", "Australia", false, ""), country("at", "Austria", false, ""), country("be", "Belgium", false, ""), country("br", "Brazil", false, ""), country("ca", "Canada", false, ""), country("cl", "Chile", false, ""), country("dk", "Denmark", true, ""), country("fr", "France", false, ""), country("de", "Germany", false, "")]
+fn groupedCountries(): ComboboxOption[] = [country("ar", "Argentina", false, "americas"), country("br", "Brazil", false, "americas"), country("ca", "Canada", false, "americas"), country("at", "Austria", false, "europe"), country("fr", "France", false, "europe"), country("de", "Germany", false, "europe")]
+fn reversedCountries(): ComboboxOption[] = range(10).map(i => match countries().at(9 - i) { case some(o) => o, case none => country("", "", false, "") })
+fn replacedCountries(): ComboboxOption[] = [country("es", "Spain", false, ""), country("fr", "France", false, ""), country("it", "Italy", false, ""), country("br", "Brazil", false, "")]
+fn plain(label: string): ComboboxOption = country(label.toLowerCase(), label, false, "")
+fn fruitSet(name: string): ComboboxOption[] = name == "apple" ? [plain("Apple")] : name == "banana" ? [plain("Banana"), plain("Blueberry")] : name == "boysenberry" ? [plain("Banana"), plain("Blueberry"), plain("Boysenberry")] : name == "apricot" ? [plain("Apple"), plain("Apricot")] : name == "apex" ? [plain("Apex"), plain("Apple")] : name == "bacon" ? [plain("Bacon"), plain("Banana"), plain("Blueberry")] : [plain("Apple"), plain("Banana"), plain("Blueberry")]
+fn regions(): ListboxGroup[] = [ListboxGroup(value="americas", label="Americas"), ListboxGroup(value="europe", label="Europe")]
+fn longCountries(n: number): ComboboxOption[] = range(n).map(i => ComboboxOption(value=`item-${i + 1}`, label=`Item ${i + 1}`, keywords=[], disabled=false, group=""))
+fn pageOptions(config: string): ComboboxOption[] = flagValue(config, "long") != "" ? longCountries(match parseNumber(flagValue(config, "long")) { case some(n) => n, case none => 0 }) : flagValue(config, "set") != "" ? fruitSet(flagValue(config, "set")) : flagOn(config, "late") ? [] : flagOn(config, "grouped") ? groupedCountries() : countries()
+fn startValue(config: string): string[] = flagValue(config, "value") == "" ? [] : flagValue(config, "value").split(",")
+fn pageAuto(config: string): string = flagValue(config, "auto")
+fn pageMax(config: string): number = match parseNumber(flagValue(config, "max")) { case some(n) => n, case none => 0 }
+
+component Fixture
+  state page = ""
+  derive pages = ["countries", "countries value=fr", "countries value=fr cancel=br", "countries value=fr refuse", "countries multiple value=br refuse", "countries auto=typing", "countries auto=always", "countries auto=always value=fr", "countries auto=selected", "countries auto=selected value=fr", "countries multiple", "countries multiple cancel=br", "countries multiple value=br,ca,fr", "countries multiple value=br,ca", "countries multiple value=br", "countries multiple max=2", "countries multiple keep-query", "countries grouped", "countries disabled", "countries readonly value=fr", "countries startswith", "countries dir=rtl multiple value=br,ca", "countries noloop", "countries late", "countries server", "countries server multiple", "countries multiple sorted value=fr", "countries multiple value=fr", "countries help", "countries set=apple auto=typing", "countries set=banana auto=typing", "countries set=apricot auto=typing", "countries set=all", "countries long=300", "countries long=1000", "countries long=2000", "countries long=4000"]
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root" gap=8
+      if page == "corpus"
+        CorpusPage(onBack=showPage(""))
+      else if page == "kitchen-sink"
+        KitchenSinkPage(onBack=showPage(""))
+      else if page != ""
+        CountriesPage(config=page, onBack=showPage(""))
+      else
+        row flex-wrap="wrap" gap=4
+          for p in pages key=p
+            button p testId=pageId(p) press=showPage(p)
+          button "Kitchen sink page" testId="page-kitchen-sink" press=showPage("kitchen-sink")
+          button "Corpus page" testId="page-corpus" press=showPage("corpus")
+
+component CountriesPage
+  props
+    config: string
+    onBack: action
+  state chosen: string[] = startValue(config)
+  state lastAction = ""
+  state queryText = ""
+  state openText = ""
+  state asks = 0
+  state options: ComboboxOption[] = pageOptions(config)
+  state autoMode = pageAuto(config)
+  action pick(next: string[])
+    asks = asks + 1
+    scrollIntoView("mark-v", block="nearest", behavior="instant")
+    if not flagOn(config, "refuse") and not (flagValue(config, "cancel") != "" and next.includes(flagValue(config, "cancel")))
+      chosen = flagOn(config, "sorted") ? options.filter(o => next.includes(o.value)).map(o => o.value) : next
+      lastAction = `value:${flagOn(config, "sorted") ? options.filter(o => next.includes(o.value)).map(o => o.value).join(",") : next.join(",")}`
+  action addAustralia
+    chosen = chosen.concat(["au"])
+  action queried(text: string)
+    queryText = text
+    scrollIntoView("mark-q", block="nearest", behavior="instant")
+  action opened(open: bool)
+    openText = open ? "open" : "closed"
+    scrollIntoView("mark-o", block="nearest", behavior="instant")
+  action setFrance
+    chosen = ["fr"]
+  action setItaly
+    options = replacedCountries()
+    chosen = ["it"]
+  action reversed
+    options = reversedCountries()
+  action replaced
+    options = replacedCountries()
+  action useSet(name: string)
+    options = fruitSet(name)
+  action autoOn
+    autoMode = "typing"
+  view
+    column gap=8 direction=(flagValue(config, "dir") == "rtl" ? "rtl" : "ltr") testId="countries-page"
+      button "Before" testId="before"
+      Combobox(id="country", label="Country", placeholder="", value=chosen, options=(flagOn(config, "server") ? options.filter(o => o.label.toLowerCase().includes(queryText.toLowerCase().trim())) : options), groups=regions(), multiple=flagOn(config, "multiple"), filter=(flagOn(config, "server") ? "none" : flagOn(config, "startswith") ? "startsWith" : "contains"), autoHighlight=(autoMode == "typing" ? "typing" : autoMode == "always" ? "always" : autoMode == "selected" ? "selected" : "none"), loop=(not flagOn(config, "noloop")), keepQuery=flagOn(config, "keep-query"), maxSelected=pageMax(config), disabled=flagOn(config, "disabled"), readOnly=flagOn(config, "readonly"), direction=(flagValue(config, "dir") == "rtl" ? "rtl" : "ltr"), empty="No countries found", triggerLabel="Show countries", clearLabel="Clear", indicator="✓", side="bottom", align="start", maxHeight="240px", onChange=pick, onQueryChange=queried, onOpenChange=opened)
+      if flagOn(config, "help")
+        button "Help" id="country-help" testId="country-help"
+      button "After" testId="after"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text queryText testId="query-text" role="status" aria-label="Query"
+      text openText testId="open-text" role="status" aria-label="Open"
+      text `${asks}` testId="asks" role="status" aria-label="Asks"
+      row gap=4
+        text "v" id="mark-v" aria-hidden=true
+        text "q" id="mark-q" aria-hidden=true
+        text "o" id="mark-o" aria-hidden=true
+      row flex-wrap="wrap" gap=4
+        button "Set France" testId="set-france" press=setFrance
+        button "Set Italy" testId="set-italy" press=setItaly
+        button "Add Australia" testId="add-australia" press=addAustralia
+        button "Reverse the countries" testId="reverse" press=reversed
+        button "Replace the countries" testId="replace" press=replaced
+        button "Turn autoHighlight on" testId="auto-on" press=autoOn
+        for name in ["apple", "banana", "boysenberry", "apricot", "apex", "bacon"] key=name
+          button `Use ${name}` testId=`set-${name}` press=useSet(name)
+        button "Back to all pages" testId="back" press=onBack
+
+shape KitchenCard
+  id: string
+  title: string
+  side: string
+  align: string
+  filter: string
+  auto: string
+  multiple: bool
+  max: number
+  keepQuery: bool
+  disabled: bool
+  readOnly: bool
+  loop: bool
+  items: string
+  start: string[]
+  clear: bool
+  trigger: bool
+
+fn card(id: string, title: string): KitchenCard = KitchenCard(id=id, title=title, side="bottom", align="start", filter="contains", auto="none", multiple=false, max=0, keepQuery=false, disabled=false, readOnly=false, loop=true, items="plain", start=[], clear=true, trigger=true)
+fn kitchenCards(): KitchenCard[] = [KitchenCard(card("place-top-start", "Top, start"), side="top"), KitchenCard(card("place-top-center", "Top, center"), side="top", align="center"), KitchenCard(card("place-top-end", "Top, end"), side="top", align="end"), card("place-bottom-start", "Bottom, start"), KitchenCard(card("place-bottom-center", "Bottom, center"), align="center"), KitchenCard(card("place-bottom-end", "Bottom, end"), align="end"), card("filter-contains", "Filter contains"), KitchenCard(card("filter-starts", "Filter starts with"), filter="startsWith"), KitchenCard(card("filter-false", "Filter false"), filter="none"), card("keywords", "Keywords"), KitchenCard(card("auto-highlight", "Auto highlight"), auto="typing"), KitchenCard(card("chips", "Chips"), multiple=true), KitchenCard(card("chips-default", "Chips with a default"), multiple=true, start=["br", "fr"]), KitchenCard(card("max-selected", "Max selected"), multiple=true, max=2), KitchenCard(card("keep-query", "Keep query"), multiple=true, keepQuery=true), KitchenCard(card("default-value", "Default value"), start=["fr"]), KitchenCard(card("clear", "Clear"), start=["fr"]), KitchenCard(card("trigger", "Trigger"), clear=false), KitchenCard(card("groups", "Groups"), items="grouped"), card("disabled-items", "Disabled items"), KitchenCard(card("many", "Many"), items="many"), KitchenCard(card("form-disabled", "Disabled"), disabled=true, start=["fr"]), KitchenCard(card("form-readonly", "Read-only"), readOnly=true, start=["fr"]), KitchenCard(card("loop-false", "loop false"), loop=false), KitchenCard(card("controlled-value", "Controlled value"), start=["de"])]
+fn cardOptions(c: KitchenCard): ComboboxOption[] = c.items == "grouped" ? groupedCountries() : c.items == "many" ? longCountries(100) : countries()
+
+component KitchenSinkPage
+  props
+    onBack: action
+  view
+    column gap=12
+      for c in kitchenCards() key=c.id
+        KitchenCardView(card=c)
+      button "Back to all pages" testId="kitchen-back" press=onBack
+
+component KitchenCardView
+  props
+    card: KitchenCard
+  state chosen: string[] = card.start
+  action pick(next: string[])
+    chosen = next
+  state heardText = ""
+  state heardOpen = false
+  action ignore(text: string)
+    heardText = text
+  action heard(open: bool)
+    heardOpen = open
+  view
+    column testId=`card-${card.id}` gap=4 padding-top=(card.side == "top" ? 200 : 0)
+      text card.title
+      Combobox(id=`ks-${card.id}`, label="Country", placeholder="", value=chosen, options=cardOptions(card), groups=regions(), multiple=card.multiple, filter=(card.filter == "startsWith" ? "startsWith" : card.filter == "none" ? "none" : "contains"), autoHighlight=(card.auto == "typing" ? "typing" : "none"), loop=card.loop, keepQuery=card.keepQuery, maxSelected=card.max, disabled=card.disabled, readOnly=card.readOnly, direction="ltr", empty="No countries found", triggerLabel=(card.trigger ? "Show countries" : ""), clearLabel=(card.clear ? "Clear" : ""), indicator="✓", side=(card.side == "top" ? "top" : "bottom"), align=(card.align == "center" ? "center" : card.align == "end" ? "end" : "start"), maxHeight="240px", onChange=pick, onQueryChange=ignore, onOpenChange=heard)
+
+shape CorpusRun
+  memory: ComboboxMemory
+  value: string[]
+  out: string[]
+
+fn corpusCell(cells: string[], at: number): string = match cells.at(at) { case some(cell) => cell, case none => "" }
+fn corpusList(text: string): string[] = text == "" ? [] : text.split("+")
+fn corpusNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn corpusOption(text: string): ComboboxOption = ComboboxOption(value=corpusCell(text.split(":"), 0), label=corpusCell(text.split(":"), 1), keywords=corpusList(corpusCell(text.split(":"), 3)), disabled=(corpusCell(text.split(":"), 2) == "1"), group="")
+fn corpusOptions(text: string): ComboboxOption[] = text.split("|").map(part => corpusOption(part))
+fn corpusBit(bits: string, at: number): bool = bits.slice(at, at + 1) == "1"
+fn corpusAuto(bits: string): string = bits.slice(5, 6) == "t" ? "typing" : bits.slice(5, 6) == "a" ? "always" : bits.slice(5, 6) == "s" ? "selected" : "none"
+fn corpusSettings(bits: string): ComboboxSettings = ComboboxSettings(multiple=corpusBit(bits, 0), filter=(corpusBit(bits, 1) ? "startsWith" : "contains"), auto=corpusAuto(bits), loop=corpusBit(bits, 2), keepQuery=corpusBit(bits, 3), max=corpusNumber(bits.slice(6)), locked=false, rtl=false)
+fn corpusKeyed(s: ComboboxSettings, options: ComboboxOption[], value: string[], m: ComboboxMemory, parts: string[]): ComboboxResult = comboboxKey(s, options, value, m, corpusCell(parts, 1), corpusCell(parts, 2).includes("A"), corpusCell(parts, 2).includes("M"), false, "c-chip-")
+fn corpusResult(s: ComboboxSettings, options: ComboboxOption[], value: string[], m: ComboboxMemory, parts: string[]): ComboboxResult = corpusCell(parts, 0) == "t" ? comboboxTyped(s, options, value, m, parts.slice(1).join("/")) : corpusCell(parts, 0) == "k" ? corpusKeyed(s, options, value, m, parts) : corpusCell(parts, 0) == "p" ? comboboxPress(s, options, value, m, corpusCell(parts, 1)) : corpusCell(parts, 0) == "h" ? comboboxHover(s, options, value, m, corpusCell(parts, 1)) : corpusCell(parts, 0) == "o" ? comboboxLeave(s, options, value, m) : corpusCell(parts, 0) == "c" ? comboboxClear(s, options, value, m, "c") : corpusCell(parts, 0) == "g" ? comboboxTrigger(s, options, value, m, "c") : corpusCell(parts, 0) == "n" ? (m.open ? comboboxIdle(m) : comboboxOpen(s, options, value, m, "")) : comboboxUnchip(s, options, value, m, corpusCell(parts, 1), "c")
+fn corpusAfter(refuse: bool, value: string[], r: ComboboxResult): string[] = r.report and not refuse ? r.value : value
+fn corpusOpened(r: ComboboxResult, first: bool): string[] = (r.show or r.hide) and r.openFirst == first ? [`o:${r.show ? "1" : "0"}`] : []
+fn corpusQueried(s: ComboboxSettings, refuse: bool, r: ComboboxResult, first: bool): string[] = r.queried and r.queryFirst == first and not (refuse and not s.multiple) ? [`q:${r.query}`] : []
+fn corpusCalls(s: ComboboxSettings, refuse: bool, r: ComboboxResult): string = corpusOpened(r, true).concat(corpusQueried(s, refuse, r, true)).concat(r.report ? [`v:${r.value.join("+")}`] : []).concat(corpusQueried(s, refuse, r, false)).concat(corpusOpened(r, false)).join(" ")
+fn corpusShowIn(s: ComboboxSettings, options: ComboboxOption[], reported: string, vm: ComboboxMemory, next: string[], calls: string): string = `${reported}/${comboboxShownQuery(s, options, vm, next)}/${vm.open ? "1" : "0"}/${vm.open ? vm.highlighted : ""}/${vm.open ? comboboxEntries(s, options, vm).map(o => o.value).join("+") : ""}/${calls}`
+fn corpusShow(s: ComboboxSettings, options: ComboboxOption[], refuse: bool, r: ComboboxResult, next: string[]): string = corpusShowIn(s, options, r.report and not refuse ? r.value.join("+") : "-", comboboxBegin(s, options, next, r.memory), next, corpusCalls(s, refuse, r))
+fn corpusApply(s: ComboboxSettings, options: ComboboxOption[], refuse: bool, run: CorpusRun, r: ComboboxResult): CorpusRun = CorpusRun(memory=r.memory, value=corpusAfter(refuse, run.value, r), out=run.out.concat([corpusShow(s, options, refuse, r, corpusAfter(refuse, run.value, r))]))
+fn corpusStep(s: ComboboxSettings, options: ComboboxOption[], refuse: bool, run: CorpusRun, event: string): CorpusRun = event == "" ? run : corpusApply(s, options, refuse, run, corpusResult(s, options, run.value, run.memory, event.split("/")))
+fn corpusAt(s: ComboboxSettings, options: ComboboxOption[], refuse: bool, run: CorpusRun, events: string[], at: number): CorpusRun = corpusStep(s, options, refuse, run, corpusCell(events, at))
+fn corpusFold(s: ComboboxSettings, options: ComboboxOption[], refuse: bool, run: CorpusRun, events: string[]): CorpusRun = corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, run, events, 0), events, 1), events, 2), events, 3), events, 4), events, 5), events, 6), events, 7), events, 8), events, 9)
+fn corpusRow(cells: string[]): string = corpusCell(corpusCell(cells, 3).split(","), 10) != "" ? "too long" : corpusFold(corpusSettings(corpusCell(cells, 1)), corpusOptions(corpusCell(cells, 0)), corpusBit(corpusCell(cells, 1), 4), CorpusRun(memory=comboboxFresh(), value=corpusList(corpusCell(cells, 2)), out=[]), corpusCell(cells, 3).split(",")).out.join(",")
+fn corpusAnswer(line: string): string = corpusRow(line.split(";"))
+
+component CorpusPage
+  props
+    onBack: action
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="combobox-corpus" testId="combobox-corpus" aria-label="Combobox corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\n")) key=i
+        text corpusAnswer(line) testId=`combobox-corpus-${i}`
+      button "Back to all pages" testId="corpus-back" press=onBack

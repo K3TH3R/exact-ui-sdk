@@ -1,0 +1,163 @@
+use Autocomplete, AutocompleteMemory, AutocompleteResult, AutocompleteSettings, autocompleteBegin, autocompleteClear, autocompleteEntries, autocompleteFocused, autocompleteFresh, autocompleteHover, autocompleteIdle, autocompleteKey, autocompleteLeave, autocompleteOpen, autocompletePress, autocompleteTrigger, autocompleteTyped from "exact-ui-sdk/autocomplete"
+use ComboboxOption from "exact-ui-sdk/combobox"
+use ListboxGroup from "exact-ui-sdk/listbox"
+
+fn pageId(config: string): string = `page-${config.replaceAll(" ", "_").replaceAll("=", "-").replaceAll(",", "-")}`
+fn flagOn(config: string, name: string): bool = config.split(" ").includes(name)
+fn flagValue(config: string, name: string): string = match config.split(" ").filter(part => part.startsWith(`${name}=`)).at(0) { case some(part) => part.slice(name.length + 1), case none => "" }
+fn fruit(value: string, label: string, disabled: bool, group: string): ComboboxOption = ComboboxOption(value=value, label=label, keywords=(value == "blueberry" ? ["bilberry"] : []), disabled=disabled, group=group)
+fn fruits(): ComboboxOption[] = [fruit("apple", "Apple", false, ""), fruit("apricot", "Apricot", false, ""), fruit("avocado", "Avocado", false, ""), fruit("banana", "Banana", false, ""), fruit("blackberry", "Blackberry", false, ""), fruit("blueberry", "Blueberry", false, ""), fruit("cherry", "Cherry", true, ""), fruit("grape", "Grape", false, ""), fruit("lemon", "Lemon", false, ""), fruit("mango", "Mango", false, "")]
+fn groupedFruits(): ComboboxOption[] = [fruit("apple", "Apple", false, "tree"), fruit("apricot", "Apricot", false, "tree"), fruit("lemon", "Lemon", false, "tree"), fruit("blackberry", "Blackberry", false, "berries"), fruit("blueberry", "Blueberry", false, "berries"), fruit("banana", "Banana", false, "tropical"), fruit("mango", "Mango", false, "tropical")]
+fn reversedFruits(): ComboboxOption[] = range(10).map(i => match fruits().at(9 - i) { case some(o) => o, case none => fruit("", "", false, "") })
+fn replacedFruits(): ComboboxOption[] = [fruit("peach", "Peach", false, ""), fruit("banana", "Banana", false, ""), fruit("kiwi", "Kiwi", false, ""), fruit("grape", "Grape", false, "")]
+fn fruitGroups(): ListboxGroup[] = [ListboxGroup(value="tree", label="Tree fruits"), ListboxGroup(value="berries", label="Berries"), ListboxGroup(value="tropical", label="Tropical")]
+fn longFruits(n: number): ComboboxOption[] = range(n).map(i => ComboboxOption(value=`item-${i + 1}`, label=`Item ${i + 1}`, keywords=[], disabled=false, group=""))
+fn pageOptions(config: string): ComboboxOption[] = flagValue(config, "long") != "" ? longFruits(match parseNumber(flagValue(config, "long")) { case some(n) => n, case none => 0 }) : flagOn(config, "late") ? [] : flagOn(config, "grouped") ? groupedFruits() : fruits()
+
+component Fixture
+  state page = ""
+  derive pages = ["fruits", "fruits value=Apple", "fruits inline", "fruits auto", "fruits auto noloop", "fruits open-on-focus", "fruits submit-on-select", "fruits grouped", "fruits disabled", "fruits readonly value=Apple", "fruits startswith", "fruits cancel", "fruits late", "fruits inline upper", "fruits inline cancel", "fruits swap", "fruits inline dir=rtl", "fruits value=Grape", "fruits long=1000", "fruits long=4000"]
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root" gap=8
+      if page == "corpus"
+        CorpusPage(onBack=showPage(""))
+      else if page == "kitchen-sink"
+        KitchenSinkPage(onBack=showPage(""))
+      else if page != ""
+        FruitsPage(config=page, onBack=showPage(""))
+      else
+        row flex-wrap="wrap" gap=4
+          for p in pages key=p
+            button p testId=pageId(p) press=showPage(p)
+          button "Kitchen sink page" testId="page-kitchen-sink" press=showPage("kitchen-sink")
+          button "Corpus page" testId="page-corpus" press=showPage("corpus")
+
+component FruitsPage
+  props
+    config: string
+    onBack: action
+  state text = flagValue(config, "value")
+  state lastAction = ""
+  state submitted = ""
+  state openText = ""
+  state options: ComboboxOption[] = pageOptions(config)
+  state asks = 0
+  action edit(next: string)
+    asks = asks + 1
+    if not flagOn(config, "cancel")
+      text = flagOn(config, "upper") ? next.toUpperCase() : flagOn(config, "swap") and next == "ap" ? "ban" : next
+      lastAction = `value:${next}`
+  action submit(value: string)
+    submitted = `fruit=${value}`
+  action opened(open: bool)
+    openText = open ? "open" : "closed"
+  action setPea
+    text = "Pea"
+  action reversed
+    options = reversedFruits()
+  action replaced
+    options = replacedFruits()
+  action submitForm
+    submitted = `fruit=${text}`
+  view
+    column gap=8 testId="fruits-page" direction=(flagValue(config, "dir") == "rtl" ? "rtl" : "ltr")
+      button "Before" testId="before"
+      Autocomplete(id="fruit", label="Fruit", placeholder="", value=text, options=options, groups=fruitGroups(), filter=(flagOn(config, "startswith") ? "startsWith" : "contains"), autoHighlight=flagOn(config, "auto"), inlineComplete=flagOn(config, "inline"), openOnFocus=flagOn(config, "open-on-focus"), submitOnSelect=flagOn(config, "submit-on-select"), loop=(not flagOn(config, "noloop")), disabled=flagOn(config, "disabled"), readOnly=flagOn(config, "readonly"), empty="No fruits found", triggerLabel="Show fruits", clearLabel="Clear", side="bottom", align="start", maxHeight="240px", onChange=edit, onSubmit=submit, onOpenChange=opened)
+      button "After" testId="after"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text submitted testId="submitted" role="status" aria-label="Submitted"
+      text openText testId="open-text" role="status" aria-label="Open"
+      text `${asks}` testId="asks" role="status" aria-label="Asks"
+      row flex-wrap="wrap" gap=4
+        button "Set Pea" testId="set-pea" press=setPea
+        button "Submit" testId="submit" press=submitForm
+        button "Reverse the fruits" testId="reverse" press=reversed
+        button "Replace the fruits" testId="replace" press=replaced
+        button "Back to all pages" testId="back" press=onBack
+
+shape KitchenCard
+  id: string
+  title: string
+  side: string
+  align: string
+  filter: string
+  auto: bool
+  inline: bool
+  openOnFocus: bool
+  submitOnSelect: bool
+  disabled: bool
+  readOnly: bool
+  loop: bool
+  items: string
+  start: string
+  clear: bool
+  trigger: bool
+  rtl: bool
+
+fn card(id: string, title: string): KitchenCard = KitchenCard(id=id, title=title, side="bottom", align="start", filter="contains", auto=false, inline=false, openOnFocus=false, submitOnSelect=false, disabled=false, readOnly=false, loop=true, items="plain", start="", clear=true, trigger=true, rtl=false)
+fn kitchenCards(): KitchenCard[] = [KitchenCard(card("place-top-start", "Top, start"), side="top"), KitchenCard(card("place-top-center", "Top, center"), side="top", align="center"), KitchenCard(card("place-top-end", "Top, end"), side="top", align="end"), card("place-bottom-start", "Bottom, start"), KitchenCard(card("place-bottom-center", "Bottom, center"), align="center"), KitchenCard(card("place-bottom-end", "Bottom, end"), align="end"), card("filter-contains", "Filter contains"), KitchenCard(card("filter-starts", "Filter starts with"), filter="startsWith"), KitchenCard(card("filter-false", "Filter false"), filter="none"), card("keywords", "Keywords"), KitchenCard(card("inline", "Inline completion"), inline=true), KitchenCard(card("auto-highlight", "Auto highlight"), auto=true), KitchenCard(card("inline-auto", "Inline and auto highlight"), inline=true, auto=true), KitchenCard(card("open-on-focus", "Open on focus"), openOnFocus=true), KitchenCard(card("default-value", "Default value"), start="Apple"), card("submit", "Submit"), KitchenCard(card("submit-on-select", "Submit on select"), submitOnSelect=true), KitchenCard(card("clear", "Clear"), start="Mango"), KitchenCard(card("trigger", "Trigger"), clear=false), KitchenCard(card("groups", "Groups"), items="grouped"), card("disabled-items", "Disabled items"), KitchenCard(card("many", "Many"), items="many"), KitchenCard(card("form-disabled", "Disabled"), disabled=true, start="Apple"), KitchenCard(card("form-readonly", "Read-only"), readOnly=true, start="Apple"), KitchenCard(card("loop-false", "loop false"), loop=false), KitchenCard(card("controlled-value", "Controlled value"), start="Grape"), KitchenCard(card("rtl", "Right to left"), rtl=true)]
+fn cardOptions(c: KitchenCard): ComboboxOption[] = c.items == "grouped" ? groupedFruits() : c.items == "many" ? longFruits(100) : fruits()
+
+component KitchenSinkPage
+  props
+    onBack: action
+  view
+    column gap=12
+      for c in kitchenCards() key=c.id
+        KitchenCardView(card=c)
+      button "Back to all pages" testId="kitchen-back" press=onBack
+
+component KitchenCardView
+  props
+    card: KitchenCard
+  state text = card.start
+  state heardText = ""
+  state heardOpen = false
+  action edit(next: string)
+    text = next
+  action submit(value: string)
+    heardText = value
+  action heard(open: bool)
+    heardOpen = open
+  view
+    column testId=`card-${card.id}` gap=4 padding-top=(card.side == "top" ? 200 : 0) direction=(card.rtl ? "rtl" : "ltr")
+      text card.title
+      Autocomplete(id=`ks-${card.id}`, label="Fruit", placeholder="", value=text, options=cardOptions(card), groups=fruitGroups(), filter=(card.filter == "startsWith" ? "startsWith" : card.filter == "none" ? "none" : "contains"), autoHighlight=card.auto, inlineComplete=card.inline, openOnFocus=card.openOnFocus, submitOnSelect=card.submitOnSelect, loop=card.loop, disabled=card.disabled, readOnly=card.readOnly, empty="No fruits found", triggerLabel=(card.trigger ? "Show fruits" : ""), clearLabel=(card.clear ? "Clear" : ""), side=(card.side == "top" ? "top" : "bottom"), align=(card.align == "center" ? "center" : card.align == "end" ? "end" : "start"), maxHeight="240px", onChange=edit, onSubmit=submit, onOpenChange=heard)
+
+shape CorpusRun
+  memory: AutocompleteMemory
+  value: string
+  out: string[]
+
+fn corpusCell(cells: string[], at: number): string = match cells.at(at) { case some(cell) => cell, case none => "" }
+fn corpusList(text: string): string[] = text == "" ? [] : text.split("+")
+fn corpusOption(text: string): ComboboxOption = ComboboxOption(value=corpusCell(text.split(":"), 0), label=corpusCell(text.split(":"), 1), keywords=corpusList(corpusCell(text.split(":"), 3)), disabled=(corpusCell(text.split(":"), 2) == "1"), group="")
+fn corpusOptions(text: string): ComboboxOption[] = text.split("|").map(part => corpusOption(part))
+fn corpusBit(bits: string, at: number): bool = bits.slice(at, at + 1) == "1"
+fn corpusSettings(bits: string): AutocompleteSettings = AutocompleteSettings(filter=(corpusBit(bits, 0) ? "startsWith" : "contains"), auto=(corpusBit(bits, 2) or corpusBit(bits, 3)), inline=corpusBit(bits, 3), openOnFocus=corpusBit(bits, 4), submitOnSelect=corpusBit(bits, 5), loop=corpusBit(bits, 1), locked=false)
+fn corpusKeyed(s: AutocompleteSettings, options: ComboboxOption[], value: string, m: AutocompleteMemory, parts: string[]): AutocompleteResult = autocompleteKey(s, options, value, m, corpusCell(parts, 1), corpusCell(parts, 2).includes("S"), corpusCell(parts, 2).includes("A"), corpusCell(parts, 2).includes("M"), false)
+fn corpusResult(s: AutocompleteSettings, options: ComboboxOption[], value: string, m: AutocompleteMemory, parts: string[]): AutocompleteResult = corpusCell(parts, 0) == "t" ? autocompleteTyped(s, options, value, m, corpusCell(parts, 1), corpusCell(parts, 2), false, corpusCell(parts, 1).length) : corpusCell(parts, 0) == "k" ? corpusKeyed(s, options, value, m, parts) : corpusCell(parts, 0) == "p" ? autocompletePress(s, options, value, m, corpusCell(parts, 1)) : corpusCell(parts, 0) == "h" ? autocompleteHover(s, options, value, m, corpusCell(parts, 1)) : corpusCell(parts, 0) == "o" ? autocompleteLeave(s, options, value, m) : corpusCell(parts, 0) == "c" ? autocompleteClear(s, options, value, m, "a") : corpusCell(parts, 0) == "g" ? autocompleteTrigger(s, options, value, m, "a") : corpusCell(parts, 0) == "f" ? (m.open ? autocompleteIdle(m) : autocompleteFocused(s, options, value, m)) : (m.open or not s.openOnFocus ? autocompleteIdle(m) : autocompleteOpen(s, options, value, m))
+fn corpusAfter(value: string, r: AutocompleteResult): string = r.report ? r.value : value
+fn corpusShowIn(s: AutocompleteSettings, options: ComboboxOption[], r: AutocompleteResult, vm: AutocompleteMemory, next: string, typed: bool): string = `${r.report ? r.value : "-"}/${vm.query}/${next}/${typed and r.select ? `${r.start}-${r.end}` : "-"}/${vm.open ? "1" : "0"}/${vm.open ? vm.highlighted : ""}/${r.submit ? next : "-"}/${vm.open ? autocompleteEntries(s, options, vm.query).map(o => o.value).join("+") : ""}`
+fn corpusShow(s: AutocompleteSettings, options: ComboboxOption[], r: AutocompleteResult, next: string, typed: bool): string = corpusShowIn(s, options, r, autocompleteBegin(s, options, next, r.memory), next, typed)
+fn corpusApply(s: AutocompleteSettings, options: ComboboxOption[], run: CorpusRun, r: AutocompleteResult, typed: bool): CorpusRun = CorpusRun(memory=r.memory, value=corpusAfter(run.value, r), out=run.out.concat([corpusShow(s, options, r, corpusAfter(run.value, r), typed)]))
+fn corpusStep(s: AutocompleteSettings, options: ComboboxOption[], run: CorpusRun, event: string): CorpusRun = event == "" ? run : corpusApply(s, options, run, corpusResult(s, options, run.value, run.memory, event.split("/")), event.startsWith("t/"))
+fn corpusAt(s: AutocompleteSettings, options: ComboboxOption[], run: CorpusRun, events: string[], at: number): CorpusRun = corpusStep(s, options, run, corpusCell(events, at))
+fn corpusFold(s: AutocompleteSettings, options: ComboboxOption[], run: CorpusRun, events: string[]): CorpusRun = corpusAt(s, options, corpusAt(s, options, corpusAt(s, options, corpusAt(s, options, corpusAt(s, options, corpusAt(s, options, corpusAt(s, options, corpusAt(s, options, corpusAt(s, options, corpusAt(s, options, run, events, 0), events, 1), events, 2), events, 3), events, 4), events, 5), events, 6), events, 7), events, 8), events, 9)
+fn corpusRow(cells: string[]): string = corpusCell(corpusCell(cells, 3).split(","), 10) != "" ? "too long" : corpusFold(corpusSettings(corpusCell(cells, 1)), corpusOptions(corpusCell(cells, 0)), CorpusRun(memory=autocompleteFresh(), value=corpusCell(cells, 2), out=[]), corpusCell(cells, 3).split(",")).out.join(",")
+fn corpusAnswer(line: string): string = corpusRow(line.split(";"))
+
+component CorpusPage
+  props
+    onBack: action
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="autocomplete-corpus" testId="autocomplete-corpus" aria-label="Autocomplete corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\n")) key=i
+        text corpusAnswer(line) testId=`autocomplete-corpus-${i}`
+      button "Back to all pages" testId="corpus-back" press=onBack

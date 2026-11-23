@@ -15,6 +15,13 @@ WEB_TEST_CONTRACTS = {
         "announce.contract",
         "dialog.contract",
     ],
+    "autocomplete": [
+        "autocomplete.contract",
+        "combobox.contract",
+        "label.contract",
+        "listbox.contract",
+        "popover.contract",
+    ],
     "avatar": [
         "avatar.contract",
     ],
@@ -36,6 +43,12 @@ WEB_TEST_CONTRACTS = {
         "collapsible.contract",
         "input.contract",
         "label.contract",
+    ],
+    "combobox": [
+        "combobox.contract",
+        "label.contract",
+        "listbox.contract",
+        "popover.contract",
     ],
     "date": [
         "date.contract",
@@ -139,10 +152,12 @@ WEB_TEST_CONTRACTS = {
     "together": [
         "alert-dialog.contract",
         "announce.contract",
+        "autocomplete.contract",
         "avatar.contract",
         "button.contract",
         "checkbox.contract",
         "collapsible.contract",
+        "combobox.contract",
         "date.contract",
         "dialog.contract",
         "field.contract",
