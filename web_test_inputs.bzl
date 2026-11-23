@@ -77,6 +77,9 @@ WEB_TEST_CONTRACTS = {
         "label.contract",
         "otp-input.contract",
     ],
+    "listbox": [
+        "listbox.contract",
+    ],
     "menu": [
         "menu.contract",
     ],
@@ -147,6 +150,7 @@ WEB_TEST_CONTRACTS = {
         "index.contract",
         "input.contract",
         "label.contract",
+        "listbox.contract",
         "menu.contract",
         "otp-input.contract",
         "popover.contract",

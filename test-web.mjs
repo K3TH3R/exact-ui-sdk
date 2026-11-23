@@ -147,7 +147,8 @@ const VISIBLE = `const visible = (el) => {
   const box = el.getBoundingClientRect();
   return box.width > 0 && box.height > 0;
 };`;
-const hostErrors = async (s) => (await s.logs({ all: true })).host.filter((line) => PAGE_ERROR.test(line));
+const REFUSED_TRAP = /refused action: Trap\(/;
+const hostErrors = async (s) => { const logs = await s.logs({ all: true }); return [...logs.host.filter((line) => PAGE_ERROR.test(line)), ...(logs.lines ?? []).filter((line) => REFUSED_TRAP.test(line))]; };
 const UNTIL_MS = 5000;
 const until = async (probe, expected, what, timeout = UNTIL_MS) => {
   const end = Date.now() + timeout;
@@ -421,6 +422,16 @@ function session(s) {
       await settle();
     },
     tap: async (testId) => { await s.tap(testId); await settle(); },
+    tapWith: async (testId, modifiers) => { await s.tap(testId, { modifiers }); await settle(); },
+    burst: async (keys) => {
+      const codes = { ArrowUp: ['ArrowUp', 38], ArrowDown: ['ArrowDown', 40], ' ': ['Space', 32], Shift: ['ShiftLeft', 16] };
+      for (const [type, key, modifiers = 0] of keys) {
+        if (!(key in codes)) throw new Error(`burst: no key code for ${key}`);
+        const [code, windowsVirtualKeyCode] = codes[key];
+        await s.carrier.call('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode, modifiers, ...(type === 'keyDown' && key === ' ' ? { text: ' ' } : {}) });
+      }
+      await settle();
+    },
     type: async (testId, text) => { await s.type(testId, text); await settle(); },
     key: async (testId, key) => { await s.type(testId, { key }); await settle(); },
     picker: async (testId) => {

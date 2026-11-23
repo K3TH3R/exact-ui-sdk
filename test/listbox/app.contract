@@ -1,0 +1,257 @@
+use Listbox, VirtualizedListbox, ListboxGroup, ListboxMemory, ListboxOption, ListboxResult, ListboxSettings, VirtualListboxResult, virtualListboxEnter, virtualListboxFocusOption, virtualListboxHover, virtualListboxIdle, virtualListboxKey, virtualListboxLeave, virtualListboxPress, virtualListboxReconcile, virtualListboxStop, listboxEnter, listboxFocusOption, listboxFresh, listboxHover, listboxIdle, listboxKey, listboxLeave, listboxPress, listboxReconcile, listboxSelectAll, listboxStop from "exact-ui-sdk/listbox"
+
+fn pageId(config: string): string = `page-${config.replaceAll(" ", "_").replaceAll("=", "-").replaceAll(",", "-")}`
+fn flagOn(config: string, name: string): bool = config.split(" ").includes(name)
+fn flagValue(config: string, name: string): string = match config.split(" ").filter(part => part.startsWith(`${name}=`)).at(0) { case some(part) => part.slice(name.length + 1), case none => "" }
+fn startValue(config: string): string[] = flagOn(config, "retained") ? pageOptions(config).map(o => o.value).concat(range(2000).map(i => `hidden-${i + 1}`)) : flagOn(config, "all") ? pageOptions(config).map(o => o.value) : flagValue(config, "value") == "" ? [] : flagValue(config, "value").split(",")
+fn toppings(): ListboxOption[] = [ListboxOption(value="basil", label="Basil", disabled=false, group=""), ListboxOption(value="cheese", label="Cheese", disabled=false, group=""), ListboxOption(value="garlic", label="Garlic", disabled=false, group=""), ListboxOption(value="mushroom", label="Mushroom", disabled=false, group=""), ListboxOption(value="olive", label="Olive", disabled=true, group=""), ListboxOption(value="onion", label="Onion", disabled=false, group=""), ListboxOption(value="pepper", label="Pepper", disabled=false, group=""), ListboxOption(value="tomato", label="Tomato", disabled=false, group="")]
+fn groupedToppings(): ListboxOption[] = [ListboxOption(value="basil", label="Basil", disabled=false, group="herbs"), ListboxOption(value="garlic", label="Garlic", disabled=false, group="herbs"), ListboxOption(value="mushroom", label="Mushroom", disabled=false, group="vegetables"), ListboxOption(value="onion", label="Onion", disabled=false, group="vegetables"), ListboxOption(value="pepper", label="Pepper", disabled=false, group="vegetables")]
+fn longToppings(): ListboxOption[] = range(300).map(i => ListboxOption(value=`topping-${i + 1}`, label=`Topping ${i + 1}`, disabled=false, group=""))
+fn toppingGroups(): ListboxGroup[] = [ListboxGroup(value="herbs", label="Herbs"), ListboxGroup(value="vegetables", label="Vegetables")]
+fn cities(): ListboxOption[] = [ListboxOption(value="New York", label="New York", disabled=false, group=""), ListboxOption(value="York", label="York", disabled=false, group=""), ListboxOption(value="Washington DC", label="Washington DC", disabled=false, group=""), ListboxOption(value="Washington", label="Washington", disabled=false, group="")]
+fn hugeToppings(): ListboxOption[] = range(2000).map(i => ListboxOption(value=`topping-${i + 1}`, label=`Topping ${i + 1}`, disabled=false, group=""))
+fn grouped250(): ListboxOption[] = range(1000).map(i => ListboxOption(value=`topping-${i + 1}`, label=`Topping ${i + 1}`, disabled=false, group=`g${floor(i / 4)}`))
+fn pageGroups(config: string): ListboxGroup[] = flagOn(config, "groups250") ? range(250).map(i => ListboxGroup(value=`g${i}`, label=`Group ${i + 1}`)) : toppingGroups()
+fn pageOptions(config: string): ListboxOption[] = flagOn(config, "groups250") ? grouped250() : flagOn(config, "huge") ? hugeToppings() : flagOn(config, "cities") ? cities() : flagOn(config, "long") ? longToppings() : flagOn(config, "grouped") ? groupedToppings() : toppings()
+fn pageActivation(config: string): string = flagValue(config, "activation") != "" ? flagValue(config, "activation") : flagOn(config, "multiple") ? "manual" : "automatic"
+
+component Fixture
+  state page = ""
+  derive pages = ["toppings", "toppings value=onion", "toppings multiple value=pepper,garlic", "toppings activation=manual", "toppings value=mushroom activation=manual", "toppings value=mushroom", "toppings value=olive", "toppings value=tomato", "toppings value=tomato loop=false", "toppings value=pepper", "toppings value=pepper deselectable", "toppings value=cheese", "toppings multiple", "toppings multiple value=basil", "toppings multiple activation=automatic", "toppings orientation=horizontal", "toppings grouped", "toppings grouped multiple", "toppings grouped value=garlic", "toppings grouped multiple value=onion", "toppings disabled value=cheese", "toppings disabled", "toppings disabled virtual-focus", "toppings cancel value=cheese", "toppings multiple value=basil,onion", "toppings dir=rtl orientation=horizontal", "toppings dir=rtl", "toppings dir=rtl orientation=horizontal multiple", "toppings virtual-focus value=mushroom activation=manual loop=false", "toppings virtual-focus", "toppings virtual-focus activation=manual", "toppings long value=topping-200", "toppings long", "toppings value=basil", "toppings long activation=manual", "toppings virtual-focus activation=manual value=mushroom", "toppings value=basil activation=manual", "toppings long multiple", "toppings cities multiple", "toppings cities virtual-focus", "toppings huge multiple all", "toppings groups250 multiple all", "toppings huge multiple retained", "toppings long nested virtual-focus activation=manual", "toppings virtual-focus multiple", "toppings multiple value=tomato,olive,basil,extra,onion", "virtual multiple", "virtual multiple disabled", "virtual single", "virtual multiple virtual-focus", "virtual multiple activation=automatic", "virtual small multiple", "virtual small disabled", "virtual small disabled virtual-focus", "virtual stale", "virtual short"]
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root" gap=8
+      if page == "corpus"
+        CorpusPage(onBack=showPage(""))
+      else if page == "kitchen-sink"
+        KitchenSinkPage(onBack=showPage(""))
+      else if page == "virtual short"
+        VirtualShortPage(onBack=showPage(""))
+      else if page == "virtual stale"
+        VirtualStalePage(onBack=showPage(""))
+      else if page.startsWith("virtual ")
+        VirtualPage(config=page, onBack=showPage(""))
+      else if page != ""
+        ToppingsPage(config=page, onBack=showPage(""))
+      else
+        row flex-wrap="wrap" gap=4
+          for p in pages key=p
+            button p testId=pageId(p) press=showPage(p)
+          button "Kitchen sink page" testId="page-kitchen-sink" press=showPage("kitchen-sink")
+          button "Corpus page" testId="page-corpus" press=showPage("corpus")
+
+component ToppingsPage
+  props
+    config: string
+    onBack: action
+  state chosen: string[] = startValue(config)
+  state lastAction = ""
+  state asks = 0
+  state options: ListboxOption[] = pageOptions(config)
+  action pick(next: string[])
+    asks = asks + 1
+    if not flagOn(config, "cancel")
+      chosen = next
+      lastAction = `value:${next.join(",")}`
+  action selectAll
+    pick(listboxSelectAll(chosen, options))
+  action clear
+    pick([])
+  action withoutCheese
+    options = options.filter(o => o.value != "cheese")
+  action withoutAny
+    options = []
+  action reversed
+    options = toppings().map((o, i) => match toppings().at(toppings().length - 1 - i) { case some(other) => other, case none => o })
+  view
+    column gap=8 direction=(flagValue(config, "dir") == "rtl" ? "rtl" : "ltr") display=(flagOn(config, "nested") ? "block" : "flex") height=(flagOn(config, "nested") ? "300px" : "auto") overflow-y=(flagOn(config, "nested") ? "auto" : "visible") testId="toppings-page" id="toppings-page"
+      button "Before" testId="toppings-before" margin-top=(flagOn(config, "nested") ? 195 : 0)
+      Listbox(id="toppings", label="Toppings", value=chosen, options=options, groups=pageGroups(config), multiple=flagOn(config, "multiple"), activation=(pageActivation(config) == "manual" ? "manual" : "automatic"), orientation=(flagValue(config, "orientation") == "horizontal" ? "horizontal" : "vertical"), direction=(flagValue(config, "dir") == "rtl" ? "rtl" : "ltr"), loop=(flagValue(config, "loop") != "false"), deselectable=flagOn(config, "deselectable"), virtualFocus=flagOn(config, "virtual-focus"), disabled=flagOn(config, "disabled"), indicator="✓", maxHeight=(flagOn(config, "nested") ? "230px" : "320px"), onChange=pick)
+      button "After" testId="toppings-after"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text `${asks}` testId="toppings-asks" role="status" aria-label="Asks"
+      text `${chosen.length}` testId="toppings-count" role="status" aria-label="Count"
+      button "Remove Cheese" testId="toppings-without-cheese" press=withoutCheese
+      button "Select all" testId="toppings-select-all" press=selectAll
+      button "Clear" testId="toppings-clear" press=clear
+      button "Remove every option" testId="toppings-without-any" press=withoutAny
+      button "Reverse the options" testId="toppings-reversed" press=reversed
+      button "Back to all pages" testId="toppings-back" press=onBack
+
+fn virtualLabel(i: number): string = i == 7000 ? "Zebra" : i == 7001 ? "Zebu" : `Item ${i + 1}`
+fn virtualItems(n: number): ListboxOption[] = range(n).map(i => ListboxOption(value=`item-${i + 1}`, label=virtualLabel(i), disabled=(i == 9998 or i == 1), group=""))
+fn virtualOptions(config: string): ListboxOption[] = flagOn(config, "small") ? groupedToppings().concat([ListboxOption(value="olive", label="Olive", disabled=true, group="vegetables")]) : virtualItems(10000)
+
+component VirtualPage
+  props
+    config: string
+    onBack: action
+  state chosen: string[] = []
+  state lastAction = ""
+  state highlight = ""
+  state highlights = 0
+  state lastCallback = ""
+  state options: ListboxOption[] = virtualOptions(config)
+  action pick(next: string[])
+    chosen = next
+    lastCallback = "change"
+    lastAction = `value:${next.length > 6 ? `${next.slice(0, 3).join(",")},…,${next.slice(next.length - 3).join(",")}` : next.join(",")}`
+  action lit(next: string, at: number)
+    lastCallback = "highlight"
+    highlight = `${next}@${at}`
+    highlights = highlights + 1
+  action clear
+    pick([])
+  view
+    column gap=8 testId="virtual-page"
+      button "Before" testId="toppings-before"
+      VirtualizedListbox(id="toppings", label="Toppings", value=chosen, options=options, multiple=flagOn(config, "multiple"), activation=(flagValue(config, "activation") == "automatic" or not flagOn(config, "multiple") ? "automatic" : "manual"), loop=true, deselectable=false, virtualFocus=flagOn(config, "virtual-focus"), disabled=flagOn(config, "disabled"), indicator="✓", height="320px", onChange=pick, onHighlight=lit)
+      button "After" testId="toppings-after"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text `${chosen.length}` testId="toppings-count" role="status" aria-label="Count"
+      text highlight testId="toppings-highlight" role="status" aria-label="Highlighted"
+      text `${highlights}` testId="toppings-reports" role="status" aria-label="Reports"
+      text lastCallback testId="toppings-last-callback" role="status" aria-label="Last callback"
+      button "Clear" testId="toppings-clear" press=clear
+      button "Back to all pages" testId="toppings-back" press=onBack
+
+style Flight
+  -exact-layout-transition="120ms ease"
+
+fn staleItems(): ListboxOption[] = [ListboxOption(value="a", label="A", disabled=false, group=""), ListboxOption(value="b", label="B", disabled=false, group=""), ListboxOption(value="c", label="C", disabled=false, group="")]
+
+component VirtualStalePage
+  props
+    onBack: action
+  state chosen: string[] = []
+  state flipped = false
+  state heard = 0
+  action pick(next: string[])
+    chosen = next
+  action lit(next: string, at: number)
+    heard = heard + 1
+  action capture(k: string)
+    if k == " "
+      chosen = ["b"]
+      flipped = not flipped
+  view
+    column gap=8 testId="stale-pane" keycapture=capture
+      if flipped
+        text "Changed" class=Flight sharedElement="stale-preview"
+      else
+        text "Initial" class=Flight sharedElement="stale-preview"
+      VirtualizedListbox(id="toppings", label="Letters", value=chosen, options=staleItems(), multiple=true, activation="manual", loop=true, deselectable=false, virtualFocus=false, disabled=false, indicator="", height="200px", onChange=pick, onHighlight=lit)
+      text chosen.join(",") testId="stale-value"
+      button "Back to all pages" testId="toppings-back" press=onBack
+
+component VirtualShortPage
+  props
+    onBack: action
+  state chosen: string[] = []
+  action pick(next: string[])
+    chosen = next
+  action lit(next: string, at: number)
+    chosen = chosen
+  view
+    column gap=8
+      column height="10rem" testId="short-form" overflow="hidden"
+        text "Results"
+        VirtualizedListbox(id="toppings", label="Toppings", value=chosen, options=virtualItems(30), multiple=false, activation="automatic", loop=true, deselectable=false, virtualFocus=false, disabled=false, indicator="", height="320px", onChange=pick, onHighlight=lit)
+        button "Continue" testId="short-continue"
+      button "Back to all pages" testId="toppings-back" press=onBack
+
+shape KitchenCard
+  id: string
+  title: string
+  multiple: bool
+  activation: string
+  orientation: string
+  direction: string
+  loop: bool
+  deselectable: bool
+  disabled: bool
+  refuse: bool
+  items: string
+  start: string[]
+
+fn manyToppings(): ListboxOption[] = range(500).map(i => ListboxOption(value=`topping-${i + 1}`, label=`Topping ${i + 1}`, disabled=false, group=""))
+fn cardOptions(card: KitchenCard): ListboxOption[] = card.items == "long" ? manyToppings() : card.items == "grouped" ? groupedToppings() : toppings()
+fn kitchenCards(): KitchenCard[] = [KitchenCard(id="single", title="Single", multiple=false, activation="automatic", orientation="vertical", direction="ltr", loop=true, deselectable=false, disabled=false, refuse=false, items="plain", start=[]), KitchenCard(id="single-manual", title="Single, manual", multiple=false, activation="manual", orientation="vertical", direction="ltr", loop=true, deselectable=false, disabled=false, refuse=false, items="plain", start=[]), KitchenCard(id="deselectable", title="deselectable", multiple=false, activation="automatic", orientation="vertical", direction="ltr", loop=true, deselectable=true, disabled=false, refuse=false, items="plain", start=["cheese"]), KitchenCard(id="multiple", title="Multiple", multiple=true, activation="manual", orientation="vertical", direction="ltr", loop=true, deselectable=false, disabled=false, refuse=false, items="plain", start=["basil", "onion"]), KitchenCard(id="multiple-automatic", title="Multiple, automatic", multiple=true, activation="automatic", orientation="vertical", direction="ltr", loop=true, deselectable=false, disabled=false, refuse=false, items="plain", start=[]), KitchenCard(id="no-loop", title="loop false", multiple=false, activation="automatic", orientation="vertical", direction="ltr", loop=false, deselectable=false, disabled=false, refuse=false, items="plain", start=[]), KitchenCard(id="grouped", title="Groups", multiple=true, activation="manual", orientation="vertical", direction="ltr", loop=true, deselectable=false, disabled=false, refuse=false, items="grouped", start=[]), KitchenCard(id="horizontal", title="Horizontal", multiple=false, activation="automatic", orientation="horizontal", direction="ltr", loop=true, deselectable=false, disabled=false, refuse=false, items="grouped", start=[]), KitchenCard(id="horizontal-rtl", title="Horizontal, right to left", multiple=false, activation="automatic", orientation="horizontal", direction="rtl", loop=true, deselectable=false, disabled=false, refuse=false, items="grouped", start=[]), KitchenCard(id="long", title="500 items", multiple=false, activation="automatic", orientation="vertical", direction="ltr", loop=true, deselectable=false, disabled=false, refuse=false, items="long", start=["topping-320"]), KitchenCard(id="data", title="Data items", multiple=false, activation="automatic", orientation="vertical", direction="ltr", loop=true, deselectable=false, disabled=false, refuse=false, items="grouped", start=[]), KitchenCard(id="disabled", title="disabled", multiple=false, activation="automatic", orientation="vertical", direction="ltr", loop=true, deselectable=false, disabled=true, refuse=false, items="plain", start=["garlic"]), KitchenCard(id="controlled", title="Controlled value", multiple=true, activation="manual", orientation="vertical", direction="ltr", loop=true, deselectable=false, disabled=false, refuse=false, items="plain", start=[]), KitchenCard(id="cancel", title="Canceled changes", multiple=false, activation="automatic", orientation="vertical", direction="ltr", loop=true, deselectable=false, disabled=false, refuse=true, items="plain", start=[])]
+
+component KitchenSinkPage
+  props
+    onBack: action
+  view
+    column gap=12
+      for card in kitchenCards() key=card.id
+        KitchenCardView(card=card)
+      button "Back to all pages" testId="kitchen-back" press=onBack
+
+component KitchenCardView
+  props
+    card: KitchenCard
+  state chosen: string[] = card.start
+  action pick(next: string[])
+    if not card.refuse
+      chosen = next
+  view
+    column testId=`card-${card.id}` gap=4 direction=(card.direction == "rtl" ? "rtl" : "ltr")
+      text card.title
+      Listbox(id=`ks-${card.id}`, label="Toppings", value=chosen, options=cardOptions(card), groups=toppingGroups(), multiple=card.multiple, activation=(card.activation == "manual" ? "manual" : "automatic"), orientation=(card.orientation == "horizontal" ? "horizontal" : "vertical"), direction=(card.direction == "rtl" ? "rtl" : "ltr"), loop=card.loop, deselectable=card.deselectable, virtualFocus=false, disabled=card.disabled, indicator="✓", maxHeight="320px", onChange=pick)
+
+shape CorpusRun
+  memory: ListboxMemory
+  value: string[]
+  out: string[]
+
+fn corpusCell(cells: string[], at: number): string = match cells.at(at) { case some(cell) => cell, case none => "" }
+fn corpusOption(text: string): ListboxOption = ListboxOption(value=corpusCell(text.split(":"), 0), label=corpusCell(text.split(":"), 1), disabled=(corpusCell(text.split(":"), 2) == "1"), group="")
+fn corpusOptions(text: string): ListboxOption[] = text.split("|").map(part => corpusOption(part))
+fn corpusBit(bits: string, at: number): bool = bits.slice(at, at + 1) == "1"
+fn corpusSettings(bits: string): ListboxSettings = ListboxSettings(multiple=corpusBit(bits, 0), manual=corpusBit(bits, 1), horizontal=corpusBit(bits, 2), rtl=corpusBit(bits, 3), loop=corpusBit(bits, 4), deselectable=corpusBit(bits, 5), disabled=corpusBit(bits, 6), virtual=corpusBit(bits, 7))
+fn corpusList(text: string): string[] = text == "" ? [] : text.split("+")
+fn corpusNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn corpusKey(name: string): string = name == "Space" ? " " : name
+fn corpusFollow(s: ListboxSettings, options: ListboxOption[], value: string[], r: ListboxResult): ListboxResult = (not s.virtual and r.focus != "") ? ListboxResult(r, memory=listboxFocusOption(s, options, value, r.memory, r.focus).memory) : r
+fn corpusTabTo(s: ListboxSettings, options: ListboxOption[], value: string[], m: ListboxMemory, stop: string): ListboxResult = stop == "" ? listboxIdle(listboxReconcile(m, value)) : listboxFocusOption(s, options, value, m, stop)
+fn corpusTab(s: ListboxSettings, options: ListboxOption[], value: string[], m: ListboxMemory): ListboxResult = s.virtual ? listboxEnter(s, options, value, m) : corpusTabTo(s, options, value, m, listboxStop(options, value, listboxReconcile(m, value).remembered))
+fn corpusPress(s: ListboxSettings, options: ListboxOption[], value: string[], m: ListboxMemory, parts: string[]): ListboxResult = listboxPress(s, options, value, s.virtual ? m : listboxFocusOption(s, options, value, m, corpusCell(parts, 2)).memory, corpusCell(parts, 2), corpusCell(parts, 3), corpusCell(parts, 4).includes("S"), corpusCell(parts, 4).includes("C"))
+fn corpusKeyed(s: ListboxSettings, options: ListboxOption[], value: string[], m: ListboxMemory, parts: string[]): ListboxResult = corpusFollow(s, options, value, listboxKey(s, options, value, m, corpusKey(corpusCell(parts, 2)), corpusCell(parts, 3).includes("S"), corpusCell(parts, 3).includes("C") or corpusCell(parts, 3).includes("M"), corpusCell(parts, 3).includes("A"), corpusNumber(corpusCell(parts, 0))))
+fn corpusResult(s: ListboxSettings, options: ListboxOption[], value: string[], m: ListboxMemory, parts: string[]): ListboxResult = corpusCell(parts, 1) == "tab" ? corpusTab(s, options, value, m) : corpusCell(parts, 1) == "leave" ? listboxLeave(options, value, m) : corpusCell(parts, 1) == "h" ? listboxHover(s, options, value, m, corpusCell(parts, 2)) : corpusCell(parts, 1) == "k" ? corpusKeyed(s, options, value, m, parts) : corpusPress(s, options, value, m, parts)
+fn corpusAfter(refuse: bool, value: string[], r: ListboxResult): string[] = r.report and not refuse ? r.value : value
+fn corpusShow(s: ListboxSettings, options: ListboxOption[], r: ListboxResult, next: string[]): string = `${r.report ? r.value.join("+") : "-"}/${r.memory.highlighted}/${listboxStop(options, next, listboxReconcile(r.memory, next).remembered)}/${r.prevent ? "1" : "0"}/${r.reveal != "" ? `${r.reveal}@${options.map(o => o.value).indexOf(r.reveal)}` : "-"}`
+fn corpusApply(s: ListboxSettings, options: ListboxOption[], refuse: bool, run: CorpusRun, r: ListboxResult): CorpusRun = CorpusRun(memory=r.memory, value=corpusAfter(refuse, run.value, r), out=run.out.concat([corpusShow(s, options, r, corpusAfter(refuse, run.value, r))]))
+fn corpusStep(s: ListboxSettings, options: ListboxOption[], refuse: bool, run: CorpusRun, event: string): CorpusRun = event == "" ? run : corpusApply(s, options, refuse, run, corpusResult(s, options, run.value, run.memory, event.split("/")))
+fn corpusAt(s: ListboxSettings, options: ListboxOption[], refuse: bool, run: CorpusRun, events: string[], at: number): CorpusRun = corpusStep(s, options, refuse, run, corpusCell(events, at))
+fn corpusFold(s: ListboxSettings, options: ListboxOption[], refuse: bool, run: CorpusRun, events: string[]): CorpusRun = corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, run, events, 0), events, 1), events, 2), events, 3), events, 4), events, 5), events, 6), events, 7), events, 8), events, 9)
+fn corpusRow(cells: string[]): string = corpusCell(corpusCell(cells, 3).split(","), 10) != "" ? "too long" : corpusFold(corpusSettings(corpusCell(cells, 1)), corpusOptions(corpusCell(cells, 0)), corpusBit(corpusCell(cells, 1), 8), CorpusRun(memory=listboxFresh(), value=corpusList(corpusCell(cells, 2)), out=[]), corpusCell(cells, 3).split(",")).out.join(",")
+fn corpusAnswer(line: string): string = corpusRow(line.split(";"))
+fn virtualCorpusFollow(s: ListboxSettings, options: ListboxOption[], value: string[], r: VirtualListboxResult): VirtualListboxResult = (not s.virtual and r.focus != "") ? VirtualListboxResult(r, memory=virtualListboxFocusOption(s, options, value, r.memory, r.focus).memory) : r
+fn virtualCorpusTabTo(s: ListboxSettings, options: ListboxOption[], value: string[], m: ListboxMemory, stop: string): VirtualListboxResult = stop == "" ? virtualListboxIdle(virtualListboxReconcile(m, value)) : virtualListboxFocusOption(s, options, value, m, stop)
+fn virtualCorpusTab(s: ListboxSettings, options: ListboxOption[], value: string[], m: ListboxMemory): VirtualListboxResult = s.virtual ? virtualListboxEnter(s, options, value, m) : virtualCorpusTabTo(s, options, value, m, virtualListboxStop(options, value, virtualListboxReconcile(m, value).remembered))
+fn virtualCorpusPress(s: ListboxSettings, options: ListboxOption[], value: string[], m: ListboxMemory, parts: string[]): VirtualListboxResult = virtualListboxPress(s, options, value, s.virtual ? m : virtualListboxFocusOption(s, options, value, m, corpusCell(parts, 2)).memory, corpusCell(parts, 2), corpusCell(parts, 3), corpusCell(parts, 4).includes("S"), corpusCell(parts, 4).includes("C"))
+fn virtualCorpusKeyed(s: ListboxSettings, options: ListboxOption[], value: string[], m: ListboxMemory, parts: string[]): VirtualListboxResult = virtualCorpusFollow(s, options, value, virtualListboxKey(s, options, value, m, corpusKey(corpusCell(parts, 2)), corpusCell(parts, 3).includes("S"), corpusCell(parts, 3).includes("C") or corpusCell(parts, 3).includes("M"), corpusCell(parts, 3).includes("A"), corpusNumber(corpusCell(parts, 0))))
+fn virtualCorpusResult(s: ListboxSettings, options: ListboxOption[], value: string[], m: ListboxMemory, parts: string[]): VirtualListboxResult = corpusCell(parts, 1) == "tab" ? virtualCorpusTab(s, options, value, m) : corpusCell(parts, 1) == "leave" ? virtualListboxLeave(options, value, m) : corpusCell(parts, 1) == "h" ? virtualListboxHover(s, options, value, m, corpusCell(parts, 2)) : corpusCell(parts, 1) == "k" ? virtualCorpusKeyed(s, options, value, m, parts) : virtualCorpusPress(s, options, value, m, parts)
+fn virtualCorpusAfter(refuse: bool, value: string[], r: VirtualListboxResult): string[] = r.report and not refuse ? r.value : value
+fn virtualCorpusShow(s: ListboxSettings, options: ListboxOption[], r: VirtualListboxResult, next: string[]): string = `${r.report ? r.value.join("+") : "-"}/${r.memory.highlighted}/${virtualListboxStop(options, next, virtualListboxReconcile(r.memory, next).remembered)}/${r.prevent ? "1" : "0"}/${r.reveal != "" ? `${r.reveal}@${r.revealAt}` : "-"}`
+fn virtualCorpusApply(s: ListboxSettings, options: ListboxOption[], refuse: bool, run: CorpusRun, r: VirtualListboxResult): CorpusRun = CorpusRun(memory=r.memory, value=virtualCorpusAfter(refuse, run.value, r), out=run.out.concat([virtualCorpusShow(s, options, r, virtualCorpusAfter(refuse, run.value, r))]))
+fn virtualCorpusStep(s: ListboxSettings, options: ListboxOption[], refuse: bool, run: CorpusRun, event: string): CorpusRun = event == "" ? run : virtualCorpusApply(s, options, refuse, run, virtualCorpusResult(s, options, run.value, run.memory, event.split("/")))
+fn virtualCorpusAt(s: ListboxSettings, options: ListboxOption[], refuse: bool, run: CorpusRun, events: string[], at: number): CorpusRun = virtualCorpusStep(s, options, refuse, run, corpusCell(events, at))
+fn virtualCorpusFold(s: ListboxSettings, options: ListboxOption[], refuse: bool, run: CorpusRun, events: string[]): CorpusRun = virtualCorpusAt(s, options, refuse, virtualCorpusAt(s, options, refuse, virtualCorpusAt(s, options, refuse, virtualCorpusAt(s, options, refuse, virtualCorpusAt(s, options, refuse, virtualCorpusAt(s, options, refuse, virtualCorpusAt(s, options, refuse, virtualCorpusAt(s, options, refuse, virtualCorpusAt(s, options, refuse, virtualCorpusAt(s, options, refuse, run, events, 0), events, 1), events, 2), events, 3), events, 4), events, 5), events, 6), events, 7), events, 8), events, 9)
+fn virtualCorpusRow(cells: string[]): string = corpusCell(corpusCell(cells, 3).split(","), 10) != "" ? "too long" : virtualCorpusFold(corpusSettings(corpusCell(cells, 1)), corpusOptions(corpusCell(cells, 0)), corpusBit(corpusCell(cells, 1), 8), CorpusRun(memory=listboxFresh(), value=corpusList(corpusCell(cells, 2)), out=[]), corpusCell(cells, 3).split(",")).out.join(",")
+fn virtualCorpusAnswer(line: string): string = virtualCorpusRow(line.split(";"))
+
+component CorpusPage
+  props
+    onBack: action
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="listbox-corpus" testId="listbox-corpus" aria-label="Listbox corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\n")) key=i
+        text corpusAnswer(line) testId=`listbox-corpus-${i}`
+        text virtualCorpusAnswer(line) testId=`listbox-vcorpus-${i}`
+      button "Back to all pages" testId="corpus-back" press=onBack

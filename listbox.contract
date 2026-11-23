@@ -1,0 +1,495 @@
+shape ListboxOption
+  value: string
+  label: string
+  disabled: bool
+  group: string
+
+shape ListboxGroup
+  value: string
+  label: string
+
+shape ListboxMemory
+  highlighted: string
+  remembered: string
+  inside: bool
+  anchor: string
+  base: string[]
+  asked: bool
+  requested: string[]
+  seen: string[]
+  query: string
+  typed: string
+  stepping: bool
+  typedAt: number
+
+shape ListboxSettings
+  multiple: bool
+  manual: bool
+  horizontal: bool
+  rtl: bool
+  loop: bool
+  deselectable: bool
+  disabled: bool
+  virtual: bool
+
+shape ListboxResult
+  memory: ListboxMemory
+  report: bool
+  value: string[]
+  focus: string
+  list: bool
+  reveal: string
+  prevent: bool
+
+shape ListboxTag
+  key: string
+  at: number
+
+shape ListboxMark
+  at: number
+  on: bool
+
+shape ListboxPair
+  key: string
+  at: number
+  on: bool
+
+shape ListboxLabelTag
+  key: string
+  label: string
+  at: number
+
+shape ListboxRow
+  value: string
+  label: string
+  disabled: bool
+  group: string
+  part: string
+  selected: bool
+  stop: bool
+
+shape ListboxRun
+  key: string
+  first: bool
+  group: string
+  part: string
+  label: string
+  rows: ListboxRow[]
+
+fn listboxAt(xs: string[], at: number): string = at < 0 ? "" : match xs.at(at) { case some(v) => v, case none => "" }
+fn listboxSame(a: string[], b: string[]): bool = a.length == b.length and range(a.length).filter(i => listboxAt(a, i) != listboxAt(b, i)).length == 0
+fn listboxKeys(options: ListboxOption[]): string[] = options.map(o => o.value)
+fn listboxValueAt(options: ListboxOption[], at: number): string = at < 0 ? "" : match options.at(at) { case some(o) => o.value, case none => "" }
+fn listboxSelectableAt(options: ListboxOption[], at: number): bool = at < 0 ? false : match options.at(at) { case some(o) => not o.disabled, case none => false }
+fn listboxPart(value: string): string = encodeURIComponent(value)
+fn listboxValueOf(options: ListboxOption[], part: string): string = listboxAt(options.filter(o => listboxPart(o.value) == part).map(o => o.value), 0)
+fn listboxEnabled(options: ListboxOption[]): string[] = options.filter(o => not o.disabled).map(o => o.value)
+fn listboxSelectable(options: ListboxOption[], key: string): bool = options.filter(o => o.value == key and not o.disabled).length > 0
+fn listboxTagAt(tags: ListboxTag[], at: number): ListboxTag = at < 0 ? ListboxTag(key="", at=-2) : match tags.at(at) { case some(t) => t, case none => ListboxTag(key="", at=-2) }
+fn listboxMarkAt(marks: bool[], at: number): bool = at < 0 ? false : match marks.at(at) { case some(on) => on, case none => false }
+fn listboxSorted(keys: string[], value: string[]): ListboxTag[] = sortBy(value.map(v => ListboxTag(key=v, at=-1)).concat(keys.map((k, i) => ListboxTag(key=k, at=i))), t => t.key)
+fn listboxMerged(sorted: ListboxTag[]): bool[] = sortBy(sorted.map((t, i) => ListboxMark(at=t.at, on=(t.at >= 0 and listboxTagAt(sorted, i - 1).at == -1 and listboxTagAt(sorted, i - 1).key == t.key))).filter(m => m.at >= 0), m => m.at).map(m => m.on)
+fn listboxMarks(keys: string[], value: string[]): bool[] = value.length == 0 ? keys.map(k => false) : value.length <= 4 ? keys.map(k => value.includes(k)) : listboxMerged(listboxSorted(keys, value))
+fn listboxUnmarked(keys: string[], marks: bool[]): string[] = range(keys.length).filter(i => not listboxMarkAt(marks, i)).map(i => listboxAt(keys, i))
+fn listboxMissing(keys: string[], value: string[]): string[] = value.length == 0 ? keys : listboxUnmarked(keys, listboxMarks(keys, value))
+fn listboxSelectAll(value: string[], options: ListboxOption[]): string[] = value.concat(listboxMissing(listboxEnabled(options), value))
+fn listboxFresh(): ListboxMemory = ListboxMemory(highlighted="", remembered="", inside=false, anchor="", base=[], asked=false, requested=[], seen=[], query="", typed="", stepping=false, typedAt=0)
+
+fn listboxOwn(m: ListboxMemory, value: string[]): bool = m.asked and listboxSame(m.requested, value)
+fn listboxReconcile(m: ListboxMemory, value: string[]): ListboxMemory = listboxSame(value, m.seen) ? m : ListboxMemory(m, anchor=(listboxOwn(m, value) and value.length > 0 ? m.anchor : ""), remembered=(listboxOwn(m, value) or m.inside ? m.remembered : ""), asked=false, seen=value)
+fn listboxPresent(options: ListboxOption[], m: ListboxMemory): ListboxMemory = m.highlighted == "" or listboxHas(options, m.highlighted) ? m : ListboxMemory(m, highlighted="")
+fn listboxSettle(options: ListboxOption[], m: ListboxMemory, value: string[]): ListboxMemory = listboxPresent(options, listboxReconcile(m, value))
+fn listboxHas(options: ListboxOption[], key: string): bool = key != "" and options.filter(o => o.value == key).length > 0
+fn listboxFirstMarked(options: ListboxOption[], marks: bool[]): string = listboxAt(range(options.length).filter(i => listboxMarkAt(marks, i) and listboxSelectableAt(options, i)).map(i => listboxValueAt(options, i)), 0)
+fn listboxFallback(options: ListboxOption[], marked: string): string = marked != "" ? marked : listboxEdge(options, false) != "" ? listboxEdge(options, false) : listboxValueAt(options, 0)
+fn listboxStopMarked(options: ListboxOption[], marks: bool[], remembered: string): string = listboxHas(options, remembered) ? remembered : listboxFallback(options, listboxFirstMarked(options, marks))
+fn listboxStop(options: ListboxOption[], value: string[], remembered: string): string = listboxHas(options, remembered) ? remembered : listboxFallback(options, listboxFirstMarked(options, listboxMarks(listboxKeys(options), value)))
+fn listboxCurrent(options: ListboxOption[], value: string[], m: ListboxMemory): string = m.highlighted != "" ? m.highlighted : listboxStop(options, value, m.remembered)
+
+fn listboxWrap(index: number, step: number, count: number, loop: bool): number = loop ? ((index + step) % count + count) % count : max(0, min(count - 1, index + step))
+fn listboxStepAt(enabled: string[], options: ListboxOption[], from: string, step: number, loop: bool, index: number): string = index != -1 ? listboxAt(enabled, listboxWrap(index, step, enabled.length, loop)) : listboxStepSkipped(enabled, options, step, loop, listboxKeys(options).indexOf(from))
+fn listboxStepSkipped(enabled: string[], options: ListboxOption[], step: number, loop: bool, at: number): string = at != -1 ? listboxStepBefore(enabled, step, loop, options.slice(0, at).filter(o => not o.disabled).length) : listboxAt(enabled, step > 0 ? 0 : enabled.length - 1)
+fn listboxStepBefore(enabled: string[], step: number, loop: bool, before: number): string = listboxAt(enabled, listboxWrap(step > 0 ? before - 1 : before, step, enabled.length, loop))
+fn listboxStepFrom(enabled: string[], options: ListboxOption[], from: string, step: number, loop: bool): string = enabled.length == 0 ? "" : listboxStepAt(enabled, options, from, step, loop, enabled.indexOf(from))
+fn listboxStepKey(options: ListboxOption[], from: string, step: number, loop: bool): string = listboxStepFrom(listboxEnabled(options), options, from, step, loop)
+fn listboxEdgeOf(enabled: string[], last: bool): string = last ? listboxAt(enabled, enabled.length - 1) : listboxAt(enabled, 0)
+fn listboxEdge(options: ListboxOption[], last: bool): string = listboxEdgeOf(listboxEnabled(options), last)
+fn listboxStepOf(s: ListboxSettings, k: string): number = k == (s.horizontal ? (s.rtl ? "ArrowLeft" : "ArrowRight") : "ArrowDown") ? 1 : k == (s.horizontal ? (s.rtl ? "ArrowRight" : "ArrowLeft") : "ArrowUp") ? -1 : k == "PageDown" ? 10 : k == "PageUp" ? -10 : 0
+
+fn listboxFold(text: string): string = text.toLowerCase().trim()
+fn listboxChar(k: string): string = listboxFold(k) == "" ? k : listboxFold(k)
+fn listboxLive(m: ListboxMemory, now: number): bool = m.query != "" and now - m.typedAt < 500
+fn listboxTyped(m: ListboxMemory, k: string, now: number): ListboxMemory = ListboxMemory(m, query=`${listboxLive(m, now) ? m.query : ""}${listboxChar(k)}`, typed=listboxChar(k), stepping=(listboxChar(k) == (listboxLive(m, now) ? m.typed : "") and ((listboxLive(m, now) and m.stepping) or (listboxLive(m, now) ? m.query : "").length == 1)), typedAt=now)
+fn listboxUntyped(m: ListboxMemory): ListboxMemory = ListboxMemory(m, query="", typed="", stepping=false)
+fn listboxLabels(options: ListboxOption[]): string[] = options.map(o => o.disabled ? "" : o.label)
+fn listboxScan(labels: string[], prefix: string, start: number): number = labels.length == 0 ? -1 : match range(labels.length).filter(s => listboxFold(listboxAt(labels, (start + s) % labels.length)).startsWith(prefix)).at(0) { case some(s) => (start + s) % labels.length, case none => -1 }
+fn listboxStart(current: number, query: string): number = query.length == 1 ? current + 1 : max(current, 0)
+fn listboxWhole(labels: string[], m: ListboxMemory, current: number): number = listboxScan(labels, m.query, max(current, 0))
+fn listboxWholeOr(labels: string[], m: ListboxMemory, current: number, whole: number): number = whole != -1 ? whole : listboxScan(labels, m.typed, listboxStart(current, m.typed))
+fn listboxMatch(labels: string[], m: ListboxMemory, current: number): number = m.stepping ? listboxWholeOr(labels, m, current, listboxWhole(labels, m, current)) : listboxScan(labels, m.query, listboxStart(current, m.query))
+fn listboxFoundIn(keys: string[], labels: string[], m: ListboxMemory, current: string): string = listboxAt(keys, listboxMatch(labels, m, keys.indexOf(current)))
+fn listboxFound(options: ListboxOption[], m: ListboxMemory, current: string): string = listboxFoundIn(listboxKeys(options), listboxLabels(options), m, current)
+
+fn listboxIdle(m: ListboxMemory): ListboxResult = ListboxResult(memory=m, report=false, value=[], focus="", list=false, reveal="", prevent=false)
+fn listboxPrevent(r: ListboxResult): ListboxResult = ListboxResult(r, prevent=true)
+fn listboxReport(r: ListboxResult, value: string[]): ListboxResult = ListboxResult(r, report=true, value=value)
+fn listboxAsk(r: ListboxResult, keys: string[]): ListboxResult = ListboxResult(r, memory=ListboxMemory(r.memory, asked=true, requested=keys), report=true, value=keys)
+fn listboxAnchored(r: ListboxResult, key: string, base: string[]): ListboxResult = ListboxResult(r, memory=ListboxMemory(r.memory, anchor=key, base=base))
+fn listboxHighlight(s: ListboxSettings, r: ListboxResult, key: string): ListboxResult = ListboxResult(r, memory=ListboxMemory(r.memory, highlighted=key, remembered=key), focus=(s.virtual ? "" : key), reveal=key)
+
+fn listboxToggled(value: string[], key: string): string[] = value.includes(key) ? value.filter(v => v != key) : value.concat([key])
+fn listboxBetween(options: ListboxOption[], from: number, to: number): string[] = from == -1 or to == -1 ? [] : options.slice(min(from, to), max(from, to) + 1).filter(o => not o.disabled).map(o => o.value)
+fn listboxRangeOf(base: string[], range: string[]): string[] = base.concat(listboxMissing(range, base))
+fn listboxRangeKeys(options: ListboxOption[], keys: string[], anchor: string, base: string[], to: string, additive: bool): string[] = listboxRangeOf(additive ? base : [], listboxBetween(options, keys.indexOf(anchor), keys.indexOf(to)))
+fn listboxRange(options: ListboxOption[], anchor: string, base: string[], to: string, additive: bool): string[] = listboxRangeKeys(options, listboxKeys(options), anchor, base, to, additive)
+fn listboxPaired(sorted: ListboxTag[]): ListboxPair[] = sorted.map((t, i) => ListboxPair(key=t.key, at=t.at, on=(t.at >= 0 ? (listboxTagAt(sorted, i + 1).at < 0 and listboxTagAt(sorted, i + 1).key == t.key) : (listboxTagAt(sorted, i - 1).at >= 0 and listboxTagAt(sorted, i - 1).key == t.key))))
+fn listboxPairs(options: ListboxOption[], value: string[]): ListboxPair[] = listboxPaired(sortBy(options.filter(o => not o.disabled).map((o, i) => ListboxTag(key=o.value, at=i)).concat(value.map((v, j) => ListboxTag(key=v, at=-1 - j))), t => t.key))
+fn listboxPairsMissing(pairs: ListboxPair[]): string[] = sortBy(pairs.filter(p => p.at >= 0 and not p.on), p => p.at).map(p => p.key)
+fn listboxPairsKept(pairs: ListboxPair[]): string[] = sortBy(pairs.filter(p => p.at < 0 and not p.on), p => 0 - p.at).map(p => p.key)
+fn listboxToggledPairs(value: string[], pairs: ListboxPair[], missing: string[]): string[] = pairs.length > value.length and missing.length == 0 ? listboxPairsKept(pairs) : value.concat(missing)
+fn listboxAllToggledFrom(value: string[], pairs: ListboxPair[]): string[] = listboxToggledPairs(value, pairs, listboxPairsMissing(pairs))
+fn listboxAllToggled(value: string[], options: ListboxOption[]): string[] = listboxAllToggledFrom(value, listboxPairs(options, value))
+
+fn listboxChoose(s: ListboxSettings, options: ListboxOption[], value: string[], r: ListboxResult, key: string, pressed: bool): ListboxResult = not listboxSelectable(options, key) ? r : value.includes(key) ? (s.deselectable and pressed ? listboxReport(r, []) : r) : listboxReport(r, [key])
+fn listboxToggleTo(r: ListboxResult, key: string, next: string[]): ListboxResult = listboxAsk(listboxAnchored(r, key, next), next)
+fn listboxToggle(options: ListboxOption[], value: string[], r: ListboxResult, key: string): ListboxResult = not listboxSelectable(options, key) ? r : listboxToggleTo(r, key, listboxToggled(value, key))
+fn listboxReplace(options: ListboxOption[], value: string[], r: ListboxResult, key: string): ListboxResult = not listboxSelectable(options, key) ? r : listboxSame(value, [key]) ? listboxAnchored(r, key, [key]) : listboxAsk(listboxAnchored(r, key, [key]), [key])
+fn listboxEstablish(options: ListboxOption[], value: string[], r: ListboxResult, to: string, from: string): ListboxResult = r.memory.anchor == "" or not listboxKeys(options).includes(r.memory.anchor) ? listboxAnchored(r, from != "" ? from : to, value) : r
+fn listboxExtendedTo(value: string[], r: ListboxResult, next: string[]): ListboxResult = listboxSame(next, value) ? r : listboxAsk(r, next)
+fn listboxExtended(options: ListboxOption[], value: string[], r: ListboxResult, to: string, additive: bool): ListboxResult = listboxExtendedTo(value, r, listboxRange(options, r.memory.anchor, r.memory.base, to, additive))
+fn listboxExtend(options: ListboxOption[], value: string[], r: ListboxResult, to: string, from: string, additive: bool): ListboxResult = listboxExtended(options, value, listboxEstablish(options, value, r, to, from), to, additive)
+fn listboxToggleAllTo(value: string[], r: ListboxResult, next: string[]): ListboxResult = listboxSame(next, value) ? r : listboxAsk(r, next)
+fn listboxToggleAll(options: ListboxOption[], value: string[], r: ListboxResult): ListboxResult = listboxToggleAllTo(value, r, listboxAllToggled(value, options))
+
+fn listboxFollow(s: ListboxSettings, options: ListboxOption[], value: string[], r: ListboxResult, current: string, next: string, extending: bool, mod: bool): ListboxResult = extending ? listboxExtend(options, value, r, next, current, s.manual or mod) : (s.manual or mod) ? r : s.multiple ? listboxReplace(options, value, r, next) : listboxChoose(s, options, value, r, next, false)
+fn listboxNavigate(s: ListboxSettings, options: ListboxOption[], value: string[], r: ListboxResult, current: string, next: string, extending: bool, mod: bool): ListboxResult = next == "" ? r : listboxFollow(s, options, value, next != current ? listboxHighlight(s, listboxPrevent(r), next) : listboxPrevent(r), current, next, extending, mod)
+fn listboxStepped(s: ListboxSettings, options: ListboxOption[], value: string[], r: ListboxResult, current: string, step: number, shift: bool, mod: bool): ListboxResult = listboxNavigate(s, options, value, r, current, listboxStepKey(options, r.memory.highlighted, step, (shift and s.multiple) ? false : (s.loop and (step == 1 or step == -1))), shift and s.multiple, mod)
+fn listboxActivate(s: ListboxSettings, options: ListboxOption[], value: string[], r: ListboxResult, current: string, shift: bool, mod: bool): ListboxResult = current == "" ? r : not s.multiple ? listboxChoose(s, options, value, listboxPrevent(r), current, true) : shift ? listboxExtend(options, value, listboxPrevent(r), current, r.memory.anchor, s.manual or mod) : (s.manual or mod) ? listboxToggle(options, value, listboxPrevent(r), current) : listboxReplace(options, value, listboxPrevent(r), current)
+fn listboxTypeFollow(s: ListboxSettings, options: ListboxOption[], value: string[], r: ListboxResult, found: string): ListboxResult = s.manual ? r : s.multiple ? listboxReplace(options, value, r, found) : listboxChoose(s, options, value, r, found, false)
+fn listboxTypeFound(s: ListboxSettings, options: ListboxOption[], value: string[], r: ListboxResult, found: string): ListboxResult = found == "" ? r : listboxTypeFollow(s, options, value, listboxHighlight(s, listboxPrevent(r), found), found)
+fn listboxTypeWith(s: ListboxSettings, options: ListboxOption[], value: string[], r: ListboxResult, current: string): ListboxResult = listboxTypeFound(s, options, value, r, listboxFound(options, r.memory, current))
+fn listboxType(s: ListboxSettings, options: ListboxOption[], value: string[], r: ListboxResult, k: string, current: string, now: number): ListboxResult = listboxTypeWith(s, options, value, ListboxResult(r, memory=listboxTyped(r.memory, k, now)), current)
+fn listboxSpaceFound(s: ListboxSettings, options: ListboxOption[], value: string[], r: ListboxResult, current: string, shift: bool, mod: bool, typed: ListboxMemory, found: string): ListboxResult = found != "" ? listboxTypeFound(s, options, value, ListboxResult(r, memory=typed), found) : listboxActivate(s, options, value, ListboxResult(r, memory=listboxUntyped(r.memory)), current, shift, mod)
+fn listboxSpaceTyped(s: ListboxSettings, options: ListboxOption[], value: string[], r: ListboxResult, current: string, shift: bool, mod: bool, typed: ListboxMemory): ListboxResult = listboxSpaceFound(s, options, value, r, current, shift, mod, typed, listboxFound(options, typed, current))
+fn listboxSpace(s: ListboxSettings, options: ListboxOption[], value: string[], r: ListboxResult, current: string, shift: bool, mod: bool, now: number): ListboxResult = listboxSpaceTyped(s, options, value, r, current, shift, mod, listboxTyped(r.memory, " ", now))
+fn listboxKeyed(s: ListboxSettings, options: ListboxOption[], value: string[], r: ListboxResult, current: string, k: string, shift: bool, mod: bool, alt: bool, now: number): ListboxResult = (s.disabled or alt) ? r : (mod and k.toLowerCase() == "a" and not shift) ? (s.multiple ? listboxToggleAll(options, value, listboxPrevent(r)) : r) : listboxStepOf(s, k) != 0 ? listboxStepped(s, options, value, r, current, listboxStepOf(s, k), shift, mod) : (k == "Home" or k == "End") ? listboxNavigate(s, options, value, r, current, listboxEdge(options, k == "End"), shift and s.multiple, mod) : (k == " " and listboxLive(r.memory, now)) ? listboxSpace(s, options, value, r, current, shift, mod, now) : (k == " " or k == "Enter") ? listboxActivate(s, options, value, r, current, shift, mod) : (k.length == 1 and not mod) ? listboxType(s, options, value, r, k, current, now) : r
+fn listboxKeyFrom(s: ListboxSettings, options: ListboxOption[], value: string[], m: ListboxMemory, k: string, shift: bool, mod: bool, alt: bool, now: number): ListboxResult = listboxKeyed(s, options, value, listboxIdle(m), listboxCurrent(options, value, m), k, shift, mod, alt, now)
+fn listboxKey(s: ListboxSettings, options: ListboxOption[], value: string[], memory: ListboxMemory, k: string, shift: bool, mod: bool, alt: bool, now: number): ListboxResult = listboxKeyFrom(s, options, value, listboxSettle(options, memory, value), k, shift, mod, alt, now)
+
+fn listboxEnterFrom(s: ListboxSettings, r: ListboxResult, stop: string): ListboxResult = s.virtual ? ListboxResult(r, memory=ListboxMemory(r.memory, inside=true, highlighted=(r.memory.highlighted == "" ? stop : r.memory.highlighted), remembered=(r.memory.highlighted == "" and stop != "" ? stop : r.memory.remembered))) : ListboxResult(r, memory=ListboxMemory(r.memory, inside=true), focus=(s.disabled ? "" : stop))
+fn listboxEntering(s: ListboxSettings, options: ListboxOption[], value: string[], r: ListboxResult): ListboxResult = listboxEnterFrom(s, r, listboxStop(options, value, r.memory.remembered))
+fn listboxEnter(s: ListboxSettings, options: ListboxOption[], value: string[], memory: ListboxMemory): ListboxResult = listboxEntering(s, options, value, listboxIdle(listboxSettle(options, memory, value)))
+fn listboxPoint(options: ListboxOption[], r: ListboxResult, key: string): ListboxResult = listboxSelectable(options, key) ? ListboxResult(r, memory=ListboxMemory(r.memory, inside=true, highlighted=key, remembered=key), reveal=key) : r
+fn listboxPressFocus(s: ListboxSettings, options: ListboxOption[], value: string[], r: ListboxResult, key: string): ListboxResult = s.disabled ? r : s.virtual ? listboxPoint(options, ListboxResult(listboxEntering(s, options, value, r), list=true), key) : ListboxResult(r, memory=ListboxMemory(r.memory, inside=true, highlighted=key, remembered=key), focus=key)
+fn listboxPressed(s: ListboxSettings, options: ListboxOption[], value: string[], r: ListboxResult, key: string, pointer: string, shift: bool, mod: bool): ListboxResult = s.disabled ? r : not s.multiple ? listboxChoose(s, options, value, r, key, true) : ((pointer == "mouse" or pointer == "pen") and shift) ? listboxExtend(options, value, r, key, "", s.manual or mod) : (s.manual or not (pointer == "mouse" or pointer == "pen") or mod) ? listboxToggle(options, value, r, key) : listboxReplace(options, value, r, key)
+fn listboxPress(s: ListboxSettings, options: ListboxOption[], value: string[], memory: ListboxMemory, key: string, pointer: string, shift: bool, mod: bool): ListboxResult = listboxPressed(s, options, value, listboxPressFocus(s, options, value, listboxIdle(listboxSettle(options, memory, value)), key), key, pointer, shift, mod)
+fn listboxFocusOption(s: ListboxSettings, options: ListboxOption[], value: string[], memory: ListboxMemory, key: string): ListboxResult = s.disabled ? listboxIdle(listboxSettle(options, memory, value)) : listboxIdle(ListboxMemory(listboxSettle(options, memory, value), inside=true, highlighted=key, remembered=key))
+fn listboxLeave(options: ListboxOption[], value: string[], memory: ListboxMemory): ListboxResult = listboxIdle(ListboxMemory(listboxSettle(options, memory, value), inside=false, highlighted=""))
+fn listboxHoverFrom(s: ListboxSettings, options: ListboxOption[], r: ListboxResult, key: string): ListboxResult = s.virtual and r.memory.highlighted != "" and r.memory.highlighted != key ? listboxPoint(options, r, key) : r
+fn listboxHover(s: ListboxSettings, options: ListboxOption[], value: string[], memory: ListboxMemory, key: string): ListboxResult = listboxHoverFrom(s, options, listboxIdle(listboxSettle(options, memory, value)), key)
+
+fn listboxReveal(row: Geometry, port: Geometry): number = row.y < port.y + 1 ? row.y - port.y - 1 : row.y + row.height > port.y + port.height - 1 ? row.y + row.height - port.y - port.height + 1 : 0
+fn listboxRowAt(rows: ListboxRow[], at: number): string = at < 0 ? "" : match rows.at(at) { case some(row) => row.group, case none => "" }
+fn listboxRowsOf(options: ListboxOption[], marks: bool[], stop: string): ListboxRow[] = options.map((o, i) => ListboxRow(value=o.value, label=o.label, disabled=o.disabled, group=o.group, part=listboxPart(o.value), selected=listboxMarkAt(marks, i), stop=(o.value == stop)))
+fn listboxRunEnd(starts: number[], at: number, total: number): number = match starts.at(at + 1) { case some(next) => next, case none => total }
+fn listboxGroupLabel(groups: ListboxGroup[], group: string): string = listboxAt(groups.filter(g => g.value == group).map(g => g.label), 0)
+fn listboxLabelAt(tags: ListboxLabelTag[], at: number): ListboxLabelTag = at < 0 ? ListboxLabelTag(key="", label="", at=-2) : match tags.at(at) { case some(t) => t, case none => ListboxLabelTag(key="", label="", at=-2) }
+fn listboxLabelled(sorted: ListboxLabelTag[]): string[] = sortBy(sorted.map((t, i) => ListboxLabelTag(key=t.key, label=(t.at >= 0 and listboxLabelAt(sorted, i - 1).at == -1 and listboxLabelAt(sorted, i - 1).key == t.key ? listboxLabelAt(sorted, i - 1).label : ""), at=t.at)).filter(t => t.at >= 0), t => t.at).map(t => t.label)
+fn listboxRunLabels(groups: ListboxGroup[], names: string[]): string[] = listboxLabelled(sortBy(groups.map(g => ListboxLabelTag(key=g.value, label=g.label, at=-1)).concat(names.map((name, j) => ListboxLabelTag(key=name, label="", at=j))), t => t.key))
+fn listboxRunsNamed(rows: ListboxRow[], starts: number[], names: string[], labels: string[]): ListboxRun[] = starts.map((start, j) => ListboxRun(key=`${start}`, first=(j == 0), group=listboxAt(names, j), part=listboxPart(listboxAt(names, j)), label=listboxAt(labels, j), rows=rows.slice(start, listboxRunEnd(starts, j, rows.length))))
+fn listboxRunsWith(rows: ListboxRow[], groups: ListboxGroup[], starts: number[], names: string[]): ListboxRun[] = listboxRunsNamed(rows, starts, names, listboxRunLabels(groups, names))
+fn listboxRunsAt(rows: ListboxRow[], groups: ListboxGroup[], starts: number[]): ListboxRun[] = listboxRunsWith(rows, groups, starts, starts.map(start => listboxRowAt(rows, start)))
+fn listboxRunsOf(rows: ListboxRow[], groups: ListboxGroup[]): ListboxRun[] = rows.filter(row => row.group != "").length == 0 ? [ListboxRun(key="0", first=true, group="", part="", label="", rows=rows)] : listboxRunsAt(rows, groups, range(rows.length).filter(i => i == 0 or listboxRowAt(rows, i) != listboxRowAt(rows, i - 1)))
+fn listboxViewMarked(options: ListboxOption[], groups: ListboxGroup[], marks: bool[], remembered: string): ListboxRun[] = listboxRunsOf(listboxRowsOf(options, marks, listboxStopMarked(options, marks, remembered)), groups)
+fn listboxView(options: ListboxOption[], value: string[], groups: ListboxGroup[], remembered: string): ListboxRun[] = listboxViewMarked(options, groups, listboxMarks(listboxKeys(options), value), remembered)
+
+component Listbox
+  props
+    id: string
+    label: string
+    value: string[]
+    options: ListboxOption[]
+    groups: ListboxGroup[]
+    multiple: bool
+    activation: enum<"automatic", "manual">
+    orientation: enum<"vertical", "horizontal">
+    direction: enum<"ltr", "rtl">
+    loop: bool
+    deselectable: bool
+    virtualFocus: bool
+    disabled: bool
+    indicator: string
+    maxHeight: string
+    onChange: action
+  state memory = listboxFresh()
+  state pointer = ""
+  derive settings = ListboxSettings(multiple=multiple, manual=(activation == "manual"), horizontal=(orientation == "horizontal"), rtl=(direction == "rtl"), loop=loop, deselectable=deselectable, disabled=disabled, virtual=virtualFocus)
+  derive optionPrefix = `${id}-option-`
+  action commit(r: ListboxResult)
+    memory = r.memory
+    if r.report
+      onChange(r.value)
+    if r.focus != ""
+      focus(`${optionPrefix}${listboxPart(r.focus)}`)
+    else if r.list
+      focus(id)
+    if r.reveal != "" and r.focus == ""
+      scrollBy(id, 0, listboxReveal(frame(`${optionPrefix}${listboxPart(r.reveal)}`), frame(id)))
+  action keyed(k: string, e: KeyboardEvent)
+    let r = listboxKey(settings, options, value, memory, k, e.shiftKey, e.ctrlKey or e.metaKey, e.altKey, performanceNow())
+    if r.prevent
+      preventDefault()
+    commit(r)
+  action pointed(e: PointerEvent)
+    pointer = e.pointerType
+  action pressed(key: string, e: MouseEvent)
+    let from = pointer
+    pointer = ""
+    commit(listboxPress(settings, options, value, memory, key, from, e.shiftKey, e.ctrlKey or e.metaKey))
+  action hovered(key: string, e: PointerEvent)
+    if virtualFocus and not disabled and e.pointerType != "touch"
+      commit(listboxHover(settings, options, value, memory, key))
+  action entered(e: FocusEvent)
+    if e.target == id
+      if not (virtualFocus and disabled)
+        commit(listboxEnter(settings, options, value, memory))
+    else if e.target.startsWith(optionPrefix)
+      commit(listboxFocusOption(settings, options, value, memory, listboxValueOf(options, e.target.slice(optionPrefix.length))))
+  action left(e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        if other != id and not other.startsWith(optionPrefix)
+          commit(listboxLeave(options, value, memory))
+      case none
+        commit(listboxLeave(options, value, memory))
+  view
+    column id=id testId=id role="listbox" aria-label=label aria-orientation=orientation aria-disabled=disabled aria-activedescendant=(virtualFocus and listboxPresent(options, memory).highlighted != "" ? `${optionPrefix}${listboxPart(memory.highlighted)}` : "") tabindex=(virtualFocus and not disabled ? 0 : -1) flex-direction=(orientation == "horizontal" ? "row" : "column") flex-wrap=(orientation == "horizontal" ? "wrap" : "nowrap") gap=2 padding=4 overflow-y="auto" max-height=maxHeight border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 key=keyed focusin=entered focusout=left
+      for run in listboxView(options, value, groups, listboxReconcile(memory, value).remembered) key=run.key
+        if not run.first
+          row role="none" aria-hidden=true height=1 margin-top=2 margin-bottom=2 background-color="-exact-separator"
+        if run.group == ""
+          for item in run.rows key=item.value
+            row id=`${id}-option-${item.part}` testId=`${id}-option-${item.part}` role="option" aria-selected=item.selected aria-disabled=(disabled or item.disabled) tabindex=((not virtualFocus and not disabled and item.stop) ? 0 : -1) retainFocus=(virtualFocus or disabled) press=pressed(item.value) pointerdown=pointed pointermove=hovered(item.value) gap=8 align-items="center" justify-content="space-between" padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=((disabled or item.disabled) ? 0.5 : 1) background-color=(virtualFocus and memory.highlighted == item.value ? "-exact-separator" : "transparent")
+              text item.label
+              if indicator != "" and item.selected
+                text indicator aria-hidden=true testId=`${id}-check-${item.part}`
+        else
+          column id=`${id}-group-${run.part}` testId=`${id}-group-${run.part}` role="group" aria-labelledby=`${id}-grouplabel-${run.part}` gap=2
+            text run.label id=`${id}-grouplabel-${run.part}` testId=`${id}-grouplabel-${run.part}` font="-exact-footnote" padding-left=8
+            for item in run.rows key=item.value
+              row id=`${id}-option-${item.part}` testId=`${id}-option-${item.part}` role="option" aria-selected=item.selected aria-disabled=(disabled or item.disabled) tabindex=((not virtualFocus and not disabled and item.stop) ? 0 : -1) retainFocus=(virtualFocus or disabled) press=pressed(item.value) pointerdown=pointed pointermove=hovered(item.value) gap=8 align-items="center" justify-content="space-between" padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=((disabled or item.disabled) ? 0.5 : 1) background-color=(virtualFocus and memory.highlighted == item.value ? "-exact-separator" : "transparent")
+                text item.label
+                if indicator != "" and item.selected
+                  text indicator aria-hidden=true testId=`${id}-check-${item.part}`
+
+shape VirtualListboxResult
+  memory: ListboxMemory
+  report: bool
+  value: string[]
+  focus: string
+  list: bool
+  reveal: string
+  revealAt: number
+  prevent: bool
+
+shape VirtualListboxInput
+  options: ListboxOption[]
+  value: string[]
+
+shape VirtualListboxOrder
+  options: ListboxOption[]
+  keys: string[]
+  enabled: number[]
+  labels: string[]
+
+shape VirtualListboxSorted
+  value: string[]
+  tags: ListboxTag[]
+
+shape VirtualListboxPairs
+  value: string[]
+  pairs: ListboxPair[]
+  marks: bool[]
+
+shape VirtualListboxChosen
+  value: string[]
+  marks: bool[]
+  first: number
+  missing: string[]
+  kept: string[]
+
+shape VirtualListboxIndex
+  options: ListboxOption[]
+  value: string[]
+  memory: ListboxMemory
+  keys: string[]
+  enabled: number[]
+  labels: string[]
+  marks: bool[]
+  missing: string[]
+  kept: string[]
+  baseMarks: bool[]
+  settled: ListboxMemory
+  hlAt: number
+  hlPos: number
+  stop: string
+  stopAt: number
+  anchorAt: number
+
+fn virtualListboxNumberAt(xs: number[], at: number): number = at < 0 ? -1 : match xs.at(at) { case some(v) => v, case none => -1 }
+fn virtualListboxOwn(m: ListboxMemory, value: string[]): bool = m.asked and m.requested == value
+fn virtualListboxReconcile(m: ListboxMemory, value: string[]): ListboxMemory = value == m.seen ? m : ListboxMemory(m, anchor=(virtualListboxOwn(m, value) and value.length > 0 ? m.anchor : ""), remembered=(virtualListboxOwn(m, value) or m.inside ? m.remembered : ""), asked=false, seen=value)
+fn virtualListboxOrderOf(options: ListboxOption[]): VirtualListboxOrder = VirtualListboxOrder(options=options, keys=options.map(o => o.value), enabled=range(options.length).filter(i => listboxSelectableAt(options, i)), labels=options.map(o => o.disabled ? "" : o.label))
+fn virtualListboxSortedOf(keys: string[], value: string[]): VirtualListboxSorted = VirtualListboxSorted(value=value, tags=(value.length == 0 ? [] : sortBy(keys.map((k, i) => ListboxTag(key=k, at=i)).concat(value.map((v, j) => ListboxTag(key=v, at=-1 - j))), t => t.key)))
+fn virtualListboxPaired(options: ListboxOption[], tags: ListboxTag[]): ListboxPair[] = tags.map((t, i) => ListboxPair(key=t.key, at=t.at, on=(t.at >= 0 ? (listboxTagAt(tags, i + 1).at < 0 and listboxTagAt(tags, i + 1).key == t.key) : (listboxTagAt(tags, i - 1).at >= 0 and listboxTagAt(tags, i - 1).key == t.key and listboxSelectableAt(options, listboxTagAt(tags, i - 1).at)))))
+fn virtualListboxMarked(value: string[], pairs: ListboxPair[]): VirtualListboxPairs = VirtualListboxPairs(value=value, pairs=pairs, marks=sortBy(pairs.filter(p => p.at >= 0), p => p.at).map(p => p.on))
+fn virtualListboxPairsOf(a: VirtualListboxOrder, s: VirtualListboxSorted): VirtualListboxPairs = virtualListboxMarked(s.value, virtualListboxPaired(a.options, s.tags))
+fn virtualListboxKept(a: VirtualListboxOrder, p: VirtualListboxPairs, missing: string[]): string[] = a.enabled.length > 0 and missing.length == 0 ? sortBy(p.pairs.filter(q => q.at < 0 and not q.on), q => 0 - q.at).map(q => q.key) : []
+fn virtualListboxChosenWith(a: VirtualListboxOrder, p: VirtualListboxPairs, missing: string[]): VirtualListboxChosen = VirtualListboxChosen(value=p.value, marks=p.marks, first=virtualListboxNumberAt(a.enabled.filter(i => listboxMarkAt(p.marks, i)), 0), missing=missing, kept=virtualListboxKept(a, p, missing))
+fn virtualListboxChosenOf(a: VirtualListboxOrder, p: VirtualListboxPairs): VirtualListboxChosen = virtualListboxChosenWith(a, p, a.enabled.filter(i => not listboxMarkAt(p.marks, i)).map(i => listboxAt(a.keys, i)))
+fn virtualListboxBaseOf(memory: ListboxMemory, value: string[]): string[] = memory.base.length > 0 and memory.base != value ? memory.base : []
+fn virtualListboxIndexDone(a: VirtualListboxOrder, c: VirtualListboxChosen, b: VirtualListboxPairs, value: string[], memory: ListboxMemory, settled: ListboxMemory, hlAt: number, stopAt: number): VirtualListboxIndex = VirtualListboxIndex(options=a.options, value=value, memory=memory, keys=a.keys, enabled=a.enabled, labels=a.labels, marks=c.marks, missing=c.missing, kept=c.kept, baseMarks=(settled.base == value ? c.marks : b.marks), settled=settled, hlAt=(settled.highlighted == "" ? -1 : hlAt), hlPos=(settled.highlighted == "" ? -1 : a.enabled.indexOf(hlAt)), stop=listboxAt(a.keys, stopAt), stopAt=stopAt, anchorAt=(settled.anchor == "" ? -1 : a.keys.indexOf(settled.anchor)))
+fn virtualListboxIndexStop(a: VirtualListboxOrder, c: VirtualListboxChosen, b: VirtualListboxPairs, value: string[], memory: ListboxMemory, settled: ListboxMemory, hlAt: number, remAt: number): VirtualListboxIndex = virtualListboxIndexDone(a, c, b, value, memory, settled, hlAt, remAt >= 0 ? remAt : c.first >= 0 ? c.first : a.enabled.length > 0 ? virtualListboxNumberAt(a.enabled, 0) : a.keys.length > 0 ? 0 : -1)
+fn virtualListboxIndexRem(a: VirtualListboxOrder, c: VirtualListboxChosen, b: VirtualListboxPairs, value: string[], memory: ListboxMemory, settled: ListboxMemory, hlAt: number): VirtualListboxIndex = virtualListboxIndexStop(a, c, b, value, memory, settled, hlAt, settled.remembered == "" ? -1 : a.keys.indexOf(settled.remembered))
+fn virtualListboxIndexHl(a: VirtualListboxOrder, c: VirtualListboxChosen, b: VirtualListboxPairs, value: string[], memory: ListboxMemory, m: ListboxMemory, hlAt: number): VirtualListboxIndex = virtualListboxIndexRem(a, c, b, value, memory, m.highlighted == "" or hlAt >= 0 ? m : ListboxMemory(m, highlighted=""), hlAt)
+fn virtualListboxIndexOf(a: VirtualListboxOrder, c: VirtualListboxChosen, b: VirtualListboxPairs, value: string[], memory: ListboxMemory): VirtualListboxIndex = virtualListboxIndexHl(a, c, b, value, memory, virtualListboxReconcile(memory, value), memory.highlighted == "" ? -1 : a.keys.indexOf(memory.highlighted))
+fn virtualListboxIndexFor(a: VirtualListboxOrder, value: string[], memory: ListboxMemory): VirtualListboxIndex = virtualListboxIndexOf(a, virtualListboxChosenOf(a, virtualListboxPairsOf(a, virtualListboxSortedOf(a.keys, value))), virtualListboxPairsOf(a, virtualListboxSortedOf(a.keys, virtualListboxBaseOf(memory, value))), value, memory)
+fn virtualListboxIndex(options: ListboxOption[], value: string[], memory: ListboxMemory): VirtualListboxIndex = virtualListboxIndexFor(virtualListboxOrderOf(options), value, memory)
+fn virtualListboxCurrent(ix: VirtualListboxIndex, options: ListboxOption[], value: string[], memory: ListboxMemory): VirtualListboxIndex = ix.options == options and ix.value == value and ix.memory == memory ? ix : virtualListboxIndex(options, value, memory)
+fn virtualListboxStop(options: ListboxOption[], value: string[], remembered: string): string = virtualListboxIndex(options, value, ListboxMemory(listboxFresh(), remembered=remembered, seen=value)).stop
+fn virtualListboxStepBefore(ix: VirtualListboxIndex, step: number, loop: bool, before: number): number = virtualListboxNumberAt(ix.enabled, listboxWrap(step > 0 ? before - 1 : before, step, ix.enabled.length, loop))
+fn virtualListboxStepIndex(ix: VirtualListboxIndex, step: number, loop: bool): number = ix.enabled.length == 0 ? -1 : ix.hlPos != -1 ? virtualListboxNumberAt(ix.enabled, listboxWrap(ix.hlPos, step, ix.enabled.length, loop)) : ix.hlAt != -1 ? virtualListboxStepBefore(ix, step, loop, ix.enabled.filter(i => i < ix.hlAt).length) : virtualListboxNumberAt(ix.enabled, step > 0 ? 0 : ix.enabled.length - 1)
+fn virtualListboxEdgeIndex(ix: VirtualListboxIndex, last: bool): number = virtualListboxNumberAt(ix.enabled, last ? ix.enabled.length - 1 : 0)
+fn virtualListboxIdle(m: ListboxMemory): VirtualListboxResult = VirtualListboxResult(memory=m, report=false, value=[], focus="", list=false, reveal="", revealAt=-1, prevent=false)
+fn virtualListboxPrevent(r: VirtualListboxResult): VirtualListboxResult = VirtualListboxResult(r, prevent=true)
+fn virtualListboxReport(r: VirtualListboxResult, value: string[]): VirtualListboxResult = VirtualListboxResult(r, report=true, value=value)
+fn virtualListboxAsk(r: VirtualListboxResult, keys: string[]): VirtualListboxResult = VirtualListboxResult(r, memory=ListboxMemory(r.memory, asked=true, requested=keys), report=true, value=keys)
+fn virtualListboxAnchored(r: VirtualListboxResult, key: string, base: string[]): VirtualListboxResult = VirtualListboxResult(r, memory=ListboxMemory(r.memory, anchor=key, base=base))
+fn virtualListboxHighlight(s: ListboxSettings, r: VirtualListboxResult, key: string, at: number): VirtualListboxResult = VirtualListboxResult(r, memory=ListboxMemory(r.memory, highlighted=key, remembered=key), focus=(s.virtual ? "" : key), reveal=key, revealAt=at)
+fn virtualListboxChoose(s: ListboxSettings, ix: VirtualListboxIndex, r: VirtualListboxResult, key: string, at: number, pressed: bool): VirtualListboxResult = not listboxSelectableAt(ix.options, at) ? r : listboxMarkAt(ix.marks, at) ? (s.deselectable and pressed ? virtualListboxReport(r, []) : r) : virtualListboxReport(r, [key])
+fn virtualListboxToggleTo(r: VirtualListboxResult, key: string, next: string[]): VirtualListboxResult = virtualListboxAsk(virtualListboxAnchored(r, key, next), next)
+fn virtualListboxToggle(ix: VirtualListboxIndex, r: VirtualListboxResult, key: string, at: number): VirtualListboxResult = not listboxSelectableAt(ix.options, at) ? r : virtualListboxToggleTo(r, key, listboxMarkAt(ix.marks, at) ? ix.value.filter(v => v != key) : ix.value.concat([key]))
+fn virtualListboxReplace(ix: VirtualListboxIndex, r: VirtualListboxResult, key: string, at: number): VirtualListboxResult = not listboxSelectableAt(ix.options, at) ? r : ix.value == [key] ? virtualListboxAnchored(r, key, [key]) : virtualListboxAsk(virtualListboxAnchored(r, key, [key]), [key])
+fn virtualListboxSpan(ix: VirtualListboxIndex, from: number, to: number): number[] = from < 0 or to < 0 ? [] : ix.enabled.filter(i => i >= min(from, to) and i <= max(from, to))
+fn virtualListboxRangeOf(ix: VirtualListboxIndex, base: string[], marks: bool[], span: number[], additive: bool): string[] = additive ? base.concat(span.filter(i => not listboxMarkAt(marks, i)).map(i => listboxAt(ix.keys, i))) : span.map(i => listboxAt(ix.keys, i))
+fn virtualListboxExtendedTo(ix: VirtualListboxIndex, r: VirtualListboxResult, next: string[]): VirtualListboxResult = next == ix.value ? r : virtualListboxAsk(r, next)
+fn virtualListboxExtendTo(ix: VirtualListboxIndex, r: VirtualListboxResult, toAt: number, anchorAt: number, marks: bool[], additive: bool): VirtualListboxResult = virtualListboxExtendedTo(ix, r, virtualListboxRangeOf(ix, r.memory.base, marks, virtualListboxSpan(ix, anchorAt, toAt), additive))
+fn virtualListboxExtend(ix: VirtualListboxIndex, r: VirtualListboxResult, to: string, toAt: number, from: string, fromAt: number, additive: bool): VirtualListboxResult = ix.anchorAt < 0 ? virtualListboxExtendTo(ix, virtualListboxAnchored(r, from != "" ? from : to, ix.value), toAt, from != "" ? fromAt : toAt, ix.marks, additive) : virtualListboxExtendTo(ix, r, toAt, ix.anchorAt, ix.baseMarks, additive)
+fn virtualListboxAllToggled(ix: VirtualListboxIndex): string[] = ix.enabled.length > 0 and ix.missing.length == 0 ? ix.kept : ix.value.concat(ix.missing)
+fn virtualListboxToggleAllTo(ix: VirtualListboxIndex, r: VirtualListboxResult, next: string[]): VirtualListboxResult = next == ix.value ? r : virtualListboxAsk(r, next)
+fn virtualListboxFollow(s: ListboxSettings, ix: VirtualListboxIndex, r: VirtualListboxResult, current: string, curAt: number, next: string, nextAt: number, extending: bool, mod: bool): VirtualListboxResult = extending ? virtualListboxExtend(ix, r, next, nextAt, current, curAt, s.manual or mod) : (s.manual or mod) ? r : s.multiple ? virtualListboxReplace(ix, r, next, nextAt) : virtualListboxChoose(s, ix, r, next, nextAt, false)
+fn virtualListboxNavigateTo(s: ListboxSettings, ix: VirtualListboxIndex, r: VirtualListboxResult, current: string, curAt: number, next: string, nextAt: number, extending: bool, mod: bool): VirtualListboxResult = virtualListboxFollow(s, ix, next != current ? virtualListboxHighlight(s, virtualListboxPrevent(r), next, nextAt) : virtualListboxPrevent(r), current, curAt, next, nextAt, extending, mod)
+fn virtualListboxNavigate(s: ListboxSettings, ix: VirtualListboxIndex, r: VirtualListboxResult, current: string, curAt: number, nextAt: number, extending: bool, mod: bool): VirtualListboxResult = nextAt < 0 ? r : virtualListboxNavigateTo(s, ix, r, current, curAt, listboxAt(ix.keys, nextAt), nextAt, extending, mod)
+fn virtualListboxStepped(s: ListboxSettings, ix: VirtualListboxIndex, r: VirtualListboxResult, current: string, curAt: number, step: number, shift: bool, mod: bool): VirtualListboxResult = virtualListboxNavigate(s, ix, r, current, curAt, virtualListboxStepIndex(ix, step, (shift and s.multiple) ? false : (s.loop and (step == 1 or step == -1))), shift and s.multiple, mod)
+fn virtualListboxActivate(s: ListboxSettings, ix: VirtualListboxIndex, r: VirtualListboxResult, current: string, curAt: number, shift: bool, mod: bool): VirtualListboxResult = current == "" ? r : not s.multiple ? virtualListboxChoose(s, ix, virtualListboxPrevent(r), current, curAt, true) : shift ? virtualListboxExtend(ix, virtualListboxPrevent(r), current, curAt, r.memory.anchor, ix.anchorAt, s.manual or mod) : (s.manual or mod) ? virtualListboxToggle(ix, virtualListboxPrevent(r), current, curAt) : virtualListboxReplace(ix, virtualListboxPrevent(r), current, curAt)
+fn virtualListboxTypeFollow(s: ListboxSettings, ix: VirtualListboxIndex, r: VirtualListboxResult, found: string, foundAt: number): VirtualListboxResult = s.manual ? r : s.multiple ? virtualListboxReplace(ix, r, found, foundAt) : virtualListboxChoose(s, ix, r, found, foundAt, false)
+fn virtualListboxTypeFound(s: ListboxSettings, ix: VirtualListboxIndex, r: VirtualListboxResult, foundAt: number): VirtualListboxResult = foundAt < 0 ? r : virtualListboxTypeFollow(s, ix, virtualListboxHighlight(s, virtualListboxPrevent(r), listboxAt(ix.keys, foundAt), foundAt), listboxAt(ix.keys, foundAt), foundAt)
+fn virtualListboxType(s: ListboxSettings, ix: VirtualListboxIndex, r: VirtualListboxResult, k: string, curAt: number, now: number): VirtualListboxResult = virtualListboxTypeFound(s, ix, VirtualListboxResult(r, memory=listboxTyped(r.memory, k, now)), listboxMatch(ix.labels, listboxTyped(r.memory, k, now), curAt))
+fn virtualListboxSpaceFound(s: ListboxSettings, ix: VirtualListboxIndex, r: VirtualListboxResult, current: string, curAt: number, shift: bool, mod: bool, typed: ListboxMemory, foundAt: number): VirtualListboxResult = foundAt >= 0 ? virtualListboxTypeFound(s, ix, VirtualListboxResult(r, memory=typed), foundAt) : virtualListboxActivate(s, ix, VirtualListboxResult(r, memory=listboxUntyped(r.memory)), current, curAt, shift, mod)
+fn virtualListboxSpaceTyped(s: ListboxSettings, ix: VirtualListboxIndex, r: VirtualListboxResult, current: string, curAt: number, shift: bool, mod: bool, typed: ListboxMemory): VirtualListboxResult = virtualListboxSpaceFound(s, ix, r, current, curAt, shift, mod, typed, listboxMatch(ix.labels, typed, curAt))
+fn virtualListboxSpace(s: ListboxSettings, ix: VirtualListboxIndex, r: VirtualListboxResult, current: string, curAt: number, shift: bool, mod: bool, now: number): VirtualListboxResult = virtualListboxSpaceTyped(s, ix, r, current, curAt, shift, mod, listboxTyped(r.memory, " ", now))
+fn virtualListboxKeyed(s: ListboxSettings, ix: VirtualListboxIndex, r: VirtualListboxResult, current: string, curAt: number, k: string, shift: bool, mod: bool, alt: bool, now: number): VirtualListboxResult = (s.disabled or alt) ? r : (mod and k.toLowerCase() == "a" and not shift) ? (s.multiple ? virtualListboxToggleAllTo(ix, virtualListboxPrevent(r), virtualListboxAllToggled(ix)) : r) : listboxStepOf(s, k) != 0 ? virtualListboxStepped(s, ix, r, current, curAt, listboxStepOf(s, k), shift, mod) : (k == "Home" or k == "End") ? virtualListboxNavigate(s, ix, r, current, curAt, virtualListboxEdgeIndex(ix, k == "End"), shift and s.multiple, mod) : (k == " " and listboxLive(r.memory, now)) ? virtualListboxSpace(s, ix, r, current, curAt, shift, mod, now) : (k == " " or k == "Enter") ? virtualListboxActivate(s, ix, r, current, curAt, shift, mod) : (k.length == 1 and not mod) ? virtualListboxType(s, ix, r, k, curAt, now) : r
+fn virtualListboxKeyIn(s: ListboxSettings, ix: VirtualListboxIndex, k: string, shift: bool, mod: bool, alt: bool, now: number): VirtualListboxResult = virtualListboxKeyed(s, ix, virtualListboxIdle(ix.settled), ix.settled.highlighted != "" ? ix.settled.highlighted : ix.stop, ix.settled.highlighted != "" ? ix.hlAt : ix.stopAt, k, shift, mod, alt, now)
+fn virtualListboxKey(s: ListboxSettings, options: ListboxOption[], value: string[], memory: ListboxMemory, k: string, shift: bool, mod: bool, alt: bool, now: number): VirtualListboxResult = virtualListboxKeyIn(s, virtualListboxIndex(options, value, memory), k, shift, mod, alt, now)
+fn virtualListboxEnterFrom(s: ListboxSettings, r: VirtualListboxResult, stop: string): VirtualListboxResult = s.virtual ? VirtualListboxResult(r, memory=ListboxMemory(r.memory, inside=true, highlighted=(r.memory.highlighted == "" ? stop : r.memory.highlighted), remembered=(r.memory.highlighted == "" and stop != "" ? stop : r.memory.remembered))) : VirtualListboxResult(r, memory=ListboxMemory(r.memory, inside=true), focus=(s.disabled ? "" : stop))
+fn virtualListboxEnterIn(s: ListboxSettings, ix: VirtualListboxIndex): VirtualListboxResult = virtualListboxEnterFrom(s, virtualListboxIdle(ix.settled), ix.stop)
+fn virtualListboxEnter(s: ListboxSettings, options: ListboxOption[], value: string[], memory: ListboxMemory): VirtualListboxResult = virtualListboxEnterIn(s, virtualListboxIndex(options, value, memory))
+fn virtualListboxPoint(ix: VirtualListboxIndex, r: VirtualListboxResult, key: string, at: number): VirtualListboxResult = listboxSelectableAt(ix.options, at) ? VirtualListboxResult(r, memory=ListboxMemory(r.memory, inside=true, highlighted=key, remembered=key), reveal=key, revealAt=at) : r
+fn virtualListboxPressFocus(s: ListboxSettings, ix: VirtualListboxIndex, r: VirtualListboxResult, key: string, at: number): VirtualListboxResult = s.disabled ? r : s.virtual ? virtualListboxPoint(ix, VirtualListboxResult(virtualListboxEnterFrom(s, r, ix.stop), list=true), key, at) : VirtualListboxResult(r, memory=ListboxMemory(r.memory, inside=true, highlighted=key, remembered=key), focus=key)
+fn virtualListboxPressed(s: ListboxSettings, ix: VirtualListboxIndex, r: VirtualListboxResult, key: string, at: number, pointer: string, shift: bool, mod: bool): VirtualListboxResult = s.disabled ? r : not s.multiple ? virtualListboxChoose(s, ix, r, key, at, true) : ((pointer == "mouse" or pointer == "pen") and shift) ? virtualListboxExtend(ix, r, key, at, "", -1, s.manual or mod) : (s.manual or not (pointer == "mouse" or pointer == "pen") or mod) ? virtualListboxToggle(ix, r, key, at) : virtualListboxReplace(ix, r, key, at)
+fn virtualListboxPressIn(s: ListboxSettings, ix: VirtualListboxIndex, key: string, at: number, pointer: string, shift: bool, mod: bool): VirtualListboxResult = virtualListboxPressed(s, ix, virtualListboxPressFocus(s, ix, virtualListboxIdle(ix.settled), key, at), key, at, pointer, shift, mod)
+fn virtualListboxPressAt(s: ListboxSettings, ix: VirtualListboxIndex, key: string, pointer: string, shift: bool, mod: bool): VirtualListboxResult = virtualListboxPressIn(s, ix, key, ix.keys.indexOf(key), pointer, shift, mod)
+fn virtualListboxPress(s: ListboxSettings, options: ListboxOption[], value: string[], memory: ListboxMemory, key: string, pointer: string, shift: bool, mod: bool): VirtualListboxResult = virtualListboxPressAt(s, virtualListboxIndex(options, value, memory), key, pointer, shift, mod)
+fn virtualListboxFocusOptionIn(s: ListboxSettings, ix: VirtualListboxIndex, key: string): VirtualListboxResult = s.disabled ? virtualListboxIdle(ix.settled) : virtualListboxIdle(ListboxMemory(ix.settled, inside=true, highlighted=key, remembered=key))
+fn virtualListboxFocusOption(s: ListboxSettings, options: ListboxOption[], value: string[], memory: ListboxMemory, key: string): VirtualListboxResult = virtualListboxFocusOptionIn(s, virtualListboxIndex(options, value, memory), key)
+fn virtualListboxLeaveIn(ix: VirtualListboxIndex): VirtualListboxResult = virtualListboxIdle(ListboxMemory(ix.settled, inside=false, highlighted=""))
+fn virtualListboxLeave(options: ListboxOption[], value: string[], memory: ListboxMemory): VirtualListboxResult = virtualListboxLeaveIn(virtualListboxIndex(options, value, memory))
+fn virtualListboxHoverIn(s: ListboxSettings, ix: VirtualListboxIndex, key: string, at: number): VirtualListboxResult = s.virtual and ix.settled.highlighted != "" and ix.settled.highlighted != key ? virtualListboxPoint(ix, virtualListboxIdle(ix.settled), key, at) : virtualListboxIdle(ix.settled)
+fn virtualListboxHover(s: ListboxSettings, options: ListboxOption[], value: string[], memory: ListboxMemory, key: string): VirtualListboxResult = virtualListboxHoverAt(s, virtualListboxIndex(options, value, memory), key)
+fn virtualListboxHoverAt(s: ListboxSettings, ix: VirtualListboxIndex, key: string): VirtualListboxResult = virtualListboxHoverIn(s, ix, key, ix.keys.indexOf(key))
+fn virtualListboxRowAt(rows: ListboxRow[], at: number): string = at < 0 ? "" : match rows.at(at) { case some(row) => row.group, case none => "" }
+fn virtualListboxRunsNamed(rows: ListboxRow[], starts: number[], names: string[], labels: string[]): ListboxRun[] = starts.map((start, j) => ListboxRun(key=`${start}`, first=(j == 0), group=listboxAt(names, j), part=listboxPart(listboxAt(names, j)), label=listboxAt(labels, j), rows=rows.slice(start, listboxRunEnd(starts, j, rows.length))))
+fn virtualListboxRunsWith(rows: ListboxRow[], groups: ListboxGroup[], starts: number[], names: string[]): ListboxRun[] = virtualListboxRunsNamed(rows, starts, names, listboxRunLabels(groups, names))
+fn virtualListboxRunsAt(rows: ListboxRow[], groups: ListboxGroup[], starts: number[]): ListboxRun[] = virtualListboxRunsWith(rows, groups, starts, starts.map(start => virtualListboxRowAt(rows, start)))
+
+component VirtualizedListbox
+  props
+    id: string
+    label: string
+    value: string[]
+    options: ListboxOption[]
+    multiple: bool
+    activation: enum<"automatic", "manual">
+    loop: bool
+    deselectable: bool
+    virtualFocus: bool
+    disabled: bool
+    indicator: string
+    height: string
+    onChange: action
+    onHighlight: action
+  state memory = listboxFresh()
+  state pointer = ""
+  derive settings = ListboxSettings(multiple=multiple, manual=(activation == "manual"), horizontal=false, rtl=false, loop=loop, deselectable=deselectable, disabled=disabled, virtual=virtualFocus)
+  derive optionPrefix = `${id}-option-`
+  derive listId = `${id}-list`
+  action commit(r: VirtualListboxResult)
+    memory = r.memory
+    if r.reveal != ""
+      onHighlight(r.reveal, r.revealAt)
+    if r.report
+      onChange(r.value)
+    if r.focus != ""
+      focus(`${optionPrefix}${listboxPart(r.focus)}`)
+    else if r.list
+      focus(id)
+    if r.reveal != "" and r.focus == ""
+      scrollIntoView(`${optionPrefix}${listboxPart(r.reveal)}`, block="nearest", behavior="instant")
+  action keyed(ix: VirtualListboxIndex, k: string, e: KeyboardEvent)
+    let r = virtualListboxKeyIn(settings, virtualListboxCurrent(ix, options, value, memory), k, e.shiftKey, e.ctrlKey or e.metaKey, e.altKey, performanceNow())
+    if r.prevent
+      preventDefault()
+    commit(r)
+  action pointed(e: PointerEvent)
+    pointer = e.pointerType
+  action pressed(ix: VirtualListboxIndex, key: string, e: MouseEvent)
+    let from = pointer
+    pointer = ""
+    commit(virtualListboxPressAt(settings, virtualListboxCurrent(ix, options, value, memory), key, from, e.shiftKey, e.ctrlKey or e.metaKey))
+  action hovered(ix: VirtualListboxIndex, key: string, e: PointerEvent)
+    if virtualFocus and not disabled and e.pointerType != "touch"
+      commit(virtualListboxHoverAt(settings, virtualListboxCurrent(ix, options, value, memory), key))
+  action entered(ix: VirtualListboxIndex, e: FocusEvent)
+    if not disabled
+      if e.target == id
+        commit(virtualListboxEnterIn(settings, virtualListboxCurrent(ix, options, value, memory)))
+      else if e.target == listId
+        commit(VirtualListboxResult(virtualListboxEnterIn(settings, virtualListboxCurrent(ix, options, value, memory)), list=virtualFocus))
+      else if e.target.startsWith(optionPrefix)
+        commit(virtualListboxFocusOptionIn(settings, virtualListboxCurrent(ix, options, value, memory), listboxValueOf(options, e.target.slice(optionPrefix.length))))
+  action left(ix: VirtualListboxIndex, e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        if other != id and other != listId and not other.startsWith(optionPrefix)
+          commit(virtualListboxLeaveIn(virtualListboxCurrent(ix, options, value, memory)))
+      case none
+        commit(virtualListboxLeaveIn(virtualListboxCurrent(ix, options, value, memory)))
+  view
+    column min-height=0
+      for p in [VirtualListboxInput(options=options, value=value)] key="input"
+        for a in [virtualListboxOrderOf(p.options)] key="order"
+          for s in [virtualListboxSortedOf(a.keys, p.value)] key="sorted"
+            for q in [virtualListboxPaired(a.options, s.tags)] key="paired"
+              for b in [virtualListboxMarked(s.value, q)] key="pairs"
+                for c in [virtualListboxChosenOf(a, b)] key="chosen"
+                  for t in [virtualListboxSortedOf(a.keys, virtualListboxBaseOf(memory, p.value))] key="based"
+                    for u in [virtualListboxPaired(a.options, t.tags)] key="basepaired"
+                      for d in [virtualListboxMarked(t.value, u)] key="base"
+                        for ix in [virtualListboxIndexOf(a, c, d, p.value, memory)] key="index"
+                          column id=id testId=id role="listbox" aria-label=label aria-orientation="vertical" min-height=0 aria-disabled=disabled aria-activedescendant=(virtualFocus and ix.settled.highlighted != "" ? `${optionPrefix}${listboxPart(ix.settled.highlighted)}` : "") tabindex=(virtualFocus and not disabled ? 0 : -1) padding=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 key=keyed(ix) focusin=entered(ix) focusout=left(ix)
+                            list id=listId testId=listId role="none" tabindex=-1 virtualized=true height=height keep-mounted=[ix.stop, ix.settled.highlighted]
+                              for o, i in p.options key=o.value
+                                row id=`${optionPrefix}${listboxPart(o.value)}` testId=`${optionPrefix}${listboxPart(o.value)}` role="option" aria-selected=listboxMarkAt(ix.marks, i) aria-disabled=(disabled or o.disabled) tabindex=((not virtualFocus and not disabled and o.value == ix.stop) ? 0 : -1) retainFocus=(virtualFocus or disabled) press=pressed(ix, o.value) pointerdown=pointed pointermove=hovered(ix, o.value) gap=8 align-items="center" justify-content="space-between" padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=((disabled or o.disabled) ? 0.5 : 1) background-color=(virtualFocus and ix.settled.highlighted == o.value ? "-exact-separator" : "transparent")
+                                  text o.label
+                                  if indicator != "" and listboxMarkAt(ix.marks, i)
+                                    text indicator aria-hidden=true testId=`${id}-check-${listboxPart(o.value)}`

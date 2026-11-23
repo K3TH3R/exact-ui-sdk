@@ -1,0 +1,32 @@
+test "Listbox under test web selects a pressed option, and the arrow keys move focus and the selection"
+  tap "page-toppings"
+  tap "toppings-option-pepper"
+  expect focused "toppings-option-pepper"
+  expect text "last-action" == "value:pepper"
+  type "toppings-option-pepper" key "ArrowDown"
+  expect focused "toppings-option-tomato"
+  expect text "last-action" == "value:tomato"
+
+test "Listbox under test web selects the range from the last option chosen on a Shift press"
+  tap "page-toppings_multiple"
+  tap "toppings-option-cheese"
+  tap "toppings-option-mushroom" modifiers "Shift"
+  expect text "last-action" == "value:cheese,garlic,mushroom"
+
+test "Listbox under test web joins letters typed 499 ms apart into one search"
+  tap "page-toppings_activation-manual"
+  tap "toppings-option-basil"
+  type "toppings-option-basil" key "g"
+  expect focused "toppings-option-garlic"
+  clock +499
+  type "toppings-option-garlic" key "c"
+  expect focused "toppings-option-garlic"
+
+test "Listbox under test web starts a new search for a letter typed 500 ms after the last"
+  tap "page-toppings_activation-manual"
+  tap "toppings-option-basil"
+  type "toppings-option-basil" key "g"
+  expect focused "toppings-option-garlic"
+  clock +500
+  type "toppings-option-garlic" key "c"
+  expect focused "toppings-option-cheese"
