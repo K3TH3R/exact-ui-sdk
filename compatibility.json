@@ -3196,6 +3196,355 @@
         }
       }
     },
+    "command": {
+      "implementation": "command.contract",
+      "tests": [
+        "Command input is a combobox named Search commands that controls its always-expanded listbox, named by the field rather than by the text typed",
+        "Command highlights its first command from the start, without reporting it, as the selected option aria-activedescendant names",
+        "Command typing keeps the commands that match, ignoring case, matches keywords, finds letters in order across words, and hides groups without a match",
+        "Command highlights the best match as the text changes, reports it, and Enter runs it",
+        "Command ranks data commands by score: Settings before Suggestions for se, without the separator",
+        "Command shows its empty message while nothing matches",
+        "Command arrow keys move the highlight, skip the disabled Calculator and wrap, Command with an arrow reaches the first or last command, and Home and End stay with the caret",
+        "Command without loop stops at the ends, and PageDown and PageUp stop there too",
+        "Command a click runs a command with focus kept in the field, and a disabled command does not run",
+        "Command the pointer over a command highlights it, and over the disabled one does not",
+        "Command without autoHighlight highlights nothing until an arrow key",
+        "Command keeps a highlight its new commands still hold, and highlights the first when they drop it",
+        "Command a command with a page opens it with the text emptied, and Backspace in the empty field goes back with the text, reporting pages, text and highlight",
+        "Command Escape empties the text, then goes back a page, then leaves the key to the page",
+        "Command a shortcut runs its command and its option says so with aria-keyshortcuts, while the search hides it and from another page",
+        "Command right to left: ArrowDown moves the highlight, while ArrowLeft and ArrowRight move the caret",
+        "Command filter contains keeps commands that contain the text in source order, startsWith those that start with it, and none keeps them all",
+        "Command exposes the input, its groups and options, the highlighted one selected and the disabled one disabled, with no findings at first, highlighted, filtered and with nothing found",
+        "Command palette opens in a dialog from its trigger and from Control+K, focuses the search, keeps open on an Escape that empties the text, closes on the next, and closes when a command runs",
+        "Command kitchen-sink cards, rendered under one for, each highlight a command or show none and take typed text, and the palette opens with Control+K and closes on Escape",
+        "Command filters and runs over 9,000 plain commands, beside a grouped command on another page, and 4,500 with keywords and groups for a letter and two letters in the middle of a word",
+        "Command a touch moving over a command does not highlight it, while a mouse does",
+        "Command parts take the IDs its README names: the field, its root, list, empty message, options, groups, group labels and shortcut buttons",
+        "Command has no layout finding at the largest text size, with groups, filtered, and in its palette dialog",
+        "WebKit: Command typing ranks and highlights the best match, ArrowDown moves the highlight, a click runs a command with focus kept in the field, and Control+B runs Billing",
+        "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+        "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus",
+        "Command filtering, ranking, groups, separators, highlight, pages, text and reported changes follow upstream's command over every event sequence in the recorded corpus"
+      ],
+      "upstream": {
+        "packages/core/test/after-mount.test.ts": {
+          "command › names values for every option and prop it doesn't skip": "inapplicable: tests the option schema the JavaScript primitive exports"
+        },
+        "packages/core/test/agent-command-run.test.ts": {
+          "an agent runs a command by its label": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a run names one command, so a list can't reach a marked one": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/command.test.ts": {
+          "fuzzy scores › the whole text beats a prefix, which beats a word, a substring and scattered letters": [
+            "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+            "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
+          ],
+          "fuzzy scores › letters in order match across words, and word starts count most": [
+            "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+            "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
+          ],
+          "fuzzy scores › case and accents are ignored": {
+            "tests": [
+              "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+              "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
+            ],
+            "gap": "matching that folds accents as the user's language does"
+          },
+          "ranking › data ranks best matches first, within groups and among them, without separators": [
+            "Command ranks data commands by score: Settings before Suggestions for se, without the separator",
+            "Command filtering, ranking, groups, separators, highlight, pages, text and reported changes follow upstream's command over every event sequence in the recorded corpus"
+          ],
+          "ranking › an empty query keeps the source order": [
+            "Command ranks data commands by score: Settings before Suggestions for se, without the separator",
+            "Command filtering, ranking, groups, separators, highlight, pages, text and reported changes follow upstream's command over every event sequence in the recorded corpus"
+          ],
+          "ranking › a scoring function ranks, and 0 hides": "gap: a filter function that scores and ranks commands",
+          "ranking › separators stay while scores move no entry": {
+            "tests": [
+              "Command ranks data commands by score: Settings before Suggestions for se, without the separator",
+              "Command filtering, ranking, groups, separators, highlight, pages, text and reported changes follow upstream's command over every event sequence in the recorded corpus"
+            ],
+            "gap": "a filter function that scores and ranks commands"
+          },
+          "ranking › 10,000 items: a fuzzy keystroke stays well under a frame": "gap: lists of more than 9,000 commands, or 4,500 with keywords and groups",
+          "command data › pages are the items of the command with that value": [
+            "Command a command with a page opens it with the text emptied, and Backspace in the empty field goes back with the text, reporting pages, text and highlight",
+            "Command filtering, ranking, groups, separators, highlight, pages, text and reported changes follow upstream's command over every event sequence in the recorded corpus"
+          ],
+          "command data › commands and shortcuts are found on every page": [
+            "Command a shortcut runs its command and its option says so with aria-keyshortcuts, while the search hides it and from another page"
+          ],
+          "command headless › the first command is highlighted at first, without reporting a change": [
+            "Command highlights its first command from the start, without reporting it, as the selected option aria-activedescendant names"
+          ],
+          "command headless › typing ranks the commands and highlights the best match": {
+            "tests": [
+              "Command highlights the best match as the text changes, reports it, and Enter runs it",
+              "Command ranks data commands by score: Settings before Suggestions for se, without the separator"
+            ],
+            "gap": "change reasons and the highlighted command's index"
+          },
+          "command headless › arrow keys skip disabled commands and wrap": [
+            "Command arrow keys move the highlight, skip the disabled Calculator and wrap, Command with an arrow reaches the first or last command, and Home and End stay with the caret"
+          ],
+          "command headless › Enter runs the highlighted command, and a Promise marks it pending": {
+            "tests": [
+              "Command highlights the best match as the text changes, reports it, and Enter runs it"
+            ],
+            "gap": "a pending state while a command's action runs, with its error"
+          },
+          "command headless › a click on a disabled or pending command is canceled, so one rendered as a link stays put": {
+            "tests": [
+              "Command a click runs a command with focus kept in the field, and a disabled command does not run"
+            ],
+            "gap": [
+              "a pending state while a command's action runs, with its error",
+              "commands rendered as links"
+            ]
+          },
+          "command headless › a controller's run() hands onSelect a real select Event, whose preventDefault() skips onAction": "gap: a controller",
+          "command headless › a rejected action keeps its reason as the command's error until it runs again": "gap: a pending state while a command's action runs, with its error",
+          "command headless › a command that fails while another runs leaves the other pending": "gap: a pending state while a command's action runs, with its error",
+          "command headless › a pending command waits while another command runs": "gap: a pending state while a command's action runs, with its error",
+          "command headless › two items with one value warn in development, naming the component and the value": "gap: a development warning for two commands with one value",
+          "command headless › a command with items opens its page, and Backspace in the empty field goes back with the text": [
+            "Command a command with a page opens it with the text emptied, and Backspace in the empty field goes back with the text, reporting pages, text and highlight",
+            "Command filtering, ranking, groups, separators, highlight, pages, text and reported changes follow upstream's command over every event sequence in the recorded corpus"
+          ],
+          "command headless › Escape clears the text, then goes back a page, then leaves the key alone": [
+            "Command Escape empties the text, then goes back a page, then leaves the key to the page",
+            "Command palette opens in a dialog from its trigger and from Control+K, focuses the search, keeps open on an Escape that empties the text, closes on the next, and closes when a command runs"
+          ],
+          "command headless › results that keep the highlighted command keep the highlight": [
+            "Command keeps a highlight its new commands still hold, and highlights the first when they drop it"
+          ],
+          "command headless › without autoHighlight, nothing is highlighted until the keys move": [
+            "Command without autoHighlight highlights nothing until an arrow key"
+          ],
+          "command headless › a controlled value moves the highlight only when it comes back": "gap: a controlled highlight"
+        },
+        "packages/core/test/controller-writes.test.ts": {
+          "value writes say whether the value changed › command": "gap: a controller"
+        },
+        "packages/core/test/leaks.test.ts": {
+          "command › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "packages/core/test/list-named-by-field.test.ts": {
+          "a command list takes its field's aria-label, not the text typed in it": [
+            "Command input is a combobox named Search commands that controls its always-expanded listbox, named by the field rather than by the text typed"
+          ],
+          "a command list takes the ids that name its field": "gap: a field named by other elements instead of its label"
+        },
+        "packages/core/test/selects.test.ts": {
+          "listbox items select on the highlight › command": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
+          "listbox items hear only the options they change › command, whose items also show whether they're running": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation"
+        },
+        "packages/core/test/unchanged-render.test.ts": {
+          "command › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call"
+        },
+        "tests/specs/command.a11y.spec.ts": {
+          "no axe violations with groups, separators and a highlighted command": {
+            "tests": [
+              "Command exposes the input, its groups and options, the highlighted one selected and the disabled one disabled, with no findings at first, highlighted, filtered and with nothing found"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "no axe violations while filtered": {
+            "tests": [
+              "Command exposes the input, its groups and options, the highlighted one selected and the disabled one disabled, with no findings at first, highlighted, filtered and with nothing found"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "no axe violations with nothing found": {
+            "tests": [
+              "Command exposes the input, its groups and options, the highlighted one selected and the disabled one disabled, with no findings at first, highlighted, filtered and with nothing found"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "accessibility tree": [
+            "Command exposes the input, its groups and options, the highlighted one selected and the disabled one disabled, with no findings at first, highlighted, filtered and with nothing found"
+          ]
+        },
+        "tests/specs/command.enhancements.spec.ts": {
+          "enhancements › the highlighted command is the selected option, as the APG's list autocomplete marks it": [
+            "Command highlights its first command from the start, without reporting it, as the selected option aria-activedescendant names"
+          ],
+          "enhancements › keywords match as well as labels": [
+            "Command typing keeps the commands that match, ignoring case, matches keywords, finds letters in order across words, and hides groups without a match"
+          ],
+          "enhancements › fuzzy matching finds the letters in order, across words": [
+            "Command typing keeps the commands that match, ignoring case, matches keywords, finds letters in order across words, and hides groups without a match",
+            "Command filtering, ranking, groups, separators, highlight, pages, text and reported changes follow upstream's command over every event sequence in the recorded corpus"
+          ],
+          "enhancements › arrow keys skip disabled commands": [
+            "Command arrow keys move the highlight, skip the disabled Calculator and wrap, Command with an arrow reaches the first or last command, and Home and End stay with the caret"
+          ],
+          "enhancements › a command's shortcut runs it and sets aria-keyshortcuts": [
+            "Command a shortcut runs its command and its option says so with aria-keyshortcuts, while the search hides it and from another page"
+          ],
+          "enhancements › a shortcut runs its command while the search hides it": [
+            "Command a shortcut runs its command and its option says so with aria-keyshortcuts, while the search hides it and from another page"
+          ],
+          "enhancements › a command is pending while its action's Promise runs, and runs only once": "gap: a pending state while a command's action runs, with its error",
+          "enhancements › a command opens its page, and Backspace in the empty field goes back with the text": [
+            "Command a command with a page opens it with the text emptied, and Backspace in the empty field goes back with the text, reporting pages, text and highlight"
+          ],
+          "enhancements › Escape clears the text, then goes back a page": [
+            "Command Escape empties the text, then goes back a page, then leaves the key to the page"
+          ],
+          "enhancements › results that still hold the highlighted command keep the highlight": [
+            "Command keeps a highlight its new commands still hold, and highlights the first when they drop it"
+          ],
+          "enhancements › the list is busy while results load": "gap: results loading, with a busy list and a status"
+        },
+        "tests/specs/command.kitchen-sink.spec.ts": {
+          "every kitchen sink variant responds": {
+            "tests": [
+              "Command kitchen-sink cards, rendered under one for, each highlight a command or show none and take typed text, and the palette opens with Control+K and closes on Escape"
+            ],
+            "gap": [
+              "plain strings as commands",
+              "a filter function that scores and ranks commands",
+              "results loading, with a busy list and a status",
+              "a controlled query and pages, and starting text or pages",
+              "a pending state while a command's action runs, with its error",
+              "an item's own onSelect that can cancel its action",
+              "a controlled highlight",
+              "a controller",
+              "a `debug` option that logs each change"
+            ]
+          }
+        },
+        "tests/specs/command.render.spec.ts": {
+          "custom rendering › a command rendered as a link keeps its role and follows the link on Enter": "gap: commands rendered as links",
+          "custom rendering › render functions receive the part's state": "gap: custom rendering",
+          "custom rendering › the root's class names follow its state": "gap: custom rendering"
+        },
+        "tests/specs/command.rtl.spec.ts": {
+          "arrow keys move the highlight right to left too": [
+            "Command right to left: ArrowDown moves the highlight, while ArrowLeft and ArrowRight move the caret"
+          ],
+          "ArrowLeft and ArrowRight move the caret, not the highlight": [
+            "Command right to left: ArrowDown moves the highlight, while ArrowLeft and ArrowRight move the caret"
+          ]
+        },
+        "tests/specs/command.spec.ts": {
+          "field › is a combobox that controls an always-expanded listbox": [
+            "Command input is a combobox named Search commands that controls its always-expanded listbox, named by the field rather than by the text typed"
+          ],
+          "field › the list is named by the field, not by what's typed": [
+            "Command input is a combobox named Search commands that controls its always-expanded listbox, named by the field rather than by the text typed"
+          ],
+          "field › the first command is highlighted from the start": {
+            "tests": [
+              "Command highlights its first command from the start, without reporting it, as the selected option aria-activedescendant names"
+            ],
+            "gap": "data attributes"
+          },
+          "filtering › typing keeps the commands that match, ignoring case and accents": {
+            "tests": [
+              "Command typing keeps the commands that match, ignoring case, matches keywords, finds letters in order across words, and hides groups without a match"
+            ],
+            "gap": "matching that folds accents as the user's language does"
+          },
+          "filtering › groups without a match hide, and the rest keep their labels": [
+            "Command typing keeps the commands that match, ignoring case, matches keywords, finds letters in order across words, and hides groups without a match"
+          ],
+          "filtering › the first match is highlighted as the text changes, so Enter runs it": [
+            "Command highlights the best match as the text changes, reports it, and Enter runs it"
+          ],
+          "filtering › deleting text brings back the commands the shorter text matches": [
+            "Command typing keeps the commands that match, ignoring case, matches keywords, finds letters in order across words, and hides groups without a match"
+          ],
+          "filtering › commands without a value that mount while the field has text show when they match": {
+            "tests": [
+              "Command a command with a page opens it with the text emptied, and Backspace in the empty field goes back with the text, reporting pages, text and highlight"
+            ],
+            "inapplicable": "its commands have no value, for which upstream's composed parts make one up; a Contract command is data with a value"
+          },
+          "filtering › going back a page reports the new highlight as back, not as a removal": {
+            "tests": [
+              "Command a command with a page opens it with the text emptied, and Backspace in the empty field goes back with the text, reporting pages, text and highlight"
+            ],
+            "gap": "change reasons and the highlighted command's index"
+          },
+          "filtering › nothing matching shows the empty message": [
+            "Command shows its empty message while nothing matches"
+          ],
+          "keyboard › arrow keys move the highlight while focus stays in the field": [
+            "Command highlights its first command from the start, without reporting it, as the selected option aria-activedescendant names",
+            "Command arrow keys move the highlight, skip the disabled Calculator and wrap, Command with an arrow reaches the first or last command, and Home and End stay with the caret"
+          ],
+          "keyboard › Home and End stay in the field for the caret": [
+            "Command arrow keys move the highlight, skip the disabled Calculator and wrap, Command with an arrow reaches the first or last command, and Home and End stay with the caret"
+          ],
+          "keyboard › the highlighted option has the id aria-activedescendant names": [
+            "Command highlights its first command from the start, without reporting it, as the selected option aria-activedescendant names"
+          ],
+          "keyboard › Enter runs the highlighted command": [
+            "Command highlights the best match as the text changes, reports it, and Enter runs it"
+          ],
+          "pointer › clicking a command runs it": [
+            "Command a click runs a command with focus kept in the field, and a disabled command does not run"
+          ],
+          "pointer › a disabled command doesn't run": [
+            "Command a click runs a command with focus kept in the field, and a disabled command does not run"
+          ],
+          "autoHighlight › without autoHighlight, nothing is highlighted until an arrow key": [
+            "Command without autoHighlight highlights nothing until an arrow key"
+          ]
+        },
+        "tests/specs/command.sr.spec.ts": {
+          "announcements while searching with a keyboard": {
+            "tests": [
+              "Command input is a combobox named Search commands that controls its always-expanded listbox, named by the field rather than by the text typed",
+              "Command highlights its first command from the start, without reporting it, as the selected option aria-activedescendant names"
+            ],
+            "gap": "aria-autocomplete, which Contract does not carry",
+            "inapplicable": "needs a screen reader or its spoken log, which the Exact driver lacks"
+          }
+        },
+        "tests/specs/command.ssr.spec.ts": {
+          "a command list hydrates without mismatches, then highlights and filters": "gap: server rendering",
+          "shortcuts render the same on the server and the client": "gap: server rendering"
+        },
+        "tests/specs/command.virtual.spec.ts": {
+          "virtualized › renders only the rows in view, each with its place in the whole list": "gap: a virtualized list",
+          "virtualized › arrow keys reach commands that weren't rendered, and the active descendant follows": "gap: a virtualized list",
+          "virtualized › typing ranks every command, rendered or not, best match first": "gap: a virtualized list"
+        },
+        "tests/specs/item-icon.enhancements.spec.ts": {
+          "enhancements › an icon part hides itself from assistive technology": "gap: item icons",
+          "enhancements › items with an icon part have data-has-icon, and their list has data-has-icons": "gap: item icons",
+          "enhancements › a list keeps data-has-icons while a search hides its items with icons": "gap: item icons",
+          "enhancements › search marks skip icons": "gap: item icons",
+          "enhancements › mirrored icons flip in right-to-left text only, and others never": "gap: item icons",
+          "enhancements › an item with only an icon and no name warns, naming the component and its id": "gap: item icons"
+        },
+        "tests/specs/item-icon.spec.ts": {
+          "item icons › icons are no images in the accessibility tree": "gap: item icons",
+          "item icons › choosing a suggestion fills in its text alone, without its icon or the markup's line breaks": "gap: item icons",
+          "item icons › a command's search skips its commands' icons": "gap: item icons",
+          "item icons › suggestions with text that mount filtered out don't warn about having only an icon": "gap: item icons",
+          "item icons › an item with only an icon and an aria-label doesn't warn": "gap: item icons"
+        },
+        "tests/specs/item-icon.ssr.spec.ts": {
+          "items with icon parts hydrate without mismatches": "gap: item icons"
+        },
+        "tests/specs/list.highlight.spec.ts": {
+          "command › marks each letter a fuzzy match found, joining neighbours": "gap: marks on the text that matched",
+          "command › marks a whole match at a word start": "gap: marks on the text that matched"
+        },
+        "tests/specs/web-data-lists.spec.ts": {
+          "a data command's items copy the item in its template": "inapplicable: tests the custom elements of the web-components adapter"
+        },
+        "tests/specs/web-lifecycle.spec.ts": {
+          "a command put back on the page renders from its state again": "inapplicable: tests the custom elements of the web-components adapter"
+        }
+      }
+    },
     "dialog": {
       "implementation": "dialog.contract",
       "upstream": {
@@ -13376,6 +13725,424 @@
         "Tree focus, tab stop, reported selection, expanded branches, checks and actions follow upstream's tree over every event sequence in the recorded corpus",
         "Tree in WebKit moves with the arrow keys, expands with ArrowRight and selects on Enter"
       ]
+    },
+    "trigger-menu": {
+      "implementation": "trigger-menu.contract",
+      "tests": [
+        "Trigger Menu typing @ opens the list at the caret with every person, and the text after it filters them",
+        "Trigger Menu matches Unicode letters, ignoring case, and text an input method commits",
+        "Trigger Menu stays closed for a trigger mid-word, one followed by a space and a command trigger after a leading space",
+        "Trigger Menu in a textarea opens its list at the trigger, inside the field, and keeps it there as the query grows",
+        "Trigger Menu pasting a trigger and its query opens the list, while focusing a field that already holds a match or moving the caret into one does not",
+        "Trigger Menu text its caller writes never opens the list",
+        "Trigger Menu a query that matches nothing closes the list and Backspace opens it again, while an empty message keeps it open",
+        "Trigger Menu highlights the first match, and Enter inserts it with a space, closes the list and reports the choice",
+        "Trigger Menu Tab accepts the highlighted suggestion with focus kept in the field",
+        "Trigger Menu arrow keys move the highlight and wrap, and without loop stop at the ends",
+        "Trigger Menu a disabled person can be highlighted but not chosen",
+        "Trigger Menu a click on a person inserts it, keeping focus and the caret in the field, and text after the caret stays where it was",
+        "Trigger Menu Escape closes the list and keeps the text and focus, and the dismissed match stays closed through caret moves, typing and clicks",
+        "Trigger Menu a new trigger after a dismissed one opens, and so does deleting and retyping the trigger",
+        "Trigger Menu Control+Space reopens a dismissed match",
+        "Trigger Menu moving the caret out of the match closes the list, and so does a press outside",
+        "Trigger Menu in a single-line input is a combobox that says whether it is expanded, and choosing works the same",
+        "Trigger Menu in a textarea stays a textbox with no expanded state that has a listbox popup and controls the list while open",
+        "Trigger Menu names the highlighted option with aria-activedescendant once an arrow key moves it, until the next edit",
+        "Trigger Menu two menus on a page have their own IDs, and each field controls only its own list",
+        "Trigger Menu exposes a listbox named Message whose options are named by their text, the highlighted one selected, with no findings closed, open, highlighted and with nothing found",
+        "Trigger Menu groups its suggestions in groups named by their labels",
+        "Trigger Menu in a textarea at the bottom of the window opens its list above the line of the trigger, inside the window",
+        "Trigger Menu in a textarea opens its list below the line of the trigger, and in a narrow window keeps it inside the window near the end of a line",
+        "Trigger Menu keeps its list beside the trigger as the page scrolls",
+        "Trigger Menu Tab with nothing highlighted is left to the page, and Escape on an open list is prevented, as Home and End close it",
+        "Trigger Menu closes its list when focus moves to a field beside it whose ID starts with the menu's, an option's prefix included",
+        "Trigger Menu reports a choice to onSelect before the text it inserts reaches onChange, as upstream does",
+        "Trigger Menu moves its list with the trigger when the textarea is resized or scrolls inside itself",
+        "Trigger Menu in a textarea whose caret geometry is unavailable opens its list below the field, lined up with its start",
+        "Trigger Menu in a textarea whose caret geometry is provisional opens its list below the field, lined up with its start",
+        "Trigger Menu parts take the IDs its README names: the field, its root, label, field box, list content, list, empty message, options, groups and group labels",
+        "Trigger Menu has no layout finding at the largest text size, closed and open, apart from its open list lying over the page",
+        "WebKit: Trigger Menu typing @ opens the list, typing filters it, ArrowDown moves the highlight, and Enter inserts the person with focus kept in the field",
+        "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus",
+        "Trigger Menu opening, query, highlight, insertion, dismissal and closing follow upstream's trigger menu over every event sequence in the recorded corpus"
+      ],
+      "upstream": {
+        "packages/core/test/agent.test.ts": {
+          "agent › of two components on one field, the step goes to the one that takes its action": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/author-ids.test.ts": {
+          "a trigger menu points its editor at an option's author id": "gap: options with IDs of their own"
+        },
+        "packages/core/test/group-labels.test.ts": {
+          "group labels › a trigger menu group without a label has no aria-labelledby": "gap: a group without a label",
+          "group labels › a trigger menu group is named by its label while the label is in the page": {
+            "tests": [
+              "Trigger Menu groups its suggestions in groups named by their labels"
+            ],
+            "gap": "a group without a label"
+          }
+        },
+        "packages/core/test/selects.test.ts": {
+          "listbox items select on the highlight › trigger menu": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
+          "listbox items hear only the options they change › trigger menu": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation"
+        },
+        "packages/core/test/trigger-match.test.ts": {
+          "findTriggerMatch › matches \"@\" as @@0": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › matches \"@al\" as @al@0": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › matches \"hi @al\" as @al@3": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › matches \"hi @José\" as @José@3": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › matches \"hi @山田\" as @山田@3": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › matches \"@mañana\" as @mañana@0": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › matches \"(@al\" as @al@1": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › matches \"[@al\" as @al@1": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › matches \"\\\"@al\" as @al@1": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › matches \"￼@al\" as @al@1": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › matches \"line\\n@al\" as @al@5": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › matches \"a.b-c_d @x.y-z_w\" as @x.y-z_w@8": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › doesn't match \"mail@al\": mid-word, a word trigger doesn't match": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › doesn't match \"@ al\": a trigger followed by whitespace is text": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › doesn't match \"@al \": a space ends a query without spaces": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › doesn't match \"@al\\n\": a new line ends it": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › doesn't match \"@a!b\": punctuation ends it": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › doesn't match \"hello\": no trigger": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › doesn't match \"\": nothing": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › the nearest trigger before the caret wins": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › a full-width trigger an input method committed matches": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › boundary start matches only at offset 0, so a leading space escapes it": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › boundary line matches at the start of any line": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › boundary anywhere matches mid-word": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › spaces allow phrases, and a number caps the words": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › a multi-character trigger matches": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › triggers with regex characters are matched literally": {
+            "tests": [
+              "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+            ],
+            "gap": "a pattern of the characters a query may hold"
+          },
+          "findTriggerMatch › a pattern with the global flag tests every character the same": "gap: a pattern of the characters a query may hold",
+          "findTriggerMatch › maxLength ends a long query": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › the offset says where the text starts, and an unknown character before it is no boundary": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › a token reads as U+FFFC and ends a query": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "findTriggerMatch › reports which rule matched": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "isValidQuery and isAtBoundary › an empty query is valid": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "isValidQuery and isAtBoundary › a word trigger needs whitespace or an opener before it": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "isValidQuery and isAtBoundary › lookBehind covers the longest query and trigger plus the boundary character": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "isValidQuery and isAtBoundary › normalizes full-width triggers without moving offsets": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "mapDismissed › an edit before shifts it": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "mapDismissed › typing at its end or inside grows it": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "mapDismissed › deleting or replacing the trigger clears it": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "mapDismissed › an edit after it leaves it": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "mapDismissed › random edits never leave a range that ends before its trigger": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ]
+        },
+        "packages/core/test/trigger-menu.test.ts": {
+          "matching › typing a trigger opens the menu, and the query filters it": [
+            "Trigger Menu typing @ opens the list at the caret with every person, and the text after it filters them",
+            "Trigger Menu opening, query, highlight, insertion, dismissal and closing follow upstream's trigger menu over every event sequence in the recorded corpus"
+          ],
+          "matching › an edit that isn't the user's never opens the menu": [
+            "Trigger Menu text its caller writes never opens the list"
+          ],
+          "matching › a caret move into a match doesn't open it, and one out of it closes": [
+            "Trigger Menu pasting a trigger and its query opens the list, while focusing a field that already holds a match or moving the caret into one does not",
+            "Trigger Menu moving the caret out of the match closes the list, and so does a press outside",
+            "Trigger Menu opening, query, highlight, insertion, dismissal and closing follow upstream's trigger menu over every event sequence in the recorded corpus"
+          ],
+          "matching › closing empties the query, and reports only the queries typed while open": [
+            "Trigger Menu typing @ opens the list at the caret with every person, and the text after it filters them",
+            "Trigger Menu moving the caret out of the match closes the list, and so does a press outside",
+            "Trigger Menu opening, query, highlight, insertion, dismissal and closing follow upstream's trigger menu over every event sequence in the recorded corpus"
+          ],
+          "matching › a query that stops matching closes the menu, and Backspace reopens it": [
+            "Trigger Menu a query that matches nothing closes the list and Backspace opens it again, while an empty message keeps it open",
+            "Trigger Menu opening, query, highlight, insertion, dismissal and closing follow upstream's trigger menu over every event sequence in the recorded corpus"
+          ],
+          "choosing › choosing replaces the trigger and the query, and reports the value": [
+            "Trigger Menu highlights the first match, and Enter inserts it with a space, closes the list and reports the choice",
+            "Trigger Menu opening, query, highlight, insertion, dismissal and closing follow upstream's trigger menu over every event sequence in the recorded corpus"
+          ],
+          "choosing › preventDefault skips the insertion": "gap: a choice its caller refuses or replaces with other text",
+          "choosing › an editor that takes tokens gets one, pending while onSelect's Promise runs": "gap: inserting into a token input",
+          "controller › setOpen(true) reopens the match that close() closed": "gap: a controller",
+          "controller › setOpen(true) without a match at the caret stays closed": "gap: a controller",
+          "lifecycle › an editor a TriggerMenuInput built is followed again once the instance is kept again": "inapplicable: tests how the JavaScript primitive follows an editor its input part built as a framework keeps and releases the instance; a Contract component renders its own field",
+          "loading › a stale load never lands, and its signal aborts": "gap: items loaded for the query, with a loading state",
+          "loading › closing before a load starts still lets the next open load": "gap: items loaded for the query, with a loading state"
+        },
+        "tests/specs/trigger-menu.a11y.spec.ts": {
+          "no axe violations while closed": {
+            "tests": [
+              "Trigger Menu exposes a listbox named Message whose options are named by their text, the highlighted one selected, with no findings closed, open, highlighted and with nothing found"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "no axe violations while open with an item highlighted": {
+            "tests": [
+              "Trigger Menu exposes a listbox named Message whose options are named by their text, the highlighted one selected, with no findings closed, open, highlighted and with nothing found"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "no axe violations while open on an input": {
+            "tests": [
+              "Trigger Menu in a single-line input is a combobox that says whether it is expanded, and choosing works the same"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "no axe violations with nothing found": {
+            "tests": [
+              "Trigger Menu exposes a listbox named Message whose options are named by their text, the highlighted one selected, with no findings closed, open, highlighted and with nothing found"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "a textarea stays a textbox, without aria-expanded, and controls the list while open": {
+            "tests": [
+              "Trigger Menu in a textarea stays a textbox with no expanded state that has a listbox popup and controls the list while open"
+            ],
+            "gap": [
+              "aria-autocomplete, which Contract does not carry",
+              "aria-controls and aria-activedescendant written empty rather than removed"
+            ]
+          },
+          "an input is a combobox that says whether it's expanded": [
+            "Trigger Menu in a single-line input is a combobox that says whether it is expanded, and choosing works the same"
+          ],
+          "aria-activedescendant waits for an arrow key and clears on the next edit": {
+            "tests": [
+              "Trigger Menu names the highlighted option with aria-activedescendant once an arrow key moves it, until the next edit"
+            ],
+            "gap": "aria-controls and aria-activedescendant written empty rather than removed"
+          },
+          "two menus on a page have their own ids, and the role never changes": {
+            "tests": [
+              "Trigger Menu two menus on a page have their own IDs, and each field controls only its own list"
+            ],
+            "gap": "aria-controls and aria-activedescendant written empty rather than removed"
+          },
+          "options are named by their text": [
+            "Trigger Menu exposes a listbox named Message whose options are named by their text, the highlighted one selected, with no findings closed, open, highlighted and with nothing found"
+          ],
+          "the status says the count and the keys once typing pauses, then that nothing matches": "gap: a status that says the count and the keys once typing pauses",
+          "the hint is hidden from assistive technology, and the status names the argument": "gap: commands that ask for arguments, with a hint",
+          "accessibility tree": [
+            "Trigger Menu exposes a listbox named Message whose options are named by their text, the highlighted one selected, with no findings closed, open, highlighted and with nothing found"
+          ]
+        },
+        "tests/specs/trigger-menu.spec.ts": {
+          "opening › typing a trigger opens the list with every item": {
+            "tests": [
+              "Trigger Menu typing @ opens the list at the caret with every person, and the text after it filters them"
+            ],
+            "gap": "change and open-change reasons"
+          },
+          "opening › typing after the trigger filters the list": [
+            "Trigger Menu typing @ opens the list at the caret with every person, and the text after it filters them"
+          ],
+          "opening › text an input method commits filters the list": [
+            "Trigger Menu matches Unicode letters, ignoring case, and text an input method commits"
+          ],
+          "opening › queries match Unicode letters and ignore accents": {
+            "tests": [
+              "Trigger Menu matches Unicode letters, ignoring case, and text an input method commits"
+            ],
+            "gap": "matching that folds accents as the user's language does"
+          },
+          "opening › a trigger mid-word doesn't open": [
+            "Trigger Menu stays closed for a trigger mid-word, one followed by a space and a command trigger after a leading space",
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "opening › a trigger followed by a space doesn't open": [
+            "Trigger Menu stays closed for a trigger mid-word, one followed by a space and a command trigger after a leading space",
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "opening › a command trigger opens only at the start, so a leading space escapes it": [
+            "Trigger Menu stays closed for a trigger mid-word, one followed by a space and a command trigger after a leading space",
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "opening › the list opens at the trigger and stays there as the query grows": [
+            "Trigger Menu in a textarea opens its list at the trigger, inside the field, and keeps it there as the query grows",
+            "Trigger Menu in a textarea at the bottom of the window opens its list above the line of the trigger, inside the window",
+            "Trigger Menu in a textarea opens its list below the line of the trigger, and in a narrow window keeps it inside the window near the end of a line",
+            "Trigger Menu keeps its list beside the trigger as the page scrolls",
+            "Trigger Menu moves its list with the trigger when the textarea is resized or scrolls inside itself",
+            "Trigger Menu in a textarea whose caret geometry is unavailable opens its list below the field, lined up with its start",
+            "Trigger Menu in a textarea whose caret geometry is provisional opens its list below the field, lined up with its start"
+          ],
+          "opening › pasting a trigger opens the list": [
+            "Trigger Menu pasting a trigger and its query opens the list, while focusing a field that already holds a match or moving the caret into one does not"
+          ],
+          "opening › focusing a field that already has a match doesn't open the list": [
+            "Trigger Menu pasting a trigger and its query opens the list, while focusing a field that already holds a match or moving the caret into one does not"
+          ],
+          "opening › moving the caret into a match doesn't open the list": [
+            "Trigger Menu pasting a trigger and its query opens the list, while focusing a field that already holds a match or moving the caret into one does not"
+          ],
+          "opening › a query that matches nothing closes the list, and Backspace that matches again opens it": [
+            "Trigger Menu a query that matches nothing closes the list and Backspace opens it again, while an empty message keeps it open"
+          ],
+          "opening › with an empty part, a query that matches nothing keeps the list open with the message": [
+            "Trigger Menu a query that matches nothing closes the list and Backspace opens it again, while an empty message keeps it open"
+          ],
+          "choosing › the first match is highlighted, and Enter inserts it with a space": [
+            "Trigger Menu highlights the first match, and Enter inserts it with a space, closes the list and reports the choice",
+            "Trigger Menu reports a choice to onSelect before the text it inserts reaches onChange, as upstream does"
+          ],
+          "choosing › Tab accepts the highlighted suggestion and focus stays in the field": [
+            "Trigger Menu Tab accepts the highlighted suggestion with focus kept in the field",
+            "Trigger Menu Tab with nothing highlighted is left to the page, and Escape on an open list is prevented, as Home and End close it"
+          ],
+          "choosing › arrow keys move the highlight, and wrap": [
+            "Trigger Menu arrow keys move the highlight and wrap, and without loop stop at the ends"
+          ],
+          "choosing › a disabled item can be highlighted but not chosen": [
+            "Trigger Menu a disabled person can be highlighted but not chosen"
+          ],
+          "choosing › clicking an item inserts it and keeps focus and the caret in the field": [
+            "Trigger Menu a click on a person inserts it, keeping focus and the caret in the field, and text after the caret stays where it was"
+          ],
+          "choosing › text after the caret stays where it was": [
+            "Trigger Menu a click on a person inserts it, keeping focus and the caret in the field, and text after the caret stays where it was"
+          ],
+          "dismissing › Escape closes the list, keeps the text and focus": {
+            "tests": [
+              "Trigger Menu Escape closes the list and keeps the text and focus, and the dismissed match stays closed through caret moves, typing and clicks",
+              "Trigger Menu Tab with nothing highlighted is left to the page, and Escape on an open list is prevented, as Home and End close it"
+            ],
+            "gap": "change and open-change reasons"
+          },
+          "dismissing › a dismissed match stays closed through caret moves, typing in it and clicks": [
+            "Trigger Menu Escape closes the list and keeps the text and focus, and the dismissed match stays closed through caret moves, typing and clicks",
+            "Trigger Menu opening, query, highlight, insertion, dismissal and closing follow upstream's trigger menu over every event sequence in the recorded corpus"
+          ],
+          "dismissing › a new trigger after a dismissed one opens": [
+            "Trigger Menu a new trigger after a dismissed one opens, and so does deleting and retyping the trigger",
+            "Trigger Menu opening, query, highlight, insertion, dismissal and closing follow upstream's trigger menu over every event sequence in the recorded corpus"
+          ],
+          "dismissing › deleting and retyping the trigger opens it again": [
+            "Trigger Menu a new trigger after a dismissed one opens, and so does deleting and retyping the trigger",
+            "Trigger Menu opening, query, highlight, insertion, dismissal and closing follow upstream's trigger menu over every event sequence in the recorded corpus"
+          ],
+          "dismissing › Ctrl+Space reopens a dismissed match": {
+            "tests": [
+              "Trigger Menu Control+Space reopens a dismissed match"
+            ],
+            "gap": "change and open-change reasons"
+          },
+          "dismissing › moving the caret out of the match closes the list": {
+            "tests": [
+              "Trigger Menu moving the caret out of the match closes the list, and so does a press outside"
+            ],
+            "gap": "change and open-change reasons"
+          },
+          "dismissing › pressing outside closes the list": [
+            "Trigger Menu moving the caret out of the match closes the list, and so does a press outside",
+            "Trigger Menu closes its list when focus moves to a field beside it whose ID starts with the menu's, an option's prefix included"
+          ],
+          "arguments › a command with arguments asks for each one, and Enter finishes with them": "gap: commands that ask for arguments, with a hint",
+          "arguments › Enter finishes once only optional arguments are left": "gap: commands that ask for arguments, with a hint",
+          "arguments › a free-text argument shows no list, and Enter takes the typed text": "gap: commands that ask for arguments, with a hint",
+          "arguments › Backspace past an argument's start goes back a level": "gap: commands that ask for arguments, with a hint",
+          "arguments › Escape in an argument keeps the inserted text": "gap: commands that ask for arguments, with a hint",
+          "arguments › an item that submits sends the form once inserted": "gap: items that submit their form once inserted, or continue with another trigger",
+          "loading › items load for the query": "gap: items loaded for the query, with a loading state",
+          "loading › a newer query aborts the older load, and only its results land": "gap: items loaded for the query, with a loading state",
+          "undo › Undo after choosing brings the query back, never a dead undo": "gap: undo of a choice, which brings the query back",
+          "input › the SDK's Textarea works as the field, and undo still works": {
+            "tests": [
+              "Trigger Menu highlights the first match, and Enter inserts it with a space, closes the list and reports the choice"
+            ],
+            "gap": [
+              "a field the caller renders, such as the SDK's Textarea, or another editor",
+              "undo of a choice, which brings the query back"
+            ]
+          },
+          "input › an <input> field works the same": [
+            "Trigger Menu in a single-line input is a combobox that says whether it is expanded, and choosing works the same"
+          ]
+        },
+        "tests/specs/trigger-menu.ssr.spec.ts": {
+          "the field hydrates without mismatches and opens the menu": "gap: server rendering"
+        },
+        "tests/specs/wrapped-content.spec.ts": {
+          "a trigger menu finds its content inside a fragment": "inapplicable: tests that the JavaScript primitive finds a part inside an element the caller wraps around it; a Contract component renders its own parts"
+        }
+      }
     }
   },
   "helpers": {
@@ -13500,6 +14267,102 @@
           "keepFocus › leaves focus that went somewhere else": [
             "Focus follows a task the caller moves to another list, and stays put when it moved elsewhere first",
             "WebKit: focus follows a task the caller moves to another list, a later removal recovers focus, and a later move leaves focus that went elsewhere"
+          ]
+        }
+      }
+    },
+    "fuzzyScore": {
+      "implementation": "command.contract",
+      "tests": [
+        "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+        "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
+      ],
+      "upstream": {
+        "packages/core/test/command.test.ts": {
+          "fuzzy scores › the whole text beats a prefix, which beats a word, a substring and scattered letters": [
+            "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+            "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
+          ],
+          "fuzzy scores › letters in order match across words, and word starts count most": [
+            "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+            "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
+          ],
+          "fuzzy scores › case and accents are ignored": {
+            "tests": [
+              "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+              "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
+            ],
+            "gap": "folding accents as the user's language does"
+          }
+        },
+        "packages/core/test/filter-rank.test.ts": {
+          "Combobox sorts items by a filter function's score, best first": "unrelated: tests Combobox's filter function, which this package's Combobox does not take, with fuzzyScore as its scorer",
+          "Select sorts searched items by a filter function's score": "unrelated: tests Select's searched items, which this package's native Select does not have, with fuzzyScore as its scorer"
+        },
+        "packages/core/test/match.test.ts": {
+          "match ranges › the fuzzy scorer and its ranges agree": {
+            "tests": [
+              "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+              "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
+            ],
+            "gap": "folding accents as the user's language does"
+          }
+        }
+      }
+    },
+    "matchRanges": {
+      "implementation": "command.contract",
+      "tests": [
+        "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+        "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
+      ],
+      "upstream": {
+        "packages/core/test/match.test.ts": {
+          "match ranges › contains marks where the text appears, in the original text": {
+            "tests": [
+              "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+              "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
+            ],
+            "gap": "folding accents as the user's language does"
+          },
+          "match ranges › startsWith marks the start, past a label's leading space": [
+            "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+            "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
+          ],
+          "match ranges › fuzzy prefers a word start, then marks each letter, joining neighbours": [
+            "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+            "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
+          ],
+          "match ranges › no query and no match leave the text whole": [
+            "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+            "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
+          ],
+          "match ranges › the fuzzy scorer and its ranges agree": {
+            "tests": [
+              "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+              "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
+            ],
+            "gap": "folding accents as the user's language does"
+          },
+          "10,000 items › filtering and marking every match stay well under a frame": "inapplicable: times the JavaScript functions in Node against a frame; Exact's list-step budget, not time, bounds what this package's helpers take in one evaluation"
+        }
+      }
+    },
+    "matchSegments": {
+      "implementation": "command.contract",
+      "tests": [
+        "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+        "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
+      ],
+      "upstream": {
+        "packages/core/test/match.test.ts": {
+          "match ranges › contains marks where the text appears, in the original text": [
+            "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+            "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
+          ],
+          "match ranges › no query and no match leave the text whole": [
+            "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+            "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
           ]
         }
       }

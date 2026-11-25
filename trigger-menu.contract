@@ -1,0 +1,257 @@
+use Label from "./label.contract"
+use ListboxGroup, ListboxOption, ListboxRow, listboxAt, listboxPart, listboxRunsOf, listboxStepKey from "./listbox.contract"
+use popoverArea, popoverFlips, popoverMarginBottom, popoverMarginLeft, popoverMarginRight, popoverMarginTop from "./popover.contract"
+
+shape TriggerRule
+  char: string
+  boundary: string
+  spaces: number
+  maxLength: number
+  filter: string
+
+shape TriggerMenuItem
+  value: string
+  label: string
+  keywords: string[]
+  disabled: bool
+  group: string
+  trigger: string
+
+shape TriggerMatch
+  found: bool
+  rule: number
+  trigger: string
+  start: number
+  end: number
+  query: string
+
+shape TriggerDismissed
+  trigger: string
+  start: number
+  end: number
+
+shape TriggerWindow
+  text: string
+  source: string
+  offset: number
+  chars: string[]
+  min: number
+
+shape TriggerMemory
+  text: string
+  start: number
+  end: number
+  active: bool
+  open: bool
+  rule: number
+  trigger: string
+  at: number
+  query: string
+  highlighted: string
+  navigated: bool
+  dismissed: TriggerDismissed[]
+  placed: bool
+  x: number
+  y: number
+  h: number
+  composing: bool
+
+shape TriggerResult
+  memory: TriggerMemory
+  start: TriggerMemory
+  prevent: bool
+  place: bool
+  insert: string
+  from: number
+  to: number
+  chosen: string
+  changed: bool
+
+shape TriggerEdit
+  from: number
+  to: number
+  inserted: number
+
+shape TriggerKeys
+  shift: bool
+  ctrl: bool
+  alt: bool
+  meta: bool
+  composing: bool
+
+shape TriggerView
+  entries: TriggerMenuItem[]
+  memory: TriggerMemory
+
+fn triggerNormal(text: string): string = text.replaceAll("＠", "@").replaceAll("＃", "#").replaceAll("／", "/").replaceAll("＋", "+").replaceAll("：", ":").replaceAll("［", "[")
+fn triggerSpace(c: string): bool = c != "" and " \t\n\u{d}\u{b}\u{c}\u{a0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}\u{feff}".includes(c)
+fn triggerOpener(c: string): bool = c != "" and "([{\"'\u{fffc}".includes(c)
+fn triggerWordy(c: string): bool = c == "_" or c == "-" or c == "." or "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".includes(c)
+fn triggerAscii(c: string): bool = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~\t\n\u{d}\u{b}\u{c}\u{7f}".includes(c)
+fn triggerMark(c: string): bool = "\u{fffc}\u{fffd}\u{a1}\u{a7}\u{a9}\u{ab}\u{ae}\u{b0}\u{b1}\u{b6}\u{b7}\u{bb}\u{bf}\u{d7}\u{f7}\u{2010}\u{2011}\u{2012}\u{2013}\u{2014}\u{2015}\u{2018}\u{2019}\u{201a}\u{201c}\u{201d}\u{201e}\u{2020}\u{2021}\u{2022}\u{2026}\u{2030}\u{2032}\u{2033}\u{2039}\u{203a}\u{20ac}\u{a3}\u{a5}\u{a2}\u{2122}\u{3001}\u{3002}\u{300c}\u{300d}\u{300e}\u{300f}\u{3010}\u{3011}\u{3008}\u{3009}\u{300a}\u{300b}\u{30fb}\u{ff01}\u{ff1f}\u{ff0c}\u{ff0e}\u{ff1a}\u{ff1b}\u{ff08}\u{ff09}\u{ff5e}\u{ff61}\u{ff62}\u{ff63}\u{ff64}".includes(c)
+fn triggerPattern(c: string): bool = c != "" and (triggerWordy(c) or not (triggerAscii(c) or triggerSpace(c) or triggerMark(c)))
+fn triggerLongest(rules: TriggerRule[]): number = match sortBy(rules.map(r => r.maxLength + r.char.length), n => n, "desc").at(0) { case some(n) => n, case none => 0 }
+fn triggerLookBehind(rules: TriggerRule[]): number = triggerLongest(rules) + 1
+fn triggerWindowOf(text: string, offset: number, min: number): TriggerWindow = TriggerWindow(text=text, source=triggerNormal(text), offset=offset, chars=triggerNormal(text).split(""), min=min)
+fn triggerCharAt(chars: string[], at: number): string = listboxAt(chars, at)
+fn triggerLastWhere(flags: bool[]): number = match sortBy(range(flags.length).filter(i => match flags.at(i) { case some(f) => f, case none => false }), i => i, "desc").at(0) { case some(i) => i, case none => -1 }
+fn triggerContinues(rules: TriggerRule[], c: string): bool = triggerPattern(c) or rules.filter(r => r.char.includes(c) or (c == " " and r.spaces != 0)).length > 0
+fn triggerBoundary(w: TriggerWindow, i: number, boundary: string): bool = boundary == "anywhere" or w.offset + i == 0 ? true : boundary == "start" ? false : i == 0 ? false : boundary == "line" ? triggerCharAt(w.chars, i - 1) == "\n" : triggerSpace(triggerCharAt(w.chars, i - 1)) or triggerOpener(triggerCharAt(w.chars, i - 1))
+fn triggerSpacesFrom(spaces: number[], q: number): number = spaces.filter(k => k >= q).length
+fn triggerWordsOk(r: TriggerRule, w: TriggerWindow, spaces: number[], q: number): bool = r.spaces <= 0 ? true : 1 + triggerSpacesFrom(spaces, q) - (q < w.chars.length and triggerCharAt(w.chars, w.chars.length - 1) == " " ? 1 : 0) <= r.spaces
+fn triggerQueryOk(r: TriggerRule, w: TriggerWindow, bad: number, badSpace: number, double: number, spaces: number[], q: number): bool = w.chars.length - q <= r.maxLength and (q >= w.chars.length or not triggerSpace(triggerCharAt(w.chars, q))) and (r.spaces == 0 ? bad < q : badSpace < q and double - 1 < q) and triggerWordsOk(r, w, spaces, q)
+fn triggerRuleAt(rules: TriggerRule[], w: TriggerWindow, bad: number, badSpace: number, double: number, spaces: number[], i: number): number = match range(rules.length).filter(ri => match rules.at(ri) { case some(r) => r.char != "" and w.source.slice(i).startsWith(r.char) and triggerQueryOk(r, w, bad, badSpace, double, spaces, i + r.char.length) and triggerBoundary(w, i, r.boundary), case none => false }).at(0) { case some(ri) => ri, case none => -1 }
+fn triggerRuleChar(rules: TriggerRule[], ri: number): string = match rules.at(ri) { case some(r) => r.char, case none => "" }
+fn triggerHit(rules: TriggerRule[], w: TriggerWindow, i: number, ri: number): TriggerMatch = TriggerMatch(found=true, rule=ri, trigger=triggerRuleChar(rules, ri), start=w.offset + i, end=w.offset + w.chars.length, query=w.text.slice(i + triggerRuleChar(rules, ri).length))
+fn triggerNone(): TriggerMatch = TriggerMatch(found=false, rule=-1, trigger="", start=-1, end=-1, query="")
+fn triggerPicked(rules: TriggerRule[], w: TriggerWindow, hits: number[], stop: number): TriggerMatch = match sortBy(range(hits.length).filter(i => i >= stop and triggerNumberAt(hits, i) >= 0), i => i, "desc").at(0) { case some(i) => triggerHit(rules, w, i, triggerNumberAt(hits, i)), case none => triggerNone() }
+fn triggerNumberAt(xs: number[], at: number): number = match xs.at(at) { case some(n) => n, case none => -1 }
+fn triggerScan(rules: TriggerRule[], w: TriggerWindow, bad: number, badSpace: number, double: number, spaces: number[], stop: number): TriggerMatch = triggerPicked(rules, w, range(w.chars.length).map(i => i < stop ? -1 : triggerRuleAt(rules, w, bad, badSpace, double, spaces, i)), stop)
+fn triggerScanWindow(rules: TriggerRule[], w: TriggerWindow): TriggerMatch = triggerScan(rules, w, triggerLastWhere(w.chars.map(c => not triggerPattern(c))), triggerLastWhere(w.chars.map(c => c != " " and not triggerPattern(c))), triggerLastWhere(range(w.chars.length).map(k => k > 0 and triggerCharAt(w.chars, k) == " " and triggerCharAt(w.chars, k - 1) == " ")), range(w.chars.length).filter(k => triggerCharAt(w.chars, k) == " "), max(w.min, triggerLastWhere(w.chars.map(c => not triggerContinues(rules, c)))))
+fn triggerFindFrom(text: string, offset: number, rules: TriggerRule[], from: number, limit: number): TriggerMatch = triggerScanWindow(rules, triggerWindowOf(text.slice(from), offset + from, text.length - limit - from > 0 ? text.length - limit - from : 0))
+fn findTriggerMatch(text: string, offset: number, rules: TriggerRule[]): TriggerMatch = rules.length == 0 ? triggerNone() : triggerFindFrom(text, offset, rules, max(0, text.length - triggerLookBehind(rules) - 1), triggerLookBehind(rules))
+fn triggerMatchBefore(text: string, caret: number, rules: TriggerRule[]): TriggerMatch = rules.length == 0 ? triggerNone() : triggerScanWindow(rules, triggerWindowOf(text.slice(max(0, caret - triggerLookBehind(rules)), caret), max(0, caret - triggerLookBehind(rules)), 0))
+fn mapDismissed(d: TriggerDismissed, from: number, to: number, inserted: number): option<TriggerDismissed> = to <= d.start ? some(TriggerDismissed(d, start=d.start + inserted - (to - from), end=d.end + inserted - (to - from))) : from < d.start + d.trigger.length ? none : from <= d.end ? some(TriggerDismissed(d, end=max(d.start + d.trigger.length, d.end + inserted - (to - from)))) : some(d)
+fn triggerInsertText(trigger: string, label: string): string = `${trigger}${label} `
+
+fn triggerFold(text: string): string = text.toLowerCase()
+fn triggerTextMatches(text: string, needle: string, mode: string): bool = mode == "startsWith" ? triggerFold(text).trim().startsWith(needle) : triggerFold(text).includes(needle)
+fn triggerMatches(o: TriggerMenuItem, needle: string, mode: string): bool = triggerTextMatches(o.label, needle, mode) or (o.keywords.length > 0 and o.keywords.filter(k => triggerTextMatches(k, needle, mode)).length > 0)
+fn triggerRuleFilter(rules: TriggerRule[], ri: number): string = match rules.at(ri) { case some(r) => r.filter, case none => "contains" }
+fn triggerListed(items: TriggerMenuItem[], trigger: string, needle: string, mode: string): TriggerMenuItem[] = needle == "" or mode == "none" ? items.filter(o => o.trigger == trigger) : items.filter(o => o.trigger == trigger and triggerMatches(o, needle, mode))
+fn triggerEntries(items: TriggerMenuItem[], rules: TriggerRule[], m: TriggerMemory): TriggerMenuItem[] = not m.active ? [] : triggerListed(items, m.trigger, triggerFold(m.query.trim()), triggerRuleFilter(rules, m.rule))
+
+fn triggerFresh(text: string): TriggerMemory = TriggerMemory(text=text, start=text.length, end=text.length, active=false, open=false, rule=-1, trigger="", at=-1, query="", highlighted="", navigated=false, dismissed=[], placed=false, x=0, y=0, h=0, composing=false)
+fn triggerIdle(m: TriggerMemory): TriggerResult = TriggerResult(memory=m, start=m, prevent=false, place=false, insert="", from=0, to=0, chosen="", changed=false)
+fn triggerHas(entries: TriggerMenuItem[], key: string): bool = key != "" and entries.filter(o => o.value == key).length > 0
+fn triggerFirst(entries: TriggerMenuItem[]): string = listboxAt(entries.filter(o => not o.disabled).map(o => o.value), 0) != "" ? listboxAt(entries.filter(o => not o.disabled).map(o => o.value), 0) : listboxAt(entries.map(o => o.value), 0)
+fn triggerSettled(entries: TriggerMenuItem[], m: TriggerMemory, auto: bool): string = auto and entries.length > 0 ? (triggerHas(entries, m.highlighted) and m.navigated ? m.highlighted : triggerFirst(entries)) : triggerHas(entries, m.highlighted) ? m.highlighted : ""
+fn triggerShown(entries: TriggerMenuItem[], m: TriggerMemory, auto: bool, hasEmpty: bool): TriggerMemory = TriggerMemory(m, open=(m.active and (entries.length > 0 or hasEmpty)), highlighted=triggerSettled(entries, m, auto))
+fn triggerEnter(items: TriggerMenuItem[], rules: TriggerRule[], m: TriggerMemory, found: TriggerMatch, auto: bool, hasEmpty: bool): TriggerMemory = triggerEntered(items, rules, TriggerMemory(m, active=true, rule=found.rule, trigger=found.trigger, at=found.start, query=found.query, navigated=false, placed=(m.placed and m.active and m.at == found.start)), auto, hasEmpty)
+fn triggerEntered(items: TriggerMenuItem[], rules: TriggerRule[], m: TriggerMemory, auto: bool, hasEmpty: bool): TriggerMemory = triggerShown(triggerEntries(items, rules, m), m, auto, hasEmpty)
+fn triggerEnd(m: TriggerMemory, dismiss: bool): TriggerMemory = TriggerMemory(m, active=false, open=false, rule=-1, trigger="", at=-1, query="", highlighted="", navigated=false, placed=false, dismissed=(dismiss and m.active ? m.dismissed.concat([TriggerDismissed(trigger=m.trigger, start=m.at, end=max(m.end, m.at + m.trigger.length + m.query.length))]) : m.dismissed))
+fn triggerDismissedAt(m: TriggerMemory, found: TriggerMatch): bool = m.dismissed.filter(d => d.start == found.start and d.trigger == found.trigger).length > 0
+fn triggerPlaceIf(r: TriggerResult): TriggerResult = TriggerResult(r, place=(r.memory.open and not r.memory.placed))
+fn triggerEditOf(m: TriggerMemory, length: number, caret: number): TriggerEdit = m.start != m.end ? TriggerEdit(from=m.start, to=m.end, inserted=length - m.text.length + m.end - m.start) : length < m.text.length ? (caret < m.end ? TriggerEdit(from=caret, to=m.end, inserted=0) : TriggerEdit(from=m.end, to=m.end + m.text.length - length, inserted=0)) : TriggerEdit(from=m.end, to=m.end, inserted=length - m.text.length)
+fn triggerMapAll(dismissed: TriggerDismissed[], edit: TriggerEdit): TriggerDismissed[] = dismissed.map(d => mapDismissed(d, edit.from, edit.to, edit.inserted)).filter(d => d != none).map(d => match d { case some(x) => x, case none => TriggerDismissed(trigger="", start=0, end=0) })
+fn triggerTouched(edit: TriggerEdit, found: TriggerMatch): bool = edit.from <= found.end and edit.from + edit.inserted >= found.start
+fn triggerUserEdit(items: TriggerMenuItem[], rules: TriggerRule[], m: TriggerMemory, edit: TriggerEdit, found: TriggerMatch, auto: bool, hasEmpty: bool): TriggerMemory = not found.found or triggerDismissedAt(m, found) or (not (m.active and m.at == found.start and m.trigger == found.trigger) and not triggerTouched(edit, found)) ? (m.active ? triggerEnd(m, false) : m) : triggerEnter(items, rules, m, found, auto, hasEmpty)
+fn triggerInputWith(items: TriggerMenuItem[], rules: TriggerRule[], before: TriggerMemory, m: TriggerMemory, edit: TriggerEdit, user: bool, found: TriggerMatch, auto: bool, hasEmpty: bool): TriggerResult = triggerPlaceIf(TriggerResult(triggerIdle(before), memory=(user ? triggerUserEdit(items, rules, m, edit, m.start == m.end ? found : triggerNone(), auto, hasEmpty) : m), changed=true))
+fn triggerEdited(before: TriggerMemory, text: string, start: number, end: number, edit: TriggerEdit): TriggerMemory = TriggerMemory(before, text=text, start=start, end=end, dismissed=triggerMapAll(before.dismissed, edit))
+fn triggerInputEdit(items: TriggerMenuItem[], rules: TriggerRule[], m: TriggerMemory, text: string, start: number, end: number, user: bool, found: TriggerMatch, auto: bool, hasEmpty: bool, edit: TriggerEdit): TriggerResult = triggerInputWith(items, rules, m, triggerEdited(m, text, start, end, edit), edit, user, found, auto, hasEmpty)
+fn triggerInputFound(items: TriggerMenuItem[], rules: TriggerRule[], m: TriggerMemory, text: string, start: number, end: number, inputType: string, composing: bool, auto: bool, hasEmpty: bool, found: TriggerMatch): TriggerResult = composing ? TriggerResult(triggerIdle(m), memory=TriggerMemory(m, composing=true), changed=true) : triggerInputEdit(items, rules, TriggerMemory(m, composing=false), text, start, end, inputType != "insertReplacementText", found, auto, hasEmpty, triggerEditOf(m, text.length, end))
+fn triggerInput(items: TriggerMenuItem[], rules: TriggerRule[], m: TriggerMemory, text: string, start: number, end: number, inputType: string, composing: bool, auto: bool, hasEmpty: bool): TriggerResult = triggerInputFound(items, rules, m, text, start, end, inputType, composing, auto, hasEmpty, composing or inputType == "insertReplacementText" ? triggerNone() : triggerMatchBefore(text, end, rules))
+fn triggerSelectedWith(m: TriggerMemory, found: TriggerMatch): TriggerMemory = not m.active ? m : m.start != m.end or m.end < m.at + m.trigger.length ? triggerEnd(m, false) : found.start != m.at ? triggerEnd(m, false) : m
+fn triggerSelectedFound(items: TriggerMenuItem[], m: TriggerMemory, rules: TriggerRule[], text: string, start: number, end: number, auto: bool, hasEmpty: bool, found: TriggerMatch): TriggerResult = m.composing and text != m.text ? triggerInputEdit(items, rules, TriggerMemory(m, composing=false), text, start, end, true, found, auto, hasEmpty, triggerEditOf(m, text.length, end)) : TriggerResult(triggerIdle(m), memory=triggerSelectedWith(TriggerMemory(m, text=text, start=start, end=end), found))
+fn triggerSelected(items: TriggerMenuItem[], m: TriggerMemory, rules: TriggerRule[], text: string, start: number, end: number, auto: bool, hasEmpty: bool): TriggerResult = triggerSelectedFound(items, m, rules, text, start, end, auto, hasEmpty, (m.active or m.composing) and start == end ? triggerMatchBefore(text, end, rules) : triggerNone())
+fn triggerChoose(entries: TriggerMenuItem[], r: TriggerResult, key: string): TriggerResult = match entries.filter(o => o.value == key and not o.disabled).at(0) { case some(o) => TriggerResult(r, memory=triggerEnd(r.memory, false), insert=triggerInsertText(r.memory.trigger, o.label), from=r.memory.at, to=r.memory.end, chosen=o.value), case none => r }
+fn triggerOptions(entries: TriggerMenuItem[]): ListboxOption[] = entries.map(o => ListboxOption(value=o.value, label=o.label, disabled=false, group=o.group))
+fn triggerStepOf(k: string): number = k == "ArrowDown" ? 1 : k == "ArrowUp" ? -1 : k == "PageDown" ? 10 : k == "PageUp" ? -10 : 0
+fn triggerMove(entries: TriggerMenuItem[], r: TriggerResult, k: string, loop: bool): TriggerResult = TriggerResult(r, prevent=true, memory=TriggerMemory(r.memory, navigated=true, highlighted=(listboxStepKey(triggerOptions(entries), r.memory.highlighted, triggerStepOf(k), loop and (k == "ArrowDown" or k == "ArrowUp")) != "" ? listboxStepKey(triggerOptions(entries), r.memory.highlighted, triggerStepOf(k), loop and (k == "ArrowDown" or k == "ArrowUp")) : r.memory.highlighted)))
+fn triggerPlain(e: TriggerKeys): bool = not e.shift and not e.alt and not e.ctrl and not e.meta
+fn triggerKeyed(entries: TriggerMenuItem[], r: TriggerResult, k: string, e: TriggerKeys, loop: bool): TriggerResult = not r.memory.active ? r : triggerStepOf(k) != 0 ? (r.memory.open and not ((k == "ArrowDown" or k == "ArrowUp") and (e.alt or e.meta)) ? triggerMove(entries, r, k, loop) : r) : k == "Enter" ? (triggerPlain(e) and r.memory.open ? triggerChoose(entries, TriggerResult(r, prevent=true), r.memory.highlighted) : r) : k == "Tab" ? (triggerPlain(e) and r.memory.open and r.memory.highlighted != "" ? triggerChoose(entries, TriggerResult(r, prevent=true), r.memory.highlighted) : r) : k == "Escape" ? TriggerResult(r, prevent=true, memory=triggerEnd(r.memory, true)) : k == "Home" or k == "End" ? TriggerResult(r, memory=triggerEnd(r.memory, false)) : r
+fn triggerReopen(items: TriggerMenuItem[], rules: TriggerRule[], m: TriggerMemory, auto: bool, hasEmpty: bool, found: TriggerMatch): TriggerResult = not found.found ? triggerIdle(m) : triggerPlaceIf(TriggerResult(triggerIdle(m), prevent=true, memory=triggerEnter(items, rules, TriggerMemory(m, dismissed=m.dismissed.filter(d => d.start != found.start)), found, auto, hasEmpty)))
+fn triggerKey(items: TriggerMenuItem[], rules: TriggerRule[], v: TriggerView, m: TriggerMemory, k: string, e: TriggerKeys, auto: bool, loop: bool, hasEmpty: bool): TriggerResult = e.composing ? triggerIdle(m) : k == " " and e.ctrl and not e.meta and not e.alt and not e.shift ? triggerReopen(items, rules, m, auto, hasEmpty, m.start == m.end ? triggerMatchBefore(m.text, m.end, rules) : triggerNone()) : triggerKeyed(v.entries, triggerIdle(m), k, e, loop)
+fn triggerPress(v: TriggerView, m: TriggerMemory, key: string): TriggerResult = triggerChoose(v.entries, triggerIdle(m), key)
+fn triggerHover(v: TriggerView, m: TriggerMemory, key: string, disabled: bool): TriggerResult = disabled or not m.open or m.highlighted == key ? triggerIdle(m) : TriggerResult(triggerIdle(m), memory=TriggerMemory(m, highlighted=key))
+fn triggerLeave(m: TriggerMemory): TriggerResult = TriggerResult(triggerIdle(m), memory=triggerEnd(m, false))
+fn triggerPlaced(m: TriggerMemory, g: Geometry, f: Geometry): TriggerMemory = g.unavailable or g.provisional or f.unavailable or f.provisional ? TriggerMemory(m, placed=false) : TriggerMemory(m, placed=true, x=g.x - f.x, y=g.y - f.y, h=g.height)
+fn triggerOwnPart(id: string, v: TriggerView, other: string): bool = other == id or other == `${id}-label` or other == `${id}-field` or other == `${id}-content` or other == `${id}-list` or other == `${id}-empty` or (other.startsWith(`${id}-option-`) and v.entries.filter(o => other == `${id}-option-${listboxPart(o.value)}`).length > 0) or (other.startsWith(`${id}-group-`) and v.entries.filter(o => o.group != "" and other == `${id}-group-${listboxPart(o.group)}`).length > 0)
+fn triggerRowsOf(entries: TriggerMenuItem[], highlighted: string): ListboxRow[] = entries.map(o => ListboxRow(value=o.value, label=o.label, disabled=o.disabled, group=o.group, part=listboxPart(o.value), selected=(o.value == highlighted), stop=false))
+
+component TriggerMenu
+  props
+    id: string
+    label: string
+    placeholder: string
+    value: string
+    multiline: bool
+    triggers: TriggerRule[]
+    items: TriggerMenuItem[]
+    groups: ListboxGroup[]
+    autoHighlight: bool
+    loop: bool
+    empty: string
+    disabled: bool
+    onChange: action
+    onSelect: action
+    onQueryChange: action
+    onOpenChange: action
+  state memory = triggerFresh(value)
+  derive optionPrefix = `${id}-option-`
+  derive contentId = `${id}-content`
+  action commit(r: TriggerResult)
+    if r.place and multiline
+      let placed = triggerPlaced(r.memory, rangeFrame(id, r.memory.at, r.memory.at), frame(`${id}-field`))
+      memory = placed
+      if placed.open and not r.start.open
+        showPopover(contentId, source=(placed.placed ? `${id}-anchor` : `${id}-field`))
+    else
+      memory = r.memory
+      if r.memory.open and not r.start.open
+        showPopover(contentId, source=(multiline and r.memory.placed ? `${id}-anchor` : `${id}-field`))
+    if r.prevent
+      preventDefault()
+    if r.start.open and not r.memory.open
+      hidePopover(contentId)
+    if r.changed
+      onChange(r.memory.text)
+    if r.memory.active and r.memory.query != r.start.query
+      onQueryChange(r.memory.query)
+    if r.memory.open != r.start.open
+      onOpenChange(r.memory.open)
+    if r.insert != ""
+      setRangeText(id, r.insert, r.from, r.to, "end")
+    if r.chosen != ""
+      onSelect(r.chosen)
+    if r.memory.open and r.memory.highlighted != "" and r.memory.highlighted != r.start.highlighted
+      scrollIntoView(`${optionPrefix}${listboxPart(r.memory.highlighted)}`, block="nearest", behavior="instant")
+  action typed(text: string, e: InputEvent)
+    commit(triggerInput(items, triggers, memory, text, e.selectionStart, e.selectionEnd, e.inputType, e.isComposing, autoHighlight, empty != ""))
+  action moved(e: InputEvent)
+    commit(triggerSelected(items, memory, triggers, e.value, e.selectionStart, e.selectionEnd, autoHighlight, empty != ""))
+  action keyed(v: TriggerView, k: string, e: KeyboardEvent)
+    commit(triggerKey(items, triggers, v, memory, k, TriggerKeys(shift=e.shiftKey, ctrl=e.ctrlKey, alt=e.altKey, meta=e.metaKey, composing=e.isComposing), autoHighlight, loop, empty != ""))
+  action pressed(v: TriggerView, key: string)
+    commit(triggerPress(v, memory, key))
+  action hovered(v: TriggerView, key: string, disabled: bool, e: PointerEvent)
+    if e.pointerType != "touch"
+      commit(triggerHover(v, memory, key, disabled))
+  action reposition(width: number, height: number)
+    if memory.active and memory.open and memory.placed
+      memory = triggerPlaced(memory, rangeFrame(id, memory.at, memory.at), frame(`${id}-field`))
+  action left(v: TriggerView, e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        if memory.active and not triggerOwnPart(id, v, other)
+          commit(triggerLeave(memory))
+      case none
+        if memory.active
+          commit(triggerLeave(memory))
+  view
+    for v in [TriggerView(entries=triggerEntries(items, triggers, memory), memory=memory)] key="view"
+      for u in [listboxRunsOf(triggerRowsOf(v.entries, memory.highlighted), groups)] key="runs"
+        column id=`${id}-root` testId=`${id}-root` gap=4 min-width=0 focusout=left(v)
+          Label(id=`${id}-label`, control=id, label=label, disabled=disabled)
+          column id=`${id}-field` testId=`${id}-field` min-width=0 position="relative"
+            row id=`${id}-anchor` testId=`${id}-anchor` aria-hidden=true position="absolute" left=`${memory.x}px` top=`${memory.y}px` width=1 height=`${memory.h}px` pointer-events="none"
+            if multiline
+              textarea id=id testId=id resize=reposition scroll=reposition value=value placeholder=placeholder aria-labelledby=`${id}-label` aria-haspopup="listbox" aria-controls=(memory.open ? `${id}-list` : "") aria-activedescendant=(memory.open and memory.navigated and memory.highlighted != "" ? `${optionPrefix}${listboxPart(memory.highlighted)}` : "") disabled=disabled input=typed selectionchange=moved key=keyed(v) min-height="4rem" min-width=0 padding=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8
+            else
+              input id=id testId=id role="combobox" value=value placeholder=placeholder autocomplete="off" autocapitalize="none" spellcheck=false aria-labelledby=`${id}-label` aria-expanded=memory.open aria-controls=(memory.open ? `${id}-list` : "") aria-activedescendant=(memory.open and memory.navigated and memory.highlighted != "" ? `${optionPrefix}${listboxPart(memory.highlighted)}` : "") disabled=disabled input=typed selectionchange=moved key=keyed(v) min-width=0 padding=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8
+          column id=contentId testId=contentId popover="manual" retainFocus=true position-area=popoverArea("bottom", "start") position-try-fallbacks=popoverFlips("bottom", "start") margin=0 margin-top=popoverMarginTop("bottom", "start", 4) margin-bottom=popoverMarginBottom("bottom", "start", 4) margin-left=popoverMarginLeft("bottom", "start", 4) margin-right=popoverMarginRight("bottom", "start", 4) padding=4 gap=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(12rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))"
+            text (memory.open and v.entries.length == 0 ? empty : "") id=`${id}-empty` testId=`${id}-empty`
+            column id=`${id}-list` testId=`${id}-list` role="listbox" aria-labelledby=`${id}-label` gap=2 overflow-y="auto" max-height="240px"
+              for run in u key=run.key
+                if not run.first
+                  row role="none" aria-hidden=true height=1 margin-top=2 margin-bottom=2 background-color="-exact-separator"
+                if run.group == ""
+                  for item in run.rows key=item.value
+                    row id=`${optionPrefix}${item.part}` testId=`${optionPrefix}${item.part}` role="option" aria-selected=item.selected aria-disabled=item.disabled tabindex=-1 retainFocus=true press=pressed(v, item.value) pointermove=hovered(v, item.value, item.disabled) padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=(item.disabled ? 0.5 : 1) background-color=(item.selected ? "-exact-separator" : "transparent")
+                      text item.label
+                else
+                  column id=`${id}-group-${run.part}` testId=`${id}-group-${run.part}` role="group" aria-labelledby=`${id}-grouplabel-${run.part}` gap=2
+                    text run.label id=`${id}-grouplabel-${run.part}` testId=`${id}-grouplabel-${run.part}` font="-exact-footnote" padding-left=8
+                    for item in run.rows key=item.value
+                      row id=`${optionPrefix}${item.part}` testId=`${optionPrefix}${item.part}` role="option" aria-selected=item.selected aria-disabled=item.disabled tabindex=-1 retainFocus=true press=pressed(v, item.value) pointermove=hovered(v, item.value, item.disabled) padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=(item.disabled ? 0.5 : 1) background-color=(item.selected ? "-exact-separator" : "transparent")
+                        text item.label

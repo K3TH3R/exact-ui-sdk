@@ -1,0 +1,212 @@
+use Command, CommandItem, CommandMemory, MatchRange, CommandResult, CommandRun, CommandView, commandFresh, commandKey, commandPress, commandRowsOf, commandRunsOf, commandTyped, commandViewOf, fuzzyScore, matchRanges, matchSegments from "exact-ui-sdk/command"
+use Dialog from "exact-ui-sdk/dialog"
+use ListboxGroup, listboxAt from "exact-ui-sdk/listbox"
+
+fn pageId(config: string): string = `page-${config.replaceAll(" ", "_").replaceAll("=", "-").replaceAll(",", "-")}`
+fn flagOn(config: string, name: string): bool = config.split(" ").includes(name)
+fn flagValue(config: string, name: string): string = match config.split(" ").filter(part => part.startsWith(`${name}=`)).at(0) { case some(part) => part.slice(name.length + 1), case none => "" }
+fn command(value: string, label: string, group: string): CommandItem = CommandItem(value=value, label=label, keywords=[], disabled=false, group=group, shortcut="", page="")
+fn fixtureCommands(): CommandItem[] = [command("calendar", "Calendar", "suggestions"), CommandItem(command("emoji", "Search Emoji", "suggestions"), keywords=["smiley"]), CommandItem(command("calculator", "Calculator", "suggestions"), disabled=true), CommandItem(command("profile", "Profile", "settings"), shortcut="Control+P"), CommandItem(command("billing", "Billing", "settings"), shortcut="Control+B"), command("theme", "Change theme…", "settings"), CommandItem(command("settings", "Settings", "settings"), shortcut="Meta+S Control+S"), CommandItem(command("light", "Light", ""), page="theme"), CommandItem(command("dark", "Dark", ""), page="theme"), CommandItem(command("system", "System", ""), page="theme")]
+fn fixtureGroups(): ListboxGroup[] = [ListboxGroup(value="suggestions", label="Suggestions"), ListboxGroup(value="settings", label="Settings")]
+fn manyCommands(n: number): CommandItem[] = range(n).map(i => command(`item-${i + 1}`, `Item ${i + 1}`, ""))
+fn richCommands(n: number): CommandItem[] = range(n).map(i => CommandItem(value=`item-${i + 1}`, label=`Item ${i + 1}`, keywords=(i % 3 == 0 ? [`kw${i}`, `alt${i}`] : []), disabled=false, group=(i % 20 == 0 ? "" : `g${floor(i / 20)}`), shortcut="", page=""))
+fn richGroups(n: number): ListboxGroup[] = range(floor(n / 20) + 1).map(g => ListboxGroup(value=`g${g}`, label=`Group ${g}`))
+fn pageCount(config: string, name: string): number = match parseNumber(flagValue(config, name)) { case some(n) => n, case none => 0 }
+fn pageGroups(config: string): ListboxGroup[] = flagValue(config, "rich") != "" ? richGroups(pageCount(config, "rich")) : fixtureGroups()
+fn pageChild(config: string): CommandItem[] = flagOn(config, "child") ? [CommandItem(command("child-a", "Child", "settings"), page="child")] : []
+fn pageCommands(config: string): CommandItem[] = pageCommandsBase(config).concat(pageChild(config))
+fn pageCommandsBase(config: string): CommandItem[] = flagValue(config, "rich") != "" ? richCommands(pageCount(config, "rich")) : flagValue(config, "long") != "" ? manyCommands(match parseNumber(flagValue(config, "long")) { case some(n) => n, case none => 0 }) : fixtureCommands()
+fn pageFilter(config: string): string = flagValue(config, "filter") == "" ? "fuzzy" : flagValue(config, "filter")
+
+component Fixture
+  state page = ""
+  derive pages = ["commands", "commands noauto", "commands value=billing", "commands filter=contains", "commands filter=startsWith", "commands filter=none", "commands noloop", "commands dir=rtl", "commands long=1000", "commands long=9000 child", "commands rich=4500"]
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root" gap=8
+      if page == "corpus"
+        CorpusPage()
+      else if page == "kitchen-sink"
+        KitchenSinkPage()
+      else if page == "palette"
+        PalettePage()
+      else if page == "helpers"
+        HelpersPage()
+      else if page != ""
+        CommandsPage(config=page, onBack=showPage(""))
+      else
+        row flex-wrap="wrap" gap=4
+          for p in pages key=p
+            button p testId=pageId(p) press=showPage(p)
+          button "Palette page" testId="page-palette" press=showPage("palette")
+          button "Helpers page" testId="page-helpers" press=showPage("helpers")
+          button "Corpus page" testId="page-corpus" press=showPage("corpus")
+          button "Kitchen sink page" testId="page-kitchen-sink" press=showPage("kitchen-sink")
+
+component CommandsPage
+  props
+    config: string
+    onBack: action
+  state lastAction = ""
+  state lastHighlight = ""
+  state queryText = ""
+  state pagesText = ""
+  state items: CommandItem[] = pageCommands(config)
+  state groups: ListboxGroup[] = pageGroups(config)
+  action acted(value: string)
+    lastAction = `action:${value}`
+  action highlighted(value: string)
+    lastHighlight = value
+  action queried(text: string)
+    queryText = text
+  action paged(pages: string[])
+    pagesText = pages.join(",")
+  action keepBilling
+    items = [command("gamma", "Gamma", ""), CommandItem(command("billing", "Billing", "settings"), shortcut="Control+B")]
+  action dropBilling
+    items = [command("gamma", "Gamma", "")]
+  view
+    column gap=8 padding=8 direction=(flagValue(config, "dir") == "rtl" ? "rtl" : "ltr") testId="commands-page"
+      button "Before" testId="before"
+      Command(id="search", label="Search commands", placeholder="", items=items, groups=groups, filter=(pageFilter(config) == "contains" ? "contains" : pageFilter(config) == "startsWith" ? "startsWith" : pageFilter(config) == "none" ? "none" : "fuzzy"), autoHighlight=(not flagOn(config, "noauto")), loop=(not flagOn(config, "noloop")), defaultValue=flagValue(config, "value"), empty="No results found.", direction=(flagValue(config, "dir") == "rtl" ? "rtl" : "ltr"), maxHeight="320px", onAction=acted, onHighlight=highlighted, onQueryChange=queried, onPagesChange=paged)
+      button "After" testId="after"
+      row gap=8 flex-wrap="wrap"
+        button "Back to all pages" testId="back" press=onBack
+        button "Keep billing" testId="keep-billing" press=keepBilling
+        button "Drop billing" testId="drop-billing" press=dropBilling
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text lastHighlight testId="last-highlight" role="status" aria-label="Last highlight"
+      text queryText testId="query" role="status" aria-label="Query"
+      text pagesText testId="pages" role="status" aria-label="Pages"
+
+component PalettePage
+  state lastAction = ""
+  action acted(value: string)
+    lastAction = `action:${value}`
+    close("palette")
+  state heard = ""
+  state paged = ""
+  state closes = 0
+  action ignored(value: string)
+    heard = value
+  action ignoredPages(pages: string[])
+    paged = pages.join(",")
+  action closed
+    closes = closes + 1
+  view
+    column gap=8 padding=8 testId="palette-page"
+      button "Search" testId="palette-trigger" aria-keyshortcuts="Control+K" command="show-modal" commandfor="palette" aria-haspopup="dialog"
+      Dialog(id="palette", title="Command palette", description="", closeOnOutsidePress=true, onClose=closed)
+        Command(id="palette-search", label="Search commands", placeholder="Type a command or search…", items=fixtureCommands(), groups=fixtureGroups(), filter="fuzzy", autoHighlight=true, loop=true, defaultValue="", empty="No results found.", direction="ltr", maxHeight="320px", onAction=acted, onHighlight=ignored, onQueryChange=ignored, onPagesChange=ignoredPages)
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component HelpersPage
+  view
+    column gap=4 testId="helpers-page"
+      text ["Set", "Settings", "Quick setup", "Assets", "Show emoji teams"].map(t => `${fuzzyScore(t, "set")}`).join(" ") testId="scores-set"
+      text `${fuzzyScore("Git push", "gp")} ${fuzzyScore("Grep", "gp")} ${fuzzyScore("git push", "git ps")} ${fuzzyScore("Calendar", "xyz")} ${fuzzyScore("Calendar", "rac")} ${fuzzyScore("Éclair", "ÉCL")}` testId="scores-letters"
+      text matchSegments("Git push", matchRanges("Git push", "gp", "fuzzy")).map(s => s.match ? `[${s.text}]` : s.text).join("") testId="segments-fuzzy"
+      text [matchRanges("Git push", "pu", "fuzzy"), matchRanges("Git push", "gp", "fuzzy"), matchRanges("Git push", "gits", "fuzzy"), matchRanges("Calendar", "xyz", "fuzzy"), matchRanges("Apple", "ap", "startsWith"), matchRanges("\n  Apple", "ap", "startsWith"), matchRanges("Pineapple", "ap", "startsWith"), matchRanges("Apple", "  ", "contains")].map(rs => rs.map(r => `${r.start}-${r.end}`).join(",")).join(" ") testId="ranges-examples"
+      text [matchSegments("Crème brûlée", [MatchRange(start=6, end=11)]), matchSegments("Apple", [])].map(ss => ss.map(s => s.match ? `[${s.text}]` : s.text).join("")).join(" ") testId="segments-examples"
+      text [["Git push", "gp"], ["Settings", "set"]].map(p => `${fuzzyScore(listboxAt(p, 0), listboxAt(p, 1)) > 0}=${matchRanges(listboxAt(p, 0), listboxAt(p, 1), "fuzzy").length > 0}`).join(" ") testId="agree-examples"
+
+shape CorpusRun
+  memory: CommandMemory
+  view: CommandView
+  out: string[]
+
+fn corpusField(line: string, at: number): string = listboxAt(line.split("\t"), at)
+fn corpusItem(text: string): CommandItem = CommandItem(value=listboxAt(text.split("^"), 0), label=listboxAt(text.split("^"), 1), keywords=(listboxAt(text.split("^"), 2) == "" ? [] : listboxAt(text.split("^"), 2).split("+")), disabled=(listboxAt(text.split("^"), 3) == "1"), group=listboxAt(text.split("^"), 4), shortcut="", page=listboxAt(text.split("^"), 5))
+fn corpusItems(line: string): CommandItem[] = corpusField(line, 0).split("|").map(t => corpusItem(t))
+fn corpusGroups(items: CommandItem[]): ListboxGroup[] = items.filter(o => o.group != "").map(o => ListboxGroup(value=o.group, label=o.group.toUpperCase()))
+fn corpusConfig(line: string, at: number): string = listboxAt(corpusField(line, 1).split(","), at)
+fn corpusEvents(line: string): string[] = corpusField(line, 2) == "" ? [] : corpusField(line, 2).split("~")
+fn corpusRunText(run: CommandRun, moved: bool): string = `${run.first or moved ? "" : "| "}${run.group == "" ? run.rows.map(r => r.value).join(" ") : `[${run.label}:${run.rows.map(r => r.value).join(",")}]`}`
+fn corpusShown(v: CommandView, groups: ListboxGroup[]): string = commandRunsOf(commandRowsOf(v.entries, v.highlighted), groups).map(run => corpusRunText(run, v.moved)).join(" ")
+fn corpusSnap(v: CommandView, groups: ListboxGroup[], calls: string[]): string = `${v.highlighted}#${v.query}#${v.pages.join(",")}#${corpusShown(v, groups)}#${calls.join(",")}`
+fn corpusCalls(r: CommandResult): string[] = (r.memory.pages != r.start.pages ? [`p:${r.memory.pages.join(",")}`] : []).concat(r.memory.query != r.start.query ? [`q:${r.memory.query}`] : []).concat(r.memory.highlighted != r.start.highlighted ? [`v:${r.memory.highlighted}`] : []).concat(r.ran != "" ? [`a:${r.ran}`] : [])
+fn corpusKeyName(e: string): string = listboxAt(e.slice(2).split("+"), e.slice(2).split("+").length - 1)
+fn corpusResult(items: CommandItem[], v: CommandView, m: CommandMemory, mode: string, auto: bool, loop: bool, e: string): CommandResult = e.startsWith("t:") ? commandTyped(items, v, m, mode, auto, e.slice(2)) : e.startsWith("k:") ? commandKey(items, v, m, loop, corpusKeyName(e), e.includes("Alt+"), e.includes("Meta+")) : commandPress(items, v, m, e.slice(2))
+fn corpusFollowed(items: CommandItem[], mode: string, auto: bool, r: CommandResult): CommandResult = commandTyped(items, commandViewOf(items, r.memory, mode, auto), r.memory, mode, auto, r.text)
+fn corpusDone(items: CommandItem[], groups: ListboxGroup[], mode: string, auto: bool, run: CorpusRun, m: CommandMemory, calls: string[]): CorpusRun = corpusSnapped(groups, run, m, commandViewOf(items, m, mode, auto), calls)
+fn corpusSnapped(groups: ListboxGroup[], run: CorpusRun, m: CommandMemory, v: CommandView, calls: string[]): CorpusRun = CorpusRun(memory=m, view=v, out=run.out.concat([corpusSnap(v, groups, calls)]))
+fn corpusAfter(items: CommandItem[], groups: ListboxGroup[], mode: string, auto: bool, run: CorpusRun, r: CommandResult, marks: string[]): CorpusRun = r.write ? corpusAfterWrite(items, groups, mode, auto, run, r, corpusFollowed(items, mode, auto, r), marks) : corpusDone(items, groups, mode, auto, run, r.memory, corpusCalls(r).concat(marks))
+fn corpusAfterWrite(items: CommandItem[], groups: ListboxGroup[], mode: string, auto: bool, run: CorpusRun, r: CommandResult, r2: CommandResult, marks: string[]): CorpusRun = corpusDone(items, groups, mode, auto, run, r2.memory, corpusCalls(r).concat(corpusCalls(r2)).concat(marks))
+fn corpusMode(line: string): string = corpusConfig(line, 0)
+fn corpusStepWith(line: string, run: CorpusRun, e: string, r: CommandResult): CorpusRun = corpusAfter(corpusItems(line), corpusGroups(corpusItems(line)), corpusMode(line), corpusConfig(line, 1) == "1", run, r, e.startsWith("k:") ? [r.prevent ? "!1" : "!0"] : [])
+fn corpusStep(line: string, run: CorpusRun, k: number): CorpusRun = k >= corpusEvents(line).length ? run : corpusStepWith(line, run, listboxAt(corpusEvents(line), k), corpusResult(corpusItems(line), run.view, run.memory, corpusMode(line), corpusConfig(line, 1) == "1", corpusConfig(line, 2) == "1", listboxAt(corpusEvents(line), k)))
+fn corpusFirst(line: string): CorpusRun = corpusSnapped(corpusGroups(corpusItems(line)), CorpusRun(memory=commandFresh(""), view=commandViewOf(corpusItems(line), commandFresh(""), corpusMode(line), corpusConfig(line, 1) == "1"), out=[]), commandFresh(""), commandViewOf(corpusItems(line), commandFresh(""), corpusMode(line), corpusConfig(line, 1) == "1"), [])
+fn corpusMatchRow(line: string): string = `${fuzzyScore(corpusField(line, 0), corpusField(line, 1))}#${matchRanges(corpusField(line, 0), corpusField(line, 1), corpusField(line, 2)).map(r => `${r.start}-${r.end}`).join(",")}#${matchSegments(corpusField(line, 0), matchRanges(corpusField(line, 0), corpusField(line, 1), corpusField(line, 2))).map(s => `${s.match ? "+" : "-"}${s.text}`).join("|")}`
+
+component CorpusPage
+  state corpus = ""
+  state matches = ""
+  action feed(text: string)
+    corpus = text
+  action feedMatches(text: string)
+    matches = text
+  view
+    column gap=4
+      textarea id="match-corpus" testId="match-corpus" aria-label="Match corpus" value=matches input=feedMatches width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (matches == "" ? [] : matches.split("\n")) key=i
+        text corpusMatchRow(line) testId=`match-corpus-${i}`
+      textarea id="command-corpus" testId="command-corpus" aria-label="Command corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\n")) key=i
+        for r0 in [corpusFirst(line)] key=i
+          for r1 in [corpusStep(line, r0, 0)] key=i
+            for r2 in [corpusStep(line, r1, 1)] key=i
+              for r3 in [corpusStep(line, r2, 2)] key=i
+                for r4 in [corpusStep(line, r3, 3)] key=i
+                  for r5 in [corpusStep(line, r4, 4)] key=i
+                    for r6 in [corpusStep(line, r5, 5)] key=i
+                      for r7 in [corpusStep(line, r6, 6)] key=i
+                        for r8 in [corpusStep(line, r7, 7)] key=i
+                          text r8.out.join("~~") testId=`command-corpus-${i}`
+
+shape CommandCard
+  id: string
+  title: string
+  items: CommandItem[]
+  groups: ListboxGroup[]
+  filter: string
+  auto: bool
+  loop: bool
+  value: string
+  empty: string
+  rtl: bool
+  maxHeight: string
+
+fn card(id: string, title: string, items: CommandItem[]): CommandCard = CommandCard(id=id, title=title, items=items, groups=fixtureGroups(), filter="fuzzy", auto=true, loop=true, value="", empty="No results found.", rtl=false, maxHeight="240px")
+fn flatCommands(): CommandItem[] = fixtureCommands().map(o => CommandItem(o, group="", shortcut=""))
+fn plainCommands(): CommandItem[] = fixtureCommands().map(o => CommandItem(o, shortcut=""))
+fn disabledCommands(): CommandItem[] = plainCommands().map((o, i) => CommandItem(o, disabled=(i % 2 == 1)))
+fn keywordCommands(): CommandItem[] = [CommandItem(command("zoom-in", "Zoom in", ""), keywords=["magnify", "bigger"]), CommandItem(command("zoom-out", "Zoom out", ""), keywords=["smaller"]), CommandItem(command("emoji", "Search emoji", ""), keywords=["smiley"])]
+fn kitchenCards(): CommandCard[] = [card("composition", "Composition", plainCommands()), card("flat", "No groups", flatCommands()), card("disabled", "Disabled items", disabledCommands()), CommandCard(card("long", "Long scrolling list", manyCommands(30)), maxHeight="160px"), CommandCard(card("many", "1,000 data items", manyCommands(1000)), maxHeight="160px"), card("filter-fuzzy", "filter fuzzy", plainCommands()), CommandCard(card("filter-contains", "filter contains", plainCommands()), filter="contains"), CommandCard(card("filter-starts", "filter startsWith", plainCommands()), filter="startsWith"), CommandCard(card("filter-false", "filter none", plainCommands()), filter="none"), card("keywords", "Item keywords", keywordCommands()), CommandCard(card("auto-highlight-false", "autoHighlight false", plainCommands()), auto=false), CommandCard(card("loop-false", "loop false", plainCommands()), loop=false), CommandCard(card("default-value", "defaultValue", plainCommands()), value="billing"), CommandCard(card("rtl", "Right to left", plainCommands()), rtl=true), CommandCard(card("empty", "Empty message", []), empty="Nothing to run."), card("shortcuts", "Item shortcuts", fixtureCommands()), card("pages", "Pages", plainCommands())]
+
+component KitchenSinkPage
+  state lastAction = ""
+  state heard = ""
+  state paged = ""
+  state closes = 0
+  action acted(value: string)
+    lastAction = `action:${value}`
+  action ignored(value: string)
+    heard = value
+  action ignoredPages(pages: string[])
+    paged = pages.join(",")
+  action ran(value: string)
+    lastAction = `palette:${value}`
+    close("kitchen-palette")
+  action closed
+    closes = closes + 1
+  view
+    column gap=12 padding=8 testId="kitchen-sink-page"
+      button "Open the palette" testId="kitchen-palette-trigger" aria-keyshortcuts="Control+K" command="show-modal" commandfor="kitchen-palette" aria-haspopup="dialog"
+      for c in kitchenCards() key=c.id
+        column gap=4 testId=`card-${c.id}` direction=(c.rtl ? "rtl" : "ltr")
+          text c.title font="-exact-headline"
+          Command(id=c.id, label=c.title, placeholder="", items=c.items, groups=c.groups, filter=(c.filter == "contains" ? "contains" : c.filter == "startsWith" ? "startsWith" : c.filter == "none" ? "none" : "fuzzy"), autoHighlight=c.auto, loop=c.loop, defaultValue=c.value, empty=c.empty, direction=(c.rtl ? "rtl" : "ltr"), maxHeight=c.maxHeight, onAction=acted, onHighlight=ignored, onQueryChange=ignored, onPagesChange=ignoredPages)
+      Dialog(id="kitchen-palette", title="Command palette", description="", closeOnOutsidePress=true, onClose=closed)
+        Command(id="kitchen-palette-search", label="Search commands", placeholder="", items=plainCommands(), groups=fixtureGroups(), filter="fuzzy", autoHighlight=true, loop=true, defaultValue="", empty="No results found.", direction="ltr", maxHeight="240px", onAction=ran, onHighlight=ignored, onQueryChange=ignored, onPagesChange=ignoredPages)
+      text lastAction testId="last-action" role="status" aria-label="Last action"

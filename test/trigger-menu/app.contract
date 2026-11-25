@@ -1,0 +1,151 @@
+use TriggerDismissed, TriggerKeys, TriggerMatch, TriggerMemory, TriggerMenu, TriggerMenuItem, TriggerResult, TriggerRule, TriggerView, findTriggerMatch, mapDismissed, triggerEntries, triggerFresh, triggerInput, triggerKey, triggerLeave, triggerLookBehind, triggerNormal, triggerPress, triggerSelected from "exact-ui-sdk/trigger-menu"
+use ListboxGroup, listboxAt from "exact-ui-sdk/listbox"
+
+fn pageId(config: string): string = `page-${config.replaceAll(" ", "_").replaceAll("=", "-").replaceAll(",", "-")}`
+fn flagOn(config: string, name: string): bool = config.split(" ").includes(name)
+fn person(value: string, label: string, disabled: bool): TriggerMenuItem = TriggerMenuItem(value=value, label=label, keywords=[], disabled=disabled, group="", trigger="@")
+fn slash(value: string): TriggerMenuItem = TriggerMenuItem(value=value, label=value, keywords=[], disabled=false, group="", trigger="/")
+fn channel(value: string): TriggerMenuItem = TriggerMenuItem(value=value, label=value, keywords=[], disabled=false, group="", trigger="#")
+fn fixtureItems(): TriggerMenuItem[] = [person("alice", "Alice Smith", false), person("bob", "Bob Jones", false), person("carol", "Carol White", false), person("dan", "Dan Brown", true), person("jose", "José García", false), person("yamada", "山田太郎", false), slash("model"), slash("clear"), slash("search"), slash("send"), channel("general"), channel("random"), channel("design"), channel("engineering")]
+fn groupedItems(): TriggerMenuItem[] = [TriggerMenuItem(person("alice", "Alice Smith", false), group="team"), TriggerMenuItem(person("bob", "Bob Jones", false), group="team"), TriggerMenuItem(person("carol", "Carol White", false), group="guests")]
+fn fixtureGroups(): ListboxGroup[] = [ListboxGroup(value="team", label="Team"), ListboxGroup(value="guests", label="Guests")]
+fn fixtureTriggers(): TriggerRule[] = [TriggerRule(char="@", boundary="word", spaces=0, maxLength=50, filter="contains"), TriggerRule(char="/", boundary="start", spaces=0, maxLength=50, filter="contains"), TriggerRule(char="#", boundary="word", spaces=0, maxLength=50, filter="startsWith")]
+
+component Fixture
+  state page = ""
+  derive pages = ["message", "message input", "message empty", "message noauto", "message noloop", "message twice", "message grouped", "message disabled", "message bottom", "message tall"]
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root" gap=8
+      if page == "corpus"
+        CorpusPage()
+      else if page != ""
+        MessagePage(config=page, onBack=showPage(""))
+      else
+        row flex-wrap="wrap" gap=4
+          for p in pages key=p
+            button p testId=pageId(p) press=showPage(p)
+          button "Corpus page" testId="page-corpus" press=showPage("corpus")
+
+component MessagePage
+  props
+    config: string
+    onBack: action
+  state text = ""
+  state second = ""
+  state lastAction = ""
+  state openText = ""
+  state queryText = ""
+  state secondAction = ""
+  action edited(next: string)
+    text = next
+  action secondEdited(next: string)
+    second = next
+  action selected(value: string)
+    lastAction = `select:${value}:`
+  action secondSelected(value: string)
+    secondAction = `select:${value}:`
+  action opened(open: bool)
+    openText = open ? "true" : "false"
+  action queried(query: string)
+    queryText = query
+  state secondQuery = ""
+  state secondOpen = false
+  action secondIgnored(query: string)
+    secondQuery = query
+  action secondOpened(open: bool)
+    secondOpen = open
+  action setText
+    text = "hi  there"
+  action setMention
+    text = "@al"
+  view
+    column gap=8 padding=8 testId="message-page"
+      if flagOn(config, "bottom")
+        box testId="spacer" height="calc(100vh - 230px)"
+      button "Before" testId="before"
+      TriggerMenu(id="message", label="Message", placeholder="Type @ to mention someone…", value=text, multiline=(not flagOn(config, "input")), triggers=fixtureTriggers(), items=(flagOn(config, "grouped") ? groupedItems() : fixtureItems()), groups=fixtureGroups(), autoHighlight=(not flagOn(config, "noauto")), loop=(not flagOn(config, "noloop")), empty=(flagOn(config, "empty") ? "No matches" : ""), disabled=flagOn(config, "disabled"), onChange=edited, onSelect=selected, onQueryChange=queried, onOpenChange=opened)
+      if flagOn(config, "twice")
+        TriggerMenu(id="second", label="Second", placeholder="", value=second, multiline=true, triggers=fixtureTriggers(), items=fixtureItems(), groups=[], autoHighlight=true, loop=true, empty="", disabled=false, onChange=secondEdited, onSelect=secondSelected, onQueryChange=secondIgnored, onOpenChange=secondOpened)
+      input id="message-subject" testId="message-subject" aria-label="Subject" value=""
+      input id="message-option-note" testId="message-option-note" aria-label="Note" value=""
+      button "After" testId="after"
+      if flagOn(config, "tall")
+        box testId="tall-spacer" height="150vh"
+      row gap=8 flex-wrap="wrap"
+        button "Back to all pages" testId="back" press=onBack
+        button "Write hi there" testId="write-text" press=setText
+        button "Write @al" testId="write-mention" press=setMention
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text openText testId="open" role="status" aria-label="Open"
+      text queryText testId="query" role="status" aria-label="Query"
+      text text testId="value" role="status" aria-label="Value"
+
+shape CorpusRules
+  rules: TriggerRule[]
+
+fn corpusField(line: string, at: number): string = listboxAt(line.split("\t"), at)
+fn corpusNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn corpusRule(text: string): TriggerRule = TriggerRule(char=listboxAt(text.split("^"), 0), boundary=listboxAt(text.split("^"), 1), spaces=corpusNumber(listboxAt(text.split("^"), 2)), maxLength=corpusNumber(listboxAt(text.split("^"), 3)), filter="contains")
+fn corpusRules(line: string): TriggerRule[] = corpusField(line, 1) == "" ? [] : corpusField(line, 1).split("|").map(t => corpusRule(t))
+fn corpusMatchText(m: TriggerMatch): string = m.found ? `${m.rule}:${m.trigger}:${m.start}:${m.end}:${m.query}` : "none"
+fn corpusMatchRow(line: string): string = corpusMatchText(findTriggerMatch(corpusField(line, 0).replaceAll("\\n", "\n"), corpusNumber(corpusField(line, 2)), corpusRules(line)))
+fn corpusDismissed(line: string): string = match mapDismissed(TriggerDismissed(trigger=corpusField(line, 0), start=corpusNumber(corpusField(line, 1)), end=corpusNumber(corpusField(line, 2))), corpusNumber(corpusField(line, 3)), corpusNumber(corpusField(line, 4)), corpusNumber(corpusField(line, 5))) { case some(d) => `${d.start}-${d.end}`, case none => "none" }
+
+shape SeqStep
+  memory: TriggerMemory
+  prevented: string
+
+shape SeqRun
+  memory: TriggerMemory
+  out: string[]
+
+fn seqItem(value: string, label: string, disabled: bool, trigger: string): TriggerMenuItem = TriggerMenuItem(value=value, label=label, keywords=[], disabled=disabled, group="", trigger=trigger)
+fn seqItems(): TriggerMenuItem[] = [seqItem("alice", "Alice Smith", false, "@"), seqItem("alan", "Alan Turing", false, "@"), seqItem("bob", "Bob Jones", false, "@"), seqItem("carol", "Carol White", false, "@"), seqItem("dan", "Dan Brown", true, "@"), seqItem("yamada", "山田太郎", false, "@"), seqItem("model", "model", false, "/"), seqItem("clear", "clear", false, "/"), seqItem("search", "search", false, "/"), seqItem("send", "send", true, "/"), seqItem("general", "general", false, "#"), seqItem("random", "random", false, "#"), seqItem("design", "design", false, "#"), seqItem("dev", "dev-ops", false, "#")]
+fn seqRule(text: string): TriggerRule = TriggerRule(corpusRule(text), filter=(listboxAt(text.split("^"), 0) == "#" ? "startsWith" : "contains"))
+fn seqRules(line: string): TriggerRule[] = corpusField(line, 0).split("|").map(t => seqRule(t))
+fn seqFlag(line: string, at: number): bool = listboxAt(corpusField(line, 1).split(","), at) == "1"
+fn seqEvents(line: string): string[] = corpusField(line, 2) == "" ? [] : corpusField(line, 2).split("~")
+fn seqKeyName(e: string): string = e.endsWith("+ ") ? " " : listboxAt(e.slice(2).split("+"), e.slice(2).split("+").length - 1)
+fn seqKey(e: string): TriggerKeys = TriggerKeys(shift=e.includes("Shift+"), ctrl=e.includes("Control+"), alt=e.includes("Alt+"), meta=false, composing=false)
+fn seqSnap(m: TriggerMemory, shown: TriggerMenuItem[]): string = `${m.text.replaceAll("\n", "\\n")}#${m.end}#${m.open ? 1 : 0}#${m.query.replaceAll("\n", "\\n")}#${m.highlighted}#${m.navigated ? 1 : 0}#${m.open ? shown.map(o => o.value).join(",") : ""}`
+fn seqTyped(rules: TriggerRule[], m: TriggerMemory, text: string, caret: number, kind: string, auto: bool, empty: bool): TriggerMemory = triggerSelected(seqItems(), triggerInput(seqItems(), rules, m, text, caret, caret, kind, false, auto, empty).memory, rules, text, caret, caret, auto, empty).memory
+fn seqChosen(rules: TriggerRule[], r: TriggerResult, auto: bool, empty: bool): TriggerMemory = r.insert == "" ? r.memory : seqTyped(rules, r.memory, `${r.memory.text.slice(0, r.from)}${r.insert}${r.memory.text.slice(r.to)}`, r.from + r.insert.length, "insertReplacementText", auto, empty)
+fn seqApply(rules: TriggerRule[], m: TriggerMemory, e: string, auto: bool, loop: bool, empty: bool): SeqStep = e.startsWith("k:") ? seqKeyed(rules, triggerKey(seqItems(), rules, TriggerView(entries=triggerEntries(seqItems(), rules, m), memory=m), m, seqKeyName(e), seqKey(e), auto, loop, empty), auto, empty) : SeqStep(prevented="", memory=seqMoved(rules, m, e, auto, loop, empty))
+fn seqMoved(rules: TriggerRule[], m: TriggerMemory, e: string, auto: bool, loop: bool, empty: bool): TriggerMemory = e.startsWith("t:") ? seqTyped(rules, m, `${m.text.slice(0, m.end)}${e.slice(2)}${m.text.slice(m.end)}`, m.end + e.slice(2).length, "insertText", auto, empty) : e.startsWith("b:") ? seqTyped(rules, m, `${m.text.slice(0, m.end - 1)}${m.text.slice(m.end)}`, m.end - 1, "deleteContentBackward", auto, empty) : e.startsWith("m:") ? triggerSelected(seqItems(), m, rules, m.text, corpusNumber(e.slice(2)), corpusNumber(e.slice(2)), auto, empty).memory : e.startsWith("p:") ? seqChosen(rules, triggerPress(TriggerView(entries=triggerEntries(seqItems(), rules, m), memory=m), m, e.slice(2)), auto, empty) : triggerLeave(m).memory
+fn seqKeyed(rules: TriggerRule[], r: TriggerResult, auto: bool, empty: bool): SeqStep = SeqStep(memory=seqChosen(rules, r, auto, empty), prevented=(r.prevent ? "1" : "0"))
+fn seqStep(line: string, run: SeqRun, k: number): SeqRun = k >= seqEvents(line).length ? run : seqDone(seqRules(line), run, seqApply(seqRules(line), run.memory, listboxAt(seqEvents(line), k).replaceAll("\\n", "\n"), seqFlag(line, 0), seqFlag(line, 1), seqFlag(line, 2)))
+fn seqDone(rules: TriggerRule[], run: SeqRun, step: SeqStep): SeqRun = SeqRun(memory=step.memory, out=run.out.concat([`${seqSnap(step.memory, triggerEntries(seqItems(), rules, step.memory))}#${step.prevented}`]))
+
+component CorpusPage
+  state matches = ""
+  state dismissals = ""
+  state sequences = ""
+  action feedMatches(text: string)
+    matches = text
+  action feedDismissals(text: string)
+    dismissals = text
+  action feedSequences(text: string)
+    sequences = text
+  view
+    column gap=4
+      text `${triggerLookBehind([TriggerRule(char="@", boundary="word", spaces=0, maxLength=50, filter="contains"), TriggerRule(char="[[", boundary="word", spaces=0, maxLength=80, filter="contains")])}|${triggerNormal("＠＃／")}` testId="trigger-helpers"
+      textarea id="match-corpus" testId="match-corpus" aria-label="Match corpus" value=matches input=feedMatches width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (matches == "" ? [] : matches.split("\n")) key=i
+        text corpusMatchRow(line) testId=`match-corpus-${i}`
+      textarea id="dismiss-corpus" testId="dismiss-corpus" aria-label="Dismissed corpus" value=dismissals input=feedDismissals width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (dismissals == "" ? [] : dismissals.split("\n")) key=i
+        text corpusDismissed(line) testId=`dismiss-corpus-${i}`
+      textarea id="sequence-corpus" testId="sequence-corpus" aria-label="Sequence corpus" value=sequences input=feedSequences width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (sequences == "" ? [] : sequences.split("\n")) key=i
+        for r0 in [SeqRun(memory=triggerFresh(""), out=[])] key=i
+          for r1 in [seqStep(line, r0, 0)] key=i
+            for r2 in [seqStep(line, r1, 1)] key=i
+              for r3 in [seqStep(line, r2, 2)] key=i
+                for r4 in [seqStep(line, r3, 3)] key=i
+                  for r5 in [seqStep(line, r4, 4)] key=i
+                    for r6 in [seqStep(line, r5, 5)] key=i
+                      for r7 in [seqStep(line, r6, 6)] key=i
+                        for r8 in [seqStep(line, r7, 7)] key=i
+                          text r8.out.join("~~") testId=`sequence-corpus-${i}`

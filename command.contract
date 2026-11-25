@@ -1,0 +1,261 @@
+use ListboxGroup, ListboxOption, listboxAt, listboxEdge, listboxPart, listboxRunEnd, listboxRunLabels, listboxStepKey from "./listbox.contract"
+
+shape CommandItem
+  value: string
+  label: string
+  keywords: string[]
+  disabled: bool
+  group: string
+  shortcut: string
+  page: string
+
+shape MatchRange
+  start: number
+  end: number
+
+shape MatchSegment
+  text: string
+  match: bool
+
+shape FuzzyWalk
+  at: number
+  prev: number
+  bonus: number
+  letters: number
+  ok: bool
+
+shape MatchWalk
+  at: number
+  ok: bool
+  found: number[]
+
+shape CommandScored
+  item: CommandItem
+  score: number
+  at: number
+  unit: string
+
+shape CommandUnit
+  at: number
+  best: number
+  start: number
+  end: number
+
+shape CommandRanked
+  items: CommandItem[]
+  moved: bool
+  grouped: bool
+
+shape CommandMemory
+  query: string
+  pages: string[]
+  queries: string[]
+  highlighted: string
+  settling: bool
+
+shape CommandResult
+  memory: CommandMemory
+  start: CommandMemory
+  prevent: bool
+  ran: string
+  reveal: string
+  write: bool
+  text: string
+
+shape CommandRow
+  value: string
+  label: string
+  disabled: bool
+  group: string
+  part: string
+  shortcut: string
+  highlighted: bool
+
+shape CommandRun
+  key: string
+  first: bool
+  group: string
+  part: string
+  label: string
+  rows: CommandRow[]
+
+shape CommandView
+  entries: CommandItem[]
+  moved: bool
+  highlighted: string
+  query: string
+  pages: string[]
+  seen: CommandItem[]
+  grouped: bool
+
+fn matchFold(text: string): string = text.toLowerCase()
+fn matchNormal(text: string): string = matchFold(text).trim()
+fn matchSeparatorText(): string = " -_/.:,()[]@#"
+fn matchSeparators(): string[] = matchSeparatorText().split("")
+fn matchStartsWord(text: string, at: number): bool = at == 0 or matchSeparatorText().includes(text.slice(at - 1, at))
+fn matchLetters(needle: string): string[] = needle.split("").filter(c => c != " ")
+fn matchLeading(text: string): number = text.trim() == "" ? text.length : text.indexOf(text.trim())
+fn matchShift(found: number, from: number): number = found < 0 ? -1 : found + from
+fn matchAt(h: string, c: string, from: number): number = matchShift(h.slice(from).indexOf(c), from)
+
+fn fuzzyFound(h: string, w: FuzzyWalk, found: number): FuzzyWalk = found < 0 ? FuzzyWalk(w, ok=false) : FuzzyWalk(at=found + 1, prev=found, bonus=(w.bonus + (matchStartsWord(h, found) ? 1 : 0) + (found == w.prev + 1 ? 1 : 0)), letters=w.letters + 1, ok=true)
+fn fuzzyStep(h: string, w: FuzzyWalk, letters: string[], k: number): FuzzyWalk = not w.ok or k >= letters.length ? w : fuzzyFound(h, w, matchAt(h, listboxAt(letters, k), w.at))
+fn fuzzyFour(h: string, w: FuzzyWalk, letters: string[], k: number): FuzzyWalk = fuzzyStep(h, fuzzyStep(h, fuzzyStep(h, fuzzyStep(h, w, letters, k), letters, k + 1), letters, k + 2), letters, k + 3)
+fn fuzzySixteen(h: string, w: FuzzyWalk, letters: string[], k: number): FuzzyWalk = fuzzyFour(h, fuzzyFour(h, fuzzyFour(h, fuzzyFour(h, w, letters, k), letters, k + 4), letters, k + 8), letters, k + 12)
+fn fuzzyWalk(h: string, letters: string[]): FuzzyWalk = fuzzySixteen(h, fuzzySixteen(h, FuzzyWalk(at=0, prev=-2, bonus=0, letters=0, ok=true), letters, 0), letters, 16)
+fn fuzzySubsequence(w: FuzzyWalk): number = not w.ok or w.letters == 0 ? 0 : 0.1 + (0.4 * w.bonus) / (2 * w.letters)
+fn fuzzyCoverage(needle: string, h: string): number = (0.09 * needle.length) / h.length
+fn fuzzyAfter(h: string, n: string, k: number): bool = h.includes(`${matchSeparatorText().slice(k, k + 1)}${n}`)
+fn fuzzyWordStart(h: string, n: string): bool = fuzzyAfter(h, n, 0) or fuzzyAfter(h, n, 1) or fuzzyAfter(h, n, 2) or fuzzyAfter(h, n, 3) or fuzzyAfter(h, n, 4) or fuzzyAfter(h, n, 5) or fuzzyAfter(h, n, 6) or fuzzyAfter(h, n, 7) or fuzzyAfter(h, n, 8) or fuzzyAfter(h, n, 9) or fuzzyAfter(h, n, 10) or fuzzyAfter(h, n, 11) or fuzzyAfter(h, n, 12)
+fn fuzzyIndexed(h: string, needle: string, letters: string[], index: number): number = index == 0 ? 0.9 + fuzzyCoverage(needle, h) : index > 0 ? (fuzzyWordStart(h, needle) ? 0.75 : 0.6) + fuzzyCoverage(needle, h) : letters.length > 32 ? 0 : fuzzySubsequence(fuzzyWalk(h, letters))
+fn fuzzyScoreIn(h: string, needle: string, letters: string[]): number = needle == "" or h == needle ? 1 : fuzzyIndexed(h, needle, letters, h.indexOf(needle))
+fn fuzzyScore(text: string, query: string): number = fuzzyScoreIn(matchNormal(text), matchNormal(query), matchLetters(matchNormal(query)))
+
+fn matchFoundAt(w: MatchWalk, found: number): MatchWalk = found < 0 ? MatchWalk(w, ok=false) : MatchWalk(at=found + 1, ok=true, found=w.found.concat([found]))
+fn matchStep(h: string, w: MatchWalk, letters: string[], k: number): MatchWalk = not w.ok or k >= letters.length ? w : matchFoundAt(w, matchAt(h, listboxAt(letters, k), w.at))
+fn matchFour(h: string, w: MatchWalk, letters: string[], k: number): MatchWalk = matchStep(h, matchStep(h, matchStep(h, matchStep(h, w, letters, k), letters, k + 1), letters, k + 2), letters, k + 3)
+fn matchSixteen(h: string, w: MatchWalk, letters: string[], k: number): MatchWalk = matchFour(h, matchFour(h, matchFour(h, matchFour(h, w, letters, k), letters, k + 4), letters, k + 8), letters, k + 12)
+fn matchWalk(h: string, letters: string[]): MatchWalk = matchSixteen(h, matchSixteen(h, MatchWalk(at=0, ok=true, found=[]), letters, 0), letters, 16)
+fn matchWordStart(h: string, needle: string, first: number): number = first == 0 ? 0 : match sortBy(matchSeparators().map(s => h.indexOf(`${s}${needle}`)).filter(i => i >= 0), i => i).at(0) { case some(i) => i + 1, case none => first }
+fn matchNumberAt(xs: number[], at: number): number = at < 0 ? -1 : match xs.at(at) { case some(v) => v, case none => -1 }
+fn matchRunEnd(found: number[], at: number): number = matchNumberAt(found, at) + 1 + range(found.length).slice(at + 1).filter(j => matchNumberAt(found, j) == matchNumberAt(found, at) + j - at).length
+fn matchJoined(found: number[]): MatchRange[] = range(found.length).filter(i => i == 0 or matchNumberAt(found, i) != matchNumberAt(found, i - 1) + 1).map(i => MatchRange(start=matchNumberAt(found, i), end=matchRunEnd(found, i)))
+fn matchWalked(w: MatchWalk): MatchRange[] = not w.ok ? [] : matchJoined(w.found)
+fn matchLetterRanges(h: string, letters: string[]): MatchRange[] = letters.length > 32 ? [] : matchWalked(matchWalk(h, letters))
+fn matchWhole(start: number, needle: string): MatchRange[] = [MatchRange(start=start, end=start + needle.length)]
+fn matchFound(h: string, needle: string, mode: string, index: number): MatchRange[] = mode == "startsWith" ? (h.slice(matchLeading(h)).startsWith(needle) ? matchWhole(matchLeading(h), needle) : []) : index != -1 ? matchWhole(mode == "fuzzy" ? matchWordStart(h, needle, index) : index, needle) : mode == "fuzzy" ? matchLetterRanges(h, matchLetters(needle)) : []
+fn matchRangesIn(h: string, needle: string, mode: string): MatchRange[] = needle == "" ? [] : matchFound(h, needle, mode, h.indexOf(needle))
+fn matchRanges(text: string, query: string, mode: string): MatchRange[] = matchRangesIn(matchFold(text), matchFold(query.trim()), mode)
+fn matchPrevEnd(ranges: MatchRange[], at: number): number = at <= 0 ? 0 : match ranges.at(at - 1) { case some(r) => r.end, case none => 0 }
+fn matchLastEnd(ranges: MatchRange[]): number = match ranges.at(ranges.length - 1) { case some(r) => r.end, case none => 0 }
+fn matchSegments(text: string, ranges: MatchRange[]): MatchSegment[] = ranges.length == 0 ? [MatchSegment(text=text, match=false)] : ranges.map((r, k) => (r.start > matchPrevEnd(ranges, k) ? [MatchSegment(text=text.slice(matchPrevEnd(ranges, k), r.start), match=false)] : []).concat([MatchSegment(text=text.slice(r.start, r.end), match=true)])).flat().concat(matchLastEnd(ranges) < text.length ? [MatchSegment(text=text.slice(matchLastEnd(ranges)), match=false)] : [])
+
+fn commandTextMatches(text: string, needle: string, mode: string): bool = mode == "startsWith" ? matchFold(text).slice(matchLeading(matchFold(text))).startsWith(needle) : matchFold(text).includes(needle)
+fn commandMatches(o: CommandItem, needle: string, mode: string): bool = commandTextMatches(o.label, needle, mode) or (o.keywords.length > 0 and o.keywords.filter(k => commandTextMatches(k, needle, mode)).length > 0)
+fn commandScoreAt(scores: number[], at: number): number = match scores.at(at) { case some(s) => s, case none => 0 }
+fn commandBest(scores: number[]): number = scores.length <= 4 ? max(max(commandScoreAt(scores, 0), commandScoreAt(scores, 1)), max(commandScoreAt(scores, 2), commandScoreAt(scores, 3))) : match sortBy(scores, s => s, "desc").at(0) { case some(s) => s, case none => 0 }
+fn commandTexts(o: CommandItem): string[] = o.keywords.length == 0 ? [o.label] : [o.label].concat(o.keywords)
+fn commandScore(o: CommandItem, needle: string, letters: string[]): number = commandBest(commandTexts(o).map((t, i) => fuzzyScoreIn(matchNormal(t), needle, letters) * (i == 0 ? 1 : 0.95)))
+fn commandUnitOf(o: CommandItem, at: number): string = o.group == "" ? ` ${at}` : `g${o.group}`
+fn commandScoredAt(xs: CommandScored[], at: number): CommandScored = match xs.at(at) { case some(s) => s, case none => CommandScored(item=CommandItem(value="", label="", keywords=[], disabled=false, group="", shortcut="", page=""), score=0, at=-1, unit="") }
+fn commandUnitAt(byUnit: CommandScored[], starts: number[], j: number, start: number): CommandUnit = CommandUnit(at=commandScoredAt(byUnit, start).at, best=commandScoredAt(byUnit, start).score, start=start, end=listboxRunEnd(starts, j, byUnit.length))
+fn commandUnitsOf(byUnit: CommandScored[], starts: number[]): CommandUnit[] = starts.map((start, j) => commandUnitAt(byUnit, starts, j, start))
+fn commandOrdered(byUnit: CommandScored[], source: CommandUnit[], ranked: CommandUnit[]): CommandRanked = CommandRanked(items=ranked.map(u => byUnit.slice(u.start, u.end).map(s => s.item)).flat(), moved=(source.map(u => u.at) != ranked.map(u => u.at)), grouped=true)
+fn commandOrderedFrom(byUnit: CommandScored[], source: CommandUnit[]): CommandRanked = commandOrdered(byUnit, source, sortBy(source, u => u.best, "desc"))
+fn commandGrouped(byUnit: CommandScored[]): CommandRanked = commandOrderedFrom(byUnit, sortBy(commandUnitsOf(byUnit, range(byUnit.length).filter(i => i == 0 or commandScoredAt(byUnit, i).unit != commandScoredAt(byUnit, i - 1).unit)), u => u.at))
+fn commandRankScored(scored: CommandScored[], grouped: bool): CommandRanked = grouped ? commandGrouped(sortBy(sortBy(scored, s => s.score, "desc"), s => s.unit)) : CommandRanked(items=sortBy(scored, s => s.score, "desc").map(s => s.item), moved=false, grouped=false)
+fn commandFuzzy(listed: CommandItem[], needle: string, letters: string[], grouped: bool): CommandRanked = commandRankScored(listed.map((o, i) => CommandScored(item=o, score=commandScore(o, needle, letters), at=i, unit=commandUnitOf(o, i))).filter(s => s.score > 0), grouped)
+fn commandRankIn(listed: CommandItem[], needle: string, mode: string, grouped: bool): CommandRanked = needle == "" or mode == "none" ? CommandRanked(items=listed, moved=false, grouped=grouped) : mode == "fuzzy" ? commandFuzzy(listed, needle, matchLetters(needle), grouped) : CommandRanked(items=listed.filter(o => commandMatches(o, needle, mode)), moved=false, grouped=grouped)
+fn commandHasGroups(items: CommandItem[], page: string): bool = items.filter(o => o.page == page and o.group != "").length > 0
+fn commandRank(items: CommandItem[], page: string, query: string, mode: string, grouped: bool): CommandRanked = commandRankIn(items.filter(o => o.page == page), matchNormal(query), mode, grouped)
+fn commandPage(pages: string[]): string = listboxAt(pages, pages.length - 1)
+
+fn commandHas(entries: CommandItem[], key: string): bool = key != "" and entries.filter(o => o.value == key).length > 0
+fn commandFirstEnabled(entries: CommandItem[]): string = match entries.filter(o => not o.disabled).at(0) { case some(o) => o.value, case none => "" }
+fn commandResolved(entries: CommandItem[], highlighted: string, auto: bool, fresh: bool): string = fresh and auto ? commandFirstEnabled(entries) : commandHas(entries, highlighted) ? highlighted : auto ? commandFirstEnabled(entries) : ""
+fn commandViewRanked(ranked: CommandRanked, items: CommandItem[], m: CommandMemory, auto: bool): CommandView = CommandView(entries=ranked.items, moved=ranked.moved, highlighted=commandResolved(ranked.items, m.highlighted, auto, false), query=m.query, pages=m.pages, seen=items, grouped=ranked.grouped)
+fn commandViewOf(items: CommandItem[], m: CommandMemory, mode: string, auto: bool): CommandView = commandViewRanked(commandRank(items, commandPage(m.pages), m.query, mode, commandHasGroups(items, commandPage(m.pages))), items, m, auto)
+
+fn commandIdle(m: CommandMemory): CommandResult = CommandResult(memory=m, start=m, prevent=false, ran="", reveal="", write=false, text="")
+fn commandFrom(v: CommandView, m: CommandMemory): CommandResult = commandIdle(CommandMemory(m, highlighted=v.highlighted))
+fn commandPrevent(r: CommandResult): CommandResult = CommandResult(r, prevent=true)
+fn commandWrite(r: CommandResult, text: string): CommandResult = CommandResult(r, memory=CommandMemory(r.memory, settling=true), write=true, text=text)
+fn commandHighlight(r: CommandResult, key: string): CommandResult = key == "" ? r : CommandResult(r, memory=CommandMemory(r.memory, highlighted=key), reveal=key)
+fn commandPush(r: CommandResult, page: string): CommandResult = commandWrite(CommandResult(r, memory=CommandMemory(r.memory, pages=r.memory.pages.concat([page]), queries=r.memory.queries.slice(0, r.memory.pages.length).concat([r.memory.query]))), "")
+fn commandPop(r: CommandResult): CommandResult = r.memory.pages.length == 0 ? r : commandWrite(CommandResult(r, memory=CommandMemory(r.memory, pages=r.memory.pages.slice(0, r.memory.pages.length - 1), queries=r.memory.queries.slice(0, r.memory.pages.length - 1))), listboxAt(r.memory.queries, r.memory.pages.length - 1))
+fn commandOpens(items: CommandItem[], key: string): bool = items.filter(o => o.page == key).length > 0
+fn commandRunItem(items: CommandItem[], r: CommandResult, o: CommandItem): CommandResult = o.disabled ? r : commandOpens(items, o.value) ? commandPush(r, o.value) : CommandResult(r, ran=o.value)
+fn commandRun(items: CommandItem[], r: CommandResult, key: string): CommandResult = match items.filter(o => o.value == key).at(0) { case some(o) => commandRunItem(items, r, o), case none => r }
+fn commandOptions(entries: CommandItem[]): ListboxOption[] = entries.map(o => ListboxOption(value=o.value, label=o.label, disabled=o.disabled, group=o.group))
+fn commandStepOf(k: string): number = k == "ArrowDown" ? 1 : k == "ArrowUp" ? -1 : k == "PageDown" ? 10 : k == "PageUp" ? -10 : 0
+fn commandMove(entries: CommandItem[], r: CommandResult, k: string, meta: bool, loop: bool): CommandResult = commandHighlight(commandPrevent(r), meta and k == "ArrowDown" ? listboxEdge(commandOptions(entries), true) : meta and k == "ArrowUp" ? listboxEdge(commandOptions(entries), false) : listboxStepKey(commandOptions(entries), r.memory.highlighted, commandStepOf(k), loop and (k == "ArrowDown" or k == "ArrowUp")))
+fn commandKeyed(items: CommandItem[], v: CommandView, r: CommandResult, loop: bool, k: string, alt: bool, meta: bool): CommandResult = commandStepOf(k) != 0 and not (alt and k == "ArrowUp") ? commandMove(v.entries, r, k, meta, loop) : k == "Enter" ? (r.memory.highlighted == "" ? r : commandRun(items, commandPrevent(r), r.memory.highlighted)) : k == "Escape" ? (r.memory.query != "" ? commandWrite(commandPrevent(r), "") : r.memory.pages.length > 0 ? commandPop(commandPrevent(r)) : r) : k == "Backspace" and r.memory.query == "" and r.memory.pages.length > 0 ? commandPop(commandPrevent(r)) : r
+fn commandCurrent(items: CommandItem[], v: CommandView, m: CommandMemory): bool = v.seen == items and v.query == m.query and v.pages == m.pages
+fn commandKey(items: CommandItem[], v: CommandView, m: CommandMemory, loop: bool, k: string, alt: bool, meta: bool): CommandResult = not commandCurrent(items, v, m) ? commandIdle(m) : commandKeyed(items, v, commandFrom(v, m), loop, k, alt, meta)
+fn commandPress(items: CommandItem[], v: CommandView, m: CommandMemory, key: string): CommandResult = commandRun(items, commandFrom(v, m), key)
+fn commandHover(v: CommandView, m: CommandMemory, key: string, disabled: bool): CommandResult = disabled or v.highlighted == key ? commandIdle(m) : CommandResult(commandHighlight(commandFrom(v, m), key), reveal="")
+fn commandTypedWith(m: CommandMemory, text: string, entries: CommandItem[], auto: bool): CommandResult = CommandResult(commandIdle(m), memory=CommandMemory(m, query=text, highlighted=commandResolved(entries, m.highlighted, auto, true), settling=false))
+fn commandTypedFrom(items: CommandItem[], m: CommandMemory, mode: string, auto: bool, text: string, grouped: bool): CommandResult = text == m.query and not m.settling ? commandIdle(m) : commandTypedWith(m, text, commandRank(items, commandPage(m.pages), text, mode, grouped).items, auto)
+fn commandTyped(items: CommandItem[], v: CommandView, m: CommandMemory, mode: string, auto: bool, text: string): CommandResult = commandTypedFrom(items, commandCurrent(items, v, m) and not m.settling ? CommandMemory(m, highlighted=v.highlighted) : m, mode, auto, text, v.seen == items and v.pages == m.pages ? v.grouped : commandHasGroups(items, commandPage(m.pages)))
+fn commandFresh(start: string): CommandMemory = CommandMemory(query="", pages=[], queries=[], highlighted=start, settling=false)
+
+fn commandRowsOf(entries: CommandItem[], highlighted: string): CommandRow[] = entries.map(o => CommandRow(value=o.value, label=o.label, disabled=o.disabled, group=o.group, part=listboxPart(o.value), shortcut=o.shortcut, highlighted=(o.value == highlighted)))
+fn commandRowGroup(rows: CommandRow[], at: number): string = at < 0 ? "" : match rows.at(at) { case some(row) => row.group, case none => "" }
+fn commandRunsNamed(rows: CommandRow[], starts: number[], names: string[], labels: string[]): CommandRun[] = starts.map((start, j) => CommandRun(key=`${start}`, first=(j == 0), group=listboxAt(names, j), part=listboxPart(listboxAt(names, j)), label=listboxAt(labels, j), rows=rows.slice(start, listboxRunEnd(starts, j, rows.length))))
+fn commandRunsWith(rows: CommandRow[], groups: ListboxGroup[], starts: number[], names: string[]): CommandRun[] = commandRunsNamed(rows, starts, names, listboxRunLabels(groups, names))
+fn commandRunsAt(rows: CommandRow[], groups: ListboxGroup[], starts: number[]): CommandRun[] = commandRunsWith(rows, groups, starts, starts.map(i => commandRowGroup(rows, i)))
+fn commandRunsOf(rows: CommandRow[], groups: ListboxGroup[]): CommandRun[] = rows.filter(row => row.group != "").length == 0 ? [CommandRun(key="0", first=true, group="", part="", label="", rows=rows)] : commandRunsAt(rows, groups, range(rows.length).filter(i => i == 0 or commandRowGroup(rows, i) != commandRowGroup(rows, i - 1)))
+fn commandShortcuts(items: CommandItem[]): CommandRow[] = items.filter(o => o.shortcut != "" and not o.disabled).map(o => CommandRow(value=o.value, label=o.label, disabled=false, group="", part=listboxPart(o.value), shortcut=o.shortcut, highlighted=false))
+
+component Command
+  props
+    id: string
+    label: string
+    placeholder: string
+    items: CommandItem[]
+    groups: ListboxGroup[]
+    filter: enum<"fuzzy", "contains", "startsWith", "none">
+    autoHighlight: bool
+    loop: bool
+    defaultValue: string
+    empty: string
+    direction: enum<"ltr", "rtl">
+    maxHeight: string
+    onAction: action
+    onHighlight: action
+    onQueryChange: action
+    onPagesChange: action
+  state memory = commandFresh(defaultValue)
+  derive optionPrefix = `${id}-option-`
+  action commit(r: CommandResult)
+    memory = r.memory
+    if r.prevent
+      preventDefault()
+    if r.memory.pages != r.start.pages
+      onPagesChange(r.memory.pages)
+    if r.write
+      setRangeText(id, r.text, 0, r.memory.query.length, "end")
+    if r.memory.query != r.start.query
+      onQueryChange(r.memory.query)
+    if r.memory.highlighted != r.start.highlighted
+      onHighlight(r.memory.highlighted)
+    if r.reveal != ""
+      scrollIntoView(`${optionPrefix}${listboxPart(r.reveal)}`, block="nearest", behavior="instant")
+    if r.ran != ""
+      onAction(r.ran)
+  action typed(v: CommandView, text: string)
+    commit(commandTyped(items, v, memory, filter, autoHighlight, text))
+  action keyed(v: CommandView, k: string, e: KeyboardEvent)
+    if not e.isComposing
+      commit(commandKey(items, v, memory, loop, k, e.altKey, e.metaKey))
+  action pressed(v: CommandView, key: string)
+    commit(commandPress(items, v, memory, key))
+  action hovered(v: CommandView, key: string, disabled: bool, e: PointerEvent)
+    if e.pointerType != "touch"
+      commit(commandHover(v, memory, key, disabled))
+  view
+    for rk in [commandRank(items, commandPage(memory.pages), memory.query, filter, commandHasGroups(items, commandPage(memory.pages)))] key="rank"
+      for v in [commandViewRanked(rk, items, memory, autoHighlight)] key="view"
+        for rw in [commandRowsOf(v.entries, v.highlighted)] key="rows"
+          for u in [commandRunsOf(rw, groups)] key="runs"
+            column id=`${id}-root` testId=`${id}-root` gap=4 min-width=0 direction=direction
+              input id=id testId=id role="combobox" value=v.query placeholder=placeholder autocomplete="off" autocapitalize="none" spellcheck=false aria-label=label aria-expanded=true aria-controls=`${id}-list` aria-activedescendant=(v.highlighted != "" ? `${optionPrefix}${listboxPart(v.highlighted)}` : "") input=typed(v) key=keyed(v) min-width=0 padding=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8
+              text (v.entries.length == 0 ? empty : "") id=`${id}-empty` testId=`${id}-empty` role="status" aria-live="polite" aria-atomic=true
+              column id=`${id}-list` testId=`${id}-list` role="listbox" aria-label=label gap=2 overflow-y="auto" max-height=maxHeight
+                for run in u key=run.key
+                  if not run.first and not v.moved
+                    row role="none" aria-hidden=true height=1 margin-top=2 margin-bottom=2 background-color="-exact-separator"
+                  if run.group == ""
+                    for item in run.rows key=item.value
+                      row id=`${optionPrefix}${item.part}` testId=`${optionPrefix}${item.part}` role="option" aria-selected=item.highlighted aria-disabled=item.disabled aria-keyshortcuts=item.shortcut tabindex=-1 retainFocus=true press=pressed(v, item.value) pointermove=hovered(v, item.value, item.disabled) gap=8 flex-wrap="wrap" align-items="center" justify-content="space-between" padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=(item.disabled ? 0.5 : 1) background-color=(item.highlighted ? "-exact-separator" : "transparent")
+                        text item.label
+                        text item.shortcut aria-hidden=true font="-exact-footnote"
+                  else
+                    column id=`${id}-group-${run.part}` testId=`${id}-group-${run.part}` role="group" aria-labelledby=`${id}-grouplabel-${run.part}` gap=2
+                      text run.label id=`${id}-grouplabel-${run.part}` testId=`${id}-grouplabel-${run.part}` font="-exact-footnote" padding-left=8
+                      for item in run.rows key=item.value
+                        row id=`${optionPrefix}${item.part}` testId=`${optionPrefix}${item.part}` role="option" aria-selected=item.highlighted aria-disabled=item.disabled aria-keyshortcuts=item.shortcut tabindex=-1 retainFocus=true press=pressed(v, item.value) pointermove=hovered(v, item.value, item.disabled) gap=8 flex-wrap="wrap" align-items="center" justify-content="space-between" padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=(item.disabled ? 0.5 : 1) background-color=(item.highlighted ? "-exact-separator" : "transparent")
+                          text item.label
+                          text item.shortcut aria-hidden=true font="-exact-footnote"
+              for s in commandShortcuts(items) key=s.value
+                button id=`${id}-shortcut-${s.part}` testId=`${id}-shortcut-${s.part}` aria-label=s.label aria-keyshortcuts=s.shortcut aria-hidden=true tabindex=-1 press=pressed(v, s.value) position="absolute" width=1 height=1 overflow="hidden" opacity=0

@@ -55,6 +55,11 @@ WEB_TEST_CONTRACTS = {
         "listbox.contract",
         "popover.contract",
     ],
+    "command": [
+        "command.contract",
+        "dialog.contract",
+        "listbox.contract",
+    ],
     "date": [
         "date.contract",
     ],
@@ -203,6 +208,7 @@ WEB_TEST_CONTRACTS = {
         "checkbox.contract",
         "collapsible.contract",
         "combobox.contract",
+        "command.contract",
         "date.contract",
         "dialog.contract",
         "field.contract",
@@ -235,6 +241,7 @@ WEB_TEST_CONTRACTS = {
         "toolbar.contract",
         "tooltip.contract",
         "tree.contract",
+        "trigger-menu.contract",
     ],
     "toggle": [
         "listbox.contract",
@@ -257,5 +264,11 @@ WEB_TEST_CONTRACTS = {
         "listbox.contract",
         "roving.contract",
         "tree.contract",
+    ],
+    "trigger-menu": [
+        "label.contract",
+        "listbox.contract",
+        "popover.contract",
+        "trigger-menu.contract",
     ],
 }
