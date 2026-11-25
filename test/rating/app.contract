@@ -1,0 +1,107 @@
+use Rating, ratingItemValues, ratingScores from "exact-ui-sdk/rating"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  action ignored(next: option<number>)
+    page = page
+  view
+    column testId="page-root"
+      if page == "rating"
+        RatingPage(cancel=0 - 1, disabled=false, direction="ltr")
+      else if page == "rating-cancel"
+        RatingPage(cancel=4, disabled=false, direction="ltr")
+      else if page == "rating-disabled"
+        RatingPage(cancel=0 - 1, disabled=true, direction="ltr")
+      else if page == "rating-rtl"
+        column direction="rtl"
+          RatingPage(cancel=0 - 1, disabled=false, direction="rtl")
+      else if page == "rating-helpers"
+        column gap=8
+          text `${ratingItemValues(3, 1).map(v => `${v}`).join(",")} ${ratingItemValues(3, 0.5).map(v => `${v}`).join(",")} ${ratingScores(3, 0.5).map(v => `${v}`).join(",")}` testId="rating-helpers"
+          Rating(id="named", label="Service", value=none, max=3, step=1, deselectable=false, disabled=false, readOnly=false, loop=false, direction="ltr", labels=["Poor", "", "Good"], valueLabel="", onValueChange=ignored)
+          Rating(id="plain", label="", value=some(4.2), max=5, step=1, deselectable=false, disabled=false, readOnly=true, loop=false, direction="ltr", labels=[], valueLabel="", onValueChange=ignored)
+      else if page == "rating-corpus"
+        CorpusPage()
+      else
+        button "Rating corpus page" testId="page-rating-corpus" press=showPage("rating-corpus")
+        button "Rating page" testId="page-rating" press=showPage("rating")
+        button "Rating page that refuses 4" testId="page-rating-cancel" press=showPage("rating-cancel")
+        button "Disabled rating page" testId="page-rating-disabled" press=showPage("rating-disabled")
+        button "Right-to-left rating page" testId="page-rating-rtl" press=showPage("rating-rtl")
+        button "Rating helpers page" testId="page-rating-helpers" press=showPage("rating-helpers")
+
+fn scoreText(value: option<number>): string = match value { case some(v) => `${v}`, case none => "" }
+
+component RatingPage
+  props
+    cancel: number
+    disabled: bool
+    direction: enum<"ltr", "rtl">
+  state quality: option<number> = some(3)
+  state worth: option<number> = none
+  state lastAction = ""
+  state submitted = ""
+  action rated(next: option<number>)
+    if next != some(cancel)
+      quality = next
+      lastAction = scoreText(next)
+  action valued(next: option<number>)
+    worth = next
+  action rateFive
+    quality = some(5)
+  action save
+    submitted = disabled ? "" : [quality == none ? "" : `quality=${scoreText(quality)}`, worth == none ? "" : `value=${scoreText(worth)}`].filter(t => t != "").join("&")
+  action reset
+    quality = some(3)
+    worth = none
+  view
+    column gap=12 padding=8 testId="rating-page"
+      button "Before" testId="rating-before"
+      Rating(id="quality", label="Quality", value=quality, max=5, step=1, deselectable=false, disabled=disabled, readOnly=false, loop=false, direction=direction, labels=[], valueLabel="", onValueChange=rated)
+      button "After" testId="rating-after"
+      Rating(id="value", label="Value for money", value=worth, max=5, step=0.5, deselectable=true, disabled=disabled, readOnly=false, loop=false, direction=direction, labels=[], valueLabel="", onValueChange=valued)
+      Rating(id="average", label="", value=some(4.2), max=5, step=1, deselectable=false, disabled=false, readOnly=true, loop=false, direction=direction, labels=[], valueLabel="Average rating: 4.2 out of 5", onValueChange=valued)
+      row gap=8 flex-wrap="wrap"
+        button "Save" testId="rating-save" press=save
+        button "Reset" testId="rating-reset" press=reset
+        button "Rate five" testId="rating-rate-five" press=rateFive
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text submitted testId="submitted" role="status" aria-label="Submitted"
+
+fn corpusCell(cells: string[], at: number): string = match cells.at(at) { case some(cell) => cell, case none => "" }
+fn corpusBit(bits: string, at: number): bool = bits.slice(at, at + 1) == "1"
+fn corpusNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn corpusStart(text: string): option<number> = text == "" ? none : parseNumber(text)
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea id="rating-corpus" testId="rating-corpus" aria-label="Rating corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      button "Outside" id="corpus-outside" testId="corpus-outside"
+      for line, i in corpus.split("\n").filter(l => l != "") key=`${i};${line}`
+        CorpusRow(id=`corpus-${i}`, stars=corpusCell(line.split(";"), 0), bits=corpusCell(line.split(";"), 1), start=corpusStart(corpusCell(line.split(";"), 2)))
+
+component CorpusRow
+  props
+    id: string
+    stars: string
+    bits: string
+    start: option<number>
+  state value = start
+  state asks = 0
+  state last = ""
+  action changed(next: option<number>)
+    asks = asks + 1
+    last = match next { case some(v) => `${v}`, case none => "none" }
+    if not corpusBit(bits, 4)
+      value = next
+  view
+    column direction=(corpusBit(bits, 2) ? "rtl" : "ltr") align-self="stretch"
+      Rating(id=id, label=`Row ${id}`, value=value, max=corpusNumber(corpusCell(stars.split(":"), 0)), step=corpusNumber(corpusCell(stars.split(":"), 1)), deselectable=corpusBit(bits, 0), disabled=corpusBit(bits, 1), readOnly=false, loop=corpusBit(bits, 3), direction=(corpusBit(bits, 2) ? "rtl" : "ltr"), labels=[], valueLabel="", onValueChange=changed)
+      text `${asks}` testId=`${id}-asks`
+      text last testId=`${id}-last`

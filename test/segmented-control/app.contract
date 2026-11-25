@@ -1,0 +1,165 @@
+use SegmentedControl, SegmentedItem from "exact-ui-sdk/segmented-control"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "segmented"
+        SegmentedPage(start="list", cancel="", orientation="horizontal", direction="ltr", loop=true, disabled=false, readOnly=false)
+      else if page == "segmented-grid"
+        SegmentedPage(start="grid", cancel="", orientation="horizontal", direction="ltr", loop=true, disabled=false, readOnly=false)
+      else if page == "segmented-none"
+        SegmentedPage(start="", cancel="", orientation="horizontal", direction="ltr", loop=true, disabled=false, readOnly=false)
+      else if page == "segmented-cancel"
+        SegmentedPage(start="list", cancel="grid", orientation="horizontal", direction="ltr", loop=true, disabled=false, readOnly=false)
+      else if page == "segmented-vertical"
+        SegmentedPage(start="list", cancel="", orientation="vertical", direction="ltr", loop=true, disabled=false, readOnly=false)
+      else if page == "segmented-disabled"
+        SegmentedPage(start="list", cancel="", orientation="horizontal", direction="ltr", loop=true, disabled=true, readOnly=false)
+      else if page == "segmented-read-only"
+        SegmentedPage(start="list", cancel="", orientation="horizontal", direction="ltr", loop=true, disabled=false, readOnly=true)
+      else if page == "segmented-loop-off"
+        SegmentedPage(start="list", cancel="", orientation="horizontal", direction="ltr", loop=false, disabled=false, readOnly=false)
+      else if page == "segmented-rtl"
+        column direction="rtl"
+          SegmentedPage(start="list", cancel="", orientation="horizontal", direction="rtl", loop=true, disabled=false, readOnly=false)
+      else if page == "segmented-kitchen-sink"
+        KitchenPage()
+      else if page == "segmented-encoded"
+        EncodedPage()
+      else if page == "segmented-corpus"
+        CorpusPage()
+      else
+        button "Segmented control corpus page" testId="page-segmented-corpus" press=showPage("segmented-corpus")
+        button "Segmented control page" testId="page-segmented" press=showPage("segmented")
+        button "Segmented control page on Grid" testId="page-segmented-grid" press=showPage("segmented-grid")
+        button "Segmented control page with nothing checked" testId="page-segmented-none" press=showPage("segmented-none")
+        button "Segmented control page that refuses Grid" testId="page-segmented-cancel" press=showPage("segmented-cancel")
+        button "Vertical segmented control page" testId="page-segmented-vertical" press=showPage("segmented-vertical")
+        button "Disabled segmented control page" testId="page-segmented-disabled" press=showPage("segmented-disabled")
+        button "Read-only segmented control page" testId="page-segmented-read-only" press=showPage("segmented-read-only")
+        button "Segmented control page without loop" testId="page-segmented-loop-off" press=showPage("segmented-loop-off")
+        button "Right-to-left segmented control page" testId="page-segmented-rtl" press=showPage("segmented-rtl")
+        button "Segmented control kitchen sink page" testId="page-segmented-kitchen-sink" press=showPage("segmented-kitchen-sink")
+        button "Segmented control page with a value that needs encoding" testId="page-segmented-encoded" press=showPage("segmented-encoded")
+
+fn viewItems(): SegmentedItem[] = [SegmentedItem(value="list", label="List", disabled=false), SegmentedItem(value="grid", label="Grid", disabled=false), SegmentedItem(value="board", label="Board", disabled=true), SegmentedItem(value="calendar", label="Calendar", disabled=false)]
+
+component SegmentedPage
+  props
+    start: string
+    cancel: string
+    orientation: enum<"horizontal", "vertical">
+    direction: enum<"ltr", "rtl">
+    loop: bool
+    disabled: bool
+    readOnly: bool
+  state value = start
+  state lastAction = ""
+  state submitted = ""
+  state turned = false
+  action turn
+    turned = not turned
+  action changed(next: string)
+    if next != cancel
+      value = next
+      lastAction = next
+  action showCalendar
+    value = "calendar"
+  action save
+    submitted = disabled or value == "" ? "" : `view=${value}`
+  action reset
+    value = start
+  view
+    column gap=12 padding=8 testId="segmented-page"
+      button "Before" testId="segmented-before"
+      SegmentedControl(id="view", label="View", value=value, items=viewItems(), orientation=(turned ? (orientation == "vertical" ? "horizontal" : "vertical") : orientation), direction=direction, loop=loop, disabled=disabled, readOnly=readOnly, onValueChange=changed)
+      button "After" testId="segmented-after"
+      row gap=8 flex-wrap="wrap"
+        button "Show calendar" testId="segmented-show-calendar" press=showCalendar
+        button "Turn" testId="segmented-turn" press=turn
+        button "Save" testId="segmented-save" press=save
+        button "Reset" testId="segmented-reset" press=reset
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text submitted testId="submitted" role="status" aria-label="Submitted"
+
+shape KitchenSegmented
+  id: string
+  title: string
+  value: string
+  items: SegmentedItem[]
+  orientation: enum<"horizontal", "vertical">
+  direction: enum<"ltr", "rtl">
+  disabled: bool
+  readOnly: bool
+
+fn kitchenItems(): SegmentedItem[] = [SegmentedItem(value="day", label="Day", disabled=false), SegmentedItem(value="week", label="Week", disabled=false), SegmentedItem(value="month", label="Month", disabled=false)]
+fn kitchenCards(): KitchenSegmented[] = [KitchenSegmented(id="basic", title="Basic", value="day", items=kitchenItems(), orientation="horizontal", direction="ltr", disabled=false, readOnly=false), KitchenSegmented(id="empty", title="Nothing checked", value="", items=kitchenItems(), orientation="horizontal", direction="ltr", disabled=false, readOnly=false), KitchenSegmented(id="vertical", title="Vertical", value="week", items=kitchenItems(), orientation="vertical", direction="ltr", disabled=false, readOnly=false), KitchenSegmented(id="rtl", title="Right to left", value="day", items=kitchenItems(), orientation="horizontal", direction="rtl", disabled=false, readOnly=false), KitchenSegmented(id="item-disabled", title="A disabled item", value="day", items=viewItems(), orientation="horizontal", direction="ltr", disabled=false, readOnly=false), KitchenSegmented(id="disabled", title="Disabled", value="day", items=kitchenItems(), orientation="horizontal", direction="ltr", disabled=true, readOnly=false), KitchenSegmented(id="read-only", title="Read-only", value="day", items=kitchenItems(), orientation="horizontal", direction="ltr", disabled=false, readOnly=true)]
+
+component KitchenPage
+  view
+    column gap=16 padding=8
+      for card in kitchenCards() key=card.id
+        KitchenCard(card=card)
+
+component KitchenCard
+  props
+    card: KitchenSegmented
+  state value = card.value
+  action changed(next: string)
+    value = next
+  action reset
+    value = card.value
+  view
+    column testId=`card-${card.id}` gap=4 direction=card.direction
+      text card.title role="heading" aria-level=3
+      SegmentedControl(id=`kitchen-${card.id}`, label=card.title, value=value, items=card.items, orientation=card.orientation, direction=card.direction, loop=true, disabled=card.disabled, readOnly=card.readOnly, onValueChange=changed)
+      row gap=8 align-items="center"
+        text (value == "" ? "none" : value) testId=`card-${card.id}-value`
+        button "Reset" testId=`card-${card.id}-reset` press=reset
+
+fn corpusCell(cells: string[], at: number): string = match cells.at(at) { case some(cell) => cell, case none => "" }
+fn corpusBit(bits: string, at: number): bool = bits.slice(at, at + 1) == "1"
+fn corpusItems(text: string): SegmentedItem[] = text.split("|").map(t => SegmentedItem(value=corpusCell(t.split(":"), 0), label=corpusCell(t.split(":"), 1), disabled=(corpusCell(t.split(":"), 2) == "1")))
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea id="segmented-corpus" testId="segmented-corpus" aria-label="Segmented control corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      button "Outside" id="corpus-outside" testId="corpus-outside"
+      for line, i in corpus.split("\n").filter(l => l != "") key=`${i};${line}`
+        CorpusRow(id=`corpus-${i}`, items=corpusItems(corpusCell(line.split(";"), 0)), bits=corpusCell(line.split(";"), 1), start=corpusCell(line.split(";"), 2))
+
+component CorpusRow
+  props
+    id: string
+    items: SegmentedItem[]
+    bits: string
+    start: string
+  state value = start
+  state asks = 0
+  state last = ""
+  action changed(next: string)
+    asks = asks + 1
+    last = next
+    if not corpusBit(bits, 5)
+      value = next
+  view
+    column direction=(corpusBit(bits, 3) ? "rtl" : "ltr") align-self="stretch"
+      SegmentedControl(id=id, label=`Row ${id}`, value=value, items=items, orientation=(corpusBit(bits, 2) ? "vertical" : "horizontal"), direction=(corpusBit(bits, 3) ? "rtl" : "ltr"), loop=corpusBit(bits, 4), disabled=corpusBit(bits, 0), readOnly=corpusBit(bits, 1), onValueChange=changed)
+      text `${asks}` testId=`${id}-asks`
+      text last testId=`${id}-last`
+
+component EncodedPage
+  state value = "a"
+  action changed(next: string)
+    value = next
+  view
+    column gap=12 padding=8
+      SegmentedControl(id="layout", label="Layout", value=value, items=[SegmentedItem(value="a", label="A", disabled=false), SegmentedItem(value="grid / list", label="Grid or list", disabled=false)], orientation="horizontal", direction="ltr", loop=true, disabled=false, readOnly=false, onValueChange=changed)
+      text value testId="encoded-value"

@@ -1,0 +1,278 @@
+use RangeSlider, Slider, SliderGrab, SliderRange, sliderActive, sliderDragTo, sliderForDirection, sliderFraction, sliderGrab, sliderHoldAt, sliderHoldTo, sliderKey, sliderMove, sliderNormal, sliderPercent, sliderPress, sliderRange, sliderStepOf, sliderThumbBounds, sliderValueAt from "exact-ui-sdk/slider"
+use formatNumberText from "exact-ui-sdk/number"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "slider"
+        SliderPage(volume=50, price=[20, 80], minSteps=0, largeStep=0, currency=false, cancel="", orientation="horizontal", direction="ltr", disabled=false, readOnly=false)
+      else if page == "slider-volume-99"
+        SliderPage(volume=99, price=[20, 80], minSteps=0, largeStep=0, currency=false, cancel="", orientation="horizontal", direction="ltr", disabled=false, readOnly=false)
+      else if page == "slider-price-49-51"
+        SliderPage(volume=50, price=[49, 51], minSteps=0, largeStep=0, currency=false, cancel="", orientation="horizontal", direction="ltr", disabled=false, readOnly=false)
+      else if page == "slider-price-50-50"
+        SliderPage(volume=50, price=[50, 50], minSteps=0, largeStep=0, currency=false, cancel="", orientation="horizontal", direction="ltr", disabled=false, readOnly=false)
+      else if page == "slider-min-steps"
+        SliderPage(volume=50, price=[20, 30], minSteps=5, largeStep=0, currency=false, cancel="", orientation="horizontal", direction="ltr", disabled=false, readOnly=false)
+      else if page == "slider-cancel"
+        SliderPage(volume=50, price=[20, 80], minSteps=0, largeStep=0, currency=false, cancel="volume", orientation="horizontal", direction="ltr", disabled=false, readOnly=false)
+      else if page == "slider-currency"
+        SliderPage(volume=50, price=[20, 80], minSteps=0, largeStep=0, currency=true, cancel="", orientation="horizontal", direction="ltr", disabled=false, readOnly=false)
+      else if page == "slider-vertical"
+        SliderPage(volume=50, price=[20, 80], minSteps=0, largeStep=0, currency=false, cancel="", orientation="vertical", direction="ltr", disabled=false, readOnly=false)
+      else if page == "slider-disabled"
+        SliderPage(volume=50, price=[20, 80], minSteps=0, largeStep=0, currency=false, cancel="", orientation="horizontal", direction="ltr", disabled=true, readOnly=false)
+      else if page == "slider-read-only"
+        SliderPage(volume=50, price=[20, 80], minSteps=0, largeStep=0, currency=false, cancel="", orientation="horizontal", direction="ltr", disabled=false, readOnly=true)
+      else if page == "slider-rtl"
+        column direction="rtl"
+          SliderPage(volume=50, price=[20, 80], minSteps=0, largeStep=0, currency=false, cancel="", orientation="horizontal", direction="rtl", disabled=false, readOnly=false)
+      else if page == "slider-rtl-vertical"
+        column direction="rtl"
+          SliderPage(volume=50, price=[20, 80], minSteps=0, largeStep=0, currency=false, cancel="", orientation="vertical", direction="rtl", disabled=false, readOnly=false)
+      else if page == "slider-outside"
+        SliderPage(volume=150, price=[120, 20], minSteps=0, largeStep=0, currency=false, cancel="", orientation="horizontal", direction="ltr", disabled=false, readOnly=false)
+      else if page == "slider-fine"
+        FinePage()
+      else if page == "slider-card"
+        CardPage()
+      else if page == "slider-leave"
+        GuardPage(mode="leave")
+      else if page == "slider-lock"
+        GuardPage(mode="lock")
+      else if page == "slider-corpus"
+        CorpusPage()
+      else if page == "slider-kitchen-sink"
+        KitchenPage()
+      else
+        button "Slider kitchen sink page" testId="page-slider-kitchen-sink" press=showPage("slider-kitchen-sink")
+        button "Slider corpus page" testId="page-slider-corpus" press=showPage("slider-corpus")
+        button "Slider page with values outside the bounds and out of order" testId="page-slider-outside" press=showPage("slider-outside")
+        button "Slider page on fine percent steps" testId="page-slider-fine" press=showPage("slider-fine")
+        button "Slider page inside a pressable card" testId="page-slider-card" press=showPage("slider-card")
+        button "Slider page whose caller removes Volume at 70" testId="page-slider-leave" press=showPage("slider-leave")
+        button "Slider page whose caller makes Volume read-only at 60" testId="page-slider-lock" press=showPage("slider-lock")
+        button "Slider page" testId="page-slider" press=showPage("slider")
+        button "Slider page at 99" testId="page-slider-volume-99" press=showPage("slider-volume-99")
+        button "Slider page priced 49 to 51" testId="page-slider-price-49-51" press=showPage("slider-price-49-51")
+        button "Slider page priced 50 to 50" testId="page-slider-price-50-50" press=showPage("slider-price-50-50")
+        button "Slider page five steps apart" testId="page-slider-min-steps" press=showPage("slider-min-steps")
+        button "Slider page that refuses Volume" testId="page-slider-cancel" press=showPage("slider-cancel")
+        button "Slider page in euros" testId="page-slider-currency" press=showPage("slider-currency")
+        button "Vertical slider page" testId="page-slider-vertical" press=showPage("slider-vertical")
+        button "Disabled slider page" testId="page-slider-disabled" press=showPage("slider-disabled")
+        button "Read-only slider page" testId="page-slider-read-only" press=showPage("slider-read-only")
+        button "Right-to-left slider page" testId="page-slider-rtl" press=showPage("slider-rtl")
+        button "Right-to-left vertical slider page" testId="page-slider-rtl-vertical" press=showPage("slider-rtl-vertical")
+
+component SliderPage
+  props
+    volume: number
+    price: number[]
+    minSteps: number
+    largeStep: number
+    currency: bool
+    cancel: string
+    orientation: enum<"horizontal", "vertical">
+    direction: enum<"ltr", "rtl">
+    disabled: bool
+    readOnly: bool
+  state loud = volume
+  state cost = price
+  state lastAction = ""
+  state commits: string[] = []
+  state submitted = ""
+  action changedVolume(next: number)
+    if cancel != "volume"
+      loud = next
+      lastAction = `volume:${next}`
+  action changedPrice(next: number[])
+    if cancel != "price"
+      cost = next
+      lastAction = `price:${next.join(",")}`
+  action committedVolume(next: number)
+    commits = commits.concat([`volume:${next}`])
+  action committedPrice(next: number[])
+    commits = commits.concat([`price:${next.join(",")}`])
+  action save
+    submitted = `volume=${loud}&price=${encodeURIComponent(cost.join("/"))}`
+  action reset
+    loud = volume
+    cost = price
+  view
+    column gap=12 testId="slider-page" padding=8
+      button "Before" testId="slider-before"
+      column gap=16 flex-direction=(orientation == "vertical" ? "row" : "column") width=(orientation == "vertical" ? "auto" : "200px")
+        Slider(id="volume", label="Volume", hint="How loud the room is.", value=loud, min=0, max=100, step=1, largeStep=largeStep, format="decimal", orientation=orientation, direction=direction, disabled=disabled, readOnly=readOnly, onChange=changedVolume, onCommit=committedVolume)
+        RangeSlider(id="price", label="Price", hint="", value=cost, thumbs=["Minimum price", "Maximum price"], min=0, max=100, step=1, largeStep=largeStep, minStepsBetweenThumbs=minSteps, format=(currency ? "EUR" : "decimal"), orientation=orientation, direction=direction, disabled=disabled, readOnly=readOnly, onChange=changedPrice, onCommit=committedPrice)
+      row gap=8
+        button "Save" testId="slider-save" press=save
+        button "Reset" testId="slider-reset" press=reset
+      button "After" testId="slider-after"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text commits.join(" ") testId="committed" role="status" aria-label="Committed"
+      text submitted testId="submitted" role="status" aria-label="Submitted"
+
+fn corpusCell(cells: string[], at: number): string = match cells.at(at) { case some(cell) => cell, case none => "" }
+fn corpusNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn corpusList(text: string): number[] = text == "" ? [] : text.split(",").map(t => corpusNumber(t))
+fn corpusText(values: number[]): string = values.map(v => `${v}`).join(",")
+fn corpusRange(text: string): SliderRange = sliderRange(corpusNumber(corpusCell(text.split(","), 0)), corpusNumber(corpusCell(text.split(","), 1)), corpusNumber(corpusCell(text.split(","), 2)), corpusNumber(corpusCell(text.split(","), 3)), corpusNumber(corpusCell(text.split(","), 4)))
+fn corpusAt(values: number[], at: number): number = match values.at(at) { case some(v) => v, case none => 0 }
+fn corpusDrag(g: SliderGrab, at: number, r: SliderRange): SliderGrab = sliderDragTo(g.values, g.index, g.stack, g.offset, at, r)
+fn corpusGrabText(g: SliderGrab): string = `${corpusText(g.values)}@${sliderActive(g)}`
+fn corpusKeyText(target: option<number>, values: number[], index: number, r: SliderRange): string = match target { case some(t) => `${t}/${corpusText(sliderMove(values, index, t, r))}`, case none => "-" }
+fn corpusPointer(f: number, r: SliderRange): string = `${f}/${sliderValueAt(f, r)}`
+fn corpusAnswer(kind: string, p: string[]): string = kind == "bounds" ? corpusBounds(corpusList(corpusCell(p, 1)), corpusNumber(corpusCell(p, 2)), corpusRange(corpusCell(p, 0))) : kind == "move" ? corpusText(sliderMove(corpusList(corpusCell(p, 1)), corpusNumber(corpusCell(p, 2)), corpusNumber(corpusCell(p, 3)), corpusRange(corpusCell(p, 0)))) : kind == "key" ? corpusKey(p, corpusList(corpusCell(p, 1)), corpusNumber(corpusCell(p, 2)), corpusRange(corpusCell(p, 0))) : kind == "percent" ? `${sliderPercent(corpusNumber(corpusCell(p, 1)), corpusRange(corpusCell(p, 0)))}` : kind == "pointer" ? corpusPointer(sliderFraction(corpusNumber(corpusCell(p, 1)), corpusNumber(corpusCell(p, 2)), corpusNumber(corpusCell(p, 3)), corpusNumber(corpusCell(p, 4)), corpusNumber(corpusCell(p, 5)), corpusNumber(corpusCell(p, 6)), corpusCell(p, 7) == "1", corpusCell(p, 8) == "1"), corpusRange(corpusCell(p, 0))) : kind == "normal" ? corpusText(sliderNormal(corpusList(corpusCell(p, 1)), corpusRange(corpusCell(p, 0)))) : kind == "text" ? formatNumberText(some(corpusNumber(corpusCell(p, 0))), corpusCell(p, 2), sliderStepOf(corpusNumber(corpusCell(p, 1)))) : kind == "press" ? `${sliderPress(corpusList(corpusCell(p, 0)), corpusNumber(corpusCell(p, 1))).index}/${corpusText(sliderPress(corpusList(corpusCell(p, 0)), corpusNumber(corpusCell(p, 1))).stack)}` : kind == "direction" ? `${sliderForDirection(corpusList(corpusCell(p, 0)), corpusNumber(corpusCell(p, 1)))}` : ""
+fn corpusBounds(values: number[], index: number, r: SliderRange): string = `${sliderThumbBounds(values, index, r).lower},${sliderThumbBounds(values, index, r).upper}`
+fn corpusKey(p: string[], values: number[], index: number, r: SliderRange): string = corpusKeyText(sliderKey(corpusCell(p, 3), corpusCell(p, 4) == "1", corpusCell(p, 5) == "1", corpusCell(p, 6), corpusAt(values, index), sliderThumbBounds(values, index, r), r), values, index, r)
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea id="slider-corpus" testId="slider-corpus" aria-label="Slider corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=i
+        CorpusRow(id=`corpus-${i}`, cells=line.split(";"))
+
+component CorpusRow
+  props
+    id: string
+    cells: string[]
+  view
+    if corpusCell(cells, 0) == "gesture"
+      CorpusGesture(id=id, p=corpusCell(cells, 1).split("|"))
+    else if corpusCell(cells, 0) == "one"
+      CorpusOne(id=id, p=corpusCell(cells, 1).split("|"))
+    else
+      text corpusAnswer(corpusCell(cells, 0), corpusCell(cells, 1).split("|")) testId=id
+
+component CorpusGesture
+  props
+    id: string
+    p: string[]
+  derive r = corpusRange(corpusCell(p, 0))
+  derive moves = corpusList(corpusCell(p, 4))
+  derive g0 = sliderGrab(corpusList(corpusCell(p, 1)), corpusNumber(corpusCell(p, 3)), corpusNumber(corpusCell(p, 2)), r)
+  derive g1 = corpusDrag(g0, corpusAt(moves, 0), r)
+  derive g2 = corpusDrag(g1, corpusAt(moves, 1), r)
+  derive g3 = corpusDrag(g2, corpusAt(moves, 2), r)
+  derive g4 = corpusDrag(g3, corpusAt(moves, 3), r)
+  view
+    text [g0, g1, g2, g3, g4].slice(0, moves.length + 1).map(g => corpusGrabText(g)).join(" ") testId=id
+
+shape KitchenSlider
+  id: string
+  title: string
+  values: number[]
+  min: number
+  max: number
+  step: number
+  largeStep: number
+  minSteps: number
+  format: string
+  orientation: enum<"horizontal", "vertical">
+  direction: enum<"ltr", "rtl">
+  disabled: bool
+
+fn kitchen(id: string, title: string, values: number[], lo: number, hi: number, step: number): KitchenSlider = KitchenSlider(id=id, title=title, values=values, min=lo, max=hi, step=step, largeStep=0, minSteps=0, format="decimal", orientation="horizontal", direction="ltr", disabled=false)
+fn kitchenCards(): KitchenSlider[] = [kitchen("single", "Single thumb", [50], 0, 100, 1), kitchen("single-empty", "No default, starts at min", [0], 0, 100, 1), kitchen("range", "Range", [20, 80], 0, 100, 1), kitchen("three", "Three thumbs", [10, 40, 70], 0, 100, 1), kitchen("min-max", "Negative min", [0], 0 - 50, 50, 1), kitchen("step", "Step of 5", [25], 0, 100, 5), kitchen("decimals", "Decimal step", [0.35], 0, 1, 0.01), kitchen("off-grid", "Max off the step grid", [96], 0, 100, 3), KitchenSlider(id="large-step", title="Large step of 25", values=[50], min=0, max=100, step=1, largeStep=25, minSteps=0, format="decimal", orientation="horizontal", direction="ltr", disabled=false), KitchenSlider(id="min-steps", title="Thumbs 10 steps apart", values=[30, 45], min=0, max=100, step=1, largeStep=0, minSteps=10, format="decimal", orientation="horizontal", direction="ltr", disabled=false), KitchenSlider(id="min-steps-three", title="Three thumbs, step 5, 2 steps apart", values=[20, 50, 80], min=0, max=100, step=5, largeStep=0, minSteps=2, format="decimal", orientation="horizontal", direction="ltr", disabled=false), kitchen("touching", "Thumbs on the same value", [50, 50], 0, 100, 1), KitchenSlider(id="vertical", title="Vertical", values=[40], min=0, max=100, step=1, largeStep=0, minSteps=0, format="decimal", orientation="vertical", direction="ltr", disabled=false), KitchenSlider(id="vertical-range", title="Vertical range", values=[20, 60], min=0, max=100, step=1, largeStep=0, minSteps=0, format="decimal", orientation="vertical", direction="ltr", disabled=false), KitchenSlider(id="rtl", title="Right to left", values=[30], min=0, max=100, step=1, largeStep=0, minSteps=0, format="decimal", orientation="horizontal", direction="rtl", disabled=false), KitchenSlider(id="rtl-range", title="Right to left range", values=[20, 70], min=0, max=100, step=1, largeStep=0, minSteps=0, format="decimal", orientation="horizontal", direction="rtl", disabled=false), KitchenSlider(id="vertical-rtl", title="Vertical, right to left", values=[70], min=0, max=100, step=1, largeStep=0, minSteps=0, format="decimal", orientation="vertical", direction="rtl", disabled=false), KitchenSlider(id="currency", title="Currency", values=[250], min=0, max=1000, step=10, largeStep=0, minSteps=0, format="USD", orientation="horizontal", direction="ltr", disabled=false), KitchenSlider(id="currency-range", title="Currency range", values=[200, 800], min=0, max=1000, step=10, largeStep=0, minSteps=0, format="USD", orientation="horizontal", direction="ltr", disabled=false), KitchenSlider(id="percent", title="Percent of a fraction", values=[0.4], min=0, max=1, step=0.01, largeStep=0, minSteps=0, format="percent", orientation="horizontal", direction="ltr", disabled=false), KitchenSlider(id="disabled", title="Disabled", values=[50], min=0, max=100, step=1, largeStep=0, minSteps=0, format="decimal", orientation="horizontal", direction="ltr", disabled=true), KitchenSlider(id="disabled-range", title="Disabled range", values=[20, 80], min=0, max=100, step=1, largeStep=0, minSteps=0, format="decimal", orientation="horizontal", direction="ltr", disabled=true)]
+
+component KitchenPage
+  view
+    column gap=16 padding=8
+      for card in kitchenCards() key=card.id
+        KitchenCard(card=card)
+
+component KitchenCard
+  props
+    card: KitchenSlider
+  state values = card.values
+  state commit = "none"
+  action one(next: number)
+    values = [next]
+  action many(next: number[])
+    values = next
+  action committedOne(next: number)
+    commit = `${next}`
+  action committedMany(next: number[])
+    commit = next.join(",")
+  action reset
+    values = card.values
+    commit = "none"
+  view
+    column testId=`card-${card.id}` gap=4 width=(card.orientation == "vertical" ? "auto" : "200px") direction=card.direction
+      text card.title role="heading" aria-level=3
+      if card.values.length == 1
+        Slider(id=`kitchen-${card.id}`, label=card.title, hint="", value=(match values.at(0) { case some(v) => v, case none => card.min }), min=card.min, max=card.max, step=card.step, largeStep=card.largeStep, format=card.format, orientation=card.orientation, direction=card.direction, disabled=card.disabled, readOnly=false, onChange=one, onCommit=committedOne)
+      else
+        RangeSlider(id=`kitchen-${card.id}`, label=card.title, hint="", value=values, thumbs=card.values.map((v, i) => card.values.length == 2 ? (i == 0 ? "Minimum" : "Maximum") : `Stop ${i + 1}`), min=card.min, max=card.max, step=card.step, largeStep=card.largeStep, minStepsBetweenThumbs=card.minSteps, format=card.format, orientation=card.orientation, direction=card.direction, disabled=card.disabled, readOnly=false, onChange=many, onCommit=committedMany)
+      row gap=8 align-items="center"
+        text commit testId=`card-${card.id}-commit`
+        button "Reset" testId=`card-${card.id}-reset` press=reset
+
+component GuardPage
+  props
+    mode: string
+  state loud = 50
+  state shown = true
+  state locked = false
+  state commits: string[] = []
+  action changed(next: number)
+    loud = next
+    if mode == "leave" and next >= 70
+      shown = false
+    if mode == "lock" and next >= 60
+      locked = true
+  action committed(next: number)
+    commits = commits.concat([`volume:${next}`])
+  view
+    column gap=12 padding=8 width="200px"
+      if shown
+        Slider(id="volume", label="Volume", hint="", value=loud, min=0, max=100, step=1, largeStep=0, format="decimal", orientation="horizontal", direction="ltr", disabled=false, readOnly=locked, onChange=changed, onCommit=committed)
+      text `${loud}` testId="guard-value"
+      text commits.join(" ") testId="committed" role="status" aria-label="Committed"
+
+component CorpusOne
+  props
+    id: string
+    p: string[]
+  derive r = corpusRange(corpusCell(p, 0))
+  derive moves = corpusList(corpusCell(p, 4))
+  derive hold = sliderHoldAt(corpusNumber(corpusCell(p, 1)), corpusNumber(corpusCell(p, 3)), corpusCell(p, 2) == "1", r)
+  view
+    text [`${hold.value}`].concat(moves.map(at => `${sliderHoldTo(hold.offset, at, r)}`)).join(" ") testId=id
+
+component FinePage
+  state share = 0.005
+  state spread = [0.255, 0.755]
+  action one(next: number)
+    share = next
+  action many(next: number[])
+    spread = next
+  view
+    column gap=12 padding=8 width="200px"
+      Slider(id="share", label="Share", hint="", value=share, min=0, max=1, step=0.001, largeStep=0, format="percent", orientation="horizontal", direction="ltr", disabled=false, readOnly=false, onChange=one, onCommit=one)
+      RangeSlider(id="spread", label="Spread", hint="", value=spread, thumbs=["Low", "High"], min=0, max=1, step=0.001, largeStep=0, minStepsBetweenThumbs=0, format="percent", orientation="horizontal", direction="ltr", disabled=false, readOnly=false, onChange=many, onCommit=many)
+
+component CardPage
+  state loud = 50
+  state cost = [20, 80]
+  state opens = 0
+  action one(next: number)
+    loud = next
+  action many(next: number[])
+    cost = next
+  action open
+    opens = opens + 1
+  view
+    column gap=12 padding=8 width="200px"
+      column testId="card" press=open gap=12 padding=8
+        Slider(id="volume", label="Volume", hint="", value=loud, min=0, max=100, step=1, largeStep=0, format="decimal", orientation="horizontal", direction="ltr", disabled=false, readOnly=false, onChange=one, onCommit=one)
+        RangeSlider(id="price", label="Price", hint="", value=cost, thumbs=["Minimum price", "Maximum price"], min=0, max=100, step=1, largeStep=0, minStepsBetweenThumbs=0, format="decimal", orientation="horizontal", direction="ltr", disabled=false, readOnly=false, onChange=many, onCommit=many)
+      text `${opens}` testId="opens" role="status" aria-label="Opens"

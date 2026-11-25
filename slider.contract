@@ -1,0 +1,359 @@
+use NumberMove, clamp, formatNumberText, maxOnGrid, numberPrecision, numberSnapAt, numberStepAt, numberWithin, stepFromKey from "./number.contract"
+use Label from "./label.contract"
+
+shape SliderRange
+  min: number
+  max: number
+  step: number
+  largeStep: number
+  gap: number
+  top: number
+  places: number
+
+shape SliderBounds
+  lower: number
+  upper: number
+
+shape SliderPress
+  index: number
+  stack: number[]
+
+shape SliderThumb
+  index: number
+  value: number
+
+shape SliderHold
+  offset: number
+  value: number
+
+shape SliderGrab
+  index: number
+  stack: number[]
+  offset: number
+  values: number[]
+
+fn sliderStepOf(step: number): number = step > 0 ? step : 1
+fn sliderRange(lo: number, hi: number, step: number, largeStep: number, minSteps: number): SliderRange = SliderRange(min=lo, max=hi, step=sliderStepOf(step), largeStep=(largeStep > 0 ? largeStep : sliderStepOf(step) * 10), gap=minSteps, top=(match maxOnGrid(some(lo), some(hi), sliderStepOf(step)) { case some(t) => t, case none => hi }), places=numberPrecision(some(lo), sliderStepOf(step)))
+fn sliderEnd(r: SliderRange): number = r.top
+fn sliderAt(values: number[], at: number): number = match values.at(at) { case some(v) => v, case none => 0 }
+fn sliderBetween(before: option<number>, after: option<number>, r: SliderRange): SliderBounds = sliderBoundsAt(clamp(match before { case some(b) => b + r.gap * r.step, case none => r.min }, r.min, sliderEnd(r)), after, r, sliderEnd(r))
+fn sliderBoundsAt(lower: number, after: option<number>, r: SliderRange, end: number): SliderBounds = SliderBounds(lower=lower, upper=clamp(match after { case some(a) => a - r.gap * r.step, case none => end }, lower, end))
+fn sliderThumbBounds(values: number[], index: number, r: SliderRange): SliderBounds = sliderBetween(index > 0 ? values.at(index - 1) : none, values.at(index + 1), r)
+fn sliderSnap(value: number, r: SliderRange): number = numberSnapAt(value, some(r.min), r.step, r.min, r.places, some(r.top))
+fn sliderSnapped(target: number, b: SliderBounds, r: SliderRange): number = clamp(sliderSnap(target, r), b.lower, b.upper)
+fn sliderMove(values: number[], index: number, target: number, r: SliderRange): number[] = sliderPlace(values, index, sliderSnapped(target, sliderThumbBounds(values, index, r), r))
+fn sliderPlace(values: number[], index: number, next: number): number[] = values.map((v, i) => i == index ? next : v)
+fn sliderNormal(values: number[], r: SliderRange): number[] = sortBy(values.map(v => clamp(v, r.min, r.max)), v => v)
+fn sliderKey(k: string, shiftKey: bool, rtl: bool, orientation: string, value: number, b: SliderBounds, r: SliderRange): option<number> = sliderKeyMove(stepFromKey(k, shiftKey, false, false, orientation, rtl ? "rtl" : "ltr", "all"), value, b, r)
+fn sliderKeyMove(move: NumberMove, value: number, b: SliderBounds, r: SliderRange): option<number> = move.kind == "bound" ? some(move.bound == "min" ? b.lower : b.upper) : move.kind != "step" ? none : some(move.size == "large" ? sliderSnap(numberWithin(value + move.direction * r.largeStep, some(r.min), some(r.max)), r) : numberStepAt(value, move.direction, some(r.min), r.step, r.min, r.places, some(r.top)))
+fn sliderDistance(a: number, b: number): number = a > b ? a - b : b - a
+fn sliderNearest(values: number[], pressed: number): number = match sortBy(range(values.length), i => sliderDistance(sliderAt(values, i), pressed)).at(0) { case some(i) => i, case none => 0 }
+fn sliderStack(values: number[], index: number): number[] = range(values.length).filter(i => sliderAt(values, i) == sliderAt(values, index))
+fn sliderPress(values: number[], pressed: number): SliderPress = sliderPressAt(values, pressed, sliderNearest(values, pressed), sliderStack(values, sliderNearest(values, pressed)))
+fn sliderPressAt(values: number[], pressed: number, nearest: number, stack: number[]): SliderPress = SliderPress(index=(stack.length == 1 ? nearest : pressed < sliderAt(values, nearest) ? sliderAt(stack, 0) : pressed > sliderAt(values, nearest) ? sliderAt(stack, stack.length - 1) : 0 - 1), stack=stack)
+fn sliderForDirection(stack: number[], direction: number): number = direction < 0 ? sliderAt(stack, 0) : sliderAt(stack, stack.length - 1)
+fn sliderGrab(values: number[], at: number, hit: number, r: SliderRange): SliderGrab = hit >= 0 ? sliderGrabThumb(values, at, hit, sliderStack(values, hit)) : sliderGrabTrack(values, at, sliderPress(values, at), r)
+fn sliderGrabThumb(values: number[], at: number, hit: number, stack: number[]): SliderGrab = SliderGrab(index=(stack.length > 1 ? 0 - 1 : hit), stack=stack, offset=at - sliderAt(values, hit), values=values)
+fn sliderGrabTrack(values: number[], at: number, p: SliderPress, r: SliderRange): SliderGrab = SliderGrab(index=p.index, stack=p.stack, offset=0, values=(p.index >= 0 ? sliderMove(values, p.index, at, r) : values))
+fn sliderDragTo(values: number[], index: number, stack: number[], offset: number, at: number, r: SliderRange): SliderGrab = sliderDragWith(values, index >= 0 ? index : sliderLead(stack, at - offset - sliderAt(values, sliderAt(stack, 0))), stack, offset, at - offset, r)
+fn sliderLead(stack: number[], lead: number): number = lead == 0 ? 0 - 1 : sliderForDirection(stack, lead)
+fn sliderDragWith(values: number[], chosen: number, stack: number[], offset: number, target: number, r: SliderRange): SliderGrab = SliderGrab(index=chosen, stack=stack, offset=offset, values=(chosen >= 0 ? sliderMove(values, chosen, target, r) : values))
+fn sliderHoldAt(value: number, at: number, onThumb: bool, r: SliderRange): SliderHold = SliderHold(offset=(onThumb ? at - value : 0), value=(onThumb ? value : sliderSnapped(at, sliderBetween(none, none, r), r)))
+fn sliderHoldTo(offset: number, at: number, r: SliderRange): number = sliderSnapped(at - offset, sliderBetween(none, none, r), r)
+fn sliderActive(g: SliderGrab): number = g.index >= 0 ? g.index : sliderAt(g.stack, 0)
+fn sliderPercent(value: number, r: SliderRange): number = r.max > r.min ? round(((clamp(value, r.min, r.max) - r.min) / (r.max - r.min)) * 100 * 10000) / 10000 : 0
+fn sliderFinite(f: number): number = f - f == 0 ? clamp(f, 0, 1) : 0
+fn sliderFraction(x: number, y: number, left: number, top: number, width: number, height: number, rtl: bool, vertical: bool): number = sliderFinite(vertical ? (top + height - y) / height : rtl ? (left + width - x) / width : (x - left) / width)
+fn sliderValueAt(fraction: number, r: SliderRange): number = r.min + clamp(fraction, 0, 1) * (r.max - r.min)
+fn sliderHit(found: option<string>, prefix: string): number = match found { case some(f) => (f.startsWith(prefix) ? match parseNumber(f.slice(prefix.length)) { case some(n) => n, case none => 0 - 1 } : 0 - 1), case none => 0 - 1 }
+fn sliderThumbLeft(percent: number, rtl: bool, vertical: bool): string = vertical ? "-8px" : `calc(${rtl ? 100 - percent : percent}% - 10px)`
+fn sliderThumbBottom(percent: number, vertical: bool): string = vertical ? `calc(${percent}% - 10px)` : "auto"
+
+component Slider
+  props
+    id: string
+    label: string
+    hint: string
+    value: number
+    min: number
+    max: number
+    step: number
+    largeStep: number
+    format: string
+    orientation: enum<"horizontal", "vertical">
+    direction: enum<"ltr", "rtl">
+    disabled: bool
+    readOnly: bool
+    onChange: action
+    onCommit: action
+  view
+    SliderOne(id=id, label=label, hint=hint, value=clamp(value, min, max), text=formatNumberText(some(clamp(value, min, max)), format, sliderStepOf(step)), r=sliderRange(min, max, step, largeStep, 0), orientation=orientation, direction=direction, disabled=disabled, readOnly=readOnly, onChange=onChange, onCommit=onCommit)
+
+component SliderOne
+  props
+    id: string
+    label: string
+    hint: string
+    value: number
+    text: string
+    r: SliderRange
+    orientation: enum<"horizontal", "vertical">
+    direction: enum<"ltr", "rtl">
+    disabled: bool
+    readOnly: bool
+    onChange: action
+    onCommit: action
+  state dragging = false
+  state offset = 0
+  state origin = 0
+  state left = 0
+  state top = 0
+  state width = 0
+  state height = 0
+  state keyStart: option<number> = none
+  state startX = 0
+  state startY = 0
+  state swallow = false
+  action pressed(e: PointerEvent)
+    swallow = false
+    if e.button == 0 and not disabled and not readOnly
+      preventDefault()
+      let box = frame(`${id}-track`)
+      if not box.unavailable and not box.provisional
+        let hold = sliderHoldAt(value, sliderValueAt(sliderFraction(e.clientX, e.clientY, box.x, box.y, box.width, box.height, direction == "rtl", orientation == "vertical"), r), elementFromPoint(e.clientX, e.clientY) == some(`${id}-thumb`), r)
+        dragging = true
+        startX = e.clientX
+        startY = e.clientY
+        left = box.x
+        top = box.y
+        width = box.width
+        height = box.height
+        origin = value
+        offset = hold.offset
+        focus(`${id}-thumb`)
+        if hold.value != value
+          onChange(hold.value)
+  action moved(e: PointerEvent)
+    if dragging and not swallow and (sliderDistance(e.clientX, startX) >= 3 or sliderDistance(e.clientY, startY) >= 3)
+      swallow = true
+    if dragging and not disabled and not readOnly
+      let next = sliderHoldTo(offset, sliderValueAt(sliderFraction(e.clientX, e.clientY, left, top, width, height, direction == "rtl", orientation == "vertical"), r), r)
+      if next != value
+        onChange(next)
+  action ended
+    if dragging
+      dragging = false
+      if value != origin
+        onCommit(value)
+  action keyed(k: string, e: KeyboardEvent)
+    if not disabled
+      let target = sliderKey(k, e.shiftKey, direction == "rtl", orientation, value, sliderBetween(none, none, r), r)
+      if target != none
+        preventDefault()
+        if not readOnly
+          let next = match target { case some(t) => t, case none => value }
+          if keyStart == none
+            keyStart = some(value)
+          if next != value
+            onChange(next)
+  action lifted(k: string)
+    released()
+  action released
+    let start = keyStart
+    if start != none
+      keyStart = none
+      if start != some(value)
+        onCommit(value)
+  view
+    column id=id testId=id role="group" gap=4 width=(orientation == "vertical" ? "auto" : "100%") min-width=0 opacity=(disabled ? 0.5 : 1)
+      row gap=8 justify-content="space-between" align-items="center" flex-wrap="wrap"
+        Label(id=`${id}-label`, control=`${id}-thumb`, label=label, disabled=disabled)
+        text text id=`${id}-value` testId=`${id}-value` role="status" aria-live="off" font-variant-numeric="tabular-nums"
+      SliderControl(id=id, vertical=(orientation == "vertical"), swallow=swallow, onPress=pressed, onMove=moved, onEnd=ended)
+        SliderIndicator(id=id, start=0, end=sliderPercent(value, r), rtl=(direction == "rtl"), vertical=(orientation == "vertical"))
+        box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=(disabled ? -1 : 0) aria-valuenow=value aria-valuemin=r.min aria-valuemax=sliderEnd(r) aria-valuetext=text aria-orientation=orientation aria-labelledby=`${id}-label` aria-describedby=(hint == "" ? "" : `${id}-hint`) aria-disabled=disabled key=keyed keyup=lifted focusout=released position="absolute" left=sliderThumbLeft(sliderPercent(value, r), direction == "rtl", orientation == "vertical") top=(orientation == "vertical" ? "auto" : "-8px") bottom=sliderThumbBottom(sliderPercent(value, r), orientation == "vertical") --slider-thumb-position=`${sliderPercent(value, r)}%` width=20 height=20 border-radius=10 box-sizing="border-box" border-width=2 border-style="solid" border-color="AccentColor" background-color="Canvas" z-index=(dragging ? 2 : 1)
+      if hint != ""
+        text hint id=`${id}-hint` testId=`${id}-hint`
+
+component SliderControl
+  props
+    id: string
+    vertical: bool
+    swallow: bool
+    onPress: action
+    onMove: action
+    onEnd: action
+  slot
+  view
+    column id=`${id}-control` testId=`${id}-control` pointerdown=onPress pointermove=onMove pointerup=onEnd touch-action="none" user-select="none" min-height=24 width=(vertical ? "24px" : "100%") height=(vertical ? "160px" : "auto")
+      column disabled=swallow flex=1 justify-content="center" align-items="center" min-height=24
+        box id=`${id}-track` testId=`${id}-track` position="relative" width=(vertical ? "4px" : "100%") height=(vertical ? "100%" : "4px") border-radius=2 background-color="-exact-secondary-fill"
+          children
+
+component SliderIndicator
+  props
+    id: string
+    start: number
+    end: number
+    rtl: bool
+    vertical: bool
+  view
+    box id=`${id}-indicator` testId=`${id}-indicator` --slider-indicator-start=`${start}%` --slider-indicator-size=`${round((end - start) * 10000) / 10000}%` position="absolute" left=(vertical ? "0px" : `${rtl ? 100 - end : start}%`) width=(vertical ? "100%" : `${round((end - start) * 10000) / 10000}%`) top=(vertical ? "auto" : "0px") bottom=(vertical ? `${start}%` : "auto") height=(vertical ? `${round((end - start) * 10000) / 10000}%` : "100%") border-radius=2 background-color="AccentColor"
+
+component RangeSlider
+  props
+    id: string
+    label: string
+    hint: string
+    value: number[]
+    thumbs: string[]
+    min: number
+    max: number
+    step: number
+    largeStep: number
+    minStepsBetweenThumbs: number
+    format: string
+    orientation: enum<"horizontal", "vertical">
+    direction: enum<"ltr", "rtl">
+    disabled: bool
+    readOnly: bool
+    onChange: action
+    onCommit: action
+  view
+    RangeSliderShaped(id=id, label=label, hint=hint, value=value, thumbs=thumbs, format=format, r=sliderRange(min, max, step, largeStep, minStepsBetweenThumbs), orientation=orientation, direction=direction, disabled=disabled, readOnly=readOnly, onChange=onChange, onCommit=onCommit)
+
+component RangeSliderShaped
+  props
+    id: string
+    label: string
+    hint: string
+    value: number[]
+    thumbs: string[]
+    format: string
+    r: SliderRange
+    orientation: enum<"horizontal", "vertical">
+    direction: enum<"ltr", "rtl">
+    disabled: bool
+    readOnly: bool
+    onChange: action
+    onCommit: action
+  view
+    RangeSliderTexts(id=id, label=label, hint=hint, values=sliderNormal(value, r), format=format, thumbs=thumbs, r=r, orientation=orientation, direction=direction, disabled=disabled, readOnly=readOnly, onChange=onChange, onCommit=onCommit)
+
+component RangeSliderTexts
+  props
+    id: string
+    label: string
+    hint: string
+    values: number[]
+    format: string
+    thumbs: string[]
+    r: SliderRange
+    orientation: enum<"horizontal", "vertical">
+    direction: enum<"ltr", "rtl">
+    disabled: bool
+    readOnly: bool
+    onChange: action
+    onCommit: action
+  view
+    RangeSliderBody(id=id, label=label, hint=hint, values=values, texts=values.map(v => formatNumberText(some(v), format, r.step)), thumbs=thumbs, r=r, orientation=orientation, direction=direction, disabled=disabled, readOnly=readOnly, onChange=onChange, onCommit=onCommit)
+
+component RangeSliderBody
+  props
+    id: string
+    label: string
+    hint: string
+    values: number[]
+    texts: string[]
+    thumbs: string[]
+    r: SliderRange
+    orientation: enum<"horizontal", "vertical">
+    direction: enum<"ltr", "rtl">
+    disabled: bool
+    readOnly: bool
+    onChange: action
+    onCommit: action
+  state dragging = false
+  state index = 0
+  state stack: number[] = []
+  state offset = 0
+  state origin: number[] = []
+  state left = 0
+  state top = 0
+  state width = 0
+  state height = 0
+  state last = 0 - 1
+  state keyStart: option<number[]> = none
+  state startX = 0
+  state startY = 0
+  state swallow = false
+  action pressed(e: PointerEvent)
+    swallow = false
+    if e.button == 0 and not disabled and not readOnly and values.length > 0
+      preventDefault()
+      let box = frame(`${id}-track`)
+      if not box.unavailable and not box.provisional
+        let g = sliderGrab(values, sliderValueAt(sliderFraction(e.clientX, e.clientY, box.x, box.y, box.width, box.height, direction == "rtl", orientation == "vertical"), r), sliderHit(elementFromPoint(e.clientX, e.clientY), `${id}-thumb-`), r)
+        dragging = true
+        startX = e.clientX
+        startY = e.clientY
+        left = box.x
+        top = box.y
+        width = box.width
+        height = box.height
+        origin = values
+        stack = g.stack
+        index = g.index
+        offset = g.offset
+        focus(`${id}-thumb-${sliderActive(g)}`)
+        if g.values != values
+          last = g.index
+          onChange(g.values)
+  action moved(e: PointerEvent)
+    if dragging and not swallow and (sliderDistance(e.clientX, startX) >= 3 or sliderDistance(e.clientY, startY) >= 3)
+      swallow = true
+    if dragging and not disabled and not readOnly
+      let g = sliderDragTo(values, index, stack, offset, sliderValueAt(sliderFraction(e.clientX, e.clientY, left, top, width, height, direction == "rtl", orientation == "vertical"), r), r)
+      if g.index >= 0 and index < 0
+        index = g.index
+        focus(`${id}-thumb-${g.index}`)
+      if g.values != values
+        last = g.index
+        onChange(g.values)
+  action ended
+    if dragging
+      dragging = false
+      index = 0
+      if values != origin
+        onCommit(values)
+  action keyed(at: number, k: string, e: KeyboardEvent)
+    if not disabled
+      let target = sliderKey(k, e.shiftKey, direction == "rtl", orientation, sliderAt(values, at), sliderThumbBounds(values, at, r), r)
+      if target != none
+        preventDefault()
+        if not readOnly
+          let next = sliderMove(values, at, match target { case some(t) => t, case none => sliderAt(values, at) }, r)
+          if keyStart == none
+            keyStart = some(values)
+          if next != values
+            last = at
+            onChange(next)
+  action lifted(k: string)
+    released()
+  action released
+    let start = keyStart
+    if start != none
+      keyStart = none
+      if start != some(values)
+        onCommit(values)
+  view
+    column id=id testId=id role="group" aria-labelledby=`${id}-label` aria-describedby=(hint == "" ? "" : `${id}-hint`) gap=4 width=(orientation == "vertical" ? "auto" : "100%") min-width=0 opacity=(disabled ? 0.5 : 1)
+      row gap=8 justify-content="space-between" align-items="center" flex-wrap="wrap"
+        Label(id=`${id}-label`, control=`${id}-thumb-0`, label=label, disabled=disabled)
+        text texts.join(" – ") id=`${id}-value` testId=`${id}-value` role="status" aria-live="off" font-variant-numeric="tabular-nums"
+      SliderControl(id=id, vertical=(orientation == "vertical"), swallow=swallow, onPress=pressed, onMove=moved, onEnd=ended)
+        SliderIndicator(id=id, start=(values.length > 1 ? sliderPercent(sliderAt(values, 0), r) : 0), end=sliderPercent(sliderAt(values, values.length - 1), r), rtl=(direction == "rtl"), vertical=(orientation == "vertical"))
+        for t in values.map((v, i) => SliderThumb(index=i, value=v)) key=t.index
+          box id=`${id}-thumb-${t.index}` testId=`${id}-thumb-${t.index}` role="slider" tabindex=(disabled ? -1 : 0) aria-label=(match thumbs.at(t.index) { case some(name) => name, case none => "" }) aria-valuenow=t.value aria-valuemin=sliderThumbBounds(values, t.index, r).lower aria-valuemax=sliderThumbBounds(values, t.index, r).upper aria-valuetext=(match texts.at(t.index) { case some(shown) => shown, case none => "" }) aria-orientation=orientation aria-disabled=disabled key=keyed(t.index) keyup=lifted focusout=released position="absolute" left=sliderThumbLeft(sliderPercent(t.value, r), direction == "rtl", orientation == "vertical") top=(orientation == "vertical" ? "auto" : "-8px") bottom=sliderThumbBottom(sliderPercent(t.value, r), orientation == "vertical") --slider-thumb-position=`${sliderPercent(t.value, r)}%` width=20 height=20 border-radius=10 box-sizing="border-box" border-width=2 border-style="solid" border-color="AccentColor" background-color="Canvas" z-index=(dragging and index == t.index ? 3 : last == t.index ? 2 : 1)
+      if hint != ""
+        text hint id=`${id}-hint` testId=`${id}-hint`

@@ -149,6 +149,14 @@ WEB_TEST_CONTRACTS = {
         "label.contract",
         "radio.contract",
     ],
+    "rating": [
+        "rating.contract",
+        "roving.contract",
+    ],
+    "segmented-control": [
+        "roving.contract",
+        "segmented-control.contract",
+    ],
     "select": [
         "field.contract",
         "input.contract",
@@ -157,6 +165,11 @@ WEB_TEST_CONTRACTS = {
     ],
     "separator": [
         "separator.contract",
+    ],
+    "slider": [
+        "label.contract",
+        "number.contract",
+        "slider.contract",
     ],
     "switch": [
         "field.contract",
@@ -208,9 +221,12 @@ WEB_TEST_CONTRACTS = {
         "popover.contract",
         "progress.contract",
         "radio.contract",
+        "rating.contract",
         "roving.contract",
+        "segmented-control.contract",
         "select.contract",
         "separator.contract",
+        "slider.contract",
         "switch.contract",
         "tabs.contract",
         "textarea.contract",

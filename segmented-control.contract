@@ -1,0 +1,60 @@
+use RovingItem, rovingKey, rovingStop from "./roving.contract"
+
+shape SegmentedItem
+  value: string
+  label: string
+  disabled: bool
+
+shape SegmentedRow
+  value: string
+  label: string
+  part: string
+  checked: bool
+  off: bool
+  native: bool
+  stop: bool
+
+fn segmentedArrow(k: string): bool = k == "ArrowUp" or k == "ArrowDown" or k == "ArrowLeft" or k == "ArrowRight"
+fn segmentedRoving(items: SegmentedItem[], value: string, disabled: bool): RovingItem[] = items.map(i => RovingItem(key=i.value, disabled=(disabled or i.disabled), focusable=not (disabled or i.disabled), preferred=(i.value == value)))
+fn segmentedTo(items: SegmentedItem[], value: string, disabled: bool, from: string, k: string, rtl: bool, loop: bool): string = segmentedArrow(k) ? rovingKey(segmentedRoving(items, value, disabled), from, k, "both", rtl, loop, false, false) : ""
+fn segmentedRows(items: SegmentedItem[], value: string, disabled: bool): SegmentedRow[] = segmentedRowsAt(items, value, disabled, rovingStop(segmentedRoving(items, value, disabled), ""))
+fn segmentedRowsAt(items: SegmentedItem[], value: string, disabled: bool, stop: string): SegmentedRow[] = items.map(i => SegmentedRow(value=i.value, label=i.label, part=encodeURIComponent(i.value), checked=(i.value == value), off=(disabled or i.disabled), native=i.disabled, stop=(i.value == stop)))
+fn segmentedOff(items: SegmentedItem[], key: string, disabled: bool): bool = disabled or items.filter(i => i.value == key and i.disabled).length > 0
+
+component SegmentedControl
+  props
+    id: string
+    label: string
+    value: string
+    items: SegmentedItem[]
+    orientation: enum<"horizontal", "vertical">
+    direction: enum<"ltr", "rtl">
+    loop: bool
+    disabled: bool
+    readOnly: bool
+    onValueChange: action
+  action pressed(key: string)
+    if not segmentedOff(items, key, disabled) and not readOnly and key != value
+      onValueChange(key)
+  action held(key: string, e: PointerEvent)
+    if segmentedOff(items, key, disabled)
+      preventDefault()
+  action keyed(key: string, k: string, e: KeyboardEvent)
+    if not (e.altKey or e.ctrlKey or e.metaKey)
+      if k == "Enter"
+        preventDefault()
+      if segmentedArrow(k)
+        preventDefault()
+        if not e.shiftKey
+          let to = segmentedTo(items, value, disabled, key, k, direction == "rtl", loop)
+          if to != "" and to != key
+            focus(`${id}-item-${encodeURIComponent(to)}`)
+            if not readOnly and to != value
+              onValueChange(to)
+  view
+    row id=id testId=id role="radiogroup" aria-label=label aria-orientation=orientation aria-disabled=disabled flex-direction=(orientation == "vertical" ? "column" : "row") flex-wrap="wrap" align-items="stretch" gap=2 padding=2 border-radius=8 background-color="-exact-secondary-fill" opacity=(disabled ? 0.5 : 1)
+      for item in segmentedRows(items, value, disabled) key=item.value
+        button id=`${id}-item-${item.part}` testId=`${id}-item-${item.part}` role="radio" aria-checked=item.checked disabled=item.native aria-disabled=item.off tabindex=(item.stop ? 0 : -1) press=pressed(item.value) key=keyed(item.value) pointerdown=held(item.value) position="relative" flex=(orientation == "vertical" ? "none" : "1") padding-left=12 padding-right=12 min-height=32 border-radius=6 background-color="transparent"
+          if item.checked
+            box id=`${id}-indicator` testId=`${id}-indicator` position="absolute" top=0 left=0 right=0 bottom=0 border-radius=6 background-color="Canvas"
+          text item.label position="relative"

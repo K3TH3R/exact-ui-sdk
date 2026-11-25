@@ -8911,6 +8911,301 @@
         "Radio arrow keys pressed in quick succession are never lost"
       ]
     },
+    "rating": {
+      "implementation": "rating.contract",
+      "upstream": {
+        "packages/core/test/rating.test.ts": {
+          "rating › each star holds a radio per step": [
+            "Rating helpers give the scores inside each star and in the whole rating"
+          ],
+          "rating › stars fill up to the score, with a partial star for a fraction": {
+            "tests": [
+              "Rating Quality checks 3 stars at first, with the first three stars full",
+              "Rating a click on 2.5 stars of Value for money checks it and fills half the third star",
+              "Rating focus, tab stop, checked radio, fills, previews and reported scores follow upstream's rating over every event sequence in the recorded corpus",
+              "Rating stars carry upstream's --rating-fill variable, a number from 0 to 1"
+            ],
+            "gap": "data attributes"
+          },
+          "rating › radios are named by their score and split their star": [
+            "Rating radios are named by their scores and split their star, 2.5 stars taking the first half of the third"
+          ],
+          "rating › the controller reads and writes numbers": {
+            "tests": [
+              "Rating Rate five checks 5 stars from outside"
+            ],
+            "gap": "a controller"
+          },
+          "rating › pressing the checked star clears a deselectable rating": [
+            "Rating a second click on 2 stars clears Value for money, while a click on Quality's checked 3 stars keeps it",
+            "Rating focus, tab stop, checked radio, fills, previews and reported scores follow upstream's rating over every event sequence in the recorded corpus"
+          ],
+          "rating › a read-only rating is an image named by its score": [
+            "Rating radios take the names their caller gives, the default where it gives none, and a read-only rating without a value label is named by its score"
+          ]
+        },
+        "tests/specs/rating.spec.ts": {
+          "selection › the default score is checked, and the stars up to it are full": {
+            "tests": [
+              "Rating Quality checks 3 stars at first, with the first three stars full",
+              "Rating stars carry upstream's --rating-fill variable, a number from 0 to 1"
+            ],
+            "gap": "data attributes"
+          },
+          "selection › clicking a star checks it and says why": {
+            "tests": [
+              "Rating a click on 4 stars checks it, reports 4 and fills four stars",
+              "Rating stars carry upstream's --rating-fill variable, a number from 0 to 1"
+            ],
+            "gap": "change reasons and canceling them"
+          },
+          "selection › a half star fills half of its star": {
+            "tests": [
+              "Rating a click on 2.5 stars of Value for money checks it and fills half the third star",
+              "Rating stars carry upstream's --rating-fill variable, a number from 0 to 1"
+            ],
+            "gap": "data attributes"
+          },
+          "selection › clicking the checked star clears a deselectable rating, and only that one": [
+            "Rating a second click on 2 stars clears Value for money, while a click on Quality's checked 3 stars keeps it"
+          ],
+          "selection › a change can be cancelled": {
+            "tests": [
+              "Rating whose caller refuses 4 keeps 3 stars after a click on 4 stars"
+            ],
+            "gap": "change reasons and canceling them"
+          },
+          "selection › a controller sets the score": {
+            "tests": [
+              "Rating Rate five checks 5 stars from outside"
+            ],
+            "gap": "a controller"
+          },
+          "preview › a pointer over a star previews its score, and leaving shows the score again": {
+            "tests": [
+              "Rating a pointer over 3.5 stars previews it, and moving away shows the score again",
+              "Rating focus, tab stop, checked radio, fills, previews and reported scores follow upstream's rating over every event sequence in the recorded corpus",
+              "Rating stars carry upstream's --rating-fill variable, a number from 0 to 1",
+              "Rating previews the radio under a held mouse as it moves, and the score again once it leaves the rating"
+            ],
+            "gap": "data attributes"
+          },
+          "keyboard › Tab lands on the checked star, and the next Tab leaves": [
+            "Rating Tab lands on the checked 3 stars, and the next Tab leaves for After"
+          ],
+          "keyboard › arrow keys change the score by a step, and stop at the ends": {
+            "tests": [
+              "Rating arrow keys change Quality by a step and stop at the ends",
+              "Rating focus, tab stop, checked radio, fills, previews and reported scores follow upstream's rating over every event sequence in the recorded corpus"
+            ],
+            "gap": "change reasons and canceling them"
+          },
+          "keyboard › Space on the checked star clears a deselectable rating": [
+            "Rating Space on the checked 2 stars clears Value for money"
+          ],
+          "read-only › a read-only rating is one image, named by its label, that shows any score": {
+            "tests": [
+              "Rating read-only Average is one image named Average rating: 4.2 out of 5, with no radios, filling four stars and a fifth of the fifth",
+              "Rating stars carry upstream's --rating-fill variable, a number from 0 to 1"
+            ],
+            "gap": "data attributes"
+          },
+          "forms › each score submits under its rating's name": {
+            "tests": [
+              "Rating Save shows the scores its caller holds, quality=3, then quality=3&value=2.5, and Reset returns Quality to 3 stars"
+            ],
+            "inapplicable": "its Save submits a form, which Contract does not have; the caller shows the scores it holds"
+          },
+          "forms › a form reset returns to the default score": {
+            "tests": [
+              "Rating Save shows the scores its caller holds, quality=3, then quality=3&value=2.5, and Reset returns Quality to 3 stars"
+            ],
+            "inapplicable": "its Reset is a form reset, which Contract does not have; the caller puts its own score back"
+          },
+          "forms › a disabled rating submits nothing, and its stars can't be focused or checked": {
+            "tests": [
+              "Rating disabled is aria-disabled, takes no focus from Tab and no check from a click, and Save shows nothing"
+            ],
+            "inapplicable": "its Save submits a form; Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+          }
+        },
+        "tests/specs/rating.ssr.spec.ts": {
+          "a rating hydrates without mismatches": "gap: server rendering",
+          "the server renders each score and how full each star is": "gap: server rendering"
+        }
+      },
+      "tests": [
+        "Rating Quality checks 3 stars at first, with the first three stars full",
+        "Rating a click on 4 stars checks it, reports 4 and fills four stars",
+        "Rating a click on 2.5 stars of Value for money checks it and fills half the third star",
+        "Rating a second click on 2 stars clears Value for money, while a click on Quality's checked 3 stars keeps it",
+        "Rating whose caller refuses 4 keeps 3 stars after a click on 4 stars",
+        "Rating Rate five checks 5 stars from outside",
+        "Rating a pointer over 3.5 stars previews it, and moving away shows the score again",
+        "Rating a touch on 2 stars checks it without a preview left behind",
+        "Rating Tab lands on the checked 3 stars, and the next Tab leaves for After",
+        "Rating arrow keys change Quality by a step and stop at the ends",
+        "Rating Space on the checked 2 stars clears Value for money",
+        "Rating read-only Average is one image named Average rating: 4.2 out of 5, with no radios, filling four stars and a fifth of the fifth",
+        "Rating radios are named by their scores and split their star, 2.5 stars taking the first half of the third",
+        "Rating helpers give the scores inside each star and in the whole rating",
+        "Rating Save shows the scores its caller holds, quality=3, then quality=3&value=2.5, and Reset returns Quality to 3 stars",
+        "Rating disabled is aria-disabled, takes no focus from Tab and no check from a click, and Save shows nothing",
+        "Rating page exposes Quality and Value for money as radio groups of named radios and Average as an image, with no findings",
+        "Rating right to left: ArrowLeft raises Quality, and a half star fills from the right",
+        "Rating focus, tab stop, checked radio, fills, previews and reported scores follow upstream's rating over every event sequence in the recorded corpus",
+        "Rating page has no layout finding at the largest text size",
+        "WebKit: rating checks 4 stars on a click and 5 stars on ArrowRight",
+        "Rating radios take the names their caller gives, the default where it gives none, and a read-only rating without a value label is named by its score",
+        "Rating a touch held on 3.5 stars and moved within it previews nothing while it is down",
+        "Rating a pen over 3.5 stars previews it",
+        "Rating left to right: a half star shows the half of its glyph at its left edge",
+        "Rating right to left: a half star shows the half of its glyph at its right edge",
+        "Rating previews the radio under a held mouse as it moves, and the score again once it leaves the rating",
+        "Rating IDs the README lists resolve as element IDs",
+        "Rating stars carry upstream's --rating-fill variable, a number from 0 to 1"
+      ]
+    },
+    "segmented-control": {
+      "implementation": "segmented-control.contract",
+      "upstream": {
+        "packages/core/test/segmented-control.test.ts": {
+          "segmented control › the root is the radio group, horizontal unless it says otherwise": {
+            "tests": [
+              "Segmented control is a radio group named View, horizontal unless it says otherwise, holding its four radios, with no findings",
+              "Segmented control vertical says it is vertical, and its indicator covers the checked item"
+            ],
+            "gap": "data attributes"
+          },
+          "segmented control › items are radios, checked by the value": [
+            "Segmented control View checks List at first, and only List",
+            "Segmented control is a radio group named View, horizontal unless it says otherwise, holding its four radios, with no findings"
+          ],
+          "segmented control › a change to orientation reaches the root and the indicator": {
+            "tests": [
+              "Segmented control a change of orientation reaches the group and lays its items out on the new axis"
+            ],
+            "gap": "data attributes"
+          }
+        },
+        "tests/specs/segmented-control.spec.ts": {
+          "selection › the default item is checked, and only that one": [
+            "Segmented control View checks List at first, and only List"
+          ],
+          "selection › clicking an item checks it and says why": {
+            "tests": [
+              "Segmented control a click on Grid checks it, unchecks List and reports grid"
+            ],
+            "gap": "change reasons and canceling them"
+          },
+          "selection › clicking a disabled item does nothing": [
+            "Segmented control a click on the disabled Board changes nothing"
+          ],
+          "selection › a change can be cancelled": {
+            "tests": [
+              "Segmented control whose caller refuses Grid keeps List after a click on Grid"
+            ],
+            "gap": "change reasons and canceling them"
+          },
+          "selection › a controller checks an item": {
+            "tests": [
+              "Segmented control Show calendar checks Calendar from outside"
+            ],
+            "gap": "a controller"
+          },
+          "keyboard › Tab lands on the checked item, and the next Tab leaves": [
+            "Segmented control Tab lands on the checked Grid, and the next Tab leaves for After"
+          ],
+          "keyboard › arrow keys on both axes check the next item, skip disabled ones and wrap": {
+            "tests": [
+              "Segmented control arrow keys on both axes check the next item, pass over Board and wrap",
+              "Segmented control focus, tab stop, checked item and reported values follow upstream's segmented control over every event sequence in the recorded corpus, apart from Shift with an arrow, which it prevents"
+            ],
+            "gap": "change reasons and canceling them"
+          },
+          "orientation › a segmented control is horizontal unless it says otherwise": {
+            "tests": [
+              "Segmented control is a radio group named View, horizontal unless it says otherwise, holding its four radios, with no findings"
+            ],
+            "gap": "data attributes"
+          },
+          "orientation › a vertical segmented control reports it": {
+            "tests": [
+              "Segmented control vertical says it is vertical, and its indicator covers the checked item"
+            ],
+            "gap": "data attributes"
+          },
+          "indicator › the indicator covers the checked item": [
+            "Segmented control indicator covers the checked item, and follows it"
+          ],
+          "indicator › the indicator follows the checked item": [
+            "Segmented control indicator covers the checked item, and follows it"
+          ],
+          "indicator › the indicator says which way the checked item moved, and none at first": "gap: an indicator that slides between items and says which way it moved",
+          "indicator › the indicator covers the checked item in a vertical control": [
+            "Segmented control vertical says it is vertical, and its indicator covers the checked item"
+          ],
+          "indicator › the indicator matches items with fractional widths exactly": [
+            "Segmented control indicator matches items of fractional widths exactly, under a scaled ancestor too"
+          ],
+          "indicator › a scaled ancestor doesn't move the indicator off fractional items": [
+            "Segmented control indicator matches items of fractional widths exactly, under a scaled ancestor too"
+          ],
+          "indicator › with nothing checked, the indicator has no box": [
+            "Segmented control with nothing checked shows no indicator until an item is checked"
+          ],
+          "forms › the checked value submits under the control's name": {
+            "tests": [
+              "Segmented control Save shows the value its caller holds, view=grid, after a click on Grid, and Reset checks List again"
+            ],
+            "inapplicable": "its Save submits a form, which Contract does not have; the caller shows the value it holds"
+          },
+          "forms › a form reset checks the default item again": {
+            "tests": [
+              "Segmented control Save shows the value its caller holds, view=grid, after a click on Grid, and Reset checks List again"
+            ],
+            "inapplicable": "its Reset is a form reset, which Contract does not have; the caller puts its own value back"
+          },
+          "forms › a disabled control submits nothing, and its items can't be focused or checked": {
+            "tests": [
+              "Segmented control disabled is aria-disabled, takes no focus from Tab and no check from a click, and Save shows nothing"
+            ],
+            "inapplicable": "its Save submits a form; Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+          }
+        },
+        "tests/specs/segmented-control.ssr.spec.ts": {
+          "a segmented control hydrates without mismatches": "gap: server rendering",
+          "the server renders the default item checked": "gap: server rendering"
+        }
+      },
+      "tests": [
+        "Segmented control View checks List at first, and only List",
+        "Segmented control a click on Grid checks it, unchecks List and reports grid",
+        "Segmented control a click on the disabled Board changes nothing",
+        "Segmented control whose caller refuses Grid keeps List after a click on Grid",
+        "Segmented control Show calendar checks Calendar from outside",
+        "Segmented control Tab lands on the checked Grid, and the next Tab leaves for After",
+        "Segmented control arrow keys on both axes check the next item, pass over Board and wrap",
+        "Segmented control leaves Shift with an arrow, Home, End and Enter alone, and Space checks the focused item",
+        "Segmented control without loop stops at its ends",
+        "Segmented control right to left: ArrowLeft checks the next item and ArrowRight the one before",
+        "Segmented control is a radio group named View, horizontal unless it says otherwise, holding its four radios, with no findings",
+        "Segmented control vertical says it is vertical, and its indicator covers the checked item",
+        "Segmented control a change of orientation reaches the group and lays its items out on the new axis",
+        "Segmented control indicator covers the checked item, and follows it",
+        "Segmented control indicator matches items of fractional widths exactly, under a scaled ancestor too",
+        "Segmented control with nothing checked shows no indicator until an item is checked",
+        "Segmented control Save shows the value its caller holds, view=grid, after a click on Grid, and Reset checks List again",
+        "Segmented control disabled is aria-disabled, takes no focus from Tab and no check from a click, and Save shows nothing",
+        "Segmented control read-only moves focus with the arrows without checking, and a click checks nothing",
+        "Segmented control kitchen-sink cards each render and check the next item from the keyboard where they can, and reset, rendered under a for",
+        "Segmented control focus, tab stop, checked item and reported values follow upstream's segmented control over every event sequence in the recorded corpus, apart from Shift with an arrow, which it prevents",
+        "Segmented control page has no layout finding at the largest text size",
+        "WebKit: segmented control checks Grid on a click and Calendar on ArrowRight past Board",
+        "Segmented control ArrowRight onto an item whose value needs encoding focuses and checks it",
+        "Segmented control IDs the README lists resolve as element IDs"
+      ]
+    },
     "select": {
       "implementation": "select.contract",
       "upstream": {
@@ -9644,6 +9939,506 @@
         "Separator toggle page has no layout finding at the largest text size",
         "Separator kitchen-sink page has no layout finding at the largest text size",
         "Separator page takes Tab from Right past the vertical separator to Bold"
+      ]
+    },
+    "slider": {
+      "implementation": "slider.contract",
+      "upstream": {
+        "packages/core/test/after-mount.test.ts": {
+          "slider › names values for every option and prop it doesn't skip": "inapplicable: tests the option schema the JavaScript primitive exports"
+        },
+        "packages/core/test/agent.test.ts": {
+          "agent act › a slider given text takes the number in it": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/canvas-blocks.test.ts": {
+          "createHistory › a drag that commits is one entry, and every step without coalescing": "inapplicable: tests upstream's agent history and staged changes"
+        },
+        "packages/core/test/check-pattern.test.ts": {
+          "our primitives pass › slider": "inapplicable: tests upstream's checkPattern utility",
+          "our primitives pass › read-only controls, which take focus and keep their state": "inapplicable: tests upstream's checkPattern utility"
+        },
+        "packages/core/test/controlled-reset.test.ts": {
+          "a controlled select with no default keeps its value on a form reset": "unrelated: is about Select",
+          "a controlled combobox with no default keeps its value on a form reset": "unrelated: is about Combobox",
+          "a controlled listbox with no default keeps its value on a form reset": "unrelated: is about Listbox",
+          "a controlled radioGroup with no default keeps its value on a form reset": "unrelated: is about Radio Group",
+          "a controlled slider with no default keeps its value on a form reset": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "a controlled checkboxGroup with no default keeps its value on a form reset": "unrelated: is about Checkbox Group",
+          "a controlled select with a default returns to it on a form reset": "unrelated: is about Select",
+          "a controlled combobox with a default returns to it on a form reset": "unrelated: is about Combobox",
+          "a controlled listbox with a default returns to it on a form reset": "unrelated: is about Listbox",
+          "a controlled radioGroup with a default returns to it on a form reset": "unrelated: is about Radio Group",
+          "a controlled slider with a default returns to it on a form reset": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "a controlled checkboxGroup with a default returns to it on a form reset": "unrelated: is about Checkbox Group"
+        },
+        "packages/core/test/dev.test.ts": {
+          "devtools hook › hears a commit, with its reason and source": "inapplicable: tests the JavaScript devtools hook"
+        },
+        "packages/core/test/disabled-everywhere.test.ts": {
+          "a component disabled by its disabled option › slider › marks every part a person uses disabled": {
+            "tests": [
+              "Slider disabled has no findings, and takes no focus from Tab and no change from a press on its track"
+            ],
+            "gap": "data attributes",
+            "inapplicable": "counts upstream's registry of usable parts, which belongs to its own test harness"
+          },
+          "a component disabled by a disabled fieldset › slider › marks every part a person uses disabled": "gap: disabling by a field set",
+          "a component disabled by its disabled option › slider › changes nothing when its parts are pressed": [
+            "Slider disabled has no findings, and takes no focus from Tab and no change from a press on its track"
+          ],
+          "a component disabled by a disabled fieldset › slider › changes nothing when its parts are pressed": "gap: disabling by a field set",
+          "a component disabled by its disabled option › slider › shows an agent it disabled, with no actions": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a component disabled by a disabled fieldset › slider › shows an agent it disabled, with no actions": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/drag-session.test.ts": {
+          "a slider that leaves the page mid-drag commits nothing": [
+            "Slider removed by its caller in the middle of a drag commits nothing"
+          ],
+          "a new press on a slider ends a drag that missed its release, and takes over": "inapplicable: needs a pointer release the browser never delivers, where Exact's host ends every press with its release, a cancel, the pointer leaving the document or the window's blur",
+          "a slider made read-only mid-drag stops following the pointer, and commits where it was": {
+            "tests": [
+              "Slider made read-only by its caller in the middle of a drag stops following the pointer and commits where it was as the pointer lifts"
+            ],
+            "gap": "a drag ended at once when the slider is made read-only or disabled, rather than as the pointer lifts"
+          },
+          "a second finger on a slider mid-drag leaves the value to the first": [
+            "Slider a second finger on the track in the middle of a touch drag leaves the value to the first"
+          ],
+          "a touch press while a mouse drags a slider leaves the drag to the mouse": [
+            "Slider a touch on the track in the middle of a mouse drag leaves the drag to the mouse"
+          ],
+          "a slider drag the browser cancels still commits where it got to": [
+            "Slider a touch drag the browser cancels still commits where it got to"
+          ],
+          "a new press on a slider that the old drag's commit disabled, like through a fieldset, changes nothing": "inapplicable: needs a pointer release the browser never delivers, where Exact's host ends every press with its release, a cancel, the pointer leaving the document or the window's blur"
+        },
+        "packages/core/test/fieldset.test.ts": {
+          "a disabled fieldset disables Slider, and enabling it enables it again": "gap: disabling by a field set"
+        },
+        "packages/core/test/form-read-only.test.ts": {
+          "a read-only slider › keeps its value through keys and adjustments, and says so": {
+            "tests": [
+              "Slider read-only keeps Volume focusable and refuses keys and presses on its track"
+            ],
+            "gap": [
+              "marking it read-only to assistive technology, which needs aria-readonly",
+              "required marking",
+              "data attributes"
+            ]
+          }
+        },
+        "packages/core/test/leaks.test.ts": {
+          "slider › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "packages/core/test/number.test.ts": {
+          "ranges › round-trips start/end": "inapplicable: tests the start/end text a range submits with a form, which Contract does not have"
+        },
+        "packages/core/test/observe.test.ts": {
+          "observe › a slider's drag is one change when it ends, and onValueCommit names its thumb": "inapplicable: tests upstream's observe API"
+        },
+        "packages/core/test/orientation.test.ts": {
+          "orientation › a typo renders the default orientation in every component": "inapplicable: renders a misspelled orientation, which the Contract type enum<\"horizontal\", \"vertical\"> refuses when the app builds"
+        },
+        "packages/core/test/slider-selects.test.ts": {
+          "slider thumbs select on their own value and their neighbours' › no part misses a change": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation"
+        },
+        "packages/core/test/slider.test.ts": {
+          "slider values › keeps thumbs between their neighbours, apart by the minimum distance": [
+            "Slider pure functions follow upstream's slider values, gestures and value text over every case in the recorded corpus"
+          ],
+          "slider values › keeps thumbs within the bounds when they're too close for the minimum distance": [
+            "Slider pure functions follow upstream's slider values, gestures and value text over every case in the recorded corpus"
+          ],
+          "slider values › returns the same array when a thumb doesn't move": {
+            "tests": [
+              "Slider pure functions follow upstream's slider values, gestures and value text over every case in the recorded corpus"
+            ],
+            "inapplicable": "checks that a JavaScript array keeps its identity, where Contract lists compare by value; the corpus compares the values"
+          },
+          "slider values › maps keys the APG way, with Left and Right flipped right to left": [
+            "Slider pure functions follow upstream's slider values, gestures and value text over every case in the recorded corpus",
+            "Slider ArrowRight and ArrowUp raise Volume by a step and report volume:52",
+            "Slider right to left: ArrowLeft raises Volume and ArrowRight lowers it",
+            "Slider vertical right to left: ArrowRight still raises Volume"
+          ],
+          "slider values › a press picks the nearest thumb, and the side of a stack": [
+            "Slider pure functions follow upstream's slider values, gestures and value text over every case in the recorded corpus",
+            "Slider dragging right from thumbs stacked at 50 moves Maximum price, and dragging left moves Minimum price",
+            "Slider a press beside thumbs stacked at 50 moves the one on that side, which takes focus"
+          ],
+          "slider values › positions are percentages of the range": [
+            "Slider pure functions follow upstream's slider values, gestures and value text over every case in the recorded corpus"
+          ],
+          "slider › renders a thumb's value and its neighbour bounds on its input": {
+            "tests": [
+              "Slider each range thumb's bounds end at its neighbour, and follow it",
+              "Slider thumbs sit at their values along the track, and a range's indicator runs between its thumbs",
+              "Slider page exposes Volume named by its label and described by its hint, and Price as a group of Minimum price and Maximum price, with no findings",
+              "Slider thumbs and indicators carry upstream's position variables and follow the value"
+            ],
+            "inapplicable": "reads a native range input's type, min, max and value, where the Contract thumb is a drawn slider carrying them as aria-valuemin, aria-valuemax and aria-valuenow"
+          },
+          "slider › formats the value text in the locale": {
+            "tests": [
+              "Slider in euros reads Minimum price as €20.00 and shows €20.00 – €80.00"
+            ],
+            "gap": "a locale of its own or of the page around it, apart from the app's"
+          },
+          "slider › shows as many decimals as the step, so small steps never read as 0": {
+            "tests": [
+              "Slider pure functions follow upstream's slider values, gestures and value text over every case in the recorded corpus",
+              "Slider value text shows a fine step's decimals for one thumb and for each thumb of a range"
+            ],
+            "gap": "Intl.NumberFormat options beyond the style and the currency, such as units, fraction digits and format functions"
+          },
+          "slider › submits a range as start/end": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "slider › a controller sets the value clamped, snapped and sorted": "gap: a controller",
+          "slider › a controller can't change a disabled or read-only slider": "gap: a controller",
+          "slider › keeps an uncontrolled value inside its range when the bounds change": "gap: an uncontrolled value",
+          "slider › a preview it drops leaves the same value handed over unchanged: 10": "inapplicable: tests how the JavaScript primitive hands a framework's dropped render preview back, which Contract has no counterpart of",
+          "slider › a preview it drops leaves the same value handed over unchanged: [ 10, 20 ]": "inapplicable: tests how the JavaScript primitive hands a framework's dropped render preview back, which Contract has no counterpart of",
+          "slider › a thumb's value text follows a change of zero's sign: 0 to -0": "gap: a value text that follows a change between 0 and -0",
+          "slider › a thumb's value text follows a change of zero's sign: -0 to 0": "gap: a value text that follows a change between 0 and -0",
+          "slider › a thumb's value text follows a change of zero's sign: [ 0, 1 ] to [ -0, 1 ]": "gap: a value text that follows a change between 0 and -0",
+          "slider › a thumb's value text follows a change of zero's sign: [ -0, 1 ] to [ 0, 1 ]": "gap: a value text that follows a change between 0 and -0",
+          "slider › keeps a single value a number": [
+            "Slider ArrowRight and ArrowUp raise Volume by a step and report volume:52"
+          ]
+        },
+        "packages/core/test/testing-kit.test.ts": {
+          "a slider and a dialog render on a server from state alone": "inapplicable: tests upstream's testing kit, which renders the JavaScript primitive outside a browser",
+          "a slider follows the reading direction": "inapplicable: tests upstream's testing kit, which renders the JavaScript primitive outside a browser"
+        },
+        "packages/core/test/unchanged-render.test.ts": {
+          "slider › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call"
+        },
+        "tests/specs/elements.spec.ts": {
+          "ARIA set on an OTP input or a slider thumb later reaches the input that takes focus": "inapplicable: tests the custom elements of the web-components adapter"
+        },
+        "tests/specs/label.spec.ts": {
+          "a label for a slider names its thumb, and a press focuses it": [
+            "Slider page exposes Volume named by its label and described by its hint, and Price as a group of Minimum price and Maximum price, with no findings",
+            "Slider a press on Price's label focuses Minimum price, and one on Volume's label focuses Volume"
+          ]
+        },
+        "tests/specs/leaks.spec.ts": {
+          "leaks › dragging a slider 200 times, then mounting and unmounting it 200 times, leaves nothing behind": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime",
+          "leaks › unmounting a slider in the middle of a drag 50 times leaves nothing behind": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "tests/specs/slider.a11y.spec.ts": {
+          "no axe violations at first": {
+            "tests": [
+              "Slider page exposes Volume named by its label and described by its hint, and Price as a group of Minimum price and Maximum price, with no findings"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations when vertical": {
+            "tests": [
+              "Slider vertical says it is vertical, has no findings, and ArrowUp raises Volume and ArrowDown lowers it"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations when disabled": {
+            "tests": [
+              "Slider disabled has no findings, and takes no focus from Tab and no change from a press on its track"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "a single thumb is named by its field's label": [
+            "Slider page exposes Volume named by its label and described by its hint, and Price as a group of Minimum price and Maximum price, with no findings"
+          ],
+          "range thumbs have their own names, in a group named by the label": [
+            "Slider page exposes Volume named by its label and described by its hint, and Price as a group of Minimum price and Maximum price, with no findings"
+          ],
+          "the accessibility tree": [
+            "Slider page exposes Volume named by its label and described by its hint, and Price as a group of Minimum price and Maximum price, with no findings"
+          ],
+          "checkPattern finds no problems with the slider pattern": "inapplicable: tests upstream's checkPattern utility"
+        },
+        "tests/specs/slider.counts.spec.ts": {
+          "work per move in a slider with many thumbs › dragging a thumb does no work that grows with the thumb count (n=10)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
+          "work per move in a slider with many thumbs › dragging a thumb does no work that grows with the thumb count (n=500)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
+          "work per move in a slider with many thumbs › arrow keys on a thumb do no work that grows with the thumb count (n=10)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
+          "work per move in a slider with many thumbs › arrow keys on a thumb do no work that grows with the thumb count (n=500)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation"
+        },
+        "tests/specs/slider.enhancements.spec.ts": {
+          "a dragged range thumb stops at its neighbour, as the APG's multi-thumb slider says": [
+            "Slider a dragged Minimum price stops at Maximum price"
+          ],
+          "each range thumb's own range ends at its neighbour": [
+            "Slider each range thumb's bounds end at its neighbour, and follow it"
+          ],
+          "a form reset returns every slider to its default": {
+            "tests": [
+              "Slider Reset puts back the values its caller started with: Volume 50, Minimum price 20 and Maximum price 80"
+            ],
+            "inapplicable": "its Reset is a form reset, which Contract does not have; the caller puts its own values back"
+          },
+          "holding an arrow key commits once, when the key comes up": [
+            "Slider holding ArrowRight on Volume commits once, when the key comes up"
+          ],
+          "dragging left from stacked thumbs moves the lower one": [
+            "Slider dragging right from thumbs stacked at 50 moves Maximum price, and dragging left moves Minimum price"
+          ],
+          "pressing the track beside stacked thumbs moves the one on that side": [
+            "Slider a press beside thumbs stacked at 50 moves the one on that side, which takes focus"
+          ],
+          "a key moves a thumb as close to its neighbour as the minimum distance allows": [
+            "Slider Page Up moves Minimum price only as close to Maximum price as five steps allow"
+          ],
+          "touch drags on the control never scroll the page": [
+            "Slider a touch drag on Volume's thumb moves it, and the control keeps touch from scrolling the page"
+          ],
+          "a range submits one start/end value": {
+            "tests": [
+              "Slider Save shows the numbers the caller holds, volume=51&price=20%2F80, after ArrowRight on Volume"
+            ],
+            "inapplicable": "its Save submits a form, which Contract does not have; the caller shows the numbers it holds"
+          },
+          "clicking a range's label focuses its first thumb": [
+            "Slider a press on Price's label focuses Minimum price, and one on Volume's label focuses Volume"
+          ]
+        },
+        "tests/specs/slider.kitchen-sink.spec.ts": {
+          "every slider kitchen sink variant works": {
+            "tests": [
+              "Slider kitchen-sink cards each render, show their value, step and commit from the keyboard where they can, and reset, rendered under a for"
+            ],
+            "gap": [
+              "custom rendering",
+              "Intl.NumberFormat options beyond the style and the currency, such as units, fraction digits and format functions",
+              "a locale of its own or of the page around it, apart from the app's",
+              "disabling by a field set",
+              "a controller"
+            ],
+            "inapplicable": "its no-name, outside and field cards submit or join a form, which Contract does not have; Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+          }
+        },
+        "tests/specs/slider.render.spec.ts": {
+          "custom rendering › a thumb rendered as a span keeps its slider and its keys": "gap: custom rendering",
+          "custom rendering › render functions receive the part's state": "gap: custom rendering",
+          "custom rendering › a number input button renders from its state": "unrelated: is about Number Input",
+          "custom rendering › class names and styles follow the part's state": "gap: custom rendering"
+        },
+        "tests/specs/slider.rtl.spec.ts": {
+          "ArrowLeft increases it and ArrowRight decreases it": [
+            "Slider right to left: ArrowLeft raises Volume and ArrowRight lowers it"
+          ],
+          "the minimum is at the right": [
+            "Slider right to left has its minimum at the right: a press a quarter from the right moves Volume to 25, and dragging left raises it"
+          ],
+          "thumbs stay centered on their values when the direction changes": "gap: the text direction read from the page, where the caller passes it",
+          "dragging left increases it": [
+            "Slider right to left has its minimum at the right: a press a quarter from the right moves Volume to 25, and dragging left raises it"
+          ],
+          "a vertical slider keeps ArrowRight increasing right to left": [
+            "Slider vertical right to left: ArrowRight still raises Volume"
+          ]
+        },
+        "tests/specs/slider.spec.ts": {
+          "keyboard › starts at its default value": [
+            "Slider starts at its value: Volume 50, Minimum price 20 and Maximum price 80"
+          ],
+          "keyboard › ArrowRight and ArrowUp increase it by one step": [
+            "Slider ArrowRight and ArrowUp raise Volume by a step and report volume:52"
+          ],
+          "keyboard › ArrowLeft and ArrowDown decrease it by one step": [
+            "Slider ArrowLeft and ArrowDown lower Volume by a step"
+          ],
+          "keyboard › Page Up and Page Down move by the large step": [
+            "Slider Page Up and Page Down move Volume by the large step"
+          ],
+          "keyboard › Shift with an arrow key moves by the large step": [
+            "Slider Shift with an arrow key moves Volume by the large step"
+          ],
+          "keyboard › Home and End go to the minimum and the maximum": [
+            "Slider Home and End move Volume to its minimum and maximum"
+          ],
+          "keyboard › a value never goes past the bounds": [
+            "Slider Volume at 99 stops at 100 after two presses of ArrowRight"
+          ],
+          "keyboard › Tab moves through the thumbs in order": [
+            "Slider Tab from Before reaches Volume, Minimum price and Maximum price in order"
+          ],
+          "keyboard › Home and End move a range thumb as far as its neighbour": [
+            "Slider Home and End move a range thumb only as far as its neighbour"
+          ],
+          "keyboard › a range thumb stops at its neighbour": [
+            "Slider Minimum price from 49 stops at Maximum price, 51, after four presses of ArrowRight"
+          ],
+          "keyboard › a canceled change keeps the value": {
+            "tests": [
+              "Slider whose caller refuses Volume keeps 50 after ArrowRight and a press on its track"
+            ],
+            "gap": "change reasons and canceling them"
+          },
+          "keyboard › a controlled slider follows its value": [
+            "Slider ArrowRight and ArrowUp raise Volume by a step and report volume:52"
+          ],
+          "pointer › pressing the track moves the thumb there": [
+            "Slider a press a quarter along the track moves Volume to 25, focuses it, reports volume:25 and commits it"
+          ],
+          "pointer › pressing the track focuses the thumb": [
+            "Slider a press a quarter along the track moves Volume to 25, focuses it, reports volume:25 and commits it"
+          ],
+          "pointer › pressing a range's track moves the nearest thumb": [
+            "Slider a press on the range's track moves the nearest thumb, which takes focus"
+          ],
+          "pointer › dragging a thumb follows the pointer": [
+            "Slider dragging Volume's thumb a fifth of the track to the right moves it to 70 and commits once as the pointer lifts"
+          ],
+          "pointer › grabbing a thumb off center doesn't move it": [
+            "Slider grabbing Volume's thumb off center leaves it at 50 until the pointer moves, then keeps the offset"
+          ],
+          "pointer › dragging past the end stops at the bound": [
+            "Slider dragging Volume past the end of its track stops at 100"
+          ],
+          "pointer › dragging continues outside the slider": [
+            "Slider dragging Volume keeps following the pointer outside the slider"
+          ],
+          "pointer › dragging right from stacked thumbs moves the upper one": [
+            "Slider dragging right from thumbs stacked at 50 moves Maximum price, and dragging left moves Minimum price"
+          ],
+          "pointer › the value commits once, when the pointer lifts": [
+            "Slider dragging Volume's thumb a fifth of the track to the right moves it to 70 and commits once as the pointer lifts"
+          ],
+          "pointer › a screen reader's adjustment reaches the form as one input and one change": "inapplicable: sets a native range input's value and counts the input and change events its form hears; the drawn Contract thumb takes a screen reader's adjustment as its arrow keys, as Exact's docs say, and Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "pointer › a drag sends input as it moves, and change once when the pointer lifts": {
+            "tests": [
+              "Slider dragging Volume's thumb a fifth of the track to the right moves it to 70 and commits once as the pointer lifts"
+            ],
+            "inapplicable": "counts the input and change events a form hears; Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+          },
+          "pointer › pressing a thumb without moving commits nothing": [
+            "Slider a press on Volume's thumb without moving focuses it and commits nothing"
+          ],
+          "pointer › a press on the track commits": [
+            "Slider a press a quarter along the track moves Volume to 25, focuses it, reports volume:25 and commits it"
+          ],
+          "pointer › the thumb sits at its value along the track": [
+            "Slider thumbs sit at their values along the track, and a range's indicator runs between its thumbs"
+          ],
+          "vertical › it says it's vertical": [
+            "Slider vertical says it is vertical, has no findings, and ArrowUp raises Volume and ArrowDown lowers it"
+          ],
+          "vertical › ArrowUp increases it and ArrowDown decreases it": [
+            "Slider vertical says it is vertical, has no findings, and ArrowUp raises Volume and ArrowDown lowers it"
+          ],
+          "vertical › the bottom is the minimum": [
+            "Slider vertical has its minimum at the bottom: a press a quarter up the track moves Volume to 25, and dragging up raises it"
+          ],
+          "vertical › dragging up increases it": [
+            "Slider vertical has its minimum at the bottom: a press a quarter up the track moves Volume to 25, and dragging up raises it"
+          ],
+          "value and state › the value part shows the value, and a range joined with a dash": [
+            "Slider value parts show 50 and 20 – 80, and follow ArrowRight to 51"
+          ],
+          "value and state › the value reads in the format and the locale": {
+            "tests": [
+              "Slider in euros reads Minimum price as €20.00 and shows €20.00 – €80.00"
+            ],
+            "gap": "a locale of its own or of the page around it, apart from the app's"
+          },
+          "value and state › a disabled slider can't be focused or changed": [
+            "Slider disabled has no findings, and takes no focus from Tab and no change from a press on its track"
+          ],
+          "value and state › its parts say when it's dragged": "gap: data attributes",
+          "value and state › a single slider submits its value under its name": {
+            "tests": [
+              "Slider Save shows the numbers the caller holds, volume=51&price=20%2F80, after ArrowRight on Volume"
+            ],
+            "inapplicable": "its Save submits a form, which Contract does not have; the caller shows the numbers it holds"
+          }
+        },
+        "tests/specs/slider.sr.spec.ts": {
+          "announcements while moving to a slider with a keyboard": {
+            "tests": [
+              "Slider Tab from Before reaches Volume, Minimum price and Maximum price in order",
+              "Slider page exposes Volume named by its label and described by its hint, and Price as a group of Minimum price and Maximum price, with no findings"
+            ],
+            "gap": "Intl.NumberFormat options beyond the style and the currency, such as units, fraction digits and format functions",
+            "inapplicable": "needs a screen reader or its spoken log, which the Exact driver lacks"
+          },
+          "a range thumb announces how far it can go and its formatted value": {
+            "tests": [
+              "Slider each range thumb's bounds end at its neighbour, and follow it",
+              "Slider in euros reads Minimum price as €20.00 and shows €20.00 – €80.00"
+            ],
+            "inapplicable": "needs a screen reader or its spoken log, which the Exact driver lacks"
+          }
+        },
+        "tests/specs/slider.ssr.spec.ts": {
+          "sliders hydrate without mismatches": "gap: server rendering",
+          "right to left sliders hydrate without mismatches": "gap: server rendering",
+          "the server markup places the thumbs before hydration": "gap: server rendering",
+          "right to left, the server markup centers each thumb on its value before hydration": "gap: server rendering",
+          "the server markup submits the defaults before hydration": "gap: server rendering",
+          "sliders work after hydrating late": "gap: server rendering"
+        }
+      },
+      "tests": [
+        "Slider starts at its value: Volume 50, Minimum price 20 and Maximum price 80",
+        "Slider ArrowRight and ArrowUp raise Volume by a step and report volume:52",
+        "Slider ArrowLeft and ArrowDown lower Volume by a step",
+        "Slider Page Up and Page Down move Volume by the large step",
+        "Slider Shift with an arrow key moves Volume by the large step",
+        "Slider Home and End move Volume to its minimum and maximum",
+        "Slider Volume at 99 stops at 100 after two presses of ArrowRight",
+        "Slider Tab from Before reaches Volume, Minimum price and Maximum price in order",
+        "Slider Home and End move a range thumb only as far as its neighbour",
+        "Slider Minimum price from 49 stops at Maximum price, 51, after four presses of ArrowRight",
+        "Slider whose caller refuses Volume keeps 50 after ArrowRight and a press on its track",
+        "Slider a press a quarter along the track moves Volume to 25, focuses it, reports volume:25 and commits it",
+        "Slider a press on the range's track moves the nearest thumb, which takes focus",
+        "Slider dragging Volume's thumb a fifth of the track to the right moves it to 70 and commits once as the pointer lifts",
+        "Slider grabbing Volume's thumb off center leaves it at 50 until the pointer moves, then keeps the offset",
+        "Slider dragging Volume past the end of its track stops at 100",
+        "Slider dragging Volume keeps following the pointer outside the slider",
+        "Slider dragging right from thumbs stacked at 50 moves Maximum price, and dragging left moves Minimum price",
+        "Slider a press on Volume's thumb without moving focuses it and commits nothing",
+        "Slider thumbs sit at their values along the track, and a range's indicator runs between its thumbs",
+        "Slider a touch drag on Volume's thumb moves it, and the control keeps touch from scrolling the page",
+        "Slider a right-button press on the track changes nothing",
+        "Slider removed by its caller in the middle of a drag commits nothing",
+        "Slider made read-only by its caller in the middle of a drag stops following the pointer and commits where it was as the pointer lifts",
+        "Slider a touch drag the browser cancels still commits where it got to",
+        "Slider a second finger on the track in the middle of a touch drag leaves the value to the first",
+        "Slider a touch on the track in the middle of a mouse drag leaves the drag to the mouse",
+        "Slider vertical says it is vertical, has no findings, and ArrowUp raises Volume and ArrowDown lowers it",
+        "Slider vertical has its minimum at the bottom: a press a quarter up the track moves Volume to 25, and dragging up raises it",
+        "Slider value parts show 50 and 20 – 80, and follow ArrowRight to 51",
+        "Slider in euros reads Minimum price as €20.00 and shows €20.00 – €80.00",
+        "Slider disabled has no findings, and takes no focus from Tab and no change from a press on its track",
+        "Slider read-only keeps Volume focusable and refuses keys and presses on its track",
+        "Slider Save shows the numbers the caller holds, volume=51&price=20%2F80, after ArrowRight on Volume",
+        "Slider Reset puts back the values its caller started with: Volume 50, Minimum price 20 and Maximum price 80",
+        "Slider a dragged Minimum price stops at Maximum price",
+        "Slider each range thumb's bounds end at its neighbour, and follow it",
+        "Slider holding ArrowRight on Volume commits once, when the key comes up",
+        "Slider a press beside thumbs stacked at 50 moves the one on that side, which takes focus",
+        "Slider Page Up moves Minimum price only as close to Maximum price as five steps allow",
+        "Slider a press on Price's label focuses Minimum price, and one on Volume's label focuses Volume",
+        "Slider right to left: ArrowLeft raises Volume and ArrowRight lowers it",
+        "Slider right to left has its minimum at the right: a press a quarter from the right moves Volume to 25, and dragging left raises it",
+        "Slider vertical right to left: ArrowRight still raises Volume",
+        "Slider page exposes Volume named by its label and described by its hint, and Price as a group of Minimum price and Maximum price, with no findings",
+        "Slider pure functions follow upstream's slider values, gestures and value text over every case in the recorded corpus",
+        "Slider kitchen-sink cards each render, show their value, step and commit from the keyboard where they can, and reset, rendered under a for",
+        "Slider page has no layout finding at the largest text size",
+        "WebKit: slider moves Volume on a press on its track and on ArrowRight",
+        "Slider an arrow with Alt or Control steps Volume as it does without",
+        "Slider draws the thumb moved last above the other",
+        "Slider prevents the arrows and Page keys it handles, so they do not scroll the page",
+        "Slider commits a held key as focus leaves the thumb, and not again as the key comes up",
+        "Slider draws values outside the bounds clamped and a range's values sorted",
+        "Slider holding ArrowRight on Minimum price commits once, when the key comes up",
+        "Slider value text shows a fine step's decimals for one thumb and for each thumb of a range",
+        "Slider a press on Minimum price's thumb without moving focuses it and commits nothing",
+        "WebKit: slider ignores a press on its track until the page's geometry code has loaded, then takes one",
+        "Slider a drag released on its control presses nothing around it, while a press without a drag, the next click and a drag released outside the slider do",
+        "Slider a pen drag on Volume's thumb moves it and commits once",
+        "Slider thumbs and indicators carry upstream's position variables and follow the value",
+        "Slider IDs the README lists resolve as element IDs"
       ]
     },
     "switch": {
