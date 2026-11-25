@@ -1,0 +1,78 @@
+shape AccordionState
+  value: string[]
+  multiple: bool
+  collapsible: bool
+  disabled: bool
+  keepMounted: bool
+
+shape AccordionTag
+  key: string
+  at: number
+
+fn accordionTagAt(tags: AccordionTag[], at: number): AccordionTag = at < 0 ? AccordionTag(key="", at=0) : match tags.at(at) { case some(t) => t, case none => AccordionTag(key="", at=0) }
+fn accordionTagged(marks: string[], keys: string[]): AccordionTag[] = sortBy(marks.map(m => AccordionTag(key=m, at=-1)).concat(keys.map((k, i) => AccordionTag(key=k, at=i))), t => t.key)
+fn accordionAfterMark(sorted: AccordionTag[], i: number, t: AccordionTag): bool = accordionTagAt(sorted, i - 1).at < 0 and accordionTagAt(sorted, i - 1).key == t.key
+fn accordionInOrder(tags: AccordionTag[]): string[] = sortBy(tags, t => t.at).map(t => t.key)
+fn accordionUnmarkedIn(sorted: AccordionTag[]): string[] = accordionInOrder(sorted.filter((t, i) => t.at >= 0 and not accordionAfterMark(sorted, i, t)))
+fn accordionUnmarked(marks: string[], keys: string[]): string[] = marks.length == 0 ? keys : accordionUnmarkedIn(accordionTagged(marks, keys))
+fn accordionMarkedIn(sorted: AccordionTag[]): string[] = accordionInOrder(sorted.filter((t, i) => t.at >= 0 and accordionAfterMark(sorted, i, t)))
+fn accordionMarked(marks: string[], keys: string[]): string[] = marks.length == 0 or keys.length == 0 ? [] : accordionMarkedIn(accordionTagged(marks, keys))
+fn accordionNext(value: string[], key: string, open: bool, multiple: bool): string[] = not open ? value.filter(v => v != key) : value.includes(key) ? value : multiple ? value.concat([key]) : [key]
+fn accordionLocked(state: AccordionState, key: string): bool = not state.multiple and not state.collapsible and state.value.includes(key)
+fn accordionSet(state: AccordionState, value: string[]): string[] = state.multiple ? value : value.slice(0, 1)
+fn accordionOpenAll(state: AccordionState, enabled: string[]): string[] = not state.multiple or state.disabled ? state.value : state.value.concat(accordionUnmarked(state.value, enabled))
+fn accordionCloseAll(state: AccordionState, disabled: string[]): string[] = state.disabled or (not state.multiple and not state.collapsible) ? state.value : accordionMarked(disabled, state.value)
+
+component Accordion
+  props
+    id: string
+  slot
+  view
+    column id=id testId=id align-items="stretch" gap=4
+      children
+
+component AccordionItem
+  props
+    accordion: string
+    value: string
+    label: string
+    level: number
+    state: AccordionState
+    disabled: bool
+    onValueChange: action
+  slot
+  derive part = encodeURIComponent(value)
+  derive open = state.value.includes(value)
+  derive off = state.disabled or disabled
+  derive locked = not state.multiple and not state.collapsible and open
+  action toggle
+    let rest = state.value.filter(v => v != value)
+    let isOpen = rest.length != state.value.length
+    if not off
+      focus(`${accordion}-trigger-${part}`)
+      if state.multiple or state.collapsible or not isOpen
+        onValueChange(isOpen ? rest : state.multiple ? state.value.concat([value]) : [value])
+  view
+    column id=`${accordion}-item-${part}` testId=`${accordion}-item-${part}` align-items="stretch"
+      column id=`${accordion}-header-${part}` role="heading" aria-level=level testId=`${accordion}-header-${part}` align-items="stretch"
+        button id=`${accordion}-trigger-${part}` testId=`${accordion}-trigger-${part}` aria-expanded=open aria-controls=((open or state.keepMounted) ? `${accordion}-panel-${part}` : "") aria-disabled=(off or locked) press=toggle text-align="start"
+          text label
+      if open or state.keepMounted
+        column id=`${accordion}-panel-${part}` testId=`${accordion}-panel-${part}` role="region" aria-labelledby=`${accordion}-trigger-${part}` display=(open ? "flex" : "none") gap=8 padding-top=4 padding-bottom=8
+          children
+
+component AccordionClose
+  props
+    id: string
+    accordion: string
+    value: string
+    label: string
+    state: AccordionState
+    onValueChange: action
+  action close
+    focus(`${accordion}-trigger-${encodeURIComponent(value)}`)
+    if not accordionLocked(state, value)
+      onValueChange(accordionNext(state.value, value, false, state.multiple))
+  view
+    button id=id testId=id press=close
+      text label

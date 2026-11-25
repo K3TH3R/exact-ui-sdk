@@ -1,0 +1,202 @@
+use RovingItem, rovingFieldKeeps, rovingKey, rovingStep, rovingStop from "./roving.contract"
+use toggleGroupAllows, toggleGroupNext from "./toggle.contract"
+use Separator from "./separator.contract"
+
+shape ToolbarItem
+  value: string
+  kind: enum<"button", "toggle", "link", "input", "separator">
+  label: string
+  disabled: bool
+  focusableWhenDisabled: bool
+  pressed: bool
+  group: string
+  href: string
+  text: string
+
+shape ToolbarGroup
+  value: string
+  label: string
+  disabled: bool
+  toggles: enum<"none", "single", "multiple">
+  deselectable: bool
+
+shape ToolbarCaret
+  item: string
+  start: number
+  end: number
+
+shape ToolbarEcho
+  item: string
+  text: string
+
+shape ToolbarRow
+  value: string
+  kind: enum<"button", "toggle", "link", "input", "separator">
+  label: string
+  part: string
+  off: bool
+  focusable: bool
+  stop: bool
+  pressed: bool
+  href: string
+  text: string
+
+shape ToolbarGroupTag
+  key: string
+  at: number
+  group: ToolbarGroup
+
+shape ToolbarRun
+  key: string
+  group: string
+  part: string
+  label: string
+  rows: ToolbarRow[]
+
+fn toolbarNoGroup(): ToolbarGroup = ToolbarGroup(value="", label="", disabled=false, toggles="none", deselectable=true)
+fn toolbarGroupOf(groups: ToolbarGroup[], group: string): ToolbarGroup = group == "" ? toolbarNoGroup() : match groups.filter(g => g.value == group).at(0) { case some(g) => g, case none => toolbarNoGroup() }
+fn toolbarItemOf(items: ToolbarItem[], key: string): ToolbarItem = match items.filter(i => i.value == key).at(0) { case some(i) => i, case none => ToolbarItem(value="", kind="separator", label="", disabled=true, focusableWhenDisabled=false, pressed=false, group="", href="", text="") }
+fn toolbarOffIn(item: ToolbarItem, group: ToolbarGroup, disabled: bool): bool = disabled or group.disabled or item.disabled
+fn toolbarFocusableIn(item: ToolbarItem, off: bool): bool = item.kind != "separator" and (not off or item.kind == "toggle" or item.kind == "link" or item.focusableWhenDisabled)
+fn toolbarOff(items: ToolbarItem[], groups: ToolbarGroup[], disabled: bool, key: string): bool = toolbarOffIn(toolbarItemOf(items, key), toolbarGroupOf(groups, toolbarItemOf(items, key).group), disabled)
+fn toolbarRovingOf(item: ToolbarItem, off: bool): RovingItem = RovingItem(key=item.value, disabled=off, focusable=toolbarFocusableIn(item, off), preferred=false)
+fn toolbarGroupValue(items: ToolbarItem[], group: string): string[] = items.filter(i => i.group == group and i.kind == "toggle" and i.pressed).map(i => i.value)
+fn toolbarGroupOrder(items: ToolbarItem[], group: string): string[] = items.filter(i => i.group == group and i.kind == "toggle").map(i => i.value)
+fn toolbarAcross(orientation: enum<"horizontal", "vertical">): enum<"horizontal", "vertical"> = orientation == "horizontal" ? "vertical" : "horizontal"
+fn toolbarRowOf(item: ToolbarItem, off: bool, stop: string): ToolbarRow = ToolbarRow(value=item.value, kind=item.kind, label=item.label, part=encodeURIComponent(item.value), off=off, focusable=toolbarFocusableIn(item, off), stop=(item.value == stop), pressed=item.pressed, href=item.href, text=item.text)
+fn toolbarRunEnd(starts: number[], at: number, total: number): number = match starts.at(at + 1) { case some(next) => next, case none => total }
+fn toolbarGroupAt(items: ToolbarItem[], at: number): string = match items.at(at) { case some(i) => i.group, case none => "" }
+fn toolbarStarts(items: ToolbarItem[]): number[] = range(items.length).filter(i => i == 0 or toolbarGroupAt(items, i) != toolbarGroupAt(items, i - 1))
+fn toolbarGroupTagAt(tags: ToolbarGroupTag[], at: number): ToolbarGroupTag = at < 0 ? ToolbarGroupTag(key="", at=-2, group=toolbarNoGroup()) : match tags.at(at) { case some(t) => t, case none => ToolbarGroupTag(key="", at=-2, group=toolbarNoGroup()) }
+fn toolbarMatched(sorted: ToolbarGroupTag[]): ToolbarGroup[] = sortBy(sorted.map((t, i) => ToolbarGroupTag(key=t.key, at=t.at, group=(t.at >= 0 and t.key != "" and toolbarGroupTagAt(sorted, i - 1).at == -1 and toolbarGroupTagAt(sorted, i - 1).key == t.key ? toolbarGroupTagAt(sorted, i - 1).group : toolbarNoGroup()))).filter(t => t.at >= 0), t => t.at).map(t => t.group)
+fn toolbarRunGroups(groups: ToolbarGroup[], names: string[]): ToolbarGroup[] = toolbarMatched(sortBy(groups.map(g => ToolbarGroupTag(key=g.value, at=-1, group=g)).concat(names.map((n, j) => ToolbarGroupTag(key=n, at=j, group=toolbarNoGroup()))), t => t.key))
+fn toolbarRunGroupAt(runGroups: ToolbarGroup[], at: number): ToolbarGroup = match runGroups.at(at) { case some(g) => g, case none => toolbarNoGroup() }
+fn toolbarItemGroups(items: ToolbarItem[], starts: number[], runGroups: ToolbarGroup[]): ToolbarGroup[] = starts.map((s, j) => range(toolbarRunEnd(starts, j, items.length) - s).map(k => toolbarRunGroupAt(runGroups, j))).flat()
+fn toolbarOffAt(offs: bool[], at: number): bool = match offs.at(at) { case some(off) => off, case none => true }
+fn toolbarOffsWith(items: ToolbarItem[], itemGroups: ToolbarGroup[], disabled: bool): bool[] = items.map((i, at) => disabled or i.disabled or toolbarRunGroupAt(itemGroups, at).disabled)
+fn toolbarRunGroupsOf(items: ToolbarItem[], starts: number[], groups: ToolbarGroup[]): ToolbarGroup[] = toolbarRunGroups(groups, starts.map(s => toolbarGroupAt(items, s)))
+fn toolbarOffsAt(items: ToolbarItem[], starts: number[], groups: ToolbarGroup[], disabled: bool): bool[] = toolbarOffsWith(items, toolbarItemGroups(items, starts, toolbarRunGroupsOf(items, starts, groups)), disabled)
+fn toolbarRovingWith(items: ToolbarItem[], offs: bool[]): RovingItem[] = items.map((i, at) => toolbarRovingOf(i, toolbarOffAt(offs, at)))
+fn toolbarRoving(items: ToolbarItem[], groups: ToolbarGroup[], disabled: bool): RovingItem[] = toolbarRovingWith(items, toolbarOffsAt(items, toolbarStarts(items), groups, disabled))
+fn toolbarRowsAt(items: ToolbarItem[], offs: bool[], stop: string): ToolbarRow[] = items.map((i, at) => toolbarRowOf(i, toolbarOffAt(offs, at), stop))
+fn toolbarRunKey(items: ToolbarItem[], start: number, next: number, group: ToolbarGroup): string = toolbarGroupAt(items, start) == "" ? `before:${toolbarGroupAt(items, next)}` : group.value != "" ? `group:${group.value}` : `run:${start}:${toolbarGroupAt(items, start)}`
+fn toolbarRunsRows(items: ToolbarItem[], starts: number[], runGroups: ToolbarGroup[], rows: ToolbarRow[]): ToolbarRun[] = starts.map((start, j) => ToolbarRun(key=toolbarRunKey(items, start, toolbarRunEnd(starts, j, rows.length), toolbarRunGroupAt(runGroups, j)), group=toolbarGroupAt(items, start), part=encodeURIComponent(toolbarGroupAt(items, start)), label=toolbarRunGroupAt(runGroups, j).label, rows=rows.slice(start, toolbarRunEnd(starts, j, rows.length))))
+fn toolbarRunsOff(items: ToolbarItem[], starts: number[], runGroups: ToolbarGroup[], offs: bool[], remembered: string): ToolbarRun[] = toolbarRunsRows(items, starts, runGroups, toolbarRowsAt(items, offs, rovingStop(toolbarRovingWith(items, offs), remembered)))
+fn toolbarRunsGrouped(items: ToolbarItem[], starts: number[], runGroups: ToolbarGroup[], disabled: bool, remembered: string): ToolbarRun[] = toolbarRunsOff(items, starts, runGroups, toolbarOffsWith(items, toolbarItemGroups(items, starts, runGroups), disabled), remembered)
+fn toolbarRunsFrom(items: ToolbarItem[], starts: number[], groups: ToolbarGroup[], disabled: bool, remembered: string): ToolbarRun[] = toolbarRunsGrouped(items, starts, toolbarRunGroupsOf(items, starts, groups), disabled, remembered)
+fn toolbarRuns(items: ToolbarItem[], groups: ToolbarGroup[], disabled: bool, remembered: string): ToolbarRun[] = toolbarRunsFrom(items, toolbarStarts(items), groups, disabled, remembered)
+fn toolbarUsingKey(k: string): bool = k == "Enter" or k == " " or k == "ArrowUp" or k == "ArrowDown" or k == "ArrowLeft" or k == "ArrowRight"
+fn toolbarRefuses(items: ToolbarItem[], groups: ToolbarGroup[], disabled: bool, key: string, k: string): bool = toolbarUsingKey(k) and toolbarItemOf(items, key).kind != "toggle" and toolbarOff(items, groups, disabled, key)
+fn toolbarKeeps(item: ToolbarItem, caret: ToolbarCaret, k: string, rtl: bool): bool = item.kind == "input" and rovingFieldKeeps(k, caret.item == item.value ? caret.start : -1, caret.item == item.value ? caret.end : -1, item.text.length, rtl, false)
+
+component Toolbar
+  props
+    id: string
+    label: string
+    items: ToolbarItem[]
+    groups: ToolbarGroup[]
+    orientation: enum<"horizontal", "vertical">
+    direction: enum<"ltr", "rtl">
+    loop: bool
+    disabled: bool
+    onPress: action
+    onPressedChange: action
+    onValueChange: action
+    onInput: action
+  state remembered = ""
+  state caret = ToolbarCaret(item="", start=-1, end=-1)
+  state echo = ToolbarEcho(item="", text="")
+  derive itemPrefix = `${id}-item-`
+  action focused(key: string)
+    remembered = key
+  action caretAt(key: string, e: InputEvent)
+    caret = ToolbarCaret(item=key, start=e.selectionStart, end=e.selectionEnd)
+  action typed(key: string, text: string, e: InputEvent)
+    caret = ToolbarCaret(item=key, start=e.selectionStart, end=e.selectionEnd)
+    if e.inputType == "insertReplacementText" and echo.item == key
+      let shown = toolbarItemOf(items, key).text
+      if shown != text
+        echo = ToolbarEcho(item=key, text=shown)
+        setRangeText(`${itemPrefix}${encodeURIComponent(key)}`, shown, 0, text.length, "end")
+      else
+        echo = ToolbarEcho(item="", text="")
+    else if not toolbarOff(items, groups, disabled, key)
+      onInput(key, text)
+      if not e.isComposing
+        echo = ToolbarEcho(item=key, text=text)
+        setRangeText(`${itemPrefix}${encodeURIComponent(key)}`, "", e.selectionEnd, e.selectionEnd)
+  action pressed(key: string)
+    if not toolbarOff(items, groups, disabled, key)
+      onPress(key)
+  action toggled(key: string)
+    let item = toolbarItemOf(items, key)
+    let group = toolbarGroupOf(groups, item.group)
+    if not toolbarOffIn(item, group, disabled)
+      focus(`${itemPrefix}${encodeURIComponent(key)}`)
+      if group.toggles == "none"
+        onPressedChange(key, not item.pressed)
+      else if toggleGroupAllows(toolbarGroupValue(items, item.group), key, not item.pressed, group.toggles == "multiple", group.deselectable, false)
+        onValueChange(item.group, toggleGroupNext(toolbarGroupValue(items, item.group), key, not item.pressed, group.toggles == "multiple", toolbarGroupOrder(items, item.group)))
+  action relinked(key: string, e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        if other == "" and toolbarItemOf(items, key).kind == "link" and not toolbarOff(items, groups, disabled, key)
+          focus(`${itemPrefix}${encodeURIComponent(key)}`)
+      case none
+        if toolbarItemOf(items, key).kind == "link" and not toolbarOff(items, groups, disabled, key)
+          focus(`${itemPrefix}${encodeURIComponent(key)}`)
+  action keyed(key: string, k: string, e: KeyboardEvent)
+    let keeps = toolbarKeeps(toolbarItemOf(items, key), caret, k, direction == "rtl")
+    if not e.isComposing and not e.shiftKey and not keeps
+      let to = rovingKey(toolbarRoving(items, groups, disabled), key, k, orientation, direction == "rtl", loop, e.altKey, e.ctrlKey or e.metaKey)
+      if to != ""
+        preventDefault()
+        if to != key
+          focus(`${itemPrefix}${encodeURIComponent(to)}`)
+          if toolbarItemOf(items, to).kind == "input"
+            let at = (rovingStep(k, orientation, direction == "rtl") == "next" or rovingStep(k, orientation, direction == "rtl") == "last") ? toolbarItemOf(items, to).text.length : 0
+            setSelectionRange(`${itemPrefix}${encodeURIComponent(to)}`, at, at)
+            caret = ToolbarCaret(item=to, start=at, end=at)
+    if not e.isComposing and toolbarRefuses(items, groups, disabled, key, k)
+      stopPropagation()
+      if not keeps
+        preventDefault()
+  view
+    row id=id testId=id role="toolbar" aria-label=label aria-orientation=orientation flex-direction=(orientation == "vertical" ? "column" : "row") flex-wrap="wrap" align-items=(orientation == "vertical" ? "stretch" : "center") gap=4 padding=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8
+      for run in toolbarRuns(items, groups, disabled, remembered) key=run.key
+        if run.group == ""
+          for item in run.rows key=item.value
+            ToolbarPart(id=`${itemPrefix}${item.part}`, row=item, across=toolbarAcross(orientation), pressed=pressed(item.value), toggled=toggled(item.value), keyed=keyed(item.value), focused=focused(item.value), typed=typed(item.value), caretAt=caretAt(item.value), relinked=relinked(item.value))
+        else
+          row id=`${id}-group-${run.part}` testId=`${id}-group-${run.part}` role="group" aria-label=run.label flex-direction=(orientation == "vertical" ? "column" : "row") flex-wrap="wrap" align-items=(orientation == "vertical" ? "stretch" : "center") gap=4
+            for item in run.rows key=item.value
+              ToolbarPart(id=`${itemPrefix}${item.part}`, row=item, across=toolbarAcross(orientation), pressed=pressed(item.value), toggled=toggled(item.value), keyed=keyed(item.value), focused=focused(item.value), typed=typed(item.value), caretAt=caretAt(item.value), relinked=relinked(item.value))
+
+component ToolbarPart
+  props
+    id: string
+    row: ToolbarRow
+    across: enum<"horizontal", "vertical">
+    pressed: action
+    toggled: action
+    keyed: action
+    focused: action
+    typed: action
+    caretAt: action
+    relinked: action
+  view
+    if row.kind == "separator"
+      Separator(id=id, orientation=across, decorative=false)
+    else if row.kind == "toggle"
+      button id=id testId=id aria-pressed=row.pressed aria-disabled=row.off tabindex=(row.stop ? 0 : -1) press=toggled key=keyed focus=focused opacity=(row.off ? 0.5 : 1) background-color=(row.pressed ? "-exact-separator" : "transparent")
+        text row.label
+    else if row.kind == "link" and not row.off
+      link href=row.href id=id testId=id tabindex=(row.stop ? 0 : -1) key=keyed focus=focused
+        text row.label
+    else if row.kind == "link"
+      text row.label id=id testId=id role="link" aria-disabled=true tabindex=(row.stop ? 0 : -1) key=keyed focus=focused focusout=relinked opacity=0.5
+    else if row.kind == "input"
+      input id=id testId=id type="text" value=row.text aria-label=row.label readonly=(row.off and row.focusable) disabled=(row.off and not row.focusable) aria-disabled=(row.off and row.focusable) tabindex=(row.stop ? 0 : -1) input=typed selectionchange=caretAt key=keyed focus=focused width="5rem" min-width=0 max-width="100%" box-sizing="border-box"
+    else
+      button id=id testId=id aria-disabled=row.off disabled=(row.off and not row.focusable) tabindex=(row.stop ? 0 : -1) press=pressed key=keyed focus=focused opacity=(row.off ? 0.5 : 1)
+        text row.label

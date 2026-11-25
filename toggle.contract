@@ -1,0 +1,85 @@
+use RovingItem, rovingKey, rovingStop from "./roving.contract"
+use listboxMarks from "./listbox.contract"
+
+shape ToggleItem
+  value: string
+  label: string
+  disabled: bool
+
+shape ToggleRow
+  value: string
+  label: string
+  part: string
+  pressed: bool
+  off: bool
+  stop: bool
+
+shape ToggleRank
+  value: string
+  at: number
+
+shape ToggleTag
+  key: string
+  at: number
+
+fn toggleTagAt(tags: ToggleTag[], at: number): ToggleTag = at < 0 ? ToggleTag(key="", at=-1) : match tags.at(at) { case some(t) => t, case none => ToggleTag(key="", at=-1) }
+fn toggleRanked(sorted: ToggleTag[], count: number): ToggleRank[] = sorted.map((t, i) => ToggleRank(value=t.key, at=(t.at >= 0 ? -1 : (toggleTagAt(sorted, i - 1).at >= 0 and toggleTagAt(sorted, i - 1).key == t.key ? toggleTagAt(sorted, i - 1).at : count - 1 - t.at)))).filter(r => r.at >= 0)
+fn toggleInOrder(values: string[], order: string[]): string[] = sortBy(toggleRanked(sortBy(order.map((k, i) => ToggleTag(key=k, at=i)).concat(values.map((v, j) => ToggleTag(key=v, at=-1 - j))), t => t.key), order.length), r => r.at).map(r => r.value)
+fn toggleGroupNext(value: string[], key: string, pressed: bool, multiple: bool, order: string[]): string[] = not multiple ? (pressed ? [key] : []) : toggleInOrder(pressed ? value.filter(v => v != key).concat([key]) : value.filter(v => v != key), order)
+fn toggleGroupAllows(value: string[], key: string, pressed: bool, multiple: bool, deselectable: bool, disabled: bool): bool = not disabled and pressed != value.includes(key) and (pressed or multiple or deselectable)
+fn toggleGroupSet(value: string[], multiple: bool, order: string[]): string[] = multiple ? toggleInOrder(value, order) : value.slice(0, 1)
+fn toggleOff(toggles: ToggleItem[], key: string, disabled: bool): bool = disabled or toggles.filter(t => t.value == key and t.disabled).length > 0
+fn toggleMarkAt(marks: bool[], at: number): bool = match marks.at(at) { case some(on) => on, case none => false }
+fn toggleRoving(toggles: ToggleItem[], marks: bool[], disabled: bool): RovingItem[] = toggles.map((t, i) => RovingItem(key=t.value, disabled=(disabled or t.disabled), focusable=true, preferred=toggleMarkAt(marks, i)))
+fn toggleRowsAt(toggles: ToggleItem[], marks: bool[], disabled: bool, stop: string): ToggleRow[] = toggles.map((t, i) => ToggleRow(value=t.value, label=t.label, part=encodeURIComponent(t.value), pressed=toggleMarkAt(marks, i), off=(disabled or t.disabled), stop=(t.value == stop)))
+fn toggleRowsMarked(toggles: ToggleItem[], marks: bool[], disabled: bool, remembered: string): ToggleRow[] = toggleRowsAt(toggles, marks, disabled, rovingStop(toggleRoving(toggles, marks, disabled), remembered))
+fn toggleRows(toggles: ToggleItem[], value: string[], disabled: bool, remembered: string): ToggleRow[] = toggleRowsMarked(toggles, listboxMarks(toggles.map(t => t.value), value), disabled, remembered)
+
+component Toggle
+  props
+    id: string
+    label: string
+    pressed: bool
+    disabled: bool
+    focusableWhenDisabled: bool
+    onPressedChange: action
+  action flip
+    if not disabled
+      onPressedChange(not pressed)
+  view
+    button id=id testId=id aria-pressed=pressed disabled=(disabled and not focusableWhenDisabled) aria-disabled=disabled press=flip background-color=(pressed ? "-exact-separator" : "transparent")
+      text label
+
+component ToggleGroup
+  props
+    id: string
+    label: string
+    value: string[]
+    toggles: ToggleItem[]
+    multiple: bool
+    deselectable: bool
+    disabled: bool
+    orientation: enum<"horizontal", "vertical">
+    direction: enum<"ltr", "rtl">
+    loop: bool
+    onValueChange: action
+  state remembered = ""
+  action focused(key: string)
+    remembered = key
+  action pressed(key: string)
+    if not toggleOff(toggles, key, disabled)
+      focus(`${id}-toggle-${encodeURIComponent(key)}`)
+      if toggleGroupAllows(value, key, not value.includes(key), multiple, deselectable, false)
+        onValueChange(toggleGroupNext(value, key, not value.includes(key), multiple, toggles.map(t => t.value)))
+  action keyed(key: string, k: string, e: KeyboardEvent)
+    if not e.shiftKey
+      let to = rovingKey(toggleRoving(toggles, [], disabled), key, k, orientation, direction == "rtl", loop, e.altKey, e.ctrlKey or e.metaKey)
+      if to != ""
+        preventDefault()
+        if to != key
+          focus(`${id}-toggle-${encodeURIComponent(to)}`)
+  view
+    column id=id testId=id role="group" aria-label=label flex-direction=(orientation == "vertical" ? "column" : "row") flex-wrap="wrap" align-items=(orientation == "vertical" ? "stretch" : "center") gap=4
+      for t in toggleRows(toggles, value, disabled, remembered) key=t.value
+        button id=`${id}-toggle-${t.part}` testId=`${id}-toggle-${t.part}` aria-pressed=t.pressed aria-disabled=t.off tabindex=(t.stop ? 0 : -1) press=pressed(t.value) key=keyed(t.value) focus=focused(t.value) opacity=(t.off ? 0.5 : 1) background-color=(t.pressed ? "-exact-separator" : "transparent")
+          text t.label

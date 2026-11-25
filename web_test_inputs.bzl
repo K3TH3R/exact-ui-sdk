@@ -3,6 +3,11 @@
 EXACT_COMMIT = "c71118047eb42971fe69544aeae58e58f2aecf74"
 
 WEB_TEST_CONTRACTS = {
+    "accordion": [
+        "accordion.contract",
+        "input.contract",
+        "label.contract",
+    ],
     "alert-dialog": [
         "alert-dialog.contract",
         "button.contract",
@@ -150,6 +155,7 @@ WEB_TEST_CONTRACTS = {
         "toast.contract",
     ],
     "together": [
+        "accordion.contract",
         "alert-dialog.contract",
         "announce.contract",
         "autocomplete.contract",
@@ -171,13 +177,29 @@ WEB_TEST_CONTRACTS = {
         "popover.contract",
         "progress.contract",
         "radio.contract",
+        "roving.contract",
         "select.contract",
         "separator.contract",
         "switch.contract",
         "tabs.contract",
         "textarea.contract",
         "toast.contract",
+        "toggle.contract",
+        "toolbar.contract",
         "tooltip.contract",
+    ],
+    "toggle": [
+        "listbox.contract",
+        "roving.contract",
+        "separator.contract",
+        "toggle.contract",
+    ],
+    "toolbar": [
+        "listbox.contract",
+        "roving.contract",
+        "separator.contract",
+        "toggle.contract",
+        "toolbar.contract",
     ],
     "tooltip": [
         "button.contract",

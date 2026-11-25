@@ -1,0 +1,169 @@
+use Toolbar, ToolbarGroup, ToolbarItem from "exact-ui-sdk/toolbar"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "toolbar"
+        ToolbarPage(orientation="horizontal", direction="ltr", loop=true, disabled=false, locking=false, variant="")
+      else if page == "toolbar-vertical"
+        ToolbarPage(orientation="vertical", direction="ltr", loop=true, disabled=false, locking=false, variant="")
+      else if page == "toolbar-loop-off"
+        ToolbarPage(orientation="horizontal", direction="ltr", loop=false, disabled=false, locking=false, variant="")
+      else if page == "toolbar-disabled"
+        ToolbarPage(orientation="horizontal", direction="ltr", loop=true, disabled=true, locking=false, variant="")
+      else if page == "toolbar-locked"
+        ToolbarPage(orientation="horizontal", direction="ltr", loop=true, disabled=false, locking=true, variant="")
+      else if page == "toolbar-rtl"
+        column direction="rtl"
+          ToolbarPage(orientation="horizontal", direction="rtl", loop=true, disabled=false, locking=false, variant="")
+      else if page == "toolbar-controlled"
+        ToolbarPage(orientation="horizontal", direction="ltr", loop=true, disabled=false, locking=false, variant="control")
+      else if page == "toolbar-dynamic"
+        ToolbarPage(orientation="horizontal", direction="ltr", loop=true, disabled=false, locking=false, variant="dynamic")
+      else if page == "toolbar-corpus"
+        CorpusPage()
+      else if page == "toolbar-disabled-items"
+        DisabledItemsPage()
+      else
+        button "Toolbar page" testId="page-toolbar" press=showPage("toolbar")
+        button "Vertical toolbar page" testId="page-toolbar-vertical" press=showPage("toolbar-vertical")
+        button "Toolbar page without loop" testId="page-toolbar-loop-off" press=showPage("toolbar-loop-off")
+        button "Disabled toolbar page" testId="page-toolbar-disabled" press=showPage("toolbar-disabled")
+        button "Locked toolbar page" testId="page-toolbar-locked" press=showPage("toolbar-locked")
+        button "Right-to-left toolbar page" testId="page-toolbar-rtl" press=showPage("toolbar-rtl")
+        button "Toolbar corpus page" testId="page-toolbar-corpus" press=showPage("toolbar-corpus")
+        button "Toolbar page whose caller controls its fields" testId="page-toolbar-controlled" press=showPage("toolbar-controlled")
+        button "Toolbar page whose caller adds a command" testId="page-toolbar-dynamic" press=showPage("toolbar-dynamic")
+        button "Toolbar page with disabled items" testId="page-toolbar-disabled-items" press=showPage("toolbar-disabled-items")
+
+fn toolbarLabels(value: string[]): string = value.length == 0 ? "none" : value.join(", ")
+
+component ToolbarPage
+  props
+    orientation: enum<"horizontal", "vertical">
+    direction: enum<"ltr", "rtl">
+    loop: bool
+    disabled: bool
+    locking: bool
+    variant: string
+  state extra = false
+  state style = ["bold"]
+  state alignment = ["left"]
+  state spellcheck = false
+  state size = "14"
+  state comment = "Draft"
+  state locked = locking
+  state lastAction = ""
+  action pressed(item: string)
+    lastAction = item
+  action toggled(item: string, next: bool)
+    spellcheck = next
+    lastAction = `spellcheck: ${next ? "on" : "off"}`
+  action grouped(group: string, next: string[])
+    if group == "style"
+      style = next
+      lastAction = `Text style: ${toolbarLabels(next)}`
+    else
+      alignment = next
+      lastAction = `Alignment: ${toolbarLabels(next)}`
+  action typed(item: string, text: string)
+    if variant == "control"
+      lastAction = text
+      if item == "size"
+        size = text.toUpperCase()
+    else if item == "size"
+      size = text
+    else
+      comment = text
+  action unlock
+    locked = false
+  action addCommand
+    extra = true
+  action shortcut(k: string)
+    if locking and k == "ArrowDown"
+      lastAction = "parent ArrowDown"
+  view
+    column gap=8 align-items="flex-start" testId="toolbar-page"
+      button "Before" id="toolbar-before" testId="toolbar-before"
+      column key=shortcut tabindex=-1
+        Toolbar(id="formatting", label="Formatting", items=(extra ? [ToolbarItem(value="new", kind="button", label="New command", disabled=false, focusableWhenDisabled=true, pressed=false, group="", href="", text="")] : []).concat([ToolbarItem(value="bold", kind="toggle", label="Bold", disabled=false, focusableWhenDisabled=true, pressed=style.includes("bold"), group="style", href="", text=""), ToolbarItem(value="italic", kind="toggle", label="Italic", disabled=false, focusableWhenDisabled=true, pressed=style.includes("italic"), group="style", href="", text=""), ToolbarItem(value="underline", kind="toggle", label="Underline", disabled=true, focusableWhenDisabled=true, pressed=style.includes("underline"), group="style", href="", text=""), ToolbarItem(value="rule-1", kind="separator", label="", disabled=false, focusableWhenDisabled=true, pressed=false, group="", href="", text=""), ToolbarItem(value="left", kind="toggle", label="Left", disabled=false, focusableWhenDisabled=true, pressed=alignment.includes("left"), group="alignment", href="", text=""), ToolbarItem(value="center", kind="toggle", label="Center", disabled=false, focusableWhenDisabled=true, pressed=alignment.includes("center"), group="alignment", href="", text=""), ToolbarItem(value="right", kind="toggle", label="Right", disabled=false, focusableWhenDisabled=true, pressed=alignment.includes("right"), group="alignment", href="", text=""), ToolbarItem(value="rule-2", kind="separator", label="", disabled=false, focusableWhenDisabled=true, pressed=false, group="", href="", text=""), ToolbarItem(value="font", kind="button", label="Font", disabled=false, focusableWhenDisabled=true, pressed=false, group="", href="", text=""), ToolbarItem(value="size", kind="input", label="Font size", disabled=false, focusableWhenDisabled=true, pressed=false, group="", href="", text=size), ToolbarItem(value="comment", kind="input", label="Comment", disabled=false, focusableWhenDisabled=true, pressed=false, group="", href="", text=comment), ToolbarItem(value="undo", kind="button", label="Undo", disabled=false, focusableWhenDisabled=true, pressed=false, group="history", href="", text=""), ToolbarItem(value="redo", kind="button", label="Redo", disabled=true, focusableWhenDisabled=true, pressed=false, group="history", href="", text=""), ToolbarItem(value="spellcheck", kind="toggle", label="Spellcheck", disabled=false, focusableWhenDisabled=true, pressed=spellcheck, group=(locking ? "proofing" : ""), href="", text=""), ToolbarItem(value="help", kind="link", label="Help", disabled=false, focusableWhenDisabled=false, pressed=false, group=(locking ? "locked-help" : ""), href="#help", text="")]), groups=[ToolbarGroup(value="style", label="Text style", disabled=locked, toggles="multiple", deselectable=true), ToolbarGroup(value="alignment", label="Alignment", disabled=false, toggles="single", deselectable=true), ToolbarGroup(value="history", label="History", disabled=locked, toggles="none", deselectable=true), ToolbarGroup(value="proofing", label="Locked proofing", disabled=locked, toggles="none", deselectable=true), ToolbarGroup(value="locked-help", label="Locked help", disabled=locked, toggles="none", deselectable=true)], orientation=orientation, direction=direction, loop=loop, disabled=disabled, onPress=pressed, onPressedChange=toggled, onValueChange=grouped, onInput=typed)
+      button "After" id="toolbar-after" testId="toolbar-after"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      button "Unlock" testId="unlock" press=unlock
+      button "Add command" testId="add-command" press=addCommand
+
+fn corpusCell(cells: string[], at: number): string = match cells.at(at) { case some(cell) => cell, case none => "" }
+fn corpusBit(bits: string, at: number): bool = bits.slice(at, at + 1) == "1"
+fn corpusKind(cell: string): enum<"button", "toggle", "link", "input", "separator"> = cell == "toggle" ? "toggle" : cell == "input" ? "input" : cell == "separator" ? "separator" : cell == "link" ? "link" : "button"
+fn corpusToggles(cell: string): enum<"none", "single", "multiple"> = cell == "single" ? "single" : cell == "multiple" ? "multiple" : "none"
+fn corpusItem(cells: string[], on: string[]): ToolbarItem = ToolbarItem(value=corpusCell(cells, 0), kind=corpusKind(corpusCell(cells, 1)), label=corpusCell(cells, 0), disabled=(corpusCell(cells, 2) == "1"), focusableWhenDisabled=(corpusCell(cells, 3) == "1"), pressed=on.includes(corpusCell(cells, 0)), group=corpusCell(cells, 5), href=(corpusCell(cells, 1) == "link" ? `#corpus-link-${corpusCell(cells, 0)}` : ""), text=corpusCell(cells, 6))
+fn corpusItems(text: string, on: string[]): ToolbarItem[] = text.split("|").map(part => corpusItem(part.split(":"), on))
+fn corpusGroups(text: string): ToolbarGroup[] = text.split("|").filter(part => part != "").map(part => ToolbarGroup(value=corpusCell(part.split(":"), 0), label=`Group ${corpusCell(part.split(":"), 0)}`, disabled=(corpusCell(part.split(":"), 1) == "1"), toggles=corpusToggles(corpusCell(part.split(":"), 2)), deselectable=(corpusCell(part.split(":"), 3) == "1")))
+fn corpusPressed(text: string): string[] = text.split("|").filter(part => corpusCell(part.split(":"), 4) == "1").map(part => corpusCell(part.split(":"), 0))
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea id="toolbar-corpus" testId="toolbar-corpus" aria-label="Toolbar corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      button "Outside" id="corpus-outside" testId="corpus-outside"
+      for line, i in corpus.split("\n").filter(l => l != "") key=`${i};${line}`
+        CorpusRow(id=`corpus-${i}`, items=corpusCell(line.split(";"), 0), groups=corpusCell(line.split(";"), 1), bits=corpusCell(line.split(";"), 2))
+
+component CorpusRow
+  props
+    id: string
+    items: string
+    groups: string
+    bits: string
+  state on = corpusPressed(items)
+  state asks = 0
+  state last = ""
+  action report(text: string)
+    asks = asks + 1
+    last = text
+  action pressed(item: string)
+    report(`b:${item}`)
+  action toggled(item: string, next: bool)
+    report(`t:${item}:${next ? "1" : "0"}`)
+    if not corpusBit(bits, 4)
+      on = next ? on.concat([item]) : on.filter(v => v != item)
+  action grouped(group: string, next: string[])
+    report(`g:${group}:${next.join("+")}`)
+    if not corpusBit(bits, 4)
+      on = on.filter(v => not corpusItems(items, []).filter(i => i.group == group).map(i => i.value).includes(v)).concat(next)
+  action typed(item: string, text: string)
+    report(`i:${item}`)
+  view
+    column direction=(corpusBit(bits, 1) ? "rtl" : "ltr") align-self="stretch"
+      Toolbar(id=id, label=`Row ${id}`, items=corpusItems(items, on), groups=corpusGroups(groups), orientation=(corpusBit(bits, 0) ? "vertical" : "horizontal"), direction=(corpusBit(bits, 1) ? "rtl" : "ltr"), loop=corpusBit(bits, 2), disabled=corpusBit(bits, 3), onPress=pressed, onPressedChange=toggled, onValueChange=grouped, onInput=typed)
+      text `${asks}` testId=`${id}-asks`
+      text last testId=`${id}-last`
+
+fn mailItem(value: string, kind: enum<"button", "toggle", "link", "input", "separator">, label: string, disabled: bool, focusable: bool): ToolbarItem = ToolbarItem(value=value, kind=kind, label=label, disabled=disabled, focusableWhenDisabled=focusable, pressed=false, group="", href="", text=(kind == "input" ? "Draft" : ""))
+
+component DisabledItemsPage
+  state replyOff = false
+  state lastAction = ""
+  action pressed(item: string)
+    lastAction = item
+  action ignored(item: string, next: bool)
+    lastAction = item
+  action ignoredGroup(group: string, next: string[])
+    lastAction = group
+  action typed(item: string, text: string)
+    lastAction = item
+  action disableReply
+    replyOff = true
+  view
+    column gap=8 align-items="flex-start"
+      button "Before" testId="mail-before"
+      Toolbar(id="mail", label="Message", items=[mailItem("reply", "button", "Reply", replyOff, false), mailItem("forward", "button", "Forward", false, true), mailItem("archive", "button", "Archive", true, true), mailItem("delete", "button", "Delete", true, false), mailItem("find", "input", "Find", true, true), mailItem("replace", "input", "Replace", true, false)], groups=[], orientation="horizontal", direction="ltr", loop=true, disabled=false, onPress=pressed, onPressedChange=ignored, onValueChange=ignoredGroup, onInput=typed)
+      button "After" testId="mail-after"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      button "Disable Reply" testId="disable-reply" press=disableReply

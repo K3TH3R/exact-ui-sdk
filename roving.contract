@@ -1,0 +1,21 @@
+shape RovingItem
+  key: string
+  disabled: bool
+  focusable: bool
+  preferred: bool
+
+fn rovingAt(keys: string[], at: number): string = at < 0 ? "" : match keys.at(at) { case some(k) => k, case none => "" }
+fn rovingFirst(items: RovingItem[]): string = match items.at(0) { case some(i) => i.key, case none => "" }
+fn rovingEither(first: string, second: string, third: string): string = first != "" ? first : second != "" ? second : third
+fn rovingStopIn(focusable: RovingItem[], remembered: string): string = remembered != "" and focusable.filter(i => i.key == remembered).length > 0 ? remembered : rovingEither(rovingFirst(focusable.filter(i => not i.disabled and i.preferred)), rovingFirst(focusable.filter(i => not i.disabled)), rovingFirst(focusable))
+fn rovingStop(items: RovingItem[], remembered: string): string = rovingStopIn(items.filter(i => i.focusable), remembered)
+
+fn rovingNext(k: string, orientation: string, rtl: bool): bool = orientation == "both" ? (k == "ArrowDown" or k == (rtl ? "ArrowLeft" : "ArrowRight")) : k == (orientation == "vertical" ? "ArrowDown" : rtl ? "ArrowLeft" : "ArrowRight")
+fn rovingPrevious(k: string, orientation: string, rtl: bool): bool = orientation == "both" ? (k == "ArrowUp" or k == (rtl ? "ArrowRight" : "ArrowLeft")) : k == (orientation == "vertical" ? "ArrowUp" : rtl ? "ArrowRight" : "ArrowLeft")
+fn rovingStep(k: string, orientation: string, rtl: bool): string = rovingNext(k, orientation, rtl) ? "next" : rovingPrevious(k, orientation, rtl) ? "previous" : k == "Home" ? "first" : k == "End" ? "last" : ""
+fn rovingWrap(at: number, count: number, loop: bool): number = loop ? (at % count + count) % count : max(0, min(count - 1, at))
+fn rovingMoveIndex(index: number, step: string, count: number, loop: bool): number = step == "first" ? 0 : step == "last" ? count - 1 : rovingWrap(index + (step == "next" ? 1 : -1), count, loop)
+fn rovingTarget(keys: string[], from: string, step: string, loop: bool): string = step == "" or keys.indexOf(from) == -1 ? "" : rovingAt(keys, rovingMoveIndex(keys.indexOf(from), step, keys.length, loop))
+fn rovingKey(items: RovingItem[], from: string, k: string, orientation: string, rtl: bool, loop: bool, alt: bool, mod: bool): string = alt or mod ? "" : rovingTarget(items.filter(i => i.focusable).map(i => i.key), from, rovingStep(k, orientation, rtl), loop)
+
+fn rovingFieldKeeps(k: string, start: number, end: number, length: number, rtl: bool, usesUpDown: bool): bool = (k == "Home" or k == "End") ? true : (k == "ArrowUp" or k == "ArrowDown") ? usesUpDown : (k != "ArrowLeft" and k != "ArrowRight") ? false : start < 0 or end < 0 ? false : start != end ? true : k == (rtl ? "ArrowRight" : "ArrowLeft") ? start > 0 : end < length

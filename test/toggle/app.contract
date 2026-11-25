@@ -1,0 +1,198 @@
+use Toggle, ToggleGroup, ToggleItem, toggleGroupSet from "exact-ui-sdk/toggle"
+use Separator from "exact-ui-sdk/separator"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "toggle"
+        TogglePage(start=false, cancel="", formattingDisabled=false, loop=true, orientation="horizontal", direction="ltr", alignment="left", deselectable=true)
+      else if page == "toggle-pressed"
+        TogglePage(start=true, cancel="", formattingDisabled=false, loop=true, orientation="horizontal", direction="ltr", alignment="left", deselectable=true)
+      else if page == "toggle-cancel-bookmark"
+        TogglePage(start=false, cancel="bookmark", formattingDisabled=false, loop=true, orientation="horizontal", direction="ltr", alignment="left", deselectable=true)
+      else if page == "toggle-cancel-right"
+        TogglePage(start=false, cancel="right", formattingDisabled=false, loop=true, orientation="horizontal", direction="ltr", alignment="left", deselectable=true)
+      else if page == "toggle-disabled"
+        TogglePage(start=false, cancel="", formattingDisabled=true, loop=true, orientation="horizontal", direction="ltr", alignment="left", deselectable=true)
+      else if page == "toggle-loop-off"
+        TogglePage(start=false, cancel="", formattingDisabled=false, loop=false, orientation="horizontal", direction="ltr", alignment="left", deselectable=true)
+      else if page == "toggle-vertical"
+        TogglePage(start=false, cancel="", formattingDisabled=false, loop=true, orientation="vertical", direction="ltr", alignment="left", deselectable=true)
+      else if page == "toggle-alignment-right"
+        TogglePage(start=false, cancel="", formattingDisabled=false, loop=true, orientation="horizontal", direction="ltr", alignment="right", deselectable=true)
+      else if page == "toggle-not-deselectable"
+        TogglePage(start=false, cancel="", formattingDisabled=false, loop=true, orientation="horizontal", direction="ltr", alignment="left", deselectable=false)
+      else if page == "toggle-rtl"
+        column direction="rtl"
+          TogglePage(start=false, cancel="", formattingDisabled=false, loop=true, orientation="horizontal", direction="rtl", alignment="left", deselectable=true)
+      else if page == "toggle-kitchen-sink"
+        KitchenPage()
+      else if page == "toggle-corpus"
+        CorpusPage()
+      else if page == "toggle-stray"
+        StrayPage()
+      else
+        button "Toggle page" testId="page-toggle" press=showPage("toggle")
+        button "Toggle page pressed" testId="page-toggle-pressed" press=showPage("toggle-pressed")
+        button "Toggle page that refuses Bookmark" testId="page-toggle-cancel-bookmark" press=showPage("toggle-cancel-bookmark")
+        button "Toggle page that refuses Right" testId="page-toggle-cancel-right" press=showPage("toggle-cancel-right")
+        button "Toggle page with formatting disabled" testId="page-toggle-disabled" press=showPage("toggle-disabled")
+        button "Toggle page without loop" testId="page-toggle-loop-off" press=showPage("toggle-loop-off")
+        button "Vertical toggle page" testId="page-toggle-vertical" press=showPage("toggle-vertical")
+        button "Toggle page aligned right" testId="page-toggle-alignment-right" press=showPage("toggle-alignment-right")
+        button "Toggle page that keeps an alignment" testId="page-toggle-not-deselectable" press=showPage("toggle-not-deselectable")
+        button "Right-to-left toggle page" testId="page-toggle-rtl" press=showPage("toggle-rtl")
+        button "Toggle kitchen sink page" testId="page-toggle-kitchen-sink" press=showPage("toggle-kitchen-sink")
+        button "Toggle corpus page" testId="page-toggle-corpus" press=showPage("toggle-corpus")
+        button "Toggle page with a value no toggle has" testId="page-toggle-stray" press=showPage("toggle-stray")
+
+fn toggleLabels(value: string[]): string = value.length == 0 ? "none" : value.join(", ")
+fn toggleChanged(before: string[], after: string[]): string = match after.filter(v => not before.includes(v)).at(0) { case some(v) => v, case none => match before.filter(v => not after.includes(v)).at(0) { case some(v) => v, case none => "" } }
+
+component TogglePage
+  props
+    start: bool
+    cancel: string
+    formattingDisabled: bool
+    loop: bool
+    orientation: enum<"horizontal", "vertical">
+    direction: enum<"ltr", "rtl">
+    alignment: string
+    deselectable: bool
+  state bookmark = start
+  state aligned = [alignment]
+  state formats = ["bold"]
+  state lastAction = ""
+  action bookmarked(next: bool)
+    if cancel != "bookmark"
+      bookmark = next
+      lastAction = `bookmark: ${next ? "on" : "off"}`
+  action align(next: string[])
+    if cancel == "" or toggleChanged(aligned, next) != cancel
+      aligned = next
+      lastAction = `alignment: ${toggleLabels(next)}`
+  action formatted(next: string[])
+    if cancel == "" or toggleChanged(formats, next) != cancel
+      formats = next
+      lastAction = `formatting: ${toggleLabels(next)}`
+  action clearFormatting
+    formatted([])
+  view
+    column gap=8 align-items="flex-start" testId="toggle-page"
+      button "Before" id="toggle-before" testId="toggle-before"
+      Toggle(id="bookmark", label="Bookmark", pressed=bookmark, disabled=false, focusableWhenDisabled=false, onPressedChange=bookmarked)
+      row gap=8 align-items="stretch" flex-wrap="wrap"
+        ToggleGroup(id="alignment", label="Text alignment", value=aligned, toggles=[ToggleItem(value="left", label="Left", disabled=false), ToggleItem(value="center", label="Center", disabled=false), ToggleItem(value="right", label="Right", disabled=false)], multiple=false, deselectable=deselectable, disabled=false, orientation=orientation, direction=direction, loop=loop, onValueChange=align)
+        Separator(id="toggle-rule", orientation="vertical", decorative=false)
+        ToggleGroup(id="formatting", label="Text formatting", value=formats, toggles=[ToggleItem(value="bold", label="Bold", disabled=false), ToggleItem(value="italic", label="Italic", disabled=false), ToggleItem(value="underline", label="Underline", disabled=false), ToggleItem(value="strikethrough", label="Strikethrough", disabled=true)], multiple=true, deselectable=true, disabled=formattingDisabled, orientation=orientation, direction=direction, loop=loop, onValueChange=formatted)
+      button "After" id="toggle-after" testId="toggle-after"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      button "Clear formatting" testId="clear-formatting" press=clearFormatting
+
+shape ToggleCard
+  id: string
+  title: string
+  group: bool
+  items: string
+  pressed: bool
+  disabled: bool
+  focusable: bool
+  cancel: bool
+  multiple: bool
+  deselectable: bool
+  vertical: bool
+  loop: bool
+  rtl: bool
+  start: string[]
+  controlled: bool
+
+fn toggleCardItems(items: string): ToggleItem[] = items == "alignment" ? [ToggleItem(value="left", label="Left", disabled=false), ToggleItem(value="center", label="Center", disabled=false), ToggleItem(value="right", label="Right", disabled=false)] : [ToggleItem(value="bold", label="Bold", disabled=false), ToggleItem(value="italic", label="Italic", disabled=false), ToggleItem(value="underline", label="Underline", disabled=false), ToggleItem(value="strike", label="Strike", disabled=true)]
+fn toggleCard(id: string, title: string): ToggleCard = ToggleCard(id=id, title=title, group=false, items="", pressed=false, disabled=false, focusable=false, cancel=false, multiple=false, deselectable=true, vertical=false, loop=true, rtl=false, start=[], controlled=false)
+fn toggleCards(): ToggleCard[] = [toggleCard("ks-toggle", "Default"), ToggleCard(toggleCard("ks-toggle-default-pressed", "Pressed at first"), pressed=true), ToggleCard(toggleCard("ks-toggle-disabled", "disabled"), disabled=true), ToggleCard(toggleCard("ks-toggle-focusable-disabled", "Focusable when disabled"), disabled=true, focusable=true), ToggleCard(toggleCard("ks-toggle-controlled", "Controlled"), controlled=true), ToggleCard(toggleCard("ks-toggle-cancel", "Canceled"), cancel=true), ToggleCard(toggleCard("ks-group-single", "One at a time"), group=true, items="alignment", start=["left"]), ToggleCard(toggleCard("ks-group-multiple", "multiple"), group=true, items="formatting", multiple=true, start=["bold"]), ToggleCard(toggleCard("ks-group-not-deselectable", "Deselectable false"), group=true, items="alignment", deselectable=false, start=["center"]), ToggleCard(toggleCard("ks-group-vertical", "Vertical"), group=true, items="alignment", vertical=true), ToggleCard(toggleCard("ks-group-no-loop", "loop false"), group=true, items="alignment", loop=false), ToggleCard(toggleCard("ks-group-disabled", "disabled"), group=true, items="formatting", multiple=true, disabled=true), ToggleCard(toggleCard("ks-group-rtl", "Right to left"), group=true, items="alignment", rtl=true), ToggleCard(toggleCard("ks-group-controlled", "Controlled"), group=true, items="formatting", multiple=true, controlled=true), ToggleCard(toggleCard("ks-group-cancel", "Canceled"), group=true, items="alignment", cancel=true)]
+
+component KitchenPage
+  view
+    column gap=16 align-items="flex-start" testId="toggle-kitchen"
+      for card in toggleCards() key=card.id
+        KitchenCard(card=card)
+
+component KitchenCard
+  props
+    card: ToggleCard
+  state pressed = card.pressed
+  state value = card.start
+  action flipped(next: bool)
+    if not card.cancel
+      pressed = next
+  action changed(next: string[])
+    if not card.cancel
+      value = next
+  action clear
+    value = []
+    pressed = false
+  view
+    column testId=card.id gap=4 direction=(card.rtl ? "rtl" : "ltr") align-self="stretch"
+      text card.title
+      if card.group
+        ToggleGroup(id=`${card.id}-group`, label=card.title, value=value, toggles=toggleCardItems(card.items), multiple=card.multiple, deselectable=card.deselectable, disabled=card.disabled, orientation=(card.vertical ? "vertical" : "horizontal"), direction=(card.rtl ? "rtl" : "ltr"), loop=card.loop, onValueChange=changed)
+      else
+        Toggle(id=`${card.id}-toggle`, label="Pin", pressed=pressed, disabled=card.disabled, focusableWhenDisabled=card.focusable, onPressedChange=flipped)
+      if card.controlled
+        row gap=4
+          text (card.group ? toggleLabels(value) : (pressed ? "pressed" : "not pressed")) testId=`${card.id}-state`
+          button "Clear" testId=`${card.id}-clear` press=clear
+
+fn corpusCell(cells: string[], at: number): string = match cells.at(at) { case some(cell) => cell, case none => "" }
+fn corpusBit(bits: string, at: number): bool = bits.slice(at, at + 1) == "1"
+fn corpusItems(text: string): ToggleItem[] = text.split("|").map(part => ToggleItem(value=corpusCell(part.split(":"), 0), label=corpusCell(part.split(":"), 1), disabled=(corpusCell(part.split(":"), 2) == "1")))
+fn corpusValue(text: string): string[] = text.split("+").filter(v => v != "")
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea id="toggle-corpus" testId="toggle-corpus" aria-label="Toggle corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      button "Outside" id="corpus-outside" testId="corpus-outside"
+      for line, i in corpus.split("\n").filter(l => l != "") key=`${i};${line}`
+        CorpusRow(id=`corpus-${i}`, toggles=corpusItems(corpusCell(line.split(";"), 0)), bits=corpusCell(line.split(";"), 1), start=corpusValue(corpusCell(line.split(";"), 2)))
+
+component CorpusRow
+  props
+    id: string
+    toggles: ToggleItem[]
+    bits: string
+    start: string[]
+  state value = start
+  state asks = 0
+  state last = ""
+  action changed(next: string[])
+    asks = asks + 1
+    last = next.join("+")
+    if not corpusBit(bits, 6)
+      value = next
+  action setEnds
+    let next = toggleGroupSet([match toggles.at(toggles.length - 1) { case some(t) => t.value, case none => "" }, "gone", match toggles.at(0) { case some(t) => t.value, case none => "" }], corpusBit(bits, 0), toggles.map(t => t.value))
+    if next.join("+") != value.join("+")
+      changed(next)
+  view
+    column direction=(corpusBit(bits, 4) ? "rtl" : "ltr") align-self="stretch"
+      button "Set" testId=`${id}-set` press=setEnds
+      ToggleGroup(id=id, label=`Row ${id}`, value=value, toggles=toggles, multiple=corpusBit(bits, 0), deselectable=corpusBit(bits, 1), disabled=corpusBit(bits, 2), orientation=(corpusBit(bits, 3) ? "vertical" : "horizontal"), direction=(corpusBit(bits, 4) ? "rtl" : "ltr"), loop=corpusBit(bits, 5), onValueChange=changed)
+      text `${asks}` testId=`${id}-asks`
+      text last testId=`${id}-last`
+
+component StrayPage
+  state formats = ["gone", "underline"]
+  state lastAction = ""
+  action changed(next: string[])
+    formats = next
+    lastAction = `formatting: ${toggleLabels(next)}`
+  view
+    column gap=8 align-items="flex-start"
+      ToggleGroup(id="formatting", label="Text formatting", value=formats, toggles=[ToggleItem(value="bold", label="Bold", disabled=false), ToggleItem(value="italic", label="Italic", disabled=false), ToggleItem(value="underline", label="Underline", disabled=false)], multiple=true, deselectable=true, disabled=false, orientation="horizontal", direction="ltr", loop=true, onValueChange=changed)
+      text lastAction testId="last-action" role="status" aria-label="Last action"

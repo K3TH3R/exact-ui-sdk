@@ -1,0 +1,283 @@
+use Accordion, AccordionClose, AccordionItem, AccordionState, accordionCloseAll, accordionNext, accordionOpenAll, accordionSet from "exact-ui-sdk/accordion"
+use Input from "exact-ui-sdk/input"
+use Label from "exact-ui-sdk/label"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "accordion"
+        AccordionPage(start=["shipping"], multiple=false, collapsible=true, disabled=false, keepMounted=false, cancel="")
+      else if page == "accordion-none"
+        AccordionPage(start=[], multiple=false, collapsible=true, disabled=false, keepMounted=false, cancel="")
+      else if page == "accordion-support"
+        AccordionPage(start=["support"], multiple=false, collapsible=true, disabled=false, keepMounted=false, cancel="")
+      else if page == "accordion-multiple"
+        AccordionPage(start=["shipping"], multiple=true, collapsible=true, disabled=false, keepMounted=false, cancel="")
+      else if page == "accordion-multiple-two"
+        AccordionPage(start=["shipping", "support"], multiple=true, collapsible=true, disabled=false, keepMounted=false, cancel="")
+      else if page == "accordion-multiple-three"
+        AccordionPage(start=["shipping", "returns", "support"], multiple=true, collapsible=true, disabled=false, keepMounted=false, cancel="")
+      else if page == "accordion-multiple-named"
+        AccordionPage(start=["shipping", "returns"], multiple=true, collapsible=true, disabled=false, keepMounted=false, cancel="")
+      else if page == "accordion-disabled"
+        AccordionPage(start=["shipping"], multiple=false, collapsible=true, disabled=true, keepMounted=false, cancel="")
+      else if page == "accordion-cancel"
+        AccordionPage(start=["shipping"], multiple=false, collapsible=true, disabled=false, keepMounted=false, cancel="returns")
+      else if page == "accordion-keep-mounted"
+        AccordionPage(start=["shipping"], multiple=false, collapsible=true, disabled=false, keepMounted=true, cancel="")
+      else if page == "accordion-not-collapsible"
+        AccordionPage(start=["shipping"], multiple=false, collapsible=false, disabled=false, keepMounted=false, cancel="")
+      else if page == "accordion-rtl"
+        column direction="rtl"
+          AccordionPage(start=["shipping"], multiple=false, collapsible=true, disabled=false, keepMounted=false, cancel="")
+      else if page == "accordion-kitchen-sink"
+        KitchenPage()
+      else if page == "accordion-corpus"
+        CorpusPage()
+      else if page == "accordion-ids"
+        IdsPage()
+      else
+        button "Accordion page" testId="page-accordion" press=showPage("accordion")
+        button "Accordion page all closed" testId="page-accordion-none" press=showPage("accordion-none")
+        button "Accordion page with Support open" testId="page-accordion-support" press=showPage("accordion-support")
+        button "Multiple accordion page" testId="page-accordion-multiple" press=showPage("accordion-multiple")
+        button "Multiple accordion page with two open" testId="page-accordion-multiple-two" press=showPage("accordion-multiple-two")
+        button "Multiple accordion page with three open" testId="page-accordion-multiple-three" press=showPage("accordion-multiple-three")
+        button "Multiple accordion page with Shipping and Returns open" testId="page-accordion-multiple-named" press=showPage("accordion-multiple-named")
+        button "Disabled accordion page" testId="page-accordion-disabled" press=showPage("accordion-disabled")
+        button "Accordion page that refuses Returns" testId="page-accordion-cancel" press=showPage("accordion-cancel")
+        button "Kept mounted accordion page" testId="page-accordion-keep-mounted" press=showPage("accordion-keep-mounted")
+        button "Accordion page that keeps one open" testId="page-accordion-not-collapsible" press=showPage("accordion-not-collapsible")
+        button "Right-to-left accordion page" testId="page-accordion-rtl" press=showPage("accordion-rtl")
+        button "Accordion kitchen sink page" testId="page-accordion-kitchen-sink" press=showPage("accordion-kitchen-sink")
+        button "Accordion corpus page" testId="page-accordion-corpus" press=showPage("accordion-corpus")
+        button "Accordion page with spaces in values" testId="page-accordion-ids" press=showPage("accordion-ids")
+
+fn accordionLabel(value: string[]): string = value.length == 0 ? "none" : value.join(",")
+
+component AccordionPage
+  props
+    start: string[]
+    multiple: bool
+    collapsible: bool
+    disabled: bool
+    keepMounted: bool
+    cancel: string
+  state open = start
+  state order = ""
+  state warrantyEnabled = false
+  state lastAction = ""
+  derive faq = AccordionState(value=open, multiple=multiple, collapsible=collapsible, disabled=disabled, keepMounted=keepMounted)
+  action change(next: string[])
+    if cancel == "" or not next.includes(cancel) or open.includes(cancel)
+      open = next
+      lastAction = accordionLabel(next)
+  action showSupport
+    change(accordionNext(open, "support", true, multiple))
+  action toggleWarranty
+    warrantyEnabled = not warrantyEnabled
+  action editOrder(value: string)
+    order = value
+  action submitOrder
+    lastAction = "order"
+  view
+    column gap=8 align-items="stretch" testId="accordion-page"
+      button "Before" id="accordion-before" testId="accordion-before" align-self="flex-start"
+      Accordion(id="faq")
+        AccordionItem(accordion="faq", value="shipping", label="Shipping", level=3, state=faq, disabled=false, onValueChange=change)
+          text "We ship worldwide within five business days." testId="shipping-content"
+        AccordionItem(accordion="faq", value="returns", label="Returns", level=3, state=faq, disabled=false, onValueChange=change)
+          text "Return any unused item within thirty days." testId="returns-content"
+          Label(id="order-label", control="order-number", label="Order number", disabled=false)
+          Input(id="order-number", value=order, type="text", autocomplete="off", inputMode="text", labelledBy="order-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=editOrder, onSubmit=submitOrder)
+        AccordionItem(accordion="faq", value="warranty", label="Warranty", level=3, state=faq, disabled=(not warrantyEnabled), onValueChange=change)
+          text "Every product has a two year warranty." testId="warranty-content"
+        AccordionItem(accordion="faq", value="support", label="Support", level=3, state=faq, disabled=false, onValueChange=change)
+          text "Write to us any time." testId="support-content"
+          AccordionClose(id="support-done", accordion="faq", value="support", label="Done", state=faq, onValueChange=change)
+      button "After" id="accordion-after" testId="accordion-after" align-self="flex-start"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      button "Show support" testId="show-support" press=showSupport align-self="flex-start"
+      button "Toggle warranty" testId="toggle-warranty" press=toggleWarranty align-self="flex-start"
+
+shape KitchenQuestion
+  value: string
+  label: string
+  content: string
+
+shape AccordionCard
+  id: string
+  title: string
+  count: number
+  multiple: bool
+  collapsible: bool
+  disabled: bool
+  keepMounted: bool
+  start: string[]
+  disabledItems: string[]
+  body: string
+  place: string
+  controlled: bool
+  expandAll: bool
+  cancel: string
+
+fn kitchenQuestions(): KitchenQuestion[] = [KitchenQuestion(value="a", label="Is it accessible?", content="Yes. It follows the WAI-ARIA accordion pattern."), KitchenQuestion(value="b", label="Is it unstyled?", content="Yes. Every part takes your classes."), KitchenQuestion(value="c", label="Can it animate?", content="Yes. Search the page for needle to open this one."), KitchenQuestion(value="d", label="Does it work everywhere?", content="Yes. Every framework has the same parts."), KitchenQuestion(value="e", label="Does it render on the server?", content="Yes. Open panels show before hydration."), KitchenQuestion(value="f", label="Can I control it?", content="Yes. Pass a value, or use a controller."), KitchenQuestion(value="g", label="Can items be disabled?", content="Yes. Disabled triggers stay focusable."), KitchenQuestion(value="h", label="Can several open at once?", content="Yes, with multiple."), KitchenQuestion(value="i", label="Does find in page work?", content="Yes, with hiddenUntilFound."), KitchenQuestion(value="j", label="Is there a tenth question?", content="There is now.")]
+fn accordionCard(id: string, title: string): AccordionCard = AccordionCard(id=id, title=title, count=3, multiple=false, collapsible=true, disabled=false, keepMounted=false, start=[], disabledItems=[], body="text", place="card", controlled=false, expandAll=false, cancel="")
+fn accordionCards(): AccordionCard[] = [accordionCard("ks-single", "One at a time"), AccordionCard(accordionCard("ks-default-open", "Open at first"), start=["a"]), AccordionCard(accordionCard("ks-not-collapsible", "Collapsible false"), collapsible=false, start=["a"]), AccordionCard(accordionCard("ks-multiple", "Multiple"), multiple=true), AccordionCard(accordionCard("ks-multiple-open", "Multiple, two open"), multiple=true, start=["a", "c"]), AccordionCard(accordionCard("ks-many", "Ten items"), count=10, multiple=true), AccordionCard(accordionCard("ks-item-disabled", "Disabled item"), disabledItems=["b"]), AccordionCard(accordionCard("ks-root-disabled", "Disabled accordion"), disabled=true, start=["a"]), AccordionCard(accordionCard("ks-keep-mounted", "Kept mounted"), keepMounted=true), AccordionCard(accordionCard("ks-long", "Long panel"), body="long"), AccordionCard(accordionCard("ks-form", "Panel with a field"), body="form"), AccordionCard(accordionCard("ks-nested", "Nested"), body="nested"), AccordionCard(accordionCard("ks-grow", "Grows while open"), body="grow"), AccordionCard(accordionCard("ks-rtl", "Right to left"), place="rtl"), AccordionCard(accordionCard("ks-scroll", "Scroll container"), place="scroll"), AccordionCard(accordionCard("ks-transform", "Scaled container"), place="transform"), AccordionCard(accordionCard("ks-row", "In a flex row"), place="row"), AccordionCard(accordionCard("ks-controlled", "Controlled"), multiple=true, controlled=true), AccordionCard(accordionCard("ks-expand-all", "Expand all, collapse all"), count=4, multiple=true, expandAll=true), AccordionCard(accordionCard("ks-cancel", "Cancel from the caller"), cancel="b")]
+
+component KitchenPage
+  view
+    column gap=16 align-items="stretch" testId="accordion-kitchen"
+      for card in accordionCards() key=card.id
+        KitchenCard(card=card)
+
+component KitchenCard
+  props
+    card: AccordionCard
+  state open = card.start
+  state lines = 1
+  derive state = AccordionState(value=open, multiple=card.multiple, collapsible=card.collapsible, disabled=card.disabled, keepMounted=card.keepMounted)
+  derive questions = kitchenQuestions().slice(0, card.count)
+  action change(next: string[])
+    if card.cancel == "" or not next.includes(card.cancel) or open.includes(card.cancel)
+      open = next
+  action expandAll
+    change(accordionOpenAll(state, questions.filter(q => not card.disabledItems.includes(q.value)).map(q => q.value)))
+  action collapseAll
+    change(accordionCloseAll(state, card.disabledItems))
+  action openFirst
+    change(accordionNext(open, "a", true, card.multiple))
+  action grow
+    lines = lines + 1
+  view
+    column testId=card.id gap=4 direction=(card.place == "rtl" ? "rtl" : "ltr") height=(card.place == "scroll" ? "8rem" : "auto") overflow=(card.place == "scroll" ? "auto" : "visible") scale=(card.place == "transform" ? 0.9 : 1)
+      text card.title
+      row gap=8 flex-wrap="wrap" align-items="flex-start"
+        column flex-grow=1 min-width=0
+          Accordion(id=`${card.id}-accordion`)
+            for q in questions key=q.value
+              AccordionItem(accordion=`${card.id}-accordion`, value=q.value, label=q.label, level=3, state=state, disabled=card.disabledItems.includes(q.value), onValueChange=change)
+                if card.body == "long"
+                  for line in range(12) key=line
+                    text `${q.content} Line ${line + 1}.`
+                else if card.body == "form"
+                  text q.content
+                  KitchenField(id=`${card.id}-field-${q.value}`)
+                else if card.body == "nested" and q.value == "a"
+                  KitchenNested(id=`${card.id}-inner`)
+                else if card.body == "grow" and q.value == "b"
+                  for line in range(lines) key=line
+                    text `Line ${line + 1}`
+                  button "Add a line" testId=`${card.id}-add` press=grow
+                else
+                  text q.content
+        if card.place == "row"
+          text "Beside the accordion" flex-shrink=0
+      if card.controlled
+        row gap=4 flex-wrap="wrap"
+          text (open.length == 0 ? "none" : open.join(",")) testId=`${card.id}-state`
+          button "Open the first" testId=`${card.id}-open-first` press=openFirst
+      if card.expandAll
+        row gap=4 flex-wrap="wrap"
+          button "Expand all" testId=`${card.id}-expand` press=expandAll
+          button "Collapse all" testId=`${card.id}-collapse` press=collapseAll
+
+component KitchenField
+  props
+    id: string
+  state note = ""
+  action edit(value: string)
+    note = value
+  action submit
+    note = note
+  view
+    column gap=4
+      Label(id=`${id}-label`, control=id, label="Note", disabled=false)
+      Input(id=id, value=note, type="text", autocomplete="off", inputMode="text", labelledBy=`${id}-label`, describedBy="", invalid=false, disabled=false, readOnly=false, onInput=edit, onSubmit=submit)
+
+component KitchenNested
+  props
+    id: string
+  state open = []
+  derive state = AccordionState(value=open, multiple=false, collapsible=true, disabled=false, keepMounted=false)
+  action change(next: string[])
+    open = next
+  view
+    Accordion(id=id)
+      AccordionItem(accordion=id, value="invoices", label="Invoices", level=4, state=state, disabled=false, onValueChange=change)
+        text "Every invoice of the last year."
+      AccordionItem(accordion=id, value="receipts", label="Receipts", level=4, state=state, disabled=false, onValueChange=change)
+        text "Receipts for each payment."
+
+fn corpusCell(cells: string[], at: number): string = match cells.at(at) { case some(cell) => cell, case none => "" }
+fn corpusBit(bits: string, at: number): bool = bits.slice(at, at + 1) == "1"
+fn corpusValue(text: string): string[] = text.split("+").filter(v => v != "")
+
+shape CorpusItem
+  value: string
+  disabled: bool
+
+fn corpusEnds(items: CorpusItem[]): string[] = [match items.at(items.length - 1) { case some(i) => i.value, case none => "" }, match items.at(0) { case some(i) => i.value, case none => "" }]
+fn corpusItems(text: string): CorpusItem[] = text.split("|").map(part => CorpusItem(value=corpusCell(part.split(":"), 0), disabled=(corpusCell(part.split(":"), 1) == "1")))
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea id="accordion-corpus" testId="accordion-corpus" aria-label="Accordion corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=`${i};${line}`
+        CorpusRow(id=`corpus-${i}`, items=corpusItems(corpusCell(line.split(";"), 0)), bits=corpusCell(line.split(";"), 1), start=corpusValue(corpusCell(line.split(";"), 2)))
+
+component CorpusRow
+  props
+    id: string
+    items: CorpusItem[]
+    bits: string
+    start: string[]
+  state value = start
+  state asks = 0
+  state last = ""
+  derive state = AccordionState(value=value, multiple=corpusBit(bits, 0), collapsible=corpusBit(bits, 1), disabled=corpusBit(bits, 2), keepMounted=corpusBit(bits, 3))
+  action changed(next: string[])
+    asks = asks + 1
+    last = next.join("+")
+    if not corpusBit(bits, 4)
+      value = next
+  action asked(next: string[])
+    if next.join("+") != value.join("+")
+      changed(next)
+  action expandAll
+    asked(accordionOpenAll(state, items.filter(i => not i.disabled).map(i => i.value)))
+  action collapseAll
+    asked(accordionCloseAll(state, items.filter(i => i.disabled).map(i => i.value)))
+  action setEnds
+    asked(accordionSet(state, corpusEnds(items)))
+  view
+    column align-self="stretch"
+      row gap=4
+        button "Expand all" testId=`${id}-all` press=expandAll
+        button "Collapse all" testId=`${id}-none` press=collapseAll
+        button "Set" testId=`${id}-set` press=setEnds
+      Accordion(id=id)
+        for item in items key=item.value
+          AccordionItem(accordion=id, value=item.value, label=item.value, level=3, state=state, disabled=item.disabled, onValueChange=changed)
+            AccordionClose(id=`${id}-close-${item.value}`, accordion=id, value=item.value, label="Close", state=state, onValueChange=changed)
+      text `${asks}` testId=`${id}-asks`
+      text last testId=`${id}-last`
+
+component IdsPage
+  state open = ["two words"]
+  derive state = AccordionState(value=open, multiple=true, collapsible=true, disabled=false, keepMounted=false)
+  action change(next: string[])
+    open = next
+  view
+    Accordion(id="ids")
+      AccordionItem(accordion="ids", value="two words", label="Two words", level=2, state=state, disabled=false, onValueChange=change)
+        text "A value with a space."
+      AccordionItem(accordion="ids", value="50% off", label="Half price", level=3, state=state, disabled=false, onValueChange=change)
+        text "A value with a percent sign."
