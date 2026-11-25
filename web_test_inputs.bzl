@@ -101,6 +101,12 @@ WEB_TEST_CONTRACTS = {
     "menu": [
         "menu.contract",
     ],
+    "menubar": [
+        "listbox.contract",
+        "menu.contract",
+        "menubar.contract",
+        "roving.contract",
+    ],
     "otp-input": [
         "alert-dialog.contract",
         "button.contract",
@@ -173,6 +179,7 @@ WEB_TEST_CONTRACTS = {
         "label.contract",
         "listbox.contract",
         "menu.contract",
+        "menubar.contract",
         "otp-input.contract",
         "popover.contract",
         "progress.contract",
@@ -187,6 +194,7 @@ WEB_TEST_CONTRACTS = {
         "toggle.contract",
         "toolbar.contract",
         "tooltip.contract",
+        "tree.contract",
     ],
     "toggle": [
         "listbox.contract",
@@ -204,5 +212,10 @@ WEB_TEST_CONTRACTS = {
     "tooltip": [
         "button.contract",
         "tooltip.contract",
+    ],
+    "tree": [
+        "listbox.contract",
+        "roving.contract",
+        "tree.contract",
     ],
 }

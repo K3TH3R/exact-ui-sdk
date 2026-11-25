@@ -1,0 +1,207 @@
+use RovingItem, rovingKey, rovingStop, rovingTarget from "./roving.contract"
+use ListboxMemory, listboxAt, listboxFresh, listboxMatch, listboxTyped from "./listbox.contract"
+use MenuCheckboxItem, MenuGroup, MenuItem, MenuRadioItem from "./menu.contract"
+
+shape MenubarItem
+  value: string
+  kind: enum<"item", "checkbox", "radio", "separator">
+  label: string
+  disabled: bool
+  checked: bool
+  group: string
+
+shape MenubarMenu
+  value: string
+  label: string
+  disabled: bool
+  shortcut: string
+  items: MenubarItem[]
+
+shape MenubarGroup
+  value: string
+  label: string
+
+shape MenubarRun
+  key: string
+  group: string
+  label: string
+  items: MenubarItem[]
+
+fn menubarNoMenu(): MenubarMenu = MenubarMenu(value="", label="", disabled=true, shortcut="", items=[])
+fn menubarMenuOf(menus: MenubarMenu[], key: string): MenubarMenu = match menus.filter(m => m.value == key).at(0) { case some(m) => m, case none => menubarNoMenu() }
+fn menubarOff(menus: MenubarMenu[], disabled: bool, key: string): bool = disabled or menubarMenuOf(menus, key).disabled
+fn menubarRoving(menus: MenubarMenu[], disabled: bool): RovingItem[] = menus.map(m => RovingItem(key=m.value, disabled=(disabled or m.disabled), focusable=true, preferred=false))
+fn menubarGroupAt(items: MenubarItem[], at: number): string = match items.at(at) { case some(i) => i.group, case none => "" }
+fn menubarGroupLabel(groups: MenubarGroup[], group: string): string = listboxAt(groups.filter(g => g.value == group).map(g => g.label), 0)
+fn menubarFirstOfGroup(items: MenubarItem[], at: number): bool = menubarGroupAt(items, at) == "" or items.slice(0, at).filter(i => i.group == menubarGroupAt(items, at)).length == 0
+fn menubarRuns(items: MenubarItem[], groups: MenubarGroup[]): MenubarRun[] = range(items.length).filter(at => menubarFirstOfGroup(items, at)).map(at => MenubarRun(key=(menubarGroupAt(items, at) == "" ? `item:${at}` : `group:${menubarGroupAt(items, at)}`), group=menubarGroupAt(items, at), label=menubarGroupLabel(groups, menubarGroupAt(items, at)), items=(menubarGroupAt(items, at) == "" ? items.slice(at, at + 1) : items.filter(i => i.group == menubarGroupAt(items, at)))))
+fn menubarUsable(menu: MenubarMenu): string[] = menu.items.filter(i => i.kind != "separator" and not i.disabled).map(i => i.value)
+fn menubarStep(k: string, rtl: bool): string = k == (rtl ? "ArrowLeft" : "ArrowRight") ? "next" : k == (rtl ? "ArrowRight" : "ArrowLeft") ? "previous" : ""
+fn menubarOpensFirst(k: string, vertical: bool, rtl: bool): bool = vertical ? k == (rtl ? "ArrowLeft" : "ArrowRight") : k == "ArrowDown"
+fn menubarArea(vertical: bool, rtl: bool): string = vertical ? (rtl ? "left span-bottom" : "right span-bottom") : (rtl ? "bottom span-left" : "bottom span-right")
+
+component Menubar
+  props
+    id: string
+    label: string
+    menus: MenubarMenu[]
+    groups: MenubarGroup[]
+    orientation: enum<"horizontal", "vertical">
+    direction: enum<"ltr", "rtl">
+    loop: bool
+    disabled: bool
+    onSelect: action
+    onCheckedChange: action
+    onValueChange: action
+  state remembered = ""
+  state open = ""
+  state hoverOpened = ""
+  state held = ""
+  state atMenu = ""
+  state typing = listboxFresh()
+  derive triggerPrefix = `${id}-trigger-`
+  derive menuPrefix = `${id}-menu-`
+  derive itemPrefix = `${id}-item-`
+  derive vertical = orientation == "vertical"
+  derive rtl = direction == "rtl"
+  action focused(key: string)
+    remembered = key
+  action unheld(key: string)
+    if held == key
+      held = ""
+  action toggled(key: string, e: ToggleEvent)
+    if e.newState == "open"
+      open = key
+    else
+      if open == key
+        open = ""
+      if hoverOpened == key
+        hoverOpened = ""
+      if atMenu == key
+        atMenu = ""
+  action menuFocused(key: string, e: FocusEvent)
+    atMenu = e.target == `${menuPrefix}${encodeURIComponent(key)}` ? key : ""
+  action pressed(key: string, e: MouseEvent)
+    if not menubarOff(menus, disabled, key)
+      if open == key and (hoverOpened != key or (e.clientX == 0 and e.clientY == 0))
+        hidePopover(`${menuPrefix}${encodeURIComponent(key)}`)
+      else
+        focus(`${triggerPrefix}${encodeURIComponent(key)}`)
+        showPopover(`${menuPrefix}${encodeURIComponent(key)}`, source=`${triggerPrefix}${encodeURIComponent(key)}`)
+        if e.clientX != 0 or e.clientY != 0
+          focus(`${menuPrefix}${encodeURIComponent(key)}`)
+      hoverOpened = ""
+  action switched(from: string, to: string)
+    if from != ""
+      hidePopover(`${menuPrefix}${encodeURIComponent(from)}`)
+    focus(`${triggerPrefix}${encodeURIComponent(to)}`)
+    if not menubarOff(menus, disabled, to)
+      showPopover(`${menuPrefix}${encodeURIComponent(to)}`, source=`${triggerPrefix}${encodeURIComponent(to)}`)
+    remembered = to
+  action hovered(key: string, on: bool)
+    if on and (open != "" or held != "") and open != key
+      if menubarOff(menus, disabled, key)
+        if open != ""
+          hidePopover(`${menuPrefix}${encodeURIComponent(open)}`)
+        focus(`${triggerPrefix}${encodeURIComponent(key)}`)
+        held = key
+      else
+        if open != ""
+          hidePopover(`${menuPrefix}${encodeURIComponent(open)}`)
+        focus(`${triggerPrefix}${encodeURIComponent(key)}`)
+        showPopover(`${menuPrefix}${encodeURIComponent(key)}`, source=`${triggerPrefix}${encodeURIComponent(key)}`)
+        focus(`${menuPrefix}${encodeURIComponent(key)}`)
+        hoverOpened = key
+        held = ""
+      remembered = key
+  action keyed(key: string, k: string, e: KeyboardEvent)
+    if k == "Escape"
+      held = ""
+    let to = e.shiftKey ? "" : rovingKey(menubarRoving(menus, disabled), key, k, orientation, rtl, loop, e.altKey, e.ctrlKey or e.metaKey)
+    if to != ""
+      preventDefault()
+      if to != key
+        if open == key
+          switched(key, to)
+        else
+          focus(`${triggerPrefix}${encodeURIComponent(to)}`)
+    else if k.length == 1 and k != " " and not e.altKey and not e.ctrlKey and not e.metaKey
+      let typed = listboxTyped(typing, k, performanceNow())
+      typing = typed
+      let found = listboxAt(menus.map(m => m.value), listboxMatch(menus.map(m => m.label), typed, menus.map(m => m.value).indexOf(key)))
+      if found != ""
+        preventDefault()
+        if open == key
+          switched(key, found)
+        else
+          focus(`${triggerPrefix}${encodeURIComponent(found)}`)
+    else if not menubarOff(menus, disabled, key) and not e.altKey and not e.ctrlKey and not e.metaKey
+      if menubarOpensFirst(k, vertical, rtl)
+        showPopover(`${menuPrefix}${encodeURIComponent(key)}`, source=`${triggerPrefix}${encodeURIComponent(key)}`)
+        if vertical
+          preventDefault()
+      else if k == "ArrowUp" and not vertical
+        showPopover(`${menuPrefix}${encodeURIComponent(key)}`, source=`${triggerPrefix}${encodeURIComponent(key)}`)
+  action menuKeyed(key: string, k: string, e: KeyboardEvent)
+    let menu = menubarMenuOf(menus, key)
+    if k == "Tab"
+      hidePopover(`${menuPrefix}${encodeURIComponent(key)}`)
+    else if k == "PageUp" or k == "PageDown"
+      let usable = menubarUsable(menu)
+      let edge = k == "PageUp" ? listboxAt(usable, 0) : listboxAt(usable, usable.length - 1)
+      if edge != ""
+        preventDefault()
+        focus(`${itemPrefix}${encodeURIComponent(edge)}`)
+    else if atMenu == key and (k == "ArrowDown" or k == "Home" or k == "ArrowUp" or k == "End")
+      let usable = menubarUsable(menu)
+      let first = (k == "ArrowDown" or k == "Home") ? listboxAt(usable, 0) : listboxAt(usable, usable.length - 1)
+      if first != ""
+        preventDefault()
+        focus(`${itemPrefix}${encodeURIComponent(first)}`)
+    else if not e.altKey and not e.ctrlKey and not e.metaKey and not e.shiftKey
+      if not vertical and menubarStep(k, rtl) != ""
+        preventDefault()
+        let to = rovingTarget(menus.map(m => m.value), key, menubarStep(k, rtl), loop)
+        if to != "" and to != key
+          switched(key, to)
+      else if vertical and k == (rtl ? "ArrowRight" : "ArrowLeft")
+        preventDefault()
+        hidePopover(`${menuPrefix}${encodeURIComponent(key)}`)
+  action chose(item: string)
+    onSelect(item)
+  action checkedChanged(item: string, checked: bool)
+    onCheckedChange(item, checked)
+  action picked(group: string, value: string)
+    onValueChange(group, value)
+  view
+    row id=id testId=id role="menubar" aria-label=label aria-orientation=orientation flex-direction=(vertical ? "column" : "row") flex-wrap="wrap" align-items=(vertical ? "stretch" : "center") gap=2 padding=2
+      for menu in menus key=menu.value
+        button id=`${triggerPrefix}${encodeURIComponent(menu.value)}` testId=`${triggerPrefix}${encodeURIComponent(menu.value)}` role="menuitem" aria-haspopup="menu" aria-expanded=(open == menu.value) aria-controls=`${menuPrefix}${encodeURIComponent(menu.value)}` aria-disabled=(disabled or menu.disabled) aria-keyshortcuts=menu.shortcut tabindex=(rovingStop(menubarRoving(menus, disabled), remembered) == menu.value ? 0 : -1) press=pressed(menu.value) key=keyed(menu.value) focus=focused(menu.value) focusout=unheld(menu.value) hover=hovered(menu.value) opacity=((disabled or menu.disabled) ? 0.5 : 1)
+          text menu.label
+        column id=`${menuPrefix}${encodeURIComponent(menu.value)}` testId=`${menuPrefix}${encodeURIComponent(menu.value)}` popover="auto" role="menu" tabindex=-1 aria-labelledby=`${triggerPrefix}${encodeURIComponent(menu.value)}` position-area=menubarArea(vertical, rtl) min-width="min(11rem, calc(100vw - 16px))" max-height="100%" margin=0 toggle=toggled(menu.value) key=menuKeyed(menu.value) focusin=menuFocused(menu.value)
+          for run in menubarRuns(menu.items, groups) key=run.key
+            if run.group == ""
+              for item in run.items key=item.value
+                MenubarPart(id=`${itemPrefix}${encodeURIComponent(item.value)}`, menu=`${menuPrefix}${encodeURIComponent(menu.value)}`, item=item, chose=chose(item.value), checkedChanged=checkedChanged(item.value), picked=picked(item.group))
+            else
+              MenuGroup(id=`${id}-group-${encodeURIComponent(menu.value)}/${encodeURIComponent(run.group)}/`, label=run.label)
+                for item in run.items key=item.value
+                  MenubarPart(id=`${itemPrefix}${encodeURIComponent(item.value)}`, menu=`${menuPrefix}${encodeURIComponent(menu.value)}`, item=item, chose=chose(item.value), checkedChanged=checkedChanged(item.value), picked=picked(item.group))
+
+component MenubarPart
+  props
+    id: string
+    menu: string
+    item: MenubarItem
+    chose: action
+    checkedChanged: action
+    picked: action
+  view
+    if item.kind == "separator"
+      hr id=id testId=id
+    else if item.kind == "checkbox"
+      MenuCheckboxItem(id=id, label=item.label, checked=item.checked, disabled=item.disabled, onChange=checkedChanged)
+    else if item.kind == "radio"
+      MenuRadioItem(id=id, value=item.value, label=item.label, checked=item.checked, disabled=item.disabled, onChange=picked)
+    else
+      MenuItem(id=id, menu=menu, label=item.label, disabled=item.disabled, onSelect=chose)

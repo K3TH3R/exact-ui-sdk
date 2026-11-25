@@ -1,0 +1,81 @@
+use Menubar, MenubarGroup, MenubarItem, MenubarMenu from "exact-ui-sdk/menubar"
+
+component Fixture
+  state page = "all"
+  state lastAction = ""
+  action showPage(name: string)
+    page = name
+  action report(text: string)
+    lastAction = text
+  view
+    column testId="page-root"
+      if page == "menubar"
+        MenubarPage(orientation="horizontal", direction="ltr", loop=true, disabled=false, onReport=report)
+      else if page == "menubar-vertical"
+        MenubarPage(orientation="vertical", direction="ltr", loop=true, disabled=false, onReport=report)
+      else if page == "menubar-loop-off"
+        MenubarPage(orientation="horizontal", direction="ltr", loop=false, disabled=false, onReport=report)
+      else if page == "menubar-disabled"
+        MenubarPage(orientation="horizontal", direction="ltr", loop=true, disabled=true, onReport=report)
+      else if page == "menubar-rtl"
+        column direction="rtl"
+          MenubarPage(orientation="horizontal", direction="rtl", loop=true, disabled=false, onReport=report)
+      else if page == "menubar-groups"
+        GroupsPage(onReport=report)
+      else if page == "menubar-vertical-rtl"
+        column direction="rtl" padding-right=400
+          MenubarPage(orientation="vertical", direction="rtl", loop=true, disabled=false, onReport=report)
+      else
+        button "Menubar page" testId="page-menubar" press=showPage("menubar")
+        button "Vertical menubar page" testId="page-menubar-vertical" press=showPage("menubar-vertical")
+        button "Menubar with loop off page" testId="page-menubar-loop-off" press=showPage("menubar-loop-off")
+        button "Disabled menubar page" testId="page-menubar-disabled" press=showPage("menubar-disabled")
+        button "Right-to-left menubar page" testId="page-menubar-rtl" press=showPage("menubar-rtl")
+        button "Menubar groups page" testId="page-menubar-groups" press=showPage("menubar-groups")
+        button "Vertical right-to-left menubar page" testId="page-menubar-vertical-rtl" press=showPage("menubar-vertical-rtl")
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component MenubarPage
+  props
+    orientation: enum<"horizontal", "vertical">
+    direction: enum<"ltr", "rtl">
+    loop: bool
+    disabled: bool
+    onReport: action
+  state bookmarks = true
+  state urls = false
+  state profile = "ines"
+  action chose(item: string)
+    onReport(item)
+  action checked(item: string, on: bool)
+    if item == "bookmarks"
+      bookmarks = on
+    else
+      urls = on
+    onReport(`${item}: ${on ? "on" : "off"}`)
+  action picked(group: string, value: string)
+    profile = value
+    onReport(`${group}: ${value}`)
+  derive menus = [MenubarMenu(value="file", label="File", disabled=false, shortcut="", items=[MenubarItem(value="new-tab", kind="item", label="New Tab", disabled=false, checked=false, group=""), MenubarItem(value="new-window", kind="item", label="New Window", disabled=false, checked=false, group=""), MenubarItem(value="print", kind="item", label="Print…", disabled=false, checked=false, group="")]), MenubarMenu(value="edit", label="Edit", disabled=false, shortcut="", items=[MenubarItem(value="undo", kind="item", label="Undo", disabled=false, checked=false, group=""), MenubarItem(value="redo", kind="item", label="Redo", disabled=true, checked=false, group=""), MenubarItem(value="cut", kind="item", label="Cut", disabled=false, checked=false, group="")]), MenubarMenu(value="view", label="View", disabled=false, shortcut="Alt+Shift+V", items=[MenubarItem(value="bookmarks", kind="checkbox", label="Show bookmarks", disabled=false, checked=bookmarks, group=""), MenubarItem(value="urls", kind="checkbox", label="Show full URLs", disabled=false, checked=urls, group="")]), MenubarMenu(value="profiles", label="Profiles", disabled=false, shortcut="", items=[MenubarItem(value="hollis", kind="radio", label="Hollis", disabled=false, checked=(profile == "hollis"), group="profile"), MenubarItem(value="ines", kind="radio", label="Inès", disabled=false, checked=(profile == "ines"), group="profile"), MenubarItem(value="kofi", kind="radio", label="Kofi", disabled=false, checked=(profile == "kofi"), group="profile")]), MenubarMenu(value="help", label="Help", disabled=true, shortcut="", items=[MenubarItem(value="docs", kind="item", label="Documentation", disabled=false, checked=false, group="")])]
+  view
+    column gap=8 align-items="start"
+      button "Before" testId="menubar-before"
+      Menubar(id="bar", label="Editor", menus=menus, groups=[MenubarGroup(value="profile", label="")], orientation=orientation, direction=direction, loop=loop, disabled=disabled, onSelect=chose, onCheckedChange=checked, onValueChange=picked)
+      button "After" testId="menubar-after"
+
+fn themeChoice(k: string, theme: string): MenubarItem = MenubarItem(value=k, kind="radio", label=k, disabled=false, checked=(theme == k), group="theme")
+
+component GroupsPage
+  props
+    onReport: action
+  state theme = "Light"
+  action chose(item: string)
+    onReport(item)
+  action checked(item: string, on: bool)
+    onReport(item)
+  action picked(group: string, value: string)
+    theme = value
+    onReport(`${group}: ${value}`)
+  view
+    column gap=8 align-items="start"
+      Menubar(id="bar", label="Display", menus=[MenubarMenu(value="view", label="View", disabled=false, shortcut="", items=[themeChoice("Light", theme), themeChoice("Dark", theme), MenubarItem(value="sep", kind="separator", label="", disabled=false, checked=false, group=""), themeChoice("System", theme), MenubarItem(value="zoom", kind="item", label="Zoom", disabled=false, checked=false, group="")])], groups=[MenubarGroup(value="theme", label="Theme")], orientation="horizontal", direction="ltr", loop=true, disabled=false, onSelect=chose, onCheckedChange=checked, onValueChange=picked)

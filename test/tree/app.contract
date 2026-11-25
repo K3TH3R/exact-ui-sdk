@@ -1,0 +1,274 @@
+use ListboxMemory, listboxFresh from "exact-ui-sdk/listbox"
+use Tree, TreeCtx, TreeItem, TreeResult, TreeSettings, subtreeEnd, toggleTreeChecked, treeActivate, treeAncestors, treeBranches, treeCheckedStates, treeCtx, treeIndicate, treeKey, treeStopIn, treeTick, visibleTreeRows from "exact-ui-sdk/tree"
+
+fn files(): TreeItem[] = [TreeItem(value="src", label="src", level=1, branch=false, disabled=false, href=""), TreeItem(value="components", label="components", level=2, branch=false, disabled=false, href=""), TreeItem(value="button.tsx", label="button.tsx", level=3, branch=false, disabled=false, href=""), TreeItem(value="dialog.tsx", label="dialog.tsx", level=3, branch=false, disabled=false, href=""), TreeItem(value="index.ts", label="index.ts", level=2, branch=false, disabled=false, href=""), TreeItem(value="legacy.ts", label="legacy.ts", level=2, branch=false, disabled=true, href=""), TreeItem(value="docs", label="docs", level=1, branch=false, disabled=false, href=""), TreeItem(value="intro.md", label="intro.md", level=2, branch=false, disabled=false, href=""), TreeItem(value="package.json", label="package.json", level=1, branch=false, disabled=false, href="")]
+fn links(): TreeItem[] = [TreeItem(value="start", label="Getting started", level=1, branch=false, disabled=false, href=""), TreeItem(value="installation", label="Installation", level=2, branch=false, disabled=false, href="#installation"), TreeItem(value="usage", label="Usage", level=2, branch=false, disabled=false, href="#usage"), TreeItem(value="components", label="Components", level=1, branch=false, disabled=false, href=""), TreeItem(value="tree", label="Tree", level=2, branch=false, disabled=false, href="#tree")]
+shape TreeConfig
+  variant: string
+  mode: enum<"none", "single", "multiple">
+  activation: enum<"manual", "automatic">
+  checkable: bool
+  startExpanded: string[]
+  startValue: string[]
+  current: string
+  refuse: string
+  disabled: bool
+  focusableWhenDisabled: bool
+  direction: enum<"ltr", "rtl">
+
+fn configOf(page: string): TreeConfig = page == "tree" ? TreeConfig(variant="", mode="single", activation="manual", checkable=false, startExpanded=[], startValue=[], current="", refuse="", disabled=false, focusableWhenDisabled=true, direction="ltr") : page == "tree-nested" ? TreeConfig(variant="", mode="single", activation="manual", checkable=false, startExpanded=["src", "components"], startValue=[], current="", refuse="", disabled=false, focusableWhenDisabled=true, direction="ltr") : page == "tree-src" ? TreeConfig(variant="", mode="single", activation="manual", checkable=false, startExpanded=["src"], startValue=[], current="", refuse="", disabled=false, focusableWhenDisabled=true, direction="ltr") : page == "tree-docs" ? TreeConfig(variant="", mode="single", activation="manual", checkable=false, startExpanded=["docs"], startValue=[], current="", refuse="", disabled=false, focusableWhenDisabled=true, direction="ltr") : page == "tree-cancel" ? TreeConfig(variant="", mode="single", activation="manual", checkable=false, startExpanded=[], startValue=[], current="", refuse="docs", disabled=false, focusableWhenDisabled=true, direction="ltr") : page == "tree-selected" ? TreeConfig(variant="", mode="single", activation="manual", checkable=false, startExpanded=[], startValue=["package.json"], current="", refuse="", disabled=false, focusableWhenDisabled=true, direction="ltr") : page == "tree-multiple" ? TreeConfig(variant="", mode="multiple", activation="manual", checkable=false, startExpanded=[], startValue=[], current="", refuse="", disabled=false, focusableWhenDisabled=true, direction="ltr") : page == "tree-automatic" ? TreeConfig(variant="", mode="single", activation="automatic", checkable=false, startExpanded=[], startValue=[], current="", refuse="", disabled=false, focusableWhenDisabled=true, direction="ltr") : page == "tree-none" ? TreeConfig(variant="", mode="none", activation="manual", checkable=false, startExpanded=[], startValue=[], current="", refuse="", disabled=false, focusableWhenDisabled=true, direction="ltr") : page == "tree-checkable" ? TreeConfig(variant="", mode="none", activation="manual", checkable=true, startExpanded=["src", "components"], startValue=[], current="", refuse="", disabled=false, focusableWhenDisabled=true, direction="ltr") : page == "tree-current" ? TreeConfig(variant="", mode="single", activation="manual", checkable=false, startExpanded=["docs"], startValue=[], current="intro.md", refuse="", disabled=false, focusableWhenDisabled=true, direction="ltr") : page == "tree-disabled" ? TreeConfig(variant="", mode="single", activation="manual", checkable=false, startExpanded=["src"], startValue=[], current="", refuse="", disabled=true, focusableWhenDisabled=true, direction="ltr") : page == "tree-unfocusable" ? TreeConfig(variant="", mode="single", activation="manual", checkable=false, startExpanded=["src"], startValue=[], current="", refuse="", disabled=false, focusableWhenDisabled=false, direction="ltr") : page == "tree-rtl" ? TreeConfig(variant="", mode="single", activation="manual", checkable=false, startExpanded=[], startValue=[], current="", refuse="", disabled=false, focusableWhenDisabled=true, direction="rtl") : page == "tree-links" ? TreeConfig(variant="links", mode="none", activation="manual", checkable=false, startExpanded=["start"], startValue=[], current="usage", refuse="", disabled=false, focusableWhenDisabled=true, direction="ltr") : TreeConfig(variant="", mode="single", activation="manual", checkable=false, startExpanded=[], startValue=[], current="", refuse="", disabled=false, focusableWhenDisabled=true, direction="ltr")
+fn shown(keys: string[]): string = keys.length == 0 ? "none" : keys.join(",")
+
+shape TreeCorpusSetup
+  settings: TreeSettings
+  items: TreeItem[]
+  refuse: bool
+  events: string[]
+  long: bool
+
+shape TreeCorpusRun
+  memory: ListboxMemory
+  remembered: string
+  focused: string
+  value: string[]
+  expanded: string[]
+  checked: string[]
+  out: string[]
+
+fn corpusCell(cells: string[], at: number): string = match cells.at(at) { case some(cell) => cell, case none => "" }
+fn corpusList(text: string): string[] = text == "" ? [] : text.split("+")
+fn corpusNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn corpusItem(cells: string[]): TreeItem = TreeItem(value=corpusCell(cells, 0), label=corpusCell(cells, 1), level=corpusNumber(corpusCell(cells, 2)), branch=(corpusCell(cells, 3) == "1"), disabled=(corpusCell(cells, 4) == "1"), href="")
+fn corpusItems(text: string): TreeItem[] = text.split("|").map(part => corpusItem(part.split(":")))
+fn corpusStrategy(text: string): enum<"leaf", "trunk", "branch", "independent"> = text == "trunk" ? "trunk" : text == "branch" ? "branch" : text == "independent" ? "independent" : "leaf"
+fn corpusMode(text: string): enum<"none", "single", "multiple"> = text == "multiple" ? "multiple" : text == "single" ? "single" : "none"
+fn corpusSettings(cells: string[], current: string): TreeSettings = TreeSettings(mode=corpusMode(corpusCell(cells, 0)), checkable=(corpusCell(cells, 1) == "1"), strategy=corpusStrategy(corpusCell(cells, 2)), automatic=(corpusCell(cells, 3) == "1"), expandOnPress=(corpusCell(cells, 4) == "1"), current=current, disabled=(corpusCell(cells, 5) == "1"), focusableWhenDisabled=(corpusCell(cells, 6) == "1"), rtl=(corpusCell(cells, 7) == "1"))
+fn corpusHelpers(cells: string[]): string = corpusHelpersOf(corpusItems(corpusCell(cells, 0)), corpusList(corpusCell(cells, 1)), corpusList(corpusCell(cells, 2)), corpusStrategy(corpusCell(cells, 3)), corpusCell(cells, 4), corpusList(corpusCell(cells, 5)))
+fn corpusHelpersOf(items: TreeItem[], expanded: string[], value: string[], strategy: enum<"leaf", "trunk", "branch", "independent">, key: string, refused: string[]): string = [visibleTreeRows(items, expanded).map(r => `${r.value}@${r.parent}@${r.level}@${r.index}`).join("+"), treeCheckedStates(items, value, strategy).map(n => n.toString()).join(""), toggleTreeChecked(items, value, key, strategy, refused).join("+")].join(";")
+fn corpusHelperAnswer(line: string): string = corpusHelpers(line.split(";"))
+fn corpusShown(items: TreeItem[], expanded: string[]): string[] = visibleTreeRows(items, expanded).map(r => r.value)
+fn corpusCtx(t: TreeSettings, items: TreeItem[], run: TreeCorpusRun): TreeCtx = treeCtx(t, items, run.value, run.expanded, run.checked, run.memory, run.remembered)
+fn corpusReport(on: bool, list: string[]): string = on ? list.join("+") : "-"
+fn corpusApplied(t: TreeSettings, items: TreeItem[], refuse: bool, run: TreeCorpusRun, r: TreeResult, keyed: bool, value: string[], expanded: string[], checked: string[]): TreeCorpusRun = TreeCorpusRun(memory=r.memory, remembered=(r.focus != "" ? r.focus : r.remembered), focused=(r.focus != "" ? r.focus : run.focused), value=value, expanded=expanded, checked=checked, out=run.out.concat([`${corpusReport(r.reportValue, r.value)}/${corpusReport(r.reportExpanded, r.expanded)}/${corpusReport(r.reportChecked, r.checked)}/${r.action != "" ? r.action : "-"}/${r.focus != "" ? r.focus : run.focused}/${treeStopIn(t, treeCtx(t, items, value, expanded, checked, r.memory, r.focus != "" ? r.focus : r.remembered))}/${keyed ? (r.prevent ? "1" : "0") : "-"}/${corpusShown(items, expanded).join("+")}`]))
+fn corpusApply(t: TreeSettings, items: TreeItem[], refuse: bool, run: TreeCorpusRun, r: TreeResult, keyed: bool): TreeCorpusRun = corpusApplied(t, items, refuse, run, r, keyed, r.reportValue and not refuse ? r.value : run.value, r.reportExpanded and not refuse ? r.expanded : run.expanded, r.reportChecked and not refuse ? r.checked : run.checked)
+fn corpusSkip(run: TreeCorpusRun): TreeCorpusRun = TreeCorpusRun(run, out=run.out.concat(["x"]))
+fn corpusTabTo(t: TreeSettings, items: TreeItem[], run: TreeCorpusRun, stop: string): TreeCorpusRun = TreeCorpusRun(run, memory=corpusCtx(t, items, run).m, focused=(stop != "" ? stop : run.focused), remembered=(stop != "" ? stop : run.remembered), out=run.out.concat([`-/-/-/-/${stop != "" ? stop : run.focused}/${stop}/-/${corpusShown(items, run.expanded).join("+")}`]))
+fn corpusKeyName(name: string): string = name == "Space" ? " " : name
+fn corpusEvent(t: TreeSettings, items: TreeItem[], refuse: bool, run: TreeCorpusRun, parts: string[]): TreeCorpusRun = corpusCell(parts, 1) == "tab" ? corpusTabTo(t, items, run, treeStopIn(t, corpusCtx(t, items, run))) : corpusCell(parts, 1) == "k" ? (run.focused == "" ? corpusSkip(run) : corpusApply(t, items, refuse, run, treeKey(t, corpusCtx(t, items, run), run.focused, corpusKeyName(corpusCell(parts, 2)), corpusCell(parts, 3).includes("S"), corpusCell(parts, 3).includes("C"), corpusCell(parts, 3).includes("A"), corpusNumber(corpusCell(parts, 0))), true)) : not corpusShown(items, run.expanded).includes(corpusCell(parts, 2)) ? corpusSkip(run) : corpusCell(parts, 1) == "p" ? corpusApply(t, items, refuse, run, treeActivate(t, corpusCtx(t, items, run), corpusCell(parts, 2), corpusCell(parts, 3).includes("S"), corpusCell(parts, 3).includes("C")), false) : corpusCell(parts, 1) == "i" ? corpusApply(t, items, refuse, run, treeIndicate(t, corpusCtx(t, items, run), corpusCell(parts, 2), corpusCell(parts, 3).includes("A")), false) : corpusApply(t, items, refuse, run, treeTick(t, corpusCtx(t, items, run), corpusCell(parts, 2)), false)
+fn corpusAt(t: TreeSettings, items: TreeItem[], refuse: bool, run: TreeCorpusRun, events: string[], at: number): TreeCorpusRun = corpusCell(events, at) == "" ? run : corpusEvent(t, items, refuse, run, corpusCell(events, at).split("/"))
+fn corpusSetupOf(cells: string[]): TreeCorpusSetup = TreeCorpusSetup(settings=corpusSettings(corpusCell(cells, 1).split(":"), corpusCell(cells, 2)), items=corpusItems(corpusCell(cells, 0)), refuse=(corpusCell(corpusCell(cells, 1).split(":"), 8) == "1"), events=corpusCell(cells, 4).split(","), long=(corpusCell(corpusCell(cells, 4).split(","), 10) != ""))
+fn corpusSetup(line: string): TreeCorpusSetup = corpusSetupOf(line.split(";"))
+fn corpusStep(c: TreeCorpusSetup, run: TreeCorpusRun, at: number): TreeCorpusRun = corpusAt(c.settings, c.items, c.refuse, run, c.events, at)
+fn corpusFirst(line: string): TreeCorpusRun = corpusStart(corpusCell(line.split(";"), 3).split(":"))
+fn corpusStart(cells: string[]): TreeCorpusRun = TreeCorpusRun(memory=listboxFresh(), remembered="", focused="", value=corpusList(corpusCell(cells, 0)), expanded=corpusList(corpusCell(cells, 1)), checked=corpusList(corpusCell(cells, 2)), out=[])
+
+fn fruit(): TreeItem[] = [TreeItem(value="fruit", label="Fruit", level=1, branch=false, disabled=false, href=""), TreeItem(value="apple", label="Apple", level=2, branch=false, disabled=false, href=""), TreeItem(value="berries", label="Berries", level=2, branch=false, disabled=false, href=""), TreeItem(value="straw", label="Strawberry", level=3, branch=false, disabled=false, href=""), TreeItem(value="blue", label="Blueberry", level=3, branch=false, disabled=false, href=""), TreeItem(value="lemon", label="Lemon", level=2, branch=false, disabled=false, href=""), TreeItem(value="veg", label="Veg", level=1, branch=false, disabled=false, href=""), TreeItem(value="carrot", label="Carrot", level=2, branch=false, disabled=false, href=""), TreeItem(value="nuts", label="Nuts", level=1, branch=true, disabled=false, href="")]
+fn chain(n: number): TreeItem[] = range(n).map(i => TreeItem(value=`i${i}`, label=`Item ${i}`, level=i + 1, branch=false, disabled=false, href="")).concat([TreeItem(value="z", label="Z", level=1, branch=false, disabled=false, href="")])
+fn chainOpen(n: number, closed: string): string[] = range(n).map(i => `i${i}`).filter(k => k != closed)
+fn letters(): TreeItem[] = [TreeItem(value="a", label="A", level=1, branch=false, disabled=false, href=""), TreeItem(value="a1", label="A1", level=2, branch=false, disabled=false, href=""), TreeItem(value="b", label="B", level=1, branch=true, disabled=false, href=""), TreeItem(value="c", label="C", level=1, branch=false, disabled=false, href="")]
+fn notes(): TreeItem[] = [TreeItem(value="inbox", label="inbox", level=1, branch=false, disabled=false, href=""), TreeItem(value="projects", label="projects", level=1, branch=false, disabled=false, href=""), TreeItem(value="site", label="site", level=2, branch=false, disabled=false, href=""), TreeItem(value="copy", label="copy", level=3, branch=false, disabled=false, href=""), TreeItem(value="app", label="app", level=2, branch=false, disabled=false, href=""), TreeItem(value="archive", label="archive", level=1, branch=false, disabled=false, href="")]
+fn stateOf(items: TreeItem[], states: number[], key: string): string = match states.at(items.map(i => i.value).indexOf(key)) { case some(n) => n.toString(), case none => "?" }
+fn statesOf(items: TreeItem[], value: string[], strategy: enum<"leaf", "trunk", "branch", "independent">, keys: string[]): string = keys.map(k => stateOf(items, treeCheckedStates(items, value, strategy), k)).join(" ")
+fn toggled(value: string[], key: string, strategy: enum<"leaf", "trunk", "branch", "independent">, refused: string[]): string = toggleTreeChecked(fruit(), value, key, strategy, refused).join("+")
+
+component Fixture
+  state page = "all"
+  state lastAction = ""
+  action showPage(name: string)
+    page = name
+  action report(text: string)
+    lastAction = text
+  view
+    column testId="page-root"
+      if page == "tree-corpus"
+        CorpusPage()
+      else if page == "tree-helpers"
+        HelpersPage()
+      else if page == "tree-stale"
+        StalePage()
+      else if page == "tree-ids"
+        IdsPage()
+      else if page.startsWith("tree-big-")
+        BigPage(strategy=(page == "tree-big-branch" ? "branch" : page == "tree-big-trunk" ? "trunk" : page == "tree-big-independent" ? "independent" : "leaf"))
+      else if page == "all"
+        button "Tree corpus page" testId="page-tree-corpus" press=showPage("tree-corpus")
+        button "Tree helpers page" testId="page-tree-helpers" press=showPage("tree-helpers")
+        button "Tree stale page" testId="page-tree-stale" press=showPage("tree-stale")
+        button "Tree IDs page" testId="page-tree-ids" press=showPage("tree-ids")
+        button "Big leaf tree page" testId="page-tree-big-leaf" press=showPage("tree-big-leaf")
+        button "Big branch tree page" testId="page-tree-big-branch" press=showPage("tree-big-branch")
+        button "Big trunk tree page" testId="page-tree-big-trunk" press=showPage("tree-big-trunk")
+        button "Big independent tree page" testId="page-tree-big-independent" press=showPage("tree-big-independent")
+        button "Tree page" testId="page-tree" press=showPage("tree")
+        button "Nested tree page" testId="page-tree-nested" press=showPage("tree-nested")
+        button "Tree with src open page" testId="page-tree-src" press=showPage("tree-src")
+        button "Tree with docs open page" testId="page-tree-docs" press=showPage("tree-docs")
+        button "Tree refusing docs page" testId="page-tree-cancel" press=showPage("tree-cancel")
+        button "Tree with a selection page" testId="page-tree-selected" press=showPage("tree-selected")
+        button "Multiple selection tree page" testId="page-tree-multiple" press=showPage("tree-multiple")
+        button "Automatic tree page" testId="page-tree-automatic" press=showPage("tree-automatic")
+        button "Tree without selection page" testId="page-tree-none" press=showPage("tree-none")
+        button "Checkbox tree page" testId="page-tree-checkable" press=showPage("tree-checkable")
+        button "Tree with a current item page" testId="page-tree-current" press=showPage("tree-current")
+        button "Disabled tree page" testId="page-tree-disabled" press=showPage("tree-disabled")
+        button "Tree with unfocusable disabled items page" testId="page-tree-unfocusable" press=showPage("tree-unfocusable")
+        button "Right-to-left tree page" testId="page-tree-rtl" press=showPage("tree-rtl")
+        button "Tree of links page" testId="page-tree-links" press=showPage("tree-links")
+      else
+        for shownPage in [page] key=shownPage
+          column direction=configOf(shownPage).direction align-items="start"
+            TreePage(config=configOf(shownPage), onReport=report)
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      button "All pages" testId="page-all" press=showPage("all")
+
+component TreePage
+  props
+    config: TreeConfig
+    onReport: action
+  state value = config.startValue
+  state expanded = config.startExpanded
+  state checked: string[] = []
+  derive items = config.variant == "links" ? links() : files()
+  action selected(next: string[])
+    value = next
+    onReport(`selected ${shown(next)}`)
+  action expandedTo(next: string[])
+    let blocked = config.refuse != "" and (next.includes(config.refuse) != expanded.includes(config.refuse))
+    if not blocked
+      expanded = next
+    onReport(`expanded ${shown(next)}`)
+  action checkedTo(next: string[])
+    checked = next
+    onReport(`checked ${shown(next)}`)
+  action acted(key: string)
+    onReport(`action ${key}`)
+  action expandAll
+    expanded = treeBranches(items)
+  action collapseAll
+    expanded = []
+  action reveal
+    expanded = expanded.concat(treeAncestors(items, "dialog.tsx").filter(a => not expanded.includes(a)))
+    focus("files-item-dialog.tsx")
+  view
+    column gap=8 align-items="start"
+      button "Before" testId="tree-before"
+      Tree(id="files", label=(config.variant == "links" ? "Docs" : "Files"), items=items, mode=config.mode, value=value, expanded=expanded, checkable=config.checkable, checked=checked, checkStrategy="leaf", activation=config.activation, expandOnPress=true, current=config.current, disabled=config.disabled, focusableWhenDisabled=config.focusableWhenDisabled, direction=config.direction, onValueChange=selected, onExpandedChange=expandedTo, onCheckedChange=checkedTo, onAction=acted)
+      button "After" testId="tree-after"
+      row gap=8 flex-wrap="wrap"
+        button "Expand all" testId="tree-expand-all" press=expandAll
+        button "Collapse all" testId="tree-collapse-all" press=collapseAll
+        button "Reveal dialog" testId="tree-reveal" press=reveal
+
+component CorpusPage
+  state helpers = ""
+  state events = ""
+  action feedHelpers(text: string)
+    helpers = text
+  action feedEvents(text: string)
+    events = text
+  view
+    column gap=4 align-items="stretch"
+      textarea id="tree-helpers-corpus" testId="tree-helpers-corpus" aria-label="Tree helpers corpus" value=helpers input=feedHelpers width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (helpers == "" ? [] : helpers.split("\n")) key=i
+        column testId=`tree-helpers-corpus-${i}`
+          text corpusHelperAnswer(line) testId=`tree-helpers-answer-${i}`
+          row testId=`tree-helpers-ends-${i}`
+            for at in range(corpusItems(corpusCell(line.split(";"), 0)).length) key=at
+              text subtreeEnd(corpusItems(corpusCell(line.split(";"), 0)), at).toString()
+      textarea id="tree-corpus" testId="tree-corpus" aria-label="Tree corpus" value=events input=feedEvents width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (events == "" ? [] : events.split("\n")) key=i
+        for c in [corpusSetup(line)] key=i
+          for r0 in [corpusStep(c, corpusFirst(line), 0)] key=i
+            for r1 in [corpusStep(c, r0, 1)] key=i
+              for r2 in [corpusStep(c, r1, 2)] key=i
+                for r3 in [corpusStep(c, r2, 3)] key=i
+                  for r4 in [corpusStep(c, r3, 4)] key=i
+                    for r5 in [corpusStep(c, r4, 5)] key=i
+                      for r6 in [corpusStep(c, r5, 6)] key=i
+                        for r7 in [corpusStep(c, r6, 7)] key=i
+                          for r8 in [corpusStep(c, r7, 8)] key=i
+                            for r9 in [corpusStep(c, r8, 9)] key=i
+                              text (c.long ? "too long" : r9.out.join(",")) testId=`tree-corpus-${i}`
+
+component HelpersPage
+  view
+    column gap=4 align-items="start"
+      text statesOf(fruit(), ["straw", "blue", "apple"], "leaf", ["berries", "fruit", "lemon", "veg"]) testId="helpers-states-mixed"
+      text statesOf(fruit(), ["fruit"], "leaf", ["fruit", "apple", "berries", "straw", "blue", "lemon"]) testId="helpers-states-branch"
+      text statesOf(fruit(), ["fruit"], "independent", ["fruit", "apple"]) testId="helpers-states-independent"
+      text statesOf(fruit(), ["nuts"], "leaf", ["nuts"]) testId="helpers-states-unloaded"
+      text [toggled([], "berries", "leaf", []), toggled([], "berries", "branch", []), toggled([], "berries", "trunk", []), toggled(["apple", "berries"], "lemon", "trunk", [])].join(" ") testId="helpers-toggle-strategies"
+      text [toggled(["apple", "carrot"], "fruit", "leaf", []), toggled(["fruit"], "fruit", "leaf", [])].join(" ") testId="helpers-toggle-mixed"
+      text [toggled(["lemon"], "fruit", "leaf", ["berries", "lemon"]), toggled([], "berries", "leaf", ["berries", "lemon"])].join(" ") testId="helpers-toggle-refused"
+      text [toggled([], "fruit", "leaf", ["lemon"]), statesOf(fruit(), toggleTreeChecked(fruit(), [], "fruit", "leaf", ["lemon"]), "leaf", ["fruit"]), toggled(toggleTreeChecked(fruit(), [], "fruit", "leaf", ["lemon"]), "fruit", "leaf", ["lemon"])].join(" ") testId="helpers-toggle-held"
+      text [toggled(["fruit"], "apple", "independent", []), toggled(["fruit", "apple"], "fruit", "independent", [])].join(" ") testId="helpers-toggle-independent"
+      text visibleTreeRows(letters(), ["a"]).map(r => `${r.value}@${r.parent}@${r.level}@${r.index}`).join(" ") testId="helpers-visible"
+      text [subtreeEnd(notes(), 1).toString(), subtreeEnd(notes(), 0).toString()].join(" ") testId="helpers-subtree-end"
+      text visibleTreeRows(chain(130), chainOpen(130, "i0")).map(r => r.value).join("+") testId="helpers-deep-closed-root"
+      text `${visibleTreeRows(chain(130), chainOpen(130, "i100")).length}` testId="helpers-deep-closed-inner"
+      text [subtreeEnd(chain(130), 0).toString(), subtreeEnd(chain(130), 129).toString(), treeCheckedStates(chain(130), ["i129"], "leaf").filter(n => n == 1).length.toString(), toggleTreeChecked(chain(130), [], "i0", "trunk", []).join("+")].join(" ") testId="helpers-deep-ends"
+
+style StaleFlight
+  -exact-layout-transition="120ms ease"
+
+fn staleItems(): TreeItem[] = [TreeItem(value="a", label="A", level=1, branch=false, disabled=false, href=""), TreeItem(value="b", label="B", level=1, branch=false, disabled=false, href=""), TreeItem(value="c", label="C", level=1, branch=false, disabled=false, href="")]
+
+component StalePage
+  state chosen: string[] = []
+  state flipped = false
+  action pick(next: string[])
+    chosen = next
+  state heard = ""
+  action expandTo(next: string[])
+    heard = "expanded"
+  action checkTo(next: string[])
+    heard = "checked"
+  action acted(key: string)
+    heard = key
+  action capture(k: string)
+    if k == " "
+      chosen = ["b"]
+      flipped = not flipped
+  view
+    column gap=8 testId="stale-pane" keycapture=capture
+      if flipped
+        text "Changed" class=StaleFlight sharedElement="tree-stale-preview"
+      else
+        text "Initial" class=StaleFlight sharedElement="tree-stale-preview"
+      Tree(id="stale", label="Letters", items=staleItems(), mode="multiple", value=chosen, expanded=[], checkable=false, checked=[], checkStrategy="leaf", activation="manual", expandOnPress=true, current="", disabled=false, focusableWhenDisabled=true, direction="ltr", onValueChange=pick, onExpandedChange=expandTo, onCheckedChange=checkTo, onAction=acted)
+      text chosen.join(",") testId="stale-value"
+
+fn idsEntry(k: string, level: number): TreeItem = TreeItem(value=k, label=k, level=level, branch=false, disabled=false, href="")
+
+component IdsPage
+  state value: string[] = []
+  state expanded = ["tree-item"]
+  action chose(next: string[])
+    value = next
+  action opened(next: string[])
+    expanded = next
+  state heard = ""
+  action acted(key: string)
+    heard = key
+  view
+    Tree(id="ids", label="Files", items=[idsEntry("src", 1), idsEntry("tree-item", 1), idsEntry("intro.md", 2), idsEntry("usage.md", 2), idsEntry("tree-item-label", 1)], mode="single", value=value, expanded=expanded, checkable=false, checked=[], checkStrategy="leaf", activation="manual", expandOnPress=true, current="", disabled=false, focusableWhenDisabled=true, direction="ltr", onValueChange=chose, onExpandedChange=opened, onCheckedChange=chose, onAction=acted)
+
+fn bigEntry(i: number): TreeItem = TreeItem(value=`i${i}`, label=`Item ${i}`, level=(i == 0 ? 1 : (i - 1) % 3 + 2), branch=false, disabled=false, href="")
+
+component BigPage
+  props
+    strategy: enum<"leaf", "trunk", "branch", "independent">
+  state items = range(3000).map(i => bigEntry(i))
+  state expanded = range(3000).filter(i => i == 0 or (i - 1) % 3 != 2).map(i => `i${i}`)
+  state checked: string[] = []
+  action checks(next: string[])
+    checked = next
+  state heard = ""
+  action ignore(next: string[])
+    heard = "ignored"
+  action acted(key: string)
+    heard = key
+  view
+    column
+      text checked.length.toString() testId="big-count"
+      Tree(id="big", label="Big", items=items, mode="none", value=[], expanded=expanded, checkable=true, checked=checked, checkStrategy=strategy, activation="manual", expandOnPress=true, current="", disabled=false, focusableWhenDisabled=true, direction="ltr", onValueChange=ignore, onExpandedChange=ignore, onCheckedChange=checks, onAction=acted)

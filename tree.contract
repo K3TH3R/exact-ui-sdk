@@ -1,0 +1,464 @@
+use RovingItem, rovingStop from "./roving.contract"
+use ListboxMemory, ListboxOption, listboxAllToggled, listboxAt, listboxFresh, listboxLive, listboxMarks, listboxMatch, listboxRange, listboxReconcile, listboxSame, listboxToggled, listboxTyped, listboxUnmarked from "./listbox.contract"
+
+shape TreeItem
+  value: string
+  label: string
+  level: number
+  branch: bool
+  disabled: bool
+  href: string
+
+shape TreeShape
+  items: TreeItem[]
+  keys: string[]
+  levels: number[]
+  parents: number[]
+  kids: bool[]
+  depth: number
+  ends: number[]
+  leafCounts: number[]
+  byLevel: number[]
+  inverse: number[]
+
+shape TreeVisibleRow
+  value: string
+  parent: string
+  level: number
+  index: number
+
+shape TreeRow
+  value: string
+  label: string
+  part: string
+  level: number
+  branch: bool
+  expanded: bool
+  selected: bool
+  checked: enum<"false", "true", "mixed">
+  disabled: bool
+  current: bool
+  stop: bool
+  href: string
+
+fn treeLevelOf(item: TreeItem): number = max(1, floor(item.level))
+fn treeNumAt(xs: number[], at: number): number = at < 0 ? -1 : match xs.at(at) { case some(x) => x, case none => -1 }
+fn treeFlagAt(flags: bool[], at: number): bool = at < 0 ? false : match flags.at(at) { case some(f) => f, case none => false }
+fn treeNextSpot(spots: number[], at: number, total: number): number = match spots.at(at) { case some(s) => s, case none => total }
+fn treeSpans(spots: number[], total: number): number[] = range(treeNextSpot(spots, 0, total)).map(k => -1).concat(spots.map((s, m) => range(treeNextSpot(spots, m + 1, total) - s).map(k => s)).flat())
+fn treeStartAt(levels: number[], byLevel: number[], k: number): bool = treeNumAt(levels, treeNumAt(byLevel, k)) > 1 and treeNumAt(levels, treeNumAt(byLevel, k) - 1) == treeNumAt(levels, treeNumAt(byLevel, k)) - 1
+fn treeParentsFrom(levels: number[], byLevel: number[], inverse: number[], spans: number[]): number[] = inverse.map(k => treeNumAt(levels, treeNumAt(byLevel, k)) <= 1 ? -1 : treeNumAt(byLevel, treeNumAt(spans, k)) - 1)
+fn treeParentsSorted(levels: number[], byLevel: number[], inverse: number[]): number[] = treeParentsFrom(levels, byLevel, inverse, treeSpans(range(byLevel.length).filter(k => treeStartAt(levels, byLevel, k)), byLevel.length))
+fn treeShapeInverted(items: TreeItem[], levels: number[], byLevel: number[], inverse: number[]): TreeShape = TreeShape(items=items, keys=items.map(i => i.value), levels=levels, parents=treeParentsSorted(levels, byLevel, inverse), kids=treeKids(levels), depth=treeDepth(levels), ends=[], leafCounts=[], byLevel=byLevel, inverse=inverse)
+fn treeShapeSorted(items: TreeItem[], levels: number[], byLevel: number[]): TreeShape = treeShapeInverted(items, levels, byLevel, sortBy(range(byLevel.length), k => treeNumAt(byLevel, k)))
+fn treeShapeOf(items: TreeItem[], levels: number[]): TreeShape = treeShapeSorted(items, levels, sortBy(range(levels.length), i => treeNumAt(levels, i)))
+fn treeKids(levels: number[]): bool[] = levels.map((l, i) => treeNumAt(levels, i + 1) > l)
+fn treeDepth(levels: number[]): number = match sortBy(levels, l => l, "desc").at(0) { case some(d) => d, case none => 0 }
+fn treeShape(items: TreeItem[]): TreeShape = treeShapeOf(items, items.map(i => treeLevelOf(i)))
+
+fn treeUpRound(flags: bool[], jumps: number[]): bool[] = flags.map((f, i) => f or treeFlagAt(flags, treeNumAt(jumps, i)))
+fn treeJumpRound(jumps: number[]): number[] = jumps.map(j => treeNumAt(jumps, j))
+fn treeUp12(flags: bool[], jumps: number[], depth: number): bool[] = depth <= 2048 ? flags : treeUpRound(flags, jumps)
+fn treeUp11(flags: bool[], jumps: number[], depth: number): bool[] = depth <= 1024 ? flags : treeUp12(treeUpRound(flags, jumps), treeJumpRound(jumps), depth)
+fn treeUp10(flags: bool[], jumps: number[], depth: number): bool[] = depth <= 512 ? flags : treeUp11(treeUpRound(flags, jumps), treeJumpRound(jumps), depth)
+fn treeUp9(flags: bool[], jumps: number[], depth: number): bool[] = depth <= 256 ? flags : treeUp10(treeUpRound(flags, jumps), treeJumpRound(jumps), depth)
+fn treeUp8(flags: bool[], jumps: number[], depth: number): bool[] = depth <= 128 ? flags : treeUp9(treeUpRound(flags, jumps), treeJumpRound(jumps), depth)
+fn treeUp7(flags: bool[], jumps: number[], depth: number): bool[] = depth <= 64 ? flags : treeUp8(treeUpRound(flags, jumps), treeJumpRound(jumps), depth)
+fn treeUp6(flags: bool[], jumps: number[], depth: number): bool[] = depth <= 32 ? flags : treeUp7(treeUpRound(flags, jumps), treeJumpRound(jumps), depth)
+fn treeUp5(flags: bool[], jumps: number[], depth: number): bool[] = depth <= 16 ? flags : treeUp6(treeUpRound(flags, jumps), treeJumpRound(jumps), depth)
+fn treeUp4(flags: bool[], jumps: number[], depth: number): bool[] = depth <= 8 ? flags : treeUp5(treeUpRound(flags, jumps), treeJumpRound(jumps), depth)
+fn treeUp3(flags: bool[], jumps: number[], depth: number): bool[] = depth <= 4 ? flags : treeUp4(treeUpRound(flags, jumps), treeJumpRound(jumps), depth)
+fn treeUp2(flags: bool[], jumps: number[], depth: number): bool[] = depth <= 2 ? flags : treeUp3(treeUpRound(flags, jumps), treeJumpRound(jumps), depth)
+fn treeUp(flags: bool[], parents: number[], depth: number): bool[] = depth <= 1 ? flags : treeUp2(treeUpRound(flags, parents), treeJumpRound(parents), depth)
+fn treeHop12(jumps: number[], depth: number): number[] = depth <= 2048 ? jumps : treeJumpRound(jumps)
+fn treeHop11(jumps: number[], depth: number): number[] = depth <= 1024 ? jumps : treeHop12(treeJumpRound(jumps), depth)
+fn treeHop10(jumps: number[], depth: number): number[] = depth <= 512 ? jumps : treeHop11(treeJumpRound(jumps), depth)
+fn treeHop9(jumps: number[], depth: number): number[] = depth <= 256 ? jumps : treeHop10(treeJumpRound(jumps), depth)
+fn treeHop8(jumps: number[], depth: number): number[] = depth <= 128 ? jumps : treeHop9(treeJumpRound(jumps), depth)
+fn treeHop7(jumps: number[], depth: number): number[] = depth <= 64 ? jumps : treeHop8(treeJumpRound(jumps), depth)
+fn treeHop6(jumps: number[], depth: number): number[] = depth <= 32 ? jumps : treeHop7(treeJumpRound(jumps), depth)
+fn treeHop5(jumps: number[], depth: number): number[] = depth <= 16 ? jumps : treeHop6(treeJumpRound(jumps), depth)
+fn treeHop4(jumps: number[], depth: number): number[] = depth <= 8 ? jumps : treeHop5(treeJumpRound(jumps), depth)
+fn treeHop3(jumps: number[], depth: number): number[] = depth <= 4 ? jumps : treeHop4(treeJumpRound(jumps), depth)
+fn treeHop2(jumps: number[], depth: number): number[] = depth <= 2 ? jumps : treeHop3(treeJumpRound(jumps), depth)
+fn treeHop(jumps: number[], depth: number): number[] = depth <= 1 ? jumps : treeHop2(treeJumpRound(jumps), depth)
+
+fn treeOpenOf(s: TreeShape, expanded: string[]): bool[] = listboxMarks(s.keys, expanded)
+fn treeShownFrom(s: TreeShape, hiding: bool[]): bool[] = s.parents.map(p => not treeFlagAt(hiding, p))
+fn treeShown(s: TreeShape, expanded: string[]): bool[] = treeShownFrom(s, treeUp(treeOpenOf(s, expanded).map((o, i) => treeFlagAt(s.kids, i) and not o), s.parents, s.depth))
+fn treeVisibleRowsOf(s: TreeShape, shown: bool[]): TreeVisibleRow[] = range(s.keys.length).filter(i => treeFlagAt(shown, i)).map((i, at) => TreeVisibleRow(value=listboxAt(s.keys, i), parent=listboxAt(s.keys, treeNumAt(s.parents, i)), level=treeNumAt(s.levels, i), index=at))
+fn visibleTreeRows(items: TreeItem[], expanded: string[]): TreeVisibleRow[] = treeVisibleRowsOf(treeShape(items), treeShown(treeShape(items), expanded))
+
+fn treeNextSiblings(s: TreeShape): number[] = s.inverse.map(k => treeNumAt(s.levels, treeNumAt(s.byLevel, k + 1)) == treeNumAt(s.levels, treeNumAt(s.byLevel, k)) and not treeStartAt(s.levels, s.byLevel, k + 1) ? treeNumAt(s.byLevel, k + 1) : -1)
+fn treeEndsFrom(s: TreeShape, next: number[], reach: number[]): number[] = reach.map(r => r < 0 ? s.keys.length : treeNumAt(next, r))
+fn treeEndsWith(s: TreeShape, next: number[]): number[] = treeEndsFrom(s, next, treeHop(next.map((n, i) => n >= 0 ? i : treeNumAt(s.parents, i)), s.depth))
+fn treeEnds(s: TreeShape): number[] = s.ends.length == s.keys.length ? s.ends : treeEndsWith(s, treeNextSiblings(s))
+fn treeShapeEnded(s: TreeShape, ended: bool): TreeShape = ended ? TreeShape(s, ends=treeEnds(s), leafCounts=treeCounts(s.kids.map(k => not k))) : s
+fn treeStaged(items: TreeItem[], ended: bool): TreeShape = treeShapeEnded(treeShape(items), ended)
+fn subtreeEnd(items: TreeItem[], index: number): number = treeNumAt(treeEnds(treeShape(items)), index)
+
+fn treeCountsFrom(ones: number[], total: number): number[] = range(treeNextSpot(ones, 0, total) + 1).map(k => 0).concat(ones.map((o, m) => range(treeNextSpot(ones, m + 1, total) - o).map(k => m + 1)).flat())
+fn treeCounts(flags: bool[]): number[] = treeCountsFrom(range(flags.length).filter(i => treeFlagAt(flags, i)), flags.length)
+fn treeStateOf(leaf: bool, mark: bool, checked: number, leaves: number): number = leaf ? (mark ? 1 : 0) : checked == 0 ? 0 : checked == leaves ? 1 : 2
+fn treeStatesFrom(s: TreeShape, ends: number[], marks: bool[], leafCounts: number[], markCounts: number[]): number[] = s.kids.map((k, i) => treeStateOf(not k, treeFlagAt(marks, i), treeNumAt(markCounts, treeNumAt(ends, i)) - treeNumAt(markCounts, i), treeNumAt(leafCounts, treeNumAt(ends, i)) - treeNumAt(leafCounts, i)))
+fn treeLeafCounts(s: TreeShape): number[] = s.leafCounts.length == s.keys.length + 1 ? s.leafCounts : treeCounts(s.kids.map(k => not k))
+fn treeStatesMarked(s: TreeShape, ends: number[], marks: bool[]): number[] = treeStatesFrom(s, ends, marks, treeLeafCounts(s), treeCounts(marks))
+fn treeMarked(s: TreeShape, value: string[]): bool[] = treeUp(listboxMarks(s.keys, value), s.parents, s.depth).map((c, i) => c and not treeFlagAt(s.kids, i))
+fn treeMarksIn(s: TreeShape, value: string[], strategy: enum<"leaf", "trunk", "branch", "independent">): bool[] = strategy == "independent" ? listboxMarks(s.keys, value) : treeMarked(s, value)
+fn treeStatesOfMarks(s: TreeShape, ends: number[], marks: bool[], strategy: enum<"leaf", "trunk", "branch", "independent">): number[] = strategy == "independent" ? marks.map(m => m ? 1 : 0) : treeStatesMarked(s, ends, marks)
+fn treeStatesIn(s: TreeShape, ends: number[], value: string[], strategy: enum<"leaf", "trunk", "branch", "independent">): number[] = treeStatesOfMarks(s, ends, treeMarksIn(s, value, strategy), strategy)
+fn treeCheckedStates(items: TreeItem[], value: string[], strategy: enum<"leaf", "trunk", "branch", "independent">): number[] = treeStatesIn(treeShape(items), treeEnds(treeShape(items)), value, strategy)
+
+fn treeReportFrom(s: TreeShape, marks: bool[], states: number[], strategy: enum<"leaf", "trunk", "branch", "independent">): string[] = range(s.keys.length).filter(i => strategy == "leaf" ? treeFlagAt(marks, i) : strategy == "branch" ? treeNumAt(states, i) == 1 : treeNumAt(states, i) == 1 and treeNumAt(states, treeNumAt(s.parents, i)) != 1).map(i => listboxAt(s.keys, i))
+fn treeReport(s: TreeShape, ends: number[], marks: bool[], strategy: enum<"leaf", "trunk", "branch", "independent">): string[] = treeReportFrom(s, marks, strategy == "leaf" ? [] : treeStatesMarked(s, ends, marks), strategy)
+fn treeInside(at: number, from: number, end: number): bool = at >= from and at < end
+fn treeAffected(s: TreeShape, off: bool[], from: number, end: number): bool[] = treeUp(off.map((o, i) => o and i > from and i < end), s.parents, s.depth).map((shielded, i) => treeInside(i, from, end) and not treeFlagAt(s.kids, i) and not shielded)
+fn treeChecking(marks: bool[], affected: bool[]): bool = range(marks.length).filter(i => treeFlagAt(affected, i) and not treeFlagAt(marks, i)).length > 0
+fn treeToggledMarks(marks: bool[], affected: bool[], check: bool): bool[] = marks.map((m, i) => treeFlagAt(affected, i) ? check : m)
+fn treeToggleWith(s: TreeShape, ends: number[], marks: bool[], affected: bool[], strategy: enum<"leaf", "trunk", "branch", "independent">): string[] = treeReport(s, ends, treeToggledMarks(marks, affected, treeChecking(marks, affected)), strategy)
+fn treeToggleAt(s: TreeShape, ends: number[], off: bool[], marks: bool[], at: number, strategy: enum<"leaf", "trunk", "branch", "independent">): string[] = treeToggleWith(s, ends, marks, treeAffected(s, off, at, at < 0 ? -1 : treeNumAt(ends, at)), strategy)
+fn treeToggleMarked(s: TreeShape, off: bool[], value: string[], marks: bool[], key: string, strategy: enum<"leaf", "trunk", "branch", "independent">): string[] = treeFlagAt(off, s.keys.indexOf(key)) ? value : strategy == "independent" ? listboxToggled(value, key) : treeToggleAt(s, treeEnds(s), off, marks, s.keys.indexOf(key), strategy)
+fn treeToggleIn(s: TreeShape, off: bool[], value: string[], key: string, strategy: enum<"leaf", "trunk", "branch", "independent">): string[] = treeToggleMarked(s, off, value, strategy == "independent" ? [] : treeMarked(s, value), key, strategy)
+fn toggleTreeChecked(items: TreeItem[], value: string[], key: string, strategy: enum<"leaf", "trunk", "branch", "independent">, refused: string[]): string[] = treeToggleIn(treeShape(items), listboxMarks(items.map(i => i.value), refused), value, key, strategy)
+
+fn treeBranchesOf(items: TreeItem[], s: TreeShape): string[] = range(items.length).filter(i => treeBranchAt(items, s, i)).map(i => listboxAt(s.keys, i))
+fn treeBranches(items: TreeItem[]): string[] = treeBranchesOf(items, treeShape(items))
+fn treeAncestors(items: TreeItem[], value: string): string[] = treeAncestorsFound(treeShape(items), treeShape(items).keys.indexOf(value))
+fn treeAncestorsFound(s: TreeShape, at: number): string[] = at < 0 ? [] : treeAncestorsWith(s, treeEnds(s), at)
+fn treeAncestorsWith(s: TreeShape, ends: number[], at: number): string[] = range(at).filter(i => treeNumAt(ends, i) > at).map(i => listboxAt(s.keys, i))
+
+shape TreePick
+  report: bool
+  value: string[]
+  anchor: string
+  base: string[]
+
+fn treeOffs(items: TreeItem[], disabled: bool): bool[] = items.map(i => disabled or i.disabled)
+fn treeBranchAt(items: TreeItem[], s: TreeShape, at: number): bool = treeFlagAt(s.kids, at) or (match items.at(at) { case some(i) => i.branch, case none => false })
+fn treeOrderOf(s: TreeShape, shown: bool[], off: bool[], focusableWhenDisabled: bool): number[] = range(s.keys.length).filter(i => treeFlagAt(shown, i) and (focusableWhenDisabled or not treeFlagAt(off, i)))
+fn treeStopMarked(s: TreeShape, order: number[], off: bool[], preferred: bool[], remembered: string): string = rovingStop(order.map(i => RovingItem(key=listboxAt(s.keys, i), disabled=treeFlagAt(off, i), focusable=true, preferred=treeFlagAt(preferred, i))), remembered)
+fn treeCheckName(state: number): enum<"false", "true", "mixed"> = state == 1 ? "true" : state == 2 ? "mixed" : "false"
+fn treeRowAt(items: TreeItem[], s: TreeShape, i: number, open: bool[], selected: bool[], states: number[], off: bool[], current: string, stop: string, focusableWhenDisabled: bool): TreeRow = match items.at(i) { case some(item) => TreeRow(value=item.value, label=item.label, part=encodeURIComponent(item.value), level=treeNumAt(s.levels, i), branch=treeBranchAt(items, s, i), expanded=(treeBranchAt(items, s, i) and treeFlagAt(open, i)), selected=treeFlagAt(selected, i), checked=treeCheckName(treeNumAt(states, i)), disabled=treeFlagAt(off, i), current=(current != "" and item.value == current), stop=(item.value == stop), href=item.href), case none => TreeRow(value="", label="", part="", level=1, branch=false, expanded=false, selected=false, checked="false", disabled=true, current=false, stop=false, href="") }
+fn treeRowsOrdered(items: TreeItem[], s: TreeShape, rows: number[], open: bool[], selected: bool[], states: number[], off: bool[], current: string, stop: string, focusableWhenDisabled: bool): TreeRow[] = rows.map(i => treeRowAt(items, s, i, open, selected, states, off, current, stop, focusableWhenDisabled))
+
+shape TreeSettings
+  mode: enum<"none", "single", "multiple">
+  checkable: bool
+  strategy: enum<"leaf", "trunk", "branch", "independent">
+  automatic: bool
+  expandOnPress: bool
+  current: string
+  disabled: bool
+  focusableWhenDisabled: bool
+  rtl: bool
+
+shape TreeSight
+  settings: TreeSettings
+  expanded: string[]
+  open: bool[]
+  shown: bool[]
+  off: bool[]
+  orderIx: number[]
+  order: string[]
+
+shape TreeChoice
+  settings: TreeSettings
+  value: string[]
+  selected: bool[]
+  preferred: bool[]
+  options: ListboxOption[]
+
+shape TreeChecks
+  settings: TreeSettings
+  checked: string[]
+  marks: bool[]
+  states: number[]
+
+fn treeSightShown(t: TreeSettings, s: TreeShape, expanded: string[], open: bool[], shown: bool[], off: bool[], orderIx: number[]): TreeSight = TreeSight(settings=t, expanded=expanded, open=open, shown=shown, off=off, orderIx=orderIx, order=orderIx.map(i => listboxAt(s.keys, i)))
+fn treeSightOpen(t: TreeSettings, s: TreeShape, expanded: string[], open: bool[], shown: bool[], off: bool[]): TreeSight = treeSightShown(t, s, expanded, open, shown, off, treeOrderOf(s, shown, off, t.focusableWhenDisabled))
+fn treeSightWith(t: TreeSettings, s: TreeShape, expanded: string[], open: bool[]): TreeSight = treeSightOpen(t, s, expanded, open, treeShownFrom(s, treeUp(open.map((o, i) => treeFlagAt(s.kids, i) and not o), s.parents, s.depth)), treeOffs(s.items, t.disabled))
+fn treeSight(t: TreeSettings, s: TreeShape, expanded: string[]): TreeSight = treeSightWith(t, s, expanded, treeOpenOf(s, expanded))
+fn treeChoiceWith(t: TreeSettings, s: TreeShape, v: TreeSight, value: string[], selected: bool[]): TreeChoice = TreeChoice(settings=t, value=value, selected=selected, preferred=s.keys.map((k, i) => treeFlagAt(selected, i) or (t.current != "" and k == t.current)), options=treeOptions(v.order, v.orderIx.map(i => t.mode != "none" and not treeFlagAt(v.off, i))))
+fn treeChoice(t: TreeSettings, s: TreeShape, v: TreeSight, value: string[]): TreeChoice = treeChoiceWith(t, s, v, value, listboxMarks(s.keys, value))
+fn treeMarks(t: TreeSettings, s: TreeShape, checked: string[]): TreeChecks = TreeChecks(settings=t, checked=checked, marks=(t.checkable ? treeMarksIn(s, checked, t.strategy) : []), states=[])
+fn treeChecks(t: TreeSettings, s: TreeShape, k: TreeChecks): TreeChecks = t.checkable ? TreeChecks(k, states=treeStatesOfMarks(s, treeEnds(s), k.marks, t.strategy)) : k
+fn treeChecksOf(t: TreeSettings, s: TreeShape, checked: string[]): TreeChecks = treeChecks(t, s, treeMarks(t, s, checked))
+fn treeSightRows(t: TreeSettings, s: TreeShape, v: TreeSight, c: TreeChoice, k: TreeChecks, remembered: string): TreeRow[] = treeRowsOrdered(s.items, s, range(s.keys.length).filter(i => treeFlagAt(v.shown, i)), v.open, c.selected, k.states, v.off, t.current, treeStopMarked(s, v.orderIx, v.off, c.preferred, remembered), t.focusableWhenDisabled)
+fn treeStagedCtx(s: TreeShape, v: TreeSight, c: TreeChoice, k: TreeChecks, memory: ListboxMemory, remembered: string): TreeCtx = TreeCtx(items=s.items, s=s, off=v.off, orderIx=v.orderIx, order=v.order, options=c.options, preferred=c.preferred, value=c.value, expanded=v.expanded, checked=k.checked, marks=k.marks, m=listboxReconcile(memory, c.value), remembered=remembered)
+fn treeCurrentSight(t: TreeSettings, s: TreeShape, fresh: bool, v: TreeSight, expanded: string[]): TreeSight = fresh and v.settings == t and v.expanded == expanded ? v : treeSight(t, s, expanded)
+fn treeCurrentChoice(t: TreeSettings, s: TreeShape, fresh: bool, v: TreeSight, c: TreeChoice, value: string[]): TreeChoice = fresh and c.settings == t and c.value == value ? c : treeChoice(t, s, v, value)
+fn treeCurrentChecks(t: TreeSettings, s: TreeShape, fresh: bool, k: TreeChecks, checked: string[]): TreeChecks = fresh and k.settings == t and k.checked == checked ? k : treeMarks(t, s, checked)
+
+fn treeCurrentShape(s: TreeShape, items: TreeItem[], ended: bool): TreeShape = s.items == items and (not ended or s.ends.length == s.keys.length) ? s : treeStaged(items, ended)
+
+fn treeMove(order: string[], from: string, k: string): string = k == "ArrowDown" ? listboxAt(order, order.indexOf(from) < 0 ? -1 : order.indexOf(from) + 1) : k == "ArrowUp" ? listboxAt(order, order.indexOf(from) - 1) : k == "Home" ? listboxAt(order, 0) : k == "End" ? listboxAt(order, order.length - 1) : ""
+fn treeOptions(order: string[], selectable: bool[]): ListboxOption[] = order.map((k, i) => ListboxOption(value=k, label=k, disabled=not treeFlagAt(selectable, i), group=""))
+fn treeKeep(m: ListboxMemory, value: string[]): TreePick = TreePick(report=false, value=value, anchor=m.anchor, base=m.base)
+fn treeChoose(m: ListboxMemory, value: string[], key: string, selectable: bool): TreePick = not selectable ? treeKeep(m, value) : TreePick(report=not listboxSame(value, [key]), value=[key], anchor=key, base=[key])
+fn treeToggleOne(m: ListboxMemory, value: string[], key: string, selectable: bool, multiple: bool): TreePick = not selectable ? treeKeep(m, value) : multiple ? TreePick(report=true, value=listboxToggled(value, key), anchor=key, base=listboxToggled(value, key)) : listboxSame(value, [key]) ? TreePick(report=true, value=[], anchor=key, base=[]) : treeChoose(m, value, key, selectable)
+fn treeAnchored(m: ListboxMemory, order: string[]): bool = m.anchor != "" and order.includes(m.anchor)
+fn treeExtendFrom(value: string[], options: ListboxOption[], anchor: string, base: string[], to: string): TreePick = TreePick(report=not listboxSame(listboxRange(options, anchor, base, to, true), value), value=listboxRange(options, anchor, base, to, true), anchor=anchor, base=base)
+fn treeExtend(m: ListboxMemory, value: string[], order: string[], options: ListboxOption[], to: string, from: string, multiple: bool, selectable: bool): TreePick = not multiple ? treeChoose(m, value, to, selectable) : treeAnchored(m, order) ? treeExtendFrom(value, options, m.anchor, m.base, to) : treeExtendFrom(value, options, from != "" ? from : to, value, to)
+fn treeToggleEvery(m: ListboxMemory, value: string[], options: ListboxOption[]): TreePick = TreePick(report=not listboxSame(listboxAllToggled(value, options), value), value=listboxAllToggled(value, options), anchor=m.anchor, base=m.base)
+fn treePicked(m: ListboxMemory, p: TreePick): ListboxMemory = ListboxMemory(m, anchor=p.anchor, base=p.base, asked=(p.report or m.asked), requested=(p.report ? p.value : m.requested))
+fn treeWithKey(expanded: string[], key: string, open: bool): string[] = open ? (expanded.includes(key) ? expanded : expanded.concat([key])) : expanded.filter(e => e != key)
+fn treeAdding(expanded: string[], keys: string[]): string[] = expanded.concat(listboxUnmarked(keys, listboxMarks(keys, expanded)))
+fn treeDeepOpen(items: TreeItem[], s: TreeShape, ends: number[], expanded: string[], at: number): string[] = treeAdding(expanded, range(treeNumAt(ends, at) - at).map(k => at + k).filter(i => treeBranchAt(items, s, i)).map(i => listboxAt(s.keys, i)))
+fn treeDeepClose(s: TreeShape, ends: number[], expanded: string[], at: number): string[] = listboxUnmarked(expanded, listboxMarks(expanded, range(treeNumAt(ends, at) - at).map(k => listboxAt(s.keys, at + k))))
+fn treeSiblingBranches(items: TreeItem[], s: TreeShape, off: bool[], at: number): string[] = range(s.keys.length).filter(i => treeNumAt(s.parents, i) == treeNumAt(s.parents, at) and treeBranchAt(items, s, i) and not treeFlagAt(off, i)).map(i => listboxAt(s.keys, i))
+fn treeFirstChild(s: TreeShape, ends: number[], focusable: bool[], at: number): string = listboxAt(range(max(0, treeNumAt(ends, at) - at - 1)).map(k => at + 1 + k).filter(i => treeNumAt(s.parents, i) == at and treeFlagAt(focusable, i)).map(i => listboxAt(s.keys, i)), 0)
+
+
+shape TreeCtx
+  items: TreeItem[]
+  s: TreeShape
+  off: bool[]
+  orderIx: number[]
+  order: string[]
+  options: ListboxOption[]
+  preferred: bool[]
+  value: string[]
+  expanded: string[]
+  checked: string[]
+  marks: bool[]
+  m: ListboxMemory
+  remembered: string
+
+shape TreeResult
+  memory: ListboxMemory
+  remembered: string
+  focus: string
+  prevent: bool
+  reportValue: bool
+  value: string[]
+  reportExpanded: bool
+  expanded: string[]
+  reportChecked: bool
+  checked: string[]
+  action: string
+
+fn treeCtxShaped(t: TreeSettings, s: TreeShape, value: string[], expanded: string[], checked: string[], memory: ListboxMemory, remembered: string, v: TreeSight): TreeCtx = treeStagedCtx(s, v, treeChoice(t, s, v, value), treeMarks(t, s, checked), memory, remembered)
+fn treeCtx(t: TreeSettings, items: TreeItem[], value: string[], expanded: string[], checked: string[], memory: ListboxMemory, remembered: string): TreeCtx = treeCtxShaped(t, treeShape(items), value, expanded, checked, memory, remembered, treeSight(t, treeShape(items), expanded))
+fn treeIdle(c: TreeCtx): TreeResult = TreeResult(memory=c.m, remembered=c.remembered, focus="", prevent=false, reportValue=false, value=c.value, reportExpanded=false, expanded=c.expanded, reportChecked=false, checked=c.checked, action="")
+fn treePrevented(r: TreeResult): TreeResult = TreeResult(r, prevent=true)
+fn treeFocused(r: TreeResult, key: string): TreeResult = TreeResult(r, focus=key)
+fn treePickedIn(r: TreeResult, p: TreePick): TreeResult = TreeResult(r, memory=treePicked(r.memory, p), reportValue=(r.reportValue or p.report), value=p.value)
+fn treeExpandTo(r: TreeResult, next: string[]): TreeResult = listboxSame(next, r.expanded) ? r : TreeResult(r, reportExpanded=true, expanded=next)
+fn treeCheckTo(r: TreeResult, next: string[]): TreeResult = listboxSame(next, r.checked) ? r : TreeResult(r, reportChecked=true, checked=next)
+fn treeOffKey(c: TreeCtx, key: string): bool = treeFlagAt(c.off, c.s.keys.indexOf(key))
+fn treeFollow(t: TreeSettings, c: TreeCtx, r: TreeResult, key: string): TreeResult = t.mode == "single" and t.automatic ? treePickedIn(r, treeChoose(r.memory, c.value, key, not treeOffKey(c, key))) : r
+fn treeStopIn(t: TreeSettings, c: TreeCtx): string = treeStopMarked(c.s, c.orderIx, c.off, c.preferred, c.remembered)
+fn treeToggleCheck(t: TreeSettings, c: TreeCtx, key: string): string[] = treeToggleMarked(c.s, c.off, c.checked, c.marks, key, t.strategy)
+
+fn treeActivateAt(t: TreeSettings, c: TreeCtx, key: string, at: number, shift: bool, mod: bool, r: TreeResult): TreeResult = at < 0 or treeFlagAt(c.off, at) ? r : TreeResult(treeOpenOnPress(t, c, key, at, treePickedIn(r, t.mode == "multiple" and shift ? treeExtend(c.m, c.value, c.order, c.options, key, treeStopIn(t, c), true, t.mode != "none") : (t.mode == "multiple" or mod) ? treeToggleOne(c.m, c.value, key, t.mode != "none", t.mode == "multiple") : treeChoose(c.m, c.value, key, t.mode != "none"))), action=key)
+fn treeOpenOnPress(t: TreeSettings, c: TreeCtx, key: string, at: number, r: TreeResult): TreeResult = treeBranchAt(c.items, c.s, at) and t.expandOnPress ? treeExpandTo(r, treeWithKey(c.expanded, key, not c.expanded.includes(key))) : r
+fn treeActivate(t: TreeSettings, c: TreeCtx, key: string, shift: bool, mod: bool): TreeResult = treeActivateAt(t, c, key, c.s.keys.indexOf(key), shift, mod, TreeResult(treeIdle(c), focus=key, remembered=key))
+fn treeIndicate(t: TreeSettings, c: TreeCtx, key: string, alt: bool): TreeResult = treeIndicateAt(c, key, c.s.keys.indexOf(key), alt, TreeResult(treeIdle(c), focus=key))
+fn treeIndicateAt(c: TreeCtx, key: string, at: number, alt: bool, r: TreeResult): TreeResult = at < 0 or treeFlagAt(c.off, at) ? r : treeExpandTo(TreeResult(r, remembered=key), alt ? (c.expanded.includes(key) ? treeDeepClose(c.s, treeEnds(c.s), c.expanded, at) : treeDeepOpen(c.items, c.s, treeEnds(c.s), c.expanded, at)) : treeWithKey(c.expanded, key, not c.expanded.includes(key)))
+fn treeTick(t: TreeSettings, c: TreeCtx, key: string): TreeResult = t.checkable ? treeCheckTo(TreeResult(treeIdle(c), focus=key), treeToggleCheck(t, c, key)) : TreeResult(treeIdle(c), focus=key)
+
+fn treeMoved(t: TreeSettings, c: TreeCtx, key: string, k: string, shift: bool, mod: bool, target: string): TreeResult = t.mode == "multiple" and shift and (not (k == "Home" or k == "End") or mod) ? treePickedIn(treeFocused(treePrevented(treeIdle(c)), target), treeExtend(c.m, c.value, c.order, c.options, target, key, true, true)) : shift ? treeFocused(treePrevented(treeIdle(c)), target) : treeFollow(t, c, treeFocused(treePrevented(treeIdle(c)), target), target)
+fn treeForwardOpen(t: TreeSettings, c: TreeCtx, at: number): TreeResult = treeForwardChild(t, c, treeFirstChild(c.s, treeEnds(c.s), c.s.keys.map((k, i) => t.focusableWhenDisabled or not treeFlagAt(c.off, i)), at))
+fn treeForwardChild(t: TreeSettings, c: TreeCtx, child: string): TreeResult = child == "" ? treePrevented(treeIdle(c)) : treeFollow(t, c, treeFocused(treePrevented(treeIdle(c)), child), child)
+fn treeForward(t: TreeSettings, c: TreeCtx, key: string, at: number, alt: bool): TreeResult = alt ? (treeFlagAt(c.off, at) ? treePrevented(treeIdle(c)) : treeExpandTo(treePrevented(treeIdle(c)), treeDeepOpen(c.items, c.s, treeEnds(c.s), c.expanded, at))) : not c.expanded.includes(key) ? (treeFlagAt(c.off, at) ? treeIdle(c) : treeExpandTo(treePrevented(treeIdle(c)), treeWithKey(c.expanded, key, true))) : treeForwardOpen(t, c, at)
+fn treeBackwardUp(t: TreeSettings, c: TreeCtx, parent: string): TreeResult = parent == "" ? treeIdle(c) : treeFollow(t, c, treeFocused(treePrevented(treeIdle(c)), parent), parent)
+fn treeBackward(t: TreeSettings, c: TreeCtx, key: string, at: number, alt: bool): TreeResult = treeBranchAt(c.items, c.s, at) and alt and not treeFlagAt(c.off, at) ? treeExpandTo(treePrevented(treeIdle(c)), treeDeepClose(c.s, treeEnds(c.s), c.expanded, at)) : treeBranchAt(c.items, c.s, at) and c.expanded.includes(key) and not treeFlagAt(c.off, at) ? treeExpandTo(treePrevented(treeIdle(c)), treeWithKey(c.expanded, key, false)) : treeBackwardUp(t, c, listboxAt(c.s.keys, treeNumAt(c.s.parents, at)))
+fn treeLabels(c: TreeCtx): string[] = c.orderIx.map(i => match c.items.at(i) { case some(item) => item.label, case none => "" })
+fn treeTypedFound(t: TreeSettings, c: TreeCtx, typed: ListboxMemory, found: string): TreeResult = found == "" ? TreeResult(treeIdle(c), memory=typed) : treeFollow(t, c, treeFocused(treePrevented(TreeResult(treeIdle(c), memory=typed)), found), found)
+fn treeTyped(t: TreeSettings, c: TreeCtx, key: string, typed: ListboxMemory): TreeResult = treeTypedFound(t, c, typed, listboxAt(c.order, listboxMatch(treeLabels(c), typed, c.order.indexOf(key))))
+fn treeSpace(t: TreeSettings, c: TreeCtx, key: string, shift: bool): TreeResult = t.checkable ? treeCheckTo(treePrevented(treeIdle(c)), treeToggleCheck(t, c, key)) : t.mode == "none" ? treeIdle(c) : treePickedIn(treePrevented(treeIdle(c)), t.mode == "multiple" and shift ? treeExtend(c.m, c.value, c.order, c.options, key, key, true, not treeOffKey(c, key)) : treeToggleOne(c.m, c.value, key, not treeOffKey(c, key), t.mode == "multiple"))
+fn treeKeyOther(t: TreeSettings, c: TreeCtx, key: string, at: number, k: string, shift: bool, mod: bool, alt: bool, now: number): TreeResult = k == (t.rtl ? "ArrowLeft" : "ArrowRight") and not mod ? (treeBranchAt(c.items, c.s, at) ? treeForward(t, c, key, at, alt) : treeIdle(c)) : k == (t.rtl ? "ArrowRight" : "ArrowLeft") and not mod ? treeBackward(t, c, key, at, alt) : k == "*" ? treeExpandTo(treePrevented(treeIdle(c)), treeAdding(c.expanded, treeSiblingBranches(c.items, c.s, c.off, at))) : mod and not shift and not alt and (k == "a" or k == "A") and t.mode == "multiple" ? treePickedIn(treePrevented(treeIdle(c)), treeToggleEvery(c.m, c.value, c.options)) : k == "Enter" and not mod and not alt ? treePrevented(treeActivate(t, c, key, shift, false)) : k == " " and not listboxLive(c.m, now) ? treeSpace(t, c, key, shift) : k.length == 1 and not mod and not alt ? treeTyped(t, c, key, listboxTyped(c.m, k, now)) : treeIdle(c)
+fn treeKey(t: TreeSettings, c: TreeCtx, key: string, k: string, shift: bool, mod: bool, alt: bool, now: number): TreeResult = c.s.keys.indexOf(key) < 0 ? treeIdle(c) : (alt ? "" : treeMove(c.order, key, k)) != "" ? treeMoved(t, c, key, k, shift, mod, treeMove(c.order, key, k)) : treeKeyOther(t, c, key, c.s.keys.indexOf(key), k, shift, mod, alt, now)
+
+component Tree
+  props
+    id: string
+    label: string
+    items: TreeItem[]
+    mode: enum<"none", "single", "multiple">
+    value: string[]
+    expanded: string[]
+    checkable: bool
+    checked: string[]
+    checkStrategy: enum<"leaf", "trunk", "branch", "independent">
+    activation: enum<"manual", "automatic">
+    expandOnPress: bool
+    current: string
+    disabled: bool
+    focusableWhenDisabled: bool
+    direction: enum<"ltr", "rtl">
+    onValueChange: action
+    onExpandedChange: action
+    onCheckedChange: action
+    onAction: action
+  state remembered = ""
+  state memory = listboxFresh()
+  derive itemPrefix = `${id}-item-`
+  derive settings = TreeSettings(mode=mode, checkable=checkable, strategy=checkStrategy, automatic=(activation == "automatic"), expandOnPress=expandOnPress, current=current, disabled=disabled, focusableWhenDisabled=focusableWhenDisabled, rtl=(direction == "rtl"))
+  action focused(key: string)
+    remembered = key
+  action applied(r: TreeResult)
+    memory = r.memory
+    remembered = r.remembered
+    if r.prevent
+      preventDefault()
+    if r.focus != ""
+      focus(`${itemPrefix}${encodeURIComponent(r.focus)}`)
+    if r.reportValue
+      onValueChange(r.value)
+    if r.reportExpanded
+      onExpandedChange(r.expanded)
+    if r.reportChecked
+      onCheckedChange(r.checked)
+    if r.action != ""
+      onAction(r.action)
+  action pressed(shape: TreeShape, sight: TreeSight, choice: TreeChoice, checks: TreeChecks, key: string, e: MouseEvent)
+    let s = treeCurrentShape(shape, items, checkable)
+    let v = treeCurrentSight(settings, s, shape.items == items, sight, expanded)
+    let c = treeStagedCtx(s, v, treeCurrentChoice(settings, s, shape.items == items and sight.settings == settings and sight.expanded == expanded, v, choice, value), treeCurrentChecks(settings, s, shape.items == items, checks, checked), memory, remembered)
+    applied(treeActivate(settings, c, key, e.shiftKey, e.ctrlKey or e.metaKey))
+  action indicated(shape: TreeShape, sight: TreeSight, choice: TreeChoice, checks: TreeChecks, key: string, e: MouseEvent)
+    let s = treeCurrentShape(shape, items, checkable)
+    let v = treeCurrentSight(settings, s, shape.items == items, sight, expanded)
+    let c = treeStagedCtx(s, v, treeCurrentChoice(settings, s, shape.items == items and sight.settings == settings and sight.expanded == expanded, v, choice, value), treeCurrentChecks(settings, s, shape.items == items, checks, checked), memory, remembered)
+    applied(treeIndicate(settings, c, key, e.altKey))
+  action ticked(shape: TreeShape, sight: TreeSight, choice: TreeChoice, checks: TreeChecks, key: string)
+    let s = treeCurrentShape(shape, items, checkable)
+    let v = treeCurrentSight(settings, s, shape.items == items, sight, expanded)
+    let c = treeStagedCtx(s, v, treeCurrentChoice(settings, s, shape.items == items and sight.settings == settings and sight.expanded == expanded, v, choice, value), treeCurrentChecks(settings, s, shape.items == items, checks, checked), memory, remembered)
+    applied(treeTick(settings, c, key))
+  action keyed(shape: TreeShape, sight: TreeSight, choice: TreeChoice, checks: TreeChecks, key: string, k: string, e: KeyboardEvent)
+    let s = treeCurrentShape(shape, items, checkable)
+    let v = treeCurrentSight(settings, s, shape.items == items, sight, expanded)
+    let c = treeStagedCtx(s, v, treeCurrentChoice(settings, s, shape.items == items and sight.settings == settings and sight.expanded == expanded, v, choice, value), treeCurrentChecks(settings, s, shape.items == items, checks, checked), memory, remembered)
+    applied(treeKey(settings, c, key, k, e.shiftKey, e.ctrlKey or e.metaKey, e.altKey, performanceNow()))
+    if k == " "
+      preventDefault()
+  view
+    column id=id testId=id role="tree" aria-label=label aria-disabled=disabled direction=direction gap=0 padding=2
+      for outline in [treeShape(items)] key=id
+        for shape in [treeShapeEnded(outline, checkable)] key=id
+          for sight in [treeSight(settings, shape, expanded)] key=id
+            for choice in [treeChoice(settings, shape, sight, value)] key=id
+              for marked in [treeMarks(settings, shape, checked)] key=id
+                for checks in [treeChecks(settings, shape, marked)] key=id
+                  for row in treeSightRows(settings, shape, sight, choice, checks, remembered) key=row.value
+                    TreeRowPart(row=row, prefix=id, selectable=(mode != "none"), checkable=checkable, rtl=(direction == "rtl"), pressed=pressed(shape, sight, choice, checks, row.value), keyed=keyed(shape, sight, choice, checks, row.value), focused=focused(row.value), indicated=indicated(shape, sight, choice, checks, row.value), ticked=ticked(shape, sight, choice, checks, row.value))
+
+component TreeRowPart
+  props
+    row: TreeRow
+    prefix: string
+    selectable: bool
+    checkable: bool
+    rtl: bool
+    pressed: action
+    keyed: action
+    focused: action
+    indicated: action
+    ticked: action
+  view
+    if row.branch and selectable and checkable
+      row id=`${prefix}-item-${row.part}` testId=`${prefix}-item-${row.part}` role="treeitem" aria-level=row.level aria-disabled=row.disabled aria-current=(row.current ? "page" : "") aria-labelledby=`${prefix}-label-${row.part}` tabindex=(row.stop ? 0 : -1) press=pressed key=keyed focus=focused flex-direction="row" align-items="center" gap=4 min-height=28 padding-left=(rtl ? 4 : (row.level - 1) * 16 + 4) padding-right=(rtl ? (row.level - 1) * 16 + 4 : 4) opacity=(row.disabled ? 0.5 : 1) background-color=(row.selected ? "-exact-separator" : "transparent") aria-expanded=row.expanded aria-selected=row.selected aria-checked=(row.checked == "true")
+        if row.branch
+          text (row.expanded ? "▾" : "▸") id=`${prefix}-indicator-${row.part}` testId=`${prefix}-indicator-${row.part}` aria-hidden=true tabindex=-1 press=indicated width="1rem" flex-shrink=0 text-align="center"
+        else
+          box width="1rem" flex-shrink=0 aria-hidden=true
+        if checkable
+          text (row.checked == "true" ? "✓" : row.checked == "mixed" ? "–" : "") id=`${prefix}-check-${row.part}` testId=`${prefix}-check-${row.part}` aria-hidden=true tabindex=-1 press=ticked width="1rem" height="1rem" flex-shrink=0 line-height="1rem" border-width=1 border-style="solid" border-color="-exact-separator" border-radius=3 text-align="center"
+        if row.href != ""
+          link href=row.href id=`${prefix}-label-${row.part}` testId=`${prefix}-label-${row.part}` tabindex=-1 min-width=0 overflow-wrap="anywhere"
+            text row.label
+        else
+          text row.label id=`${prefix}-label-${row.part}` testId=`${prefix}-label-${row.part}` min-width=0 overflow-wrap="anywhere"
+    else if row.branch and selectable and not checkable
+      row id=`${prefix}-item-${row.part}` testId=`${prefix}-item-${row.part}` role="treeitem" aria-level=row.level aria-disabled=row.disabled aria-current=(row.current ? "page" : "") aria-labelledby=`${prefix}-label-${row.part}` tabindex=(row.stop ? 0 : -1) press=pressed key=keyed focus=focused flex-direction="row" align-items="center" gap=4 min-height=28 padding-left=(rtl ? 4 : (row.level - 1) * 16 + 4) padding-right=(rtl ? (row.level - 1) * 16 + 4 : 4) opacity=(row.disabled ? 0.5 : 1) background-color=(row.selected ? "-exact-separator" : "transparent") aria-expanded=row.expanded aria-selected=row.selected
+        if row.branch
+          text (row.expanded ? "▾" : "▸") id=`${prefix}-indicator-${row.part}` testId=`${prefix}-indicator-${row.part}` aria-hidden=true tabindex=-1 press=indicated width="1rem" flex-shrink=0 text-align="center"
+        else
+          box width="1rem" flex-shrink=0 aria-hidden=true
+        if checkable
+          text (row.checked == "true" ? "✓" : row.checked == "mixed" ? "–" : "") id=`${prefix}-check-${row.part}` testId=`${prefix}-check-${row.part}` aria-hidden=true tabindex=-1 press=ticked width="1rem" height="1rem" flex-shrink=0 line-height="1rem" border-width=1 border-style="solid" border-color="-exact-separator" border-radius=3 text-align="center"
+        if row.href != ""
+          link href=row.href id=`${prefix}-label-${row.part}` testId=`${prefix}-label-${row.part}` tabindex=-1 min-width=0 overflow-wrap="anywhere"
+            text row.label
+        else
+          text row.label id=`${prefix}-label-${row.part}` testId=`${prefix}-label-${row.part}` min-width=0 overflow-wrap="anywhere"
+    else if row.branch and not selectable and checkable
+      row id=`${prefix}-item-${row.part}` testId=`${prefix}-item-${row.part}` role="treeitem" aria-level=row.level aria-disabled=row.disabled aria-current=(row.current ? "page" : "") aria-labelledby=`${prefix}-label-${row.part}` tabindex=(row.stop ? 0 : -1) press=pressed key=keyed focus=focused flex-direction="row" align-items="center" gap=4 min-height=28 padding-left=(rtl ? 4 : (row.level - 1) * 16 + 4) padding-right=(rtl ? (row.level - 1) * 16 + 4 : 4) opacity=(row.disabled ? 0.5 : 1) background-color=(row.selected ? "-exact-separator" : "transparent") aria-expanded=row.expanded aria-checked=(row.checked == "true")
+        if row.branch
+          text (row.expanded ? "▾" : "▸") id=`${prefix}-indicator-${row.part}` testId=`${prefix}-indicator-${row.part}` aria-hidden=true tabindex=-1 press=indicated width="1rem" flex-shrink=0 text-align="center"
+        else
+          box width="1rem" flex-shrink=0 aria-hidden=true
+        if checkable
+          text (row.checked == "true" ? "✓" : row.checked == "mixed" ? "–" : "") id=`${prefix}-check-${row.part}` testId=`${prefix}-check-${row.part}` aria-hidden=true tabindex=-1 press=ticked width="1rem" height="1rem" flex-shrink=0 line-height="1rem" border-width=1 border-style="solid" border-color="-exact-separator" border-radius=3 text-align="center"
+        if row.href != ""
+          link href=row.href id=`${prefix}-label-${row.part}` testId=`${prefix}-label-${row.part}` tabindex=-1 min-width=0 overflow-wrap="anywhere"
+            text row.label
+        else
+          text row.label id=`${prefix}-label-${row.part}` testId=`${prefix}-label-${row.part}` min-width=0 overflow-wrap="anywhere"
+    else if row.branch and not selectable and not checkable
+      row id=`${prefix}-item-${row.part}` testId=`${prefix}-item-${row.part}` role="treeitem" aria-level=row.level aria-disabled=row.disabled aria-current=(row.current ? "page" : "") aria-labelledby=`${prefix}-label-${row.part}` tabindex=(row.stop ? 0 : -1) press=pressed key=keyed focus=focused flex-direction="row" align-items="center" gap=4 min-height=28 padding-left=(rtl ? 4 : (row.level - 1) * 16 + 4) padding-right=(rtl ? (row.level - 1) * 16 + 4 : 4) opacity=(row.disabled ? 0.5 : 1) background-color=(row.selected ? "-exact-separator" : "transparent") aria-expanded=row.expanded
+        if row.branch
+          text (row.expanded ? "▾" : "▸") id=`${prefix}-indicator-${row.part}` testId=`${prefix}-indicator-${row.part}` aria-hidden=true tabindex=-1 press=indicated width="1rem" flex-shrink=0 text-align="center"
+        else
+          box width="1rem" flex-shrink=0 aria-hidden=true
+        if checkable
+          text (row.checked == "true" ? "✓" : row.checked == "mixed" ? "–" : "") id=`${prefix}-check-${row.part}` testId=`${prefix}-check-${row.part}` aria-hidden=true tabindex=-1 press=ticked width="1rem" height="1rem" flex-shrink=0 line-height="1rem" border-width=1 border-style="solid" border-color="-exact-separator" border-radius=3 text-align="center"
+        if row.href != ""
+          link href=row.href id=`${prefix}-label-${row.part}` testId=`${prefix}-label-${row.part}` tabindex=-1 min-width=0 overflow-wrap="anywhere"
+            text row.label
+        else
+          text row.label id=`${prefix}-label-${row.part}` testId=`${prefix}-label-${row.part}` min-width=0 overflow-wrap="anywhere"
+    else if not row.branch and selectable and checkable
+      row id=`${prefix}-item-${row.part}` testId=`${prefix}-item-${row.part}` role="treeitem" aria-level=row.level aria-disabled=row.disabled aria-current=(row.current ? "page" : "") aria-labelledby=`${prefix}-label-${row.part}` tabindex=(row.stop ? 0 : -1) press=pressed key=keyed focus=focused flex-direction="row" align-items="center" gap=4 min-height=28 padding-left=(rtl ? 4 : (row.level - 1) * 16 + 4) padding-right=(rtl ? (row.level - 1) * 16 + 4 : 4) opacity=(row.disabled ? 0.5 : 1) background-color=(row.selected ? "-exact-separator" : "transparent") aria-selected=row.selected aria-checked=(row.checked == "true")
+        if row.branch
+          text (row.expanded ? "▾" : "▸") id=`${prefix}-indicator-${row.part}` testId=`${prefix}-indicator-${row.part}` aria-hidden=true tabindex=-1 press=indicated width="1rem" flex-shrink=0 text-align="center"
+        else
+          box width="1rem" flex-shrink=0 aria-hidden=true
+        if checkable
+          text (row.checked == "true" ? "✓" : row.checked == "mixed" ? "–" : "") id=`${prefix}-check-${row.part}` testId=`${prefix}-check-${row.part}` aria-hidden=true tabindex=-1 press=ticked width="1rem" height="1rem" flex-shrink=0 line-height="1rem" border-width=1 border-style="solid" border-color="-exact-separator" border-radius=3 text-align="center"
+        if row.href != ""
+          link href=row.href id=`${prefix}-label-${row.part}` testId=`${prefix}-label-${row.part}` tabindex=-1 min-width=0 overflow-wrap="anywhere"
+            text row.label
+        else
+          text row.label id=`${prefix}-label-${row.part}` testId=`${prefix}-label-${row.part}` min-width=0 overflow-wrap="anywhere"
+    else if not row.branch and selectable and not checkable
+      row id=`${prefix}-item-${row.part}` testId=`${prefix}-item-${row.part}` role="treeitem" aria-level=row.level aria-disabled=row.disabled aria-current=(row.current ? "page" : "") aria-labelledby=`${prefix}-label-${row.part}` tabindex=(row.stop ? 0 : -1) press=pressed key=keyed focus=focused flex-direction="row" align-items="center" gap=4 min-height=28 padding-left=(rtl ? 4 : (row.level - 1) * 16 + 4) padding-right=(rtl ? (row.level - 1) * 16 + 4 : 4) opacity=(row.disabled ? 0.5 : 1) background-color=(row.selected ? "-exact-separator" : "transparent") aria-selected=row.selected
+        if row.branch
+          text (row.expanded ? "▾" : "▸") id=`${prefix}-indicator-${row.part}` testId=`${prefix}-indicator-${row.part}` aria-hidden=true tabindex=-1 press=indicated width="1rem" flex-shrink=0 text-align="center"
+        else
+          box width="1rem" flex-shrink=0 aria-hidden=true
+        if checkable
+          text (row.checked == "true" ? "✓" : row.checked == "mixed" ? "–" : "") id=`${prefix}-check-${row.part}` testId=`${prefix}-check-${row.part}` aria-hidden=true tabindex=-1 press=ticked width="1rem" height="1rem" flex-shrink=0 line-height="1rem" border-width=1 border-style="solid" border-color="-exact-separator" border-radius=3 text-align="center"
+        if row.href != ""
+          link href=row.href id=`${prefix}-label-${row.part}` testId=`${prefix}-label-${row.part}` tabindex=-1 min-width=0 overflow-wrap="anywhere"
+            text row.label
+        else
+          text row.label id=`${prefix}-label-${row.part}` testId=`${prefix}-label-${row.part}` min-width=0 overflow-wrap="anywhere"
+    else if not row.branch and not selectable and checkable
+      row id=`${prefix}-item-${row.part}` testId=`${prefix}-item-${row.part}` role="treeitem" aria-level=row.level aria-disabled=row.disabled aria-current=(row.current ? "page" : "") aria-labelledby=`${prefix}-label-${row.part}` tabindex=(row.stop ? 0 : -1) press=pressed key=keyed focus=focused flex-direction="row" align-items="center" gap=4 min-height=28 padding-left=(rtl ? 4 : (row.level - 1) * 16 + 4) padding-right=(rtl ? (row.level - 1) * 16 + 4 : 4) opacity=(row.disabled ? 0.5 : 1) background-color=(row.selected ? "-exact-separator" : "transparent") aria-checked=(row.checked == "true")
+        if row.branch
+          text (row.expanded ? "▾" : "▸") id=`${prefix}-indicator-${row.part}` testId=`${prefix}-indicator-${row.part}` aria-hidden=true tabindex=-1 press=indicated width="1rem" flex-shrink=0 text-align="center"
+        else
+          box width="1rem" flex-shrink=0 aria-hidden=true
+        if checkable
+          text (row.checked == "true" ? "✓" : row.checked == "mixed" ? "–" : "") id=`${prefix}-check-${row.part}` testId=`${prefix}-check-${row.part}` aria-hidden=true tabindex=-1 press=ticked width="1rem" height="1rem" flex-shrink=0 line-height="1rem" border-width=1 border-style="solid" border-color="-exact-separator" border-radius=3 text-align="center"
+        if row.href != ""
+          link href=row.href id=`${prefix}-label-${row.part}` testId=`${prefix}-label-${row.part}` tabindex=-1 min-width=0 overflow-wrap="anywhere"
+            text row.label
+        else
+          text row.label id=`${prefix}-label-${row.part}` testId=`${prefix}-label-${row.part}` min-width=0 overflow-wrap="anywhere"
+    else
+      row id=`${prefix}-item-${row.part}` testId=`${prefix}-item-${row.part}` role="treeitem" aria-level=row.level aria-disabled=row.disabled aria-current=(row.current ? "page" : "") aria-labelledby=`${prefix}-label-${row.part}` tabindex=(row.stop ? 0 : -1) press=pressed key=keyed focus=focused flex-direction="row" align-items="center" gap=4 min-height=28 padding-left=(rtl ? 4 : (row.level - 1) * 16 + 4) padding-right=(rtl ? (row.level - 1) * 16 + 4 : 4) opacity=(row.disabled ? 0.5 : 1) background-color=(row.selected ? "-exact-separator" : "transparent")
+        if row.branch
+          text (row.expanded ? "▾" : "▸") id=`${prefix}-indicator-${row.part}` testId=`${prefix}-indicator-${row.part}` aria-hidden=true tabindex=-1 press=indicated width="1rem" flex-shrink=0 text-align="center"
+        else
+          box width="1rem" flex-shrink=0 aria-hidden=true
+        if checkable
+          text (row.checked == "true" ? "✓" : row.checked == "mixed" ? "–" : "") id=`${prefix}-check-${row.part}` testId=`${prefix}-check-${row.part}` aria-hidden=true tabindex=-1 press=ticked width="1rem" height="1rem" flex-shrink=0 line-height="1rem" border-width=1 border-style="solid" border-color="-exact-separator" border-radius=3 text-align="center"
+        if row.href != ""
+          link href=row.href id=`${prefix}-label-${row.part}` testId=`${prefix}-label-${row.part}` tabindex=-1 min-width=0 overflow-wrap="anywhere"
+            text row.label
+        else
+          text row.label id=`${prefix}-label-${row.part}` testId=`${prefix}-label-${row.part}` min-width=0 overflow-wrap="anywhere"
