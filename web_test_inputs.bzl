@@ -107,6 +107,20 @@ WEB_TEST_CONTRACTS = {
         "menubar.contract",
         "roving.contract",
     ],
+    "meter": [
+        "meter.contract",
+        "progress.contract",
+    ],
+    "number": [
+        "number.contract",
+    ],
+    "number-input": [
+        "field.contract",
+        "input.contract",
+        "label.contract",
+        "number-input.contract",
+        "number.contract",
+    ],
     "otp-input": [
         "alert-dialog.contract",
         "button.contract",
@@ -114,6 +128,12 @@ WEB_TEST_CONTRACTS = {
         "input.contract",
         "label.contract",
         "otp-input.contract",
+    ],
+    "password-input": [
+        "field.contract",
+        "input.contract",
+        "label.contract",
+        "password-input.contract",
     ],
     "popover": [
         "button.contract",
@@ -180,7 +200,11 @@ WEB_TEST_CONTRACTS = {
         "listbox.contract",
         "menu.contract",
         "menubar.contract",
+        "meter.contract",
+        "number-input.contract",
+        "number.contract",
         "otp-input.contract",
+        "password-input.contract",
         "popover.contract",
         "progress.contract",
         "radio.contract",

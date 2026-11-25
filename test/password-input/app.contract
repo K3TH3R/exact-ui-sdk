@@ -1,0 +1,134 @@
+use Field from "exact-ui-sdk/field"
+use PasswordInput from "exact-ui-sdk/password-input"
+
+fn passwordPage(page: string): bool = ["password-input", "password-input-default-visible", "password-input-disabled", "password-input-read-only", "password-input-new-password", "password-input-cancel", "password-input-rtl"].includes(page)
+
+shape PasswordVariant
+  id: string
+  title: string
+  value: string
+  visible: bool
+  autocomplete: string
+  disabled: bool
+  readOnly: bool
+  rtl: bool
+  refuse: bool
+  hint: string
+
+fn passwordVariant(id: string, title: string, value: string, visible: bool, autocomplete: string, disabled: bool, readOnly: bool, rtl: bool, refuse: bool, hint: string): PasswordVariant = PasswordVariant(id=id, title=title, value=value, visible=visible, autocomplete=autocomplete, disabled=disabled, readOnly=readOnly, rtl=rtl, refuse=refuse, hint=hint)
+fn passwordVariants(): PasswordVariant[] = [
+  passwordVariant("default", "Default", "", false, "current-password", false, false, false, false, ""),
+  passwordVariant("default-visible", "Shown at first", "", true, "current-password", false, false, false, false, ""),
+  passwordVariant("default-value", "With a value", "hunter22", false, "current-password", false, false, false, false, ""),
+  passwordVariant("new-password", "A new password", "", false, "new-password", false, false, false, false, "Password managers offer a strong new password."),
+  passwordVariant("disabled", "Disabled", "", false, "current-password", true, false, false, false, ""),
+  passwordVariant("read-only", "Read-only", "hunter22", false, "current-password", false, true, false, false, "The toggle still shows it."),
+  passwordVariant("rtl", "Right to left", "\u{5E9}\u{5DC}\u{5D5}\u{5DD}", false, "current-password", false, false, true, false, ""),
+  passwordVariant("field", "In a field", "", false, "current-password", false, false, false, false, "At least 8 characters."),
+  passwordVariant("controlled", "Controlled visible", "", false, "current-password", false, false, false, false, ""),
+  passwordVariant("cancel", "Refused changes", "", false, "current-password", false, false, false, true, "")
+]
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if passwordPage(page)
+        column direction=(page == "password-input-rtl" ? "rtl" : "ltr")
+          PasswordPage(startVisible=(page == "password-input-default-visible"), disabled=(page == "password-input-disabled"), readOnly=(page == "password-input-read-only"), autocomplete=(page == "password-input-new-password" ? "new-password" : "current-password"), refuse=(page == "password-input-cancel"))
+      else if page == "password-input-kitchen-sink"
+        KitchenPage()
+      else
+        button "Password input page" testId="page-password-input" press=showPage("password-input")
+        button "Password shown at first" testId="page-password-input-default-visible" press=showPage("password-input-default-visible")
+        button "Disabled password input" testId="page-password-input-disabled" press=showPage("password-input-disabled")
+        button "Read-only password input" testId="page-password-input-read-only" press=showPage("password-input-read-only")
+        button "New password input" testId="page-password-input-new-password" press=showPage("password-input-new-password")
+        button "Password input that refuses changes" testId="page-password-input-cancel" press=showPage("password-input-cancel")
+        button "Right-to-left password input" testId="page-password-input-rtl" press=showPage("password-input-rtl")
+        button "Password input kitchen sink page" testId="page-password-input-kitchen-sink" press=showPage("password-input-kitchen-sink")
+
+shape PasswordPageState
+  persisted: bool
+
+component PasswordPage
+  props
+    startVisible: bool
+    disabled: bool
+    readOnly: bool
+    autocomplete: string
+    refuse: bool
+  state email = "ada@example.com"
+  state password = ""
+  state visible = startVisible
+  state lastAction = ""
+  resource page = exactPage() as shape PasswordPageState
+  action pageHidden
+    if page.persisted and visible
+      visible = false
+      lastAction = "visible: false"
+  task hiding key=page.persisted
+    change(pageHidden)
+  action emailed(text: string)
+    email = text
+  action typed(text: string)
+    password = text
+  action shown(next: bool)
+    if not refuse
+      visible = next
+      lastAction = `visible: ${next}`
+  action reveal
+    let next = not visible
+    visible = next
+    lastAction = `visible: ${next}`
+  action submitted
+    lastAction = `submitted as ${visible ? "text" : "password"}`
+  action reset
+    password = ""
+    email = "ada@example.com"
+  view
+    column gap=8 testId="password-page"
+      button "Before" testId="password-before"
+      column gap=8 role="form" aria-label="Sign in"
+        column gap=8 role="group" aria-label="Account"
+          Field(id="email", label="Email", hint="", error="", value=email, autocomplete="email", inputMode="email", onInput=emailed, onSubmit=submitted)
+          PasswordInput(id="password", label="Password", hint="At least 8 characters.", error="", value=password, visible=visible, toggleLabel="Show password", autocomplete=autocomplete, disabled=disabled, readOnly=readOnly, onInput=typed, onVisibleChange=shown, onSubmit=submitted)
+        row gap=8
+          button "Sign in" testId="password-submit" press=submitted
+          button "Reset" testId="password-reset" press=reset
+      button "Reveal with controller" testId="password-controller" press=reveal
+      button "After" testId="password-after"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text password testId="password-value" aria-hidden=true
+
+component KitchenPage
+  view
+    column gap=12 testId="password-kitchen"
+      for v in passwordVariants() key=v.id
+        KitchenCard(variant=v)
+
+component KitchenCard
+  props
+    variant: PasswordVariant
+  state value = variant.value
+  state visible = variant.visible
+  action typed(text: string)
+    value = text
+  action shown(next: bool)
+    if not variant.refuse
+      visible = next
+  action submitted
+    visible = false
+  action hide
+    visible = false
+  action show
+    visible = true
+  view
+    column gap=4 testId=`ks-${variant.id}` direction=(variant.rtl ? "rtl" : "ltr")
+      PasswordInput(id=`ks-${variant.id}-password`, label=variant.title, hint=variant.hint, error="", value=value, visible=visible, toggleLabel="Show password", autocomplete=variant.autocomplete, disabled=variant.disabled, readOnly=variant.readOnly, onInput=typed, onVisibleChange=shown, onSubmit=submitted)
+      if variant.id == "controlled"
+        row gap=4
+          button "Show" testId=`ks-${variant.id}-show` press=show
+          button "Hide" testId=`ks-${variant.id}-hide` press=hide

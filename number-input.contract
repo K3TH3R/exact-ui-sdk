@@ -1,0 +1,456 @@
+use FieldMessages, fieldDescription from "./field.contract"
+use Label from "./label.contract"
+use NumberSymbols, decimalsOf, formatNumberWith, isPartialNumberWith, maxOnGrid, numberBase, numberPrecision, numberSnapAt, numberStepAt, numberSymbols, numberTopOf, numberWithin, parseNumberWith, roundTo, stepFromKey from "./number.contract"
+
+fn numberInputStep(step: number, format: string): number = step > 0 ? step : format == "percent" ? 0.01 : 1
+fn numberInputLarge(largeStep: number, step: number): number = largeStep > 0 ? largeStep : step * 10
+fn numberInputSmall(smallStep: number, step: number): number = smallStep > 0 ? smallStep : roundTo(step / 10, decimalsOf(step) + 1)
+fn numberInputNegative(lo: option<number>): bool = match lo { case some(l) => l < 0, case none => true }
+fn numberInputMode(lo: option<number>, step: number, s: NumberSymbols): string = numberInputNegative(lo) ? "text" : decimalsOf(step) > 0 or s.currencyDigits > 0 ? "decimal" : "numeric"
+fn numberInputBelow(value: option<number>, lo: option<number>): bool = match value { case some(v) => (match lo { case some(l) => v <= l, case none => false }), case none => false }
+fn numberInputAbove(value: option<number>, top: option<number>): bool = match value { case some(v) => (match top { case some(t) => v >= t, case none => false }), case none => false }
+fn numberInputLive(draft: option<string>, seen: option<number>, value: option<number>, typed: option<number>, confirmed: bool): option<string> = match draft { case some(t) => (seen == value or (not confirmed and typed == value) ? some(t) : none), case none => none }
+fn numberInputStart(d: NumberInputDraft, value: option<number>, s: NumberSymbols): option<number> = numberInputFrom(numberInputLive(d.text, d.seen, value, d.typed, d.confirmed), match d.text { case some(t) => parseNumberWith(t, s), case none => none }, value)
+fn numberInputNoDraft(): NumberInputDraft = NumberInputDraft(text=none, seen=none, typed=none, confirmed=false)
+fn numberInputShown(live: option<string>, displayed: string): string = match live { case some(t) => t, case none => displayed }
+fn numberInputFrom(live: option<string>, typed: option<number>, value: option<number>): option<number> = match live { case some(t) => (t.trim() == "" ? none : match typed { case some(p) => some(p), case none => value }), case none => value }
+fn numberInputMove(from: option<number>, steps: number, size: string, lo: option<number>, hi: option<number>, n: NumberInputGrid): number = numberInputMoveFrom(match from { case some(v) => v, case none => 0 }, steps, match from { case some(v) => size, case none => "step" }, lo, hi, n)
+fn numberInputMoveFrom(from: number, steps: number, size: string, lo: option<number>, hi: option<number>, n: NumberInputGrid): number = size == "large" ? numberSnapAt(numberWithin(from + steps * n.large, lo, hi), lo, n.step, n.base, n.places, n.top) : numberStepAt(from, steps, lo, size == "small" ? n.small : n.step, n.base, size == "small" ? n.smallPlaces : n.places, size == "small" ? n.smallTop : n.top)
+fn numberInputWithin(parsed: option<number>, lo: option<number>, hi: option<number>): bool = match parsed { case some(p) => numberWithin(p, lo, hi) == p, case none => false }
+fn numberInputCommitted(live: option<string>, parsed: option<number>, value: option<number>, lo: option<number>, hi: option<number>, n: NumberInputGrid): option<number> = match live { case some(text) => (text.trim() == "" ? none : match parsed { case some(p) => some(numberSnapAt(numberWithin(p, lo, hi), lo, n.step, n.base, n.places, n.top)), case none => value }), case none => value }
+fn numberInputMoves(live: option<string>, value: option<number>, lo: option<number>, hi: option<number>, n: NumberInputGrid, s: NumberSymbols): NumberInputMoves = numberInputMovesParsed(live, match live { case some(t) => parseNumberWith(t, s), case none => none }, value, lo, hi, n)
+fn numberInputMovesParsed(live: option<string>, parsed: option<number>, value: option<number>, lo: option<number>, hi: option<number>, n: NumberInputGrid): NumberInputMoves = numberInputMovesFrom(live, numberInputCommitted(live, parsed, value, lo, hi, n), numberInputFrom(live, parsed, value), value, lo, n)
+fn numberInputMovesFrom(live: option<string>, committed: option<number>, from: option<number>, value: option<number>, lo: option<number>, n: NumberInputGrid): NumberInputMoves = numberInputMovesAt(live, committed, match from { case some(v) => v, case none => 0 }, from == none, value, lo, n)
+fn numberInputMovesAt(live: option<string>, committed: option<number>, base: number, empty: bool, value: option<number>, lo: option<number>, n: NumberInputGrid): NumberInputMoves = numberInputMovesWith(live, committed, base, empty, value, lo, n, numberStepAt(base, 1, lo, n.step, n.base, n.places, n.top), numberStepAt(base, 0 - 1, lo, n.step, n.base, n.places, n.top))
+fn numberInputMovesWith(live: option<string>, committed: option<number>, base: number, empty: bool, value: option<number>, lo: option<number>, n: NumberInputGrid, up: number, down: number): NumberInputMoves = NumberInputMoves(live=live, committed=committed, up=up, down=down, upLarge=(empty ? up : numberSnapAt(numberWithin(base + n.large, lo, n.top), lo, n.step, n.base, n.places, n.top)), downLarge=(empty ? down : numberSnapAt(numberWithin(base - n.large, lo, n.top), lo, n.step, n.base, n.places, n.top)), upSmall=(empty ? up : numberStepAt(base, 1, lo, n.small, n.base, n.smallPlaces, n.smallTop)), downSmall=(empty ? down : numberStepAt(base, 0 - 1, lo, n.small, n.base, n.smallPlaces, n.smallTop)), upBlocked=numberInputAbove(value, n.top), downBlocked=numberInputBelow(value, lo), upSmallBlocked=numberInputAbove(value, n.smallTop))
+fn numberInputPick(m: NumberInputMoves, direction: number, size: string): number = size == "large" ? (direction > 0 ? m.upLarge : m.downLarge) : size == "small" ? (direction > 0 ? m.upSmall : m.downSmall) : (direction > 0 ? m.up : m.down)
+fn numberInputStuck(m: NumberInputMoves, direction: number, size: string): bool = direction > 0 ? (size == "small" ? m.upSmallBlocked : m.upBlocked) : m.downBlocked
+fn numberInputBlocked(value: option<number>, lo: option<number>, top: option<number>, direction: number): bool = direction > 0 ? numberInputAbove(value, top) : numberInputBelow(value, lo)
+fn numberInputGrid(lo: option<number>, hi: option<number>, step: number, largeStep: number, small: number): NumberInputGrid = numberInputGridAt(lo, hi, step, largeStep, small, numberBase(lo), numberPrecision(lo, step), numberPrecision(lo, small))
+fn numberInputGridAt(lo: option<number>, hi: option<number>, step: number, largeStep: number, small: number, base: number, places: number, smallPlaces: number): NumberInputGrid = NumberInputGrid(step=step, large=numberInputLarge(largeStep, step), small=small, base=base, places=places, smallPlaces=smallPlaces, top=numberTopOf(base, hi, step, places), smallTop=numberTopOf(base, hi, small, smallPlaces))
+
+shape NumberInputDraft
+  text: option<string>
+  seen: option<number>
+  typed: option<number>
+  confirmed: bool
+
+shape NumberInputMoves
+  live: option<string>
+  committed: option<number>
+  up: number
+  down: number
+  upLarge: number
+  downLarge: number
+  upSmall: number
+  downSmall: number
+  upBlocked: bool
+  downBlocked: bool
+  upSmallBlocked: bool
+
+shape NumberInputGrid
+  step: number
+  large: number
+  small: number
+  base: number
+  places: number
+  smallPlaces: number
+  top: option<number>
+  smallTop: option<number>
+
+component NumberInput
+  props
+    id: string
+    label: string
+    hint: string
+    error: string
+    value: option<number>
+    min: option<number>
+    max: option<number>
+    step: number
+    largeStep: number
+    smallStep: number
+    format: string
+    wheel: bool
+    disabled: bool
+    readOnly: bool
+    decrementLabel: string
+    incrementLabel: string
+    decrementDisabled: bool
+    incrementDisabled: bool
+    onChange: action
+    onCommit: action
+  state told = false
+  action noted(d: NumberInputDraft)
+    told = true
+  view
+    NumberInputSettled(id=id, label=label, hint=hint, error=error, value=value, min=min, max=max, format=format, wheel=wheel, disabled=disabled, readOnly=readOnly, decrementLabel=decrementLabel, incrementLabel=incrementLabel, decrementDisabled=decrementDisabled, incrementDisabled=incrementDisabled, onChange=onChange, onCommit=onCommit, step=numberInputStep(step, format), largeStep=largeStep, small=numberInputSmall(smallStep, numberInputStep(step, format)), symbols=numberSymbols(format), onFrom=noted)
+
+component NumberInputScrubbed
+  props
+    id: string
+    label: string
+    hint: string
+    error: string
+    value: option<number>
+    min: option<number>
+    max: option<number>
+    step: number
+    largeStep: number
+    smallStep: number
+    format: string
+    wheel: bool
+    disabled: bool
+    readOnly: bool
+    decrementLabel: string
+    incrementLabel: string
+    decrementDisabled: bool
+    incrementDisabled: bool
+    onChange: action
+    onCommit: action
+    scrubLabel: string
+    scrubOrientation: enum<"horizontal", "vertical">
+    pixelsPerStep: number
+  state typing = NumberInputDraft(text=none, seen=none, typed=none, confirmed=false)
+  action drafted(d: NumberInputDraft)
+    typing = d
+  view
+    column gap=4 min-width=0
+      NumberScrubField(id=`${id}-scrub`, label=scrubLabel, control=id, value=value, start=numberInputStart(typing, value, numberSymbols(format)), min=min, max=max, grid=numberInputGrid(min, max, numberInputStep(step, format), largeStep, numberInputSmall(smallStep, numberInputStep(step, format))), orientation=scrubOrientation, pixelsPerStep=pixelsPerStep, disabled=disabled, readOnly=readOnly, onChange=onChange, onCommit=onCommit)
+      NumberInputSettled(id=id, label=label, hint=hint, error=error, value=value, min=min, max=max, format=format, wheel=wheel, disabled=disabled, readOnly=readOnly, decrementLabel=decrementLabel, incrementLabel=incrementLabel, decrementDisabled=decrementDisabled, incrementDisabled=incrementDisabled, onChange=onChange, onCommit=onCommit, step=numberInputStep(step, format), largeStep=largeStep, small=numberInputSmall(smallStep, numberInputStep(step, format)), symbols=numberSymbols(format), onFrom=drafted)
+
+component NumberInputSettled
+  props
+    id: string
+    label: string
+    hint: string
+    error: string
+    value: option<number>
+    min: option<number>
+    max: option<number>
+    step: number
+    largeStep: number
+    small: number
+    format: string
+    symbols: NumberSymbols
+    wheel: bool
+    disabled: bool
+    readOnly: bool
+    decrementLabel: string
+    incrementLabel: string
+    decrementDisabled: bool
+    incrementDisabled: bool
+    onChange: action
+    onCommit: action
+    onFrom: action
+  view
+    NumberInputField(id=id, label=label, hint=hint, error=error, value=value, min=min, max=max, wheel=wheel, disabled=disabled, readOnly=readOnly, decrementLabel=decrementLabel, incrementLabel=incrementLabel, decrementDisabled=decrementDisabled, incrementDisabled=incrementDisabled, onChange=onChange, onCommit=onCommit, symbols=symbols, grid=numberInputGrid(min, max, step, largeStep, small), displayed=formatNumberWith(value, symbols, format, step), mode=numberInputMode(min, step, symbols), onFrom=onFrom)
+
+component NumberInputField
+  props
+    id: string
+    label: string
+    hint: string
+    error: string
+    value: option<number>
+    min: option<number>
+    max: option<number>
+    symbols: NumberSymbols
+    grid: NumberInputGrid
+    displayed: string
+    mode: string
+    wheel: bool
+    disabled: bool
+    readOnly: bool
+    decrementLabel: string
+    incrementLabel: string
+    decrementDisabled: bool
+    incrementDisabled: bool
+    onChange: action
+    onCommit: action
+    onFrom: action
+  state draft: option<string> = none
+  state typed: option<number> = none
+  state seen: option<number> = none
+  state confirmed = false
+  state echo = ""
+  state pending = false
+  state start: option<number> = none
+  state keyed = false
+  state focused = false
+  state pointed = 0
+  state inside = false
+  state touched = false
+  state touchX = 0
+  state touchY = 0
+  action stepped(next: number, stuck: bool, byKey: bool, now: bool)
+    if not disabled and not readOnly and not stuck
+      let changes = some(next) != value
+      if changes
+        onChange(some(next))
+      if now
+        if changes or pending
+          if not pending
+            start = value
+          pending = true
+          keyed = false
+          echo = "commit"
+          setRangeText(id, "", 0, 0)
+      else if changes
+        if not pending
+          start = value
+        pending = true
+        keyed = byKey
+      draft = none
+      onFrom(numberInputNoDraft())
+  action refused(e: InputEvent)
+    if not e.isComposing and e.inputType.startsWith("insert") and (match e.data { case some(d) => not isPartialNumberWith(`${e.value.slice(0, e.selectionStart)}${d}${e.value.slice(e.selectionEnd)}`, symbols, numberInputNegative(min)), case none => false })
+      preventDefault()
+  action edited(text: string, e: InputEvent)
+    if e.inputType == "insertReplacementText" and echo != ""
+      let asked = echo
+      echo = ""
+      if asked == "commit"
+        if pending and value != start
+          onCommit(value)
+        pending = false
+        keyed = false
+      else if draft != none
+        if value == seen or value == typed
+          seen = value
+          confirmed = true
+          onFrom(NumberInputDraft(text=draft, seen=value, typed=typed, confirmed=true))
+        else
+          draft = none
+          pending = false
+          keyed = false
+          onFrom(numberInputNoDraft())
+    else
+      let parsed = parseNumberWith(text, symbols)
+      let next = text.trim() == "" ? none : parsed
+      draft = some(text)
+      typed = parsed
+      seen = value
+      confirmed = false
+      onFrom(NumberInputDraft(text=some(text), seen=value, typed=parsed, confirmed=false))
+      if next != value and (text.trim() == "" or numberInputWithin(parsed, min, max))
+        onChange(next)
+        if not pending
+          start = value
+        pending = true
+        keyed = false
+      if not e.isComposing
+        echo = "confirm"
+        setRangeText(id, "", e.selectionEnd, e.selectionEnd)
+  action commitText(m: NumberInputMoves)
+    if not disabled and not readOnly
+      if m.live != none
+        if m.committed != value
+          onChange(m.committed)
+        if (pending or m.committed != value) and m.committed != (pending ? start : value)
+          onCommit(m.committed)
+      else if draft == none and pending and value != start
+        onCommit(value)
+      draft = none
+      pending = false
+      keyed = false
+      onFrom(numberInputNoDraft())
+  action keyedDown(m: NumberInputMoves, k: string, e: KeyboardEvent)
+    if k == "Enter"
+      commitText(m)
+    else if not e.ctrlKey and not e.metaKey
+      let move = stepFromKey(k, e.shiftKey, e.altKey, e.isComposing, "horizontal", "ltr", "vertical")
+      if move.kind == "step" and (k.startsWith("Arrow") or not e.altKey)
+        preventDefault()
+        stepped(numberInputPick(m, move.direction, move.size), numberInputStuck(m, move.direction, move.size), true, false)
+      else if move.kind == "bound" and not e.altKey and not disabled and not readOnly
+        let bound = move.bound == "min" ? min : grid.top
+        if bound != none
+          preventDefault()
+          draft = none
+          onFrom(numberInputNoDraft())
+          if bound != value
+            onChange(bound)
+            if not pending
+              start = value
+            pending = true
+            keyed = true
+  action keyedUp(k: string)
+    if pending and keyed
+      if value != start
+        onCommit(value)
+      pending = false
+      keyed = false
+  action gained
+    focused = true
+  action lost(m: NumberInputMoves)
+    focused = false
+    commitText(m)
+  action wheeled(m: NumberInputMoves, e: WheelEvent)
+    if wheel and focused and not e.ctrlKey and max(e.deltaX, 0 - e.deltaX) <= max(e.deltaY, 0 - e.deltaY) and e.deltaY != 0
+      preventDefault()
+      stepped(numberInputPick(m, e.deltaY < 0 ? 1 : 0 - 1, e.shiftKey ? "large" : e.altKey ? "small" : "step"), numberInputStuck(m, e.deltaY < 0 ? 1 : 0 - 1, e.shiftKey ? "large" : e.altKey ? "small" : "step"), false, false)
+  action held(direction: number, m: NumberInputMoves, e: PointerEvent)
+    preventDefault()
+    if e.button == 0 and e.pointerType != "mouse"
+      touched = true
+      touchX = e.clientX
+      touchY = e.clientY
+    if e.button == 0 and not readOnly and e.pointerType == "mouse"
+      pointed = direction
+      inside = true
+      focus(id)
+      stepped(numberInputPick(m, direction, e.shiftKey ? "large" : "step"), numberInputStuck(m, direction, e.shiftKey ? "large" : "step"), false, false)
+  action hovered(on: bool)
+    inside = on
+  action released(m: NumberInputMoves, e: PointerEvent)
+    let scrolled = touched and max(max(e.clientX - touchX, touchX - e.clientX), max(e.clientY - touchY, touchY - e.clientY)) >= 10
+    let mouse = pointed != 0
+    touched = false
+    if mouse and (not inside or numberInputStuck(m, pointed, "step"))
+      pointed = 0
+    if (mouse or scrolled) and pending and not keyed
+      if value != start
+        onCommit(value)
+      pending = false
+  action clicked(direction: number, m: NumberInputMoves, e: MouseEvent)
+    let fromPointer = pointed == direction
+    pointed = 0
+    if not fromPointer and not readOnly
+      stepped(numberInputPick(m, direction, e.shiftKey ? "large" : "step"), numberInputStuck(m, direction, e.shiftKey ? "large" : "step"), false, true)
+  view
+    column gap=4 min-width=0
+      Label(id=`${id}-label`, control=id, label=label, disabled=disabled)
+      NumberInputControl(id=id, error=error, shown=numberInputShown(numberInputLive(draft, seen, value, typed, confirmed), displayed), mode=mode, disabled=disabled, readOnly=readOnly, decrementLabel=decrementLabel, incrementLabel=incrementLabel, decrementDisabled=decrementDisabled, incrementDisabled=incrementDisabled, lowered=(decrementDisabled or disabled or readOnly or numberInputBelow(value, min)), raised=(incrementDisabled or disabled or readOnly or numberInputAbove(value, grid.top)), moves=numberInputMoves(numberInputLive(draft, seen, value, typed, confirmed), value, min, max, grid, symbols), onRefuse=refused, onEdit=edited, onKey=keyedDown, onKeyUp=keyedUp, onFocus=gained, onBlur=lost, onWheel=wheeled, onHeld=held, onHover=hovered, onReleased=released, onClicked=clicked)
+      FieldMessages(id=id, hint=hint, error=error)
+
+component NumberInputControl
+  props
+    id: string
+    error: string
+    shown: string
+    mode: string
+    disabled: bool
+    readOnly: bool
+    decrementLabel: string
+    incrementLabel: string
+    decrementDisabled: bool
+    incrementDisabled: bool
+    lowered: bool
+    raised: bool
+    moves: NumberInputMoves
+    onRefuse: action
+    onEdit: action
+    onKey: action
+    onKeyUp: action
+    onFocus: action
+    onBlur: action
+    onWheel: action
+    onHeld: action
+    onHover: action
+    onReleased: action
+    onClicked: action
+  view
+    row id=`${id}-group` testId=`${id}-group` role="group" align-items="stretch" gap=4 min-width=0
+      NumberInputButton(id=`${id}-decrement`, control=id, text="\u{2212}", label=decrementLabel, blocked=lowered, native=decrementDisabled, readOnly=readOnly, held=onHeld(0 - 1, moves), hovered=onHover, released=onReleased(moves), clicked=onClicked(0 - 1, moves))
+      input id=id testId=id type="text" value=shown inputmode=mode autocomplete="off" autocorrect="off" spellcheck=false disabled=disabled readonly=readOnly aria-labelledby=`${id}-label` aria-describedby=fieldDescription(id, error) aria-invalid=(error != "") beforeinput=onRefuse input=onEdit key=onKey(moves) keyup=onKeyUp focus=onFocus blur=onBlur(moves) wheel=onWheel(moves) min-width=0 flex-grow=1 flex-shrink=1 width="6rem" box-sizing="border-box"
+      NumberInputButton(id=`${id}-increment`, control=id, text="+", label=incrementLabel, blocked=raised, native=incrementDisabled, readOnly=readOnly, held=onHeld(1, moves), hovered=onHover, released=onReleased(moves), clicked=onClicked(1, moves))
+
+component NumberInputButton
+  props
+    id: string
+    control: string
+    text: string
+    label: string
+    blocked: bool
+    native: bool
+    readOnly: bool
+    held: action
+    hovered: action
+    released: action
+    clicked: action
+  view
+    button text id=id testId=id aria-label=label tabindex=-1 aria-controls=control disabled=(native or (blocked and not readOnly)) aria-disabled=blocked pointerdown=held pointerup=released press=clicked hover=hovered user-select="none" touch-action="manipulation"
+
+component NumberScrubArea
+  props
+    id: string
+    label: string
+    control: string
+    value: option<number>
+    min: option<number>
+    max: option<number>
+    step: number
+    largeStep: number
+    smallStep: number
+    format: string
+    orientation: enum<"horizontal", "vertical">
+    pixelsPerStep: number
+    disabled: bool
+    readOnly: bool
+    onChange: action
+    onCommit: action
+  view
+    NumberScrubField(id=id, label=label, control=control, value=value, start=value, min=min, max=max, grid=numberInputGrid(min, max, numberInputStep(step, format), largeStep, numberInputSmall(smallStep, numberInputStep(step, format))), orientation=orientation, pixelsPerStep=pixelsPerStep, disabled=disabled, readOnly=readOnly, onChange=onChange, onCommit=onCommit)
+
+component NumberScrubField
+  props
+    id: string
+    label: string
+    control: string
+    value: option<number>
+    start: option<number>
+    min: option<number>
+    max: option<number>
+    grid: NumberInputGrid
+    orientation: enum<"horizontal", "vertical">
+    pixelsPerStep: number
+    disabled: bool
+    readOnly: bool
+    onChange: action
+    onCommit: action
+  state dragging = false
+  state dragged = false
+  state startX = 0
+  state startY = 0
+  state lastX = 0
+  state lastY = 0
+  state distance = 0
+  state origin: option<number> = none
+  action began(e: PointerEvent)
+    if e.button == 0 and not disabled and not readOnly
+      preventDefault()
+      dragging = true
+      dragged = false
+      startX = e.clientX
+      startY = e.clientY
+      lastX = e.clientX
+      lastY = e.clientY
+      distance = 0
+      origin = value
+  action moved(e: PointerEvent)
+    if dragging
+      let size = pixelsPerStep > 0 ? pixelsPerStep : 2
+      let travelled = distance + (orientation == "vertical" ? lastY - e.clientY : e.clientX - lastX)
+      let steps = travelled < 0 ? ceil(travelled / size) : floor(travelled / size)
+      let sized = e.shiftKey ? "large" : e.altKey ? "small" : "step"
+      lastX = e.clientX
+      lastY = e.clientY
+      distance = travelled - steps * size
+      if not dragged and (max(e.clientX - startX, startX - e.clientX) >= 3 or max(e.clientY - startY, startY - e.clientY) >= 3)
+        dragged = true
+      if steps != 0 and not numberInputBlocked(value, min, sized == "small" ? grid.smallTop : grid.top, steps)
+        let next = some(numberInputMove(start, steps, sized, min, max, grid))
+        if next != value
+          onChange(next)
+  action ended
+    if dragging
+      dragging = false
+      if value != origin
+        onCommit(value)
+      if not dragged
+        focus(control)
+        setSelectionRange(control, 0, 1000000)
+  view
+    row id=id testId=id pointerdown=began pointermove=moved pointerup=ended user-select="none" touch-action="none" cursor=(orientation == "vertical" ? "ns-resize" : "ew-resize") align-items="center" min-height=24 opacity=(disabled ? 0.5 : 1)
+      text label

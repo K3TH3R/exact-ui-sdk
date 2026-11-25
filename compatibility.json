@@ -6370,6 +6370,677 @@
         "Menubar in WebKit opens a menu with ArrowDown, moves to the next menu with ArrowRight and returns to its trigger with Escape"
       ]
     },
+    "meter": {
+      "implementation": "meter.contract",
+      "upstream": {
+        "packages/core/test/after-mount.test.ts": {
+          "meter › names values for every option and prop it doesn't skip": "inapplicable: tests the option schema the JavaScript primitive exports"
+        },
+        "packages/core/test/leaks.test.ts": {
+          "meter › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "packages/core/test/meter.test.ts": {
+          "meter parts › a meter reads its range and value": {
+            "tests": [
+              "Meter named Storage reads its range 0 to 100 and its value 60 as 60%",
+              "Meter indicator of Storage is as wide as 60% of its track",
+              "Meter in a right-to-left layout fills its track from the right edge",
+              "Meter value, bounds, value text, fill, shown value and percentage follow upstream's meter over every reading in the recorded corpus"
+            ],
+            "gap": "the --meter-value CSS variable"
+          },
+          "meter parts › a meter has no status attributes, at any value": [
+            "Meter value, bounds, value text, fill, shown value and percentage follow upstream's meter over every reading in the recorded corpus"
+          ],
+          "meter parts › parts receive the value and where it sits": {
+            "tests": [
+              "Meter named Score sets its value 3 between 1 and 5, half way",
+              "Meter helpers give where a value sits and its shown percentage, and a value that is not a number reads as the minimum",
+              "Meter value, bounds, value text, fill, shown value and percentage follow upstream's meter over every reading in the recorded corpus"
+            ],
+            "gap": "custom rendering"
+          },
+          "meter parts › a value outside the bounds reads as the nearest bound": [
+            "Meter Storage filled past its maximum reads as the maximum and fills the track",
+            "Meter value, bounds, value text, fill, shown value and percentage follow upstream's meter over every reading in the recorded corpus"
+          ],
+          "meter parts › a value that isn't a number reads as the minimum": [
+            "Meter helpers give where a value sits and its shown percentage, and a value that is not a number reads as the minimum",
+            "Meter value, bounds, value text, fill, shown value and percentage follow upstream's meter over every reading in the recorded corpus"
+          ],
+          "meter parts › a unit format reads the value itself": {
+            "tests": [
+              "Meter named Disk shows and reads its caller's text, 128 GB"
+            ],
+            "gap": "Intl.NumberFormat options as the format"
+          },
+          "meter parts › a value label receives a value and a percent that are never null": {
+            "tests": [
+              "Meter named Requests reads its value label, 750 of 1000 requests, and shows 75%",
+              "Meter helpers give where a value sits and its shown percentage, and a value that is not a number reads as the minimum"
+            ],
+            "inapplicable": "passes getValueLabel a function, where a Contract caller passes text it computes from the value with meterPercent and meterText"
+          },
+          "meter parts › a new value updates every part": {
+            "tests": [
+              "Meter Fill raises Storage to 80 and Reset puts it back to 60"
+            ],
+            "gap": "the --meter-value CSS variable"
+          },
+          "meter labels › the meter stays named while any of its labels is on the page": "inapplicable: counts Label parts as they bind and unbind, where a Contract Meter draws its one label itself"
+        },
+        "packages/core/test/server-references.test.ts": {
+          "a meter is named by its label in the server's HTML": "gap: server rendering",
+          "a meter without a label points at none once it binds": "gap: a meter named by aria-label without a visible label"
+        },
+        "packages/core/test/unchanged-render.test.ts": {
+          "meter › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call"
+        },
+        "tests/specs/meter.a11y.spec.ts": {
+          "no axe violations at rest": {
+            "tests": [
+              "Meter page exposes Before, the Storage, Requests, Disk and Score meters and Fill, in order, with no findings"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations with a value past the maximum": {
+            "tests": [
+              "Meter past its maximum has no findings"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "accessibility tree": [
+            "Meter page exposes Before, the Storage, Requests, Disk and Score meters and Fill, in order, with no findings"
+          ],
+          "only a meter without a label or aria-label warns in development, whatever its value text": "inapplicable: adds web component meters through the DOM and listens for the JavaScript primitive's development warning"
+        },
+        "tests/specs/meter.enhancements.spec.ts": {
+          "the meter exposes where its value sits as a CSS variable": "gap: the --meter-value CSS variable"
+        },
+        "tests/specs/meter.render.spec.ts": {
+          "custom rendering › a meter rendered as a section keeps its role and value": "gap: custom rendering",
+          "custom rendering › render functions receive the meter's state": "gap: custom rendering"
+        },
+        "tests/specs/meter.rtl.spec.ts": {
+          "the indicator starts at the right edge of the track": [
+            "Meter in a right-to-left layout fills its track from the right edge"
+          ]
+        },
+        "tests/specs/meter.spec.ts": {
+          "a meter is named by its label and reads its value": [
+            "Meter named Storage reads its range 0 to 100 and its value 60 as 60%"
+          ],
+          "the value part shows the formatted value": [
+            "Meter value part of Storage shows the formatted value, 60%"
+          ],
+          "the indicator is as wide as the value": [
+            "Meter indicator of Storage is as wide as 60% of its track"
+          ],
+          "a new value updates the meter": [
+            "Meter Fill raises Storage to 80 and Reset puts it back to 60"
+          ],
+          "min and max set where the value sits": [
+            "Meter named Score sets its value 3 between 1 and 5, half way"
+          ],
+          "a unit format reads the value itself": {
+            "tests": [
+              "Meter named Disk shows and reads its caller's text, 128 GB"
+            ],
+            "gap": "Intl.NumberFormat options as the format"
+          },
+          "a value label replaces the formatted value for screen readers": [
+            "Meter named Requests reads its value label, 750 of 1000 requests, and shows 75%"
+          ],
+          "a value above the maximum reads as the maximum and fills the track": [
+            "Meter Storage filled past its maximum reads as the maximum and fills the track"
+          ]
+        },
+        "tests/specs/meter.sr.spec.ts": {
+          "announcements while reading meters": {
+            "tests": [
+              "Meter named Storage reads its range 0 to 100 and its value 60 as 60%",
+              "Meter named Score sets its value 3 between 1 and 5, half way",
+              "Meter named Disk shows and reads its caller's text, 128 GB",
+              "Meter named Requests reads its value label, 750 of 1000 requests, and shows 75%"
+            ],
+            "inapplicable": "needs a screen reader or its spoken log, which the Exact driver lacks"
+          }
+        },
+        "tests/specs/meter.ssr.spec.ts": {
+          "meters hydrate without mismatches, and stay named": "gap: server rendering"
+        }
+      },
+      "tests": [
+        "Meter named Storage reads its range 0 to 100 and its value 60 as 60%",
+        "Meter value part of Storage shows the formatted value, 60%",
+        "Meter indicator of Storage is as wide as 60% of its track",
+        "Meter Fill raises Storage to 80 and Reset puts it back to 60",
+        "Meter named Score sets its value 3 between 1 and 5, half way",
+        "Meter named Disk shows and reads its caller's text, 128 GB",
+        "Meter named Requests reads its value label, 750 of 1000 requests, and shows 75%",
+        "Meter Storage filled past its maximum reads as the maximum and fills the track",
+        "Meter helpers give where a value sits and its shown percentage, and a value that is not a number reads as the minimum",
+        "Meter page exposes Before, the Storage, Requests, Disk and Score meters and Fill, in order, with no findings",
+        "Meter past its maximum has no findings",
+        "Meter in a right-to-left layout fills its track from the right edge",
+        "Meter value, bounds, value text, fill, shown value and percentage follow upstream's meter over every reading in the recorded corpus",
+        "Meter page has no layout finding at the largest text size",
+        "WebKit: meter fills its track from the start in either direction and keeps its range attributes"
+      ]
+    },
+    "number-input": {
+      "implementation": "number-input.contract",
+      "upstream": {
+        "packages/core/test/after-mount.test.ts": {
+          "number input › names values for every option and prop it doesn't skip": "inapplicable: tests the option schema the JavaScript primitive exports"
+        },
+        "packages/core/test/agent.test.ts": {
+          "agent › a number input at its max still takes actions, though its increment button is disabled": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent › a number input takes its field's name, not the name of a step button before it": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent act › a number field refuses text with grouped digits, which would read as the first group": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/disabled-everywhere.test.ts": {
+          "a component disabled by its disabled option › number input › marks every part a person uses disabled": {
+            "tests": [
+              "Number input disabled disables both fields and every step button, and presses change nothing"
+            ],
+            "gap": "data attributes"
+          },
+          "a component disabled by its disabled option › number input › changes nothing when its parts are pressed": [
+            "Number input disabled disables both fields and every step button, and presses change nothing",
+            "Number input with a built-in drag handle does nothing while the field is disabled or read-only"
+          ],
+          "a component disabled by its disabled option › number input › shows an agent it disabled, with no actions": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a component disabled by a disabled fieldset › number input › marks every part a person uses disabled": "gap: disabling by a field set",
+          "a component disabled by a disabled fieldset › number input › changes nothing when its parts are pressed": "gap: disabling by a field set",
+          "a component disabled by a disabled fieldset › number input › shows an agent it disabled, with no actions": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/drag-session.test.ts": {
+          "a held stepper stops stepping once its number input leaves the page": "gap: repeating the step while a step button is held",
+          "a held stepper commits nothing when its number input leaves the page": "gap: repeating the step while a step button is held",
+          "a held stepper that leaves the page stops for good, and its release commits nothing": "gap: repeating the step while a step button is held",
+          "a new press on a stepper that the old hold's commit disabled steps nothing": "gap: repeating the step while a step button is held"
+        },
+        "packages/core/test/fieldset.test.ts": {
+          "a disabled fieldset disables Number Input, and enabling it enables it again": "gap: disabling by a field set"
+        },
+        "packages/core/test/history-live.test.ts": {
+          "undo preserves an unfinished human edit with default coalescing: false": "inapplicable: tests upstream's agent history and staged changes",
+          "undo preserves an unfinished human edit with default coalescing: true": "inapplicable: tests upstream's agent history and staged changes",
+          "seek preserves an unfinished human edit with default coalescing: false": "inapplicable: tests upstream's agent history and staged changes",
+          "seek preserves an unfinished human edit with default coalescing: true": "inapplicable: tests upstream's agent history and staged changes"
+        },
+        "packages/core/test/history.test.ts": {
+          "undo acknowledges decimal restoration with refusal false": "inapplicable: tests upstream's agent history and staged changes",
+          "undo acknowledges decimal restoration with refusal true": "inapplicable: tests upstream's agent history and staged changes",
+          "seek acknowledges decimal restoration with refusal false": "inapplicable: tests upstream's agent history and staged changes",
+          "seek acknowledges decimal restoration with refusal true": "inapplicable: tests upstream's agent history and staged changes"
+        },
+        "packages/core/test/leaks.test.ts": {
+          "number input › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "packages/core/test/number-input-wheel.test.ts": {
+          "the wheel steps a focused number input, unless the page canceled the event": {
+            "tests": [
+              "Number input with the wheel turned on steps a focused Quantity up and down, and commits as focus leaves"
+            ],
+            "gap": "a wheel turn a handler around the field already canceled"
+          }
+        },
+        "packages/core/test/number-input.test.ts": {
+          "number input › shows its value formatted, and submits the number as is": {
+            "tests": [
+              "Number input starts with its value formatted: Quantity 1 and Amount $1,234.50",
+              "Number input Save shows the quantity and the amount as numbers, quantity=1&amount=1234.5"
+            ],
+            "inapplicable": "its hidden input submits the number with a form, which Contract does not have; the caller holds the number as is"
+          },
+          "number input › a button's state tells a value at its bound from a disabled field": {
+            "tests": [
+              "Number input Decrease quantity at the minimum is disabled, and Increase quantity is not",
+              "Number input disabled disables both fields and every step button, and presses change nothing",
+              "Number input End and the increment button stop at 9, the highest value on a step 3 grid up to 10, and Alt with ArrowUp then takes the small step to 9.3"
+            ],
+            "gap": "data attributes"
+          },
+          "number input › End and the increment button stop at the highest value on the step grid": [
+            "Number input End and the increment button stop at 9, the highest value on a step 3 grid up to 10, and Alt with ArrowUp then takes the small step to 9.3"
+          ],
+          "number input › the default small step has no floating point noise": [
+            "Number input the default small step of a 0.7 step has no floating point noise: Alt with ArrowUp from 1 gives 1.05"
+          ],
+          "number input › a disabled button is disabled on its own, even in a read-only field": {
+            "tests": [
+              "Number input read-only with its increment disabled by its caller disables Increase natively and marks both buttons aria-disabled",
+              "Number input Increase quantity disabled by its caller is disabled, steps nothing when pressed, and Decrease quantity still steps"
+            ],
+            "gap": "data attributes"
+          },
+          "number input › a new format shows the value again": [
+            "Number input a new format shows the value again: 19.99 becomes $19.99",
+            "Number input text typed before the format changes is read in the new format as focus leaves: 25 becomes 25%"
+          ],
+          "number input › typing follows the value only while it's a number within the bounds": {
+            "tests": [
+              "Number input typing follows the value only while it is a number within the bounds, and a commit clamps it"
+            ],
+            "gap": "change reasons"
+          },
+          "number input › text shown with the step's decimals reads back, like a currency by name": "gap: Intl.NumberFormat options beyond the style and the currency, such as units, compact notation, a currency shown by name, accounting signs and fraction digits",
+          "number input › a percent without a step keeps a typed percent and steps by one percent": {
+            "tests": [
+              "Number input a percent without a step reads a typed 25% as 0.25, steps by one percent and takes ten for PageUp"
+            ],
+            "gap": "a controller"
+          },
+          "number input › a percent with fraction digits keeps a typed percent": "gap: Intl.NumberFormat options beyond the style and the currency, such as units, compact notation, a currency shown by name, accounting signs and fraction digits",
+          "number input › steps from empty start at 0, within the bounds": [
+            "Number input steps from empty start at 0 within the bounds: Increase gives the minimum 5, and Decrease without one gives -1"
+          ],
+          "number input › a commit after a value set from outside reports the user's change back to an earlier value": {
+            "tests": [
+              "Number input a commit after the caller sets the value again reports the change back to the earlier value",
+              "Number input text typed into a field gives way to a value its caller sets meanwhile, which focus leaving keeps",
+              "Number input text typed and accepted gives way to the value its caller resets while focus stays, and focus leaving commits nothing",
+              "Number input text typed gives way for good once its caller moves the value away and back"
+            ],
+            "gap": "change reasons"
+          },
+          "number input › a controlled value commits what Enter clamped it to, before its owner passes it back": {
+            "tests": [
+              "Number input a controlled value commits what Enter clamped it to: 12 for a typed 20 and 1 for a typed 0"
+            ],
+            "gap": "change reasons"
+          },
+          "number input › an uncontrolled value commits what onValueChange replaced it with": "gap: an uncontrolled value: a commit by Enter or focus leaving reports the value the field asked for, as upstream's controlled field does, where upstream's uncontrolled field reports the value its onValueChange put in place",
+          "number input › a step keeps its value when onValueChange blurs the field and the text isn't a number": "inapplicable: its onValueChange calls the primitive's commitText while the step runs, which a Contract caller cannot reach",
+          "number input › a step keeps its value when onValueChange blurs the field and the text is empty": "inapplicable: its onValueChange calls the primitive's commitText while the step runs, which a Contract caller cannot reach",
+          "number input › a step keeps its value when onValueChange blurs the field and the text is the value": "inapplicable: its onValueChange calls the primitive's commitText while the step runs, which a Contract caller cannot reach",
+          "number input › a controller step leaves nothing for the next blur to commit": "gap: a controller",
+          "number input › asks for the keyboard each platform needs": {
+            "tests": [
+              "Number input asks for a decimal keypad for Amount and a numeric one for Quantity, and the plain keyboard where negatives are allowed",
+              "Number input the negative card asks for the plain keyboard, which has a minus key on every phone",
+              "Number input a currency on whole steps still asks for a decimal keypad"
+            ],
+            "gap": "the keyboard each platform needs: a numeric pad with a minus key on Android and the plain keyboard only on an iPhone for a field that takes negatives, where it asks for the plain keyboard everywhere"
+          }
+        },
+        "packages/core/test/orientation.test.ts": {
+          "orientation › a typo renders the default orientation in every component": "inapplicable: renders a misspelled orientation, which the Contract type enum<\"horizontal\", \"vertical\"> refuses when the app builds"
+        },
+        "packages/core/test/unchanged-render.test.ts": {
+          "number input › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call"
+        },
+        "tests/specs/number-input.a11y.spec.ts": {
+          "no axe violations at first": {
+            "tests": [
+              "Number input page has no findings at first"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations when disabled or read-only": {
+            "tests": [
+              "Number input disabled disables both fields and every step button, and presses change nothing",
+              "Number input read-only keeps Quantity focusable, refuses ArrowUp and its buttons, and marks it read-only"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations when a required field is empty": {
+            "tests": [
+              "Number input empty Quantity shows nothing, has no findings, and ArrowUp starts it at its minimum"
+            ],
+            "gap": "required marking",
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "the input is named and described by its field": [
+            "Number input fields are named by their labels and Quantity is described by its hint, Up to 99."
+          ],
+          "the buttons point at the input they step": [
+            "Number input step buttons control the input they step"
+          ],
+          "the accessibility tree": [
+            "Number input group holds Decrease quantity, disabled, Quantity at 1 and Increase quantity, in order"
+          ]
+        },
+        "tests/specs/number-input.enhancements.spec.ts": {
+          "Page Up and Page Down step by the large step": [
+            "Number input PageUp and PageDown step Quantity by the large step"
+          ],
+          "a form reset returns every field to its default": {
+            "tests": [
+              "Number input Reset puts back each value its caller started with, and Save then shows quantity=1&amount=1234.5"
+            ],
+            "inapplicable": "its Reset is a form reset, which Contract does not have; the caller puts its own values back"
+          },
+          "a typed value snaps to the step when focus leaves": [
+            "Number input a typed 2.6 in Quantity snaps to 3 as focus leaves and commits quantity:3"
+          ],
+          "Enter commits and formats what's typed": [
+            "Number input Enter formats a typed 12.345 in Amount as $12.35 and commits amount:12.35"
+          ],
+          "holding an arrow key commits once, when the key comes up": [
+            "Number input holding ArrowUp steps Quantity on every repeat and commits once, as the key comes up"
+          ],
+          "a field with cents asks for a decimal keypad": [
+            "Number input asks for a decimal keypad for Amount and a numeric one for Quantity, and the plain keyboard where negatives are allowed"
+          ],
+          "a scrub steps by distance, whatever the speed": {
+            "tests": [
+              "Number input a 20 px scrub across Drag to adjust raises Amount by ten cents, and 20 px back puts it back",
+              "Number input with a built-in drag handle starts a drag from text typed into the field: 1010, 20 px left, commits 1000"
+            ],
+            "gap": "pointer lock and a drawn cursor while scrubbing"
+          },
+          "a scrub that doesn't move commits nothing": [
+            "Number input a press on Drag to adjust without moving commits nothing",
+            "Number input with a built-in drag handle focuses the field with its text selected on a press that does not move"
+          ]
+        },
+        "tests/specs/number-input.kitchen-sink.spec.ts": {
+          "every number input kitchen sink variant works": {
+            "tests": [
+              "Number input kitchen-sink cards each render, step up and commit from the keyboard where they can, and reset, rendered under a for"
+            ],
+            "gap": [
+              "a locale of its own or of the page around it, apart from the app's",
+              "Intl.NumberFormat options beyond the style and the currency, such as units, compact notation, a currency shown by name, accounting signs and fraction digits",
+              "required marking",
+              "disabling by a field set",
+              "a controller"
+            ],
+            "inapplicable": "its outside and field-required cards need a form element, which Contract does not have"
+          }
+        },
+        "tests/specs/number-input.rtl.spec.ts": {
+          "ArrowUp increases it and ArrowDown decreases it": [
+            "Number input in a right-to-left layout: ArrowUp raises Quantity, ArrowDown lowers it, and Amount reads $1,234.50"
+          ],
+          "formatted values read the same right to left": [
+            "Number input in a right-to-left layout: ArrowUp raises Quantity, ArrowDown lowers it, and Amount reads $1,234.50"
+          ]
+        },
+        "tests/specs/number-input.scrub.spec.ts": {
+          "scrub areas › a scrub area nested deep inside the number input drives it": [
+            "Number input scrub area nested three columns deep drives Width",
+            "Number input with a built-in drag handle steps by distance and commits once as the drag ends",
+            "Number input with a built-in drag handle starts a drag from text typed into the field: 1010, 20 px left, commits 1000",
+            "Number input with a built-in drag handle starts a drag after a step from the stepped value"
+          ],
+          "scrub areas › a scrub area outside the number input drives it through its controller": [
+            "Number input scrub area in a group outside the field drives Width and commits 110"
+          ],
+          "scrub areas › a scrub area rendered as a table header cell drives the number input": "gap: custom rendering",
+          "scrub areas › two scrub areas drive one number input": [
+            "Number input two scrub areas drive one Width, each committing as its drag ends",
+            "Number input text typed into Width gives way to a scrub, and focus leaving keeps the scrubbed 130",
+            "Number input with a built-in drag handle starts a drag after its caller resets the value from that value, not the dropped text"
+          ],
+          "scrub areas › Shift with a scrub steps by the large step": [
+            "Number input Shift with a scrub steps Width by the large step",
+            "Number input with a built-in drag handle steps by distance and commits once as the drag ends"
+          ],
+          "scrub areas › Alt with a scrub steps by the small step": [
+            "Number input Alt with a scrub steps Width by the small step"
+          ],
+          "scrub areas › a click without moving focuses the input with its text selected": [
+            "Number input a press on a scrub area without moving focuses Width with its text selected and commits nothing",
+            "Number input with a built-in drag handle focuses the field with its text selected on a press that does not move"
+          ],
+          "scrub areas › a drag inside a link doesn't follow it": "inapplicable: wraps the scrub area in a link through the DOM, and following a link leaves the driver's agent page, which ends the run",
+          "scrub areas › a drag selects no text and leaves focus where it was": [
+            "Number input a scrub selects no text and leaves focus where it was"
+          ],
+          "Alt with an arrow key steps by the small step": [
+            "Number input Alt with ArrowUp and ArrowDown steps Width by the small step"
+          ],
+          "a scrub steps by distance where the browser refuses pointer lock": [
+            "Number input scrub area nested three columns deep drives Width",
+            "Number input with a built-in drag handle steps by distance and commits once as the drag ends",
+            "Number input with a built-in drag handle steps by a touch dragged across it"
+          ]
+        },
+        "tests/specs/number-input.spec.ts": {
+          "keyboard › starts with its default value, formatted": [
+            "Number input starts with its value formatted: Quantity 1 and Amount $1,234.50"
+          ],
+          "keyboard › ArrowUp and ArrowDown step the value": [
+            "Number input ArrowUp and ArrowDown step Quantity and report each value"
+          ],
+          "keyboard › full-width digits from an input method commit as a number": [
+            "Number input full-width digits typed into an empty Quantity commit as 12 on Enter",
+            "Number input leaves an edit an input method composes to it, and refuses a plain one that cannot become a number"
+          ],
+          "keyboard › Shift with an arrow key steps by the large step": [
+            "Number input Shift with ArrowUp steps Quantity by the large step, to 11"
+          ],
+          "keyboard › Home and End go to the minimum and the maximum": [
+            "Number input End and Home go to the maximum and the minimum of Quantity",
+            "Number input leaves Control with an arrow key and Alt with Home or End to the browser"
+          ],
+          "keyboard › stepping stops at the bounds": [
+            "Number input ArrowDown at the minimum of Quantity keeps 1"
+          ],
+          "keyboard › steps keep cents exact": [
+            "Number input three ArrowUps keep the cents of Amount exact, $1,234.53"
+          ],
+          "keyboard › the buttons aren't in the tab order": [
+            "Number input Tab from Before reaches Quantity, then Amount, passing over the step buttons and the scrub area"
+          ],
+          "typing › typing a number changes the value": [
+            "Number input typing 42 into Quantity reports quantity:42 at once, and commits nothing until Enter"
+          ],
+          "typing › a typed value above the maximum is lowered when focus leaves": [
+            "Number input a typed 150 in Quantity is lowered to 99 when focus leaves"
+          ],
+          "typing › typed text in the format is read and formatted when focus leaves": {
+            "tests": [
+              "Number input $2,000 typed into Amount reads as 2000, shows $2,000.00 when focus leaves, and Save shows the numbers as they are"
+            ],
+            "inapplicable": "its Save submits a form, which Contract does not have; the caller shows the numbers it holds"
+          },
+          "typing › typing sends change only once the text is committed": {
+            "tests": [
+              "Number input typing 42 into Quantity reports quantity:42 at once, and commits nothing until Enter"
+            ],
+            "inapplicable": "counts the form's change events, which Contract does not have; the caller's commit stands in for change"
+          },
+          "typing › letters can't be typed": [
+            "Number input letters typed into Quantity are refused",
+            "Number input refuses a second decimal point typed before the first"
+          ],
+          "typing › arrow keys step from what's typed": [
+            "Number input ArrowUp steps from a typed 7 to 8",
+            "Number input a step after typing shows the stepped value, or the value again where its caller refuses the step, and focus leaving keeps it"
+          ],
+          "typing › text that isn't a number goes back to the value when focus leaves": [
+            "Number input a lone minus typed into an Amount that takes negatives goes back to $1,234.50 when focus leaves"
+          ],
+          "typing › the value commits when focus leaves": [
+            "Number input a typed 5 in Quantity commits as focus leaves, not before"
+          ],
+          "buttons › the increment and decrement buttons step the value": [
+            "Number input Increase and Decrease quantity step the Quantity its caller holds",
+            "Number input a right-button press on Increase quantity steps nothing",
+            "Number input a mouse press dragged off Increase quantity leaves the next press without a pointer to step"
+          ],
+          "buttons › a button at its bound is disabled and marked data-at-bound": {
+            "tests": [
+              "Number input Decrease quantity at the minimum is disabled, and Increase quantity is not"
+            ],
+            "gap": "data attributes"
+          },
+          "buttons › holding a button repeats the step": "gap: repeating the step while a step button is held",
+          "buttons › a press commits when the button is released": [
+            "Number input a press on Increase quantity commits quantity:2 as the button is released",
+            "Number input a touch on Increase quantity steps Quantity and leaves focus where it was",
+            "Number input a touch that starts on Increase quantity and moves away, as a scroll does, steps nothing",
+            "Number input a touch tap on Increase quantity after typing commits only the stepped value, and a touch that scrolls away commits the typed one",
+            "Number input a touch that scrolls away from Increase quantity after typing commits the typed number and keeps focus in the field"
+          ],
+          "buttons › a disabled button is marked disabled": {
+            "tests": [
+              "Number input Increase quantity disabled by its caller is disabled, steps nothing when pressed, and Decrease quantity still steps"
+            ],
+            "gap": "data attributes"
+          },
+          "buttons › a disabled button doesn't step when clicked or held, and the other still does": [
+            "Number input Increase quantity disabled by its caller is disabled, steps nothing when pressed, and Decrease quantity still steps",
+            "Number input a mouse press that reaches the maximum leaves the next press on Decrease quantity without a pointer to step",
+            "Number input a mouse press that reaches the maximum leaves the next press on Decrease quantity by touch to step"
+          ],
+          "buttons › <button disabled> inside a step button element stays disabled past a bound": "inapplicable: drives upstream's web component markup through the DOM",
+          "buttons › a button disabled while it's held stops repeating": "gap: repeating the step while a step button is held",
+          "state and forms › submits the number as is, not formatted": {
+            "tests": [
+              "Number input Save shows the quantity and the amount as numbers, quantity=1&amount=1234.5"
+            ],
+            "inapplicable": "its Save submits a form, which Contract does not have; the caller shows the numbers it holds"
+          },
+          "state and forms › a disabled field can't be focused or changed": [
+            "Number input disabled disables both fields and every step button, and presses change nothing"
+          ],
+          "state and forms › a read-only field can be focused, but not changed": [
+            "Number input read-only keeps Quantity focusable, refuses ArrowUp and its buttons, and marks it read-only"
+          ],
+          "state and forms › a required empty field blocks the form": "gap: required marking",
+          "state and forms › the mouse wheel does nothing unless turned on": [
+            "Number input the wheel over a focused Quantity does nothing unless the caller turns it on"
+          ],
+          "state and forms › the mouse wheel steps a focused field when turned on": [
+            "Number input with the wheel turned on steps a focused Quantity up and down, and commits as focus leaves",
+            "Number input with the wheel turned on ignores a pinch, a wheel turn with Control",
+            "Number input with the wheel turned on leaves a mostly sideways turn to the page"
+          ],
+          "state and forms › a canceled change keeps the value": [
+            "Number input whose caller refuses every quantity keeps 1 after ArrowUp and a press",
+            "Number input whose caller refuses the wheel's steps commits nothing as focus leaves",
+            "Number input whose caller refuses every quantity shows its value again after a step from typed text",
+            "Number input a press without a pointer commits what the caller holds: nothing where it refuses, and its replacement where it replaces"
+          ],
+          "state and forms › a controlled field follows its value": [
+            "Number input Increase and Decrease quantity step the Quantity its caller holds",
+            "Number input a press without a pointer commits the value its caller put in place of the one asked for"
+          ],
+          "state and forms › reads and writes the locale's format": [
+            "Number input in German writes Amount as 1.234,50 $ and reads 2.000,25 typed into it"
+          ]
+        },
+        "tests/specs/number-input.sr.spec.ts": {
+          "announcements while moving to a number input with a keyboard": {
+            "tests": [
+              "Number input Tab from Before reaches Quantity, then Amount, passing over the step buttons and the scrub area",
+              "Number input fields are named by their labels and Quantity is described by its hint, Up to 99."
+            ],
+            "inapplicable": "needs a screen reader or its spoken log, which the Exact driver lacks"
+          }
+        },
+        "tests/specs/number-input.ssr.spec.ts": {
+          "number inputs hydrate without mismatches": "gap: server rendering",
+          "the server markup shows formatted values and submits the numbers": "gap: server rendering",
+          "number inputs work after hydrating late": "gap: server rendering"
+        },
+        "tests/specs/slider.render.spec.ts": {
+          "custom rendering › a number input button renders from its state": "gap: custom rendering"
+        }
+      },
+      "tests": [
+        "Number input starts with its value formatted: Quantity 1 and Amount $1,234.50",
+        "Number input ArrowUp and ArrowDown step Quantity and report each value",
+        "Number input full-width digits typed into an empty Quantity commit as 12 on Enter",
+        "Number input Shift with ArrowUp steps Quantity by the large step, to 11",
+        "Number input End and Home go to the maximum and the minimum of Quantity",
+        "Number input ArrowDown at the minimum of Quantity keeps 1",
+        "Number input three ArrowUps keep the cents of Amount exact, $1,234.53",
+        "Number input Tab from Before reaches Quantity, then Amount, passing over the step buttons and the scrub area",
+        "Number input typing 42 into Quantity reports quantity:42 at once, and commits nothing until Enter",
+        "Number input a typed 150 in Quantity is lowered to 99 when focus leaves",
+        "Number input $2,000 typed into Amount reads as 2000, shows $2,000.00 when focus leaves, and Save shows the numbers as they are",
+        "Number input letters typed into Quantity are refused",
+        "Number input ArrowUp steps from a typed 7 to 8",
+        "Number input a lone minus typed into an Amount that takes negatives goes back to $1,234.50 when focus leaves",
+        "Number input a typed 5 in Quantity commits as focus leaves, not before",
+        "Number input Increase and Decrease quantity step the Quantity its caller holds",
+        "Number input Decrease quantity at the minimum is disabled, and Increase quantity is not",
+        "Number input a press on Increase quantity commits quantity:2 as the button is released",
+        "Number input Increase quantity disabled by its caller is disabled, steps nothing when pressed, and Decrease quantity still steps",
+        "Number input a script click on Increase quantity, as a screen reader presses, steps and commits at once",
+        "Number input Save shows the quantity and the amount as numbers, quantity=1&amount=1234.5",
+        "Number input disabled disables both fields and every step button, and presses change nothing",
+        "Number input read-only keeps Quantity focusable, refuses ArrowUp and its buttons, and marks it read-only",
+        "Number input the wheel over a focused Quantity does nothing unless the caller turns it on",
+        "Number input with the wheel turned on steps a focused Quantity up and down, and commits as focus leaves",
+        "Number input whose caller refuses every quantity keeps 1 after ArrowUp and a press",
+        "Number input in German writes Amount as 1.234,50 $ and reads 2.000,25 typed into it",
+        "Number input PageUp and PageDown step Quantity by the large step",
+        "Number input Reset puts back each value its caller started with, and Save then shows quantity=1&amount=1234.5",
+        "Number input a typed 2.6 in Quantity snaps to 3 as focus leaves and commits quantity:3",
+        "Number input Enter formats a typed 12.345 in Amount as $12.35 and commits amount:12.35",
+        "Number input holding ArrowUp steps Quantity on every repeat and commits once, as the key comes up",
+        "Number input asks for a decimal keypad for Amount and a numeric one for Quantity, and the plain keyboard where negatives are allowed",
+        "Number input a 20 px scrub across Drag to adjust raises Amount by ten cents, and 20 px back puts it back",
+        "Number input a press on Drag to adjust without moving commits nothing",
+        "Number input in a right-to-left layout: ArrowUp raises Quantity, ArrowDown lowers it, and Amount reads $1,234.50",
+        "Number input page has no findings at first",
+        "Number input empty Quantity shows nothing, has no findings, and ArrowUp starts it at its minimum",
+        "Number input fields are named by their labels and Quantity is described by its hint, Up to 99.",
+        "Number input step buttons control the input they step",
+        "Number input group holds Decrease quantity, disabled, Quantity at 1 and Increase quantity, in order",
+        "Number input scrub area nested three columns deep drives Width",
+        "Number input scrub area in a group outside the field drives Width and commits 110",
+        "Number input two scrub areas drive one Width, each committing as its drag ends",
+        "Number input Shift with a scrub steps Width by the large step",
+        "Number input Alt with a scrub steps Width by the small step",
+        "Number input a press on a scrub area without moving focuses Width with its text selected and commits nothing",
+        "Number input a scrub selects no text and leaves focus where it was",
+        "Number input Alt with ArrowUp and ArrowDown steps Width by the small step",
+        "Number input kitchen-sink cards each render, step up and commit from the keyboard where they can, and reset, rendered under a for",
+        "Number input End and the increment button stop at 9, the highest value on a step 3 grid up to 10, and Alt with ArrowUp then takes the small step to 9.3",
+        "Number input the default small step of a 0.7 step has no floating point noise: Alt with ArrowUp from 1 gives 1.05",
+        "Number input a percent without a step reads a typed 25% as 0.25, steps by one percent and takes ten for PageUp",
+        "Number input steps from empty start at 0 within the bounds: Increase gives the minimum 5, and Decrease without one gives -1",
+        "Number input typing follows the value only while it is a number within the bounds, and a commit clamps it",
+        "Number input a new format shows the value again: 19.99 becomes $19.99",
+        "Number input a commit after the caller sets the value again reports the change back to the earlier value",
+        "Number input a controlled value commits what Enter clamped it to: 12 for a typed 20 and 1 for a typed 0",
+        "Number input the negative card asks for the plain keyboard, which has a minus key on every phone",
+        "Number input page has no layout finding at the largest text size",
+        "Number input kitchen-sink page has no layout finding at the largest text size",
+        "Number input a touch on Increase quantity steps Quantity and leaves focus where it was",
+        "Number input text typed into Width gives way to a scrub, and focus leaving keeps the scrubbed 130",
+        "Number input text typed into a field gives way to a value its caller sets meanwhile, which focus leaving keeps",
+        "Number input a step after typing shows the stepped value, or the value again where its caller refuses the step, and focus leaving keeps it",
+        "Number input whose caller refuses every quantity shows its value again after a step from typed text",
+        "Number input a touch that starts on Increase quantity and moves away, as a scroll does, steps nothing",
+        "Number input a right-button press on Increase quantity steps nothing",
+        "Number input leaves Control with an arrow key and Alt with Home or End to the browser",
+        "Number input with the wheel turned on ignores a pinch, a wheel turn with Control",
+        "Number input whose caller refuses the wheel's steps commits nothing as focus leaves",
+        "Number input a currency on whole steps still asks for a decimal keypad",
+        "Number input a mouse press dragged off Increase quantity leaves the next press without a pointer to step",
+        "Number input text typed and accepted gives way to the value its caller resets while focus stays, and focus leaving commits nothing",
+        "Number input text typed gives way for good once its caller moves the value away and back",
+        "Number input text typed before the format changes is read in the new format as focus leaves: 25 becomes 25%",
+        "Number input a touch tap on Increase quantity after typing commits only the stepped value, and a touch that scrolls away commits the typed one",
+        "Number input a touch that scrolls away from Increase quantity after typing commits the typed number and keeps focus in the field",
+        "Number input a press without a pointer commits what the caller holds: nothing where it refuses, and its replacement where it replaces",
+        "Number input a press without a pointer commits the value its caller put in place of the one asked for",
+        "Number input a mouse press that reaches the maximum leaves the next press on Decrease quantity without a pointer to step",
+        "Number input a mouse press that reaches the maximum leaves the next press on Decrease quantity by touch to step",
+        "Number input refuses a second decimal point typed before the first",
+        "Number input with the wheel turned on leaves a mostly sideways turn to the page",
+        "Number input read-only with its increment disabled by its caller disables Increase natively and marks both buttons aria-disabled",
+        "Number input leaves an edit an input method composes to it, and refuses a plain one that cannot become a number",
+        "Number input with a built-in drag handle starts a drag from text typed into the field: 1010, 20 px left, commits 1000",
+        "Number input with a built-in drag handle steps by distance and commits once as the drag ends",
+        "Number input with a built-in drag handle focuses the field with its text selected on a press that does not move",
+        "Number input with a built-in drag handle steps by a touch dragged across it",
+        "Number input with a built-in drag handle does nothing while the field is disabled or read-only",
+        "Number input with a built-in drag handle starts a drag after a step from the stepped value",
+        "Number input with a built-in drag handle starts a drag after its caller resets the value from that value, not the dropped text",
+        "WebKit: number input steps on ArrowUp and a press, refuses a letter, and formats what is typed as focus leaves"
+      ]
+    },
     "otp-input": {
       "implementation": "otp-input.contract",
       "upstream": {
@@ -6723,6 +7394,313 @@
         "OTP page asks for a one-time code and a numeric keyboard",
         "OTP page fills a whole code typed with no waits",
         "OTP page takes Tab from Before to the code and on to Verify after typing"
+      ]
+    },
+    "password-input": {
+      "implementation": "password-input.contract",
+      "upstream": {
+        "packages/core/test/after-mount.test.ts": {
+          "password input › names values for every option and prop it doesn't skip": "inapplicable: tests the option schema the JavaScript primitive exports"
+        },
+        "packages/core/test/agent.test.ts": {
+          "agent › a password's value never reaches the agent, even while it's shown": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/disabled-everywhere.test.ts": {
+          "a component disabled by its disabled option › password input › marks every part a person uses disabled": {
+            "tests": [
+              "Password input disabled disables the field and the toggle, and has no findings"
+            ],
+            "gap": "data attributes"
+          },
+          "a component disabled by its disabled option › password input › changes nothing when its parts are pressed": [
+            "Password input disabled disables the field and the toggle, and has no findings"
+          ],
+          "a component disabled by its disabled option › password input › shows an agent it disabled, with no actions": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a component disabled by a disabled fieldset › password input › marks every part a person uses disabled": "gap: disabling by a field set",
+          "a component disabled by a disabled fieldset › password input › changes nothing when its parts are pressed": "gap: disabling by a field set",
+          "a component disabled by a disabled fieldset › password input › shows an agent it disabled, with no actions": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/leaks.test.ts": {
+          "password input › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "packages/core/test/password-input.test.ts": {
+          "password input › starts hidden, as a password field that password managers fill": [
+            "Password input field is a password field named Password and described by At least 8 characters.",
+            "Password input toggle is a button named Show password, not pressed",
+            "Password input a shown password is never spellchecked, autocorrected or capitalized",
+            "Password input asks password managers for the current password, or for a new one",
+            "Password input toggle has its own ID and controls the field, whose ID is unique"
+          ],
+          "password input › defaultVisible starts shown, as a text field": {
+            "tests": [
+              "Password input can start shown"
+            ],
+            "gap": "data attributes"
+          },
+          "password input › the controller shows and hides it, with the reason": {
+            "tests": [
+              "Password input shown and hidden by its caller from a button outside it"
+            ],
+            "gap": [
+              "a controller",
+              "change reasons"
+            ]
+          },
+          "password input › a canceled change keeps it as it was": [
+            "Password input whose caller refuses every change stays hidden after a press"
+          ],
+          "password input › a controlled visible waits for the owner": [
+            "Password input whose caller refuses every change stays hidden after a press",
+            "Password input shown and hidden by its caller from a button outside it"
+          ],
+          "password input › form attributes reach the field, and disabled reaches the toggle": {
+            "tests": [
+              "Password input disabled disables the field and the toggle, and has no findings",
+              "Password input for a new password asks password managers for one"
+            ],
+            "gap": [
+              "required marking",
+              "data attributes"
+            ],
+            "inapplicable": "its name and form attributes belong to a form, which Contract does not have"
+          },
+          "password input › read-only still lets the toggle show the password": [
+            "Password input read-only field can still be shown, and has no findings"
+          ],
+          "password input › the value is a text field's, controlled or not": {
+            "tests": [
+              "Password input hands each edit of the password to its caller"
+            ],
+            "gap": [
+              "a controller",
+              "data attributes"
+            ]
+          },
+          "password input without a DOM › a toggle press without an event shows the password": {
+            "tests": [
+              "Password input a click with no pointer behind it, as a screen reader's, shows the password and keeps focus on the toggle"
+            ],
+            "gap": "change reasons"
+          },
+          "password input without a DOM › a field removed while it has focus blurs without its element": "inapplicable: calls the primitive's focusout handler with no element, which a Contract page cannot do"
+        },
+        "packages/core/test/unchanged-render.test.ts": {
+          "password input › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call"
+        },
+        "tests/specs/password-input.a11y.spec.ts": {
+          "no axe violations at rest": {
+            "tests": [
+              "Password input page has no findings at rest or with the password shown"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations with the password shown": {
+            "tests": [
+              "Password input page has no findings at rest or with the password shown"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations while disabled": {
+            "tests": [
+              "Password input disabled disables the field and the toggle, and has no findings"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations while read-only": {
+            "tests": [
+              "Password input read-only field can still be shown, and has no findings"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "the field is named by its label, and the toggle by its aria-label": {
+            "tests": [
+              "Password input field is a text box named by its label, and the toggle a button named by its text"
+            ],
+            "gap": "a toggle that shows an icon and is named by aria-label"
+          },
+          "accessibility tree": {
+            "tests": [
+              "Password input form exposes the Account group of Email, Password and Show password, then Sign in and Reset, and the toggle pressed once shown"
+            ],
+            "gap": "a toggle that shows an icon and is named by aria-label",
+            "inapplicable": "its form and field set are elements Contract does not have; a form and a group role stand in for them"
+          }
+        },
+        "tests/specs/password-input.enhancements.spec.ts": {
+          "showing the password keeps focus in the field, with the caret where it was": [
+            "Password input showing the password keeps focus in the field with the caret where it was, so typing goes on there"
+          ],
+          "showing and hiding the password keeps the selection": [
+            "Password input showing and hiding the password keeps the selection"
+          ],
+          "a click on the toggle while typing never blurs the field": [
+            "Password input a click on the toggle while typing never blurs the field"
+          ],
+          "a click on the toggle from elsewhere brings focus back to the field": [
+            "Password input a click on the toggle from elsewhere brings focus back to the field, with its caret",
+            "WebKit: password input a press on the toggle from elsewhere brings focus back to the field with its caret where it was"
+          ],
+          "submitting hides a shown password before the page's own submit handler runs": "inapplicable: Contract has no form element, so a form's submission, field names and reset do not apply",
+          "submitting hides the password even when the change is canceled, while the browser reads the form": "inapplicable: Contract has no form element, so a form's submission, field names and reset do not apply",
+          "resetting the form hides the password": "inapplicable: Contract has no form element, so a form's submission, field names and reset do not apply",
+          "hiding the page hides the password, so the browser never keeps it as text": {
+            "tests": [
+              "WebKit: password input hidden by its caller as exactPage() reports the page going into the back-forward cache"
+            ],
+            "gap": "hiding the password when the page is hidden"
+          },
+          "a shown password is never spellchecked, autocorrected or capitalized": [
+            "Password input a shown password is never spellchecked, autocorrected or capitalized"
+          ],
+          "the field asks password managers for the current password, or a new one": [
+            "Password input asks password managers for the current password, or for a new one",
+            "Password input for a new password asks password managers for one"
+          ],
+          "Caps Lock marks the input while the field has focus": "gap: Caps Lock state and its warning",
+          "a click into the field with Caps Lock on shows the warning before any key": "gap: Caps Lock state and its warning",
+          "a web field keeps an autocomplete changed after it connects": "inapplicable: changes the web component field's autocomplete through the DOM, where a Contract caller passes autocomplete as a prop",
+          "the toggle has its own id and controls the field": [
+            "Password input toggle has its own ID and controls the field, whose ID is unique"
+          ],
+          "a disabled fieldset disables the toggle too": "gap: disabling by a field set"
+        },
+        "tests/specs/password-input.kitchen-sink.spec.ts": {
+          "every kitchen sink variant renders and responds": {
+            "tests": [
+              "Password input kitchen-sink cards each show and hide on a press unless disabled or refused, rendered under a for"
+            ],
+            "gap": [
+              "a controller",
+              "Caps Lock state and its warning",
+              "custom rendering"
+            ],
+            "inapplicable": "its form card submits and resets a form, which Contract does not have"
+          }
+        },
+        "tests/specs/password-input.render.spec.ts": {
+          "custom rendering › a toggle rendered as a span is still a toggle button": "gap: custom rendering",
+          "custom rendering › Space presses a toggle rendered as a span": "gap: custom rendering",
+          "custom rendering › Enter presses a toggle rendered as a span": "gap: custom rendering",
+          "custom rendering › render functions and class names follow whether the password shows": "gap: custom rendering",
+          "custom rendering › web components mark state on the wrapped element": "gap: custom rendering"
+        },
+        "tests/specs/password-input.rtl.spec.ts": {
+          "showing the password keeps the caret in a right-to-left page": [
+            "Password input in a right-to-left layout keeps the caret where it was as the password shows"
+          ]
+        },
+        "tests/specs/password-input.spec.ts": {
+          "the field is a password field named by its label and described by its description": [
+            "Password input field is a password field named Password and described by At least 8 characters."
+          ],
+          "the toggle is a button that says what it does, and isn't pressed": [
+            "Password input toggle is a button named Show password, not pressed"
+          ],
+          "pressing the toggle shows the password, and pressing it again hides it": {
+            "tests": [
+              "Password input pressing the toggle shows the password, and pressing it again hides it and keeps the text"
+            ],
+            "gap": "change reasons"
+          },
+          "Space on the focused toggle shows the password and keeps focus on the toggle": [
+            "Password input Space on the focused toggle shows the password and keeps focus on the toggle"
+          ],
+          "Enter on the focused toggle shows the password and keeps focus on the toggle": [
+            "Password input Enter on the focused toggle shows the password and keeps focus on the toggle"
+          ],
+          "the toggle keeps its name when the password shows": [
+            "Password input toggle keeps its name, Show password, while the password shows"
+          ],
+          "Enter in the field submits the form, and never presses the toggle": {
+            "tests": [
+              "Password input Enter in the field calls the caller's submit and never presses the toggle"
+            ],
+            "inapplicable": "its Enter submits a form, which Contract does not have; the field calls its caller's onSubmit"
+          },
+          "the password submits under its name": {
+            "tests": [
+              "Password input hands each edit of the password to its caller"
+            ],
+            "inapplicable": "reads the form data, which Contract does not have; the caller holds the password"
+          },
+          "the password can start shown": [
+            "Password input can start shown"
+          ],
+          "a change can be canceled": [
+            "Password input whose caller refuses every change stays hidden after a press"
+          ],
+          "a disabled password input disables the field and the toggle": [
+            "Password input disabled disables the field and the toggle, and has no findings"
+          ],
+          "a read-only field can still be shown": [
+            "Password input read-only field can still be shown, and has no findings"
+          ],
+          "the controller shows and hides the password": {
+            "tests": [
+              "Password input shown and hidden by its caller from a button outside it"
+            ],
+            "gap": [
+              "a controller",
+              "change reasons"
+            ]
+          },
+          "a controlled password input follows its owner": [
+            "Password input shown and hidden by its caller from a button outside it",
+            "Password input pressing the toggle shows the password, and pressing it again hides it and keeps the text"
+          ],
+          "a click with no pointer behind it, like a screen reader's, shows the password": [
+            "Password input a click with no pointer behind it, as a screen reader's, shows the password and keeps focus on the toggle",
+            "Password input a mouse press dragged off the toggle leaves a later key press on it keeping focus there"
+          ]
+        },
+        "tests/specs/password-input.sr.spec.ts": {
+          "announcements while showing and hiding a password with a keyboard": {
+            "tests": [
+              "Password input Space on the focused toggle shows the password and keeps focus on the toggle",
+              "Password input toggle keeps its name, Show password, while the password shows"
+            ],
+            "inapplicable": "needs a screen reader or its spoken log, which the Exact driver lacks"
+          }
+        },
+        "tests/specs/password-input.ssr.spec.ts": {
+          "a password input hydrates without mismatches and works": "gap: server rendering",
+          "the server renders a password field, or a shown one": "gap: server rendering"
+        }
+      },
+      "tests": [
+        "Password input field is a password field named Password and described by At least 8 characters.",
+        "Password input toggle is a button named Show password, not pressed",
+        "Password input pressing the toggle shows the password, and pressing it again hides it and keeps the text",
+        "Password input Space on the focused toggle shows the password and keeps focus on the toggle",
+        "Password input Enter on the focused toggle shows the password and keeps focus on the toggle",
+        "Password input toggle keeps its name, Show password, while the password shows",
+        "Password input Enter in the field calls the caller's submit and never presses the toggle",
+        "Password input hands each edit of the password to its caller",
+        "Password input can start shown",
+        "Password input whose caller refuses every change stays hidden after a press",
+        "Password input disabled disables the field and the toggle, and has no findings",
+        "Password input read-only field can still be shown, and has no findings",
+        "Password input shown and hidden by its caller from a button outside it",
+        "Password input a click with no pointer behind it, as a screen reader's, shows the password and keeps focus on the toggle",
+        "Password input showing the password keeps focus in the field with the caret where it was, so typing goes on there",
+        "Password input showing and hiding the password keeps the selection",
+        "Password input a click on the toggle while typing never blurs the field",
+        "Password input a click on the toggle from elsewhere brings focus back to the field, with its caret",
+        "Password input a shown password is never spellchecked, autocorrected or capitalized",
+        "Password input asks password managers for the current password, or for a new one",
+        "Password input for a new password asks password managers for one",
+        "Password input toggle has its own ID and controls the field, whose ID is unique",
+        "Password input in a right-to-left layout keeps the caret where it was as the password shows",
+        "Password input page has no findings at rest or with the password shown",
+        "Password input field is a text box named by its label, and the toggle a button named by its text",
+        "Password input form exposes the Account group of Email, Password and Show password, then Sign in and Reset, and the toggle pressed once shown",
+        "Password input kitchen-sink cards each show and hide on a press unless disabled or refused, rendered under a for",
+        "Password input page has no layout finding at the largest text size",
+        "Password input kitchen-sink page has no layout finding at the largest text size",
+        "Password input a mouse press dragged off the toggle leaves a later key press on it keeping focus there",
+        "WebKit: password input hidden by its caller as exactPage() reports the page going into the back-forward cache",
+        "WebKit: password input a press on the toggle from elsewhere brings focus back to the field with its caret where it was",
+        "WebKit: password input shows on a press with the caret kept, and hides again"
       ]
     },
     "popover": {
@@ -11968,6 +12946,160 @@
           "typing a date › reads years in the calendar the locale writes them in": "gap: reading a typed date",
           "typing a date › reads the locale's own digits": "gap: reading a typed date",
           "typing a date › text that isn't a real date gives undefined": "gap: reading a typed date"
+        }
+      }
+    },
+    "./number": {
+      "implementation": "number.contract",
+      "tests": [
+        "Number decimalsOf counts decimals, exponents included",
+        "Number maxOnGrid and snapToStep never go past the last step at or below the maximum",
+        "Number stepValue steps an off-grid value onto the grid first, as stepUp does",
+        "Number stepValue adds tiny steps exactly",
+        "Number snapToStep and stepValue keep cents on values in the tens of billions",
+        "Number formatNumberText writes the app's locale, and nothing for no value",
+        "Number formatNumberText shows at least as many decimals as the step",
+        "Number formatNumberText shows a currency's own decimals unless the step needs more",
+        "Number parseNumberText reads plain and grouped numbers, and nothing that is not one",
+        "Number parseNumberText reads the separators of German, French and Swiss German, and a point as the decimal where it does not group",
+        "Number parseNumberText reads the German decimal comma in a percent",
+        "Number parseNumberText reads the full-width digits, comma, point and minus East Asian input methods commit",
+        "Number parseNumberText reads a negative in parentheses",
+        "Number parseNumberText reads Arabic and Persian digits in their locales, and the minus sign U+2212",
+        "Number parseNumberText reads currency and percent text",
+        "Number isPartialNumber accepts what could still become a number",
+        "Number wrap keeps a value in a loop, as an angle or a carousel index",
+        "Number stepBy moves by the step, the large step and the small step, and to the bounds",
+        "Number fractionOf and valueAt map between values and positions evenly",
+        "Number stepFromKey leaves a key an input method is composing with alone",
+        "Number stepFromKey reads the APG keys into a move",
+        "Number stepFromKey flips Left and Right right to left only on a horizontal control, and a field leaves them to the caret",
+        "Number a key's move applied with stepBy is what a slider does",
+        "Number stepFromKey with horizontal arrows leaves Up and Down to the page",
+        "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German",
+        "WebKit: number parsing, formatting, steps, scales and keys follow upstream's over the English answers in the recorded corpus"
+      ],
+      "upstream": {
+        "packages/core/test/number.test.ts": {
+          "steps › counts decimals, exponents included": [
+            "Number decimalsOf counts decimals, exponents included",
+            "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+          ],
+          "steps › never goes past the last step at or below max": [
+            "Number maxOnGrid and snapToStep never go past the last step at or below the maximum",
+            "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+          ],
+          "steps › steps off-grid values onto the grid first, like stepUp()": [
+            "Number stepValue steps an off-grid value onto the grid first, as stepUp does",
+            "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+          ],
+          "steps › adds tiny steps exactly": [
+            "Number stepValue adds tiny steps exactly"
+          ],
+          "steps › keeps cents on values in the tens of billions": [
+            "Number snapToStep and stepValue keep cents on values in the tens of billions"
+          ],
+          "formatting › formats in the locale, or with a function": {
+            "tests": [
+              "Number formatNumberText writes the app's locale, and nothing for no value"
+            ],
+            "gap": "format functions"
+          },
+          "formatting › shows at least as many decimals as the step": [
+            "Number formatNumberText shows at least as many decimals as the step",
+            "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+          ],
+          "formatting › shows a currency's own decimals unless the step needs more": [
+            "Number formatNumberText shows a currency's own decimals unless the step needs more",
+            "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+          ],
+          "parsing › reads plain and grouped numbers": [
+            "Number parseNumberText reads plain and grouped numbers, and nothing that is not one",
+            "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+          ],
+          "parsing › reads the locale's separators": [
+            "Number parseNumberText reads the separators of German, French and Swiss German, and a point as the decimal where it does not group"
+          ],
+          "parsing › reads the locale's decimal separator in formats that show no decimals": {
+            "tests": [
+              "Number parseNumberText reads the German decimal comma in a percent"
+            ],
+            "gap": "Intl.NumberFormat options beyond the style and the currency, such as units, compact notation, a currency shown by name, accounting signs, fraction digits and grouping"
+          },
+          "parsing › reads the full-width digits East Asian input methods commit": {
+            "tests": [
+              "Number parseNumberText reads the full-width digits, comma, point and minus East Asian input methods commit"
+            ],
+            "gap": "the full-width yen sign and other symbols of a locale the app has no table for"
+          },
+          "parsing › reads accounting negatives in parentheses": {
+            "tests": [
+              "Number parseNumberText reads a negative in parentheses"
+            ],
+            "gap": "Intl.NumberFormat options beyond the style and the currency, such as units, compact notation, a currency shown by name, accounting signs, fraction digits and grouping"
+          },
+          "parsing › reads a point as the decimal where it doesn't group": [
+            "Number parseNumberText reads the separators of German, French and Swiss German, and a point as the decimal where it does not group"
+          ],
+          "parsing › reads the locale's digits and minus signs": [
+            "Number parseNumberText reads Arabic and Persian digits in their locales, and the minus sign U+2212"
+          ],
+          "parsing › reads currency, percent and unit text": {
+            "tests": [
+              "Number parseNumberText reads currency and percent text",
+              "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+            ],
+            "gap": "Intl.NumberFormat options beyond the style and the currency, such as units, compact notation, a currency shown by name, accounting signs, fraction digits and grouping"
+          },
+          "parsing › accepts what could still become a number": [
+            "Number isPartialNumber accepts what could still become a number",
+            "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+          ],
+          "@ui-sdk/core/number › wrap keeps a value in a loop, like an angle or a carousel index": [
+            "Number wrap keeps a value in a loop, as an angle or a carousel index",
+            "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+          ],
+          "@ui-sdk/core/number › stepBy moves by the step, the large step and the small step, and to the bounds": [
+            "Number stepBy moves by the step, the large step and the small step, and to the bounds",
+            "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+          ],
+          "@ui-sdk/core/number › fractionOf and valueAt map between values and positions, evenly or along a scale": {
+            "tests": [
+              "Number fractionOf and valueAt map between values and positions evenly",
+              "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+            ],
+            "gap": "log and custom scales"
+          },
+          "@ui-sdk/core/number › formatNumberRange writes what both ends share once, and a format function joins its texts": "gap: formatNumberRange",
+          "@ui-sdk/core/number › a long unit or currency name reads back in every plural form": "gap: reading words some locales write alone for a value, and plural unit or currency names",
+          "@ui-sdk/core/number › a value a locale writes as a word alone reads back, with its sign": "gap: reading words some locales write alone for a value, and plural unit or currency names",
+          "@ui-sdk/core/number › formatNumberRange writes both ends whole when both are negative": "gap: formatNumberRange",
+          "@ui-sdk/core/number › formatNumberToParts splits a value into its digits and symbols": "gap: formatNumberToParts",
+          "@ui-sdk/core/number › stepFromKey leaves keys an input method is composing with alone, Safari's last one too": {
+            "tests": [
+              "Number stepFromKey leaves a key an input method is composing with alone",
+              "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+            ],
+            "inapplicable": "passes React's nativeEvent and a raw keyCode, where Contract's KeyboardEvent carries isComposing, which counts key code 229"
+          },
+          "@ui-sdk/core/number › stepFromKey reads the APG keys into a move": [
+            "Number stepFromKey reads the APG keys into a move",
+            "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+          ],
+          "@ui-sdk/core/number › right to left flips Left and Right only on a horizontal control, and a field leaves them to the caret": [
+            "Number stepFromKey flips Left and Right right to left only on a horizontal control, and a field leaves them to the caret",
+            "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+          ],
+          "@ui-sdk/core/number › a key's move applied with stepBy is what a slider does": [
+            "Number a key's move applied with stepBy is what a slider does"
+          ],
+          "@ui-sdk/core/number › arrows: horizontal leaves Up and Down to the page": [
+            "Number stepFromKey with horizontal arrows leaves Up and Down to the page",
+            "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+          ],
+          "scrubbing › scrubTo lands on the nearest point within the threshold, or else on the step grid": "gap: snap points, scrubTo and easing",
+          "scrubbing › eases toward a point: unchanged at the threshold, faster as it closes in, and onto the point": "gap: snap points, scrubTo and easing",
+          "scrubbing › a step stops at the first point it reaches ahead, and leaves the point it's on": "gap: snap points, scrubTo and easing"
         }
       }
     }

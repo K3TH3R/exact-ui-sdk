@@ -1,0 +1,82 @@
+use NumberMove, NumberRange, clamp, decimalsOf, formatNumberText, fractionOf, isPartialNumber, maxOnGrid, parseNumberText, roundTo, snapToStep, stepBy, stepFromKey, stepValue, valueAt, wrap from "exact-ui-sdk/number"
+
+fn shown(n: option<number>): string = match n { case some(v) => `${v}`, case none => "null" }
+fn cell(cells: string[], at: number): string = match cells.at(at) { case some(c) => c, case none => "" }
+fn figure(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn bound(text: string): option<number> = text == "" ? none : parseNumber(text)
+fn moved(m: NumberMove): string = m.kind == "bound" ? `bound ${m.bound}` : m.kind == "step" ? `step ${m.direction} ${m.size}` : "none"
+fn rangeOf(lo: option<number>, hi: option<number>, step: number, largeStep: number, smallStep: number): NumberRange = NumberRange(min=lo, max=hi, step=step, largeStep=largeStep, smallStep=smallStep)
+fn keyed(key: string, shift: bool, alt: bool): NumberMove = stepFromKey(key, shift, alt, false, "horizontal", "ltr", "all")
+fn slider(key: string, value: number, shift: bool): string = shown(stepBy(value, keyed(key, shift, false), rangeOf(some(0), some(100), 5, 20, 0)))
+fn corpusAnswer(c: string[]): string = cell(c, 0) == "parse" ? shown(parseNumberText(cell(c, 2), cell(c, 3))) : cell(c, 0) == "partial" ? `${isPartialNumber(cell(c, 2), cell(c, 3), cell(c, 4) == "true")}` : cell(c, 0) == "format" ? formatNumberText(some(figure(cell(c, 2))), cell(c, 3), figure(cell(c, 4))) : corpusSteps(c)
+fn corpusSteps(c: string[]): string = cell(c, 0) == "decimals" ? `${decimalsOf(figure(cell(c, 2)))}` : cell(c, 0) == "round" ? `${roundTo(figure(cell(c, 2)), figure(cell(c, 3)))}` : cell(c, 0) == "snap" ? `${snapToStep(figure(cell(c, 2)), bound(cell(c, 3)), bound(cell(c, 4)), figure(cell(c, 5)))}` : cell(c, 0) == "step" ? `${stepValue(figure(cell(c, 2)), figure(cell(c, 3)), bound(cell(c, 4)), bound(cell(c, 5)), figure(cell(c, 6)))}` : corpusMoves(c)
+fn corpusMoves(c: string[]): string = cell(c, 0) == "top" ? shown(maxOnGrid(bound(cell(c, 2)), bound(cell(c, 3)), figure(cell(c, 4)))) : cell(c, 0) == "wrap" ? `${wrap(figure(cell(c, 2)), figure(cell(c, 3)), figure(cell(c, 4)))}` : cell(c, 0) == "by" ? shown(stepBy(figure(cell(c, 2)), NumberMove(kind=cell(c, 3), direction=figure(cell(c, 4)), size=cell(c, 5), bound=cell(c, 6)), rangeOf(bound(cell(c, 7)), bound(cell(c, 8)), figure(cell(c, 9)), figure(cell(c, 10)), figure(cell(c, 11))))) : cell(c, 0) == "fraction" ? `${fractionOf(figure(cell(c, 2)), figure(cell(c, 3)), figure(cell(c, 4)))}` : cell(c, 0) == "at" ? `${valueAt(figure(cell(c, 2)), figure(cell(c, 3)), figure(cell(c, 4)))}` : cell(c, 0) == "key" ? moved(stepFromKey(cell(c, 2), cell(c, 3) == "true", cell(c, 4) == "true", cell(c, 5) == "true", cell(c, 6), cell(c, 7), cell(c, 8))) : "unknown"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  action locale(tag: string)
+    setLocale(tag)
+  view
+    column testId="page-root"
+      row gap=4 flex-wrap="wrap"
+        button "English" testId="locale-en" press=locale("")
+        button "Deutsch" testId="locale-de" press=locale("de")
+        button "Français" testId="locale-fr" press=locale("fr")
+        button "Schweizerdeutsch" testId="locale-de-CH" press=locale("de-CH")
+        button "Österreichisches Deutsch" testId="locale-de-AT" press=locale("de-AT")
+        button "العربية" testId="locale-ar-EG" press=locale("ar-EG")
+        button "فارسی" testId="locale-fa" press=locale("fa")
+      if page == "number"
+        ExamplesPage()
+      else if page == "number-corpus"
+        CorpusPage()
+      else
+        button "Number examples page" testId="page-number" press=showPage("number")
+        button "Number corpus page" testId="page-number-corpus" press=showPage("number-corpus")
+
+component ExamplesPage
+  view
+    column gap=4 align-items="flex-start"
+      text `${decimalsOf(1)} ${decimalsOf(0.25)} ${decimalsOf(0.0000001)} ${decimalsOf(0.00000015)}` testId="number-decimals"
+      text `${shown(maxOnGrid(some(0), some(100), 3))} ${snapToStep(100, some(0), some(100), 3)}` testId="number-top"
+      text `${stepValue(1.5, 1, some(0), some(10), 1)} ${stepValue(1.5, 0 - 1, some(0), some(10), 1)} ${stepValue(2, 1, some(0), some(10), 1)} ${stepValue(10, 1, some(0), some(10), 1)}` testId="number-step-up"
+      text `${stepValue(stepValue(stepValue(0, 1, some(0), some(1), 0.1), 1, some(0), some(1), 0.1), 1, some(0), some(1), 0.1)} ${stepValue(0, 1, some(0), some(1), 0.0000001)}` testId="number-tiny"
+      text `${snapToStep(98765432101.23, none, none, 0.01)} ${stepValue(98765432101.23, 1, none, none, 0.01)}` testId="number-cents"
+      text `${formatNumberText(some(1234.5), "decimal", 1)}|${formatNumberText(none, "decimal", 1)}|` testId="number-format"
+      text `${formatNumberText(some(0.0001), "decimal", 0.0001)}|${formatNumberText(some(1.23456), "decimal", 1)}|${formatNumberText(some(0.125), "percent", 0.001)}` testId="number-format-step"
+      text `${formatNumberText(some(1.2345), "USD", 1)}|${formatNumberText(some(1234.5), "JPY", 1)}|${formatNumberText(some(1.2345), "USD", 0.001)}` testId="number-format-currency"
+      text `${shown(parseNumberText("1234.5", "decimal"))} ${shown(parseNumberText("1,234.5", "decimal"))} ${shown(parseNumberText("-.5", "decimal"))} ${shown(parseNumberText("", "decimal"))} ${shown(parseNumberText("abc", "decimal"))} ${shown(parseNumberText("1.2.3", "decimal"))}` testId="number-parse"
+      text `${shown(parseNumberText("1.234,5", "decimal"))} ${shown(parseNumberText("1\u{202F}234,5", "decimal"))} ${shown(parseNumberText("1\u{A0}234,5", "decimal"))} ${shown(parseNumberText("1\u{2019}234.5", "decimal"))} ${shown(parseNumberText("12.5", "decimal"))}` testId="number-parse-locale"
+      text `${shown(parseNumberText("12,5\u{A0}%", "percent"))} ${shown(parseNumberText("1,5", "decimal"))}` testId="number-parse-percent"
+      text `${shown(parseNumberText("\u{FF11}\u{FF12}", "decimal"))} ${shown(parseNumberText("\u{FF11}\u{FF12}\u{FF0E}\u{FF15}", "decimal"))} ${shown(parseNumberText("\u{FF11}\u{FF0C}\u{FF12}\u{FF13}\u{FF14}", "decimal"))} ${shown(parseNumberText("\u{FF0D}\u{FF11}\u{FF12}", "decimal"))} ${shown(parseNumberText("\u{FFE5}\u{FF11}\u{FF12}", "JPY"))}` testId="number-parse-full-width"
+      text `${shown(parseNumberText("($1,234.56)", "USD"))} ${isPartialNumber("($1", "USD", true)}` testId="number-parse-accounting"
+      text `${shown(parseNumberText("\u{661}\u{662}\u{663}", "decimal"))} ${shown(parseNumberText("\u{6F1}\u{6F2}", "decimal"))} ${shown(parseNumberText("\u{2212}12", "decimal"))}` testId="number-parse-digits"
+      text `${shown(parseNumberText("$1,234.50", "USD"))} ${shown(parseNumberText("-$5", "USD"))} ${shown(parseNumberText("1.234,50\u{A0}\u{20AC}", "EUR"))} ${shown(parseNumberText("50%", "percent"))} ${shown(parseNumberText("12.5", "percent"))}` testId="number-parse-symbols"
+      text `${isPartialNumber("-", "decimal", true)} ${isPartialNumber("1.", "decimal", true)} ${isPartialNumber("$1,2", "USD", true)} ${isPartialNumber("1a", "decimal", true)} ${isPartialNumber("-1", "decimal", false)}` testId="number-partial"
+      text `${wrap(370, 0, 360)} ${wrap(0 - 10, 0, 360)} ${wrap(360, 0, 360)} ${wrap(7, 0, 5)} ${wrap(3, 2, 2)}` testId="number-wrap"
+      text `${shown(stepBy(1, NumberMove(kind="step", direction=1, size="step", bound=""), rangeOf(some(0), some(10), 0.5, 2, 0.1)))} ${shown(stepBy(1, NumberMove(kind="step", direction=0 - 1, size="large", bound=""), rangeOf(some(0), some(10), 0.5, 2, 0.1)))} ${shown(stepBy(1, NumberMove(kind="step", direction=1, size="small", bound=""), rangeOf(some(0), some(10), 0.5, 2, 0.1)))} ${shown(stepBy(9.5, NumberMove(kind="step", direction=1, size="large", bound=""), rangeOf(some(0), some(10), 0.5, 2, 0.1)))} ${shown(stepBy(4, NumberMove(kind="bound", direction=0, size="", bound="min"), rangeOf(some(0), some(10), 0.5, 2, 0.1)))} ${shown(stepBy(4, NumberMove(kind="bound", direction=0, size="", bound="max"), rangeOf(some(0), some(10), 3, 0, 0)))} ${shown(stepBy(0, NumberMove(kind="step", direction=1, size="large", bound=""), rangeOf(some(0), some(100), 1, 0, 0)))} ${shown(stepBy(0, NumberMove(kind="step", direction=1, size="small", bound=""), rangeOf(some(0), some(100), 1, 0, 0)))}` testId="number-step-by"
+      text `${fractionOf(50, 0, 200)} ${valueAt(0.25, 0, 200)} ${fractionOf(0 - 5, 0, 10)} ${fractionOf(15, 0, 10)} ${fractionOf(5, 3, 3)}` testId="number-fraction"
+      text `${moved(stepFromKey("ArrowDown", false, false, true, "horizontal", "ltr", "all"))} ${moved(stepFromKey("ArrowDown", false, false, false, "horizontal", "ltr", "all"))}` testId="number-key-composing"
+      text `${moved(keyed("ArrowUp", false, false))}|${moved(keyed("ArrowRight", false, false))}|${moved(keyed("ArrowLeft", true, false))}|${moved(keyed("ArrowDown", false, true))}|${moved(keyed("PageUp", false, false))}|${moved(keyed("PageDown", false, false))}|${moved(keyed("Home", false, false))}|${moved(keyed("End", false, false))}|${moved(keyed("a", false, false))}` testId="number-key-apg"
+      text `${moved(stepFromKey("ArrowRight", false, false, false, "horizontal", "rtl", "all"))}|${moved(stepFromKey("ArrowLeft", false, false, false, "horizontal", "rtl", "all"))}|${moved(stepFromKey("ArrowRight", false, false, false, "vertical", "rtl", "all"))}|${moved(stepFromKey("ArrowUp", false, false, false, "horizontal", "rtl", "all"))}|${moved(stepFromKey("ArrowLeft", false, false, false, "horizontal", "ltr", "vertical"))}|${moved(stepFromKey("ArrowUp", false, false, false, "horizontal", "ltr", "vertical"))}` testId="number-key-rtl"
+      text `${slider("ArrowRight", 50, false)} ${slider("ArrowRight", 50, true)} ${slider("End", 50, false)} ${slider("Tab", 50, false)}` testId="number-key-slider"
+      text `${moved(stepFromKey("ArrowUp", false, false, false, "horizontal", "ltr", "horizontal"))}|${moved(stepFromKey("ArrowDown", false, false, false, "horizontal", "ltr", "horizontal"))}|${moved(stepFromKey("ArrowRight", false, false, false, "horizontal", "ltr", "horizontal"))}|${moved(stepFromKey("ArrowRight", false, false, false, "horizontal", "rtl", "horizontal"))}` testId="number-key-horizontal"
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea id="number-corpus" testId="number-corpus" aria-label="Number corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=i
+        CorpusRow(id=`corpus-${i}`, cells=line.split(";"))
+
+component CorpusRow
+  props
+    id: string
+    cells: string[]
+  view
+    text corpusAnswer(cells) testId=id aria-hidden=true

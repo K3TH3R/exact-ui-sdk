@@ -1,0 +1,20 @@
+use ProgressParts, progressClamp, progressShare, progressText, progressTop, progressWidth from "./progress.contract"
+
+fn meterReading(value: number, lo: number): number = value - value == 0 ? value : lo
+fn meterPercent(value: number, lo: number, hi: number): number = progressShare(meterReading(value, lo), lo, hi)
+fn meterText(value: number, lo: number, hi: number): string = progressText(some(meterReading(value, lo)), lo, hi)
+
+component Meter
+  props
+    id: string
+    label: string
+    value: number
+    min: number
+    max: number
+    text: string
+    valueLabel: string
+  derive reading = meterReading(value, min)
+  derive shown = text == "" ? meterText(value, min, max) : text
+  view
+    column id=id testId=id role="meter" aria-labelledby=`${id}-label` aria-valuemin=min aria-valuemax=progressTop(min, max) aria-valuenow=progressClamp(reading, min, max) aria-valuetext=(valueLabel == "" ? shown : valueLabel) width="100%" min-width=0 box-sizing="border-box"
+      ProgressParts(id=id, label=label, shown=shown, width=progressWidth(reading, min, max), determinate=true)

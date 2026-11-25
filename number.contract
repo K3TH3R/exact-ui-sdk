@@ -1,0 +1,133 @@
+shape NumberMove
+  kind: string
+  direction: number
+  size: string
+  bound: string
+
+shape NumberRange
+  min: option<number>
+  max: option<number>
+  step: number
+  largeStep: number
+  smallStep: number
+
+shape NumberSymbols
+  style: string
+  group: string
+  decimal: string
+  plainGroup: string
+  plainDecimal: string
+  strip: string[]
+  digits: string
+  currencyDigits: number
+
+fn numberAbs(n: number): number = n < 0 ? 0 - n : n
+fn numberPart(parts: string[], at: number): string = match parts.at(at) { case some(p) => p, case none => "" }
+fn numberFigure(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn numberTen(n: number): number = match parseNumber(`1e${n}`) { case some(p) => p, case none => 1 }
+fn numberAbove(value: number, lo: option<number>): number = match lo { case some(l) => max(value, l), case none => value }
+fn numberBelow(value: number, hi: option<number>): number = match hi { case some(h) => min(value, h), case none => value }
+fn numberWithin(value: number, lo: option<number>, hi: option<number>): number = numberBelow(numberAbove(value, lo), hi)
+
+fn clamp(value: number, lo: number, hi: number): number = min(max(value, lo), hi)
+fn decimalsOf(value: number): number = floor(value) == value ? 0 : numberDecimalsIn(value.toString().toLowerCase().split("e"))
+fn numberDecimalsIn(parts: string[]): number = max(0, numberPart(numberPart(parts, 0).split("."), 1).length - numberFigure(numberPart(parts, 1)))
+fn roundTo(value: number, decimals: number): number = (value < 0 ? 0 - 1 : 1) * numberRoundUp(numberAbs(value), decimals)
+fn numberRoundUp(value: number, decimals: number): number = decimals > 15 or value * numberTen(decimals) >= 4503599627370496 ? value : numberFigure(numberFixed(value, decimals))
+fn numberFixed(value: number, decimals: number): string = decimals <= 0 ? value.toFixed(0) : decimals == 1 ? value.toFixed(1) : decimals == 2 ? value.toFixed(2) : decimals == 3 ? value.toFixed(3) : decimals == 4 ? value.toFixed(4) : decimals == 5 ? value.toFixed(5) : decimals == 6 ? value.toFixed(6) : decimals == 7 ? value.toFixed(7) : decimals == 8 ? value.toFixed(8) : numberFixedLater(value, decimals)
+fn numberFixedLater(value: number, decimals: number): string = decimals == 9 ? value.toFixed(9) : decimals == 10 ? value.toFixed(10) : decimals == 11 ? value.toFixed(11) : decimals == 12 ? value.toFixed(12) : decimals == 13 ? value.toFixed(13) : decimals == 14 ? value.toFixed(14) : value.toFixed(15)
+fn numberPrecise(q: number): number = numberSnapped(q, numberHalfPlace(numberAbs(q)))
+fn numberHalfPlace(a: number): number = a == 0 or not (a == a) or a >= 1000000000000000 ? 0 : 0.5 * numberTen(numberMagnitude(a) - 14)
+fn numberMagnitude(a: number): number = a >= 1 ? floor(a).toString().length - 1 : 0 - 1 - numberLeadingZeros(a.toFixed(20))
+fn numberLeadingZeros(fixed: string): number = match range(20).filter(i => fixed.slice(2 + i, 3 + i) != "0").at(0) { case some(i) => i, case none => 20 }
+fn numberSnapped(q: number, near: number): number = numberSnapNear(q, near, round(q), floor(q) + 0.5)
+fn numberSnapNear(q: number, near: number, whole: number, half: number): number = numberAbs(q - whole) <= near ? whole : numberAbs(q - half) <= near ? half : q
+
+fn numberBase(lo: option<number>): number = match lo { case some(l) => l, case none => 0 }
+fn numberPrecision(lo: option<number>, step: number): number = max(decimalsOf(step), decimalsOf(numberBase(lo)))
+fn maxOnGrid(lo: option<number>, hi: option<number>, step: number): option<number> = numberTopOf(numberBase(lo), hi, step, numberPrecision(lo, step))
+fn numberTopOf(base: number, hi: option<number>, step: number, places: number): option<number> = match hi { case some(h) => some(step > 0 ? roundTo(base + floor(numberPrecise((h - base) / step)) * step, places) : h), case none => none }
+fn snapToStep(value: number, lo: option<number>, hi: option<number>, step: number): number = step > 0 ? numberSnapWith(value, lo, hi, step, numberBase(lo), numberPrecision(lo, step)) : numberWithin(value, lo, hi)
+fn numberSnapWith(value: number, lo: option<number>, hi: option<number>, step: number, base: number, places: number): number = numberSnapAt(value, lo, step, base, places, numberTopOf(base, hi, step, places))
+fn numberSnapAt(value: number, lo: option<number>, step: number, base: number, places: number, top: option<number>): number = roundTo(numberWithin(roundTo(base + round(numberPrecise((value - base) / step)) * step, places), lo, top), places)
+fn stepValue(value: number, steps: number, lo: option<number>, hi: option<number>, step: number): number = step > 0 ? numberStepWith(value, steps, lo, hi, step, numberBase(lo), numberPrecision(lo, step)) : numberWithin(value + steps, lo, hi)
+fn numberStepWith(value: number, steps: number, lo: option<number>, hi: option<number>, step: number, base: number, places: number): number = numberStepAt(value, steps, lo, step, base, places, numberTopOf(base, hi, step, places))
+fn numberStepAt(value: number, steps: number, lo: option<number>, step: number, base: number, places: number, top: option<number>): number = numberStepFrom(numberPrecise((value - base) / step), steps, lo, step, base, places, top)
+fn numberStepFrom(position: number, steps: number, lo: option<number>, step: number, base: number, places: number, top: option<number>): number = roundTo(numberWithin(base + ((floor(position) == position ? position : steps > 0 ? floor(position) : ceil(position)) + steps) * step, lo, top), places)
+fn wrap(value: number, lo: number, hi: number): number = hi - lo > 0 ? ((value - lo) % (hi - lo) + (hi - lo)) % (hi - lo) + lo : lo
+fn stepBy(value: number, move: NumberMove, range: NumberRange): option<number> = move.kind == "bound" ? (move.bound == "min" ? range.min : maxOnGrid(range.min, range.max, range.step)) : move.kind != "step" ? none : some(move.size == "large" ? snapToStep(numberWithin(value + move.direction * (range.largeStep > 0 ? range.largeStep : range.step * 10), range.min, range.max), range.min, range.max, range.step) : stepValue(value, move.direction, range.min, range.max, move.size == "small" and range.smallStep > 0 ? range.smallStep : range.step))
+fn fractionOf(value: number, lo: number, hi: number): number = hi - lo == 0 ? 0 : clamp((clamp(value, lo, hi) - lo) / (hi - lo), 0, 1)
+fn valueAt(fraction: number, lo: number, hi: number): number = clamp(lo + clamp(fraction, 0, 1) * (hi - lo), lo, hi)
+
+fn numberNoMove(): NumberMove = NumberMove(kind="none", direction=0, size="", bound="")
+fn numberStep(direction: number, size: string): NumberMove = direction == 0 ? numberNoMove() : NumberMove(kind="step", direction=direction, size=size, bound="")
+fn stepFromKey(key: string, shiftKey: bool, altKey: bool, isComposing: bool, orientation: string, dir: string, arrows: string): NumberMove = isComposing ? numberNoMove() : key == "Home" ? NumberMove(kind="bound", direction=0, size="", bound="min") : key == "End" ? NumberMove(kind="bound", direction=0, size="", bound="max") : key == "PageUp" ? numberStep(1, "large") : key == "PageDown" ? numberStep(0 - 1, "large") : numberStep(numberArrow(key, (dir == "rtl" and orientation == "horizontal") ? 0 - 1 : 1, arrows), shiftKey ? "large" : altKey ? "small" : "step")
+fn numberArrow(key: string, flip: number, arrows: string): number = arrows != "horizontal" and key == "ArrowUp" ? 1 : arrows != "horizontal" and key == "ArrowDown" ? 0 - 1 : arrows != "vertical" and key == "ArrowRight" ? flip : arrows != "vertical" and key == "ArrowLeft" ? 0 - flip : 0
+
+fn numberCurrencies(): string[] = ["USD", "EUR", "GBP", "JPY", "CNY", "INR", "CAD", "AUD", "NZD", "HKD", "SGD", "CHF", "SEK", "NOK", "DKK", "PLN", "MXN", "BRL", "KRW", "ZAR", "TWD", "ILS", "PHP", "VND"]
+fn numberStyle(format: string): string = format == "percent" ? "percent" : numberCurrencies().includes(format) ? "currency" : "decimal"
+fn numberCurrencyText(value: number, code: string): string = code == "USD" ? formatNumber(value, "currency", "USD") : code == "EUR" ? formatNumber(value, "currency", "EUR") : code == "GBP" ? formatNumber(value, "currency", "GBP") : code == "JPY" ? formatNumber(value, "currency", "JPY") : code == "CNY" ? formatNumber(value, "currency", "CNY") : code == "INR" ? formatNumber(value, "currency", "INR") : code == "CAD" ? formatNumber(value, "currency", "CAD") : code == "AUD" ? formatNumber(value, "currency", "AUD") : code == "NZD" ? formatNumber(value, "currency", "NZD") : code == "HKD" ? formatNumber(value, "currency", "HKD") : code == "SGD" ? formatNumber(value, "currency", "SGD") : code == "CHF" ? formatNumber(value, "currency", "CHF") : numberCurrencyLater(value, code)
+fn numberCurrencyLater(value: number, code: string): string = code == "SEK" ? formatNumber(value, "currency", "SEK") : code == "NOK" ? formatNumber(value, "currency", "NOK") : code == "DKK" ? formatNumber(value, "currency", "DKK") : code == "PLN" ? formatNumber(value, "currency", "PLN") : code == "MXN" ? formatNumber(value, "currency", "MXN") : code == "BRL" ? formatNumber(value, "currency", "BRL") : code == "KRW" ? formatNumber(value, "currency", "KRW") : code == "ZAR" ? formatNumber(value, "currency", "ZAR") : code == "TWD" ? formatNumber(value, "currency", "TWD") : code == "ILS" ? formatNumber(value, "currency", "ILS") : code == "PHP" ? formatNumber(value, "currency", "PHP") : code == "VND" ? formatNumber(value, "currency", "VND") : formatNumber(value, "decimal")
+fn numberDigitsText(value: number, digits: number): string = digits <= 0 ? formatNumber(value, "decimal", 0) : digits == 1 ? formatNumber(value, "decimal", 1) : digits == 2 ? formatNumber(value, "decimal", 2) : digits == 3 ? formatNumber(value, "decimal", 3) : digits == 4 ? formatNumber(value, "decimal", 4) : digits == 5 ? formatNumber(value, "decimal", 5) : digits == 6 ? formatNumber(value, "decimal", 6) : digits == 7 ? formatNumber(value, "decimal", 7) : digits == 8 ? formatNumber(value, "decimal", 8) : digits == 9 ? formatNumber(value, "decimal", 9) : formatNumber(value, "decimal", 10)
+
+
+fn numberMarks(): string = "\u{61C}\u{200E}\u{200F}\u{202A}\u{202B}\u{202C}\u{202D}\u{202E}\u{2066}\u{2067}\u{2068}\u{2069}"
+fn numberSpaces(): string = " \t\n\u{B}\u{C}\u{D}\u{A0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}"
+fn numberMinusSigns(): string = "\u{2212}\u{2012}\u{2013}\u{FE63}\u{FF0D}"
+fn numberWithout(text: string, chars: string): string = text.split("").filter(c => not chars.includes(c)).join("")
+fn numberMapped(text: string, from: string, to: string): string = text.split("").map(c => numberMapChar(c, from.indexOf(c), to)).join("")
+fn numberMapChar(c: string, at: number, to: string): string = at < 0 ? c : to.slice(at, at + 1)
+fn numberAscii(text: string, digits: string): string = digits == "0123456789" ? text : numberMapped(text, digits, "0123456789")
+fn numberDigitSet(found: string): string = found.length == 10 ? found : "0123456789"
+fn numberOr(text: string, fallback: string): string = text == "" ? fallback : text
+fn numberGroupIn(sample: string, at: number): string = numberOr(at < 2 ? "" : sample.slice(2, at), ",")
+fn numberDecimalIn(sample: string, at: number): string = numberOr(at < 0 ? "" : sample.slice(at + 3, sample.length - 1), ".")
+fn numberChunks(text: string): string[] = text.split("").map(c => numberSpaces().includes(c) ? " " : c).join("").split(" ").filter(c => c != "")
+fn numberSymbols(format: string): NumberSymbols = numberSymbolsWith(format, numberDigitSet(range(10).map(d => numberWithout(formatNumber(d, "decimal", 0), numberMarks())).filter(d => d.length == 1).join("")))
+fn numberSymbolsWith(format: string, digits: string): NumberSymbols = numberSymbolsSampled(format, digits, numberAscii(numberWithout(formatNumber(12345.6, "decimal", 1), numberMarks()), digits))
+fn numberSymbolsSampled(format: string, digits: string, sample: string): NumberSymbols = numberSymbolsSeparated(format, digits, numberGroupIn(sample, sample.indexOf("345")), numberDecimalIn(sample, sample.indexOf("345")))
+fn numberSymbolsSeparated(format: string, digits: string, group: string, decimal: string): NumberSymbols = numberSymbolsStyled(format, digits, group, decimal, numberStyle(format))
+fn numberSymbolsStyled(format: string, digits: string, group: string, decimal: string, style: string): NumberSymbols = numberSymbolsMarked(style, digits, group, decimal, numberAscii(numberWithout(style == "percent" ? formatNumber(0 - 123.45, "percent") : style == "currency" ? numberCurrencyText(0 - 12345.25, format) : "", numberMarks()), digits))
+fn numberSymbolsMarked(style: string, digits: string, plainGroup: string, plainDecimal: string, sample: string): NumberSymbols = numberSymbolsOf(style, digits, plainGroup, plainDecimal, sample, style == "decimal" ? plainGroup : numberOr(numberSampleGroup(sample, sample.indexOf("12"), sample.indexOf("345")), plainGroup), style == "currency" ? numberSampleDecimal(sample, sample.indexOf("345")) : "")
+fn numberSampleGroup(sample: string, twelve: number, at: number): string = twelve < 0 or at < twelve + 2 ? "" : sample.slice(twelve + 2, at)
+fn numberSampleDecimal(sample: string, at: number): string = at < 0 ? "" : numberSampleBefore(sample.slice(at + 3), sample.slice(at + 3).indexOf("25"))
+fn numberSampleBefore(rest: string, at: number): string = at <= 0 ? "" : rest.slice(0, at)
+fn numberSymbolsOf(style: string, digits: string, plainGroup: string, plainDecimal: string, sample: string, group: string, found: string): NumberSymbols = NumberSymbols(style=style, group=group, decimal=numberOr(found, plainDecimal), plainGroup=plainGroup, plainDecimal=plainDecimal, strip=sortBy(numberChunks(numberWithout(sample, `0123456789+-${numberMinusSigns()}${group}${numberOr(found, plainDecimal)}`)), s => s.length, "desc"), digits=digits, currencyDigits=(found == "" ? 0 : sample.slice(sample.indexOf("345") + 3 + found.length).split("").filter(c => "0123456789".includes(c)).length))
+
+fn numberStripOne(text: string, strip: string[], at: number): string = match strip.at(at) { case some(s) => (s == "" ? text : text.replaceAll(s, "")), case none => text }
+fn numberStripped(text: string, strip: string[]): string = numberStripOne(numberStripOne(numberStripOne(numberStripOne(text, strip, 0), strip, 1), strip, 2), strip, 3)
+fn numberEarly(text: string): string = text.split("").map(c => numberMarks().includes(c) ? "" : numberMapChar(c, "\u{2212}\u{2012}\u{2013}\u{FE63}\u{FF0D}\u{FE62}\u{FF0B}\u{FF10}\u{FF11}\u{FF12}\u{FF13}\u{FF14}\u{FF15}\u{FF16}\u{FF17}\u{FF18}\u{FF19}\u{FF0C}\u{FF0E}".indexOf(c), "-----++0123456789,.")).join("")
+fn numberParenthesized(trimmed: string): bool = trimmed.length >= 2 and trimmed.startsWith("(") and trimmed.endsWith(")")
+fn numberUngrouped(text: string, s: NumberSymbols): string = numberSwiss(s.group.trim() == "" ? numberWithout(text, numberSpaces()) : numberWithout(text.replaceAll(s.group, ""), numberSpaces()), s.group)
+fn numberSwiss(text: string, group: string): string = group == "'" or group == "\u{2019}" ? numberWithout(text, "'\u{2019}") : text
+fn numberPointed(text: string, s: NumberSymbols): string = s.decimal == "." ? text : (s.group == "." ? text.replaceAll(".", "") : text).replaceAll(s.decimal, ".")
+fn numberSignFirst(text: string): string = text.length >= 2 and "0123456789".includes(text.slice(0, 1)) and text.endsWith("-") ? `-${text.slice(0, text.length - 1)}` : text
+fn numberUnplussed(text: string): string = text.startsWith("+") ? text.slice(1) : text
+fn numberNegated(text: string, negative: bool): string = negative ? `-${numberWithout(text, "()")}` : text
+fn numberNormalized(text: string, s: NumberSymbols): string = numberNormalEarly(numberEarly(text), s)
+fn numberNormalEarly(early: string, s: NumberSymbols): string = numberNegated(numberUnplussed(numberSignFirst(numberPointed(numberUngrouped(numberStripped(numberAscii(early, s.digits), s.strip), s), s))), numberParenthesized(early.trim()))
+fn numberBody(text: string): string = text.startsWith("-") ? text.slice(1) : text
+fn numberShaped(body: string): bool = body.split("").filter(c => not "0123456789.".includes(c)).length == 0 and body.split("").filter(c => c == ".").length <= 1
+fn numberComplete(body: string): bool = numberShaped(body) and body.split("").filter(c => c != ".").length >= 1
+fn numberPlain(text: string): string = text.endsWith(".") ? `${text}0` : text
+fn parseNumberText(text: string, format: string): option<number> = parseNumberWith(text, numberSymbols(format))
+fn parseNumberWith(text: string, s: NumberSymbols): option<number> = numberRead(numberNormalized(text, s), s.style == "percent")
+fn numberRead(normalized: string, percent: bool): option<number> = not numberComplete(numberBody(normalized)) ? none : percent ? parseNumber(`${numberPlain(normalized)}e-2`) : parseNumber(numberPlain(normalized))
+fn isPartialNumber(text: string, format: string, allowNegative: bool): bool = isPartialNumberWith(text, numberSymbols(format), allowNegative)
+fn isPartialNumberWith(text: string, s: NumberSymbols, allowNegative: bool): bool = numberPartial(numberNormalized(text, s), allowNegative)
+fn numberPartial(normalized: string, allowNegative: bool): bool = numberShaped(numberBody(normalized)) and (allowNegative or not normalized.startsWith("-"))
+
+fn numberMaxDigits(s: NumberSymbols, step: number): number = s.style == "percent" ? max(decimalsOf(step) - 2, 0) : s.style == "currency" ? max(decimalsOf(step), s.currencyDigits) : max(decimalsOf(step), 3)
+fn numberShifted(value: number, by: number): number = numberShiftedIn(value.toString().toLowerCase().split("e"), by, value)
+fn numberShiftedIn(parts: string[], by: number, value: number): number = match parseNumber(`${numberPart(parts, 0)}e${numberFigure(numberPart(parts, 1)) + by}`) { case some(n) => n, case none => value }
+fn numberLastKept(fraction: string, zero: string, least: number): number = max(least, match range(fraction.length).filter(i => fraction.slice(i, i + 1) != zero).at(-1) { case some(i) => i + 1, case none => 0 })
+fn numberTrimmed(text: string, least: number, s: NumberSymbols): string = not text.includes(s.plainDecimal) ? text : numberTrimParts(text.split(s.plainDecimal), least, s.plainDecimal, s.digits.slice(0, 1))
+fn numberRestyled(text: string, s: NumberSymbols): string = s.plainGroup == s.group and s.plainDecimal == s.decimal ? text : text.split("").map(c => c == s.plainGroup ? s.group : c == s.plainDecimal ? s.decimal : c).join("")
+fn numberTrimParts(parts: string[], least: number, decimal: string, zero: string): string = numberTrimKept(numberPart(parts, 0), numberPart(parts, 1), decimal, numberLastKept(numberPart(parts, 1), zero, least))
+fn numberTrimKept(whole: string, fraction: string, decimal: string, kept: number): string = kept == 0 ? whole : `${whole}${decimal}${fraction.slice(0, kept)}`
+fn numberSwapped(base: string, figures: string, digits: string): string = numberSwapAt(base, figures, range(base.length).filter(i => digits.includes(base.slice(i, i + 1))))
+fn numberSwapAt(base: string, figures: string, at: number[]): string = match at.at(0) { case some(first) => `${base.slice(0, first)}${figures}${base.slice((match at.at(-1) { case some(last) => last, case none => first }) + 1)}`, case none => base }
+fn formatNumberText(value: option<number>, format: string, step: number): string = formatNumberWith(value, numberSymbols(format), format, step)
+fn formatNumberWith(value: option<number>, s: NumberSymbols, format: string, step: number): string = match value { case some(v) => numberShownDigits(v, s, format, numberMaxDigits(s, step)), case none => "" }
+fn numberShownDigits(v: number, s: NumberSymbols, format: string, digits: number): string = s.style == "decimal" ? numberTrimmed(numberDigitsText(v, digits), 0, s) : numberStyled(s, digits, s.style == "percent" ? 0 : s.currencyDigits, s.style == "percent" ? formatNumber(v, "percent") : numberCurrencyText(v, format), numberAbs(s.style == "percent" ? numberShifted(v, 2) : v))
+fn numberStyled(s: NumberSymbols, digits: number, least: number, base: string, figure: number): string = digits <= least ? base : numberSwapped(base, numberRestyled(numberTrimmed(numberDigitsText(figure, digits), least, s), s), s.digits)

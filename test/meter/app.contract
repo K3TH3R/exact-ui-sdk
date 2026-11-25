@@ -1,0 +1,61 @@
+use Meter, meterPercent, meterText from "exact-ui-sdk/meter"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "meter" or page == "meter-rtl"
+        column direction=(page == "meter-rtl" ? "rtl" : "ltr")
+          MeterPage()
+      else if page == "meter-corpus"
+        CorpusPage()
+      else
+        button "Meter page" testId="page-meter" press=showPage("meter")
+        button "Right-to-left meter page" testId="page-meter-rtl" press=showPage("meter-rtl")
+        button "Meter corpus page" testId="page-meter-corpus" press=showPage("meter-corpus")
+
+component MeterPage
+  state storage = 60
+  state lastAction = ""
+  action fill
+    storage = storage + 20
+    lastAction = "fill"
+  action reset
+    storage = 60
+    lastAction = "reset"
+  view
+    column gap=8 testId="meter-page"
+      button "Before" testId="meter-before"
+      Meter(id="storage", label="Storage", value=storage, min=0, max=100, text="", valueLabel="")
+      Meter(id="requests", label="Requests", value=750, min=0, max=1000, text="", valueLabel="750 of 1000 requests")
+      Meter(id="disk", label="Disk", value=128, min=0, max=512, text=`${formatNumber(128, "decimal")} GB`, valueLabel="")
+      Meter(id="score", label="Score", value=3, min=1, max=5, text="", valueLabel="")
+      row gap=8
+        button "Fill" testId="meter-fill" press=fill
+        button "Reset" testId="meter-reset" press=reset
+      text `${meterPercent(storage, 0, 100)} ${meterText(storage, 0, 100)} ${meterPercent(0 / 0, 10, 20)}` testId="meter-helpers"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+fn corpusCell(cells: string[], at: number): string = match cells.at(at) { case some(cell) => cell, case none => "" }
+fn corpusNumber(text: string): number = text == "NaN" ? 0 / 0 : match parseNumber(text) { case some(n) => n, case none => 0 }
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea id="meter-corpus" testId="meter-corpus" aria-label="Meter corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=i
+        CorpusMeter(id=`corpus-${i}`, cells=line.split(";"))
+
+component CorpusMeter
+  props
+    id: string
+    cells: string[]
+  view
+    column
+      Meter(id=id, label="Corpus", value=corpusNumber(corpusCell(cells, 0)), min=corpusNumber(corpusCell(cells, 1)), max=corpusNumber(corpusCell(cells, 2)), text=corpusCell(cells, 3), valueLabel=corpusCell(cells, 4))
+      text `${meterPercent(corpusNumber(corpusCell(cells, 0)), corpusNumber(corpusCell(cells, 1)), corpusNumber(corpusCell(cells, 2)))}` testId=`${id}-percent`

@@ -1,0 +1,231 @@
+use NumberInput, NumberInputScrubbed, NumberScrubArea from "exact-ui-sdk/number-input"
+
+fn shownValue(v: option<number>): string = match v { case some(n) => `${n}`, case none => "null" }
+fn submittedValue(v: option<number>): string = match v { case some(n) => `${n}`, case none => "" }
+fn joined(list: string[], item: string): string = list.length == 0 ? item : `${list.join(" ")} ${item}`
+
+shape KitchenVariant
+  id: string
+  title: string
+  start: option<number>
+  min: option<number>
+  max: option<number>
+  step: number
+  largeStep: number
+  format: string
+  wheel: bool
+  disabled: bool
+  readOnly: bool
+  scrub: string
+  pixels: number
+  place: string
+  controlled: bool
+
+fn variant(id: string, title: string, start: option<number>, min: option<number>, max: option<number>, step: number, largeStep: number, format: string): KitchenVariant = KitchenVariant(id=id, title=title, start=start, min=min, max=max, step=step, largeStep=largeStep, format=format, wheel=false, disabled=false, readOnly=false, scrub="", pixels=2, place="", controlled=false)
+fn variantWith(v: KitchenVariant, wheel: bool, disabled: bool, readOnly: bool, scrub: string, pixels: number, place: string, controlled: bool): KitchenVariant = KitchenVariant(id=v.id, title=v.title, start=v.start, min=v.min, max=v.max, step=v.step, largeStep=v.largeStep, format=v.format, wheel=wheel, disabled=disabled, readOnly=readOnly, scrub=scrub, pixels=pixels, place=place, controlled=controlled)
+fn kitchenVariants(): KitchenVariant[] = [
+  variant("empty", "Empty at first", none, none, none, 0, 0, "decimal"),
+  variant("default", "Default value", some(5), none, none, 0, 0, "decimal"),
+  variant("null", "Default value of null", none, none, none, 0, 0, "decimal"),
+  variant("negative", "Negative numbers", some(0 - 5), some(0 - 100), some(100), 0, 0, "decimal"),
+  variant("no-name", "No name, submits nothing", some(3), none, none, 0, 0, "decimal"),
+  variant("large", "Large number", some(1234567.5), none, none, 0.5, 0, "decimal"),
+  variant("min-max", "Min 0, max 10, at max", some(10), some(0), some(10), 0, 0, "decimal"),
+  variant("at-min", "At min", some(0), some(0), some(10), 0, 0, "decimal"),
+  variant("decimals", "Step 0.1", some(1.5), none, none, 0.1, 0, "decimal"),
+  variant("quarter", "Step 0.25", some(0.75), none, none, 0.25, 0, "decimal"),
+  variant("step-from-min", "Step 5 from min 3", some(8), some(3), none, 5, 0, "decimal"),
+  variant("large-step", "Large step 25", some(50), none, none, 0, 25, "decimal"),
+  variant("currency", "Currency", some(1234.5), none, none, 0.01, 0, "USD"),
+  variant("currency-whole", "Currency on whole steps", some(12), some(0), none, 1, 0, "USD"),
+  variant("percent", "Percent of a fraction", some(0.25), some(0), some(1), 0.01, 0, "percent"),
+  variant("percent-open", "Percent without a step", none, none, none, 0, 0, "percent"),
+  variant("grid", "Step 3 from 0 to 10", some(3), some(0), some(10), 3, 0, "decimal"),
+  variant("seven-tenths", "Step 0.7", some(1), none, none, 0.7, 0, "decimal"),
+  variant("empty-min", "Empty, min 5", none, some(5), none, 0, 0, "decimal"),
+  variant("within", "Min 1, max 10", some(5), some(1), some(10), 0, 0, "decimal"),
+  variant("new-format", "A new format", some(19.99), none, none, 0, 0, "decimal"),
+  variantWith(variant("wheel", "Mouse wheel steps it", some(10), none, none, 0, 0, "decimal"), true, false, false, "", 2, "", false),
+  variantWith(variant("disabled", "Disabled", some(7), none, none, 0, 0, "decimal"), false, true, false, "", 2, "", false),
+  variantWith(variant("read-only", "Read-only", some(7), none, none, 0, 0, "decimal"), false, false, true, "", 2, "", false),
+  variant("field", "In a field", some(2), some(1), none, 0, 0, "decimal"),
+  variantWith(variant("controlled", "Controlled", some(5), none, none, 0, 0, "decimal"), false, false, false, "", 2, "", true),
+  variantWith(variant("clamped", "Controlled, min 1, max 12", some(4), some(1), some(12), 0, 0, "decimal"), false, false, false, "", 2, "", true),
+  variantWith(variant("scrub", "Horizontal", some(50), none, none, 0, 0, "decimal"), false, false, false, "horizontal", 2, "", false),
+  variantWith(variant("scrub-vertical", "Vertical", some(50), none, none, 0, 0, "decimal"), false, false, false, "vertical", 2, "", false),
+  variantWith(variant("scrub-slow", "8 pixels per step", some(1), none, none, 0.1, 0, "decimal"), false, false, false, "horizontal", 8, "", false),
+  variantWith(variant("scrub-rtl", "Right to left", some(50), none, none, 0, 0, "decimal"), false, false, false, "horizontal", 2, "rtl", false),
+  variantWith(variant("scrub-transformed", "Transformed ancestor", some(50), none, none, 0, 0, "decimal"), false, false, false, "horizontal", 2, "transformed", false),
+  variantWith(variant("scrub-outside", "Outside the number input", some(50), none, none, 0, 0, "decimal"), false, false, false, "outside", 2, "", false),
+  variantWith(variant("scrub-disabled", "Disabled", some(50), none, none, 0, 0, "decimal"), false, true, false, "horizontal", 2, "", false),
+  variantWith(variant("rtl", "Right to left", some(12), none, none, 0, 0, "decimal"), false, false, false, "", 2, "rtl", false),
+  variantWith(variant("transformed", "Transformed ancestor", some(12), none, none, 0, 0, "decimal"), false, false, false, "", 2, "transformed", false)
+]
+
+fn numberPage(page: string): bool = ["number-input", "number-input-rtl", "number-input-five-disabled-increment", "number-input-five", "number-input-empty", "number-input-wheel", "number-input-disabled", "number-input-readonly", "number-input-negative", "number-input-cancel", "number-input-wheel-cancel", "number-input-readonly-disabled-increment"].includes(page)
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  action german
+    setLocale("de")
+  view
+    column testId="page-root"
+      if numberPage(page)
+        column direction=(page == "number-input-rtl" ? "rtl" : "ltr")
+          NumberPage(start=(page == "number-input-empty" ? none : (page.startsWith("number-input-five") or page == "number-input-readonly-disabled-increment") ? some(5) : some(1)), wheel=(page == "number-input-wheel" or page == "number-input-wheel-cancel"), disabled=(page == "number-input-disabled"), readOnly=(page == "number-input-readonly" or page == "number-input-readonly-disabled-increment"), incrementDisabled=(page == "number-input-five-disabled-increment" or page == "number-input-readonly-disabled-increment"), negative=(page == "number-input-negative"), refuse=(page == "number-input-cancel" or page == "number-input-wheel-cancel"))
+      else if page == "number-input-scrub"
+        ScrubPage()
+      else if page == "number-input-kitchen-sink"
+        KitchenPage()
+      else
+        button "Number input page" testId="page-number-input" press=showPage("number-input")
+        button "Right-to-left number input page" testId="page-number-input-rtl" press=showPage("number-input-rtl")
+        button "Number input at 5 with its increment disabled" testId="page-number-input-five-disabled-increment" press=showPage("number-input-five-disabled-increment")
+        button "Number input at 5" testId="page-number-input-five" press=showPage("number-input-five")
+        button "Empty number input page" testId="page-number-input-empty" press=showPage("number-input-empty")
+        button "Number input with the wheel" testId="page-number-input-wheel" press=showPage("number-input-wheel")
+        button "Disabled number input page" testId="page-number-input-disabled" press=showPage("number-input-disabled")
+        button "Read-only number input page" testId="page-number-input-readonly" press=showPage("number-input-readonly")
+        button "Number input with negative amounts" testId="page-number-input-negative" press=showPage("number-input-negative")
+        button "Number input that refuses quantities" testId="page-number-input-cancel" press=showPage("number-input-cancel")
+        button "Number input with the wheel that refuses quantities" testId="page-number-input-wheel-cancel" press=showPage("number-input-wheel-cancel")
+        button "Read-only number input with its increment disabled" testId="page-number-input-readonly-disabled-increment" press=showPage("number-input-readonly-disabled-increment")
+        button "Number input scrub page" testId="page-number-input-scrub" press=showPage("number-input-scrub")
+        button "Number input kitchen sink page" testId="page-number-input-kitchen-sink" press=showPage("number-input-kitchen-sink")
+        button "Deutsch" testId="number-input-german" press=german
+
+component NumberPage
+  props
+    start: option<number>
+    wheel: bool
+    disabled: bool
+    readOnly: bool
+    incrementDisabled: bool
+    negative: bool
+    refuse: bool
+  state quantity: option<number> = start
+  state amount: option<number> = some(1234.5)
+  state lastAction = ""
+  state commits: string[] = []
+  state submitted = ""
+  action quantityChanged(v: option<number>)
+    if not refuse
+      quantity = (match v { case some(n) => (n == 77 ? some(70) : some(n)), case none => none })
+      lastAction = `quantity:${shownValue(v)}`
+  action quantityCommitted(v: option<number>)
+    commits = commits.concat([`quantity:${shownValue(v)}`])
+  action amountChanged(v: option<number>)
+    amount = v
+    lastAction = `amount:${shownValue(v)}`
+  action amountCommitted(v: option<number>)
+    commits = commits.concat([`amount:${shownValue(v)}`])
+  action save
+    submitted = `quantity=${submittedValue(quantity)}&amount=${submittedValue(amount)}`
+  action reset
+    quantity = start
+    amount = some(1234.5)
+  view
+    column gap=8 testId="number-input-page"
+      button "Before" testId="number-before"
+      column gap=8 role="form" aria-label="Order"
+        NumberInput(id="quantity", label="Quantity", hint="Up to 99.", error="", value=quantity, min=some(1), max=some(99), step=0, largeStep=0, smallStep=0, format="decimal", wheel=wheel, disabled=disabled, readOnly=readOnly, decrementLabel="Decrease quantity", incrementLabel="Increase quantity", decrementDisabled=false, incrementDisabled=incrementDisabled, onChange=quantityChanged, onCommit=quantityCommitted)
+        NumberScrubArea(id="amount-scrub", label="Drag to adjust", control="amount", value=amount, min=(negative ? none : some(0)), max=none, step=0.01, largeStep=0, smallStep=0, format="USD", orientation="horizontal", pixelsPerStep=2, disabled=disabled, readOnly=readOnly, onChange=amountChanged, onCommit=amountCommitted)
+        NumberInput(id="amount", label="Amount", hint="", error="", value=amount, min=(negative ? none : some(0)), max=none, step=0.01, largeStep=0, smallStep=0, format="USD", wheel=wheel, disabled=disabled, readOnly=readOnly, decrementLabel="Decrease amount", incrementLabel="Increase amount", decrementDisabled=false, incrementDisabled=false, onChange=amountChanged, onCommit=amountCommitted)
+        row gap=8
+          button "Save" testId="number-save" press=save
+          button "Reset" testId="number-reset" press=reset
+      button "After" testId="number-after"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text commits.join(" ") testId="committed" role="status" aria-label="Committed"
+      text submitted testId="submitted" role="status" aria-label="Submitted"
+
+component ScrubPage
+  state width: option<number> = some(100)
+  state lastAction = ""
+  state commits: string[] = []
+  action changed(v: option<number>)
+    width = v
+    lastAction = shownValue(v)
+  action committed(v: option<number>)
+    commits = commits.concat([shownValue(v)])
+  state height: option<number> = some(100)
+  state heightCommits: string[] = []
+  action heightChanged(v: option<number>)
+    height = v
+  action heightCommitted(v: option<number>)
+    heightCommits = heightCommits.concat([shownValue(v)])
+  action heightReset
+    height = some(100)
+  state ignoredCount = 0
+  action ignored(v: option<number>)
+    ignoredCount = 1
+  view
+    column gap=8 testId="number-scrub-page"
+      button "Before" testId="scrub-before"
+      row role="group" aria-label="Tools"
+        NumberScrubArea(id="toolbar-width", label="Toolbar width", control="width", value=width, min=some(0), max=some(1000), step=0, largeStep=0, smallStep=0, format="decimal", orientation="horizontal", pixelsPerStep=2, disabled=false, readOnly=false, onChange=changed, onCommit=committed)
+      row gap=8 align-items="center"
+        NumberScrubArea(id="width-letter", label="W", control="width", value=width, min=some(0), max=some(1000), step=0, largeStep=0, smallStep=0, format="decimal", orientation="horizontal", pixelsPerStep=2, disabled=false, readOnly=false, onChange=changed, onCommit=committed)
+        NumberInput(id="width", label="Width", hint="", error="", value=width, min=some(0), max=some(1000), step=0, largeStep=0, smallStep=0, format="decimal", wheel=false, disabled=false, readOnly=false, decrementLabel="Decrease width", incrementLabel="Increase width", decrementDisabled=false, incrementDisabled=false, onChange=changed, onCommit=committed)
+      column
+        column
+          column
+            NumberScrubArea(id="width-nested", label="Drag width", control="width", value=width, min=some(0), max=some(1000), step=0, largeStep=0, smallStep=0, format="decimal", orientation="horizontal", pixelsPerStep=2, disabled=false, readOnly=false, onChange=changed, onCommit=committed)
+      NumberInputScrubbed(id="height", label="Height", hint="", error="", value=height, min=some(0), max=some(1000), step=0, largeStep=0, smallStep=0, format="decimal", wheel=false, disabled=false, readOnly=false, decrementLabel="Decrease height", incrementLabel="Increase height", decrementDisabled=false, incrementDisabled=false, onChange=heightChanged, onCommit=heightCommitted, scrubLabel="Drag height", scrubOrientation="horizontal", pixelsPerStep=2)
+      text heightCommits.join(" ") testId="height-committed" role="status" aria-label="Height saves"
+      button "Reset height" testId="height-reset" press=heightReset
+      row gap=8 flex-wrap="wrap"
+        NumberInputScrubbed(id="depth", label="Depth", hint="", error="", value=some(100), min=some(0), max=some(1000), step=0, largeStep=0, smallStep=0, format="decimal", wheel=false, disabled=true, readOnly=false, decrementLabel="Decrease depth", incrementLabel="Increase depth", decrementDisabled=false, incrementDisabled=false, onChange=ignored, onCommit=ignored, scrubLabel="Drag depth", scrubOrientation="horizontal", pixelsPerStep=2)
+        NumberInputScrubbed(id="length", label="Length", hint="", error="", value=some(100), min=some(0), max=some(1000), step=0, largeStep=0, smallStep=0, format="decimal", wheel=false, disabled=false, readOnly=true, decrementLabel="Decrease length", incrementLabel="Increase length", decrementDisabled=false, incrementDisabled=false, onChange=ignored, onCommit=ignored, scrubLabel="Drag length", scrubOrientation="vertical", pixelsPerStep=2)
+      button "After" testId="scrub-after"
+      text lastAction testId="scrub-last-action" role="status" aria-label="Last action"
+      text commits.join(" ") testId="scrub-committed" role="status" aria-label="Committed"
+
+component KitchenPage
+  view
+    column gap=12 testId="number-kitchen"
+      for v in kitchenVariants() key=v.id
+        KitchenCard(variant=v)
+
+component KitchenCard
+  props
+    variant: KitchenVariant
+  state value: option<number> = variant.start
+  state commits: string[] = []
+  state currency = false
+  state percent = false
+  action changed(v: option<number>)
+    value = v
+  action commit(v: option<number>)
+    commits = commits.concat([shownValue(v)])
+  action reset
+    value = variant.start
+    commits = []
+  action preset(v: option<number>)
+    value = v
+  action switched
+    currency = not currency
+  action percented
+    percent = not percent
+  view
+    column gap=4 testId=`ks-${variant.id}` direction=(variant.place == "rtl" ? "rtl" : "ltr") transform=(variant.place == "transformed" ? "translateX(4px) scale(0.98)" : "none")
+      text variant.title
+      if variant.scrub == "outside"
+        NumberScrubArea(id=`ks-${variant.id}-scrub`, label="Drag", control=`ks-${variant.id}-input`, value=value, min=variant.min, max=variant.max, step=variant.step, largeStep=variant.largeStep, smallStep=0, format=variant.format, orientation="horizontal", pixelsPerStep=variant.pixels, disabled=variant.disabled, readOnly=variant.readOnly, onChange=changed, onCommit=commit)
+      NumberInput(id=`ks-${variant.id}-input`, label=variant.title, hint=(variant.id == "field" ? "At least 1." : ""), error="", value=value, min=variant.min, max=variant.max, step=(percent ? 0.01 : variant.step), largeStep=variant.largeStep, smallStep=0, format=(currency ? "USD" : percent ? "percent" : variant.format), wheel=variant.wheel, disabled=variant.disabled, readOnly=variant.readOnly, decrementLabel="Decrease", incrementLabel="Increase", decrementDisabled=false, incrementDisabled=false, onChange=changed, onCommit=commit)
+      if variant.scrub == "horizontal" or variant.scrub == "vertical"
+        NumberScrubArea(id=`ks-${variant.id}-scrub`, label="Drag", control=`ks-${variant.id}-input`, value=value, min=variant.min, max=variant.max, step=variant.step, largeStep=variant.largeStep, smallStep=0, format=variant.format, orientation=(variant.scrub == "vertical" ? "vertical" : "horizontal"), pixelsPerStep=variant.pixels, disabled=variant.disabled, readOnly=variant.readOnly, onChange=changed, onCommit=commit)
+      row gap=4 flex-wrap="wrap"
+        if variant.controlled
+          button "0" testId=`ks-${variant.id}-preset-0` press=preset(some(0))
+          button "42" testId=`ks-${variant.id}-preset-42` press=preset(some(42))
+          button "5" testId=`ks-${variant.id}-preset-5` press=preset(some(5))
+          button "empty" testId=`ks-${variant.id}-preset-empty` press=preset(none)
+        if variant.id == "new-format"
+          button "Currency" testId=`ks-${variant.id}-currency` press=switched
+          button "Percent" testId=`ks-${variant.id}-percent` press=percented
+        button "Reset" testId=`ks-${variant.id}-reset` press=reset
+      text shownValue(value) testId=`ks-${variant.id}-value`
+      text (commits.length == 0 ? "none" : commits.join(" ")) testId=`ks-${variant.id}-commit`
