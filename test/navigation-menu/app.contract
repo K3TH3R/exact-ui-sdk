@@ -1,0 +1,124 @@
+use NavigationMenu, NavigationMenuGroup, NavigationMenuItem, NavigationMenuLink, NavigationMenus, navigationMenuAims, navigationMenuListKey, navigationMenuModified, navigationMenuOutside, navigationMenuPanelKey, navigationMenuSet, navigationMenuStepIndex, navigationMenus from "exact-ui-sdk/navigation-menu"
+
+shape MenuSetup
+  delay: number
+  closeDelay: number
+  orientation: string
+  rtl: bool
+  hover: bool
+  closeOnSelect: bool
+  start: string
+  refuse: string
+
+fn setup(delay: number, closeDelay: number, orientation: string, rtl: bool, hover: bool, closeOnSelect: bool, start: string, refuse: string): MenuSetup = MenuSetup(delay=delay, closeDelay=closeDelay, orientation=orientation, rtl=rtl, hover=hover, closeOnSelect=closeOnSelect, start=start, refuse=refuse)
+fn plain(delay: number, closeDelay: number): MenuSetup = setup(delay, closeDelay, "horizontal", false, true, true, "", "")
+fn mainItems(): NavigationMenuItem[] = [NavigationMenuItem(value="products", label="Products", href="", current=false, disabled=false, links=[NavigationMenuLink(label="Analytics", href="#analytics", description="", current=false), NavigationMenuLink(label="Engagement", href="#engagement", description="", current=false), NavigationMenuLink(label="Security", href="#security", description="", current=false)]), NavigationMenuItem(value="resources", label="Resources", href="", current=false, disabled=false, links=[NavigationMenuLink(label="Blog", href="#blog", description="", current=false), NavigationMenuLink(label="Guides", href="#guides", description="", current=false)]), NavigationMenuItem(value="pricing", label="Pricing", href="#pricing", current=true, disabled=false, links=[])]
+fn spareItems(): NavigationMenuItem[] = [NavigationMenuItem(value="docs", label="Docs", href="", current=false, disabled=false, links=[NavigationMenuLink(label="Start here", href="#start", description="Install and run your first app.", current=true)]), NavigationMenuItem(value="locked", label="Locked", href="", current=false, disabled=true, links=[NavigationMenuLink(label="Hidden", href="#hidden", description="", current=false)]), NavigationMenuItem(value="about", label="About", href="#about", current=false, disabled=false, links=[])]
+fn actionOf(before: NavigationMenus, next: NavigationMenus): string = next.open == before.open and next.menu == before.menu ? "" : `${next.open == "" ? "close" : next.open}: ${next.reason}`
+
+component Fixture
+  state page = "all"
+  state config = plain(50, 50)
+  state menus = navigationMenus()
+  state lastAction = ""
+  state forIds = ["fa", "fb"]
+  state once = false
+  state asks = 0
+  state noops = 0
+  action dropFirst
+    forIds = ["fb"]
+  action showOnce(next: MenuSetup)
+    show(next)
+    once = true
+  action show(next: MenuSetup)
+    once = false
+    asks = 0
+    noops = 0
+    config = next
+    menus = next.start == "" ? navigationMenus() : navigationMenuSet(navigationMenus(), "main", next.start, performanceNow())
+    lastAction = ""
+    page = "menu"
+  action showPage(name: string)
+    page = name
+  action changed(next: NavigationMenus)
+    if next == menus
+      noops = noops + 1
+    if next.open == config.refuse and next.open != "" and next.open != menus.open
+      asks = asks + 1
+    if not (next.open == config.refuse and next.open != "" and next.open != menus.open)
+      if actionOf(menus, next) != ""
+        lastAction = actionOf(menus, next)
+      menus = next
+    if once and next.open == config.refuse and next.open != ""
+      config = setup(config.delay, config.closeDelay, config.orientation, config.rtl, config.hover, config.closeOnSelect, config.start, "")
+  action set(value: string)
+    let next = navigationMenuSet(menus, "main", value, performanceNow())
+    if actionOf(menus, next) != ""
+      lastAction = actionOf(menus, next)
+    menus = next
+  action pressedAnywhere
+    let next = navigationMenuOutside(menus, performanceNow())
+    if actionOf(menus, next) != ""
+      lastAction = actionOf(menus, next)
+    menus = next
+  view
+    column testId="page-root" pointerdown=pressedAnywhere min-height="100vh"
+      if page == "corpus"
+        CorpusPage()
+      else if page == "for"
+        row gap=40 align-items="flex-start" width="100%"
+          for mid in forIds key=mid
+            NavigationMenu(id=mid, label=`Menu ${mid}`, items=mainItems(), orientation="horizontal", direction="ltr", delay=50, closeDelay=50, openOnHover=true, closeOnSelect=true, navigationMenus=menus, onChange=changed)
+          button "Drop first" testId="menu-for-drop" press=dropFirst
+      else if page == "menu"
+        column gap=8 align-items="flex-start" direction=(config.rtl ? "rtl" : "ltr") width="100%" testId="menu-page"
+          button "Before" testId="menu-before"
+          NavigationMenu(id="main", label="Main", items=mainItems(), orientation=(config.orientation == "vertical" ? "vertical" : "horizontal"), direction=(config.rtl ? "rtl" : "ltr"), delay=config.delay, closeDelay=config.closeDelay, openOnHover=config.hover, closeOnSelect=config.closeOnSelect, navigationMenus=menus, onChange=changed)
+          button "After" testId="menu-after"
+          row gap=8 flex-wrap="wrap"
+            button "Open Resources" testId="menu-set-resources" press=set("resources")
+            button "Close the menu" testId="menu-set-close" press=set("")
+            button "Back to all pages" testId="menu-back" press=showPage("all")
+          NavigationMenu(id="spare", label="Secondary", items=spareItems(), orientation="horizontal", direction="ltr", delay=0, closeDelay=0, openOnHover=true, closeOnSelect=true, navigationMenus=menus, onChange=changed)
+      else
+        button "Navigation menu page" testId="page-menu" press=show(plain(50, 50))
+        button "Navigation menu page waiting 400 ms" testId="page-menu-400" press=show(plain(400, 50))
+        button "Navigation menu page waiting 600 ms" testId="page-menu-600" press=show(plain(600, 50))
+        button "Navigation menu page waiting 2000 ms" testId="page-menu-2000" press=show(plain(2000, 50))
+        button "Navigation menu page closing after 400 ms" testId="page-menu-close-400" press=show(plain(50, 400))
+        button "Navigation menu page closing at once" testId="page-menu-close-0" press=show(plain(50, 0))
+        button "Vertical navigation menu page" testId="page-menu-vertical" press=show(setup(50, 50, "vertical", false, true, true, "", ""))
+        button "Right-to-left navigation menu page" testId="page-menu-rtl" press=show(setup(50, 50, "horizontal", true, true, true, "", ""))
+        button "Navigation menu page without hover" testId="page-menu-no-hover" press=show(setup(50, 50, "horizontal", false, false, true, "", ""))
+        button "Navigation menu page whose links keep it open" testId="page-menu-keep" press=show(setup(2000, 50, "horizontal", false, true, false, "", ""))
+        button "Navigation menu page open on Products" testId="page-menu-open" press=show(setup(50, 50, "horizontal", false, true, true, "products", ""))
+        button "Navigation menu page that refuses Resources" testId="page-menu-refuse" press=show(setup(2000, 50, "horizontal", false, true, true, "", "resources"))
+        button "Navigation menu page that refuses Resources once" testId="page-menu-refuse-once" press=showOnce(setup(50, 50, "horizontal", false, true, true, "", "resources"))
+        button "Navigation menu page that refuses Resources on hover" testId="page-menu-refuse-hover" press=show(setup(50, 50, "horizontal", false, true, true, "", "resources"))
+        button "Navigation menu corpus page" testId="page-menu-corpus" press=showPage("corpus")
+        button "Navigation menus under for" testId="page-menu-for" press=showPage("for")
+      text `${menus.menu}|${menus.open}|${menus.by}|${menus.hover}|${menus.inside ? "in" : "out"}` testId="menu-state" max-width="100%" overflow-wrap="anywhere"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text `${asks}|${noops}` testId="menu-counts"
+      column gap=4 testId="menu-targets"
+        for target in ["analytics", "engagement", "security", "blog", "guides", "pricing", "start", "hidden", "about"] key=target
+          text `Section ${target}` id=target testId=`target-${target}`
+      NavigationMenuGroup(navigationMenus=menus, onChange=changed)
+
+fn corpusCell(cells: string[], at: number): string = match cells.at(at) { case some(cell) => cell, case none => "" }
+fn corpusNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn corpusIndex(index: number, step: string, count: number): string = step == "" or step == "enter" ? "-" : `${navigationMenuStepIndex(index, step, count)}`
+fn corpusKey(c: string[]): string = `${navigationMenuModified(c.at(3) == some("A"), c.at(3) == some("C"), c.at(3) == some("M"), c.at(3) == some("S")) ? 1 : 0};${navigationMenuListKey(corpusCell(c, 0), corpusCell(c, 1), corpusCell(c, 2) == "1")};${navigationMenuPanelKey(corpusCell(c, 0), corpusCell(c, 2) == "1")};${corpusIndex(corpusNumber(corpusCell(c, 4)), navigationMenuListKey(corpusCell(c, 0), corpusCell(c, 1), corpusCell(c, 2) == "1"), corpusNumber(corpusCell(c, 5)))};${corpusIndex(corpusNumber(corpusCell(c, 4)), navigationMenuPanelKey(corpusCell(c, 0), corpusCell(c, 2) == "1"), corpusNumber(corpusCell(c, 5)))}`
+fn corpusPoint(points: string[], at: number, axis: number): number = corpusNumber(corpusCell(corpusCell(points, at).split(","), axis))
+fn corpusAim(c: string[]): string = range(corpusCell(c, 7).split("|").length).map(i => navigationMenuAims(corpusPoint(corpusCell(c, 7).split("|"), i, 0), corpusPoint(corpusCell(c, 7).split("|"), i, 1), corpusNumber(corpusCell(c, 0)), corpusNumber(corpusCell(c, 1)), corpusNumber(corpusCell(c, 2)), corpusNumber(corpusCell(c, 3)), corpusNumber(corpusCell(c, 4)), corpusNumber(corpusCell(c, 5)), corpusCell(c, 6) == "x", (i == 0 ? corpusNumber(corpusCell(c, (corpusCell(c, 6) == "x" ? 0 : 1))) : corpusPoint(corpusCell(c, 7).split("|"), i - 1, (corpusCell(c, 6) == "x" ? 0 : 1)))) ? "1" : "0").join("")
+fn corpusAnswer(line: string): string = line.startsWith("aim;") ? corpusAim(line.slice(4).split(";")) : corpusKey(line.split(";"))
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea id="menu-corpus" testId="menu-corpus" aria-label="Navigation menu corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=i
+        text corpusAnswer(line) testId=`corpus-${i}`

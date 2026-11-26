@@ -1,0 +1,78 @@
+use NavigationMenuGroup, NavigationMenuLink, NavigationMenus, navigationMenuOutside, navigationMenus from "exact-ui-sdk/navigation-menu"
+use NavigationSubmenu, NavigationSubmenuGroup, NavigationSubmenus, NestedNavigationMenu, NestedNavigationMenuItem, navigationSubmenus from "exact-ui-sdk/nested-navigation-menu"
+
+fn nestedItems(): NestedNavigationMenuItem[] = [NestedNavigationMenuItem(value="products", label="Products", href="", current=false, disabled=false, links=[NavigationMenuLink(label="Analytics", href="#analytics", description="", current=false), NavigationMenuLink(label="Engagement", href="#engagement", description="", current=false)], submenus=[]), NestedNavigationMenuItem(value="resources", label="Resources", href="", current=false, disabled=false, links=[NavigationMenuLink(label="Blog", href="#blog", description="", current=false), NavigationMenuLink(label="Guides", href="#guides", description="", current=false)], submenus=[NavigationSubmenu(value="learn", label="Learn", href="", current=false, disabled=false, links=[NavigationMenuLink(label="Tutorials", href="#tutorials", description="", current=false), NavigationMenuLink(label="Courses", href="#courses", description="", current=false)]), NavigationSubmenu(value="community", label="Community", href="", current=false, disabled=false, links=[NavigationMenuLink(label="Forum", href="#forum", description="", current=false)]), NavigationSubmenu(value="changelog", label="Changelog", href="#changelog", current=false, disabled=false, links=[])]), NestedNavigationMenuItem(value="pricing", label="Pricing", href="#pricing", current=true, disabled=false, links=[], submenus=[])]
+fn learnDisabled(items: NestedNavigationMenuItem[]): NestedNavigationMenuItem[] = items.map(i => NestedNavigationMenuItem(value=i.value, label=i.label, href=i.href, current=i.current, disabled=i.disabled, links=i.links, submenus=i.submenus.map(s => NavigationSubmenu(value=s.value, label=s.label, href=s.href, current=s.current, disabled=(s.value == "learn"), links=s.links))))
+fn pairItems(): NestedNavigationMenuItem[] = [NestedNavigationMenuItem(value="resources-community", label="Resources community", href="", current=false, disabled=false, links=[], submenus=[NavigationSubmenu(value="learn", label="Learn", href="", current=false, disabled=false, links=[NavigationMenuLink(label="Guide", href="#guide", description="", current=false)])]), NestedNavigationMenuItem(value="resources", label="Resources", href="", current=false, disabled=false, links=[], submenus=[NavigationSubmenu(value="community-learn", label="Community learn", href="", current=false, disabled=false, links=[NavigationMenuLink(label="Forum", href="#forum", description="", current=false)])])]
+fn itemsOf(kind: string): NestedNavigationMenuItem[] = kind == "disabled" ? learnDisabled(nestedItems()) : kind == "pairs" ? pairItems() : nestedItems()
+fn actionOf(before: NavigationMenus, next: NavigationMenus): string = next.open == before.open and next.menu == before.menu ? "" : `${next.open == "" ? "close" : next.open}: ${next.reason}`
+
+component Fixture
+  state page = "all"
+  state rtl = false
+  state delay = 50
+  state menus = navigationMenus()
+  state subs = navigationSubmenus()
+  state lastAction = ""
+  state kind = ""
+  state refusing = false
+  state noops = 0
+  state innerNoops = 0
+  action showKind(next: string, refuse: bool)
+    show(false, 2000)
+    kind = next
+    refusing = refuse
+  action show(right: bool, wait: number)
+    kind = ""
+    refusing = false
+    noops = 0
+    innerNoops = 0
+    rtl = right
+    delay = wait
+    menus = navigationMenus()
+    subs = navigationSubmenus()
+    lastAction = ""
+    page = "menu"
+  action showPage(name: string)
+    page = name
+  action changed(next: NavigationMenus)
+    if next == menus
+      noops = noops + 1
+    if actionOf(menus, next) != ""
+      lastAction = actionOf(menus, next)
+    menus = next
+  action subChanged(next: NavigationSubmenus)
+    if next == subs
+      innerNoops = innerNoops + 1
+    if refusing and next.open != "" and subs.open == ""
+      refusing = false
+    else
+      subs = next
+  action pressedAnywhere
+    let next = navigationMenuOutside(menus, performanceNow())
+    if actionOf(menus, next) != ""
+      lastAction = actionOf(menus, next)
+    menus = next
+  view
+    column testId="page-root" pointerdown=pressedAnywhere min-height="100vh"
+      if page == "menu"
+        column gap=8 align-items="flex-start" direction=(rtl ? "rtl" : "ltr") width="100%" testId="menu-page"
+          button "Before" testId="menu-before"
+          NestedNavigationMenu(id="main", label="Main", items=itemsOf(kind), orientation="horizontal", direction=(rtl ? "rtl" : "ltr"), delay=delay, closeDelay=50, openOnHover=true, closeOnSelect=true, navigationMenus=menus, onChange=changed, navigationSubmenus=subs, onSubmenusChange=subChanged)
+          button "After" testId="menu-after"
+          button "Back to all pages" testId="menu-back" press=showPage("all")
+      else
+        button "Nested navigation menu page" testId="page-nested" press=show(false, 50)
+        button "Nested navigation menu page waiting 2000 ms" testId="page-nested-2000" press=show(false, 2000)
+        button "Right-to-left nested navigation menu page" testId="page-nested-rtl" press=show(true, 50)
+        button "Nested navigation menu page with Learn disabled" testId="page-nested-disabled" press=showKind("disabled", false)
+        button "Nested navigation menu page with hyphenated values" testId="page-nested-pairs" press=showKind("pairs", false)
+        button "Nested navigation menu page that refuses the first submenu" testId="page-nested-refuse-once" press=showKind("", true)
+      text `${menus.menu}|${menus.open}|${menus.by}|${subs.parent}|${subs.open}|${subs.by}` testId="menu-state" max-width="100%" overflow-wrap="anywhere"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text `${noops}/${innerNoops}` testId="menu-noops"
+      column gap=4 testId="menu-targets"
+        for target in ["analytics", "engagement", "blog", "guides", "tutorials", "courses", "forum", "changelog", "pricing", "guide"] key=target
+          text `Section ${target}` id=target testId=`target-${target}`
+      NavigationMenuGroup(navigationMenus=menus, onChange=changed)
+      NavigationSubmenuGroup(navigationSubmenus=subs, navigationMenus=menus, onChange=subChanged)

@@ -375,7 +375,7 @@ function session(s) {
       const key = parts.pop();
       const held = { Alt: ['AltLeft', 18, 1], Control: ['ControlLeft', 17, 2], Shift: ['ShiftLeft', 16, 8] };
       for (const name of parts) if (!(name in held)) throw new Error(`keyAtPage: no modifier ${name}`);
-      const codes = { Tab: [9, 'Tab'], Enter: [13, 'Enter'], Escape: [27, 'Escape'], ArrowUp: [38, 'ArrowUp'], ArrowDown: [40, 'ArrowDown'], ArrowLeft: [37, 'ArrowLeft'], ArrowRight: [39, 'ArrowRight'], Home: [36, 'Home'], End: [35, 'End'], F6: [117, 'F6'], KeyT: [84, 'KeyT', 't'], KeyB: [66, 'KeyB', 'b'], KeyV: [86, 'KeyV', 'V'], KeyA: [65, 'KeyA', 'a'], Space: [32, 'Space', ' '], KeyP: [80, 'KeyP', 'P'] };
+      const codes = { Tab: [9, 'Tab'], Enter: [13, 'Enter'], Escape: [27, 'Escape'], ArrowUp: [38, 'ArrowUp'], ArrowDown: [40, 'ArrowDown'], ArrowLeft: [37, 'ArrowLeft'], ArrowRight: [39, 'ArrowRight'], Home: [36, 'Home'], End: [35, 'End'], PageUp: [33, 'PageUp'], PageDown: [34, 'PageDown'], F6: [117, 'F6'], KeyT: [84, 'KeyT', 't'], KeyB: [66, 'KeyB', 'b'], KeyV: [86, 'KeyV', 'V'], KeyA: [65, 'KeyA', 'a'], Space: [32, 'Space', ' '], KeyP: [80, 'KeyP', 'P'] };
       if (!(key in codes)) throw new Error(`keyAtPage: no key code for ${key}`);
       const [windowsVirtualKeyCode, code, name = key] = codes[key];
       let modifiers = 0;

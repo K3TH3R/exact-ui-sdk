@@ -131,6 +131,13 @@ WEB_TEST_CONTRACTS = {
         "meter.contract",
         "progress.contract",
     ],
+    "navigation-menu": [
+        "navigation-menu.contract",
+    ],
+    "nested-navigation-menu": [
+        "navigation-menu.contract",
+        "nested-navigation-menu.contract",
+    ],
     "number": [
         "number.contract",
     ],
@@ -148,6 +155,9 @@ WEB_TEST_CONTRACTS = {
         "input.contract",
         "label.contract",
         "otp-input.contract",
+    ],
+    "pagination": [
+        "pagination.contract",
     ],
     "password-input": [
         "field.contract",
@@ -208,6 +218,10 @@ WEB_TEST_CONTRACTS = {
         "label.contract",
         "textarea.contract",
     ],
+    "timeline": [
+        "roving.contract",
+        "timeline.contract",
+    ],
     "toast": [
         "button.contract",
         "dialog.contract",
@@ -237,9 +251,12 @@ WEB_TEST_CONTRACTS = {
         "menu.contract",
         "menubar.contract",
         "meter.contract",
+        "navigation-menu.contract",
+        "nested-navigation-menu.contract",
         "number-input.contract",
         "number.contract",
         "otp-input.contract",
+        "pagination.contract",
         "password-input.contract",
         "popover.contract",
         "progress.contract",
@@ -253,6 +270,7 @@ WEB_TEST_CONTRACTS = {
         "switch.contract",
         "tabs.contract",
         "textarea.contract",
+        "timeline.contract",
         "toast.contract",
         "toggle.contract",
         "toolbar.contract",

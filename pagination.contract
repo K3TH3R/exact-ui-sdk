@@ -1,0 +1,151 @@
+shape PaginationEntry
+  key: string
+  page: number
+
+fn paginationFinite(value: number): bool = value - value == 0
+fn paginationWhole(value: number, fallback: number): number = paginationFinite(value) ? max(0, floor(value)) : fallback
+fn clampPage(page: number, pageCount: number): number = paginationFinite(page) ? min(max(round(page), 1), max(1, pageCount)) : 1
+fn pageCountOf(total: number, pageSize: number): number = paginationFinite(total) and paginationFinite(pageSize) and pageSize > 0 ? max(1, ceil(total / pageSize)) : 1
+fn paginationPageCount(pageCount: number): number = paginationFinite(pageCount) ? max(1, floor(pageCount)) : 1
+fn paginationPage(page: number): PaginationEntry = PaginationEntry(key=`${page}`, page=page)
+fn paginationGap(side: string): PaginationEntry = PaginationEntry(key=`ellipsis-${side}`, page=0)
+fn paginationSpan(start: number, end: number): PaginationEntry[] = range(max(0, end - start + 1)).map(i => paginationPage(start + i))
+fn paginationParts(total: number, around: number, ends: number, start: number): PaginationEntry[] = paginationSpan(1, ends).concat([start > ends + 2 ? paginationGap("start") : paginationPage(ends + 1)]).concat(paginationSpan(start, start + 2 * around)).concat([start + 2 * around < total - ends - 1 ? paginationGap("end") : paginationPage(total - ends)]).concat(paginationSpan(total - ends + 1, total))
+fn paginationWindow(total: number, around: number, ends: number, current: number): PaginationEntry[] = paginationParts(total, around, ends, min(max(current - around, ends + 2), total - ends - 1 - 2 * around))
+fn paginationRangeOf(total: number, around: number, ends: number, page: number): PaginationEntry[] = total == 0 ? [] : total <= 2 * ends + 2 * around + 3 ? paginationSpan(1, total) : paginationWindow(total, around, ends, clampPage(page, total))
+fn paginationRange(page: number, pageCount: number, siblings: number, boundaries: number): PaginationEntry[] = paginationRangeOf(paginationWhole(pageCount, 0), paginationWhole(siblings, 1), paginationWhole(boundaries, 1), page)
+fn paginationStepPage(current: number, count: number, step: string): number = clampPage((step == "previous" ? current - 1 : step == "next" ? current + 1 : step == "first" ? 1 : count), count)
+fn paginationAtEnd(current: number, count: number, step: string): bool = (step == "previous" or step == "first") ? current == 1 : current == count
+
+component Pagination
+  props
+    id: string
+    label: string
+    page: number
+    pageCount: number
+    siblings: number
+    boundaries: number
+    disabled: bool
+    firstLabel: string
+    previousLabel: string
+    nextLabel: string
+    lastLabel: string
+    onChange: action
+  derive count = paginationPageCount(pageCount)
+  derive current = clampPage(page, count)
+  action go(step: string, target: number)
+    if not disabled and target != current
+      onChange(target, step == "page" ? "item-press" : `${step}-press`)
+  view
+    nav id=id testId=id aria-label=label
+      row id=`${id}-list` testId=`${id}-list` role="list" flex-wrap="wrap" align-items="center" gap=4
+        if firstLabel != ""
+          row role="listitem"
+            button "«" id=`${id}-first` testId=`${id}-first` aria-label=firstLabel aria-disabled=(disabled or paginationAtEnd(current, count, "first")) press=go("first", paginationStepPage(current, count, "first"))
+        if previousLabel != ""
+          row role="listitem"
+            button "‹" id=`${id}-previous` testId=`${id}-previous` aria-label=previousLabel aria-disabled=(disabled or paginationAtEnd(current, count, "previous")) press=go("previous", paginationStepPage(current, count, "previous"))
+        for entry in paginationRange(current, count, siblings, boundaries) key=entry.key
+          row role="listitem"
+            if entry.page == 0
+              text "…" testId=`${id}-${entry.key}` aria-hidden=true
+            else
+              button `${entry.page}` id=`${id}-page-${entry.page}` testId=`${id}-page-${entry.page}` aria-current=(entry.page == current ? "page" : "") aria-disabled=disabled press=go("page", entry.page) font-weight=(entry.page == current ? 700 : 400)
+        if nextLabel != ""
+          row role="listitem"
+            button "›" id=`${id}-next` testId=`${id}-next` aria-label=nextLabel aria-disabled=(disabled or paginationAtEnd(current, count, "next")) press=go("next", paginationStepPage(current, count, "next"))
+        if lastLabel != ""
+          row role="listitem"
+            button "»" id=`${id}-last` testId=`${id}-last` aria-label=lastLabel aria-disabled=(disabled or paginationAtEnd(current, count, "last")) press=go("last", paginationStepPage(current, count, "last"))
+
+component UncontrolledPagination
+  props
+    id: string
+    label: string
+    defaultPage: number
+    pageCount: number
+    siblings: number
+    boundaries: number
+    disabled: bool
+    firstLabel: string
+    previousLabel: string
+    nextLabel: string
+    lastLabel: string
+    onChange: action
+  state page = defaultPage
+  action changed(next: number, reason: string)
+    page = next
+    onChange(next, reason)
+  view
+    Pagination(id=id, label=label, page=page, pageCount=pageCount, siblings=siblings, boundaries=boundaries, disabled=disabled, firstLabel=firstLabel, previousLabel=previousLabel, nextLabel=nextLabel, lastLabel=lastLabel, onChange=changed)
+
+component PaginationLinks
+  props
+    id: string
+    label: string
+    page: number
+    pageCount: number
+    siblings: number
+    boundaries: number
+    disabled: bool
+    hrefPrefix: string
+    firstLabel: string
+    previousLabel: string
+    nextLabel: string
+    lastLabel: string
+    onChange: action
+  derive count = paginationPageCount(pageCount)
+  derive current = clampPage(page, count)
+  action go(step: string, target: number)
+    if not disabled and target != current
+      onChange(target, step == "page" ? "item-press" : `${step}-press`)
+  action kept(part: string)
+    focus(part)
+  view
+    nav id=id testId=id aria-label=label
+      row id=`${id}-list` testId=`${id}-list` role="list" flex-wrap="wrap" align-items="center" gap=4
+        if firstLabel != ""
+          row role="listitem"
+            PaginationStepLink(id=`${id}-first`, glyph="«", label=firstLabel, href=`${hrefPrefix}${paginationStepPage(current, count, "first")}`, off=(disabled or paginationAtEnd(current, count, "first")), onPress=go("first", paginationStepPage(current, count, "first")), onLost=kept(`${id}-first`))
+        if previousLabel != ""
+          row role="listitem"
+            PaginationStepLink(id=`${id}-previous`, glyph="‹", label=previousLabel, href=`${hrefPrefix}${paginationStepPage(current, count, "previous")}`, off=(disabled or paginationAtEnd(current, count, "previous")), onPress=go("previous", paginationStepPage(current, count, "previous")), onLost=kept(`${id}-previous`))
+        for entry in paginationRange(current, count, siblings, boundaries) key=entry.key
+          row role="listitem"
+            if entry.page == 0
+              text "…" testId=`${id}-${entry.key}` aria-hidden=true
+            else if disabled
+              text `${entry.page}` id=`${id}-page-${entry.page}` testId=`${id}-page-${entry.page}` role="link" aria-disabled=true aria-current=(entry.page == current ? "page" : "") tabindex=-1 opacity=0.5
+            else
+              link id=`${id}-page-${entry.page}` testId=`${id}-page-${entry.page}` href=`${hrefPrefix}${entry.page}` aria-current=(entry.page == current ? "page" : "") press=go("page", entry.page)
+                text `${entry.page}` font-weight=(entry.page == current ? 700 : 400)
+        if nextLabel != ""
+          row role="listitem"
+            PaginationStepLink(id=`${id}-next`, glyph="›", label=nextLabel, href=`${hrefPrefix}${paginationStepPage(current, count, "next")}`, off=(disabled or paginationAtEnd(current, count, "next")), onPress=go("next", paginationStepPage(current, count, "next")), onLost=kept(`${id}-next`))
+        if lastLabel != ""
+          row role="listitem"
+            PaginationStepLink(id=`${id}-last`, glyph="»", label=lastLabel, href=`${hrefPrefix}${paginationStepPage(current, count, "last")}`, off=(disabled or paginationAtEnd(current, count, "last")), onPress=go("last", paginationStepPage(current, count, "last")), onLost=kept(`${id}-last`))
+
+component PaginationStepLink
+  props
+    id: string
+    glyph: string
+    label: string
+    href: string
+    off: bool
+    onPress: action
+    onLost: action
+  action lost(was: bool, e: FocusEvent)
+    if was != off
+      match e.relatedTarget
+        case some(other)
+          if other == ""
+            onLost()
+        case none
+          onLost()
+  view
+    if off
+      text glyph id=id testId=id role="link" aria-label=label aria-disabled=true tabindex=-1 focusout=lost(true) opacity=0.5
+    else
+      link id=id testId=id href=href aria-label=label press=onPress focusout=lost(false)
+        text glyph

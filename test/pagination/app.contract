@@ -1,0 +1,97 @@
+use Pagination, PaginationEntry, PaginationLinks, UncontrolledPagination, clampPage, pageCountOf, paginationRange from "exact-ui-sdk/pagination"
+
+shape PaginationSetup
+  mode: string
+  start: number
+  count: number
+  siblings: number
+  boundaries: number
+  cancel: number
+  disabled: bool
+  rtl: bool
+
+fn setup(mode: string, start: number, count: number, siblings: number, boundaries: number, cancel: number, disabled: bool, rtl: bool): PaginationSetup = PaginationSetup(mode=mode, start=start, count=count, siblings=siblings, boundaries=boundaries, cancel=cancel, disabled=disabled, rtl=rtl)
+
+component Fixture
+  state page = "all"
+  state config = setup("buttons", 1, 10, 1, 1, 0, false, false)
+  action show(next: PaginationSetup)
+    config = next
+    page = "pagination"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "pagination"
+        column direction=(config.rtl ? "rtl" : "ltr")
+          PaginationPage(config=config, onBack=showPage("all"))
+      else if page == "pagination-corpus"
+        CorpusPage()
+      else
+        button "Pagination page" testId="page-pagination" press=show(setup("buttons", 1, 10, 1, 1, 0, false, false))
+        button "Pagination page on page 5" testId="page-pagination-5" press=show(setup("buttons", 5, 10, 1, 1, 0, false, false))
+        button "Pagination page on page 10" testId="page-pagination-10" press=show(setup("buttons", 10, 10, 1, 1, 0, false, false))
+        button "Pagination page with one page" testId="page-pagination-one" press=show(setup("buttons", 1, 1, 1, 1, 0, false, false))
+        button "Pagination page with no pages" testId="page-pagination-none" press=show(setup("buttons", 1, 0, 1, 1, 0, false, false))
+        button "Pagination page with 20 pages and wider ranges" testId="page-pagination-wide" press=show(setup("buttons", 10, 20, 2, 2, 0, false, false))
+        button "Pagination page that cancels page 3" testId="page-pagination-cancel" press=show(setup("buttons", 1, 10, 1, 1, 3, false, false))
+        button "Disabled pagination page" testId="page-pagination-disabled" press=show(setup("buttons", 2, 10, 1, 1, 0, true, false))
+        button "Uncontrolled pagination page" testId="page-pagination-uncontrolled" press=show(setup("uncontrolled", 1, 10, 1, 1, 0, false, false))
+        button "Uncontrolled pagination page on page 5" testId="page-pagination-uncontrolled-5" press=show(setup("uncontrolled", 5, 10, 1, 1, 0, false, false))
+        button "Pagination links page" testId="page-pagination-links" press=show(setup("links", 1, 10, 1, 1, 0, false, false))
+        button "Pagination links page on page 5" testId="page-pagination-links-5" press=show(setup("links", 5, 10, 1, 1, 0, false, false))
+        button "Pagination links page with one page" testId="page-pagination-links-one" press=show(setup("links", 1, 1, 1, 1, 0, false, false))
+        button "Pagination links page that cancels page 3" testId="page-pagination-links-cancel" press=show(setup("links", 1, 10, 1, 1, 3, false, false))
+        button "Disabled pagination links page" testId="page-pagination-links-disabled" press=show(setup("links", 2, 10, 1, 1, 0, true, false))
+        button "Right-to-left pagination page" testId="page-pagination-rtl" press=show(setup("buttons", 5, 10, 1, 1, 0, false, true))
+        button "Pagination corpus page" testId="page-pagination-corpus" press=showPage("pagination-corpus")
+
+component PaginationPage
+  props
+    config: PaginationSetup
+    onBack: action
+  state current = config.start
+  state lastAction = ""
+  action changed(next: number, reason: string)
+    if next != config.cancel
+      current = next
+      lastAction = `page: ${next} (${reason})`
+  action jump
+    if 7 != current
+      current = 7
+      lastAction = "page: 7 (imperative)"
+  action heard(next: number, reason: string)
+    lastAction = `page: ${next} (${reason})`
+  view
+    column gap=8 align-items="flex-start" testId="pagination-page"
+      button "Before" testId="pagination-before"
+      if config.mode == "uncontrolled"
+        UncontrolledPagination(id="results", label="Results pages", defaultPage=config.start, pageCount=config.count, siblings=config.siblings, boundaries=config.boundaries, disabled=config.disabled, firstLabel="First page", previousLabel="Previous page", nextLabel="Next page", lastLabel="Last page", onChange=heard)
+      else if config.mode == "links"
+        PaginationLinks(id="results", label="Results pages", page=current, pageCount=config.count, siblings=config.siblings, boundaries=config.boundaries, disabled=config.disabled, hrefPrefix="#page-", firstLabel="First page", previousLabel="Previous page", nextLabel="Next page", lastLabel="Last page", onChange=changed)
+      else
+        Pagination(id="results", label="Results pages", page=current, pageCount=config.count, siblings=config.siblings, boundaries=config.boundaries, disabled=config.disabled, firstLabel="First page", previousLabel="Previous page", nextLabel="Next page", lastLabel="Last page", onChange=changed)
+      button "Go to page 7" testId="pagination-jump" press=jump
+      button "After" testId="pagination-after"
+      Pagination(id="steps", label="Step pages", page=current, pageCount=config.count, siblings=0, boundaries=0, disabled=false, firstLabel="", previousLabel="Previous step page", nextLabel="Next step page", lastLabel="", onChange=changed)
+      button "Back to all pages" testId="pagination-back" press=onBack
+      text `${current}` testId="pagination-current"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      column gap=2 testId="pagination-targets"
+        for n in range(20) key=n
+          text `Results page ${n + 1}` id=`page-${n + 1}` testId=`target-page-${n + 1}`
+
+fn corpusCell(cells: string[], at: number): string = match cells.at(at) { case some(cell) => cell, case none => "" }
+fn corpusNumber(text: string): number = text == "NaN" ? 0 / 0 : text == "Infinity" ? 1 / 0 : text == "-Infinity" ? -1 / 0 : match parseNumber(text) { case some(n) => n, case none => 0 }
+fn corpusRange(items: PaginationEntry[]): string = items.map(e => e.page == 0 ? "…" : `${e.page}`).join(" ")
+fn corpusAnswer(cells: string[]): string = `${corpusRange(paginationRange(corpusNumber(corpusCell(cells, 0)), corpusNumber(corpusCell(cells, 1)), corpusNumber(corpusCell(cells, 2)), corpusNumber(corpusCell(cells, 3))))};${clampPage(corpusNumber(corpusCell(cells, 0)), corpusNumber(corpusCell(cells, 1)))};${pageCountOf(corpusNumber(corpusCell(cells, 4)), corpusNumber(corpusCell(cells, 5)))}`
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea id="pagination-corpus" testId="pagination-corpus" aria-label="Pagination corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=i
+        text corpusAnswer(line.split(";")) testId=`corpus-${i}`

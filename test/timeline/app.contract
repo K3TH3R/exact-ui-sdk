@@ -1,0 +1,93 @@
+use Timeline, TimelineEvent, TimelineFeed from "exact-ui-sdk/timeline"
+
+shape TimelineSetup
+  feed: bool
+  orientation: string
+  rtl: bool
+  loop: bool
+  busy: bool
+
+fn setup(feed: bool, orientation: string, rtl: bool, loop: bool, busy: bool): TimelineSetup = TimelineSetup(feed=feed, orientation=orientation, rtl=rtl, loop=loop, busy=busy)
+fn orderEvents(): TimelineEvent[] = [TimelineEvent(value="placed", title="Order placed", time="Nov 1", description="We received your order.", status="complete", linkLabel="", linkHref=""), TimelineEvent(value="packed", title="Packed", time="Nov 2", description="Your items left the shelf.", status="complete", linkLabel="", linkHref=""), TimelineEvent(value="shipped", title="Shipped", time="Nov 3", description="On its way with the carrier.", status="current", linkLabel="Track package", linkHref="#track"), TimelineEvent(value="delivered", title="Delivered", time="Nov 5", description="Expected by Thursday.", status="upcoming", linkLabel="", linkHref="")]
+fn addedEvent(): TimelineEvent = TimelineEvent(value="confirmed", title="Payment confirmed", time="Oct 31", description="Your card was charged.", status="complete", linkLabel="", linkHref="")
+fn advanced(events: TimelineEvent[]): TimelineEvent[] = events.map((e, i) => TimelineEvent(value=e.value, title=e.title, time=e.time, description=e.description, status=(i < events.map(x => x.status).indexOf("current") + 1 ? "complete" : i == events.map(x => x.status).indexOf("current") + 1 ? "current" : "upcoming"), linkLabel=e.linkLabel, linkHref=e.linkHref))
+fn reversed(events: TimelineEvent[]): TimelineEvent[] = range(events.length).map(i => match events.at(events.length - 1 - i) { case some(e) => e, case none => addedEvent() })
+
+component Fixture
+  state page = "all"
+  state config = setup(false, "vertical", false, true, false)
+  action show(next: TimelineSetup)
+    config = next
+    page = "timeline"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      text "Tracking" id="track" testId="target-track"
+      if page == "timeline"
+        column direction=(config.rtl ? "rtl" : "ltr") width="100%"
+          TimelinePage(config=config, onBack=showPage("all"))
+      else if page == "timeline-replay"
+        TimelineReplay()
+      else if page == "timeline-sparse"
+        Timeline(id="sparse", label="Notes", events=[TimelineEvent(value="untitled", title="", time="", description="A note without a title.", status="", linkLabel="", linkHref=""), TimelineEvent(value="bare", title="Bare", time="", description="", status="current", linkLabel="", linkHref=""), TimelineEvent(value="dated", title="Dated", time="Nov 9", description="", status="upcoming", linkLabel="", linkHref="")], orientation="vertical", direction="ltr", loop=true)
+      else if page == "timeline-long"
+        Timeline(id="long", label="Build log", events=range(300).map(i => TimelineEvent(value=`e${i}`, title=`Step ${i + 1}`, time="", description="", status=(i < 150 ? "complete" : i == 150 ? "current" : "upcoming"), linkLabel="", linkHref="")), orientation="vertical", direction="ltr", loop=true)
+      else
+        button "Timeline page" testId="page-timeline" press=show(setup(false, "vertical", false, true, false))
+        button "Timeline page that doesn't loop" testId="page-timeline-no-loop" press=show(setup(false, "vertical", false, false, false))
+        button "Horizontal timeline page" testId="page-timeline-horizontal" press=show(setup(false, "horizontal", false, true, false))
+        button "Right-to-left horizontal timeline page" testId="page-timeline-horizontal-rtl" press=show(setup(false, "horizontal", true, true, false))
+        button "Right-to-left timeline page" testId="page-timeline-rtl" press=show(setup(false, "vertical", true, true, false))
+        button "Timeline feed page" testId="page-timeline-feed" press=show(setup(true, "vertical", false, true, false))
+        button "Busy timeline feed page" testId="page-timeline-feed-busy" press=show(setup(true, "vertical", false, true, true))
+        button "Timeline replay page" testId="page-timeline-replay" press=showPage("timeline-replay")
+        button "Long timeline page" testId="page-timeline-long" press=showPage("timeline-long")
+        button "Sparse timeline page" testId="page-timeline-sparse" press=showPage("timeline-sparse")
+        button "Right-to-left horizontal timeline feed page" testId="page-timeline-feed-horizontal-rtl" press=show(setup(true, "horizontal", true, true, false))
+
+component TimelinePage
+  props
+    config: TimelineSetup
+    onBack: action
+  state events = orderEvents()
+  action add
+    events = [addedEvent()].concat(events)
+  action reverse
+    events = reversed(events)
+  action advance
+    events = advanced(events)
+  action focusCurrent
+    focus("orders-item-shipped")
+  view
+    column gap=8 align-items="stretch" width="100%" testId="timeline-page"
+      button "Before" testId="timeline-before"
+      if config.feed
+        TimelineFeed(id="orders", label="Order history", events=events, busy=config.busy, orientation=(config.orientation == "horizontal" ? "horizontal" : "vertical"), direction=(config.rtl ? "rtl" : "ltr"), loop=config.loop)
+      else
+        Timeline(id="orders", label="Order history", events=events, orientation=(config.orientation == "horizontal" ? "horizontal" : "vertical"), direction=(config.rtl ? "rtl" : "ltr"), loop=config.loop)
+      button "After" testId="timeline-after"
+      row gap=8 flex-wrap="wrap"
+        button "Add Event" testId="timeline-add" press=add
+        button "Reverse" testId="timeline-reverse" press=reverse
+        button "Focus Current" testId="timeline-focus-current" press=focusCurrent
+        button "Advance" testId="timeline-advance" press=advance
+        button "Back to all pages" testId="timeline-back" press=onBack
+
+fn replayWord(p: string[], i: number): string = match p.at(i) { case some(w) => w, case none => "" }
+fn replayEvents(text: string): TimelineEvent[] = text.split("|").filter(s => s != "").map(s => TimelineEvent(value=replayWord(s.split(":"), 0), title=replayWord(s.split(":"), 0), time="", description="", status=replayWord(s.split(":"), 1), linkLabel=`Open ${replayWord(s.split(":"), 0)}`, linkHref="#replay-target"))
+
+component TimelineReplay
+  state line = ""
+  action stepped(text: string)
+    line = text
+  view
+    column gap=8
+      textarea id="timeline-replay" testId="timeline-replay" aria-label="Timeline replay" value=line input=stepped width="100%" min-width=0 box-sizing="border-box"
+      button "Outside" testId="replay-outside"
+      text "Replay target" id="replay-target" testId="replay-target"
+      for setup in [line] key=setup
+        if replayWord(setup.split(" "), 2).includes("f")
+          TimelineFeed(id="replay", label="Replay", events=replayEvents(replayWord(setup.split(" "), 1)), busy=false, orientation=(replayWord(setup.split(" "), 2).includes("h") ? "horizontal" : "vertical"), direction=(replayWord(setup.split(" "), 2).includes("r") ? "rtl" : "ltr"), loop=replayWord(setup.split(" "), 2).includes("l"))
+        else
+          Timeline(id="replay", label="Replay", events=replayEvents(replayWord(setup.split(" "), 1)), orientation=(replayWord(setup.split(" "), 2).includes("h") ? "horizontal" : "vertical"), direction=(replayWord(setup.split(" "), 2).includes("r") ? "rtl" : "ltr"), loop=replayWord(setup.split(" "), 2).includes("l"))

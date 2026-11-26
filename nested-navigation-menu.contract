@@ -1,0 +1,402 @@
+use NavigationMenuLink, NavigationMenus, navigationMenuAims, navigationMenuAt, navigationMenuBlur, navigationMenuCloseAt, navigationMenuEscape, navigationMenuFollowed, navigationMenuHover, navigationMenuIs, navigationMenuInside, navigationMenuKeyOpen, navigationMenuListKey, navigationMenuModified, navigationMenuMove, navigationMenuOpen, navigationMenuPanelHover, navigationMenuPanelKey, navigationMenuPress, navigationMenuPressed, navigationMenuAiming, navigationMenuArea, navigationMenuStepIndex from "./navigation-menu.contract"
+
+shape NavigationSubmenu
+  value: string
+  label: string
+  href: string
+  current: bool
+  disabled: bool
+  links: NavigationMenuLink[]
+
+shape NestedNavigationMenuItem
+  value: string
+  label: string
+  href: string
+  current: bool
+  disabled: bool
+  links: NavigationMenuLink[]
+  submenus: NavigationSubmenu[]
+
+shape NavigationSubmenus
+  menu: string
+  parent: string
+  open: string
+  by: string
+  hover: string
+  hoverAt: number
+  closeAt: number
+  closedAt: number
+  inside: bool
+  aim: string
+  aimAt: number
+  aimFrom: string
+  aimX: number
+  aimY: number
+
+fn navigationSubmenus(): NavigationSubmenus = NavigationSubmenus(menu="", parent="", open="", by="", hover="", hoverAt=0, closeAt=-1, closedAt=-1000000, inside=false, aim="", aimAt=0, aimFrom="", aimX=0, aimY=0)
+fn navigationSubmenuWith(t: NavigationSubmenus, menu: string, parent: string, open: string, by: string, hover: string, hoverAt: number, closeAt: number, inside: bool, aim: string, aimAt: number): NavigationSubmenus = NavigationSubmenus(menu=menu, parent=parent, open=open, by=by, hover=hover, hoverAt=hoverAt, closeAt=closeAt, closedAt=t.closedAt, inside=inside, aim=aim, aimAt=aimAt, aimFrom=t.aimFrom, aimX=t.aimX, aimY=t.aimY)
+fn navigationSubmenuAimFrom(t: NavigationSubmenus, from: string, x: number, y: number): NavigationSubmenus = NavigationSubmenus(menu=t.menu, parent=t.parent, open=t.open, by=t.by, hover=t.hover, hoverAt=t.hoverAt, closeAt=t.closeAt, closedAt=t.closedAt, inside=t.inside, aim=t.aim, aimAt=t.aimAt, aimFrom=from, aimX=x, aimY=y)
+fn navigationSubmenuIs(t: NavigationSubmenus, menu: string, parent: string, value: string): bool = t.menu == menu and t.parent == parent and t.open == value and value != ""
+fn navigationSubmenuOpenIn(t: NavigationSubmenus, menu: string, parent: string): bool = t.menu == menu and t.parent == parent and t.open != ""
+fn navigationSubmenuOpen(t: NavigationSubmenus, menu: string, parent: string, value: string, by: string): NavigationSubmenus = navigationSubmenuAimFrom(navigationSubmenuWith(t, menu, parent, value, by, "", 0, -1, (navigationSubmenuIs(t, menu, parent, value) and t.inside), "", 0), "", 0, 0)
+fn navigationSubmenuShut(t: NavigationSubmenus, now: number): NavigationSubmenus = t.open == "" and t.hover == "" ? t : NavigationSubmenus(menu="", parent="", open="", by="", hover="", hoverAt=0, closeAt=-1, closedAt=(t.open == "" ? t.closedAt : now), inside=false, aim="", aimAt=0, aimFrom="", aimX=0, aimY=0)
+fn navigationSubmenuCloseAt(t: NavigationSubmenus, at: number): NavigationSubmenus = navigationSubmenuWith(t, t.menu, t.parent, t.open, t.by, t.hover, t.hoverAt, at, t.inside, (at >= 0 ? t.aim : ""), (at >= 0 ? t.aimAt : 0))
+fn navigationSubmenuWait(t: NavigationSubmenus, menu: string, parent: string, value: string, at: number): NavigationSubmenus = navigationSubmenuWith(t, (t.open == "" ? menu : t.menu), (t.open == "" ? parent : t.parent), t.open, t.by, value, at, t.closeAt, t.inside, t.aim, t.aimAt)
+fn navigationSubmenuAiming(t: NavigationSubmenus, value: string, at: number): NavigationSubmenus = navigationSubmenuWith(t, t.menu, t.parent, t.open, t.by, t.hover, t.hoverAt, -1, t.inside, value, at)
+fn navigationSubmenuEnter(t: NavigationSubmenus, menu: string, parent: string, value: string, delay: number, now: number): NavigationSubmenus = navigationSubmenuIs(t, menu, parent, value) ? navigationSubmenuAimFrom(navigationSubmenuCloseAt(t, -1), "", 0, 0) : navigationSubmenuOpenIn(t, menu, parent) ? navigationSubmenuOpen(t, menu, parent, value, "hover") : (t.hover == value and t.menu == menu and t.parent == parent) ? t : (delay <= 0 or now - t.closedAt < 300) ? navigationSubmenuOpen(t, menu, parent, value, "hover") : navigationSubmenuWait(t, menu, parent, value, now + delay)
+fn navigationSubmenuLeft(t: NavigationSubmenus, menu: string, parent: string, closeDelay: number, now: number): NavigationSubmenus = navigationSubmenuOpenIn(t, menu, parent) and t.by == "hover" ? navigationSubmenuCloseAt(t, now + max(closeDelay, 0)) : t
+fn navigationSubmenuLeave(t: NavigationSubmenus, menu: string, parent: string, value: string, closeDelay: number, now: number): NavigationSubmenus = navigationSubmenuLeft((t.hover == value and t.menu == menu ? navigationSubmenuWith(t, t.menu, t.parent, t.open, t.by, "", 0, t.closeAt, t.inside, (t.aim == value ? "" : t.aim), (t.aim == value ? 0 : t.aimAt)) : t.aim == value ? navigationSubmenuAiming(t, "", 0) : t), menu, parent, closeDelay, now)
+fn navigationSubmenuHover(t: NavigationSubmenus, menu: string, parent: string, value: string, over: bool, delay: number, closeDelay: number, now: number): NavigationSubmenus = over ? navigationSubmenuEnter(t, menu, parent, value, delay, now) : navigationSubmenuLeave(t, menu, parent, value, closeDelay, now)
+fn navigationSubmenuPanelHover(t: NavigationSubmenus, menu: string, parent: string, value: string, over: bool, closeDelay: number, now: number): NavigationSubmenus = over ? (navigationSubmenuIs(t, menu, parent, value) ? navigationSubmenuAimFrom(navigationSubmenuCloseAt(t, -1), "", 0, 0) : t) : navigationSubmenuLeft(t, menu, parent, closeDelay, now)
+fn navigationSubmenuPress(t: NavigationSubmenus, menu: string, parent: string, value: string, pointer: bool, now: number): NavigationSubmenus = not navigationSubmenuIs(t, menu, parent, value) ? navigationSubmenuOpen(t, menu, parent, value, "press") : (t.by == "hover" and pointer) ? navigationSubmenuOpen(t, menu, parent, value, "press") : navigationSubmenuShut(t, now)
+fn navigationSubmenuInside(t: NavigationSubmenus, inside: bool): NavigationSubmenus = navigationSubmenuWith(t, t.menu, t.parent, t.open, t.by, t.hover, t.hoverAt, t.closeAt, inside, t.aim, t.aimAt)
+fn navigationSubmenuStale(t: NavigationSubmenus, menus: NavigationMenus): bool = (t.open != "" or t.hover != "") and not (menus.menu == t.menu and menus.open == t.parent)
+fn navigationSubmenuClosing(t: NavigationSubmenus, now: number): bool = t.open != "" and t.closeAt >= 0 and now >= t.closeAt
+fn navigationSubmenuHoverDue(t: NavigationSubmenus, now: number): bool = t.hover != "" and now >= t.hoverAt
+fn navigationSubmenuAimDue(t: NavigationSubmenus, now: number): bool = t.aim != "" and now >= t.aimAt
+fn navigationSubmenuDue(t: NavigationSubmenus, menus: NavigationMenus, now: number): bool = navigationSubmenuStale(t, menus) or navigationSubmenuClosing(t, now) or navigationSubmenuHoverDue(t, now) or navigationSubmenuAimDue(t, now)
+fn navigationSubmenuDueKey(t: NavigationSubmenus, menus: NavigationMenus): string = `${t.menu}/${t.parent}/${t.open}/${t.hover}/${t.hoverAt}/${t.closeAt}/${t.aim}/${t.aimAt}/${menus.menu}/${menus.open}`
+fn navigationSubmenuRunning(t: NavigationSubmenus, menus: NavigationMenus): bool = navigationSubmenuStale(t, menus) or t.hover != "" or t.aim != "" or (t.open != "" and t.closeAt >= 0)
+fn navigationSubmenuFire(t: NavigationSubmenus, menus: NavigationMenus, now: number): NavigationSubmenus = navigationSubmenuStale(t, menus) ? navigationSubmenuShut(t, now) : navigationSubmenuAimDue(t, now) ? navigationSubmenuOpen(t, t.menu, t.parent, t.aim, "hover") : navigationSubmenuClosing(t, now) ? (t.inside ? navigationSubmenuCloseAt(t, -1) : navigationSubmenuShut(t, now)) : navigationSubmenuHoverDue(t, now) ? navigationSubmenuOpen(t, t.menu, t.parent, t.hover, "hover") : t
+fn navigationSubmenuTick(t: NavigationSubmenus, menus: NavigationMenus, now: number): NavigationSubmenus = navigationSubmenuFire(navigationSubmenuFire(t, menus, now), menus, now)
+
+fn nestedMenuPart(value: string): string = encodeURIComponent(value).replaceAll("-", "%2D")
+fn nestedMenuKey(parent: string, sub: string): string = `${nestedMenuPart(parent)}-${nestedMenuPart(sub)}`
+fn nestedMenuCount(item: NestedNavigationMenuItem): number = item.links.length + item.submenus.length
+fn nestedMenuSubId(id: string, parent: string, sub: NavigationSubmenu): string = sub.links.length > 0 ? `${id}-subtrigger-${nestedMenuKey(parent, sub.value)}` : `${id}-subitem-${nestedMenuKey(parent, sub.value)}`
+fn nestedMenuEntries(id: string, item: NestedNavigationMenuItem): string[] = range(item.links.length).map(i => `${id}-link-${encodeURIComponent(item.value)}-${i}`).concat(item.submenus.filter(s => not s.disabled).map(s => nestedMenuSubId(id, item.value, s)))
+fn nestedMenuEntryCount(item: NestedNavigationMenuItem): number = item.links.length + item.submenus.filter(s => not s.disabled).length
+fn nestedMenuEntryAt(id: string, item: NestedNavigationMenuItem, at: number): string = navigationMenuAt(nestedMenuEntries(id, item), at)
+fn nestedMenuTopId(id: string, item: NestedNavigationMenuItem): string = nestedMenuCount(item) > 0 ? `${id}-trigger-${encodeURIComponent(item.value)}` : `${id}-item-${encodeURIComponent(item.value)}`
+fn nestedMenuTops(id: string, items: NestedNavigationMenuItem[]): string[] = items.filter(i => not i.disabled).map(i => nestedMenuTopId(id, i))
+fn nestedSubLinkIds(id: string, parent: string, sub: NavigationSubmenu): string[] = range(sub.links.length).map(i => `${id}-sublink-${nestedMenuKey(parent, sub.value)}-${i}`)
+
+component NestedNavigationMenu
+  props
+    id: string
+    label: string
+    items: NestedNavigationMenuItem[]
+    orientation: enum<"horizontal", "vertical">
+    direction: enum<"ltr", "rtl">
+    delay: number
+    closeDelay: number
+    openOnHover: bool
+    closeOnSelect: bool
+    navigationMenus: NavigationMenus
+    onChange: action
+    navigationSubmenus: NavigationSubmenus
+    onSubmenusChange: action
+  state hovered = ""
+  state lastX = 0
+  state lastY = 0
+  state aimFrom = ""
+  state aimX = 0
+  state aimY = 0
+  state aimLast = 0
+  state pending = ""
+  state entering = ""
+  state enterAt = 0
+  state enteringAt = -1000
+  derive vertical = orientation == "vertical"
+  derive rtl = direction == "rtl"
+  action emit(next: NavigationMenus)
+    if next != navigationMenus
+      onChange(next)
+  action triggerHovered(item: NestedNavigationMenuItem, over: bool)
+    let aiming = over and openOnHover and not item.disabled and aimFrom != "" and aimFrom == navigationMenus.open and navigationMenus.menu == id and navigationMenus.open != item.value
+    if over
+      hovered = item.value
+      if navigationMenuIs(navigationMenus, id, item.value)
+        aimFrom = ""
+    else
+      if hovered == item.value
+        hovered = ""
+      if pending == item.value
+        pending = ""
+      if navigationMenuIs(navigationMenus, id, item.value)
+        aimFrom = item.value
+        aimX = lastX
+        aimY = lastY
+        aimLast = vertical ? lastX : lastY
+    if aiming
+      pending = item.value
+      emit(navigationMenuCloseAt(navigationMenus, -1))
+    else if (openOnHover and not item.disabled) or not over
+      emit(navigationMenuHover(navigationMenus, id, item.value, over, delay, closeDelay, performanceNow()))
+  action moved(item: NestedNavigationMenuItem, e: PointerEvent)
+    if e.pointerType != "touch"
+      lastX = e.clientX
+      lastY = e.clientY
+      if navigationMenus.menu == id and (pending == item.value or (navigationMenus.aim == item.value and aimFrom == navigationMenus.open))
+        let before = aimLast
+        aimLast = vertical ? e.clientX : e.clientY
+        let r = frame(`${id}-content-${encodeURIComponent(navigationMenus.open)}`)
+        if not r.unavailable and not r.provisional and navigationMenuAims(e.clientX, e.clientY, aimX, aimY, r.x, r.y, r.width, r.height, vertical, before)
+          emit(navigationMenuAiming(navigationMenus, item.value, performanceNow() + 300))
+        else
+          pending = ""
+          aimFrom = ""
+          emit(navigationMenuOpen(navigationMenus, id, item.value, "hover", "trigger-hover"))
+  action panelHovered(value: string, over: bool)
+    if over
+      aimFrom = ""
+      pending = ""
+    emit(navigationMenuPanelHover(navigationMenus, id, value, over, closeDelay, performanceNow()))
+  action down(e: PointerEvent)
+    emit(navigationMenuPressed(navigationMenus, id, (e.pointerType == "touch" ? hovered : ""), performanceNow()))
+  action pressed(item: NestedNavigationMenuItem, e: MouseEvent)
+    if not item.disabled
+      focus(`${id}-trigger-${encodeURIComponent(item.value)}`)
+      emit(navigationMenuPress(navigationMenus, id, item.value, (e.clientX != 0 or e.clientY != 0), performanceNow()))
+  action topKeyed(item: NestedNavigationMenuItem, k: string, e: KeyboardEvent)
+    if k == "Enter" and nestedMenuCount(item) == 0 and closeOnSelect and not navigationMenuModified(e.altKey, e.ctrlKey, e.metaKey, e.shiftKey) and navigationMenus.menu == id
+      emit(navigationMenuFollowed(navigationMenus, id))
+    else if not navigationMenuModified(e.altKey, e.ctrlKey, e.metaKey, e.shiftKey)
+      let step = navigationMenuListKey(k, orientation, rtl)
+      if step == "enter"
+        if nestedMenuCount(item) > 0 and not item.disabled
+          preventDefault()
+          if entering == item.value and (navigationMenuIs(navigationMenus, id, item.value) or performanceNow() - enteringAt < 50)
+            enterAt = min(enterAt + 1, nestedMenuEntryCount(item) - 1)
+          else if navigationMenuIs(navigationMenus, id, item.value)
+            focus(nestedMenuEntryAt(id, item, 0))
+          else
+            entering = item.value
+            enterAt = 0
+            enteringAt = performanceNow()
+            emit(navigationMenuKeyOpen(navigationMenus, id, item.value))
+      else if step != ""
+        preventDefault()
+        let to = navigationMenuMove(nestedMenuTops(id, items), nestedMenuTopId(id, item), step)
+        if to != ""
+          focus(to)
+  action panelKeyed(item: NestedNavigationMenuItem, at: number, k: string, e: KeyboardEvent)
+    if k == "Enter" and not navigationMenuModified(e.altKey, e.ctrlKey, e.metaKey, e.shiftKey) and closeOnSelect and navigationMenus.menu == id
+      emit(navigationMenuFollowed(navigationMenus, id))
+    else if not navigationMenuModified(e.altKey, e.ctrlKey, e.metaKey, e.shiftKey)
+      let step = navigationMenuPanelKey(k, rtl)
+      if step != ""
+        preventDefault()
+        focus(navigationMenuAt(nestedMenuEntries(id, item), navigationMenuStepIndex(at, step, nestedMenuEntryCount(item))))
+  action released(e: PointerEvent)
+    if closeOnSelect and navigationMenus.menu == id and e.button == 0 and not e.shiftKey and not e.ctrlKey and not e.altKey and not e.metaKey
+      emit(navigationMenuFollowed(navigationMenus, id))
+  action triggerFocused(value: string)
+    if navigationMenus.inside and navigationMenus.menu == id
+      emit(navigationMenuInside(navigationMenus, id, navigationMenus.open, false))
+  action panelEntered(value: string)
+    entering = ""
+    if not navigationMenus.inside and navigationMenuIs(navigationMenus, id, value)
+      emit(navigationMenuInside(navigationMenus, id, value, true))
+  action panelToggled(item: NestedNavigationMenuItem, e: ToggleEvent)
+    if e.newState == "open" and entering == item.value
+      focus(nestedMenuEntryAt(id, item, enterAt))
+    else if e.newState == "closed" and entering == item.value
+      entering = ""
+  action left(e: FocusEvent)
+    let other = match e.relatedTarget { case some(o) => o, case none => `${id}-` }
+    if not other.startsWith(`${id}-`)
+      entering = ""
+    if not other.startsWith(`${id}-`) and navigationMenus.menu == id
+      emit(navigationMenuBlur(navigationMenus, id, performanceNow()))
+  action escaped
+    if navigationMenus.inside
+      focus(`${id}-trigger-${encodeURIComponent(navigationMenus.open)}`)
+    emit(navigationMenuEscape(navigationMenus, id, performanceNow()))
+  view
+    nav id=id testId=id aria-label=label pointerdown=down focusout=left
+      column id=`${id}-list` testId=`${id}-list` role="list" flex-direction=(vertical ? "column" : "row") flex-wrap="wrap" align-items=(vertical ? "stretch" : "center") gap=4
+        for item in items key=item.value
+          row role="listitem"
+            if nestedMenuCount(item) > 0
+              button id=`${id}-trigger-${encodeURIComponent(item.value)}` testId=`${id}-trigger-${encodeURIComponent(item.value)}` aria-expanded=navigationMenuIs(navigationMenus, id, item.value) aria-controls=(navigationMenuIs(navigationMenus, id, item.value) ? `${id}-content-${encodeURIComponent(item.value)}` : "") disabled=item.disabled hover=triggerHovered(item) pointermove=moved(item) press=pressed(item) key=topKeyed(item) focus=triggerFocused(item.value) padding-top=6 padding-bottom=6 padding-left=10 padding-right=10
+                text item.label
+              column id=`${id}-content-${encodeURIComponent(item.value)}` testId=`${id}-content-${encodeURIComponent(item.value)}` popover="manual" tabindex=-1 hover=panelHovered(item.value) focusin=panelEntered(item.value) toggle=panelToggled(item) position-area=navigationMenuArea(vertical, rtl) position-try-fallbacks=(vertical ? "flip-inline" : "flip-block") margin=0 padding-top=(vertical ? 0 : 4) padding-left=(vertical and not rtl ? 4 : 0) padding-right=(vertical and rtl ? 4 : 0) border-width=0 background-color="transparent" overflow="visible"
+                column testId=`${id}-panel-${encodeURIComponent(item.value)}` role="list" padding=8 gap=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" box-sizing="border-box" min-width="min(12rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch"
+                  for link, at in item.links key=link.href
+                    row role="listitem"
+                      link id=`${id}-link-${encodeURIComponent(item.value)}-${at}` testId=`${id}-link-${encodeURIComponent(item.value)}-${at}` href=link.href aria-current=(link.current ? "page" : "") key=panelKeyed(item, at) pointerup=released display="flex" flex-direction="column" align-items="flex-start" gap=2 padding=4
+                        text link.label
+                        if link.description != ""
+                          text link.description color="-exact-secondary-label"
+                  for sub, at in item.submenus key=sub.value
+                    row role="listitem"
+                      NestedSubmenuPart(id=id, parent=item.value, sub=sub, at=nestedMenuEntries(id, item).indexOf(nestedMenuSubId(id, item.value, sub)), entries=nestedMenuEntries(id, item), rtl=rtl, delay=delay, closeDelay=closeDelay, openOnHover=openOnHover, closeOnSelect=closeOnSelect, navigationMenus=navigationMenus, onChange=onChange, navigationSubmenus=navigationSubmenus, onSubmenusChange=onSubmenusChange)
+                if navigationMenuIs(navigationMenus, id, item.value) and not navigationSubmenuOpenIn(navigationSubmenus, id, item.value)
+                  button testId=`${id}-escape` aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+            else if item.disabled
+              text item.label id=`${id}-item-${encodeURIComponent(item.value)}` testId=`${id}-item-${encodeURIComponent(item.value)}` role="link" aria-disabled=true opacity=0.5 padding-top=6 padding-bottom=6 padding-left=10 padding-right=10
+            else
+              link id=`${id}-item-${encodeURIComponent(item.value)}` testId=`${id}-item-${encodeURIComponent(item.value)}` href=item.href aria-current=(item.current ? "page" : "") key=topKeyed(item) pointerup=released focus=triggerFocused(item.value) padding-top=6 padding-bottom=6 padding-left=10 padding-right=10
+                text item.label
+
+component NestedSubmenuPart
+  props
+    id: string
+    parent: string
+    sub: NavigationSubmenu
+    at: number
+    entries: string[]
+    rtl: bool
+    delay: number
+    closeDelay: number
+    openOnHover: bool
+    closeOnSelect: bool
+    navigationMenus: NavigationMenus
+    onChange: action
+    navigationSubmenus: NavigationSubmenus
+    onSubmenusChange: action
+  state lastX = 0
+  state lastY = 0
+  state aimLast = 0
+  state pending = false
+  state entering = false
+  state enteringAt = -1000
+  state enterAt = 0
+  state touchedAt = -10000
+  derive key = nestedMenuKey(parent, sub.value)
+  derive here = navigationSubmenuIs(navigationSubmenus, id, parent, sub.value)
+  action emit(next: NavigationMenus)
+    if next != navigationMenus
+      onChange(next)
+  action emitSub(next: NavigationSubmenus)
+    if next != navigationSubmenus
+      onSubmenusChange(next)
+  action hovered(over: bool)
+    let now = performanceNow()
+    let aiming = over and openOnHover and not sub.disabled and navigationSubmenuOpenIn(navigationSubmenus, id, parent) and not here and navigationSubmenus.aimFrom != "" and navigationSubmenus.aimFrom == navigationSubmenus.open
+    if not over
+      pending = false
+    if aiming
+      pending = true
+      aimLast = navigationSubmenus.aimX
+      emitSub(navigationSubmenuCloseAt(navigationSubmenus, -1))
+    else if over and openOnHover and not sub.disabled and now >= touchedAt + 1000
+      emitSub(navigationSubmenuHover(navigationSubmenus, id, parent, sub.value, true, delay, closeDelay, now))
+    else if not over and here
+      emitSub(navigationSubmenuAimFrom(navigationSubmenuHover(navigationSubmenus, id, parent, sub.value, false, delay, closeDelay, now), sub.value, lastX, lastY))
+    else if not over
+      emitSub(navigationSubmenuHover(navigationSubmenus, id, parent, sub.value, false, delay, closeDelay, now))
+  action moved(e: PointerEvent)
+    if e.pointerType != "touch"
+      lastX = e.clientX
+      lastY = e.clientY
+      if pending or (navigationSubmenus.aim == sub.value and navigationSubmenus.aimFrom == navigationSubmenus.open and navigationSubmenus.aimFrom != "")
+        let before = aimLast
+        aimLast = e.clientX
+        let r = frame(`${id}-subcontent-${nestedMenuKey(parent, navigationSubmenus.open)}`)
+        if not r.unavailable and not r.provisional and navigationMenuAims(e.clientX, e.clientY, navigationSubmenus.aimX, navigationSubmenus.aimY, r.x, r.y, r.width, r.height, true, before)
+          emitSub(navigationSubmenuAiming(navigationSubmenus, sub.value, performanceNow() + 300))
+        else
+          pending = false
+          emitSub(navigationSubmenuOpen(navigationSubmenus, id, parent, sub.value, "hover"))
+  action panelHovered(over: bool)
+    if over
+      pending = false
+    emitSub(navigationSubmenuPanelHover(navigationSubmenus, id, parent, sub.value, over, closeDelay, performanceNow()))
+  action down(e: PointerEvent)
+    if e.pointerType == "touch"
+      touchedAt = performanceNow()
+  action pressed(e: MouseEvent)
+    if not sub.disabled
+      focus(`${id}-subtrigger-${key}`)
+      emitSub(navigationSubmenuPress(navigationSubmenus, id, parent, sub.value, (e.clientX != 0 or e.clientY != 0), performanceNow()))
+  action keyed(k: string, e: KeyboardEvent)
+    if k == "Enter" and sub.links.length == 0 and closeOnSelect and not navigationMenuModified(e.altKey, e.ctrlKey, e.metaKey, e.shiftKey)
+      emit(navigationMenuFollowed(navigationMenus, id))
+    else if not navigationMenuModified(e.altKey, e.ctrlKey, e.metaKey, e.shiftKey)
+      if k == (rtl ? "ArrowLeft" : "ArrowRight") and sub.links.length > 0 and not sub.disabled
+        preventDefault()
+        if entering and (here or performanceNow() - enteringAt < 50)
+          enterAt = min(enterAt + 1, sub.links.length - 1)
+        else if here
+          focus(`${id}-sublink-${key}-0`)
+        else
+          entering = true
+          enteringAt = performanceNow()
+          enterAt = 0
+          emitSub(navigationSubmenuOpen(navigationSubmenus, id, parent, sub.value, "keyboard"))
+      else if navigationMenuPanelKey(k, rtl) != "" and k != (rtl ? "ArrowLeft" : "ArrowRight")
+        preventDefault()
+        focus(navigationMenuAt(entries, navigationMenuStepIndex(at, navigationMenuPanelKey(k, rtl), entries.length)))
+  action linkKeyed(n: number, k: string, e: KeyboardEvent)
+    if k == "Enter" and not navigationMenuModified(e.altKey, e.ctrlKey, e.metaKey, e.shiftKey) and closeOnSelect
+      emit(navigationMenuFollowed(navigationMenus, id))
+      emitSub(navigationSubmenuShut(navigationSubmenus, performanceNow()))
+    else if not navigationMenuModified(e.altKey, e.ctrlKey, e.metaKey, e.shiftKey)
+      let step = navigationMenuPanelKey(k, rtl)
+      if step != ""
+        preventDefault()
+        focus(navigationMenuAt(nestedSubLinkIds(id, parent, sub), navigationMenuStepIndex(n, step, sub.links.length)))
+  action released(e: PointerEvent)
+    if closeOnSelect and e.button == 0 and not e.shiftKey and not e.ctrlKey and not e.altKey and not e.metaKey
+      emit(navigationMenuFollowed(navigationMenus, id))
+      emitSub(navigationSubmenuShut(navigationSubmenus, performanceNow()))
+  action entered
+    entering = false
+    if here and not navigationSubmenus.inside
+      emitSub(navigationSubmenuInside(navigationSubmenus, true))
+  action left(e: FocusEvent)
+    let other = match e.relatedTarget { case some(o) => o, case none => `${id}-sub` }
+    if here and not other.startsWith(`${id}-sub`)
+      emitSub(navigationSubmenuShut(navigationSubmenus, performanceNow()))
+    else if here and navigationSubmenus.inside and not other.startsWith(`${id}-sublink-${key}-`)
+      emitSub(navigationSubmenuInside(navigationSubmenus, false))
+  action toggled(e: ToggleEvent)
+    if e.newState == "open" and entering
+      focus(`${id}-sublink-${key}-${enterAt}`)
+    else if e.newState == "closed"
+      entering = false
+  action escaped
+    if navigationSubmenus.inside
+      focus(`${id}-subtrigger-${key}`)
+    emitSub(navigationSubmenuShut(navigationSubmenus, performanceNow()))
+  view
+    if sub.links.length > 0
+      button id=`${id}-subtrigger-${key}` testId=`${id}-subtrigger-${key}` aria-expanded=here aria-controls=(here ? `${id}-subcontent-${key}` : "") disabled=sub.disabled hover=hovered pointermove=moved pointerdown=down press=pressed key=keyed focusout=left padding-top=6 padding-bottom=6 padding-left=10 padding-right=10
+        text sub.label
+      column id=`${id}-subcontent-${key}` testId=`${id}-subcontent-${key}` popover="manual" tabindex=-1 hover=panelHovered focusin=entered focusout=left toggle=toggled position-area=(rtl ? "left span-bottom" : "right span-bottom") position-try-fallbacks=(rtl ? "flip-inline, flip-inline flip-block flip-start" : "flip-inline, flip-start") margin=0 padding-left=(rtl ? 0 : 4) padding-right=(rtl ? 4 : 0) border-width=0 background-color="transparent" overflow="visible"
+        column testId=`${id}-subpanel-${key}` role="list" padding=8 gap=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" box-sizing="border-box" min-width="min(12rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch"
+          for link, n in sub.links key=link.href
+            row role="listitem"
+              link id=`${id}-sublink-${key}-${n}` testId=`${id}-sublink-${key}-${n}` href=link.href aria-current=(link.current ? "page" : "") key=linkKeyed(n) pointerup=released display="flex" flex-direction="column" align-items="flex-start" gap=2 padding=4
+                text link.label
+                if link.description != ""
+                  text link.description color="-exact-secondary-label"
+        if here
+          button testId=`${id}-subescape` aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+    else if sub.disabled
+      text sub.label id=`${id}-subitem-${key}` testId=`${id}-subitem-${key}` role="link" aria-disabled=true opacity=0.5 padding=4
+    else
+      link id=`${id}-subitem-${key}` testId=`${id}-subitem-${key}` href=sub.href aria-current=(sub.current ? "page" : "") key=keyed pointerup=released padding=4
+        text sub.label
+
+component NavigationSubmenuGroup
+  props
+    navigationSubmenus: NavigationSubmenus
+    navigationMenus: NavigationMenus
+    onChange: action
+  state shown = ""
+  state fired = ""
+  action tick
+    let now = performanceNow()
+    let due = navigationSubmenuDueKey(navigationSubmenus, navigationMenus)
+    if navigationSubmenuDue(navigationSubmenus, navigationMenus, now) and due != fired
+      fired = due
+      let next = navigationSubmenuTick(navigationSubmenus, navigationMenus, now)
+      if next != navigationSubmenus
+        onChange(next)
+  action place
+    let next = navigationSubmenus.open == "" or navigationSubmenuStale(navigationSubmenus, navigationMenus) ? "" : `${navigationSubmenus.menu}-subcontent-${nestedMenuKey(navigationSubmenus.parent, navigationSubmenus.open)}`
+    fired = ""
+    if shown != "" and shown != next
+      hidePopover(shown)
+    if next != "" and next != shown
+      showPopover(next, source=`${navigationSubmenus.menu}-subtrigger-${nestedMenuKey(navigationSubmenus.parent, navigationSubmenus.open)}`)
+    shown = next
+  task clock when navigationSubmenuRunning(navigationSubmenus, navigationMenus)
+    every(frame, tick)
+  task placement key=`${navigationSubmenus.menu}/${navigationSubmenus.parent}/${navigationSubmenus.open}/${navigationMenus.menu}/${navigationMenus.open}`
+    change(place)
+  view
+    column display="none"

@@ -1,0 +1,267 @@
+shape NavigationMenuLink
+  label: string
+  href: string
+  description: string
+  current: bool
+
+shape NavigationMenuItem
+  value: string
+  label: string
+  href: string
+  current: bool
+  disabled: bool
+  links: NavigationMenuLink[]
+
+shape NavigationMenus
+  menu: string
+  open: string
+  by: string
+  reason: string
+  hoverMenu: string
+  hover: string
+  hoverAt: number
+  closeAt: number
+  closedAt: number
+  inside: bool
+  pressed: string
+  touched: string
+  touchedAt: number
+  shut: string
+  aim: string
+  aimAt: number
+
+fn navigationMenus(): NavigationMenus = NavigationMenus(menu="", open="", by="", reason="", hoverMenu="", hover="", hoverAt=0, closeAt=-1, closedAt=-1000000, inside=false, pressed="", touched="", touchedAt=0, shut="", aim="", aimAt=0)
+fn navigationMenuWith(t: NavigationMenus, menu: string, open: string, by: string, reason: string, closeAt: number, closedAt: number, inside: bool, shut: string): NavigationMenus = NavigationMenus(menu=menu, open=open, by=by, reason=reason, hoverMenu=t.hoverMenu, hover=t.hover, hoverAt=t.hoverAt, closeAt=closeAt, closedAt=closedAt, inside=inside, pressed=t.pressed, touched=t.touched, touchedAt=t.touchedAt, shut=shut, aim=t.aim, aimAt=t.aimAt)
+fn navigationMenuWait(t: NavigationMenus, menu: string, hover: string, at: number): NavigationMenus = NavigationMenus(menu=t.menu, open=t.open, by=t.by, reason=t.reason, hoverMenu=menu, hover=hover, hoverAt=at, closeAt=t.closeAt, closedAt=t.closedAt, inside=t.inside, pressed=t.pressed, touched=t.touched, touchedAt=t.touchedAt, shut=t.shut, aim=t.aim, aimAt=t.aimAt)
+fn navigationMenuMarks(t: NavigationMenus, pressed: string, touched: string, touchedAt: number): NavigationMenus = NavigationMenus(menu=t.menu, open=t.open, by=t.by, reason=t.reason, hoverMenu=t.hoverMenu, hover=t.hover, hoverAt=t.hoverAt, closeAt=t.closeAt, closedAt=t.closedAt, inside=t.inside, pressed=pressed, touched=touched, touchedAt=touchedAt, shut=t.shut, aim=t.aim, aimAt=t.aimAt)
+fn navigationMenuAiming(t: NavigationMenus, aim: string, at: number): NavigationMenus = NavigationMenus(menu=t.menu, open=t.open, by=t.by, reason=t.reason, hoverMenu=t.hoverMenu, hover=t.hover, hoverAt=t.hoverAt, closeAt=(aim == "" ? t.closeAt : -1), closedAt=t.closedAt, inside=t.inside, pressed=t.pressed, touched=t.touched, touchedAt=t.touchedAt, shut=t.shut, aim=aim, aimAt=at)
+fn navigationMenuIs(t: NavigationMenus, menu: string, value: string): bool = t.menu == menu and t.open == value and value != ""
+fn navigationMenuForget(t: NavigationMenus): NavigationMenus = t.hover == "" ? t : navigationMenuWait(t, "", "", 0)
+fn navigationMenuForgetFor(t: NavigationMenus, menu: string): NavigationMenus = t.hoverMenu == menu ? navigationMenuForget(t) : t
+fn navigationMenuOpen(t: NavigationMenus, menu: string, value: string, by: string, reason: string): NavigationMenus = navigationMenuAiming(navigationMenuWith(navigationMenuForgetFor(t, menu), menu, value, by, reason, -1, t.closedAt, (navigationMenuIs(t, menu, value) and t.inside), ""), "", 0)
+fn navigationMenuShut(t: NavigationMenus, reason: string, now: number): NavigationMenus = t.open == "" ? navigationMenuForget(t) : navigationMenuAiming(navigationMenuWith(navigationMenuForgetFor(t, t.menu), "", "", "", reason, -1, now, false, ""), "", 0)
+fn navigationMenuSet(t: NavigationMenus, menu: string, value: string, now: number): NavigationMenus = value == "" ? (t.menu == menu ? navigationMenuShut(t, "imperative", now) : t) : navigationMenuOpen(t, menu, value, "imperative", "imperative")
+fn navigationMenuCloseAt(t: NavigationMenus, at: number): NavigationMenus = navigationMenuWith(t, t.menu, t.open, t.by, t.reason, at, t.closedAt, t.inside, t.shut)
+fn navigationMenuTouchedNow(t: NavigationMenus, menu: string, value: string, now: number): bool = t.touched == `${menu}/${value}` and now < t.touchedAt + 1000
+fn navigationMenuEnter(t: NavigationMenus, menu: string, value: string, delay: number, now: number): NavigationMenus = navigationMenuTouchedNow(t, menu, value, now) ? t : navigationMenuIs(t, menu, value) ? navigationMenuCloseAt(t, -1) : t.menu == menu and t.open != "" ? navigationMenuOpen(t, menu, value, "hover", "trigger-hover") : (t.hoverMenu == menu and t.hover == value) ? t : (delay <= 0 or now - t.closedAt < 300) ? navigationMenuOpen(t, menu, value, "hover", "trigger-hover") : navigationMenuWait(t, menu, value, now + delay)
+fn navigationMenuLeft(t: NavigationMenus, menu: string, value: string, closeDelay: number, now: number): NavigationMenus = t.menu == menu and t.open != "" and t.by == "hover" ? navigationMenuCloseAt(t, now + max(closeDelay, 0)) : t
+fn navigationMenuLeave(t: NavigationMenus, menu: string, value: string, closeDelay: number, now: number): NavigationMenus = navigationMenuLeft((t.hoverMenu == menu and t.hover == value ? navigationMenuWait(t, "", "", 0) : t.menu == menu and t.aim == value ? navigationMenuAiming(t, "", 0) : t), menu, value, closeDelay, now)
+fn navigationMenuHover(t: NavigationMenus, menu: string, value: string, over: bool, delay: number, closeDelay: number, now: number): NavigationMenus = over ? navigationMenuEnter(t, menu, value, delay, now) : navigationMenuLeave(t, menu, value, closeDelay, now)
+fn navigationMenuPanelHover(t: NavigationMenus, menu: string, value: string, over: bool, closeDelay: number, now: number): NavigationMenus = over ? (navigationMenuIs(t, menu, value) ? navigationMenuAiming(navigationMenuCloseAt(t, -1), "", 0) : t) : navigationMenuLeft(t, menu, value, closeDelay, now)
+fn navigationMenuPress(t: NavigationMenus, menu: string, value: string, pointer: bool, now: number): NavigationMenus = not navigationMenuIs(t, menu, value) ? navigationMenuOpen(t, menu, value, "press", "trigger-press") : (t.by == "hover" and pointer) ? navigationMenuOpen(t, menu, value, "press", "trigger-press") : navigationMenuShut(t, "trigger-press", now)
+fn navigationMenuKeyOpen(t: NavigationMenus, menu: string, value: string): NavigationMenus = navigationMenuOpen(t, menu, value, "keyboard", "trigger-press")
+fn navigationMenuEscape(t: NavigationMenus, menu: string, now: number): NavigationMenus = t.menu == menu ? navigationMenuShut(t, "escape-key", now) : t
+fn navigationMenuBlur(t: NavigationMenus, menu: string, now: number): NavigationMenus = t.menu == menu ? navigationMenuShut(t, "focus-out", now) : t
+fn navigationMenuInside(t: NavigationMenus, menu: string, value: string, inside: bool): NavigationMenus = navigationMenuIs(t, menu, value) and t.inside != inside ? navigationMenuWith(t, t.menu, t.open, t.by, t.reason, t.closeAt, t.closedAt, inside, t.shut) : t
+fn navigationMenuPressed(t: NavigationMenus, menu: string, touched: string, now: number): NavigationMenus = navigationMenuMarks((touched == "" ? t : navigationMenuForgetFor(t, menu)), menu, (touched == "" ? t.touched : `${menu}/${touched}`), (touched == "" ? t.touchedAt : now))
+fn navigationMenuOutside(t: NavigationMenus, now: number): NavigationMenus = t.pressed != "" ? navigationMenuMarks(t, "", t.touched, t.touchedAt) : navigationMenuShut(t, "outside-press", now)
+fn navigationMenuFollowed(t: NavigationMenus, menu: string): NavigationMenus = t.menu == menu ? navigationMenuWith(t, t.menu, t.open, t.by, t.reason, t.closeAt, t.closedAt, t.inside, menu) : t
+fn navigationMenuClosing(t: NavigationMenus, now: number): bool = t.open != "" and t.closeAt >= 0 and now >= t.closeAt
+fn navigationMenuHoverDue(t: NavigationMenus, now: number): bool = t.hover != "" and now >= t.hoverAt
+fn navigationMenuAimDue(t: NavigationMenus, now: number): bool = t.aim != "" and now >= t.aimAt
+fn navigationMenuDue(t: NavigationMenus, now: number): bool = t.shut != "" or navigationMenuClosing(t, now) or navigationMenuHoverDue(t, now) or navigationMenuAimDue(t, now)
+fn navigationMenuRunning(t: NavigationMenus): bool = t.shut != "" or t.hover != "" or t.aim != "" or (t.open != "" and t.closeAt >= 0)
+fn navigationMenuFire(t: NavigationMenus, now: number): NavigationMenus = t.shut != "" ? navigationMenuShut(t, "link-press", now) : navigationMenuAimDue(t, now) ? navigationMenuOpen(t, t.menu, t.aim, "hover", "trigger-hover") : navigationMenuClosing(t, now) and (not navigationMenuHoverDue(t, now) or t.closeAt <= t.hoverAt) ? (t.inside ? navigationMenuCloseAt(t, -1) : navigationMenuShut(t, "trigger-hover", now)) : navigationMenuHoverDue(t, now) ? navigationMenuOpen(t, t.hoverMenu, t.hover, "hover", "trigger-hover") : t
+fn navigationMenuDueKey(t: NavigationMenus): string = `${t.menu}/${t.open}/${t.hoverMenu}/${t.hover}/${t.hoverAt}/${t.closeAt}/${t.shut}/${t.aim}/${t.aimAt}`
+fn navigationMenuTick(t: NavigationMenus, now: number): NavigationMenus = navigationMenuFire(navigationMenuFire(navigationMenuFire(t, now), now), now)
+
+fn navigationMenuSide(px: number, py: number, ax: number, ay: number, bx: number, by: number): number = (px - bx) * (ay - by) - (ax - bx) * (py - by)
+fn navigationMenuInTriangle(px: number, py: number, ax: number, ay: number, bx: number, by: number, cx: number, cy: number): bool = not ((navigationMenuSide(px, py, ax, ay, bx, by) < 0 or navigationMenuSide(px, py, bx, by, cx, cy) < 0 or navigationMenuSide(px, py, cx, cy, ax, ay) < 0) and (navigationMenuSide(px, py, ax, ay, bx, by) > 0 or navigationMenuSide(px, py, bx, by, cx, cy) > 0 or navigationMenuSide(px, py, cx, cy, ax, ay) > 0))
+fn navigationMenuNear(apex: number, start: number, size: number): number = start >= apex ? start : start + size
+fn navigationMenuGap(a: number, b: number): number = max(a - b, b - a)
+fn navigationMenuAims(px: number, py: number, ax: number, ay: number, rx: number, ry: number, rw: number, rh: number, beside: bool, last: number): bool = beside ? (navigationMenuInTriangle(px, py, ax, ay, navigationMenuNear(ax, rx, rw), ry - 8, navigationMenuNear(ax, rx, rw), ry + rh + 8) and navigationMenuGap(navigationMenuNear(ax, rx, rw), px) <= navigationMenuGap(navigationMenuNear(ax, rx, rw), last) + 1) : (navigationMenuInTriangle(px, py, ax, ay, rx - 8, navigationMenuNear(ay, ry, rh), rx + rw + 8, navigationMenuNear(ay, ry, rh)) and navigationMenuGap(navigationMenuNear(ay, ry, rh), py) <= navigationMenuGap(navigationMenuNear(ay, ry, rh), last) + 1)
+fn navigationMenuModified(alt: bool, ctrl: bool, meta: bool, shift: bool): bool = alt or ctrl or meta or shift
+fn navigationMenuListKey(k: string, orientation: string, rtl: bool): string = k == (orientation == "vertical" ? "ArrowDown" : rtl ? "ArrowLeft" : "ArrowRight") ? "next" : k == (orientation == "vertical" ? "ArrowUp" : rtl ? "ArrowRight" : "ArrowLeft") ? "previous" : k == "Home" ? "first" : k == "End" ? "last" : k == (orientation == "vertical" ? (rtl ? "ArrowLeft" : "ArrowRight") : "ArrowDown") ? "enter" : ""
+fn navigationMenuPanelKey(k: string, rtl: bool): string = (k == "ArrowDown" or k == (rtl ? "ArrowLeft" : "ArrowRight")) ? "next" : (k == "ArrowUp" or k == (rtl ? "ArrowRight" : "ArrowLeft")) ? "previous" : k == "Home" ? "first" : k == "End" ? "last" : ""
+fn navigationMenuStepIndex(index: number, step: string, count: number): number = step == "first" ? 0 : step == "last" ? count - 1 : max(0, min(count - 1, index + (step == "next" ? 1 : -1)))
+fn navigationMenuAt(ids: string[], at: number): string = at < 0 ? "" : match ids.at(at) { case some(i) => i, case none => "" }
+fn navigationMenuMove(ids: string[], from: string, step: string): string = step == "" or ids.indexOf(from) == -1 ? "" : navigationMenuAt(ids, navigationMenuStepIndex(ids.indexOf(from), step, ids.length))
+fn navigationMenuTopId(id: string, item: NavigationMenuItem): string = item.links.length > 0 ? `${id}-trigger-${encodeURIComponent(item.value)}` : `${id}-item-${encodeURIComponent(item.value)}`
+fn navigationMenuTops(id: string, items: NavigationMenuItem[]): string[] = items.filter(i => not i.disabled).map(i => navigationMenuTopId(id, i))
+fn navigationMenuLinkIds(id: string, item: NavigationMenuItem): string[] = range(item.links.length).map(i => `${id}-link-${encodeURIComponent(item.value)}-${i}`)
+fn navigationMenuArea(vertical: bool, rtl: bool): string = vertical ? (rtl ? "left span-bottom" : "right span-bottom") : (rtl ? "bottom span-left" : "bottom span-right")
+
+component NavigationMenu
+  props
+    id: string
+    label: string
+    items: NavigationMenuItem[]
+    orientation: enum<"horizontal", "vertical">
+    direction: enum<"ltr", "rtl">
+    delay: number
+    closeDelay: number
+    openOnHover: bool
+    closeOnSelect: bool
+    navigationMenus: NavigationMenus
+    onChange: action
+  state hovered = ""
+  state lastX = 0
+  state lastY = 0
+  state aimFrom = ""
+  state aimX = 0
+  state aimY = 0
+  state aimLast = 0
+  state pending = ""
+  state entering = ""
+  state enterAt = 0
+  state enteringAt = -1000
+  derive vertical = orientation == "vertical"
+  derive rtl = direction == "rtl"
+  action emit(next: NavigationMenus)
+    if next != navigationMenus
+      onChange(next)
+  action triggerHovered(item: NavigationMenuItem, over: bool)
+    let aiming = over and openOnHover and not item.disabled and aimFrom != "" and aimFrom == navigationMenus.open and navigationMenus.menu == id and navigationMenus.open != item.value
+    if over
+      hovered = item.value
+      if navigationMenuIs(navigationMenus, id, item.value)
+        aimFrom = ""
+    else
+      if hovered == item.value
+        hovered = ""
+      if pending == item.value
+        pending = ""
+      if navigationMenuIs(navigationMenus, id, item.value)
+        aimFrom = item.value
+        aimX = lastX
+        aimY = lastY
+        aimLast = vertical ? lastX : lastY
+    if aiming
+      pending = item.value
+      emit(navigationMenuCloseAt(navigationMenus, -1))
+    else if (openOnHover and not item.disabled) or not over
+      emit(navigationMenuHover(navigationMenus, id, item.value, over, delay, closeDelay, performanceNow()))
+  action moved(item: NavigationMenuItem, e: PointerEvent)
+    if e.pointerType != "touch"
+      lastX = e.clientX
+      lastY = e.clientY
+      if navigationMenus.menu == id and (pending == item.value or (navigationMenus.aim == item.value and aimFrom == navigationMenus.open))
+        let before = aimLast
+        aimLast = vertical ? e.clientX : e.clientY
+        let r = frame(`${id}-content-${encodeURIComponent(navigationMenus.open)}`)
+        if not r.unavailable and not r.provisional and navigationMenuAims(e.clientX, e.clientY, aimX, aimY, r.x, r.y, r.width, r.height, vertical, before)
+          emit(navigationMenuAiming(navigationMenus, item.value, performanceNow() + 300))
+        else
+          pending = ""
+          aimFrom = ""
+          emit(navigationMenuOpen(navigationMenus, id, item.value, "hover", "trigger-hover"))
+  action panelHovered(value: string, over: bool)
+    if over
+      aimFrom = ""
+      pending = ""
+    emit(navigationMenuPanelHover(navigationMenus, id, value, over, closeDelay, performanceNow()))
+  action down(e: PointerEvent)
+    emit(navigationMenuPressed(navigationMenus, id, (e.pointerType == "touch" ? hovered : ""), performanceNow()))
+  action pressed(item: NavigationMenuItem, e: MouseEvent)
+    if not item.disabled
+      focus(`${id}-trigger-${encodeURIComponent(item.value)}`)
+      emit(navigationMenuPress(navigationMenus, id, item.value, (e.clientX != 0 or e.clientY != 0), performanceNow()))
+  action topKeyed(item: NavigationMenuItem, k: string, e: KeyboardEvent)
+    if k == "Enter" and item.links.length == 0 and closeOnSelect and not navigationMenuModified(e.altKey, e.ctrlKey, e.metaKey, e.shiftKey) and navigationMenus.menu == id
+      emit(navigationMenuFollowed(navigationMenus, id))
+    else if not navigationMenuModified(e.altKey, e.ctrlKey, e.metaKey, e.shiftKey)
+      let step = navigationMenuListKey(k, orientation, rtl)
+      if step == "enter"
+        if item.links.length > 0 and not item.disabled
+          preventDefault()
+          if entering == item.value and (navigationMenuIs(navigationMenus, id, item.value) or performanceNow() - enteringAt < 50)
+            enterAt = min(enterAt + 1, item.links.length - 1)
+          else if navigationMenuIs(navigationMenus, id, item.value)
+            focus(`${id}-link-${encodeURIComponent(item.value)}-0`)
+          else
+            entering = item.value
+            enterAt = 0
+            enteringAt = performanceNow()
+            emit(navigationMenuKeyOpen(navigationMenus, id, item.value))
+      else if step != ""
+        preventDefault()
+        let to = navigationMenuMove(navigationMenuTops(id, items), navigationMenuTopId(id, item), step)
+        if to != ""
+          focus(to)
+  action panelKeyed(item: NavigationMenuItem, at: number, k: string, e: KeyboardEvent)
+    if k == "Enter" and not navigationMenuModified(e.altKey, e.ctrlKey, e.metaKey, e.shiftKey) and closeOnSelect and navigationMenus.menu == id
+      emit(navigationMenuFollowed(navigationMenus, id))
+    else if not navigationMenuModified(e.altKey, e.ctrlKey, e.metaKey, e.shiftKey)
+      let step = navigationMenuPanelKey(k, rtl)
+      if step != ""
+        preventDefault()
+        focus(navigationMenuAt(navigationMenuLinkIds(id, item), navigationMenuStepIndex(at, step, item.links.length)))
+  action released(e: PointerEvent)
+    if closeOnSelect and navigationMenus.menu == id and e.button == 0 and not e.shiftKey and not e.ctrlKey and not e.altKey and not e.metaKey
+      emit(navigationMenuFollowed(navigationMenus, id))
+  action triggerFocused(value: string)
+    if navigationMenus.inside and navigationMenus.menu == id
+      emit(navigationMenuInside(navigationMenus, id, navigationMenus.open, false))
+  action panelEntered(value: string)
+    entering = ""
+    if not navigationMenus.inside and navigationMenuIs(navigationMenus, id, value)
+      emit(navigationMenuInside(navigationMenus, id, value, true))
+  action panelToggled(value: string, e: ToggleEvent)
+    if e.newState == "open" and entering == value
+      focus(`${id}-link-${encodeURIComponent(value)}-${enterAt}`)
+    else if e.newState == "closed" and entering == value
+      entering = ""
+  action left(e: FocusEvent)
+    let other = match e.relatedTarget { case some(o) => o, case none => `${id}-` }
+    if not other.startsWith(`${id}-`)
+      entering = ""
+    if not other.startsWith(`${id}-`) and navigationMenus.menu == id
+      emit(navigationMenuBlur(navigationMenus, id, performanceNow()))
+  action escaped
+    if navigationMenus.inside
+      focus(`${id}-trigger-${encodeURIComponent(navigationMenus.open)}`)
+    emit(navigationMenuEscape(navigationMenus, id, performanceNow()))
+  view
+    nav id=id testId=id aria-label=label pointerdown=down focusout=left
+      column id=`${id}-list` testId=`${id}-list` role="list" flex-direction=(vertical ? "column" : "row") flex-wrap="wrap" align-items=(vertical ? "stretch" : "center") gap=4
+        for item in items key=item.value
+          row role="listitem"
+            if item.links.length > 0
+              button id=`${id}-trigger-${encodeURIComponent(item.value)}` testId=`${id}-trigger-${encodeURIComponent(item.value)}` aria-expanded=navigationMenuIs(navigationMenus, id, item.value) aria-controls=(navigationMenuIs(navigationMenus, id, item.value) ? `${id}-content-${encodeURIComponent(item.value)}` : "") disabled=item.disabled hover=triggerHovered(item) pointermove=moved(item) press=pressed(item) key=topKeyed(item) focus=triggerFocused(item.value) padding-top=6 padding-bottom=6 padding-left=10 padding-right=10
+                text item.label
+              column id=`${id}-content-${encodeURIComponent(item.value)}` testId=`${id}-content-${encodeURIComponent(item.value)}` popover="manual" tabindex=-1 hover=panelHovered(item.value) focusin=panelEntered(item.value) toggle=panelToggled(item.value) position-area=navigationMenuArea(vertical, rtl) position-try-fallbacks=(vertical ? "flip-inline" : "flip-block") margin=0 padding-top=(vertical ? 0 : 4) padding-left=(vertical and not rtl ? 4 : 0) padding-right=(vertical and rtl ? 4 : 0) border-width=0 background-color="transparent" overflow="visible"
+                column testId=`${id}-panel-${encodeURIComponent(item.value)}` role="list" padding=8 gap=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" box-sizing="border-box" min-width="min(12rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch"
+                  for link, at in item.links key=link.href
+                    row role="listitem"
+                      link id=`${id}-link-${encodeURIComponent(item.value)}-${at}` testId=`${id}-link-${encodeURIComponent(item.value)}-${at}` href=link.href aria-current=(link.current ? "page" : "") key=panelKeyed(item, at) pointerup=released display="flex" flex-direction="column" align-items="flex-start" gap=2 padding=4
+                        text link.label
+                        if link.description != ""
+                          text link.description color="-exact-secondary-label"
+                if navigationMenuIs(navigationMenus, id, item.value)
+                  button testId=`${id}-escape` aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+            else if item.disabled
+              text item.label id=`${id}-item-${encodeURIComponent(item.value)}` testId=`${id}-item-${encodeURIComponent(item.value)}` role="link" aria-disabled=true opacity=0.5 padding-top=6 padding-bottom=6 padding-left=10 padding-right=10
+            else
+              link id=`${id}-item-${encodeURIComponent(item.value)}` testId=`${id}-item-${encodeURIComponent(item.value)}` href=item.href aria-current=(item.current ? "page" : "") key=topKeyed(item) pointerup=released focus=triggerFocused(item.value) padding-top=6 padding-bottom=6 padding-left=10 padding-right=10
+                text item.label
+
+component NavigationMenuGroup
+  props
+    navigationMenus: NavigationMenus
+    onChange: action
+  state shown = ""
+  state fired = ""
+  action tick
+    let now = performanceNow()
+    let due = navigationMenuDueKey(navigationMenus)
+    if navigationMenuDue(navigationMenus, now) and due != fired
+      fired = due
+      if navigationMenus.shut != "" and navigationMenus.inside
+        focus(`${navigationMenus.menu}-trigger-${encodeURIComponent(navigationMenus.open)}`)
+      let next = navigationMenuTick(navigationMenus, now)
+      if next != navigationMenus
+        onChange(next)
+  action place
+    let next = navigationMenus.open == "" ? "" : `${navigationMenus.menu}-content-${encodeURIComponent(navigationMenus.open)}`
+    fired = ""
+    if shown != "" and shown != next
+      hidePopover(shown)
+    if next != "" and next != shown
+      showPopover(next, source=`${navigationMenus.menu}-trigger-${encodeURIComponent(navigationMenus.open)}`)
+    shown = next
+  task clock when navigationMenuRunning(navigationMenus)
+    every(frame, tick)
+  task placement key=`${navigationMenus.menu}/${navigationMenus.open}`
+    change(place)
+  view
+    column display="none"

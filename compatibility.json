@@ -7912,6 +7912,800 @@
         "WebKit: meter fills its track from the start in either direction and keeps its range attributes"
       ]
     },
+    "navigation-menu": {
+      "implementation": "navigation-menu.contract",
+      "upstream": {
+        "packages/core/test/after-mount.test.ts": {
+          "navigation menu › names values for every option and prop it doesn't skip": "inapplicable: tests the option schema the JavaScript primitive exports"
+        },
+        "packages/core/test/disabled-during-delay.test.ts": {
+          "a navigation menu trigger disabled while the pointer rests on it doesn't open its panel": "gap: a trigger disabled while its delay runs, which still opens when the delay ends"
+        },
+        "packages/core/test/leaks.test.ts": {
+          "navigation menu › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "packages/core/test/navigation-menu-fields.test.ts": {
+          "keys in a text field inside a panel move its caret, not focus": "gap: content other than links in a panel",
+          "keys in a text field inside a focusable shadow host move its caret, not focus": "inapplicable: puts the content in a custom element with a shadow root; Contract has no custom elements or shadow roots",
+          "arrow keys on a contenteditable=\"False\" tab stop inside a panel still move to the next link": "gap: content other than links in a panel",
+          "every panel key on a checkbox or button input does what it does on a link": "gap: content other than links in a panel",
+          "arrow keys on a checkbox or button input inside a panel still move to the next link": "gap: content other than links in a panel",
+          "Tab while an input method composes in a field inside the viewport stays in the field": "gap: a viewport that holds the open panel, takes its size and moves between triggers"
+        },
+        "packages/core/test/navigation-menu-links.test.ts": {
+          "a pressed link closes the menu once the click has reached every handler": {
+            "tests": [
+              "NavigationMenu link click reaches the page's own click handlers while its panel is still open, then closes the menu, and middle and Meta clicks leave it open",
+              "NavigationMenu link in a panel follows its address and closes the menu, and Enter on a link follows it"
+            ],
+            "gap": "closing on a link a script activates with `click()`, which sends no pointer or key event the menu hears"
+          },
+          "a pressed link still closes the menu when a handler stops the click": {
+            "tests": [
+              "NavigationMenu link in a panel follows its address and closes the menu, and Enter on a link follows it"
+            ],
+            "gap": "closing on a link a script activates with `click()`, which sends no pointer or key event the menu hears",
+            "inapplicable": "stops the click with a JavaScript listener of the page's own between the link and the document; the menu hears the press on the link itself, before any listener above it"
+          },
+          "a pressed link closes a menu outside the page right away": "inapplicable: presses a link on an element outside the document, which a Contract view never renders",
+          "a link whose own handler unmounts the menu doesn't close it afterward": "inapplicable: unmounts the menu from a JavaScript click handler on its link; a Contract link inside the menu has no handler of the caller's own"
+        },
+        "packages/core/test/navigation-menu.test.ts": {
+          "keys › a horizontal menu moves with left and right, mirrored right to left, and enters with down": [
+            "NavigationMenu keys, steps and the pointer's path toward an open panel follow upstream's listKey, panelKey, stepIndex, isModified and safe area over every case in the recorded corpus",
+            "NavigationMenu moves between top-level items with ArrowRight and ArrowLeft, stopping at the ends, and leaves modified arrows alone",
+            "NavigationMenu right to left moves to the next item with ArrowLeft and lines its panel up with its trigger's right edge",
+            "NavigationMenu opens a panel on ArrowDown on its trigger and moves focus to its first link, and moves into an open panel on ArrowDown"
+          ],
+          "keys › a vertical menu moves with up and down, and enters toward the inline end": [
+            "NavigationMenu keys, steps and the pointer's path toward an open panel follow upstream's listKey, panelKey, stepIndex, isModified and safe area over every case in the recorded corpus",
+            "NavigationMenu vertical moves between items with ArrowDown and ArrowUp, and opens a panel toward the inline end"
+          ],
+          "keys › Home and End go to the ends of the list and of a panel": [
+            "NavigationMenu keys, steps and the pointer's path toward an open panel follow upstream's listKey, panelKey, stepIndex, isModified and safe area over every case in the recorded corpus",
+            "NavigationMenu moves between top-level items with ArrowRight and ArrowLeft, stopping at the ends, and leaves modified arrows alone",
+            "NavigationMenu moves between the links in a panel with ArrowDown and ArrowUp, Home and End, stopping at the ends"
+          ],
+          "keys › in a panel, down and the inline end go forward, mirrored right to left": [
+            "NavigationMenu keys, steps and the pointer's path toward an open panel follow upstream's listKey, panelKey, stepIndex, isModified and safe area over every case in the recorded corpus",
+            "NavigationMenu moves between the links in a panel with ArrowDown and ArrowUp, Home and End, stopping at the ends"
+          ],
+          "keys › keys with a modifier are left to the browser, like Alt+Left for Back": [
+            "NavigationMenu keys, steps and the pointer's path toward an open panel follow upstream's listKey, panelKey, stepIndex, isModified and safe area over every case in the recorded corpus",
+            "NavigationMenu moves between top-level items with ArrowRight and ArrowLeft, stopping at the ends, and leaves modified arrows alone"
+          ],
+          "keys › steps stop at the ends instead of wrapping": [
+            "NavigationMenu keys, steps and the pointer's path toward an open panel follow upstream's listKey, panelKey, stepIndex, isModified and safe area over every case in the recorded corpus",
+            "NavigationMenu moves between top-level items with ArrowRight and ArrowLeft, stopping at the ends, and leaves modified arrows alone",
+            "NavigationMenu moves between the links in a panel with ArrowDown and ArrowUp, Home and End, stopping at the ends"
+          ],
+          "motion › moving to a later item enters from the end and leaves toward the start": "gap: entrance and exit animations, and the motion of panels that switch",
+          "motion › moving to an earlier item enters from the start and leaves toward the end": "gap: entrance and exit animations, and the motion of panels that switch",
+          "motion › opening from closed has no motion": "gap: entrance and exit animations, and the motion of panels that switch",
+          "links › a press with a modifier key or the middle button opens elsewhere": [
+            "NavigationMenu link pressed with a modifier opens elsewhere and leaves the menu open",
+            "NavigationMenu link click reaches the page's own click handlers while its panel is still open, then closes the menu, and middle and Meta clicks leave it open"
+          ],
+          "state › with a viewport, the last open content stays shown while the viewport animates out": "gap: a viewport that holds the open panel, takes its size and moves between triggers",
+          "state › with a viewport, a content that gave way stays shown while it animates out": "gap: a viewport that holds the open panel, takes its size and moves between triggers",
+          "state › without a viewport, a content is shown while open or in the page": {
+            "tests": [
+              "NavigationMenu opens a panel when the pointer rests on its trigger, after its delay and not before, saying so on the trigger",
+              "NavigationMenu switches panels at once when the pointer moves to another trigger while one is open"
+            ],
+            "gap": "closed panels left out of the page until they open, where every panel stays in the page out of sight"
+          },
+          "state › a menu open from the start renders its item open, with its trigger expanded": [
+            "NavigationMenu opens from the start on the item its state holds, its trigger expanded"
+          ],
+          "state › the controller opens, switches and closes items, with reasons": [
+            "NavigationMenu opens, switches and closes on its caller's state, which reports why"
+          ],
+          "state › a canceled change leaves the menu as it was": [
+            "NavigationMenu leaves the menu as it was when its caller refuses a change, and takes the next one"
+          ],
+          "state › the current page's link says so": [
+            "NavigationMenu marks the current page's link"
+          ]
+        },
+        "packages/core/test/orientation.test.ts": {
+          "orientation › a typo renders the default orientation in every component": "inapplicable: renders a misspelled orientation, which the Contract type enum<\"horizontal\", \"vertical\"> refuses when the app builds"
+        },
+        "packages/core/test/unchanged-render.test.ts": {
+          "navigation menu › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call"
+        },
+        "tests/docs/navigation-menu.spec.ts": {
+          "every navigation menu example works in react": {
+            "tests": [
+              "NavigationMenu opens a panel when the pointer rests on its trigger, after its delay and not before, saying so on the trigger",
+              "NavigationMenu closes its close delay after the pointer leaves the trigger and the panel, and the pointer moving into the panel keeps it open",
+              "NavigationMenu opens a panel on a click on its trigger and closes it on a second click, and a click on a trigger the pointer opened keeps it open",
+              "NavigationMenu vertical moves between items with ArrowDown and ArrowUp, and opens a panel toward the inline end",
+              "NavigationMenu without hover opening opens nothing when the pointer rests on a trigger, and a click still opens it",
+              "NestedNavigationMenu opens a submenu's panel on a click on its trigger inside the open panel, both panels shown, and closes it on a second click"
+            ],
+            "gap": [
+              "entrance and exit animations, and the motion of panels that switch",
+              "custom rendering"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "every navigation menu example works in vue": {
+            "tests": [
+              "NavigationMenu opens a panel when the pointer rests on its trigger, after its delay and not before, saying so on the trigger",
+              "NavigationMenu closes its close delay after the pointer leaves the trigger and the panel, and the pointer moving into the panel keeps it open",
+              "NavigationMenu opens a panel on a click on its trigger and closes it on a second click, and a click on a trigger the pointer opened keeps it open",
+              "NavigationMenu vertical moves between items with ArrowDown and ArrowUp, and opens a panel toward the inline end",
+              "NavigationMenu without hover opening opens nothing when the pointer rests on a trigger, and a click still opens it",
+              "NestedNavigationMenu opens a submenu's panel on a click on its trigger inside the open panel, both panels shown, and closes it on a second click"
+            ],
+            "gap": [
+              "entrance and exit animations, and the motion of panels that switch",
+              "custom rendering"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "every navigation menu example works in svelte": {
+            "tests": [
+              "NavigationMenu opens a panel when the pointer rests on its trigger, after its delay and not before, saying so on the trigger",
+              "NavigationMenu closes its close delay after the pointer leaves the trigger and the panel, and the pointer moving into the panel keeps it open",
+              "NavigationMenu opens a panel on a click on its trigger and closes it on a second click, and a click on a trigger the pointer opened keeps it open",
+              "NavigationMenu vertical moves between items with ArrowDown and ArrowUp, and opens a panel toward the inline end",
+              "NavigationMenu without hover opening opens nothing when the pointer rests on a trigger, and a click still opens it",
+              "NestedNavigationMenu opens a submenu's panel on a click on its trigger inside the open panel, both panels shown, and closes it on a second click"
+            ],
+            "gap": [
+              "entrance and exit animations, and the motion of panels that switch",
+              "custom rendering"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "every navigation menu example works in solid": {
+            "tests": [
+              "NavigationMenu opens a panel when the pointer rests on its trigger, after its delay and not before, saying so on the trigger",
+              "NavigationMenu closes its close delay after the pointer leaves the trigger and the panel, and the pointer moving into the panel keeps it open",
+              "NavigationMenu opens a panel on a click on its trigger and closes it on a second click, and a click on a trigger the pointer opened keeps it open",
+              "NavigationMenu vertical moves between items with ArrowDown and ArrowUp, and opens a panel toward the inline end",
+              "NavigationMenu without hover opening opens nothing when the pointer rests on a trigger, and a click still opens it",
+              "NestedNavigationMenu opens a submenu's panel on a click on its trigger inside the open panel, both panels shown, and closes it on a second click"
+            ],
+            "gap": [
+              "entrance and exit animations, and the motion of panels that switch",
+              "custom rendering"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "every navigation menu example works in web-components": {
+            "tests": [
+              "NavigationMenu opens a panel when the pointer rests on its trigger, after its delay and not before, saying so on the trigger",
+              "NavigationMenu closes its close delay after the pointer leaves the trigger and the panel, and the pointer moving into the panel keeps it open",
+              "NavigationMenu opens a panel on a click on its trigger and closes it on a second click, and a click on a trigger the pointer opened keeps it open",
+              "NavigationMenu vertical moves between items with ArrowDown and ArrowUp, and opens a panel toward the inline end",
+              "NavigationMenu without hover opening opens nothing when the pointer rests on a trigger, and a click still opens it",
+              "NestedNavigationMenu opens a submenu's panel on a click on its trigger inside the open panel, both panels shown, and closes it on a second click"
+            ],
+            "gap": [
+              "entrance and exit animations, and the motion of panels that switch",
+              "custom rendering"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "a router link closes the menu and marks the current page in react": {
+            "tests": [
+              "NavigationMenu link in a panel follows its address and closes the menu, and Enter on a link follows it",
+              "NavigationMenu marks the current page's link"
+            ],
+            "gap": "custom rendering",
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "a router link closes the menu and marks the current page in vue": {
+            "tests": [
+              "NavigationMenu link in a panel follows its address and closes the menu, and Enter on a link follows it",
+              "NavigationMenu marks the current page's link"
+            ],
+            "gap": "custom rendering",
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "a router link closes the menu and marks the current page in svelte": {
+            "tests": [
+              "NavigationMenu link in a panel follows its address and closes the menu, and Enter on a link follows it",
+              "NavigationMenu marks the current page's link"
+            ],
+            "gap": "custom rendering",
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "a router link closes the menu and marks the current page in solid": {
+            "tests": [
+              "NavigationMenu link in a panel follows its address and closes the menu, and Enter on a link follows it",
+              "NavigationMenu marks the current page's link"
+            ],
+            "gap": "custom rendering",
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "a router link closes the menu and marks the current page in web-components": {
+            "tests": [
+              "NavigationMenu link in a panel follows its address and closes the menu, and Enter on a link follows it",
+              "NavigationMenu marks the current page's link"
+            ],
+            "gap": "custom rendering",
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "a nested menu opens its own panel in react": {
+            "tests": [
+              "NestedNavigationMenu opens a submenu's panel on a click on its trigger inside the open panel, both panels shown, and closes it on a second click",
+              "NestedNavigationMenu opens a submenu's panel when the pointer rests on its trigger, switches to another submenu the pointer rests on, and closes after the pointer leaves both"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "a nested menu opens its own panel in vue": {
+            "tests": [
+              "NestedNavigationMenu opens a submenu's panel on a click on its trigger inside the open panel, both panels shown, and closes it on a second click",
+              "NestedNavigationMenu opens a submenu's panel when the pointer rests on its trigger, switches to another submenu the pointer rests on, and closes after the pointer leaves both"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "a nested menu opens its own panel in svelte": {
+            "tests": [
+              "NestedNavigationMenu opens a submenu's panel on a click on its trigger inside the open panel, both panels shown, and closes it on a second click",
+              "NestedNavigationMenu opens a submenu's panel when the pointer rests on its trigger, switches to another submenu the pointer rests on, and closes after the pointer leaves both"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "a nested menu opens its own panel in solid": {
+            "tests": [
+              "NestedNavigationMenu opens a submenu's panel on a click on its trigger inside the open panel, both panels shown, and closes it on a second click",
+              "NestedNavigationMenu opens a submenu's panel when the pointer rests on its trigger, switches to another submenu the pointer rests on, and closes after the pointer leaves both"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "a nested menu opens its own panel in web-components": {
+            "tests": [
+              "NestedNavigationMenu opens a submenu's panel on a click on its trigger inside the open panel, both panels shown, and closes it on a second click",
+              "NestedNavigationMenu opens a submenu's panel when the pointer rests on its trigger, switches to another submenu the pointer rests on, and closes after the pointer leaves both"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "the animated menu reports when it finishes in react": {
+            "tests": [
+              "NavigationMenu opens a panel when the pointer rests on its trigger, after its delay and not before, saying so on the trigger",
+              "NavigationMenu closes its close delay after the pointer leaves the trigger and the panel, and the pointer moving into the panel keeps it open"
+            ],
+            "gap": [
+              "entrance and exit animations, and the motion of panels that switch",
+              "a report once the menu has finished opening or closing"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "the animated menu reports when it finishes in vue": {
+            "tests": [
+              "NavigationMenu opens a panel when the pointer rests on its trigger, after its delay and not before, saying so on the trigger",
+              "NavigationMenu closes its close delay after the pointer leaves the trigger and the panel, and the pointer moving into the panel keeps it open"
+            ],
+            "gap": [
+              "entrance and exit animations, and the motion of panels that switch",
+              "a report once the menu has finished opening or closing"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "the animated menu reports when it finishes in svelte": {
+            "tests": [
+              "NavigationMenu opens a panel when the pointer rests on its trigger, after its delay and not before, saying so on the trigger",
+              "NavigationMenu closes its close delay after the pointer leaves the trigger and the panel, and the pointer moving into the panel keeps it open"
+            ],
+            "gap": [
+              "entrance and exit animations, and the motion of panels that switch",
+              "a report once the menu has finished opening or closing"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "the animated menu reports when it finishes in solid": {
+            "tests": [
+              "NavigationMenu opens a panel when the pointer rests on its trigger, after its delay and not before, saying so on the trigger",
+              "NavigationMenu closes its close delay after the pointer leaves the trigger and the panel, and the pointer moving into the panel keeps it open"
+            ],
+            "gap": [
+              "entrance and exit animations, and the motion of panels that switch",
+              "a report once the menu has finished opening or closing"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "the animated menu reports when it finishes in web-components": {
+            "tests": [
+              "NavigationMenu opens a panel when the pointer rests on its trigger, after its delay and not before, saying so on the trigger",
+              "NavigationMenu closes its close delay after the pointer leaves the trigger and the panel, and the pointer moving into the panel keeps it open"
+            ],
+            "gap": [
+              "entrance and exit animations, and the motion of panels that switch",
+              "a report once the menu has finished opening or closing"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          }
+        },
+        "tests/specs/item-icon.enhancements.spec.ts": {
+          "enhancements › an icon part hides itself from assistive technology": "gap: link icons",
+          "enhancements › items with an icon part have data-has-icon, and their list has data-has-icons": "gap: link icons",
+          "enhancements › a list keeps data-has-icons while a search hides its items with icons": "unrelated: is about a searchable list hiding items with icons, which a navigation menu has none of",
+          "enhancements › search marks skip icons": "unrelated: is about a searchable list's match marks, which a navigation menu has none of",
+          "enhancements › mirrored icons flip in right-to-left text only, and others never": "gap: link icons",
+          "enhancements › an item with only an icon and no name warns, naming the component and its id": "gap: link icons"
+        },
+        "tests/specs/item-icon.spec.ts": {
+          "item icons › icons are no images in the accessibility tree": "gap: link icons",
+          "item icons › choosing a suggestion fills in its text alone, without its icon or the markup's line breaks": "unrelated: is about choosing an autocomplete suggestion, which a navigation menu has none of",
+          "item icons › suggestions with text that mount filtered out don't warn about having only an icon": "unrelated: is about autocomplete suggestions mounted filtered out, which a navigation menu has none of",
+          "item icons › an item with only an icon and an aria-label doesn't warn": "gap: link icons"
+        },
+        "tests/specs/item-icon.ssr.spec.ts": {
+          "items with icon parts hydrate without mismatches": "gap: server rendering"
+        },
+        "tests/specs/navigation-menu.a11y.spec.ts": {
+          "no axe violations while closed": {
+            "tests": [
+              "NavigationMenu is a navigation landmark named Main of buttons that say whether their panel is expanded, with no menu roles and no findings"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "no axe violations while a panel is open": {
+            "tests": [
+              "NavigationMenu is a navigation landmark named Main of buttons that say whether their panel is expanded, with no menu roles and no findings"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "no axe violations with closed panels kept findable": "gap: closed panels found by find in page",
+          "no axe violations with a nested menu open": {
+            "tests": [
+              "NestedNavigationMenu adds no second navigation landmark, and its submenu triggers are buttons that say whether their panel is expanded, with no menu roles and no findings"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "the menu is a navigation landmark named by its label": [
+            "NavigationMenu is a navigation landmark named Main of buttons that say whether their panel is expanded, with no menu roles and no findings"
+          ],
+          "triggers are buttons that say whether their panel is expanded, and which panel": [
+            "NavigationMenu is a navigation landmark named Main of buttons that say whether their panel is expanded, with no menu roles and no findings",
+            "NavigationMenu opens a panel when the pointer rests on its trigger, after its delay and not before, saying so on the trigger"
+          ],
+          "nothing is a menu: no menu or menuitem roles": [
+            "NavigationMenu is a navigation landmark named Main of buttons that say whether their panel is expanded, with no menu roles and no findings"
+          ],
+          "accessibility tree": [
+            "NavigationMenu is a navigation landmark named Main of buttons that say whether their panel is expanded, with no menu roles and no findings"
+          ]
+        },
+        "tests/specs/navigation-menu.bound.spec.ts": {
+          "each open and close completes once, in order (viewport)": "gap: a report once the menu has finished opening or closing",
+          "each open and close completes once, in order (no viewport)": "gap: a report once the menu has finished opening or closing"
+        },
+        "tests/specs/navigation-menu.enhancements.spec.ts": {
+          "enhancements › keyboard › ArrowDown on a trigger opens its panel and moves focus to its first link": [
+            "NavigationMenu opens a panel on ArrowDown on its trigger and moves focus to its first link, and moves into an open panel on ArrowDown",
+            "NavigationMenu opens on hover after its delay, switches at once, moves into its panel with ArrowDown and takes Tab into it in WebKit"
+          ],
+          "enhancements › keyboard › ArrowDown on an open trigger moves into its panel": [
+            "NavigationMenu opens a panel on ArrowDown on its trigger and moves focus to its first link, and moves into an open panel on ArrowDown"
+          ],
+          "enhancements › keyboard › Home and End move to the first and last top-level items": [
+            "NavigationMenu moves between top-level items with ArrowRight and ArrowLeft, stopping at the ends, and leaves modified arrows alone"
+          ],
+          "enhancements › keyboard › the same keys pressed without waiting still land": [
+            "NavigationMenu lands arrow keys pressed without waiting: three ArrowDown from Products reach Security"
+          ],
+          "enhancements › pointer › with hover opening off, resting the pointer opens nothing and a click still does": [
+            "NavigationMenu without hover opening opens nothing when the pointer rests on a trigger, and a click still opens it"
+          ],
+          "enhancements › pointer › a click long after the pointer opened a panel still keeps it open": [
+            "NavigationMenu opens a panel on a click on its trigger and closes it on a second click, and a click on a trigger the pointer opened keeps it open"
+          ],
+          "enhancements › pointer › an outside press reports itself, not a focus change": [
+            "NavigationMenu closes its panel on a press outside, and reports it as one"
+          ],
+          "enhancements › pointer › the panel stays open while focus is in it, even when the pointer leaves": [
+            "NavigationMenu panel stays open while focus is in it, even when the pointer leaves"
+          ],
+          "enhancements › links › a link pressed with a modifier key, which opens a new tab, leaves the menu open": [
+            "NavigationMenu link pressed with a modifier opens elsewhere and leaves the menu open",
+            "NavigationMenu link click reaches the page's own click handlers while its panel is still open, then closes the menu, and middle and Meta clicks leave it open"
+          ],
+          "enhancements › without a viewport › each panel opens as its own popup below its trigger": [
+            "NavigationMenu panel opens below its trigger, lined up with its start",
+            "NavigationMenu opens a panel when the pointer rests on its trigger, after its delay and not before, saying so on the trigger"
+          ],
+          "enhancements › without a viewport › panels switch, close on Escape and return focus like with one": [
+            "NavigationMenu switches panels at once when the pointer moves to another trigger while one is open",
+            "NavigationMenu closes on Escape inside a panel and returns focus to its trigger, and on Escape on an open trigger"
+          ],
+          "enhancements › motion › content coming from a later item enters from the end, and the one it replaced leaves toward the start": "gap: entrance and exit animations, and the motion of panels that switch",
+          "enhancements › motion › content coming from an earlier item enters from the start": "gap: entrance and exit animations, and the motion of panels that switch",
+          "enhancements › indicator › the indicator rests on the current page's link while closed": "gap: an indicator under the open trigger or the current page's link",
+          "enhancements › indicator › the indicator moves under the open trigger": "gap: an indicator under the open trigger or the current page's link",
+          "enhancements › indicator › the indicator follows an item added later as it grows": "gap: an indicator under the open trigger or the current page's link",
+          "enhancements › find in page › find in page opens the item whose closed panel matched": "gap: closed panels found by find in page",
+          "enhancements › nested › a nested menu adds no second navigation landmark": [
+            "NestedNavigationMenu adds no second navigation landmark, and its submenu triggers are buttons that say whether their panel is expanded, with no menu roles and no findings"
+          ],
+          "enhancements › nested › Escape closes only the nested panel, then the outer one": [
+            "NestedNavigationMenu closes only the submenu's panel on Escape, returning focus to its trigger, then the outer panel on a second Escape",
+            "NestedNavigationMenu opens a submenu on hover and closes inner then outer on Escape in WebKit"
+          ]
+        },
+        "tests/specs/navigation-menu.kitchen-sink.spec.ts": {
+          "every kitchen sink variant opens": {
+            "tests": [
+              "NavigationMenu opens a panel when the pointer rests on its trigger, after its delay and not before, saying so on the trigger",
+              "NavigationMenu opens a panel on a click on its trigger and closes it on a second click, and a click on a trigger the pointer opened keeps it open",
+              "NavigationMenu vertical moves between items with ArrowDown and ArrowUp, and opens a panel toward the inline end",
+              "NavigationMenu right to left moves to the next item with ArrowLeft and lines its panel up with its trigger's right edge",
+              "NavigationMenu panel opens below its trigger, lined up with its start",
+              "NestedNavigationMenu opens a submenu's panel on a click on its trigger inside the open panel, both panels shown, and closes it on a second click"
+            ],
+            "gap": [
+              "a viewport that holds the open panel, takes its size and moves between triggers",
+              "panel placement options",
+              "custom rendering"
+            ]
+          },
+          "the viewport opens in its final place in its first frame": "gap: a viewport that holds the open panel, takes its size and moves between triggers",
+          "a viewport that transitions left and top opens in place": "gap: a viewport that holds the open panel, takes its size and moves between triggers",
+          "web: the viewport honors its placement attributes": "inapplicable: tests the custom elements of the web-components adapter",
+          "web: an item open from the start renders into the viewport": "inapplicable: tests the custom elements of the web-components adapter",
+          "closed contents hidden until found take no room": "gap: closed panels found by find in page",
+          "an item open from the start lands next to its trigger once scrolled into view": {
+            "tests": [
+              "NavigationMenu opens from the start on the item its state holds, its trigger expanded",
+              "NavigationMenu panel opens below its trigger, lined up with its start"
+            ],
+            "gap": "a viewport that holds the open panel, takes its size and moves between triggers"
+          }
+        },
+        "tests/specs/navigation-menu.render.spec.ts": {
+          "custom rendering › content rendered as a section keeps its own role": "gap: custom rendering",
+          "custom rendering › a router's link keeps its role and current page, and navigates on the client": {
+            "tests": [
+              "NavigationMenu link in a panel follows its address and closes the menu, and Enter on a link follows it",
+              "NavigationMenu marks the current page's link"
+            ],
+            "gap": "custom rendering"
+          },
+          "custom rendering › a router's link that prevents the page load still closes the menu": {
+            "tests": [
+              "NavigationMenu link in a panel follows its address and closes the menu, and Enter on a link follows it"
+            ],
+            "gap": "custom rendering"
+          },
+          "custom rendering › render functions receive the part's state": "gap: custom rendering",
+          "custom rendering › class names follow the part's state": "gap: custom rendering"
+        },
+        "tests/specs/navigation-menu.rtl.spec.ts": {
+          "Left moves to the next item and Right to the previous one": {
+            "tests": [
+              "NavigationMenu right to left moves to the next item with ArrowLeft and lines its panel up with its trigger's right edge",
+              "NavigationMenu keys, steps and the pointer's path toward an open panel follow upstream's listKey, panelKey, stepIndex, isModified and safe area over every case in the recorded corpus"
+            ],
+            "gap": "a writing direction read from the page rather than the `direction` prop"
+          },
+          "the viewport lines up with the open trigger's right edge": {
+            "tests": [
+              "NavigationMenu right to left moves to the next item with ArrowLeft and lines its panel up with its trigger's right edge"
+            ],
+            "gap": "a viewport that holds the open panel, takes its size and moves between triggers"
+          },
+          "motion is logical: the next item's content enters from the end": "gap: entrance and exit animations, and the motion of panels that switch"
+        },
+        "tests/specs/navigation-menu.spec.ts": {
+          "pointer › resting the pointer on a trigger opens its panel": [
+            "NavigationMenu opens a panel when the pointer rests on its trigger, after its delay and not before, saying so on the trigger",
+            "NavigationMenu opens a panel at once within 300 ms of the last one closing, and after its delay once that has passed",
+            "NavigationMenu sharing its state with another menu opens the other's panel after its delay as the pointer moves onto its trigger, closing the first",
+            "NavigationMenu opens on hover after its delay, switches at once, moves into its panel with ArrowDown and takes Tab into it in WebKit"
+          ],
+          "pointer › the panel waits for its delay before opening": [
+            "NavigationMenu opens a panel when the pointer rests on its trigger, after its delay and not before, saying so on the trigger",
+            "NavigationMenu whose caller refuses a hover opening asks once while the pointer rests, and asks again when the pointer comes back",
+            "NavigationMenu opens on hover after its delay, switches at once, moves into its panel with ArrowDown and takes Tab into it in WebKit"
+          ],
+          "pointer › moving to another trigger while a panel is open switches at once": [
+            "NavigationMenu switches panels at once when the pointer moves to another trigger while one is open",
+            "NavigationMenu opens on hover after its delay, switches at once, moves into its panel with ArrowDown and takes Tab into it in WebKit"
+          ],
+          "pointer › crossing another trigger on the way to the open panel keeps the panel": [
+            "NavigationMenu keeps the open panel while the pointer crosses another trigger on its way to the panel",
+            "NavigationMenu closes a panel the pointer opened after its close delay once the pointer, crossing another trigger toward it, leaves that trigger for the page or out of the navigation",
+            "NavigationMenu keys, steps and the pointer's path toward an open panel follow upstream's listKey, panelKey, stepIndex, isModified and safe area over every case in the recorded corpus",
+            "NestedNavigationMenu keeps a submenu's panel while the pointer crosses a sibling submenu trigger toward it, and closes after the pointer leaves"
+          ],
+          "pointer › resting on another trigger on the way to the open panel switches to it": [
+            "NavigationMenu switches to another trigger the pointer rests on, on its way to the open panel",
+            "NestedNavigationMenu opens a submenu's panel when the pointer rests on its trigger, switches to another submenu the pointer rests on, and closes after the pointer leaves both"
+          ],
+          "pointer › moving the pointer away closes the panel after its close delay": [
+            "NavigationMenu closes its close delay after the pointer leaves the trigger and the panel, and the pointer moving into the panel keeps it open",
+            "NavigationMenu closes at once with a close delay of 0",
+            "NavigationMenu closes a panel the pointer opened after its close delay once the pointer, crossing another trigger toward it, leaves that trigger for the page or out of the navigation"
+          ],
+          "pointer › moving the pointer into the panel keeps it open": [
+            "NavigationMenu closes its close delay after the pointer leaves the trigger and the panel, and the pointer moving into the panel keeps it open"
+          ],
+          "pointer › opening on hover leaves focus where it was": [
+            "NavigationMenu opening on hover leaves focus where it was"
+          ],
+          "pointer › clicking a trigger opens its panel, and clicking it again closes it": [
+            "NavigationMenu opens a panel on a click on its trigger and closes it on a second click, and a click on a trigger the pointer opened keeps it open"
+          ],
+          "pointer › clicking a trigger the pointer just opened keeps it open": [
+            "NavigationMenu opens a panel on a click on its trigger and closes it on a second click, and a click on a trigger the pointer opened keeps it open"
+          ],
+          "pointer › a press outside closes the panel": [
+            "NavigationMenu closes its panel on a press outside, and reports it as one"
+          ],
+          "pointer › a tap opens a panel and another tap closes it": [
+            "NavigationMenu opens a panel on a tap on its trigger and closes it on another tap",
+            "NavigationMenu closes a panel a tap opened on a second tap within a second, and opens nothing from the mouse events after it"
+          ],
+          "pointer › Escape closes a panel the pointer opened, which stays closed while the pointer rests": [
+            "NavigationMenu panel the pointer opened closes on Escape and stays closed while the pointer rests on its trigger"
+          ],
+          "pointer › sweeping across every trigger leaves the menu working": [
+            "NavigationMenu keeps working after the pointer sweeps across every trigger"
+          ],
+          "keyboard › Tab moves through the triggers and links in order while closed": [
+            "NavigationMenu takes Tab through its triggers and links in order while closed"
+          ],
+          "keyboard › Enter opens a panel and leaves focus on its trigger": [
+            "NavigationMenu opens a panel on Enter with focus left on its trigger, and Space toggles it"
+          ],
+          "keyboard › Space toggles a panel": [
+            "NavigationMenu opens a panel on Enter with focus left on its trigger, and Space toggles it"
+          ],
+          "keyboard › Enter on another trigger switches panels": [
+            "NavigationMenu switches panels on Enter on another trigger"
+          ],
+          "keyboard › Tab from an open trigger moves into its panel": [
+            "NavigationMenu takes Tab from an open trigger into its panel, past its last link to the next item, and Shift+Tab back to its trigger"
+          ],
+          "keyboard › Tab past the panel's last link moves on to the next trigger": [
+            "NavigationMenu takes Tab from an open trigger into its panel, past its last link to the next item, and Shift+Tab back to its trigger"
+          ],
+          "keyboard › Shift+Tab from the panel's first link returns to its trigger": [
+            "NavigationMenu takes Tab from an open trigger into its panel, past its last link to the next item, and Shift+Tab back to its trigger"
+          ],
+          "keyboard › Shift+Tab from the item after an open panel goes back into the panel": [
+            "NavigationMenu takes Shift+Tab from the item after an open panel back into the panel, and Tab from there past the panel out of the navigation, closing it"
+          ],
+          "keyboard › Tab from the last item past an open panel leaves the navigation and closes it": [
+            "NavigationMenu takes Shift+Tab from the item after an open panel back into the panel, and Tab from there past the panel out of the navigation, closing it"
+          ],
+          "keyboard › Escape inside a panel closes it and returns focus to its trigger": [
+            "NavigationMenu closes on Escape inside a panel and returns focus to its trigger, and on Escape on an open trigger",
+            "NavigationMenu opens on hover after its delay, switches at once, moves into its panel with ArrowDown and takes Tab into it in WebKit"
+          ],
+          "keyboard › Escape on an open trigger closes its panel": {
+            "tests": [
+              "NavigationMenu closes on Escape inside a panel and returns focus to its trigger, and on Escape on an open trigger"
+            ],
+            "gap": "an Escape and an ArrowDown pressed in one frame, which reopens the panel without moving focus into it"
+          },
+          "keyboard › focus leaving the navigation closes the panel": [
+            "NavigationMenu closes its panel as focus leaves the navigation"
+          ],
+          "keyboard › Right and Left arrows move between the top-level items": [
+            "NavigationMenu moves between top-level items with ArrowRight and ArrowLeft, stopping at the ends, and leaves modified arrows alone"
+          ],
+          "keyboard › arrows stop at the first and last items": [
+            "NavigationMenu moves between top-level items with ArrowRight and ArrowLeft, stopping at the ends, and leaves modified arrows alone"
+          ],
+          "keyboard › ArrowDown on a trigger opens its panel": [
+            "NavigationMenu opens a panel on ArrowDown on its trigger and moves focus to its first link, and moves into an open panel on ArrowDown",
+            "NavigationMenu opens on a second ArrowDown after its caller refused the first, and moves focus into the panel",
+            "NestedNavigationMenu opens a submenu on a second ArrowRight after its caller refused the first, and moves focus into it"
+          ],
+          "keyboard › Down and Up arrows move between the links in a panel": [
+            "NavigationMenu moves between the links in a panel with ArrowDown and ArrowUp, Home and End, stopping at the ends",
+            "NestedNavigationMenu passes a disabled submenu trigger by with ArrowDown and ArrowUp"
+          ],
+          "keyboard › an editable element in a panel keeps Down, and a tab stop that isn't editable passes it on": "gap: content other than links in a panel",
+          "keyboard › a vertical menu moves between items with Down and Up": [
+            "NavigationMenu vertical moves between items with ArrowDown and ArrowUp, and opens a panel toward the inline end"
+          ],
+          "links › a link in a panel follows its href and closes the menu": [
+            "NavigationMenu link in a panel follows its address and closes the menu, and Enter on a link follows it",
+            "NavigationMenu followed link arrives at its target in WebKit",
+            "NavigationMenu fragment links all have their target in the page, and its IDs are unique"
+          ],
+          "links › Enter on a link follows it": [
+            "NavigationMenu link in a panel follows its address and closes the menu, and Enter on a link follows it"
+          ],
+          "links › a link with closing turned off leaves the menu open": [
+            "NavigationMenu whose links keep it open follows a link and leaves the panel open"
+          ],
+          "links › the current page's link says so": {
+            "tests": [
+              "NavigationMenu marks the current page's link"
+            ],
+            "gap": "data attributes"
+          },
+          "viewport › the viewport opens below the open trigger, lined up with its start": {
+            "tests": [
+              "NavigationMenu panel opens below its trigger, lined up with its start"
+            ],
+            "gap": "a viewport that holds the open panel, takes its size and moves between triggers"
+          },
+          "viewport › the viewport takes the open panel's size": "gap: a viewport that holds the open panel, takes its size and moves between triggers",
+          "viewport › the viewport moves to the newly open trigger": {
+            "tests": [
+              "NavigationMenu panel opens below its trigger, lined up with its start",
+              "NavigationMenu switches panels at once when the pointer moves to another trigger while one is open"
+            ],
+            "gap": "a viewport that holds the open panel, takes its size and moves between triggers"
+          },
+          "kept content › closed content kept mounted stays in the page, hidden": [
+            "NavigationMenu opens a panel when the pointer rests on its trigger, after its delay and not before, saying so on the trigger"
+          ],
+          "kept content › the viewport follows the open panel when its size changes": "gap: a viewport that holds the open panel, takes its size and moves between triggers",
+          "animation › the viewport and its content animate in from their starting style": "gap: entrance and exit animations, and the motion of panels that switch",
+          "animation › the viewport stays in the page while it animates out": "gap: entrance and exit animations, and the motion of panels that switch",
+          "animation › a menu opening from closed has no motion": "gap: entrance and exit animations, and the motion of panels that switch",
+          "animation › with reduced motion, panels switch and close without waiting": {
+            "tests": [
+              "NavigationMenu switches panels at once when the pointer moves to another trigger while one is open",
+              "NavigationMenu closes its close delay after the pointer leaves the trigger and the panel, and the pointer moving into the panel keeps it open"
+            ],
+            "gap": "entrance and exit animations, and the motion of panels that switch"
+          },
+          "animation › the viewport appears in place, without sliding in from the corner": {
+            "tests": [
+              "NavigationMenu panel opens below its trigger, lined up with its start"
+            ],
+            "gap": "a viewport that holds the open panel, takes its size and moves between triggers"
+          },
+          "animation › exit keyframes keyed on data-closed play on the content that gave way": "gap: entrance and exit animations, and the motion of panels that switch",
+          "animation › the content that gave way animates out while the next one comes in": "gap: entrance and exit animations, and the motion of panels that switch",
+          "reasons › changes report why the menu opened, switched and closed": [
+            "NavigationMenu reports why it opened, switched and closed",
+            "NavigationMenu hands its caller a state only when it changes, over a hover, a click, the pointer leaving and Escape",
+            "NestedNavigationMenu hands its caller a state only when it changes, over clicks, a pointer entering a submenu panel and leaving"
+          ],
+          "nested › a menu inside a panel opens its own panel": [
+            "NestedNavigationMenu opens a submenu's panel on a click on its trigger inside the open panel, both panels shown, and closes it on a second click",
+            "NestedNavigationMenu opens a submenu's panel at its trigger's inline end, to the right left to right and to the left right to left",
+            "NestedNavigationMenu moves from the outer panel's links to its submenu triggers with ArrowDown, opens a submenu with ArrowRight into its first link, and moves in it with ArrowDown and ArrowUp",
+            "NestedNavigationMenu takes Tab from an open submenu trigger into its panel and past it to the next item, and Enter on a submenu link closes every menu",
+            "NestedNavigationMenu has no layout finding at the largest text size while closed, and its open panels, laid over the page, keep every part inside the window and reachable, the submenu's panel clear of its trigger, which a second click closes",
+            "NestedNavigationMenu opens another submenu at once within 300 ms of the last one closing",
+            "NestedNavigationMenu gives distinct IDs to an item and submenu whose values join the same way with a hyphen"
+          ],
+          "nested › a link in a nested panel closes every menu": [
+            "NestedNavigationMenu link in a submenu's panel follows its address and closes every menu",
+            "NestedNavigationMenu takes Tab from an open submenu trigger into its panel and past it to the next item, and Enter on a submenu link closes every menu",
+            "NestedNavigationMenu closes a submenu's panel as the outer menu switches to another item",
+            "NestedNavigationMenu closes every panel on a press outside",
+            "NestedNavigationMenu followed submenu link arrives at its target in WebKit",
+            "NestedNavigationMenu fragment links all have their target in the page, and its IDs are unique",
+            "NestedNavigationMenu closes a submenu's panel the pointer opened once focus and the pointer have both left it"
+          ]
+        },
+        "tests/specs/navigation-menu.sr.spec.ts": {
+          "announcements while opening a panel and tabbing through it": {
+            "tests": [
+              "NavigationMenu is a navigation landmark named Main of buttons that say whether their panel is expanded, with no menu roles and no findings",
+              "NavigationMenu takes Tab from an open trigger into its panel, past its last link to the next item, and Shift+Tab back to its trigger"
+            ],
+            "inapplicable": "needs a screen reader or its spoken log, which the Exact driver lacks"
+          }
+        },
+        "tests/specs/navigation-menu.ssr.spec.ts": {
+          "a closed menu hydrates without mismatches": "gap: server rendering",
+          "an open menu hydrates without mismatches and leaves focus alone": "gap: server rendering",
+          "an open panel is visible before it hydrates": "gap: server rendering",
+          "closed panels kept mounted are in the server's HTML": "gap: server rendering",
+          "closed panels kept findable are in the server's HTML, and findable once hydrated": "gap: server rendering"
+        },
+        "tests/specs/svelte-outro.spec.ts": {
+          "a popup's Svelte outro stays visible until it ends": "unrelated: is about a popup's Svelte outro",
+          "a popup opened again during its outro stays open, and closes again": "unrelated: is about a popup's Svelte outro",
+          "a panel's Svelte outro stays visible until it ends": "unrelated: is about a collapsible panel's Svelte outro",
+          "a navigation menu content shown again during its outro still completes the close (viewport)": "inapplicable: tests a Svelte outro transition, which only upstream's Svelte adapter has",
+          "a navigation menu content shown again during its outro still completes the close (no viewport)": "inapplicable: tests a Svelte outro transition, which only upstream's Svelte adapter has",
+          "a navigation menu closed during its intro still completes the close (viewport)": "inapplicable: tests a Svelte outro transition, which only upstream's Svelte adapter has",
+          "a navigation menu closed during its intro still completes the close (no viewport)": "inapplicable: tests a Svelte outro transition, which only upstream's Svelte adapter has"
+        }
+      },
+      "tests": [
+        "NavigationMenu opens a panel when the pointer rests on its trigger, after its delay and not before, saying so on the trigger",
+        "NavigationMenu switches panels at once when the pointer moves to another trigger while one is open",
+        "NavigationMenu closes its close delay after the pointer leaves the trigger and the panel, and the pointer moving into the panel keeps it open",
+        "NavigationMenu opening on hover leaves focus where it was",
+        "NavigationMenu opens a panel on a click on its trigger and closes it on a second click, and a click on a trigger the pointer opened keeps it open",
+        "NavigationMenu closes its panel on a press outside, and reports it as one",
+        "NavigationMenu panel the pointer opened closes on Escape and stays closed while the pointer rests on its trigger",
+        "NavigationMenu keeps working after the pointer sweeps across every trigger",
+        "NavigationMenu keeps the open panel while the pointer crosses another trigger on its way to the panel",
+        "NavigationMenu switches to another trigger the pointer rests on, on its way to the open panel",
+        "NavigationMenu opens a panel on a tap on its trigger and closes it on another tap",
+        "NavigationMenu takes Tab through its triggers and links in order while closed",
+        "NavigationMenu opens a panel on Enter with focus left on its trigger, and Space toggles it",
+        "NavigationMenu switches panels on Enter on another trigger",
+        "NavigationMenu takes Tab from an open trigger into its panel, past its last link to the next item, and Shift+Tab back to its trigger",
+        "NavigationMenu takes Shift+Tab from the item after an open panel back into the panel, and Tab from there past the panel out of the navigation, closing it",
+        "NavigationMenu closes on Escape inside a panel and returns focus to its trigger, and on Escape on an open trigger",
+        "NavigationMenu closes its panel as focus leaves the navigation",
+        "NavigationMenu moves between top-level items with ArrowRight and ArrowLeft, stopping at the ends, and leaves modified arrows alone",
+        "NavigationMenu opens a panel on ArrowDown on its trigger and moves focus to its first link, and moves into an open panel on ArrowDown",
+        "NavigationMenu lands arrow keys pressed without waiting: three ArrowDown from Products reach Security",
+        "NavigationMenu moves between the links in a panel with ArrowDown and ArrowUp, Home and End, stopping at the ends",
+        "NavigationMenu vertical moves between items with ArrowDown and ArrowUp, and opens a panel toward the inline end",
+        "NavigationMenu right to left moves to the next item with ArrowLeft and lines its panel up with its trigger's right edge",
+        "NavigationMenu panel opens below its trigger, lined up with its start",
+        "NavigationMenu link in a panel follows its address and closes the menu, and Enter on a link follows it",
+        "NavigationMenu link pressed with a modifier opens elsewhere and leaves the menu open",
+        "NavigationMenu whose links keep it open follows a link and leaves the panel open",
+        "NavigationMenu marks the current page's link",
+        "NavigationMenu without hover opening opens nothing when the pointer rests on a trigger, and a click still opens it",
+        "NavigationMenu panel stays open while focus is in it, even when the pointer leaves",
+        "NavigationMenu opens from the start on the item its state holds, its trigger expanded",
+        "NavigationMenu opens, switches and closes on its caller's state, which reports why",
+        "NavigationMenu leaves the menu as it was when its caller refuses a change, and takes the next one",
+        "NavigationMenu reports why it opened, switched and closed",
+        "NavigationMenu disabled trigger opens nothing and takes no focus",
+        "NavigationMenu is a navigation landmark named Main of buttons that say whether their panel is expanded, with no menu roles and no findings",
+        "NavigationMenu has no layout finding at the largest text size while closed, and an open panel laid over the page keeps every link inside the window and reachable at the largest text size",
+        "NavigationMenu keys, steps and the pointer's path toward an open panel follow upstream's listKey, panelKey, stepIndex, isModified and safe area over every case in the recorded corpus",
+        "NavigationMenu opens on hover after its delay, switches at once, moves into its panel with ArrowDown and takes Tab into it in WebKit",
+        "NavigationMenu closes a panel the pointer opened after its close delay once the pointer, crossing another trigger toward it, leaves that trigger for the page or out of the navigation",
+        "NavigationMenu opens a panel at once within 300 ms of the last one closing, and after its delay once that has passed",
+        "NavigationMenu closes at once with a close delay of 0",
+        "NavigationMenu sharing its state with another menu opens the other's panel after its delay as the pointer moves onto its trigger, closing the first",
+        "NavigationMenu link click reaches the page's own click handlers while its panel is still open, then closes the menu, and middle and Meta clicks leave it open",
+        "NavigationMenu closes a panel a tap opened on a second tap within a second, and opens nothing from the mouse events after it",
+        "NavigationMenu whose caller refuses a hover opening asks once while the pointer rests, and asks again when the pointer comes back",
+        "NavigationMenu hands its caller a state only when it changes, over a hover, a click, the pointer leaving and Escape",
+        "NavigationMenu opens on a second ArrowDown after its caller refused the first, and moves focus into the panel",
+        "NavigationMenu followed link arrives at its target in WebKit",
+        "NavigationMenu fragment links all have their target in the page, and its IDs are unique",
+        "NestedNavigationMenu opens a submenu's panel on a click on its trigger inside the open panel, both panels shown, and closes it on a second click",
+        "NestedNavigationMenu opens a submenu's panel at its trigger's inline end, to the right left to right and to the left right to left",
+        "NestedNavigationMenu link in a submenu's panel follows its address and closes every menu",
+        "NestedNavigationMenu closes only the submenu's panel on Escape, returning focus to its trigger, then the outer panel on a second Escape",
+        "NestedNavigationMenu adds no second navigation landmark, and its submenu triggers are buttons that say whether their panel is expanded, with no menu roles and no findings",
+        "NestedNavigationMenu opens a submenu's panel when the pointer rests on its trigger, switches to another submenu the pointer rests on, and closes after the pointer leaves both",
+        "NestedNavigationMenu closes a submenu's panel as the outer menu switches to another item",
+        "NestedNavigationMenu moves from the outer panel's links to its submenu triggers with ArrowDown, opens a submenu with ArrowRight into its first link, and moves in it with ArrowDown and ArrowUp",
+        "NestedNavigationMenu takes Tab from an open submenu trigger into its panel and past it to the next item, and Enter on a submenu link closes every menu",
+        "NestedNavigationMenu closes every panel on a press outside",
+        "NestedNavigationMenu has no layout finding at the largest text size while closed, and its open panels, laid over the page, keep every part inside the window and reachable, the submenu's panel clear of its trigger, which a second click closes",
+        "NestedNavigationMenu opens a submenu on hover and closes inner then outer on Escape in WebKit",
+        "NestedNavigationMenu keeps a submenu's panel while the pointer crosses a sibling submenu trigger toward it, and closes after the pointer leaves",
+        "NestedNavigationMenu passes a disabled submenu trigger by with ArrowDown and ArrowUp",
+        "NestedNavigationMenu closes a submenu's panel the pointer opened once focus and the pointer have both left it",
+        "NestedNavigationMenu opens another submenu at once within 300 ms of the last one closing",
+        "NestedNavigationMenu gives distinct IDs to an item and submenu whose values join the same way with a hyphen",
+        "NestedNavigationMenu hands its caller a state only when it changes, over clicks, a pointer entering a submenu panel and leaving",
+        "NestedNavigationMenu opens a submenu on a second ArrowRight after its caller refused the first, and moves focus into it",
+        "NestedNavigationMenu followed submenu link arrives at its target in WebKit",
+        "NestedNavigationMenu fragment links all have their target in the page, and its IDs are unique"
+      ],
+      "include": [
+        "tests/docs/navigation-menu.spec.ts: every navigation menu example works in react",
+        "tests/docs/navigation-menu.spec.ts: every navigation menu example works in vue",
+        "tests/docs/navigation-menu.spec.ts: every navigation menu example works in svelte",
+        "tests/docs/navigation-menu.spec.ts: every navigation menu example works in solid",
+        "tests/docs/navigation-menu.spec.ts: every navigation menu example works in web-components",
+        "tests/docs/navigation-menu.spec.ts: a router link closes the menu and marks the current page in react",
+        "tests/docs/navigation-menu.spec.ts: a router link closes the menu and marks the current page in vue",
+        "tests/docs/navigation-menu.spec.ts: a router link closes the menu and marks the current page in svelte",
+        "tests/docs/navigation-menu.spec.ts: a router link closes the menu and marks the current page in solid",
+        "tests/docs/navigation-menu.spec.ts: a router link closes the menu and marks the current page in web-components",
+        "tests/docs/navigation-menu.spec.ts: a nested menu opens its own panel in react",
+        "tests/docs/navigation-menu.spec.ts: a nested menu opens its own panel in vue",
+        "tests/docs/navigation-menu.spec.ts: a nested menu opens its own panel in svelte",
+        "tests/docs/navigation-menu.spec.ts: a nested menu opens its own panel in solid",
+        "tests/docs/navigation-menu.spec.ts: a nested menu opens its own panel in web-components",
+        "tests/docs/navigation-menu.spec.ts: the animated menu reports when it finishes in react",
+        "tests/docs/navigation-menu.spec.ts: the animated menu reports when it finishes in vue",
+        "tests/docs/navigation-menu.spec.ts: the animated menu reports when it finishes in svelte",
+        "tests/docs/navigation-menu.spec.ts: the animated menu reports when it finishes in solid",
+        "tests/docs/navigation-menu.spec.ts: the animated menu reports when it finishes in web-components"
+      ]
+    },
     "number-input": {
       "implementation": "number-input.contract",
       "upstream": {
@@ -8778,6 +9572,519 @@
         "OTP page asks for a one-time code and a numeric keyboard",
         "OTP page fills a whole code typed with no waits",
         "OTP page takes Tab from Before to the code and on to Verify after typing"
+      ]
+    },
+    "pagination": {
+      "implementation": "pagination.contract",
+      "upstream": {
+        "packages/core/test/after-mount.test.ts": {
+          "pagination › names values for every option and prop it doesn't skip": "inapplicable: tests the option schema the JavaScript primitive exports",
+          "pagination by total › names values for every option and prop it doesn't skip": "inapplicable: tests the option schema the JavaScript primitive exports"
+        },
+        "packages/core/test/agent.test.ts": {
+          "agent › a number option given text takes the number": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/leaks.test.ts": {
+          "pagination › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime",
+          "pagination by total › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "packages/core/test/pagination.test.ts": {
+          "paginationRange › no pages is an empty range": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus"
+          ],
+          "paginationRange › one page is just that page": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus",
+            "Pagination with one page shows it alone with every step disabled, and with no pages shows page 1 alone"
+          ],
+          "paginationRange › counts that fit show every page": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus"
+          ],
+          "paginationRange › the first page past the fit gets one gap": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus"
+          ],
+          "paginationRange › the middle of a long range has a gap on each side": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus",
+            "Pagination starts on the page its caller holds, page 1 or page 5, marked as the current page"
+          ],
+          "paginationRange › the length never changes across the pages of a count": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus",
+            "Pagination list has the same number of entries on every page, and shows a gap of one page as that page"
+          ],
+          "paginationRange › a gap of one page shows that page instead": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus",
+            "Pagination list has the same number of entries on every page, and shows a gap of one page as that page"
+          ],
+          "paginationRange › every page appears once, in order, and the current one is always there": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus"
+          ],
+          "paginationRange › ellipses only stand for hidden pages": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus"
+          ],
+          "paginationRange › siblings widen the window around the current page": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus"
+          ],
+          "paginationRange › even and odd sibling counts both keep the window centered on the current page": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus"
+          ],
+          "paginationRange › boundaries keep more pages at each end": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus",
+            "Pagination widens its range with two siblings and two boundaries"
+          ],
+          "paginationRange › no boundaries still shows the end page when the gap would hide only it": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus"
+          ],
+          "paginationRange › pages out of range are clamped": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus"
+          ],
+          "paginationRange › fractions and negative settings are made whole and non-negative": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus"
+          ],
+          "paginationRange › a huge count stays short": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus"
+          ],
+          "paginationRange › the ends of a long range": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus",
+            "Pagination is a navigation landmark named Results pages holding a list of its pages, 1 2 3 4 5 … 10",
+            "Pagination Next and Last say they are disabled on the last page and do nothing when pressed"
+          ],
+          "page helpers › clampPage keeps pages within the count, and at least 1": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus"
+          ],
+          "page helpers › pageCountOf rounds up, and is never less than 1": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus"
+          ],
+          "pagination primitive › starts on page 1, or the default page": [
+            "Pagination starts on the page its caller holds, page 1 or page 5, marked as the current page",
+            "UncontrolledPagination starts on its default page and keeps the page it moves to, reporting each change"
+          ],
+          "pagination primitive › pageCount comes from total and pageSize": {
+            "tests": [
+              "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus"
+            ],
+            "gap": "a page count worked out from `total` and `pageSize` props, which the caller passes as `pageCountOf(total, pageSize)`"
+          },
+          "pagination primitive › next, previous, first and last stop at the ends": {
+            "tests": [
+              "Pagination Next and Previous step one page, reporting next-press and previous-press",
+              "Pagination First and Last go to the ends, reporting first-press and last-press",
+              "Pagination First and Previous say they are disabled on the first page and do nothing when pressed",
+              "Pagination Next and Last say they are disabled on the last page and do nothing when pressed"
+            ],
+            "gap": "a controller with page methods and their return values"
+          },
+          "pagination primitive › setPage clamps, and does nothing for the current page": {
+            "tests": [
+              "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus",
+              "Pagination goes to a pressed page and reports it as an item press"
+            ],
+            "gap": "a controller with page methods and their return values"
+          },
+          "pagination primitive › a canceled change keeps the page": {
+            "tests": [
+              "Pagination keeps a change its caller refuses from moving the page, and takes the next one"
+            ],
+            "gap": "a controller with page methods and their return values"
+          },
+          "pagination primitive › a controlled page waits for the owner": [
+            "Pagination keeps a change its caller refuses from moving the page, and takes the next one",
+            "Pagination follows the page its caller sets from outside it, as a second pagination over the same page does"
+          ],
+          "pagination primitive › a controlled page past a shrinking count shows the last page": [
+            "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus"
+          ],
+          "pagination primitive › the range is the same array until it changes": "inapplicable: changes a JavaScript array in place or hands the same one over again, which a Contract value, compared by what it holds, cannot be",
+          "pagination primitive › parts are buttons, or links with getHref": {
+            "tests": [
+              "Pagination is a navigation landmark named Results pages holding a list of its pages, 1 2 3 4 5 … 10",
+              "Pagination starts on the page its caller holds, page 1 or page 5, marked as the current page",
+              "PaginationLinks renders its pages and steps as links to their pages, the current one marked"
+            ],
+            "gap": [
+              "aria-current and aria-disabled left out rather than written empty and false",
+              "an address other than a prefix followed by the page number"
+            ]
+          },
+          "pagination primitive › a step at its end is aria-disabled, and a link loses its href": {
+            "tests": [
+              "Pagination First and Previous say they are disabled on the first page and do nothing when pressed",
+              "PaginationLinks step at an end has no href and says it is a disabled link"
+            ],
+            "gap": "aria-current and aria-disabled left out rather than written empty and false"
+          },
+          "pagination without a DOM › presses without an event page it": [
+            "Pagination Next and Previous step one page, reporting next-press and previous-press",
+            "Pagination goes to a pressed page and reports it as an item press",
+            "Pagination First and Last go to the ends, reporting first-press and last-press"
+          ],
+          "pagination without a DOM › a disabled pagination ignores presses on every page and step, but not its controller": {
+            "tests": [
+              "Pagination of a disabled pagination says every page and step is disabled and presses nothing",
+              "PaginationLinks of a disabled pagination are disabled links without an href that press nothing"
+            ],
+            "gap": [
+              "data attributes",
+              "a controller with page methods and their return values"
+            ]
+          },
+          "pagination without a DOM › a controller step in the same task as a step link's press goes from the new page": {
+            "tests": [
+              "PaginationLinks Next goes to the next page, and Next onto the last page goes there"
+            ],
+            "gap": "a controller with page methods and their return values"
+          }
+        },
+        "packages/core/test/unchanged-render.test.ts": {
+          "pagination › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call",
+          "pagination by total › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call"
+        },
+        "tests/docs/pagination.spec.ts": {
+          "every pagination example works in react": {
+            "tests": [
+              "Pagination First and Previous say they are disabled on the first page and do nothing when pressed",
+              "Pagination Next and Previous step one page, reporting next-press and previous-press",
+              "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus",
+              "Pagination in a right-to-left page goes to the next page on Next and reads its range in the same order"
+            ],
+            "gap": [
+              "a page count worked out from `total` and `pageSize` props, which the caller passes as `pageCountOf(total, pageSize)`",
+              "custom rendering"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "every pagination example works in vue": {
+            "tests": [
+              "Pagination First and Previous say they are disabled on the first page and do nothing when pressed",
+              "Pagination Next and Previous step one page, reporting next-press and previous-press",
+              "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus",
+              "Pagination in a right-to-left page goes to the next page on Next and reads its range in the same order"
+            ],
+            "gap": [
+              "a page count worked out from `total` and `pageSize` props, which the caller passes as `pageCountOf(total, pageSize)`",
+              "custom rendering"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "every pagination example works in web-components": {
+            "tests": [
+              "Pagination First and Previous say they are disabled on the first page and do nothing when pressed",
+              "Pagination Next and Previous step one page, reporting next-press and previous-press",
+              "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus",
+              "Pagination in a right-to-left page goes to the next page on Next and reads its range in the same order"
+            ],
+            "gap": [
+              "a page count worked out from `total` and `pageSize` props, which the caller passes as `pageCountOf(total, pageSize)`",
+              "custom rendering"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "every pagination example works in svelte": {
+            "tests": [
+              "Pagination First and Previous say they are disabled on the first page and do nothing when pressed",
+              "Pagination Next and Previous step one page, reporting next-press and previous-press",
+              "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus",
+              "Pagination in a right-to-left page goes to the next page on Next and reads its range in the same order"
+            ],
+            "gap": [
+              "a page count worked out from `total` and `pageSize` props, which the caller passes as `pageCountOf(total, pageSize)`",
+              "custom rendering"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "every pagination example works in solid": {
+            "tests": [
+              "Pagination First and Previous say they are disabled on the first page and do nothing when pressed",
+              "Pagination Next and Previous step one page, reporting next-press and previous-press",
+              "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus",
+              "Pagination in a right-to-left page goes to the next page on Next and reads its range in the same order"
+            ],
+            "gap": [
+              "a page count worked out from `total` and `pageSize` props, which the caller passes as `pageCountOf(total, pageSize)`",
+              "custom rendering"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          }
+        },
+        "tests/specs/pagination.a11y.spec.ts": {
+          "no axe violations on the first page": {
+            "tests": [
+              "Pagination exposes a navigation landmark holding a list of buttons named by their pages and steps, the current one marked by aria-current, with no findings"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "no axe violations in the middle": {
+            "tests": [
+              "Pagination exposes a navigation landmark holding a list of buttons named by their pages and steps, the current one marked by aria-current, with no findings"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "no axe violations on the last page": {
+            "tests": [
+              "Pagination exposes a navigation landmark holding a list of buttons named by their pages and steps, the current one marked by aria-current, with no findings"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "no axe violations with links": {
+            "tests": [
+              "PaginationLinks exposes links named by their pages and steps, disabled steps included, with no findings"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "no axe violations with links at an end": {
+            "tests": [
+              "PaginationLinks exposes links named by their pages and steps, disabled steps included, with no findings"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "no axe violations with one page": {
+            "tests": [
+              "Pagination with one page shows it alone with every step disabled, and with no pages shows page 1 alone",
+              "Pagination exposes a navigation landmark holding a list of buttons named by their pages and steps, the current one marked by aria-current, with no findings"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "no axe violations with focus on a disabled step": {
+            "tests": [
+              "Pagination steps at the ends stay in the Tab order and say they are disabled",
+              "Pagination exposes a navigation landmark holding a list of buttons named by their pages and steps, the current one marked by aria-current, with no findings"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "the landmark is named, and steps by their aria-label": [
+            "Pagination is a navigation landmark named Results pages holding a list of its pages, 1 2 3 4 5 … 10",
+            "Pagination exposes a navigation landmark holding a list of buttons named by their pages and steps, the current one marked by aria-current, with no findings"
+          ],
+          "accessibility tree": [
+            "Pagination exposes a navigation landmark holding a list of buttons named by their pages and steps, the current one marked by aria-current, with no findings"
+          ]
+        },
+        "tests/specs/pagination.enhancements.spec.ts": {
+          "pressing Next onto the last page keeps focus on Next": [
+            "Pagination keeps focus on Next as it pages onto the last page, and on Previous onto the first",
+            "Pagination goes to a clicked page and keeps focus on Next onto the last page in WebKit"
+          ],
+          "pressing Previous onto the first page keeps focus on Previous": [
+            "Pagination keeps focus on Next as it pages onto the last page, and on Previous onto the first"
+          ],
+          "paging through every page with the keyboard never loses focus": [
+            "Pagination keeps focus on Next as it pages onto the last page, and on Previous onto the first"
+          ],
+          "pressing a page keeps focus on it while the range moves around it": [
+            "Pagination keeps focus on a pressed page while the range moves around it, and on every page through paging with the keyboard"
+          ],
+          "focus comes back to the same part when the list renders again from scratch": "inapplicable: re-keys the caller's own list so it renders again from scratch, which Pagination's list, keyed by page inside the component, never does",
+          "the list has the same number of entries on every page, so nothing shifts under the pointer": [
+            "Pagination list has the same number of entries on every page, and shows a gap of one page as that page"
+          ],
+          "a gap of one page shows that page instead of an ellipsis": [
+            "Pagination list has the same number of entries on every page, and shows a gap of one page as that page"
+          ],
+          "a link pressed with a modifier opens elsewhere and leaves the page as it is": [
+            "PaginationLinks link pressed with a modifier opens elsewhere and leaves the page as it is"
+          ],
+          "the list keeps its list role when styled without bullets": [
+            "Pagination is a navigation landmark named Results pages holding a list of its pages, 1 2 3 4 5 … 10",
+            "Pagination exposes a navigation landmark holding a list of buttons named by their pages and steps, the current one marked by aria-current, with no findings"
+          ],
+          "steps at the ends stay in the tab order and say they're disabled": [
+            "Pagination steps at the ends stay in the Tab order and say they are disabled"
+          ],
+          "a Next link goes to the next page, not past it, even after the page renders again": {
+            "tests": [
+              "PaginationLinks Next goes to the next page, and Next onto the last page goes there"
+            ],
+            "gap": "following a pressed link's address, which `PaginationLinks` leaves to the caller"
+          },
+          "a Next link onto the last page still goes there, though it ends there": {
+            "tests": [
+              "PaginationLinks Next goes to the next page, and Next onto the last page goes there"
+            ],
+            "gap": "following a pressed link's address, which `PaginationLinks` leaves to the caller"
+          }
+        },
+        "tests/specs/pagination.kitchen-sink.spec.ts": {
+          "every kitchen sink variant renders and responds": {
+            "tests": [
+              "Pagination is a navigation landmark named Results pages holding a list of its pages, 1 2 3 4 5 … 10",
+              "Pagination Next and Previous step one page, reporting next-press and previous-press",
+              "PaginationLinks renders its pages and steps as links to their pages, the current one marked",
+              "Pagination widens its range with two siblings and two boundaries",
+              "Pagination without First and Last labels leaves those steps out"
+            ],
+            "gap": [
+              "custom rendering",
+              "the steps' and ellipses' own content"
+            ]
+          }
+        },
+        "tests/specs/pagination.render.spec.ts": {
+          "custom rendering › a router's link keeps its role and current page, and navigates on the client": {
+            "tests": [
+              "PaginationLinks renders its pages and steps as links to their pages, the current one marked",
+              "PaginationLinks press goes to its page and reports it, and leaves following its href to the caller"
+            ],
+            "gap": [
+              "custom rendering",
+              "following a pressed link's address, which `PaginationLinks` leaves to the caller"
+            ]
+          },
+          "custom rendering › Enter on a router's link goes to its page": {
+            "tests": [
+              "PaginationLinks Next goes to the next page, and Next onto the last page goes there"
+            ],
+            "gap": [
+              "custom rendering",
+              "following a pressed link's address, which `PaginationLinks` leaves to the caller"
+            ]
+          },
+          "custom rendering › a canceled change stops the router too": {
+            "tests": [
+              "PaginationLinks change its caller refuses keeps the page and the location and follows nothing, and the next change it takes moves the page with the location unchanged"
+            ],
+            "gap": "custom rendering"
+          },
+          "custom rendering › steps rendered as router links go where they say": {
+            "tests": [
+              "PaginationLinks renders its pages and steps as links to their pages, the current one marked",
+              "PaginationLinks Next goes to the next page, and Next onto the last page goes there"
+            ],
+            "gap": [
+              "custom rendering",
+              "following a pressed link's address, which `PaginationLinks` leaves to the caller"
+            ]
+          },
+          "custom rendering › render functions and class names follow the part's state": "gap: custom rendering"
+        },
+        "tests/specs/pagination.rtl.spec.ts": {
+          "Next goes to the next page and the range reads the same in a right-to-left page": [
+            "Pagination in a right-to-left page goes to the next page on Next and reads its range in the same order"
+          ]
+        },
+        "tests/specs/pagination.spec.ts": {
+          "the pagination is a named navigation landmark with a list of pages": [
+            "Pagination is a navigation landmark named Results pages holding a list of its pages, 1 2 3 4 5 … 10"
+          ],
+          "the first page is current to start with, or the default page": [
+            "Pagination starts on the page its caller holds, page 1 or page 5, marked as the current page",
+            "UncontrolledPagination starts on its default page and keeps the page it moves to, reporting each change"
+          ],
+          "pressing a page goes there": [
+            "Pagination goes to a pressed page and reports it as an item press"
+          ],
+          "Enter on a focused page goes there": [
+            "Pagination goes to a focused page on Enter and on Space"
+          ],
+          "Space on a focused page goes there": [
+            "Pagination goes to a focused page on Enter and on Space"
+          ],
+          "Next and Previous step one page": [
+            "Pagination Next and Previous step one page, reporting next-press and previous-press"
+          ],
+          "First and Last go to the ends": [
+            "Pagination First and Last go to the ends, reporting first-press and last-press"
+          ],
+          "First and Previous say they're disabled on the first page, and do nothing": {
+            "tests": [
+              "Pagination First and Previous say they are disabled on the first page and do nothing when pressed"
+            ],
+            "gap": "aria-current and aria-disabled left out rather than written empty and false"
+          },
+          "Next and Last say they're disabled on the last page, and do nothing": [
+            "Pagination Next and Last say they are disabled on the last page and do nothing when pressed"
+          ],
+          "a single page has nothing to step to": [
+            "Pagination with one page shows it alone with every step disabled, and with no pages shows page 1 alone"
+          ],
+          "siblings and boundaries widen the range": [
+            "Pagination widens its range with two siblings and two boundaries"
+          ],
+          "ellipses are hidden from screen readers": [
+            "Pagination hides its ellipses from assistive technology"
+          ],
+          "with getHref, pages and steps are links to their pages": [
+            "PaginationLinks renders its pages and steps as links to their pages, the current one marked"
+          ],
+          "a link at an end has no href and says it's disabled": [
+            "PaginationLinks step at an end has no href and says it is a disabled link"
+          ],
+          "pressing a link goes to its page and follows it": {
+            "tests": [
+              "PaginationLinks press goes to its page and reports it, and leaves following its href to the caller"
+            ],
+            "gap": "following a pressed link's address, which `PaginationLinks` leaves to the caller"
+          },
+          "a change can be canceled": [
+            "Pagination keeps a change its caller refuses from moving the page, and takes the next one"
+          ],
+          "a canceled change stops a link from navigating": [
+            "PaginationLinks change its caller refuses keeps the page and the location and follows nothing, and the next change it takes moves the page with the location unchanged"
+          ],
+          "the controller pages it from outside": {
+            "tests": [
+              "Pagination follows the page its caller sets from outside it, as a second pagination over the same page does"
+            ],
+            "gap": "a controller with page methods and their return values"
+          },
+          "a controlled pagination follows its owner": [
+            "Pagination follows the page its caller sets from outside it, as a second pagination over the same page does"
+          ]
+        },
+        "tests/specs/pagination.sr.spec.ts": {
+          "announcements while paging with a keyboard": {
+            "tests": [
+              "Pagination exposes a navigation landmark holding a list of buttons named by their pages and steps, the current one marked by aria-current, with no findings",
+              "Pagination keeps focus on Next as it pages onto the last page, and on Previous onto the first"
+            ],
+            "inapplicable": "needs a screen reader or its spoken log, which the Exact driver lacks"
+          }
+        },
+        "tests/specs/pagination.ssr.spec.ts": {
+          "a pagination hydrates without mismatches and pages": "gap: server rendering",
+          "the server renders links with their hrefs, and the ends without": "gap: server rendering"
+        }
+      },
+      "tests": [
+        "Pagination is a navigation landmark named Results pages holding a list of its pages, 1 2 3 4 5 … 10",
+        "Pagination starts on the page its caller holds, page 1 or page 5, marked as the current page",
+        "Pagination goes to a pressed page and reports it as an item press",
+        "Pagination goes to a focused page on Enter and on Space",
+        "Pagination Next and Previous step one page, reporting next-press and previous-press",
+        "Pagination First and Last go to the ends, reporting first-press and last-press",
+        "Pagination First and Previous say they are disabled on the first page and do nothing when pressed",
+        "Pagination Next and Last say they are disabled on the last page and do nothing when pressed",
+        "Pagination with one page shows it alone with every step disabled, and with no pages shows page 1 alone",
+        "Pagination widens its range with two siblings and two boundaries",
+        "Pagination hides its ellipses from assistive technology",
+        "Pagination keeps a change its caller refuses from moving the page, and takes the next one",
+        "Pagination follows the page its caller sets from outside it, as a second pagination over the same page does",
+        "Pagination without First and Last labels leaves those steps out",
+        "UncontrolledPagination starts on its default page and keeps the page it moves to, reporting each change",
+        "PaginationLinks renders its pages and steps as links to their pages, the current one marked",
+        "PaginationLinks step at an end has no href and says it is a disabled link",
+        "PaginationLinks press goes to its page and reports it, and leaves following its href to the caller",
+        "PaginationLinks link pressed with a modifier opens elsewhere and leaves the page as it is",
+        "PaginationLinks change its caller refuses keeps the page and the location and follows nothing, and the next change it takes moves the page with the location unchanged",
+        "PaginationLinks Next goes to the next page, and Next onto the last page goes there",
+        "PaginationLinks keeps focus on Next as it becomes a disabled link on the last page",
+        "PaginationLinks of a disabled pagination are disabled links without an href that press nothing",
+        "Pagination of a disabled pagination says every page and step is disabled and presses nothing",
+        "Pagination keeps focus on Next as it pages onto the last page, and on Previous onto the first",
+        "Pagination keeps focus on a pressed page while the range moves around it, and on every page through paging with the keyboard",
+        "Pagination list has the same number of entries on every page, and shows a gap of one page as that page",
+        "Pagination steps at the ends stay in the Tab order and say they are disabled",
+        "Pagination in a right-to-left page goes to the next page on Next and reads its range in the same order",
+        "Pagination exposes a navigation landmark holding a list of buttons named by their pages and steps, the current one marked by aria-current, with no findings",
+        "PaginationLinks exposes links named by their pages and steps, disabled steps included, with no findings",
+        "Pagination has no layout finding at the largest text size, with buttons and with links",
+        "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus",
+        "Pagination goes to a clicked page and keeps focus on Next onto the last page in WebKit",
+        "PaginationLinks fragment links all have their target in the page, and its IDs are unique"
+      ],
+      "include": [
+        "tests/docs/pagination.spec.ts: every pagination example works in react",
+        "tests/docs/pagination.spec.ts: every pagination example works in vue",
+        "tests/docs/pagination.spec.ts: every pagination example works in web-components",
+        "tests/docs/pagination.spec.ts: every pagination example works in svelte",
+        "tests/docs/pagination.spec.ts: every pagination example works in solid"
       ]
     },
     "password-input": {
@@ -12657,6 +13964,372 @@
         "Largest text size: the textarea states page has no layout finding",
         "WebKit: textarea with auto resize grows with its text, stops and scrolls at its max height, shrinks back and keeps its minimum height",
         "WebKit: textarea with the enter shortcut submits on Enter and starts a new line on Shift+Enter"
+      ]
+    },
+    "timeline": {
+      "implementation": "timeline.contract",
+      "upstream": {
+        "packages/core/test/selects.test.ts": {
+          "roving items select on the tab stop › timeline items, whose inner parts hear none of it": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation"
+        },
+        "packages/core/test/server-references.test.ts": {
+          "a timeline item is named by its title in the server's HTML": "gap: server rendering",
+          "a timeline item without a title points at none once it binds": {
+            "tests": [
+              "Timeline writes no empty reference: an event without a title, a time or a description points only at parts in the page, and is named and described by the text it has"
+            ],
+            "gap": "an event without a title pointing at no element, where Timeline points at its empty title"
+          }
+        },
+        "packages/core/test/timeline.test.ts": {
+          "timeline › the root is a vertical list by default": {
+            "tests": [
+              "Timeline is a list named Order history of one list item for each event",
+              "Timeline moves between events with ArrowDown and ArrowUp, and ArrowLeft and ArrowRight do nothing in a vertical list"
+            ],
+            "gap": "data attributes"
+          },
+          "timeline › an unknown orientation is vertical": "inapplicable: renders a misspelled orientation, which the Contract type enum<\"vertical\", \"horizontal\"> refuses when the app builds",
+          "timeline › a feed is busy only while busy is set": {
+            "tests": [
+              "TimelineFeed is a feed named Order history of one article for each event, not busy until told",
+              "TimelineFeed that is busy says so, and Chrome exposes it as busy"
+            ],
+            "gap": [
+              "data attributes",
+              "aria-current and aria-busy left out rather than written empty and false"
+            ]
+          },
+          "timeline › a list ignores busy": [
+            "Timeline is a list named Order history of one list item for each event"
+          ],
+          "timeline › items are list items in a list and articles in a feed": [
+            "Timeline is a list named Order history of one list item for each event",
+            "TimelineFeed is a feed named Order history of one article for each event, not busy until told"
+          ],
+          "timeline › the first item holds the tab stop before items bind": "gap: server rendering",
+          "timeline › the current item says it's the current step": {
+            "tests": [
+              "Timeline marks the current event as the current step"
+            ],
+            "gap": "data attributes"
+          },
+          "timeline › markers and connectors are hidden from assistive technology": [
+            "Timeline hides its markers and connectors from assistive technology"
+          ],
+          "timeline › the current item takes the tab stop once items bind": {
+            "tests": [
+              "Timeline takes Tab to the current event, then to the link inside it, then out",
+              "Timeline moves the Tab stop with the current step until focus has been inside it",
+              "Timeline and TimelineFeed focus, Tab stop and prevented keys follow upstream's timeline over every sequence in the recorded corpus, driven through the components themselves"
+            ],
+            "gap": "data attributes"
+          },
+          "timeline › an item is named by its title and described by its time and description": [
+            "Timeline names each event by its title and describes it by its time and description",
+            "Timeline writes no empty reference: an event without a title, a time or a description points only at parts in the page, and is named and described by the text it has"
+          ],
+          "timeline › a feed's articles say where they sit": "gap: a feed's article positions, `aria-posinset` and `aria-setsize`, which Exact does not map"
+        },
+        "tests/docs/timeline.spec.ts": {
+          "every timeline example works in react": {
+            "tests": [
+              "Timeline moves between events with ArrowDown and ArrowUp, and ArrowLeft and ArrowRight do nothing in a vertical list",
+              "Timeline horizontal moves with ArrowRight and ArrowLeft and ignores ArrowDown and ArrowUp",
+              "Timeline marks the current event as the current step",
+              "Timeline event takes focus from a caller outside it by its ID",
+              "TimelineFeed is a feed named Order history of one article for each event, not busy until told"
+            ],
+            "gap": [
+              "content other than a title, a time, a description and one link in an event",
+              "aria-current and aria-busy left out rather than written empty and false"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "every timeline example works in vue": {
+            "tests": [
+              "Timeline moves between events with ArrowDown and ArrowUp, and ArrowLeft and ArrowRight do nothing in a vertical list",
+              "Timeline horizontal moves with ArrowRight and ArrowLeft and ignores ArrowDown and ArrowUp",
+              "Timeline marks the current event as the current step",
+              "Timeline event takes focus from a caller outside it by its ID",
+              "TimelineFeed is a feed named Order history of one article for each event, not busy until told"
+            ],
+            "gap": [
+              "content other than a title, a time, a description and one link in an event",
+              "aria-current and aria-busy left out rather than written empty and false"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "every timeline example works in web-components": {
+            "tests": [
+              "Timeline moves between events with ArrowDown and ArrowUp, and ArrowLeft and ArrowRight do nothing in a vertical list",
+              "Timeline horizontal moves with ArrowRight and ArrowLeft and ignores ArrowDown and ArrowUp",
+              "Timeline marks the current event as the current step",
+              "Timeline event takes focus from a caller outside it by its ID",
+              "TimelineFeed is a feed named Order history of one article for each event, not busy until told"
+            ],
+            "gap": [
+              "content other than a title, a time, a description and one link in an event",
+              "aria-current and aria-busy left out rather than written empty and false"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "every timeline example works in svelte": {
+            "tests": [
+              "Timeline moves between events with ArrowDown and ArrowUp, and ArrowLeft and ArrowRight do nothing in a vertical list",
+              "Timeline horizontal moves with ArrowRight and ArrowLeft and ignores ArrowDown and ArrowUp",
+              "Timeline marks the current event as the current step",
+              "Timeline event takes focus from a caller outside it by its ID",
+              "TimelineFeed is a feed named Order history of one article for each event, not busy until told"
+            ],
+            "gap": [
+              "content other than a title, a time, a description and one link in an event",
+              "aria-current and aria-busy left out rather than written empty and false"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          },
+          "every timeline example works in solid": {
+            "tests": [
+              "Timeline moves between events with ArrowDown and ArrowUp, and ArrowLeft and ArrowRight do nothing in a vertical list",
+              "Timeline horizontal moves with ArrowRight and ArrowLeft and ignores ArrowDown and ArrowUp",
+              "Timeline marks the current event as the current step",
+              "Timeline event takes focus from a caller outside it by its ID",
+              "TimelineFeed is a feed named Order history of one article for each event, not busy until told"
+            ],
+            "gap": [
+              "content other than a title, a time, a description and one link in an event",
+              "aria-current and aria-busy left out rather than written empty and false"
+            ],
+            "inapplicable": "drives upstream's documentation site: its example pages in each framework and their source folders, which this package has no counterpart of"
+          }
+        },
+        "tests/specs/timeline.a11y.spec.ts": {
+          "no axe violations at rest": {
+            "tests": [
+              "Timeline exposes its list of events named by their titles with no findings, as a list and as a feed"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "no axe violations with focus on an event": {
+            "tests": [
+              "Timeline exposes its list of events named by their titles with no findings, as a list and as a feed",
+              "Timeline has no layout finding at the largest text size, vertical, horizontal or as a feed, with focus on an event"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "no axe violations in a horizontal timeline": {
+            "tests": [
+              "Timeline has no layout finding at the largest text size, vertical, horizontal or as a feed, with focus on an event"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "no axe violations in a busy feed": {
+            "tests": [
+              "Timeline exposes its list of events named by their titles with no findings, as a list and as a feed"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's accessibility checks do"
+          },
+          "accessibility tree": {
+            "tests": [
+              "Timeline exposes its list of events named by their titles with no findings, as a list and as a feed",
+              "Timeline names each event by its title and describes it by its time and description"
+            ],
+            "gap": "a machine-readable date on an event's time"
+          },
+          "accessibility tree of a feed": {
+            "tests": [
+              "Timeline exposes its list of events named by their titles with no findings, as a list and as a feed",
+              "TimelineFeed is a feed named Order history of one article for each event, not busy until told"
+            ],
+            "gap": "a feed's article positions, `aria-posinset` and `aria-setsize`, which Exact does not map"
+          }
+        },
+        "tests/specs/timeline.counts.spec.ts": {
+          "work per interaction in a long timeline › arrow keys do no work that grows with the event count (n=10)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
+          "work per interaction in a long timeline › arrow keys do no work that grows with the event count (n=500)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation"
+        },
+        "tests/specs/timeline.kitchen-sink.spec.ts": {
+          "every timeline kitchen sink variant renders and responds": {
+            "tests": [
+              "Timeline is a list named Order history of one list item for each event",
+              "Timeline moves between events with ArrowDown and ArrowUp, and ArrowLeft and ArrowRight do nothing in a vertical list",
+              "Timeline horizontal moves with ArrowRight and ArrowLeft and ignores ArrowDown and ArrowUp",
+              "TimelineFeed is a feed named Order history of one article for each event, not busy until told",
+              "TimelineFeed moves between articles with Page Down and Page Up, also from a link inside one, and stays on the last"
+            ],
+            "gap": [
+              "custom rendering",
+              "content other than a title, a time, a description and one link in an event"
+            ]
+          }
+        },
+        "tests/specs/timeline.rtl.spec.ts": {
+          "in a horizontal timeline, ArrowLeft moves to the next event and ArrowRight to the previous one": {
+            "tests": [
+              "Timeline horizontal and right to left moves to the next event with ArrowLeft, and vertical keeps Down and Up",
+              "TimelineFeed horizontal and right to left moves to the next article with ArrowLeft, and Page Down still moves to the next"
+            ],
+            "gap": "a writing direction read from the page rather than the `direction` prop"
+          },
+          "in a vertical timeline, Up and Down work as they do left to right": [
+            "Timeline horizontal and right to left moves to the next event with ArrowLeft, and vertical keeps Down and Up"
+          ]
+        },
+        "tests/specs/timeline.spec.ts": {
+          "a list of events › the events are a named list of list items": [
+            "Timeline is a list named Order history of one list item for each event"
+          ],
+          "a list of events › each event is named by its title and described by its time and description": [
+            "Timeline names each event by its title and describes it by its time and description"
+          ],
+          "a list of events › Tab lands on the current event, then on the links inside it, then leaves": [
+            "Timeline takes Tab to the current event, then to the link inside it, then out",
+            "Timeline takes Tab to the current event and moves with the arrow keys in WebKit",
+            "Timeline followed link inside an event arrives at its target in WebKit"
+          ],
+          "a list of events › the current event says it's the current step": {
+            "tests": [
+              "Timeline marks the current event as the current step"
+            ],
+            "gap": "aria-current and aria-busy left out rather than written empty and false"
+          },
+          "a list of events › each event and its parts show its status": {
+            "tests": [
+              "Timeline draws each event's marker by its status, filled once complete or current and hollow while upcoming"
+            ],
+            "gap": "data attributes"
+          },
+          "a list of events › ArrowDown and ArrowUp move between events": [
+            "Timeline moves between events with ArrowDown and ArrowUp, and ArrowLeft and ArrowRight do nothing in a vertical list",
+            "Timeline takes Tab to the current event and moves with the arrow keys in WebKit"
+          ],
+          "a list of events › ArrowLeft and ArrowRight do nothing in a vertical list": [
+            "Timeline moves between events with ArrowDown and ArrowUp, and ArrowLeft and ArrowRight do nothing in a vertical list"
+          ],
+          "a list of events › Home and End move to the first and last events": [
+            "Timeline moves to the first and last events on Home and End, and wraps from the last to the first"
+          ],
+          "a list of events › arrow keys wrap from the last event to the first": [
+            "Timeline moves to the first and last events on Home and End, and wraps from the last to the first"
+          ],
+          "a list of events › arrow keys on a link inside an event leave focus on the link": [
+            "Timeline leaves arrow keys on a link inside an event to the link, and Page Down does nothing in a list"
+          ],
+          "a list of events › Page Down does nothing in a list": [
+            "Timeline leaves arrow keys on a link inside an event to the link, and Page Down does nothing in a list"
+          ],
+          "a list of events › Tab comes back to the event focused last": [
+            "Timeline takes Tab back to the event focused last, and keeps only that event in the Tab order"
+          ],
+          "a list of events › only the event with the tab stop is in the tab order": [
+            "Timeline takes Tab back to the event focused last, and keeps only that event in the Tab order"
+          ],
+          "a list of events › the first and last events are marked": {
+            "tests": [
+              "Timeline draws a connector after every event but the last, which moves as events are added and change places"
+            ],
+            "gap": "data attributes"
+          },
+          "a list of events › an event added at the top becomes the first": {
+            "tests": [
+              "Timeline draws a connector after every event but the last, which moves as events are added and change places"
+            ],
+            "gap": "data attributes"
+          },
+          "a list of events › events that change places move the first and last marks": {
+            "tests": [
+              "Timeline draws a connector after every event but the last, which moves as events are added and change places"
+            ],
+            "gap": "data attributes"
+          },
+          "a list of events › each event carries its place and the list how many there are": "gap: each event's place as CSS custom properties",
+          "a list of events › the tab stop follows the current step when it moves before focus enters": [
+            "Timeline moves the Tab stop with the current step until focus has been inside it"
+          ],
+          "a list of events › the controller moves focus to an event": [
+            "Timeline event takes focus from a caller outside it by its ID"
+          ],
+          "a list of events › markers and connectors are hidden from assistive technology": [
+            "Timeline hides its markers and connectors from assistive technology"
+          ],
+          "a list that doesn't loop › arrow keys stop at either end": [
+            "Timeline that doesn't loop stops its arrow keys at either end"
+          ],
+          "a horizontal list › ArrowRight and ArrowLeft move between events": {
+            "tests": [
+              "Timeline horizontal moves with ArrowRight and ArrowLeft and ignores ArrowDown and ArrowUp"
+            ],
+            "gap": "data attributes"
+          },
+          "a horizontal list › ArrowDown and ArrowUp do nothing": [
+            "Timeline horizontal moves with ArrowRight and ArrowLeft and ignores ArrowDown and ArrowUp"
+          ],
+          "a feed › the events are a named feed of articles": [
+            "TimelineFeed is a feed named Order history of one article for each event, not busy until told"
+          ],
+          "a feed › each article says where it sits and how many there are": "gap: a feed's article positions, `aria-posinset` and `aria-setsize`, which Exact does not map",
+          "a feed › an article added at the top moves every position": "gap: a feed's article positions, `aria-posinset` and `aria-setsize`, which Exact does not map",
+          "a feed › articles moved inside a wrapper take their new places": "gap: a feed's article positions, `aria-posinset` and `aria-setsize`, which Exact does not map",
+          "a feed › Page Down and Page Up move between articles": [
+            "TimelineFeed moves between articles with Page Down and Page Up, also from a link inside one, and stays on the last"
+          ],
+          "a feed › Page Down from a link inside an article moves to the next article": [
+            "TimelineFeed moves between articles with Page Down and Page Up, also from a link inside one, and stays on the last"
+          ],
+          "a feed › Page Down on the last article stays there": [
+            "TimelineFeed moves between articles with Page Down and Page Up, also from a link inside one, and stays on the last"
+          ],
+          "a feed › the feed isn't busy until it's told": {
+            "tests": [
+              "TimelineFeed is a feed named Order history of one article for each event, not busy until told"
+            ],
+            "gap": "aria-current and aria-busy left out rather than written empty and false"
+          },
+          "a busy feed sets aria-busy": [
+            "TimelineFeed that is busy says so, and Chrome exposes it as busy"
+          ]
+        },
+        "tests/specs/timeline.ssr.spec.ts": {
+          "the timeline hydrates without mismatches and works": "gap: server rendering",
+          "the server renders a list with exactly one tab stop and the current step": "gap: server rendering"
+        }
+      },
+      "tests": [
+        "Timeline is a list named Order history of one list item for each event",
+        "Timeline names each event by its title and describes it by its time and description",
+        "Timeline takes Tab to the current event, then to the link inside it, then out",
+        "Timeline marks the current event as the current step",
+        "Timeline draws each event's marker by its status, filled once complete or current and hollow while upcoming",
+        "Timeline moves between events with ArrowDown and ArrowUp, and ArrowLeft and ArrowRight do nothing in a vertical list",
+        "Timeline moves to the first and last events on Home and End, and wraps from the last to the first",
+        "Timeline leaves arrow keys on a link inside an event to the link, and Page Down does nothing in a list",
+        "Timeline takes Tab back to the event focused last, and keeps only that event in the Tab order",
+        "Timeline draws a connector after every event but the last, which moves as events are added and change places",
+        "Timeline moves the Tab stop with the current step until focus has been inside it",
+        "Timeline event takes focus from a caller outside it by its ID",
+        "Timeline hides its markers and connectors from assistive technology",
+        "Timeline that doesn't loop stops its arrow keys at either end",
+        "Timeline horizontal moves with ArrowRight and ArrowLeft and ignores ArrowDown and ArrowUp",
+        "Timeline horizontal and right to left moves to the next event with ArrowLeft, and vertical keeps Down and Up",
+        "TimelineFeed is a feed named Order history of one article for each event, not busy until told",
+        "TimelineFeed moves between articles with Page Down and Page Up, also from a link inside one, and stays on the last",
+        "TimelineFeed that is busy says so, and Chrome exposes it as busy",
+        "Timeline exposes its list of events named by their titles with no findings, as a list and as a feed",
+        "Timeline has no layout finding at the largest text size, vertical, horizontal or as a feed, with focus on an event",
+        "Timeline followed link inside an event arrives at its target in WebKit",
+        "Timeline fragment links all have their target in the page, and its IDs are unique",
+        "Timeline of 300 events takes Tab to its current event and moves to either end with End and Home",
+        "Timeline and TimelineFeed focus, Tab stop and prevented keys follow upstream's timeline over every sequence in the recorded corpus, driven through the components themselves",
+        "Timeline writes no empty reference: an event without a title, a time or a description points only at parts in the page, and is named and described by the text it has",
+        "TimelineFeed horizontal and right to left moves to the next article with ArrowLeft, and Page Down still moves to the next",
+        "Timeline takes Tab to the current event and moves with the arrow keys in WebKit"
+      ],
+      "include": [
+        "tests/docs/timeline.spec.ts: every timeline example works in react",
+        "tests/docs/timeline.spec.ts: every timeline example works in vue",
+        "tests/docs/timeline.spec.ts: every timeline example works in web-components",
+        "tests/docs/timeline.spec.ts: every timeline example works in svelte",
+        "tests/docs/timeline.spec.ts: every timeline example works in solid"
       ]
     },
     "toast": {

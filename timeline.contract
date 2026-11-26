@@ -1,0 +1,120 @@
+use RovingItem, rovingKey, rovingStop from "./roving.contract"
+
+shape TimelineEvent
+  value: string
+  title: string
+  time: string
+  description: string
+  status: string
+  linkLabel: string
+  linkHref: string
+
+shape TimelineRow
+  event: TimelineEvent
+  part: string
+  stop: bool
+  last: bool
+
+fn timelineRoving(events: TimelineEvent[]): RovingItem[] = events.map(e => RovingItem(key=e.value, disabled=false, focusable=true, preferred=(e.status == "current")))
+fn timelineStop(events: TimelineEvent[], remembered: string): string = rovingStop(timelineRoving(events), remembered)
+fn timelineKey(events: TimelineEvent[], from: string, k: string, orientation: string, rtl: bool, loop: bool, shift: bool, alt: bool, mod: bool): string = shift ? "" : rovingKey(timelineRoving(events), from, k, orientation, rtl, loop, alt, mod)
+fn timelinePageStep(k: string, modified: bool): number = modified ? 0 : k == "PageDown" ? 1 : k == "PageUp" ? -1 : 0
+fn timelineValues(events: TimelineEvent[]): string[] = events.map(e => e.value)
+fn timelinePageAt(values: string[], at: number): string = at < 0 ? "" : match values.at(at) { case some(v) => v, case none => "" }
+fn timelinePage(events: TimelineEvent[], from: string, step: number): string = step == 0 or timelineValues(events).indexOf(from) == -1 ? "" : timelinePageAt(timelineValues(events), timelineValues(events).indexOf(from) + step)
+fn timelineRowsAt(events: TimelineEvent[], stop: string): TimelineRow[] = events.map((e, i) => TimelineRow(event=e, part=encodeURIComponent(e.value), stop=(e.value == stop), last=(i == events.length - 1)))
+fn timelineRows(events: TimelineEvent[], remembered: string): TimelineRow[] = timelineRowsAt(events, timelineStop(events, remembered))
+fn timelineMarkerColor(status: string): string = status == "upcoming" ? "transparent" : "AccentColor"
+
+component Timeline
+  props
+    id: string
+    label: string
+    events: TimelineEvent[]
+    orientation: enum<"vertical", "horizontal">
+    direction: enum<"ltr", "rtl">
+    loop: bool
+  state remembered = ""
+  state at = ""
+  action entered(value: string, e: FocusEvent)
+    if e.target == `${id}-item-${encodeURIComponent(value)}`
+      remembered = value
+      at = value
+    else
+      at = ""
+  action keyed(value: string, k: string, e: KeyboardEvent)
+    if at == value
+      let to = timelineKey(events, value, k, orientation, direction == "rtl", loop, e.shiftKey, e.altKey, e.ctrlKey or e.metaKey)
+      if to != ""
+        preventDefault()
+        if to != value
+          focus(`${id}-item-${encodeURIComponent(to)}`)
+  view
+    column id=id testId=id role="list" aria-label=label flex-direction=(orientation == "horizontal" ? "row" : "column") overflow-x=(orientation == "horizontal" ? "auto" : "visible") max-width="100%"
+      for row in timelineRows(events, remembered) key=row.event.value
+        TimelineEntry(id=id, row=row, role="listitem", orientation=orientation, onEnter=entered(row.event.value), onKey=keyed(row.event.value))
+
+component TimelineFeed
+  props
+    id: string
+    label: string
+    events: TimelineEvent[]
+    busy: bool
+    orientation: enum<"vertical", "horizontal">
+    direction: enum<"ltr", "rtl">
+    loop: bool
+  state remembered = ""
+  state at = ""
+  action entered(value: string, e: FocusEvent)
+    if e.target == `${id}-item-${encodeURIComponent(value)}`
+      remembered = value
+      at = value
+    else
+      at = ""
+  action keyed(value: string, k: string, e: KeyboardEvent)
+    let paged = timelinePage(events, value, timelinePageStep(k, e.altKey or e.ctrlKey or e.metaKey or e.shiftKey))
+    if paged != ""
+      preventDefault()
+      focus(`${id}-item-${encodeURIComponent(paged)}`)
+    else if at == value and timelinePageStep(k, e.altKey or e.ctrlKey or e.metaKey or e.shiftKey) == 0
+      let to = timelineKey(events, value, k, orientation, direction == "rtl", loop, e.shiftKey, e.altKey, e.ctrlKey or e.metaKey)
+      if to != ""
+        preventDefault()
+        if to != value
+          focus(`${id}-item-${encodeURIComponent(to)}`)
+  view
+    column id=id testId=id role="feed" aria-label=label aria-busy=busy flex-direction=(orientation == "horizontal" ? "row" : "column") overflow-x=(orientation == "horizontal" ? "auto" : "visible") max-width="100%"
+      for row in timelineRows(events, remembered) key=row.event.value
+        TimelineEntry(id=id, row=row, role="article", orientation=orientation, onEnter=entered(row.event.value), onKey=keyed(row.event.value))
+
+component TimelineEntry
+  props
+    id: string
+    row: TimelineRow
+    role: enum<"listitem", "article">
+    orientation: string
+    onEnter: action
+    onKey: action
+  view
+    column role=role id=`${id}-item-${row.part}` testId=`${id}-item-${row.part}` tabindex=(row.stop ? 0 : -1) aria-current=(row.event.status == "current" ? "step" : "") aria-labelledby=`${id}-title-${row.part}` aria-describedby=`${id}-time-${row.part} ${id}-description-${row.part}` focusin=onEnter key=onKey flex-direction=(orientation == "horizontal" ? "column" : "row") flex-grow=(orientation == "horizontal" ? 1 : 0) flex-shrink=0 flex-basis=(orientation == "horizontal" ? "8rem" : "auto") min-width=0 gap=8 padding=4
+      TimelineParts(id=id, part=row.part, event=row.event, orientation=orientation, last=row.last)
+
+component TimelineParts
+  props
+    id: string
+    part: string
+    event: TimelineEvent
+    orientation: string
+    last: bool
+  view
+    column testId=`${id}-track-${part}` flex-direction=(orientation == "horizontal" ? "row" : "column") align-items="center" flex-shrink=0
+      box testId=`${id}-marker-${part}` aria-hidden=true width=12 height=12 border-radius=6 border-width=2 border-style="solid" border-color="AccentColor" background-color=timelineMarkerColor(event.status) flex-shrink=0
+      if not last
+        box testId=`${id}-connector-${part}` aria-hidden=true flex-grow=1 min-width=(orientation == "horizontal" ? 16 : 2) min-height=(orientation == "horizontal" ? 2 : 16) width=(orientation == "horizontal" ? "auto" : 2) height=(orientation == "horizontal" ? 2 : "auto") background-color="-exact-separator"
+    column gap=2 min-width=0 padding-bottom=(orientation == "horizontal" ? 0 : 8)
+      text event.title id=`${id}-title-${part}` testId=`${id}-title-${part}` font-weight=600 display=(event.title == "" ? "none" : "flex")
+      text event.time id=`${id}-time-${part}` testId=`${id}-time-${part}` color="-exact-secondary-label" display=(event.time == "" ? "none" : "flex")
+      text event.description id=`${id}-description-${part}` testId=`${id}-description-${part}` display=(event.description == "" ? "none" : "flex")
+      if event.linkHref != ""
+        link id=`${id}-link-${part}` testId=`${id}-link-${part}` href=event.linkHref
+          text event.linkLabel
