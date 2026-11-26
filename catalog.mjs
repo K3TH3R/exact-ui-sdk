@@ -370,6 +370,9 @@ for (const [unit, counts] of unitCoverage) {
 }
 lines.push('', `## Named helpers (${helperNames.length})`, '', '| Helper | Exact implementation or recipe | Web evidence |', '| --- | --- | --- |', ...helperRows);
 lines.push('', '## Other core package entry points', '', 'These exports also belong to the pinned release. An em dash means the entry point has no recorded compatibility test.', '', '| Entry point | Exact implementation or recipe | Web evidence |', '| --- | --- | --- |', ...entryRows);
+const { presetVariantsMatch } = await import(pathToFileURL(join(dir, 'date-picker-presets.mjs')).href);
+const stalePresets = presetVariantsMatch(readFileSync(join(dir, 'date-picker.contract'), 'utf8'));
+if (stalePresets.length) throw new Error(`${stalePresets.join(' and ')} in date-picker.contract differ from what date-picker-presets.mjs makes of DatePicker and DateRangePicker. Run node date-picker-presets.mjs --write.`);
 const rendered = lines.join('\n') + '\n';
 const catalog = join(dir, 'CATALOG.md');
 const outputs = [[catalog, rendered], [join(dir, 'web_test_inputs.bzl'), webTestInputs]];

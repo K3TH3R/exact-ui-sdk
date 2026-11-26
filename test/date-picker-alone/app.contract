@@ -1,0 +1,14 @@
+use DatePicker, datePickerHint, datePickerLabels from "exact-ui-sdk/date-picker"
+use calendarLabels from "exact-ui-sdk/calendar"
+use dateInputEnglishLabels, dateInputFormatWith from "exact-ui-sdk/date-input"
+
+component Fixture
+  state value = ""
+  action chose(next: string, reason: string)
+    value = next
+  action turned(next: string, reason: string)
+  action opened(next: bool, reason: string)
+  view
+    column testId="page-root"
+      DatePicker(id="dp", label="Due date", value=value, today="2026-10-16", min="", max="", unavailable=[], format=dateInputFormatWith("mdy", "/", 12, dateInputEnglishLabels()), hint=datePickerHint(dateInputFormatWith("mdy", "/", 12, dateInputEnglishLabels())), weekStartsOn=0, months=1, pageBy="month", fixedWeeks=false, showOutsideDays=true, disabled=false, readOnly=false, closeOnSelect=true, labels=datePickerLabels("Choose date", "to", calendarLabels("Previous month", "Next month", ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])), direction="ltr", headingLevel=2, side="bottom", align="start", sideOffset=4, onValueChange=chose, onMonthChange=turned, onOpenChange=opened)
+      text value testId="value"

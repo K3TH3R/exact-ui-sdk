@@ -1,0 +1,202 @@
+use DatePicker, DatePickerClear, DatePickerLabels, DatePickerPreset, DateRangeCommit, DateRangePicker, PresetDatePicker, PresetDateRangePicker, UncontrolledDatePicker, UncontrolledDateRangePicker, dateRangeAt, dateRangeCommit, datePickerCommitted, datePickerExample, datePickerHint, datePickerLabels, datePickerParse, datePickerPreset, datePickerText from "exact-ui-sdk/date-picker"
+use calendarLabels, calendarMonthShown, calendarMonthToShow, calendarRangeValue from "exact-ui-sdk/calendar"
+use DateInputFormat, dateInputEnglishLabels, dateInputFormatWith, localeDateInputFormat from "exact-ui-sdk/date-input"
+use DateMatcher, matchAfter, matchBefore, matchDate, matchRange, matchWeekdays from "exact-ui-sdk/date"
+
+fn word(parts: string[], i: number): string = match parts.at(i) { case some(w) => w, case none => "" }
+fn param(cfg: string, name: string): string = word(cfg.split(";").filter(p => p.startsWith(`${name}=`)).map(p => p.slice(name.length + 1)), 0)
+fn has(cfg: string, name: string): bool = cfg.split(";").includes(name)
+fn number(cfg: string, name: string, fallback: number): number = match parseNumber(param(cfg, name)) { case some(n) => n, case none => fallback }
+fn dates(cfg: string): string[] = param(cfg, "value").split(",").filter(d => d != "")
+fn matcher(text: string): DateMatcher = text == "weekends" ? matchWeekdays([0, 6]) : matchDate(text)
+fn matchers(cfg: string): DateMatcher[] = param(cfg, "unavailable").split(",").filter(t => t != "").map(t => matcher(t))
+fn shownMany(values: string[]): string = values.length == 0 ? "null" : `[${values.map(v => `"${v}"`).join(",")}]`
+fn shownOne(value: string): string = value == "" ? "null" : `"${value}"`
+fn germanLabels(): string[] = ["Jahr", "Monat", "Tag", "Stunde", "Minute", "Sekunde", "Tageszeit"]
+fn formatOf(cfg: string): DateInputFormat = localeDateInputFormat(param(cfg, "lang") == "de" ? germanLabels() : dateInputEnglishLabels())
+fn english(choose: string): DatePickerLabels = datePickerLabels(choose, "to", calendarLabels("Previous month", "Next month", ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]))
+fn german(choose: string): DatePickerLabels = datePickerLabels(choose, "bis", calendarLabels("Voriger Monat", "Nächster Monat", ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"]))
+fn labelsOf(cfg: string, range: bool): DatePickerLabels = param(cfg, "lang") == "de" ? german(range ? "Daten wählen" : "Datum wählen") : english(range ? "Choose dates" : "Choose date")
+fn hintOf(cfg: string): string = has(cfg, "nohint") ? "" : has(cfg, "example") ? `Like ${datePickerExample(formatOf(cfg), "2026-10-16")}` : datePickerHint(formatOf(cfg))
+fn singlePresets(): DatePickerPreset[] = [datePickerPreset("Christmas", ["2026-12-25"]), datePickerPreset("Today", ["2026-10-16"]), datePickerPreset("No date", [])]
+fn rangePresets(): DatePickerPreset[] = [datePickerPreset("Last 7 days", ["2026-10-10", "2026-10-16"]), datePickerPreset("Next work week", ["2026-10-19", "2026-10-23"])]
+fn sideOf(cfg: string): enum<"top", "bottom", "left", "right"> = param(cfg, "side") == "top" ? "top" : param(cfg, "side") == "left" ? "left" : param(cfg, "side") == "right" ? "right" : "bottom"
+fn alignOf(cfg: string): enum<"start", "center", "end"> = param(cfg, "align") == "end" ? "end" : param(cfg, "align") == "center" ? "center" : "start"
+
+fn cell(c: string[], i: number): string = word(c, i)
+fn num(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn specOne(part: string): DateMatcher = part.startsWith("d:") ? matchDate(part.slice(2)) : part.startsWith("r:") ? matchRange(word(part.split(":"), 1), word(part.split(":"), 2)) : part.startsWith("w:") ? matchWeekdays(part.slice(2).split(".").map(w => num(w))) : part.startsWith("b:") ? matchBefore(part.slice(2)) : matchAfter(part.slice(2))
+fn spec(text: string): DateMatcher[] = text.split("+").filter(p => p != "").map(p => specOne(p))
+fn corpusFormat(c: string[]): DateInputFormat = dateInputFormatWith(cell(c, 1), cell(c, 2), 24, cell(c, 1) == "dmy" and cell(c, 2) == "." ? germanLabels() : dateInputEnglishLabels())
+fn yesNo(b: bool): string = b ? "1" : "0"
+fn plainText(text: string): string = text.replaceAll("{lrm}", "\u{200E}").replaceAll("{nbsp}", "\u{A0}").replaceAll("{semi}", ";")
+fn oneAnswer(c: string[], f: DateInputFormat, next: string): string = next == "x" ? `${cell(c, 7)}|${plainText(cell(c, 8))}|1|${cell(c, 9)}` : `${next}|${datePickerText(next, f)}|0|${next == "" ? cell(c, 9) : calendarMonthToShow(next, cell(c, 9), 1, "month")}`
+fn rangeShown(typed: bool, text: string, value: string[], anchor: string, k: number, f: DateInputFormat): string = typed ? text : datePickerText(dateRangeAt(value, anchor, k), f)
+fn rangeAnswer(c: string[], f: DateInputFormat, value: string[], typed: bool[], texts: string[]): string = rangeAnswerOf(c, f, value, typed, texts, dateRangeCommit(num(cell(c, 11)), texts, typed, [cell(c, 15) == "1", cell(c, 16) == "1"], value, cell(c, 10), f, [cell(c, 4), cell(c, 5), "", cell(c, 3)], spec(cell(c, 6)), num(cell(c, 7)), num(cell(c, 8)), cell(c, 9) == "1"))
+fn rangeAnswerOf(c: string[], f: DateInputFormat, value: string[], typed: bool[], texts: string[], r: DateRangeCommit): string = rangeAnswerAfter(c, f, r, r.kind == "bad" ? value : r.value, r.kind == "bad" ? cell(c, 10) : r.anchor, r.kind == "bad" ? typed : [r.kind == "one", r.kind == "one"], r.kind == "one" ? r.texts : texts)
+fn rangeAnswerAfter(c: string[], f: DateInputFormat, r: DateRangeCommit, value: string[], anchor: string, typed: bool[], texts: string[]): string = `${value.join("+")}|${rangeShown(typed.at(0) == some(true), word(texts, 0), value, anchor, 0, f)}|${rangeShown(typed.at(1) == some(true), word(texts, 1), value, anchor, 1, f)}|${yesNo(typed.at(0) == some(true) and r.bad.at(0) == some(true))}|${yesNo(typed.at(1) == some(true) and r.bad.at(1) == some(true))}|${anchor}|${r.reveal == "" ? cell(c, 17) : calendarMonthToShow(r.reveal, cell(c, 17), 1, "month")}`
+fn hintAnswer(c: string[]): string = datePickerHint(dateInputFormatWith(cell(c, 1), cell(c, 2), 24, [cell(c, 3), cell(c, 4), cell(c, 5), "", "", "", ""]))
+fn answer(c: string[]): string = cell(c, 0) == "parse" ? datePickerParse(plainText(cell(c, 4)), corpusFormat(c), cell(c, 3)) : cell(c, 0) == "text" ? datePickerText(cell(c, 3), corpusFormat(c)) : cell(c, 0) == "hint" ? hintAnswer(c) : cell(c, 0) == "one" ? oneAnswer(c, corpusFormat(c), datePickerCommitted(plainText(cell(c, 8)), corpusFormat(c), [cell(c, 4), cell(c, 5), cell(c, 7), cell(c, 3)], spec(cell(c, 6)))) : rangeAnswer(c, corpusFormat(c), cell(c, 12).split("+").filter(d => d != ""), [cell(c, 13) == "1", cell(c, 14) == "1"], [plainText(cell(c, 18)), plainText(cell(c, 19))])
+
+component Fixture
+  state page = "all"
+  state config = ""
+  state custom = ""
+  action edited(text: string)
+    custom = text
+  action show(next: string)
+    config = next
+    page = "picker"
+  action showGerman(next: string)
+    setLocale("de")
+    config = next
+    page = "picker"
+  action back
+    setLocale("")
+    page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "picker-corpus"
+        CorpusPage()
+      else if page == "picker-list"
+        ListPage(onBack=back)
+      else if page == "picker"
+        column direction=(has(config, "rtl") ? "rtl" : "ltr") width="100%" align-items="flex-start"
+          PickerPage(config=config, onBack=back)
+      else
+        button "Date picker page" testId="page-picker" press=show("mode=single")
+        button "Date picker page with a date" testId="page-picker-value" press=show("mode=single;value=2026-10-20")
+        button "Date picker page that stays open" testId="page-picker-open" press=show("mode=single;keepOpen")
+        button "Date picker page with min and max" testId="page-picker-bounds" press=show("mode=single;min=2026-10-10;max=2026-10-25")
+        button "Date picker page with presets" testId="page-picker-presets" press=show("mode=single;presets")
+        button "Date picker page that refuses changes" testId="page-picker-refuse" press=show("mode=single;value=2026-10-16;refuse")
+        button "Uncontrolled date picker page" testId="page-picker-uncontrolled" press=show("mode=single;uncontrolled;value=2026-10-20")
+        button "Disabled date picker page" testId="page-picker-disabled" press=show("mode=single;disabled;value=2026-10-20")
+        button "Read-only date picker page" testId="page-picker-readonly" press=show("mode=single;readonly;value=2026-10-20")
+        button "Date picker page in German" testId="page-picker-german" press=showGerman("mode=single;lang=de;value=2026-10-16")
+        button "Date range picker page" testId="page-range" press=show("mode=range")
+        button "Date range picker page with a range" testId="page-range-value" press=show("mode=range;value=2026-10-20,2026-10-23")
+        button "Date range picker page with presets" testId="page-range-presets" press=show("mode=range;presets")
+        button "Uncontrolled date range picker page" testId="page-range-uncontrolled" press=show("mode=range;uncontrolled")
+        button "Date pickers in a list" testId="page-picker-list" press=showPage("picker-list")
+        button "Date picker corpus page" testId="page-picker-corpus" press=showPage("picker-corpus")
+        textarea id="picker-config" testId="picker-config" aria-label="Date picker options" value=custom input=edited width="100%" min-width=0 box-sizing="border-box"
+        button "Date picker page with these options" testId="page-picker-custom" press=show(custom)
+        button "Date picker page in German with these options" testId="page-picker-custom-german" press=showGerman(custom)
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea id="picker-corpus" testId="picker-corpus" aria-label="Date picker corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=i
+        text answer(line.split(";")) testId=`corpus-${i}`
+
+component ListPage
+  props
+    onBack: action
+  state values = ["", ""]
+  action chose(index: number, next: string, reason: string)
+    values = [index == 0 ? next : word(values, 0), index == 1 ? next : word(values, 1)]
+  action turned(next: string, reason: string)
+  action opened(next: bool, reason: string)
+  view
+    column gap=8 align-items="flex-start"
+      for row, i in ["a", "b"] key=row
+        DatePicker(id=`row-${row}`, label=`Date ${row}`, value=word(values, i), today="2026-10-16", min="", max="", unavailable=[], format=formatOf(""), hint="", weekStartsOn=0, months=1, pageBy="month", fixedWeeks=false, showOutsideDays=true, disabled=false, readOnly=false, closeOnSelect=true, labels=english("Choose date"), direction="ltr", headingLevel=2, side="bottom", align="start", sideOffset=4, onValueChange=chose(i), onMonthChange=turned, onOpenChange=opened)
+      button "Back to all pages" testId="picker-back" press=onBack
+
+component PickerPage
+  props
+    config: string
+    onBack: action
+  state value = param(config, "value")
+  state values = dates(config)
+  state lastAction = ""
+  state seq = 0
+  state valueLog = ""
+  state monthLog = ""
+  state openLog = ""
+  state calls = 0
+  state refused = 0
+  state relaxed = false
+  action chose(next: string, reason: string)
+    calls = calls + 1
+    lastAction = `value: ${shownOne(next)} (${reason})`
+    valueLog = `${valueLog}${seq}:${next}(${reason}) `
+    seq = seq + 1
+    if has(config, "refuseOnce") and refused == 0
+      refused = 1
+    else if not has(config, "refuse")
+      value = next
+  action choseMany(next: string[], reason: string)
+    calls = calls + 1
+    lastAction = `value: ${shownMany(next)} (${reason})`
+    valueLog = `${valueLog}${seq}:${next.join("+")}(${reason}) `
+    seq = seq + 1
+    if has(config, "refuseOnce") and refused == 0
+      refused = 1
+    else if not has(config, "refuse")
+      values = next
+  action turned(next: string, reason: string)
+    monthLog = `${monthLog}${seq}:${next}(${reason}) `
+    seq = seq + 1
+  action opened(next: bool, reason: string)
+    lastAction = `open: ${next} (${reason})`
+    openLog = `${openLog}${seq}:${next}(${reason}) `
+    seq = seq + 1
+  action cleared
+    if value != ""
+      value = ""
+      calls = calls + 1
+      lastAction = `value: null (clear-press)`
+  action clearedMany
+    if values.length > 0
+      values = []
+      calls = calls + 1
+      lastAction = `value: null (clear-press)`
+  action elsewhere
+    value = "2026-11-05"
+    values = ["2026-11-05", "2026-11-07"]
+  action relax
+    relaxed = true
+  action fillDate(field: string)
+    setRangeText(field, "11/02/2026", 0, 10)
+  action openFromCode
+    showPopover("dp-content", source="dp-trigger")
+  view
+    column gap=8 align-items="flex-start" width="100%" testId="picker-page"
+      button "Before" testId="picker-before"
+      if param(config, "mode") == "range"
+        if has(config, "uncontrolled")
+          UncontrolledDateRangePicker(id="dp", startLabel="Start date", endLabel="End date", defaultValue=dates(config), today="2026-10-16", min=param(config, "min"), max=(relaxed ? "" : param(config, "max")), unavailable=matchers(config), minDays=number(config, "minDays", 0), maxDays=number(config, "maxDays", 0), allowUnavailable=has(config, "allowUnavailable"), format=formatOf(config), hint=hintOf(config), weekStartsOn=0, months=number(config, "months", 1), pageBy="month", fixedWeeks=false, showOutsideDays=true, disabled=has(config, "disabled"), readOnly=has(config, "readonly"), closeOnSelect=not has(config, "keepOpen"), labels=labelsOf(config, true), direction="ltr", headingLevel=2, side=sideOf(config), align=alignOf(config), sideOffset=4, onValueChange=choseMany, onMonthChange=turned, onOpenChange=opened)
+        else if has(config, "presets")
+          PresetDateRangePicker(id="dp", startLabel="Start date", endLabel="End date", value=values, presets=rangePresets(), today="2026-10-16", min=param(config, "min"), max=(relaxed ? "" : param(config, "max")), unavailable=matchers(config), minDays=number(config, "minDays", 0), maxDays=number(config, "maxDays", 0), allowUnavailable=has(config, "allowUnavailable"), format=formatOf(config), hint=hintOf(config), weekStartsOn=0, months=number(config, "months", 1), pageBy="month", fixedWeeks=false, showOutsideDays=true, disabled=has(config, "disabled"), readOnly=has(config, "readonly"), closeOnSelect=not has(config, "keepOpen"), labels=labelsOf(config, true), direction="ltr", headingLevel=2, side=sideOf(config), align=alignOf(config), sideOffset=4, onValueChange=choseMany, onMonthChange=turned, onOpenChange=opened)
+        else
+          DateRangePicker(id="dp", startLabel="Start date", endLabel="End date", value=values, today="2026-10-16", min=param(config, "min"), max=(relaxed ? "" : param(config, "max")), unavailable=matchers(config), minDays=number(config, "minDays", 0), maxDays=number(config, "maxDays", 0), allowUnavailable=has(config, "allowUnavailable"), format=formatOf(config), hint=hintOf(config), weekStartsOn=0, months=number(config, "months", 1), pageBy="month", fixedWeeks=false, showOutsideDays=true, disabled=has(config, "disabled"), readOnly=has(config, "readonly"), closeOnSelect=not has(config, "keepOpen"), labels=labelsOf(config, true), direction="ltr", headingLevel=2, side=sideOf(config), align=alignOf(config), sideOffset=4, onValueChange=choseMany, onMonthChange=turned, onOpenChange=opened)
+        DatePickerClear(id="dp-clear", picker="dp", range=true, label="Clear", disabled=((has(config, "disabled") or has(config, "readonly")) and not has(config, "clearEnabled")), onClear=clearedMany)
+        text calendarRangeValue(values).join(" to ") testId="picker-value"
+      else
+        if has(config, "uncontrolled")
+          UncontrolledDatePicker(id="dp", label=(param(config, "lang") == "de" ? "Fälligkeitsdatum" : "Due date"), defaultValue=param(config, "value"), today="2026-10-16", min=param(config, "min"), max=(relaxed ? "" : param(config, "max")), unavailable=matchers(config), format=formatOf(config), hint=hintOf(config), weekStartsOn=0, months=number(config, "months", 1), pageBy="month", fixedWeeks=false, showOutsideDays=true, disabled=has(config, "disabled"), readOnly=has(config, "readonly"), closeOnSelect=not has(config, "keepOpen"), labels=labelsOf(config, false), direction="ltr", headingLevel=2, side=sideOf(config), align=alignOf(config), sideOffset=4, onValueChange=chose, onMonthChange=turned, onOpenChange=opened)
+        else if has(config, "presets")
+          PresetDatePicker(id="dp", label="Due date", value=value, presets=singlePresets(), today="2026-10-16", min=param(config, "min"), max=(relaxed ? "" : param(config, "max")), unavailable=matchers(config), format=formatOf(config), hint=hintOf(config), weekStartsOn=0, months=number(config, "months", 1), pageBy="month", fixedWeeks=false, showOutsideDays=true, disabled=has(config, "disabled"), readOnly=has(config, "readonly"), closeOnSelect=not has(config, "keepOpen"), labels=labelsOf(config, false), direction="ltr", headingLevel=2, side=sideOf(config), align=alignOf(config), sideOffset=4, onValueChange=chose, onMonthChange=turned, onOpenChange=opened)
+        else
+          DatePicker(id="dp", label=(param(config, "lang") == "de" ? "Fälligkeitsdatum" : "Due date"), value=value, today="2026-10-16", min=param(config, "min"), max=(relaxed ? "" : param(config, "max")), unavailable=matchers(config), format=formatOf(config), hint=hintOf(config), weekStartsOn=0, months=number(config, "months", 1), pageBy="month", fixedWeeks=false, showOutsideDays=true, disabled=has(config, "disabled"), readOnly=has(config, "readonly"), closeOnSelect=not has(config, "keepOpen"), labels=labelsOf(config, false), direction="ltr", headingLevel=2, side=sideOf(config), align=alignOf(config), sideOffset=4, onValueChange=chose, onMonthChange=turned, onOpenChange=opened)
+        DatePickerClear(id="dp-clear", picker="dp", range=false, label="Clear", disabled=((has(config, "disabled") or has(config, "readonly")) and not has(config, "clearEnabled")), onClear=cleared)
+        text value testId="picker-value"
+      button "Set a date from elsewhere" testId="picker-elsewhere" press=elsewhere
+      button "Open from code" testId="picker-open-code" press=openFromCode
+      button "Use suggested date" testId="suggest" press=fillDate(param(config, "mode") == "range" ? "dp-end" : "dp-input")
+      button "Relax maximum" testId="relax" press=relax
+      button "After" testId="picker-after"
+      button "Back to all pages" testId="picker-back" press=onBack
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text valueLog testId="picker-value-log"
+      text monthLog testId="picker-month-log"
+      text openLog testId="picker-open-log"
+      text `${calls}` testId="picker-calls"

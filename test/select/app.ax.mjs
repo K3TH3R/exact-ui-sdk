@@ -28,12 +28,14 @@ export default [
     },
   },
   {
-    name: 'Select opens on Space and on Alt+ArrowDown at its focused trigger, not on Enter, on the placeholder while nothing is chosen',
-    async run({ tap, focus, picker, rawType, keyAtPage, equal }) {
+    name: 'Select opens on Enter, on Space and on Alt+ArrowDown at its focused trigger, on the placeholder while nothing is chosen',
+    async run({ tap, focus, picker, rawType, keyAtPage, enterAtPage, equal }) {
       await tap('page-select');
       await focus('fruit');
-      await keyAtPage('Enter');
-      equal(pick(await picker('fruit'), ['value', 'expanded', 'focused']), { value: 'Pick a fruit', expanded: false, focused: true }, 'the select after Enter, which does not open it');
+      await enterAtPage();
+      equal(pick(await picker('fruit'), ['value', 'expanded', 'focused']), { value: 'Pick a fruit', expanded: true, focused: true }, 'the select after Enter, which opens it');
+      await keyAtPage('Escape');
+      equal(pick(await picker('fruit'), ['value', 'expanded', 'focused']), { value: 'Pick a fruit', expanded: false, focused: true }, 'the select after Escape');
       await rawType(' ');
       equal(pick(await picker('fruit'), ['expanded', 'focused', 'highlighted']), { expanded: true, focused: true, highlighted: 'Pick a fruit' }, 'the select after Space');
       await keyAtPage('Escape');

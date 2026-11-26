@@ -393,6 +393,11 @@ function session(s) {
       }
       await settle();
     },
+    enterAtPage: async () => {
+      await s.carrier.call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r', unmodifiedText: '\r' });
+      await s.carrier.call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+      await settle();
+    },
     rawKeys: async (keys) => {
       const codes = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39 };
       for (const key of keys) {

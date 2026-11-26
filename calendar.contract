@@ -121,6 +121,7 @@ fn calendarHeading(shown: string, count: number): string = count == 1 ? formatDa
 fn calendarStepTarget(shown: string, count: number, pageBy: string, direction: number): string = calendarMonthAdd(shown, direction * (pageBy == "page" ? count : 1))
 fn calendarStepOff(r: CalendarRules, shown: string, count: number, direction: number): bool = r.disabled or (direction < 0 ? r.min != "" and monthOf(r.min) >= shown : r.max != "" and monthOf(r.max) <= calendarMonthAdd(shown, count - 1))
 fn calendarDayId(id: string, date: string): string = `${id}-day-${date}`
+fn calendarReason(kind: string): string = kind == "move" ? "list-navigation" : kind == "turn" ? "item-press" : kind
 fn calendarNoMarks(dates: string[]): CalendarMarks = CalendarMarks(dates=dates, start="", end="", anchor="", farLo="", nearLo="", nearHi="", farHi="")
 fn calendarSorted(dates: string[]): string[] = sortBy(dates.filter((d, i) => isISODate(d) and dates.indexOf(d) == i), d => d)
 fn calendarToggled(dates: string[], date: string): string[] = calendarSorted(dates.includes(date) ? dates.filter(d => d != date) : dates.concat([date]))
@@ -173,18 +174,17 @@ component Calendar
     headingLevel: number
     onValueChange: action
     onMonthChange: action
-  action picked(date: string, allowed: bool)
+  action picked(date: string, flag: bool)
     if deselectable and value == date
       onValueChange("", "item-press")
     else if value != date
       onValueChange(date, "item-press")
-  action turned(next: string, reason: string)
-    onMonthChange(next, reason)
-  action ignored
-  action ignoredDate(date: string, on: bool)
+  action heard(kind: string, date: string, turn: string, flag: bool)
+    if turn != ""
+      onMonthChange(turn, calendarReason(kind))
   view
     for ok in [calendarChecked([min, max, value, today, `${month}-01`])] key="ok"
-      CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarAt(ok, 2)), count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarNoMarks([value]), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onMonth=turned, onEscape=ignored, onHover=ignoredDate)
+      CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarAt(ok, 2)), count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarNoMarks([value]), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onEvent=heard)
 
 component CalendarFrame
   props
@@ -202,9 +202,7 @@ component CalendarFrame
     rtl: bool
     headingLevel: number
     onPick: action
-    onMonth: action
-    onEscape: action
-    onHover: action
+    onEvent: action
   state remembered = ""
   action entered(date: string)
     remembered = date
@@ -212,38 +210,38 @@ component CalendarFrame
     if not rules.disabled
       if not outside
         focus(calendarDayId(id, date))
-      if not blocked and not rules.readOnly
+      let first = outside ? calendarMonthToShow(date, shown, count, pageBy) : shown
+      let pick = not blocked and not rules.readOnly
+      if pick
         onPick(date, calendarRangeAllows(marks, date))
+      if first != shown
+        onEvent("turn", date, first, pick)
       if outside
         blur()
         remembered = date
-        let first = calendarMonthToShow(date, shown, count, pageBy)
-        if first != shown
-          onMonth(first, "item-press")
         focus(calendarDayId(id, date))
   action keyed(date: string, blocked: bool, k: string, e: KeyboardEvent)
-    if (k == "Enter" or k == " ") and not e.altKey and not e.ctrlKey and not e.metaKey
+    let plain = not e.altKey and not e.ctrlKey and not e.metaKey
+    let enter = (k == "Enter" or k == " ") and plain
+    let to = enter or k == "Escape" or not plain ? "" : calendarMoveDate(k, e.shiftKey, date, rtl, start, rules.min, rules.max)
+    let first = to == "" ? shown : calendarMonthToShow(to, shown, count, pageBy)
+    let kind = enter ? "" : k == "Escape" ? "escape" : to != "" and to != date ? "move" : ""
+    if enter or to != ""
       preventDefault()
-      if not blocked and not rules.readOnly
-        onPick(date, calendarRangeAllows(marks, date))
-    else if k == "Escape"
-      onEscape()
-    else if not e.altKey and not e.ctrlKey and not e.metaKey
-      let to = calendarMoveDate(k, e.shiftKey, date, rtl, start, rules.min, rules.max)
-      if to != ""
-        preventDefault()
-        if to != date
-          let first = calendarMonthToShow(to, shown, count, pageBy)
-          if first != shown
-            onMonth(first, "list-navigation")
-          onHover(to, true)
-          focus(calendarDayId(id, to))
+    if enter and not blocked and not rules.readOnly
+      onPick(date, calendarRangeAllows(marks, date))
+    if kind != ""
+      onEvent(kind, kind == "move" ? to : date, first != shown ? first : "", kind != "escape" or marks.anchor != "")
+    if kind == "move"
+      focus(calendarDayId(id, to))
+  action hovering(date: string, on: bool)
+    onEvent("hover", date, "", on)
   action held(prevent: bool, e: PointerEvent)
     if prevent
       preventDefault()
   action stepped(direction: number)
     if not calendarStepOff(rules, shown, count, direction)
-      onMonth(calendarStepTarget(shown, count, pageBy, direction), direction < 0 ? "previous-press" : "next-press")
+      onEvent(direction < 0 ? "previous-press" : "next-press", "", calendarStepTarget(shown, count, pageBy, direction), false)
   view
     column id=id testId=id gap=8 align-items="stretch" max-width="100%" min-width=0
       for off in [[-1, 1].map(d => calendarStepOff(rules, shown, count, d))] key="off"
@@ -263,16 +261,16 @@ component CalendarFrame
                   row role="row" gap=2 width="100%"
                     for day in week.days key=day.key
                       if day.kind == "day"
-                        row role="gridcell" id=calendarDayId(id, day.date) testId=calendarDayId(id, day.date) tabindex=(day.stop ? 0 : -1) aria-label=day.name aria-selected=day.selected aria-disabled=day.disabled aria-current=(day.today ? "date" : "") press=pressed(day.date, day.blocked, false) key=keyed(day.date, day.blocked) focusin=entered(day.date) hover=onHover(day.date) flex-grow=1 flex-shrink=1 flex-basis=0 min-width=0 max-width="2.5em" height="2.25em" justify-content="center" align-items="center" border-radius=6 border-width=(day.today ? 1 : 0) border-style="solid" border-color="AccentColor" background-color=(day.selected ? (day.band ? "-exact-separator" : "AccentColor") : "transparent") opacity=(day.disabled ? 0.4 : 1) user-select="none"
+                        row role="gridcell" id=calendarDayId(id, day.date) testId=calendarDayId(id, day.date) tabindex=(day.stop ? 0 : -1) aria-label=day.name aria-selected=day.selected aria-disabled=day.disabled aria-current=(day.today ? "date" : "") press=pressed(day.date, day.blocked, false) key=keyed(day.date, day.blocked) focusin=entered(day.date) hover=hovering(day.date) flex-grow=1 flex-shrink=1 flex-basis=0 min-width=0 max-width="2.5em" height="2.25em" justify-content="center" align-items="center" border-radius=6 border-width=(day.today ? 1 : 0) border-style="solid" border-color="AccentColor" background-color=(day.selected ? (day.band ? "-exact-separator" : "AccentColor") : "transparent") opacity=(day.disabled ? 0.4 : 1) user-select="none"
                           text day.label font-size="min(-exact-subheadline, 31px)" color=(day.selected and not day.band ? "Canvas" : "-exact-label")
                       else if day.kind == "outside"
-                        row role="gridcell" id=calendarOutsideId(id, day.date) testId=calendarDayId(id, day.date) tabindex=-1 aria-label=day.name aria-disabled=day.disabled aria-current=(day.today ? "date" : "") press=pressed(day.date, day.blocked, true) pointerdown=held(true) hover=onHover(day.date) flex-grow=1 flex-shrink=1 flex-basis=0 min-width=0 max-width="2.5em" height="2.25em" justify-content="center" align-items="center" border-radius=6 opacity=(day.disabled ? 0.4 : 1) user-select="none"
+                        row role="gridcell" id=calendarOutsideId(id, day.date) testId=calendarDayId(id, day.date) tabindex=-1 aria-label=day.name aria-disabled=day.disabled aria-current=(day.today ? "date" : "") press=pressed(day.date, day.blocked, true) pointerdown=held(true) hover=hovering(day.date) flex-grow=1 flex-shrink=1 flex-basis=0 min-width=0 max-width="2.5em" height="2.25em" justify-content="center" align-items="center" border-radius=6 opacity=(day.disabled ? 0.4 : 1) user-select="none"
                           text day.label font-size="min(-exact-subheadline, 31px)" color="-exact-secondary-label"
                       else if day.kind == "inert"
-                        row role="gridcell" id=calendarDayId(id, day.date) testId=calendarDayId(id, day.date) aria-label=day.name aria-selected=day.selected aria-disabled=true aria-current=(day.today ? "date" : "") pointerdown=held(day.oob) hover=onHover(day.date) flex-grow=1 flex-shrink=1 flex-basis=0 min-width=0 max-width="2.5em" height="2.25em" justify-content="center" align-items="center" opacity=0.4 user-select="none"
+                        row role="gridcell" id=calendarDayId(id, day.date) testId=calendarDayId(id, day.date) aria-label=day.name aria-selected=day.selected aria-disabled=true aria-current=(day.today ? "date" : "") pointerdown=held(day.oob) hover=hovering(day.date) flex-grow=1 flex-shrink=1 flex-basis=0 min-width=0 max-width="2.5em" height="2.25em" justify-content="center" align-items="center" opacity=0.4 user-select="none"
                           text day.label font-size="min(-exact-subheadline, 31px)" color="-exact-secondary-label"
                       else if day.kind == "inert-outside"
-                        row role="gridcell" id=calendarOutsideId(id, day.date) testId=calendarDayId(id, day.date) aria-label=day.name aria-disabled=true aria-current=(day.today ? "date" : "") pointerdown=held(day.oob) hover=onHover(day.date) flex-grow=1 flex-shrink=1 flex-basis=0 min-width=0 max-width="2.5em" height="2.25em" justify-content="center" align-items="center" opacity=0.4 user-select="none"
+                        row role="gridcell" id=calendarOutsideId(id, day.date) testId=calendarDayId(id, day.date) aria-label=day.name aria-disabled=true aria-current=(day.today ? "date" : "") pointerdown=held(day.oob) hover=hovering(day.date) flex-grow=1 flex-shrink=1 flex-basis=0 min-width=0 max-width="2.5em" height="2.25em" justify-content="center" align-items="center" opacity=0.4 user-select="none"
                           text day.label font-size="min(-exact-subheadline, 31px)" color="-exact-secondary-label"
                       else
                         box aria-hidden=true flex-grow=1 flex-shrink=1 flex-basis=0 min-width=0 max-width="2.5em" height="2.25em"
@@ -301,21 +299,20 @@ component UncontrolledCalendar
     onMonthChange: action
   state value = defaultValue
   state month = defaultMonth
-  action picked(date: string, allowed: bool)
+  action picked(date: string, flag: bool)
     if deselectable and value == date
       value = ""
       onValueChange("", "item-press")
     else if value != date
       value = date
       onValueChange(date, "item-press")
-  action turned(next: string, reason: string)
-    month = next
-    onMonthChange(next, reason)
-  action ignored
-  action ignoredDate(date: string, on: bool)
+  action heard(kind: string, date: string, turn: string, flag: bool)
+    if turn != ""
+      month = turn
+      onMonthChange(turn, calendarReason(kind))
   view
     for ok in [calendarChecked([min, max, value, today, `${month}-01`])] key="ok"
-      CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarAt(ok, 2)), count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarNoMarks([value]), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onMonth=turned, onEscape=ignored, onHover=ignoredDate)
+      CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarAt(ok, 2)), count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarNoMarks([value]), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onEvent=heard)
 
 component MultipleCalendar
   props
@@ -338,16 +335,15 @@ component MultipleCalendar
     headingLevel: number
     onValueChange: action
     onMonthChange: action
-  action picked(date: string, allowed: bool)
+  action picked(date: string, flag: bool)
     onValueChange(calendarToggled(value, date), "item-press")
-  action turned(next: string, reason: string)
-    onMonthChange(next, reason)
-  action ignored
-  action ignoredDate(date: string, on: bool)
+  action heard(kind: string, date: string, turn: string, flag: bool)
+    if turn != ""
+      onMonthChange(turn, calendarReason(kind))
   view
     for ok in [calendarChecked([min, max, "", today, `${month}-01`])] key="ok"
       for dates in [calendarSorted(value)] key="dates"
-        CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarFirst(dates)), count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarNoMarks(dates), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onMonth=turned, onEscape=ignored, onHover=ignoredDate)
+        CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarFirst(dates)), count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarNoMarks(dates), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onEvent=heard)
 
 component UncontrolledMultipleCalendar
   props
@@ -372,19 +368,18 @@ component UncontrolledMultipleCalendar
     onMonthChange: action
   state value = defaultValue
   state month = defaultMonth
-  action picked(date: string, allowed: bool)
+  action picked(date: string, flag: bool)
     let next = calendarToggled(value, date)
     value = next
     onValueChange(next, "item-press")
-  action turned(next: string, reason: string)
-    month = next
-    onMonthChange(next, reason)
-  action ignored
-  action ignoredDate(date: string, on: bool)
+  action heard(kind: string, date: string, turn: string, flag: bool)
+    if turn != ""
+      month = turn
+      onMonthChange(turn, calendarReason(kind))
   view
     for ok in [calendarChecked([min, max, "", today, `${month}-01`])] key="ok"
       for dates in [calendarSorted(value)] key="dates"
-        CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarFirst(dates)), count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarNoMarks(dates), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onMonth=turned, onEscape=ignored, onHover=ignoredDate)
+        CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarFirst(dates)), count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarNoMarks(dates), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onEvent=heard)
 
 component RangeCalendar
   props
@@ -412,31 +407,30 @@ component RangeCalendar
     onMonthChange: action
   state anchor = ""
   state hover = ""
-  action picked(date: string, allowed: bool)
-    if anchor == ""
+  action picked(date: string, flag: bool)
+    let start = anchor
+    if start == ""
       anchor = date
       hover = date
-    else
-      let next = calendarRangeTo(anchor, date)
-      if allowed
-        anchor = ""
-        hover = ""
-        if next != calendarRangeValue(value)
-          onValueChange(next, "item-press")
-  action turned(next: string, reason: string)
-    onMonthChange(next, reason)
-  action escaped
-    if anchor != ""
-      preventDefault()
-    anchor = ""
-    hover = ""
-  action hovered(date: string, on: bool)
-    if on and anchor != ""
+    else if flag
+      anchor = ""
+      hover = ""
+      if calendarRangeTo(start, date) != calendarRangeValue(value)
+        onValueChange(calendarRangeTo(start, date), "item-press")
+  action heard(kind: string, date: string, turn: string, flag: bool)
+    if kind == "escape"
+      if flag
+        preventDefault()
+      anchor = ""
+      hover = ""
+    else if (kind == "hover" and flag) or kind == "move"
       hover = date
+    if turn != ""
+      onMonthChange(turn, calendarReason(kind))
   view
     for ok in [calendarChecked([min, max, "", today, `${month}-01`])] key="ok"
       for dates in [calendarRangeValue(value)] key="dates"
-        CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarFirst(dates)), count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarRangeMarks(dates, hover, calendarRangeLimits(anchor, unavailable, minDays, maxDays, allowUnavailable)), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onMonth=turned, onEscape=escaped, onHover=hovered)
+        CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarFirst(dates)), count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarRangeMarks(dates, hover, calendarRangeLimits(anchor, unavailable, minDays, maxDays, allowUnavailable)), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onEvent=heard)
 
 component UncontrolledRangeCalendar
   props
@@ -466,33 +460,32 @@ component UncontrolledRangeCalendar
   state month = defaultMonth
   state anchor = ""
   state hover = ""
-  action picked(date: string, allowed: bool)
-    if anchor == ""
+  action picked(date: string, flag: bool)
+    let start = anchor
+    if start == ""
       anchor = date
       hover = date
-    else
-      let next = calendarRangeTo(anchor, date)
-      if allowed
-        anchor = ""
-        hover = ""
-        if next != calendarRangeValue(value)
-          value = next
-          onValueChange(next, "item-press")
-  action turned(next: string, reason: string)
-    month = next
-    onMonthChange(next, reason)
-  action escaped
-    if anchor != ""
-      preventDefault()
-    anchor = ""
-    hover = ""
-  action hovered(date: string, on: bool)
-    if on and anchor != ""
+    else if flag
+      anchor = ""
+      hover = ""
+      if calendarRangeTo(start, date) != calendarRangeValue(value)
+        value = calendarRangeTo(start, date)
+        onValueChange(calendarRangeTo(start, date), "item-press")
+  action heard(kind: string, date: string, turn: string, flag: bool)
+    if kind == "escape"
+      if flag
+        preventDefault()
+      anchor = ""
+      hover = ""
+    else if (kind == "hover" and flag) or kind == "move"
       hover = date
+    if turn != ""
+      month = turn
+      onMonthChange(turn, calendarReason(kind))
   view
     for ok in [calendarChecked([min, max, "", today, `${month}-01`])] key="ok"
       for dates in [calendarRangeValue(value)] key="dates"
-        CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarFirst(dates)), count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarRangeMarks(dates, hover, calendarRangeLimits(anchor, unavailable, minDays, maxDays, allowUnavailable)), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onMonth=turned, onEscape=escaped, onHover=hovered)
+        CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarFirst(dates)), count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarRangeMarks(dates, hover, calendarRangeLimits(anchor, unavailable, minDays, maxDays, allowUnavailable)), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onEvent=heard)
 
 component CalendarMonthSelect
   props

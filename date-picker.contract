@@ -1,0 +1,1068 @@
+use CalendarFrame, CalendarLabels, calendarAt, calendarReason, calendarChecked, calendarCheckedMonth, calendarCheckedRules, calendarDayId, calendarFirst, calendarMonthAdd, calendarMonthCount, calendarMonthToShow, calendarNoMarks, calendarRangeAllows, calendarRangeLimits, calendarRangeMarks, calendarRangeTo, calendarRangeValue, calendarWeekStart from "./calendar.contract"
+use DateInputFormat, dateInputPlain, dateInputRuns, dateOrderFor from "./date-input.contract"
+use DateMatcher, clampDate, dateDays, dateFromDays, dateNumber, dateWeekday, isoDate, matchesDateOn, monthOf from "./date.contract"
+use popoverArea, popoverFlips, popoverFrom, popoverMarginBottom, popoverMarginLeft, popoverMarginRight, popoverMarginTop from "./popover.contract"
+
+shape DatePickerLabels
+  choose: string
+  to: string
+  calendar: CalendarLabels
+
+shape DatePickerPreset
+  label: string
+  value: string[]
+
+shape DatePickerOpening
+  month: string
+  focus: string
+
+shape DateRangeCommit
+  kind: string
+  value: string[]
+  texts: string[]
+  bad: bool[]
+  anchor: string
+  reveal: string
+
+fn datePickerLabels(choose: string, to: string, calendar: CalendarLabels): DatePickerLabels = DatePickerLabels(choose=choose, to=to, calendar=calendar)
+fn datePickerPreset(label: string, value: string[]): DatePickerPreset = DatePickerPreset(label=label, value=value)
+fn datePickerPiece(date: string, field: string): string = field == "year" ? `${dateNumber(date.slice(0, 4))}` : field == "month" ? date.slice(5, 7) : date.slice(8, 10)
+fn datePickerText(date: string, format: DateInputFormat): string = date == "" ? "" : dateOrderFor(format.order).map(field => datePickerPiece(date, field)).join(format.dateSeparator)
+fn datePickerLetter(name: string, fallback: string): string = name.slice(0, 1).toUpperCase() != name.slice(0, 1).toLowerCase() ? name.slice(0, 1).toUpperCase() : fallback
+fn datePickerHintOf(field: string, labels: string[]): string = field == "year" ? `${datePickerLetter(calendarAt(labels, 0), "Y")}${datePickerLetter(calendarAt(labels, 0), "Y")}${datePickerLetter(calendarAt(labels, 0), "Y")}${datePickerLetter(calendarAt(labels, 0), "Y")}` : field == "month" ? `${datePickerLetter(calendarAt(labels, 1), "M")}${datePickerLetter(calendarAt(labels, 1), "M")}` : `${datePickerLetter(calendarAt(labels, 2), "D")}${datePickerLetter(calendarAt(labels, 2), "D")}`
+fn datePickerHint(format: DateInputFormat): string = dateOrderFor(format.order).map(field => datePickerHintOf(field, format.labels)).join(format.dateSeparator)
+fn datePickerExample(format: DateInputFormat, today: string): string = today.length < 4 ? "" : datePickerText(`${today.slice(0, 4)}-12-31`, format)
+fn datePickerSeparators(): string = "\u{2010}\u{2011}\u{2012}\u{2013}\u{2014}\u{2015}\u{2212}\u{B7}\u{2022}\u{FF0F}\u{FF0E}\u{3001}\u{3002}\u{3000}\u{2002}\u{2003}\u{2007}\u{2008}\u{2009}\u{200A}"
+fn datePickerCased(text: string): bool = text.split("").filter(c => c.toLowerCase() != c.toUpperCase() or (c > "~" and not datePickerSeparators().includes(c))).length > 0
+fn datePickerCentury(two: number, century: number, ref: number): number = century + two > ref + 20 ? century - 100 + two : century + two
+fn datePickerYear(text: string, ref: number): number = text == "" ? ref : text.length > 2 ? dateNumber(text) : ref == 0 ? 0 : datePickerCentury(dateNumber(text), floor((ref + 20) / 100) * 100, ref)
+fn datePickerSlicesAt(digits: string, a: number, b: number): string[] = [digits.slice(0, a), digits.slice(a, a + b), digits.slice(a + b)]
+fn datePickerWidth(field: string, digits: string): number = field == "year" ? digits.length - 4 : 2
+fn datePickerParts(runs: string[], order: string[]): string[] = runs.length == 3 ? runs : runs.length == 2 ? order.map(f => f == "year" ? "" : calendarAt(runs, order.filter(g => g != "year").indexOf(f))) : runs.length == 1 and (calendarFirst(runs).length == 8 or calendarFirst(runs).length == 6) ? datePickerSlicesAt(calendarFirst(runs), datePickerWidth(calendarAt(order, 0), calendarFirst(runs)), datePickerWidth(calendarAt(order, 1), calendarFirst(runs))) : []
+fn datePickerOr(date: string): string = date == "" ? "x" : date
+fn datePickerAt(xs: number[], at: number): number = match xs.at(at) { case some(n) => n, case none => 0 }
+fn datePickerNumbers(parts: string[], order: string[], ref: number): number[] = parts.length != 3 ? [0, 0, 0] : [datePickerYear(calendarAt(parts, order.indexOf("year")), ref), dateNumber(calendarAt(parts, order.indexOf("month"))), dateNumber(calendarAt(parts, order.indexOf("day")))]
+fn datePickerShaped(t: string, runs: string[]): bool = t.length == 10 and t.slice(4, 5) == "-" and t.slice(7, 8) == "-" and runs.length == 3 and calendarFirst(runs).length == 4
+fn datePickerRuns(t: string, runs: string[], order: string[], ref: number): string = datePickerOr(calendarFirst([datePickerShaped(t, runs) ? [dateNumber(t.slice(0, 4)), dateNumber(t.slice(5, 7)), dateNumber(t.slice(8, 10))] : [0, 0, 0], datePickerNumbers(datePickerParts(runs, order), order, ref)].map(n => isoDate(datePickerAt(n, 0), datePickerAt(n, 1), datePickerAt(n, 2))).filter(d => d != "")))
+fn datePickerParseIn(t: string, order: string[], ref: number): string = t == "" ? "x" : datePickerCased(t) ? "x" : datePickerRuns(t, dateInputRuns(t), order, ref)
+fn datePickerParse(text: string, format: DateInputFormat, today: string): string = text.trim() == "" ? "" : datePickerParseIn(dateInputPlain(text).trim(), dateOrderFor(format.order), today.length >= 4 ? dateNumber(today.slice(0, 4)) : 0)
+fn datePickerBlocked(date: string, min: string, max: string, unavailable: DateMatcher[]): bool = (min != "" and date < min) or (max != "" and date > max) or matchesDateOn(date, dateWeekday(date), unavailable)
+fn datePickerCommitOf(parsed: string, ok: string[], unavailable: DateMatcher[]): string = parsed == "x" or (parsed != "" and datePickerBlocked(parsed, calendarAt(ok, 0), calendarAt(ok, 1), unavailable)) ? "x" : parsed
+fn datePickerCommitted(text: string, format: DateInputFormat, ok: string[], unavailable: DateMatcher[]): string = datePickerCommitOf(datePickerParse(text, format, calendarAt(ok, 3)), ok, unavailable)
+fn datePickerFocusFrom(candidates: string[], from: number, to: number, start: number, ok: string[], unavailable: DateMatcher[]): string = calendarFirst(candidates.filter(d => d != "" and dateDays(d) >= from and dateDays(d) <= to).concat(range(max(0, to - start + 1)).map(i => dateFromDays(start + i))).filter(d => not datePickerBlocked(d, calendarAt(ok, 0), calendarAt(ok, 1), unavailable)).concat([dateFromDays(start)]))
+fn datePickerOpeningAt(month: string, selected: string[], ok: string[], count: number, unavailable: DateMatcher[]): DatePickerOpening = DatePickerOpening(month=month, focus=datePickerFocusFrom(selected.concat([calendarAt(ok, 3)]), dateDays(`${month}-01`), dateDays(`${calendarMonthAdd(month, count)}-01`) - 1, dateDays(clampDate(`${month}-01`, calendarAt(ok, 0), calendarAt(ok, 1))), ok, unavailable))
+fn datePickerRevealed(selected: string, ok: string[], shown: string, count: number, pageBy: string): string = selected != "" ? calendarMonthToShow(clampDate(selected, calendarAt(ok, 0), calendarAt(ok, 1)), shown, count, pageBy) : calendarAt(ok, 5) != "" ? monthOf(calendarAt(ok, 5)) : calendarCheckedMonth("", ok, "")
+fn datePickerOpening(selected: string[], ok: string[], shown: string, count: number, pageBy: string, unavailable: DateMatcher[]): DatePickerOpening = datePickerOpeningAt(datePickerRevealed(calendarFirst(selected), ok, shown, count, pageBy), selected, ok, count, unavailable)
+fn datePickerOwns(id: string, other: string): bool = other == `${id}-content` or other.startsWith(`${id}-calendar-`) or other.startsWith(`${id}-preset-`)
+fn datePickerWhy(why: string, lost: bool): string = why != "" ? why : lost ? "outside-press" : "imperative"
+fn datePickerLeaving(why: string, tabbed: bool): string = why != "" ? why : tabbed ? "focus-out" : "outside-press"
+fn datePickerName(labels: DatePickerLabels, date: string): string = date == "" ? labels.choose : `${labels.choose}, ${formatDate(date, 0, "medium")}`
+fn dateRangeName(labels: DatePickerLabels, dates: string[]): string = dates.length != 2 ? labels.choose : `${labels.choose}, ${formatDate(calendarAt(dates, 0), 0, "medium")} ${labels.to} ${formatDate(calendarAt(dates, 1), 0, "medium")}`
+fn datePickerPresetOff(date: string, size: number, ok: string[], unavailable: DateMatcher[], disabled: bool, readOnly: bool): bool = disabled or readOnly or size > 1 or (size == 1 and (date == "" or datePickerBlocked(date, calendarAt(ok, 0), calendarAt(ok, 1), unavailable)))
+
+fn dateRangeFull(date: string): bool = date != "" and date != "x"
+fn dateRangeAt(dates: string[], anchor: string, at: number): string = anchor != "" ? (at == 0 ? anchor : "") : calendarAt(dates, at)
+fn dateRangeAllowed(start: string, end: string, unavailable: DateMatcher[], minDays: number, maxDays: number, allowUnavailable: bool): bool = (allowUnavailable or not matchesDateOn(start, dateWeekday(start), unavailable)) and calendarRangeAllows(calendarRangeLimits(start, unavailable, minDays, maxDays, allowUnavailable), end)
+fn dateRangeBad(index: number, bad: bool[]): DateRangeCommit = DateRangeCommit(kind="bad", value=[], texts=[], bad=[0, 1].map(at => at == index or bad.at(at) == some(true)), anchor="", reveal="")
+fn dateRangeOne(index: number, texts: string[], bad: bool[], ends: string[], format: DateInputFormat): DateRangeCommit = DateRangeCommit(kind="one", value=[], texts=[0, 1].map(at => dateRangeFull(calendarAt(ends, at)) ? datePickerText(calendarAt(ends, at), format) : calendarAt(ends, at) == "" ? "" : calendarAt(texts, at)), bad=[0, 1].map(at => at != index and bad.at(at) == some(true)), anchor=(dateRangeFull(calendarAt(ends, 0)) ? calendarAt(ends, 0) : ""), reveal=(dateRangeFull(calendarAt(ends, index)) ? calendarAt(ends, index) : ""))
+fn dateRangeJudged(index: number, texts: string[], bad: bool[], ends: string[], format: DateInputFormat, parsed: string, start: string, end: string, ok: string[], unavailable: DateMatcher[], minDays: number, maxDays: number, allowUnavailable: bool): DateRangeCommit = parsed == "x" or (parsed != "" and datePickerBlocked(parsed, calendarAt(ok, 0), calendarAt(ok, 1), unavailable)) ? dateRangeBad(index, bad) : dateRangeFull(start) and dateRangeFull(end) ? (start > end or not dateRangeAllowed(start, end, unavailable, minDays, maxDays, allowUnavailable) ? dateRangeBad(index, bad) : DateRangeCommit(kind="both", value=[start, end], texts=[], bad=[false, false], anchor="", reveal=parsed)) : start == "" and end == "" ? DateRangeCommit(kind="none", value=[], texts=[], bad=[false, false], anchor="", reveal="") : dateRangeOne(index, texts, bad, ends, format)
+fn dateRangeEnds(index: number, texts: string[], typed: bool[], dates: string[], anchor: string, format: DateInputFormat, today: string): string[] = [0, 1].map(at => at == index or typed.at(at) == some(true) ? datePickerParse(calendarAt(texts, at), format, today) : dateRangeAt(dates, anchor, at))
+fn dateRangeCommitWith(index: number, texts: string[], bad: bool[], ends: string[], format: DateInputFormat, ok: string[], unavailable: DateMatcher[], minDays: number, maxDays: number, allowUnavailable: bool): DateRangeCommit = dateRangeJudged(index, texts, bad, ends, format, calendarAt(ends, index), calendarAt(ends, 0), calendarAt(ends, 1), ok, unavailable, minDays, maxDays, allowUnavailable)
+fn dateRangeCommit(index: number, texts: string[], typed: bool[], bad: bool[], dates: string[], anchor: string, format: DateInputFormat, ok: string[], unavailable: DateMatcher[], minDays: number, maxDays: number, allowUnavailable: bool): DateRangeCommit = dateRangeCommitWith(index, texts, bad, dateRangeEnds(index, texts, typed, dates, anchor, format, calendarAt(ok, 3)), format, ok, unavailable, minDays, maxDays, allowUnavailable)
+fn dateRangePresetOff(value: string[], dates: string[], ok: string[], unavailable: DateMatcher[], minDays: number, maxDays: number, allowUnavailable: bool, disabled: bool, readOnly: bool): bool = disabled or readOnly or (value.length > 0 and (value.length != 2 or dates.length != 2 or datePickerBlocked(calendarAt(dates, 0), calendarAt(ok, 0), calendarAt(ok, 1), unavailable) or datePickerBlocked(calendarAt(dates, 1), calendarAt(ok, 0), calendarAt(ok, 1), unavailable) or not dateRangeAllowed(calendarAt(dates, 0), calendarAt(dates, 1), unavailable, minDays, maxDays, allowUnavailable)))
+
+component DatePicker
+  props
+    id: string
+    label: string
+    value: string
+    today: string
+    min: string
+    max: string
+    unavailable: DateMatcher[]
+    format: DateInputFormat
+    hint: string
+    weekStartsOn: number
+    months: number
+    pageBy: enum<"month", "page">
+    fixedWeeks: bool
+    showOutsideDays: bool
+    disabled: bool
+    readOnly: bool
+    closeOnSelect: bool
+    labels: DatePickerLabels
+    direction: enum<"ltr", "rtl">
+    headingLevel: number
+    side: enum<"top", "bottom", "left", "right">
+    align: enum<"start", "center", "end">
+    sideOffset: number
+    onValueChange: action
+    onMonthChange: action
+    onOpenChange: action
+  slot
+  state month = ""
+  state monthFor = value
+  state first = value
+  state draft = ""
+  state draftFor = value
+  state typed = false
+  state bad = false
+  state settling = ""
+  state closing = ""
+  state open = false
+  state touch = false
+  state lost = false
+  state holding = false
+  state fromTrigger = false
+  state keyOpened = false
+  state tabbed = false
+  state why = ""
+  action edited(held: string, text: string)
+    if disabled or readOnly
+      if held != text
+        setRangeText(`${id}-input`, held, 0, 100000)
+    else
+      draft = text
+      typed = true
+      if draftFor != value or text == ""
+        bad = false
+      if draftFor != value
+        draftFor = value
+  action committed(ok: string[], shown: string)
+    if typed and draftFor == value
+      let next = datePickerCommitted(draft, format, ok, unavailable)
+      if next == "x"
+        bad = true
+      else
+        typed = false
+        bad = false
+        if next != calendarAt(ok, 2)
+          onValueChange(next, "input-commit")
+        let to = next == "" ? shown : calendarMonthToShow(next, shown, calendarMonthCount(months), pageBy)
+        month = to
+        monthFor = next
+        if to != shown
+          onMonthChange(to, "input-commit")
+  action keyedInput(k: string, e: KeyboardEvent)
+    if k == "ArrowDown" and e.altKey and not open
+      preventDefault()
+      keyOpened = true
+      showPopover(`${id}-content`, source=`${id}-trigger`)
+  action picked(shown: string, date: string, allowed: bool)
+    if date != value
+      onValueChange(date, "item-press")
+    month = shown
+    monthFor = date
+    if closeOnSelect
+      settling = date
+      focus(`${id}-content`)
+  action heardCalendar(kind: string, date: string, turn: string, flag: bool)
+    if turn != ""
+      month = turn
+      if not (kind == "turn" and flag)
+        monthFor = value
+      onMonthChange(turn, calendarReason(kind))
+  action entered(e: FocusEvent)
+    let s = settling
+    lost = false
+    holding = false
+    tabbed = false
+    if s != ""
+      settling = ""
+      if value == s
+        closing = "item-press"
+        hidePopover(`${id}-content`)
+      else
+        monthFor = value
+        focus(calendarDayId(`${id}-calendar`, s))
+  action contentKeyed(k: string, e: KeyboardEvent)
+    holding = false
+    tabbed = k == "Tab"
+    if k == "Escape"
+      why = "escape-key"
+  action pointed(e: PointerEvent)
+    touch = e.pointerType == "touch"
+  action keyedTrigger(k: string, e: KeyboardEvent)
+    touch = false
+    tabbed = k == "Tab"
+    if k == "Escape" and open
+      why = "escape-key"
+  action pressed
+    fromTrigger = true
+    if open
+      why = "trigger-press"
+    focus(`${id}-trigger`)
+  action toggled(at: DatePickerOpening, shown: string, e: ToggleEvent)
+    let next = e.newState == "open"
+    open = next
+    if next
+      lost = false
+      why = ""
+      closing = ""
+      month = at.month
+      monthFor = value
+      if touch
+        focus(`${id}-content`)
+      else
+        focus(calendarDayId(`${id}-calendar`, at.focus))
+      onOpenChange(true, fromTrigger or keyOpened ? "trigger-press" : "imperative")
+      if at.month != shown
+        onMonthChange(at.month, "imperative")
+    else
+      let reason = closing != "" ? closing : datePickerWhy(why, lost)
+      if lost or why == "escape-key" or closing != ""
+        focus(`${id}-trigger`)
+      lost = false
+      onOpenChange(false, reason)
+    touch = false
+    fromTrigger = false
+    keyOpened = false
+    holding = false
+    tabbed = false
+  action held(e: PointerEvent)
+    holding = true
+  action released(e: PointerEvent)
+    holding = false
+  action clicked
+    holding = false
+  action left(e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        if open and not holding and not datePickerOwns(id, other) and other != `${id}-trigger`
+          why = datePickerLeaving(why, tabbed)
+          hidePopover(`${id}-content`)
+      case none
+        if open
+          lost = true
+  action triggerLeft(e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        if open and not holding and not datePickerOwns(id, other)
+          why = datePickerLeaving(why, tabbed)
+          hidePopover(`${id}-content`)
+      case none
+        if open
+          lost = true
+  view
+    for ok in [calendarChecked([min, max, value, today, `${monthFor == value ? month : ""}-01`, first])] key="ok"
+      for shown in [calendarCheckedMonth(monthFor == value ? month : "", ok, calendarAt(ok, 2))] key="shown"
+        for at in [datePickerOpening([calendarAt(ok, 2)], ok, shown, calendarMonthCount(months), pageBy, unavailable)] key="at"
+          for text in [typed and draftFor == value ? draft : datePickerText(calendarAt(ok, 2), format)] key="text"
+            column id=id testId=id gap=4 align-items="flex-start" max-width="100%" min-width=0
+              row gap=4 align-items="stretch" max-width="100%" min-width=0
+                input id=`${id}-input` testId=`${id}-input` value=text aria-label=label aria-invalid=(typed and draftFor == value and bad) border-color=(typed and draftFor == value and bad ? "-exact-system-red" : "-exact-separator") input=edited(text) submit=committed(ok, shown) blur=committed(ok, shown) type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck=false disabled=disabled readonly=readOnly key=keyedInput min-width=0 width="9rem" flex-shrink=1 box-sizing="border-box" padding=4 border-width=1 border-style="solid" border-radius=6 aria-describedby=(hint == "" ? "" : `${id}-hint`)
+                button id=`${id}-trigger` testId=`${id}-trigger` aria-label=datePickerName(labels, calendarAt(ok, 2)) popovertarget=`${id}-content` aria-haspopup="dialog" aria-expanded=open aria-controls=`${id}-content` disabled=disabled pointerdown=pointed keycapture=keyedTrigger press=pressed focusout=triggerLeft flex-shrink=0
+                  text "▾" aria-hidden=true
+                column id=`${id}-content` testId=`${id}-content` popover="auto" role="dialog" tabindex=-1 aria-label=labels.choose position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) margin=0 margin-top=popoverMarginTop(side, align, sideOffset) margin-bottom=popoverMarginBottom(side, align, sideOffset) margin-left=popoverMarginLeft(side, align, sideOffset) margin-right=popoverMarginRight(side, align, sideOffset) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(11rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch" focusin=entered focusout=left toggle=toggled(at, shown) pointerdown=held pointerup=released keycapture=contentKeyed press=clicked
+                  CalendarFrame(id=`${id}-calendar`, marks=calendarNoMarks([value]), shown=shown, count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), today=today, start=calendarWeekStart(weekStartsOn), labels=labels.calendar, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked(shown), onEvent=heardCalendar)
+                  children
+              if hint != ""
+                text hint id=`${id}-hint` testId=`${id}-hint` color="-exact-secondary-label" font="-exact-footnote"
+
+component UncontrolledDatePicker
+  props
+    id: string
+    label: string
+    defaultValue: string
+    today: string
+    min: string
+    max: string
+    unavailable: DateMatcher[]
+    format: DateInputFormat
+    hint: string
+    weekStartsOn: number
+    months: number
+    pageBy: enum<"month", "page">
+    fixedWeeks: bool
+    showOutsideDays: bool
+    disabled: bool
+    readOnly: bool
+    closeOnSelect: bool
+    labels: DatePickerLabels
+    direction: enum<"ltr", "rtl">
+    headingLevel: number
+    side: enum<"top", "bottom", "left", "right">
+    align: enum<"start", "center", "end">
+    sideOffset: number
+    onValueChange: action
+    onMonthChange: action
+    onOpenChange: action
+  state value = defaultValue
+  action chose(next: string, reason: string)
+    value = next
+    onValueChange(next, reason)
+  view
+    DatePicker(id=id, label=label, value=value, today=today, min=min, max=max, unavailable=unavailable, format=format, hint=hint, weekStartsOn=weekStartsOn, months=months, pageBy=pageBy, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, disabled=disabled, readOnly=readOnly, closeOnSelect=closeOnSelect, labels=labels, direction=direction, headingLevel=headingLevel, side=side, align=align, sideOffset=sideOffset, onValueChange=chose, onMonthChange=onMonthChange, onOpenChange=onOpenChange)
+
+component PresetDatePicker
+  props
+    id: string
+    label: string
+    value: string
+    presets: DatePickerPreset[]
+    today: string
+    min: string
+    max: string
+    unavailable: DateMatcher[]
+    format: DateInputFormat
+    hint: string
+    weekStartsOn: number
+    months: number
+    pageBy: enum<"month", "page">
+    fixedWeeks: bool
+    showOutsideDays: bool
+    disabled: bool
+    readOnly: bool
+    closeOnSelect: bool
+    labels: DatePickerLabels
+    direction: enum<"ltr", "rtl">
+    headingLevel: number
+    side: enum<"top", "bottom", "left", "right">
+    align: enum<"start", "center", "end">
+    sideOffset: number
+    onValueChange: action
+    onMonthChange: action
+    onOpenChange: action
+  state month = ""
+  state monthFor = value
+  state first = value
+  state draft = ""
+  state draftFor = value
+  state typed = false
+  state bad = false
+  state settling = ""
+  state closing = ""
+  state open = false
+  state touch = false
+  state lost = false
+  state holding = false
+  state fromTrigger = false
+  state keyOpened = false
+  state tabbed = false
+  state why = ""
+  action edited(held: string, text: string)
+    if disabled or readOnly
+      if held != text
+        setRangeText(`${id}-input`, held, 0, 100000)
+    else
+      draft = text
+      typed = true
+      if draftFor != value or text == ""
+        bad = false
+      if draftFor != value
+        draftFor = value
+  action committed(ok: string[], shown: string)
+    if typed and draftFor == value
+      let next = datePickerCommitted(draft, format, ok, unavailable)
+      if next == "x"
+        bad = true
+      else
+        typed = false
+        bad = false
+        if next != calendarAt(ok, 2)
+          onValueChange(next, "input-commit")
+        let to = next == "" ? shown : calendarMonthToShow(next, shown, calendarMonthCount(months), pageBy)
+        month = to
+        monthFor = next
+        if to != shown
+          onMonthChange(to, "input-commit")
+  action keyedInput(k: string, e: KeyboardEvent)
+    if k == "ArrowDown" and e.altKey and not open
+      preventDefault()
+      keyOpened = true
+      showPopover(`${id}-content`, source=`${id}-trigger`)
+  action picked(shown: string, date: string, allowed: bool)
+    if date != value
+      onValueChange(date, "item-press")
+    month = shown
+    monthFor = date
+    if closeOnSelect
+      settling = date
+      focus(`${id}-content`)
+  action heardCalendar(kind: string, date: string, turn: string, flag: bool)
+    if turn != ""
+      month = turn
+      if not (kind == "turn" and flag)
+        monthFor = value
+      onMonthChange(turn, calendarReason(kind))
+  action entered(e: FocusEvent)
+    let s = settling
+    lost = false
+    holding = false
+    tabbed = false
+    if s != ""
+      settling = ""
+      if value == s
+        closing = "item-press"
+        hidePopover(`${id}-content`)
+      else
+        monthFor = value
+        focus(calendarDayId(`${id}-calendar`, s))
+  action contentKeyed(k: string, e: KeyboardEvent)
+    holding = false
+    tabbed = k == "Tab"
+    if k == "Escape"
+      why = "escape-key"
+  action pointed(e: PointerEvent)
+    touch = e.pointerType == "touch"
+  action keyedTrigger(k: string, e: KeyboardEvent)
+    touch = false
+    tabbed = k == "Tab"
+    if k == "Escape" and open
+      why = "escape-key"
+  action pressed
+    fromTrigger = true
+    if open
+      why = "trigger-press"
+    focus(`${id}-trigger`)
+  action toggled(at: DatePickerOpening, shown: string, e: ToggleEvent)
+    let next = e.newState == "open"
+    open = next
+    if next
+      lost = false
+      why = ""
+      closing = ""
+      month = at.month
+      monthFor = value
+      if touch
+        focus(`${id}-content`)
+      else
+        focus(calendarDayId(`${id}-calendar`, at.focus))
+      onOpenChange(true, fromTrigger or keyOpened ? "trigger-press" : "imperative")
+      if at.month != shown
+        onMonthChange(at.month, "imperative")
+    else
+      let reason = closing != "" ? closing : datePickerWhy(why, lost)
+      if lost or why == "escape-key" or closing != ""
+        focus(`${id}-trigger`)
+      lost = false
+      onOpenChange(false, reason)
+    touch = false
+    fromTrigger = false
+    keyOpened = false
+    holding = false
+    tabbed = false
+  action held(e: PointerEvent)
+    holding = true
+  action released(e: PointerEvent)
+    holding = false
+  action clicked
+    holding = false
+  action left(e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        if open and not holding and not datePickerOwns(id, other) and other != `${id}-trigger`
+          why = datePickerLeaving(why, tabbed)
+          hidePopover(`${id}-content`)
+      case none
+        if open
+          lost = true
+  action triggerLeft(e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        if open and not holding and not datePickerOwns(id, other)
+          why = datePickerLeaving(why, tabbed)
+          hidePopover(`${id}-content`)
+      case none
+        if open
+          lost = true
+  action choosePreset(date: string, off: bool, shown: string)
+    if not off
+      typed = false
+      bad = false
+      if date != value
+        onValueChange(date, "preset-press")
+      let to = date == "" ? shown : calendarMonthToShow(date, shown, calendarMonthCount(months), pageBy)
+      month = to
+      monthFor = date
+      if to != shown
+        onMonthChange(to, "preset-press")
+      if closeOnSelect
+        closing = "preset-press"
+        hidePopover(`${id}-content`)
+  view
+    for ok in [calendarChecked([min, max, value, today, `${monthFor == value ? month : ""}-01`, first])] key="ok"
+      for shown in [calendarCheckedMonth(monthFor == value ? month : "", ok, calendarAt(ok, 2))] key="shown"
+        for at in [datePickerOpening([calendarAt(ok, 2)], ok, shown, calendarMonthCount(months), pageBy, unavailable)] key="at"
+          for text in [typed and draftFor == value ? draft : datePickerText(calendarAt(ok, 2), format)] key="text"
+            column id=id testId=id gap=4 align-items="flex-start" max-width="100%" min-width=0
+              row gap=4 align-items="stretch" max-width="100%" min-width=0
+                input id=`${id}-input` testId=`${id}-input` value=text aria-label=label aria-invalid=(typed and draftFor == value and bad) border-color=(typed and draftFor == value and bad ? "-exact-system-red" : "-exact-separator") input=edited(text) submit=committed(ok, shown) blur=committed(ok, shown) type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck=false disabled=disabled readonly=readOnly key=keyedInput min-width=0 width="9rem" flex-shrink=1 box-sizing="border-box" padding=4 border-width=1 border-style="solid" border-radius=6 aria-describedby=(hint == "" ? "" : `${id}-hint`)
+                button id=`${id}-trigger` testId=`${id}-trigger` aria-label=datePickerName(labels, calendarAt(ok, 2)) popovertarget=`${id}-content` aria-haspopup="dialog" aria-expanded=open aria-controls=`${id}-content` disabled=disabled pointerdown=pointed keycapture=keyedTrigger press=pressed focusout=triggerLeft flex-shrink=0
+                  text "▾" aria-hidden=true
+                column id=`${id}-content` testId=`${id}-content` popover="auto" role="dialog" tabindex=-1 aria-label=labels.choose position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) margin=0 margin-top=popoverMarginTop(side, align, sideOffset) margin-bottom=popoverMarginBottom(side, align, sideOffset) margin-left=popoverMarginLeft(side, align, sideOffset) margin-right=popoverMarginRight(side, align, sideOffset) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(11rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch" focusin=entered focusout=left toggle=toggled(at, shown) pointerdown=held pointerup=released keycapture=contentKeyed press=clicked
+                  CalendarFrame(id=`${id}-calendar`, marks=calendarNoMarks([value]), shown=shown, count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), today=today, start=calendarWeekStart(weekStartsOn), labels=labels.calendar, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked(shown), onEvent=heardCalendar)
+                  for checked in [calendarChecked(presets.map(p => calendarFirst(p.value)))] key="checked"
+                    for offs in [presets.map((p, i) => datePickerPresetOff(calendarAt(checked, i), p.value.length, ok, unavailable, disabled, readOnly))] key="offs"
+                      row gap=8 flex-wrap="wrap" max-width="100%"
+                        for p, i in presets key=p.label
+                          button p.label id=`${id}-preset-${i}` testId=`${id}-preset-${i}` aria-pressed=(calendarFirst(p.value) == calendarAt(ok, 2)) disabled=(offs.at(i) == some(true)) press=choosePreset(calendarAt(checked, i), offs.at(i) == some(true), shown)
+              if hint != ""
+                text hint id=`${id}-hint` testId=`${id}-hint` color="-exact-secondary-label" font="-exact-footnote"
+
+component DateRangePicker
+  props
+    id: string
+    startLabel: string
+    endLabel: string
+    value: string[]
+    today: string
+    min: string
+    max: string
+    unavailable: DateMatcher[]
+    minDays: number
+    maxDays: number
+    allowUnavailable: bool
+    format: DateInputFormat
+    hint: string
+    weekStartsOn: number
+    months: number
+    pageBy: enum<"month", "page">
+    fixedWeeks: bool
+    showOutsideDays: bool
+    disabled: bool
+    readOnly: bool
+    closeOnSelect: bool
+    labels: DatePickerLabels
+    direction: enum<"ltr", "rtl">
+    headingLevel: number
+    side: enum<"top", "bottom", "left", "right">
+    align: enum<"start", "center", "end">
+    sideOffset: number
+    onValueChange: action
+    onMonthChange: action
+    onOpenChange: action
+  slot
+  state month = ""
+  state monthFor = value
+  state first = calendarFirst(value)
+  state startText = ""
+  state endText = ""
+  state startTyped = false
+  state endTyped = false
+  state startBad = false
+  state endBad = false
+  state draftFor = value
+  state kept = false
+  state keptFor = value
+  state anchor = ""
+  state hover = ""
+  state anchorFor = value
+  state settling = value
+  state settlingDay = ""
+  state closing = ""
+  state open = false
+  state touch = false
+  state lost = false
+  state holding = false
+  state fromTrigger = false
+  state keyOpened = false
+  state tabbed = false
+  state why = ""
+  action edited(index: number, held: string, text: string)
+    let fresh = draftFor == value or (kept and keptFor == value)
+    if disabled or readOnly
+      if held != text
+        setRangeText(index == 0 ? `${id}-start` : `${id}-end`, held, 0, 100000)
+    else
+      if index == 0
+        startText = text
+        startTyped = true
+        if not fresh
+          endTyped = false
+      else
+        endText = text
+        endTyped = true
+        if not fresh
+          startTyped = false
+      if not fresh or (index == 0 and text == "")
+        startBad = false
+      if not fresh or (index == 1 and text == "")
+        endBad = false
+      if not fresh
+        draftFor = value
+        kept = false
+  action committed(index: number, ok: string[], dates: string[], live: string, shown: string)
+    if (index == 0 ? startTyped : endTyped) and (draftFor == value or (kept and keptFor == value))
+      let r = dateRangeCommit(index, [startText, endText], [startTyped, endTyped], [startBad, endBad], dates, live, format, ok, unavailable, minDays, maxDays, allowUnavailable)
+      startBad = r.bad.at(0) == some(true)
+      endBad = r.bad.at(1) == some(true)
+      if r.kind != "bad"
+        if r.value != dates
+          onValueChange(r.value, "input-commit")
+        anchor = r.anchor
+        hover = r.anchor
+        anchorFor = r.value
+        startTyped = r.kind == "one"
+        endTyped = r.kind == "one"
+        kept = r.kind == "one"
+        keptFor = value
+        if r.kind == "one"
+          startText = calendarAt(r.texts, 0)
+          endText = calendarAt(r.texts, 1)
+          draftFor = r.value
+        let to = r.reveal == "" ? shown : calendarMonthToShow(r.reveal, shown, calendarMonthCount(months), pageBy)
+        month = to
+        monthFor = r.value
+        if to != shown
+          onMonthChange(to, "input-commit")
+  action keyedInput(k: string, e: KeyboardEvent)
+    if k == "ArrowDown" and e.altKey and not open
+      preventDefault()
+      keyOpened = true
+      showPopover(`${id}-content`, source=`${id}-trigger`)
+  action picked(live: string, dates: string[], shown: string, date: string, allowed: bool)
+    if live == ""
+      anchor = date
+      hover = date
+      anchorFor = value
+      kept = false
+    else if allowed
+      anchor = ""
+      hover = ""
+      if calendarRangeTo(live, date) != dates
+        onValueChange(calendarRangeTo(live, date), "item-press")
+      month = shown
+      monthFor = calendarRangeTo(live, date)
+      if closeOnSelect
+        settling = calendarRangeTo(live, date)
+        settlingDay = date
+        focus(`${id}-content`)
+  action heardCalendar(kind: string, date: string, turn: string, flag: bool)
+    if kind == "escape"
+      if flag
+        preventDefault()
+        why = ""
+      anchor = ""
+      hover = ""
+    else if (kind == "hover" and flag) or kind == "move"
+      hover = date
+    if turn != ""
+      month = turn
+      if not (kind == "turn" and flag)
+        monthFor = value
+      onMonthChange(turn, calendarReason(kind))
+  action entered(e: FocusEvent)
+    let d = settlingDay
+    lost = false
+    holding = false
+    tabbed = false
+    if d != ""
+      settlingDay = ""
+      if value == settling
+        closing = "item-press"
+        hidePopover(`${id}-content`)
+      else
+        monthFor = value
+        focus(calendarDayId(`${id}-calendar`, d))
+  action contentKeyed(k: string, e: KeyboardEvent)
+    holding = false
+    tabbed = k == "Tab"
+    if k == "Escape"
+      why = "escape-key"
+  action pointed(e: PointerEvent)
+    touch = e.pointerType == "touch"
+  action keyedTrigger(k: string, e: KeyboardEvent)
+    touch = false
+    tabbed = k == "Tab"
+    if k == "Escape" and open
+      why = "escape-key"
+  action pressed
+    fromTrigger = true
+    if open
+      why = "trigger-press"
+    focus(`${id}-trigger`)
+  action toggled(at: DatePickerOpening, shown: string, e: ToggleEvent)
+    let next = e.newState == "open"
+    open = next
+    if next
+      lost = false
+      why = ""
+      closing = ""
+      month = at.month
+      monthFor = value
+      if touch
+        focus(`${id}-content`)
+      else
+        focus(calendarDayId(`${id}-calendar`, at.focus))
+      onOpenChange(true, fromTrigger or keyOpened ? "trigger-press" : "imperative")
+      if at.month != shown
+        onMonthChange(at.month, "imperative")
+    else
+      let reason = closing != "" ? closing : datePickerWhy(why, lost)
+      if lost or why == "escape-key" or closing != ""
+        focus(`${id}-trigger`)
+      lost = false
+      onOpenChange(false, reason)
+    touch = false
+    fromTrigger = false
+    keyOpened = false
+    holding = false
+    tabbed = false
+  action held(e: PointerEvent)
+    holding = true
+  action released(e: PointerEvent)
+    holding = false
+  action clicked
+    holding = false
+  action left(e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        if open and not holding and not datePickerOwns(id, other) and other != `${id}-trigger`
+          why = datePickerLeaving(why, tabbed)
+          hidePopover(`${id}-content`)
+      case none
+        if open
+          lost = true
+  action triggerLeft(e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        if open and not holding and not datePickerOwns(id, other)
+          why = datePickerLeaving(why, tabbed)
+          hidePopover(`${id}-content`)
+      case none
+        if open
+          lost = true
+  view
+    for ok in [calendarChecked([min, max, "", today, `${monthFor == value ? month : ""}-01`, first])] key="ok"
+      for dates in [calendarRangeValue(value)] key="dates"
+        for live in [anchorFor == value or (kept and keptFor == value) ? anchor : ""] key="live"
+          for shown in [calendarCheckedMonth(monthFor == value ? month : "", ok, calendarFirst(dates))] key="shown"
+            for at in [datePickerOpening(dates, ok, shown, calendarMonthCount(months), pageBy, unavailable)] key="at"
+              for fresh in [draftFor == value or (kept and keptFor == value)] key="fresh"
+                for ends in [[0, 1].map(k => (k == 0 ? startTyped : endTyped) and fresh ? (k == 0 ? startText : endText) : datePickerText(dateRangeAt(dates, live, k), format))] key="ends"
+                  column id=id testId=id gap=4 align-items="flex-start" max-width="100%" min-width=0
+                    row gap=4 align-items="stretch" flex-wrap="wrap" max-width="100%" min-width=0
+                      input id=`${id}-start` testId=`${id}-start` value=calendarAt(ends, 0) aria-label=startLabel aria-invalid=(startTyped and fresh and startBad) border-color=(startTyped and fresh and startBad ? "-exact-system-red" : "-exact-separator") input=edited(0, calendarAt(ends, 0)) submit=committed(0, ok, dates, live, shown) blur=committed(0, ok, dates, live, shown) type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck=false disabled=disabled readonly=readOnly key=keyedInput min-width=0 width="9rem" flex-shrink=1 box-sizing="border-box" padding=4 border-width=1 border-style="solid" border-radius=6 aria-describedby=(hint == "" ? "" : `${id}-hint`)
+                      text "–" aria-hidden=true
+                      input id=`${id}-end` testId=`${id}-end` value=calendarAt(ends, 1) aria-label=endLabel aria-invalid=(endTyped and fresh and endBad) border-color=(endTyped and fresh and endBad ? "-exact-system-red" : "-exact-separator") input=edited(1, calendarAt(ends, 1)) submit=committed(1, ok, dates, live, shown) blur=committed(1, ok, dates, live, shown) type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck=false disabled=disabled readonly=readOnly key=keyedInput min-width=0 width="9rem" flex-shrink=1 box-sizing="border-box" padding=4 border-width=1 border-style="solid" border-radius=6 aria-describedby=(hint == "" ? "" : `${id}-hint`)
+                      button id=`${id}-trigger` testId=`${id}-trigger` aria-label=dateRangeName(labels, dates) popovertarget=`${id}-content` aria-haspopup="dialog" aria-expanded=open aria-controls=`${id}-content` disabled=disabled pointerdown=pointed keycapture=keyedTrigger press=pressed focusout=triggerLeft flex-shrink=0
+                        text "▾" aria-hidden=true
+                      column id=`${id}-content` testId=`${id}-content` popover="auto" role="dialog" tabindex=-1 aria-label=labels.choose position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) margin=0 margin-top=popoverMarginTop(side, align, sideOffset) margin-bottom=popoverMarginBottom(side, align, sideOffset) margin-left=popoverMarginLeft(side, align, sideOffset) margin-right=popoverMarginRight(side, align, sideOffset) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(11rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch" focusin=entered focusout=left toggle=toggled(at, shown) pointerdown=held pointerup=released keycapture=contentKeyed press=clicked
+                        CalendarFrame(id=`${id}-calendar`, marks=calendarRangeMarks(dates, hover, calendarRangeLimits(live, unavailable, minDays, maxDays, allowUnavailable)), shown=shown, count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), today=today, start=calendarWeekStart(weekStartsOn), labels=labels.calendar, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked(live, dates, shown), onEvent=heardCalendar)
+                        children
+                    if hint != ""
+                      text hint id=`${id}-hint` testId=`${id}-hint` color="-exact-secondary-label" font="-exact-footnote"
+
+component UncontrolledDateRangePicker
+  props
+    id: string
+    startLabel: string
+    endLabel: string
+    defaultValue: string[]
+    today: string
+    min: string
+    max: string
+    unavailable: DateMatcher[]
+    minDays: number
+    maxDays: number
+    allowUnavailable: bool
+    format: DateInputFormat
+    hint: string
+    weekStartsOn: number
+    months: number
+    pageBy: enum<"month", "page">
+    fixedWeeks: bool
+    showOutsideDays: bool
+    disabled: bool
+    readOnly: bool
+    closeOnSelect: bool
+    labels: DatePickerLabels
+    direction: enum<"ltr", "rtl">
+    headingLevel: number
+    side: enum<"top", "bottom", "left", "right">
+    align: enum<"start", "center", "end">
+    sideOffset: number
+    onValueChange: action
+    onMonthChange: action
+    onOpenChange: action
+  state value = defaultValue
+  action chose(next: string[], reason: string)
+    value = next
+    onValueChange(next, reason)
+  view
+    DateRangePicker(id=id, startLabel=startLabel, endLabel=endLabel, value=value, today=today, min=min, max=max, unavailable=unavailable, minDays=minDays, maxDays=maxDays, allowUnavailable=allowUnavailable, format=format, hint=hint, weekStartsOn=weekStartsOn, months=months, pageBy=pageBy, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, disabled=disabled, readOnly=readOnly, closeOnSelect=closeOnSelect, labels=labels, direction=direction, headingLevel=headingLevel, side=side, align=align, sideOffset=sideOffset, onValueChange=chose, onMonthChange=onMonthChange, onOpenChange=onOpenChange)
+
+component PresetDateRangePicker
+  props
+    id: string
+    startLabel: string
+    endLabel: string
+    value: string[]
+    presets: DatePickerPreset[]
+    today: string
+    min: string
+    max: string
+    unavailable: DateMatcher[]
+    minDays: number
+    maxDays: number
+    allowUnavailable: bool
+    format: DateInputFormat
+    hint: string
+    weekStartsOn: number
+    months: number
+    pageBy: enum<"month", "page">
+    fixedWeeks: bool
+    showOutsideDays: bool
+    disabled: bool
+    readOnly: bool
+    closeOnSelect: bool
+    labels: DatePickerLabels
+    direction: enum<"ltr", "rtl">
+    headingLevel: number
+    side: enum<"top", "bottom", "left", "right">
+    align: enum<"start", "center", "end">
+    sideOffset: number
+    onValueChange: action
+    onMonthChange: action
+    onOpenChange: action
+  state month = ""
+  state monthFor = value
+  state first = calendarFirst(value)
+  state startText = ""
+  state endText = ""
+  state startTyped = false
+  state endTyped = false
+  state startBad = false
+  state endBad = false
+  state draftFor = value
+  state kept = false
+  state keptFor = value
+  state anchor = ""
+  state hover = ""
+  state anchorFor = value
+  state settling = value
+  state settlingDay = ""
+  state closing = ""
+  state open = false
+  state touch = false
+  state lost = false
+  state holding = false
+  state fromTrigger = false
+  state keyOpened = false
+  state tabbed = false
+  state why = ""
+  action edited(index: number, held: string, text: string)
+    let fresh = draftFor == value or (kept and keptFor == value)
+    if disabled or readOnly
+      if held != text
+        setRangeText(index == 0 ? `${id}-start` : `${id}-end`, held, 0, 100000)
+    else
+      if index == 0
+        startText = text
+        startTyped = true
+        if not fresh
+          endTyped = false
+      else
+        endText = text
+        endTyped = true
+        if not fresh
+          startTyped = false
+      if not fresh or (index == 0 and text == "")
+        startBad = false
+      if not fresh or (index == 1 and text == "")
+        endBad = false
+      if not fresh
+        draftFor = value
+        kept = false
+  action committed(index: number, ok: string[], dates: string[], live: string, shown: string)
+    if (index == 0 ? startTyped : endTyped) and (draftFor == value or (kept and keptFor == value))
+      let r = dateRangeCommit(index, [startText, endText], [startTyped, endTyped], [startBad, endBad], dates, live, format, ok, unavailable, minDays, maxDays, allowUnavailable)
+      startBad = r.bad.at(0) == some(true)
+      endBad = r.bad.at(1) == some(true)
+      if r.kind != "bad"
+        if r.value != dates
+          onValueChange(r.value, "input-commit")
+        anchor = r.anchor
+        hover = r.anchor
+        anchorFor = r.value
+        startTyped = r.kind == "one"
+        endTyped = r.kind == "one"
+        kept = r.kind == "one"
+        keptFor = value
+        if r.kind == "one"
+          startText = calendarAt(r.texts, 0)
+          endText = calendarAt(r.texts, 1)
+          draftFor = r.value
+        let to = r.reveal == "" ? shown : calendarMonthToShow(r.reveal, shown, calendarMonthCount(months), pageBy)
+        month = to
+        monthFor = r.value
+        if to != shown
+          onMonthChange(to, "input-commit")
+  action keyedInput(k: string, e: KeyboardEvent)
+    if k == "ArrowDown" and e.altKey and not open
+      preventDefault()
+      keyOpened = true
+      showPopover(`${id}-content`, source=`${id}-trigger`)
+  action picked(live: string, dates: string[], shown: string, date: string, allowed: bool)
+    if live == ""
+      anchor = date
+      hover = date
+      anchorFor = value
+      kept = false
+    else if allowed
+      anchor = ""
+      hover = ""
+      if calendarRangeTo(live, date) != dates
+        onValueChange(calendarRangeTo(live, date), "item-press")
+      month = shown
+      monthFor = calendarRangeTo(live, date)
+      if closeOnSelect
+        settling = calendarRangeTo(live, date)
+        settlingDay = date
+        focus(`${id}-content`)
+  action heardCalendar(kind: string, date: string, turn: string, flag: bool)
+    if kind == "escape"
+      if flag
+        preventDefault()
+        why = ""
+      anchor = ""
+      hover = ""
+    else if (kind == "hover" and flag) or kind == "move"
+      hover = date
+    if turn != ""
+      month = turn
+      if not (kind == "turn" and flag)
+        monthFor = value
+      onMonthChange(turn, calendarReason(kind))
+  action entered(e: FocusEvent)
+    let d = settlingDay
+    lost = false
+    holding = false
+    tabbed = false
+    if d != ""
+      settlingDay = ""
+      if value == settling
+        closing = "item-press"
+        hidePopover(`${id}-content`)
+      else
+        monthFor = value
+        focus(calendarDayId(`${id}-calendar`, d))
+  action contentKeyed(k: string, e: KeyboardEvent)
+    holding = false
+    tabbed = k == "Tab"
+    if k == "Escape"
+      why = "escape-key"
+  action pointed(e: PointerEvent)
+    touch = e.pointerType == "touch"
+  action keyedTrigger(k: string, e: KeyboardEvent)
+    touch = false
+    tabbed = k == "Tab"
+    if k == "Escape" and open
+      why = "escape-key"
+  action pressed
+    fromTrigger = true
+    if open
+      why = "trigger-press"
+    focus(`${id}-trigger`)
+  action toggled(at: DatePickerOpening, shown: string, e: ToggleEvent)
+    let next = e.newState == "open"
+    open = next
+    if next
+      lost = false
+      why = ""
+      closing = ""
+      month = at.month
+      monthFor = value
+      if touch
+        focus(`${id}-content`)
+      else
+        focus(calendarDayId(`${id}-calendar`, at.focus))
+      onOpenChange(true, fromTrigger or keyOpened ? "trigger-press" : "imperative")
+      if at.month != shown
+        onMonthChange(at.month, "imperative")
+    else
+      let reason = closing != "" ? closing : datePickerWhy(why, lost)
+      if lost or why == "escape-key" or closing != ""
+        focus(`${id}-trigger`)
+      lost = false
+      onOpenChange(false, reason)
+    touch = false
+    fromTrigger = false
+    keyOpened = false
+    holding = false
+    tabbed = false
+  action held(e: PointerEvent)
+    holding = true
+  action released(e: PointerEvent)
+    holding = false
+  action clicked
+    holding = false
+  action left(e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        if open and not holding and not datePickerOwns(id, other) and other != `${id}-trigger`
+          why = datePickerLeaving(why, tabbed)
+          hidePopover(`${id}-content`)
+      case none
+        if open
+          lost = true
+  action triggerLeft(e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        if open and not holding and not datePickerOwns(id, other)
+          why = datePickerLeaving(why, tabbed)
+          hidePopover(`${id}-content`)
+      case none
+        if open
+          lost = true
+  action choosePreset(picked: string[], off: bool, shown: string, current: string[])
+    if not off
+      startTyped = false
+      endTyped = false
+      startBad = false
+      endBad = false
+      anchor = ""
+      hover = ""
+      kept = false
+      if picked != current
+        onValueChange(picked, "preset-press")
+      let to = picked.length == 0 ? shown : calendarMonthToShow(calendarFirst(picked), shown, calendarMonthCount(months), pageBy)
+      month = to
+      monthFor = picked
+      if to != shown
+        onMonthChange(to, "preset-press")
+      if closeOnSelect
+        closing = "preset-press"
+        hidePopover(`${id}-content`)
+  view
+    for ok in [calendarChecked([min, max, "", today, `${monthFor == value ? month : ""}-01`, first])] key="ok"
+      for dates in [calendarRangeValue(value)] key="dates"
+        for live in [anchorFor == value or (kept and keptFor == value) ? anchor : ""] key="live"
+          for shown in [calendarCheckedMonth(monthFor == value ? month : "", ok, calendarFirst(dates))] key="shown"
+            for at in [datePickerOpening(dates, ok, shown, calendarMonthCount(months), pageBy, unavailable)] key="at"
+              for fresh in [draftFor == value or (kept and keptFor == value)] key="fresh"
+                for ends in [[0, 1].map(k => (k == 0 ? startTyped : endTyped) and fresh ? (k == 0 ? startText : endText) : datePickerText(dateRangeAt(dates, live, k), format))] key="ends"
+                  column id=id testId=id gap=4 align-items="flex-start" max-width="100%" min-width=0
+                    row gap=4 align-items="stretch" flex-wrap="wrap" max-width="100%" min-width=0
+                      input id=`${id}-start` testId=`${id}-start` value=calendarAt(ends, 0) aria-label=startLabel aria-invalid=(startTyped and fresh and startBad) border-color=(startTyped and fresh and startBad ? "-exact-system-red" : "-exact-separator") input=edited(0, calendarAt(ends, 0)) submit=committed(0, ok, dates, live, shown) blur=committed(0, ok, dates, live, shown) type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck=false disabled=disabled readonly=readOnly key=keyedInput min-width=0 width="9rem" flex-shrink=1 box-sizing="border-box" padding=4 border-width=1 border-style="solid" border-radius=6 aria-describedby=(hint == "" ? "" : `${id}-hint`)
+                      text "–" aria-hidden=true
+                      input id=`${id}-end` testId=`${id}-end` value=calendarAt(ends, 1) aria-label=endLabel aria-invalid=(endTyped and fresh and endBad) border-color=(endTyped and fresh and endBad ? "-exact-system-red" : "-exact-separator") input=edited(1, calendarAt(ends, 1)) submit=committed(1, ok, dates, live, shown) blur=committed(1, ok, dates, live, shown) type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck=false disabled=disabled readonly=readOnly key=keyedInput min-width=0 width="9rem" flex-shrink=1 box-sizing="border-box" padding=4 border-width=1 border-style="solid" border-radius=6 aria-describedby=(hint == "" ? "" : `${id}-hint`)
+                      button id=`${id}-trigger` testId=`${id}-trigger` aria-label=dateRangeName(labels, dates) popovertarget=`${id}-content` aria-haspopup="dialog" aria-expanded=open aria-controls=`${id}-content` disabled=disabled pointerdown=pointed keycapture=keyedTrigger press=pressed focusout=triggerLeft flex-shrink=0
+                        text "▾" aria-hidden=true
+                      column id=`${id}-content` testId=`${id}-content` popover="auto" role="dialog" tabindex=-1 aria-label=labels.choose position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) margin=0 margin-top=popoverMarginTop(side, align, sideOffset) margin-bottom=popoverMarginBottom(side, align, sideOffset) margin-left=popoverMarginLeft(side, align, sideOffset) margin-right=popoverMarginRight(side, align, sideOffset) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(11rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch" focusin=entered focusout=left toggle=toggled(at, shown) pointerdown=held pointerup=released keycapture=contentKeyed press=clicked
+                        CalendarFrame(id=`${id}-calendar`, marks=calendarRangeMarks(dates, hover, calendarRangeLimits(live, unavailable, minDays, maxDays, allowUnavailable)), shown=shown, count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), today=today, start=calendarWeekStart(weekStartsOn), labels=labels.calendar, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked(live, dates, shown), onEvent=heardCalendar)
+                        for rows in [presets.map(p => calendarRangeValue(p.value))] key="rows"
+                          for offs in [presets.map((p, i) => dateRangePresetOff(p.value, match rows.at(i) { case some(r) => r, case none => [] }, ok, unavailable, minDays, maxDays, allowUnavailable, disabled, readOnly))] key="offs"
+                            row gap=8 flex-wrap="wrap" max-width="100%"
+                              for p, i in presets key=p.label
+                                button p.label id=`${id}-preset-${i}` testId=`${id}-preset-${i}` aria-pressed=((match rows.at(i) { case some(r) => r, case none => [] }) == dates) disabled=(offs.at(i) == some(true)) press=choosePreset(match rows.at(i) { case some(r) => r, case none => [] }, offs.at(i) == some(true), shown, dates)
+                    if hint != ""
+                      text hint id=`${id}-hint` testId=`${id}-hint` color="-exact-secondary-label" font="-exact-footnote"
+
+component DatePickerClear
+  props
+    id: string
+    picker: string
+    range: bool
+    label: string
+    disabled: bool
+    onClear: action
+  action cleared
+    onClear()
+    setRangeText(range ? `${picker}-start` : `${picker}-input`, "", 0, 100000)
+    if range
+      setRangeText(`${picker}-end`, "", 0, 100000)
+    focus(range ? `${picker}-start` : `${picker}-input`)
+  view
+    button label id=id testId=id disabled=disabled press=cleared
