@@ -1,0 +1,164 @@
+use Calendar, CalendarCell, CalendarLabels, CalendarMonthSelect, CalendarRules, CalendarYearSelect, MultipleCalendar, RangeCalendar, UncontrolledCalendar, UncontrolledMultipleCalendar, UncontrolledRangeCalendar, calendarCellsOf, calendarGrids, calendarLabels, calendarMonthCells, calendarMonthShown, calendarMonthToShow, calendarMultipleMonthShown, calendarRangeMonthShown, calendarMoveDate, calendarRangeAllows, calendarRangeLimits, calendarRangeTo, calendarRangeValue, calendarSorted, calendarStopOf from "exact-ui-sdk/calendar"
+use DateMatcher, firstDayOfWeek, matchAfter, matchBefore, matchDate, matchRange, matchWeekdays, matchesDate from "exact-ui-sdk/date"
+
+fn word(parts: string[], i: number): string = match parts.at(i) { case some(w) => w, case none => "" }
+fn param(cfg: string, name: string): string = word(cfg.split(";").filter(p => p.startsWith(`${name}=`)).map(p => p.slice(name.length + 1)), 0)
+fn has(cfg: string, name: string): bool = cfg.split(";").includes(name)
+fn number(cfg: string, name: string, fallback: number): number = match parseNumber(param(cfg, name)) { case some(n) => n, case none => fallback }
+fn monthsOf(cfg: string): number = param(cfg, "months") == "nan" ? 0 / 0 : param(cfg, "months") == "inf" ? 1 / 0 : number(cfg, "months", 1)
+fn dates(cfg: string): string[] = param(cfg, "value").split(",").filter(d => d != "")
+fn matcher(text: string): DateMatcher = text == "weekends" ? matchWeekdays([0, 6]) : text.startsWith("range:") ? matchRange(word(text.split(":"), 1), word(text.split(":"), 2)) : text.startsWith("before:") ? matchBefore(text.slice(7)) : text.startsWith("after:") ? matchAfter(text.slice(6)) : matchDate(text)
+fn matchers(cfg: string): DateMatcher[] = param(cfg, "unavailable").split(",").filter(t => t != "").map(t => matcher(t))
+fn shown(values: string[]): string = values.length == 0 ? "null" : `[${values.map(v => `"${v}"`).join(",")}]`
+fn shownOne(value: string): string = value == "" ? "null" : `"${value}"`
+fn english(): CalendarLabels = calendarLabels("Previous month", "Next month", ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])
+fn englishMonths(): string[] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+fn germanMonths(): string[] = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"]
+fn german(): CalendarLabels = calendarLabels("Voriger Monat", "Nächster Monat", ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"])
+
+fn cell(c: string[], i: number): string = word(c, i)
+fn num(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn specOne(part: string): DateMatcher = part.startsWith("d:") ? matchDate(part.slice(2)) : part.startsWith("r:") ? matchRange(word(part.split(":"), 1), word(part.split(":"), 2)) : part.startsWith("w:") ? matchWeekdays(part.slice(2).split(".").map(w => num(w))) : part.startsWith("b:") ? matchBefore(part.slice(2)) : matchAfter(part.slice(2))
+fn spec(text: string): DateMatcher[] = text.split("+").filter(p => p != "").map(p => specOne(p))
+fn noRules(): CalendarRules = CalendarRules(min="", max="", unavailable=[], disabled=false, readOnly=false)
+fn cellText(c: CalendarCell): string = `${c.date}${c.outside ? "o" : ""}${c.hidden ? "h" : ""}`
+fn gridAnswer(c: string[]): string = calendarMonthCells(cell(c, 1), cell(c, 5) == "1" ? 0 : 1, cell(c, 5) == "1" ? (cell(c, 6) == "1" ? 1 : 2) : (cell(c, 6) == "1" ? 2 : 3), num(cell(c, 2)), noRules(), cell(c, 3) == "1", cell(c, 4) == "1").weeks.map(w => w.map(x => cellText(x)).join(",")).join("|")
+fn rangeAnswer(c: string[]): string = cell(c, 1) == "" ? `${cell(c, 2)}>` : calendarRangeAllows(calendarRangeLimits(cell(c, 1), spec(cell(c, 6)), num(cell(c, 3)), num(cell(c, 4)), cell(c, 5) == "1"), cell(c, 2)) ? `>${calendarRangeTo(cell(c, 1), cell(c, 2)).join("~")}` : `${cell(c, 1)}>`
+fn stopDates(modeName: string, value: string[]): string[] = modeName == "range" ? calendarRangeValue(value) : calendarSorted(value)
+fn stopRules(c: string[]): CalendarRules = CalendarRules(min=cell(c, 6), max=cell(c, 7), unavailable=spec(cell(c, 8)), disabled=false, readOnly=false)
+fn stopAnswer(c: string[], r: CalendarRules): string = calendarStopOf(r, calendarCellsOf(calendarGrids(cell(c, 1), num(cell(c, 2)), num(cell(c, 9)), r, cell(c, 10) == "1", cell(c, 11) == "1")), stopDates(cell(c, 3), cell(c, 4).split("+").filter(d => d != "")), cell(c, 5), cell(c, 1), cell(c, 12))
+fn answer(c: string[]): string = cell(c, 0) == "grid" ? gridAnswer(c) : cell(c, 0) == "move" ? calendarMoveDate(cell(c, 1), cell(c, 2) == "1", cell(c, 3), cell(c, 4) == "1", num(cell(c, 5)), cell(c, 6), cell(c, 7)) : cell(c, 0) == "show" ? calendarMonthToShow(cell(c, 1), cell(c, 2), num(cell(c, 3)), cell(c, 4)) : cell(c, 0) == "range" ? rangeAnswer(c) : cell(c, 0) == "match" ? (matchesDate(cell(c, 1), spec(cell(c, 2))) ? "1" : "0") : stopAnswer(c, stopRules(c))
+
+component Fixture
+  state page = "all"
+  state config = ""
+  state custom = ""
+  action edited(text: string)
+    custom = text
+  action show(next: string)
+    config = next
+    page = "calendar"
+  action showGerman(next: string)
+    setLocale("de")
+    config = next
+    page = "calendar"
+  action back
+    setLocale("")
+    page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "calendar-corpus"
+        CorpusPage()
+      else if page == "calendar"
+        column direction=(has(config, "rtl") ? "rtl" : "ltr") width="100%" align-items="flex-start"
+          CalendarPage(config=config, onBack=back)
+      else
+        button "Calendar page" testId="page-calendar" press=show("mode=single")
+        button "Calendar page with a date" testId="page-calendar-value" press=show("mode=single;value=2026-10-20")
+        button "Uncontrolled calendar page" testId="page-calendar-uncontrolled" press=show("mode=single;uncontrolled")
+        button "Calendar page in November" testId="page-calendar-november" press=show("mode=single;month=2026-11")
+        button "Calendar page with min and max" testId="page-calendar-bounds" press=show("mode=single;value=2026-10-10;min=2026-10-10;max=2026-10-20")
+        button "Calendar page with unavailable weekends" testId="page-calendar-weekends" press=show("mode=single;unavailable=weekends")
+        button "Calendar page with two months" testId="page-calendar-two" press=show("mode=single;months=2;month=2026-10")
+        button "Calendar page with two months paged" testId="page-calendar-two-paged" press=show("mode=single;months=2;month=2026-10;page")
+        button "Disabled calendar page" testId="page-calendar-disabled" press=show("mode=single;disabled")
+        button "Read-only calendar page" testId="page-calendar-readonly" press=show("mode=single;readonly")
+        button "Deselectable calendar page" testId="page-calendar-deselectable" press=show("mode=single;deselectable")
+        button "Right-to-left calendar page" testId="page-calendar-rtl" press=show("mode=single;value=2026-10-16;rtl")
+        button "Calendar page in German" testId="page-calendar-german" press=showGerman("mode=single;weekStart=1;lang=de")
+        button "Multiple calendar page" testId="page-calendar-multiple" press=show("mode=multiple")
+        button "Range calendar page" testId="page-calendar-range" press=show("mode=range")
+        button "Range calendar page with rules" testId="page-calendar-range-rules" press=show("mode=range;minDays=3;maxDays=5;unavailable=2026-10-21")
+        button "Uncontrolled range calendar page" testId="page-calendar-range-uncontrolled" press=show("mode=range;uncontrolled")
+        button "Uncontrolled multiple calendar page" testId="page-calendar-multiple-uncontrolled" press=show("mode=multiple;uncontrolled")
+        button "Calendar page that refuses months" testId="page-calendar-refuse-month" press=show("mode=single;refuseMonth")
+        button "Calendar page on October 31" testId="page-calendar-oct31" press=show("mode=single;value=2026-10-31")
+        button "Calendar page with fixed weeks" testId="page-calendar-fixed" press=show("mode=single;fixed;month=2026-02")
+        button "Calendar page without outside days" testId="page-calendar-hide-outside" press=show("mode=single;hideOutside")
+        button "Calendar page with month and year selects" testId="page-calendar-selects" press=show("mode=single;month=2026-10;selects")
+        button "Calendar corpus page" testId="page-calendar-corpus" press=showPage("calendar-corpus")
+        textarea id="calendar-config" testId="calendar-config" aria-label="Calendar options" value=custom input=edited width="100%" min-width=0 box-sizing="border-box"
+        button "Calendar page with these options" testId="page-calendar-custom" press=show(custom)
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea id="calendar-corpus" testId="calendar-corpus" aria-label="Calendar corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=i
+        text answer(line.split(";")) testId=`corpus-${i}`
+
+component CalendarPage
+  props
+    config: string
+    onBack: action
+  state value = param(config, "value")
+  state values = dates(config)
+  state month = param(config, "month")
+  state lastAction = ""
+  state calls = 0
+  state turns = 0
+  action chose(next: string, reason: string)
+    value = next
+    calls = calls + 1
+    lastAction = `value: ${shownOne(next)} (${reason})`
+  action choseMany(next: string[], reason: string)
+    values = next
+    calls = calls + 1
+    lastAction = `value: ${shown(next)} (${reason})`
+  state refused = 0
+  action turned(next: string, reason: string)
+    turns = turns + 1
+    lastAction = `month: "${next}" (${reason})`
+    if has(config, "refuseOnce") and refused == 0
+      refused = 1
+    else if not has(config, "refuseMonth")
+      month = next
+  action heard(next: string, reason: string)
+    lastAction = `${next.length == 7 ? "month" : "value"}: ${shownOne(next)} (${reason})`
+  action heardMany(next: string[], reason: string)
+    calls = calls + 1
+    lastAction = `value: ${shown(next)} (${reason})`
+  action jump
+    month = "2027-01"
+    focus("cal-day-2027-01-05")
+  view
+    column gap=8 align-items="flex-start" width="100%" testId="calendar-page"
+      button "Before" testId="calendar-before"
+      if has(config, "selects") and param(config, "mode") == "multiple"
+        row gap=8 flex-wrap="wrap"
+          CalendarMonthSelect(id="cal-month", label="Month", month=calendarMultipleMonthShown(month, values, "2026-10-16", param(config, "min"), param(config, "max")), min=param(config, "min"), max=param(config, "max"), names=englishMonths(), disabled=false, onMonthChange=turned)
+          CalendarYearSelect(id="cal-year", label="Year", month=calendarMultipleMonthShown(month, values, "2026-10-16", param(config, "min"), param(config, "max")), min=param(config, "min"), max=param(config, "max"), disabled=false, onMonthChange=turned)
+      if has(config, "selects") and param(config, "mode") == "range"
+        row gap=8 flex-wrap="wrap"
+          CalendarMonthSelect(id="cal-month", label="Month", month=calendarRangeMonthShown(month, values, "2026-10-16", param(config, "min"), param(config, "max")), min=param(config, "min"), max=param(config, "max"), names=englishMonths(), disabled=false, onMonthChange=turned)
+          CalendarYearSelect(id="cal-year", label="Year", month=calendarRangeMonthShown(month, values, "2026-10-16", param(config, "min"), param(config, "max")), min=param(config, "min"), max=param(config, "max"), disabled=false, onMonthChange=turned)
+      if param(config, "mode") == "multiple"
+        if has(config, "uncontrolled")
+          UncontrolledMultipleCalendar(id="cal", defaultValue=dates(config), defaultMonth=param(config, "month"), today="2026-10-16", min=param(config, "min"), max=param(config, "max"), unavailable=matchers(config), weekStartsOn=number(config, "weekStart", 0), months=monthsOf(config), pageBy=(has(config, "page") ? "page" : "month"), fixedWeeks=has(config, "fixed"), showOutsideDays=not has(config, "hideOutside"), disabled=has(config, "disabled"), readOnly=has(config, "readonly"), labels=english(), direction=(has(config, "rtl") ? "rtl" : "ltr"), headingLevel=2, onValueChange=heardMany, onMonthChange=heard)
+        else
+          MultipleCalendar(id="cal", value=values, month=month, today="2026-10-16", min=param(config, "min"), max=param(config, "max"), unavailable=matchers(config), weekStartsOn=number(config, "weekStart", 0), months=monthsOf(config), pageBy=(has(config, "page") ? "page" : "month"), fixedWeeks=has(config, "fixed"), showOutsideDays=not has(config, "hideOutside"), disabled=has(config, "disabled"), readOnly=has(config, "readonly"), labels=english(), direction=(has(config, "rtl") ? "rtl" : "ltr"), headingLevel=2, onValueChange=choseMany, onMonthChange=turned)
+      else if param(config, "mode") == "range"
+        if has(config, "uncontrolled")
+          UncontrolledRangeCalendar(id="cal", defaultValue=dates(config), defaultMonth=param(config, "month"), today="2026-10-16", min=param(config, "min"), max=param(config, "max"), unavailable=matchers(config), weekStartsOn=number(config, "weekStart", 0), months=monthsOf(config), pageBy=(has(config, "page") ? "page" : "month"), fixedWeeks=has(config, "fixed"), showOutsideDays=not has(config, "hideOutside"), disabled=has(config, "disabled"), readOnly=has(config, "readonly"), minDays=number(config, "minDays", 0), maxDays=number(config, "maxDays", 0), allowUnavailable=has(config, "allowUnavailable"), labels=english(), direction=(has(config, "rtl") ? "rtl" : "ltr"), headingLevel=2, onValueChange=heardMany, onMonthChange=heard)
+        else
+          RangeCalendar(id="cal", value=values, month=month, today="2026-10-16", min=param(config, "min"), max=param(config, "max"), unavailable=matchers(config), weekStartsOn=number(config, "weekStart", 0), months=monthsOf(config), pageBy=(has(config, "page") ? "page" : "month"), fixedWeeks=has(config, "fixed"), showOutsideDays=not has(config, "hideOutside"), disabled=has(config, "disabled"), readOnly=has(config, "readonly"), minDays=number(config, "minDays", 0), maxDays=number(config, "maxDays", 0), allowUnavailable=has(config, "allowUnavailable"), labels=english(), direction=(has(config, "rtl") ? "rtl" : "ltr"), headingLevel=2, onValueChange=choseMany, onMonthChange=turned)
+      else if has(config, "selects")
+        row gap=8 flex-wrap="wrap"
+          CalendarMonthSelect(id="cal-month", label="Month", month=calendarMonthShown(month, value, "2026-10-16", param(config, "min"), param(config, "max")), min=param(config, "min"), max=param(config, "max"), names=(param(config, "lang") == "de" ? germanMonths() : englishMonths()), disabled=has(config, "disabled"), onMonthChange=turned)
+          CalendarYearSelect(id="cal-year", label="Year", month=calendarMonthShown(month, value, "2026-10-16", param(config, "min"), param(config, "max")), min=param(config, "min"), max=param(config, "max"), disabled=has(config, "disabled"), onMonthChange=turned)
+        Calendar(id="cal", value=value, month=month, today="2026-10-16", min=param(config, "min"), max=param(config, "max"), unavailable=matchers(config), weekStartsOn=number(config, "weekStart", 0), months=1, pageBy="month", fixedWeeks=false, showOutsideDays=true, disabled=has(config, "disabled"), readOnly=false, deselectable=false, labels=english(), direction="ltr", headingLevel=2, onValueChange=chose, onMonthChange=turned)
+      else if has(config, "uncontrolled")
+        UncontrolledCalendar(id="cal", defaultValue=param(config, "value"), defaultMonth=param(config, "month"), today="2026-10-16", min=param(config, "min"), max=param(config, "max"), unavailable=matchers(config), weekStartsOn=number(config, "weekStart", 0), months=monthsOf(config), pageBy=(has(config, "page") ? "page" : "month"), fixedWeeks=has(config, "fixed"), showOutsideDays=not has(config, "hideOutside"), disabled=has(config, "disabled"), readOnly=has(config, "readonly"), deselectable=has(config, "deselectable"), labels=english(), direction=(has(config, "rtl") ? "rtl" : "ltr"), headingLevel=2, onValueChange=heard, onMonthChange=heard)
+      else
+        Calendar(id="cal", value=value, month=month, today="2026-10-16", min=param(config, "min"), max=param(config, "max"), unavailable=matchers(config), weekStartsOn=number(config, "weekStart", 0), months=monthsOf(config), pageBy=(has(config, "page") ? "page" : "month"), fixedWeeks=has(config, "fixed"), showOutsideDays=not has(config, "hideOutside"), disabled=has(config, "disabled"), readOnly=has(config, "readonly"), deselectable=has(config, "deselectable"), labels=(param(config, "lang") == "de" ? german() : english()), direction=(has(config, "rtl") ? "rtl" : "ltr"), headingLevel=2, onValueChange=chose, onMonthChange=turned)
+      button "Show January 5, 2027" testId="calendar-jump" press=jump
+      button "After" testId="calendar-after"
+      button "Back to all pages" testId="calendar-back" press=onBack
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text `${calls}` testId="calendar-calls"
+      text `${turns}` testId="calendar-turns"

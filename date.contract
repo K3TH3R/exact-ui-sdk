@@ -8,7 +8,7 @@ fn dateShaped(s: string): bool = s.length == 10 and s.slice(4, 5) == "-" and s.s
 fn dateNumber(s: string): number = match parseNumber(s) { case some(n) => n, case none => 0 }
 fn dateWhole(n: number): bool = floor(n) == n
 fn dateLeap(year: number): bool = (year % 4 == 0 and year % 100 != 0) or year % 400 == 0
-fn daysInMonth(year: number, month: number): number = not dateWhole(month) ? 0 : month == 2 and dateLeap(year) ? 29 : match [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31].at(month - 1) { case some(n) => month >= 1 ? n : 0, case none => 0 }
+fn daysInMonth(year: number, month: number): number = not dateWhole(month) or month < 1 or month > 12 ? 0 : month == 2 ? (dateLeap(year) ? 28 + 1 : 28) : 30 + dateMod(month + floor(month / 8), 2)
 fn dateReal(year: number, month: number, day: number): bool = dateWhole(year) and dateWhole(month) and dateWhole(day) and year >= 1 and year <= 9999 and month >= 1 and month <= 12 and day >= 1 and day <= daysInMonth(year, month)
 fn datePad(n: number, width: number): string = `0000${n}`.slice(0 - width)
 fn dateFormat(year: number, month: number, day: number): string = `${datePad(year, 4)}-${datePad(month, 2)}-${datePad(day, 2)}`
@@ -25,8 +25,8 @@ fn dateFromEra(era: number, dayOfEra: number): string = dateFromYearOfEra(era, d
 fn dateFromYearOfEra(era: number, dayOfEra: number, yearOfEra: number): string = dateFromDayOfYear(yearOfEra + era * 400, dayOfEra - (365 * yearOfEra + floor(yearOfEra / 4) - floor(yearOfEra / 100)))
 fn dateFromDayOfYear(year: number, dayOfYear: number): string = dateFromShiftedMonth(year, dayOfYear, floor((5 * dayOfYear + 2) / 153))
 fn dateFromShiftedMonth(year: number, dayOfYear: number, shiftedMonth: number): string = dateFormat(year + (shiftedMonth >= 10 ? 1 : 0), (shiftedMonth < 10 ? shiftedMonth + 3 : shiftedMonth - 9), dayOfYear - floor((153 * shiftedMonth + 2) / 5) + 1)
-fn dateFirstDay(): number = dateToDays(1, 1, 1)
-fn dateLastDay(): number = dateToDays(9999, 12, 31)
+fn dateFirstDay(): number = -719162
+fn dateLastDay(): number = 2932896
 fn dateClampDays(days: number): number = min(max(days, dateFirstDay()), dateLastDay())
 fn dateDays(date: string): number = dateToDays(dateNumber(date.slice(0, 4)), dateNumber(date.slice(5, 7)), dateNumber(date.slice(8, 10)))
 fn addDays(date: string, days: number): string = isISODate(date) ? dateFromDays(dateClampDays(dateDays(date) + days)) : ""
@@ -60,3 +60,21 @@ fn weekKeyword(tags: string[], key: string): string = tags.indexOf("u") > 0 and 
 fn weekRg(tags: string[]): string = weekKeyword(tags, "rg").length == 6 and weekKeyword(tags, "rg").slice(2) == "zzzz" ? weekKeyword(tags, "rg").slice(0, 2).toUpperCase() : ""
 fn weekDay(tags: string[]): number = dateWeekDays().indexOf(weekKeyword(tags, "fw")) >= 0 ? dateWeekDays().indexOf(weekKeyword(tags, "fw")) : dateRegionDay(weekRg(tags) != "" ? weekRg(tags) : weekRegion(tags))
 fn firstDayOfWeek(locale: string): number = locale.split("").filter(c => "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-".includes(c)).length == locale.length ? weekDay(weekTags(locale)) : 1
+
+shape DateMatcher
+  kind: string
+  date: string
+  to: string
+  weekdays: number[]
+
+fn matchDate(date: string): DateMatcher = DateMatcher(kind="date", date=date, to="", weekdays=[])
+fn matchRange(from: string, to: string): DateMatcher = DateMatcher(kind="range", date=from, to=to, weekdays=[])
+fn matchWeekdays(weekdays: number[]): DateMatcher = DateMatcher(kind="weekday", date="", to="", weekdays=weekdays)
+fn matchBefore(date: string): DateMatcher = DateMatcher(kind="before", date=date, to="", weekdays=[])
+fn matchAfter(date: string): DateMatcher = DateMatcher(kind="after", date=date, to="", weekdays=[])
+fn dateMatchesOn(date: string, weekday: number, m: DateMatcher): bool = m.kind == "date" ? date == m.date : m.kind == "range" ? date >= m.date and date <= m.to : m.kind == "weekday" ? m.weekdays.includes(weekday) : m.kind == "before" ? date < m.date : m.kind == "after" ? date > m.date : false
+fn matchesDateOn(date: string, weekday: number, matchers: DateMatcher[]): bool = date != "" and matchers.filter(m => dateMatchesOn(date, weekday, m)).length > 0
+fn matchesDate(date: string, matchers: DateMatcher[]): bool = isISODate(date) and matchesDateOn(date, dateWeekday(date), matchers)
+fn monthOf(date: string): string = date.slice(0, 7)
+fn isISOMonth(value: string): bool = value.length == 7 and isISODate(`${value}-01`)
+fn weekdayNames(): string[] = range(7).map(w => formatDay(dateToDays(2026, 1, 4 + w) * 86400000, dateToDays(2026, 1, 2 + w) * 86400000, 0, "section"))

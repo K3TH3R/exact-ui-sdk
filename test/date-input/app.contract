@@ -1,0 +1,102 @@
+use DateInput, DateInputFormat, DateTimeInput, UncontrolledDateInput, UncontrolledDateTimeInput, dateInputEnglishLabels, dateInputFirstSegmentId, dateInputFormatWith, localeDateInputFormat from "exact-ui-sdk/date-input"
+use DateMatcher, matchWeekdays from "exact-ui-sdk/date"
+use Label from "exact-ui-sdk/label"
+
+fn word(parts: string[], i: number): string = match parts.at(i) { case some(w) => w, case none => "" }
+fn param(cfg: string, name: string): string = word(cfg.split(";").filter(p => p.startsWith(`${name}=`)).map(p => p.slice(name.length + 1)), 0)
+fn has(cfg: string, name: string): bool = cfg.split(";").includes(name)
+fn shown(value: string): string = value == "" ? "empty" : value
+fn granularityOf(cfg: string): string = param(cfg, "granularity") == "" ? "day" : param(cfg, "granularity")
+fn formatOf(cfg: string): DateInputFormat = param(cfg, "order") != "" ? dateInputFormatWith(param(cfg, "order"), param(cfg, "separator") == "" ? "/" : param(cfg, "separator"), param(cfg, "hourCycle") == "24" ? 24 : 12, dateInputEnglishLabels()) : localeDateInputFormat(dateInputEnglishLabels())
+fn weekends(cfg: string): DateMatcher[] = has(cfg, "weekdays") ? [matchWeekdays([0, 6])] : []
+fn layoutText(f: DateInputFormat): string = `${f.order}|${f.dateSeparator}|${f.timeSeparator}|${f.hourCycle}|${f.periods.join(",")}|${f.periodFirst}|${f.periodSeparator}`
+
+component Fixture
+  state page = "all"
+  state config = ""
+  state custom = ""
+  action edited(text: string)
+    custom = text
+  action show(next: string)
+    config = next
+    page = "date-input"
+  action showIn(next: string, locale: string)
+    setLocale(locale)
+    config = next
+    page = "date-input"
+  action back
+    setLocale("")
+    page = "all"
+  action showPage(name: string)
+    page = name
+  action localeIs(locale: string)
+    setLocale(locale)
+    page = "date-input-locales"
+  view
+    column testId="page-root"
+      if page == "date-input"
+        column direction=(has(config, "rtl") ? "rtl" : "ltr") width="100%" align-items="flex-start"
+          DateInputPage(config=config, onBack=back)
+      else if page == "date-input-locales"
+        column gap=4
+          text layoutText(localeDateInputFormat(dateInputEnglishLabels())) testId="locale-layout"
+          button "English" testId="locale-en" press=localeIs("")
+          button "British English" testId="locale-en-GB" press=localeIs("en-GB")
+          button "German" testId="locale-de" press=localeIs("de")
+          button "Japanese" testId="locale-ja" press=localeIs("ja")
+          button "Korean" testId="locale-ko" press=localeIs("ko")
+          button "Chinese (Taiwan)" testId="locale-zh-TW" press=localeIs("zh-TW")
+          button "Back to all pages" testId="locale-back" press=back
+      else
+        button "Date input page" testId="page-date-input" press=show("")
+        button "Date input page with a date" testId="page-date-input-value" press=show("date=2026-11-02")
+        button "Date and time input page" testId="page-date-input-minute" press=show("granularity=minute;date=2026-11-02T14:05")
+        button "Uncontrolled date input page" testId="page-date-input-uncontrolled" press=show("uncontrolled;date=2026-11-02")
+        button "Date input page in British English" testId="page-date-input-british" press=showIn("date=2026-11-02", "en-GB")
+        button "Date input page in German" testId="page-date-input-german" press=showIn("date=2026-11-02", "de")
+        button "Disabled date input page" testId="page-date-input-disabled" press=show("disabled;date=2026-11-02")
+        button "Read-only date input page" testId="page-date-input-readonly" press=show("readonly;date=2026-11-02")
+        button "Right-to-left date input page" testId="page-date-input-rtl" press=show("rtl;date=2026-11-02")
+        button "Date input locales page" testId="page-date-input-locales" press=localeIs("")
+        textarea id="date-input-config" testId="date-input-config" aria-label="Date input options" value=custom input=edited width="100%" min-width=0 box-sizing="border-box"
+        button "Date input page with these options" testId="page-date-input-custom" press=show(custom)
+
+component DateInputPage
+  props
+    config: string
+    onBack: action
+  state value = param(config, "date")
+  state lastAction = ""
+  state changes = 0
+  action changed(next: string, reason: string)
+    lastAction = `date: ${shown(next)} (${reason})`
+    changes = changes + 1
+    if param(config, "cancel") != next or param(config, "cancel") == ""
+      value = next
+  action heard(next: string, reason: string)
+    lastAction = `date: ${shown(next)} (${reason})`
+    changes = changes + 1
+  action fill
+    changed("2026-12-25", "imperative")
+  action clear
+    changed("", "imperative")
+  view
+    column gap=8 align-items="flex-start" width="100%" testId="date-input-page"
+      button "Before" testId="date-input-before"
+      Label(id="start-label", control=dateInputFirstSegmentId("start", formatOf(config)), label="Start date", disabled=false)
+      if has(config, "uncontrolled") and granularityOf(config) == "day"
+        UncontrolledDateInput(id="start", label="Start date", defaultValue=param(config, "date"), format=formatOf(config), today=(has(config, "noToday") ? "" : "2026-10-16"), min=param(config, "min"), max=param(config, "max"), unavailable=weekends(config), disabled=has(config, "disabled"), readOnly=has(config, "readonly"), required=has(config, "required"), direction=(has(config, "rtl") ? "rtl" : "ltr"), onChange=heard)
+      else if has(config, "uncontrolled")
+        UncontrolledDateTimeInput(id="start", label="Start date", defaultValue=param(config, "date"), granularity=(granularityOf(config) == "second" ? "second" : granularityOf(config) == "hour" ? "hour" : "minute"), format=formatOf(config), today=(has(config, "noToday") ? "" : "2026-10-16"), min=param(config, "min"), max=param(config, "max"), unavailable=weekends(config), disabled=has(config, "disabled"), readOnly=has(config, "readonly"), required=has(config, "required"), direction=(has(config, "rtl") ? "rtl" : "ltr"), onChange=heard)
+      else if granularityOf(config) == "day"
+        DateInput(id="start", label="Start date", value=value, format=formatOf(config), today=(has(config, "noToday") ? "" : "2026-10-16"), min=param(config, "min"), max=param(config, "max"), unavailable=weekends(config), disabled=has(config, "disabled"), readOnly=has(config, "readonly"), required=has(config, "required"), direction=(has(config, "rtl") ? "rtl" : "ltr"), onChange=changed)
+      else
+        DateTimeInput(id="start", label="Start date", value=value, granularity=(granularityOf(config) == "second" ? "second" : granularityOf(config) == "hour" ? "hour" : "minute"), format=formatOf(config), today=(has(config, "noToday") ? "" : "2026-10-16"), min=param(config, "min"), max=param(config, "max"), unavailable=weekends(config), disabled=has(config, "disabled"), readOnly=has(config, "readonly"), required=has(config, "required"), direction=(has(config, "rtl") ? "rtl" : "ltr"), onChange=changed)
+      row gap=8 flex-wrap="wrap"
+        button "Set date" testId="date-input-set" press=fill
+        button "Clear date" testId="date-input-clear" press=clear
+        button "After" testId="date-input-after"
+        button "Back to all pages" testId="date-input-back" press=onBack
+      text value testId="date-input-value"
+      text `${changes}` testId="date-input-changes"
+      text lastAction testId="last-action" role="status" aria-label="Last action"

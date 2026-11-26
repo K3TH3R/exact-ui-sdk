@@ -1,0 +1,114 @@
+use DateInput, DateInputFormat, DateTimeInput, dateInputEnglishLabels, dateInputFormatWith, dateNormalize, dateTypes, localeDateInputFormat, timeInputFirstSegmentId from "exact-ui-sdk/date-input"
+use matchWeekdays from "exact-ui-sdk/date"
+use TimeInput, UncontrolledTimeInput from "exact-ui-sdk/time-input"
+use Label from "exact-ui-sdk/label"
+
+fn word(parts: string[], i: number): string = match parts.at(i) { case some(w) => w, case none => "" }
+fn param(cfg: string, name: string): string = word(cfg.split(";").filter(p => p.startsWith(`${name}=`)).map(p => p.slice(name.length + 1)), 0)
+fn has(cfg: string, name: string): bool = cfg.split(";").includes(name)
+fn shown(value: string): string = value == "" ? "empty" : value
+fn formatOf(cfg: string): DateInputFormat = param(cfg, "hourCycle") != "" ? dateInputFormatWith("mdy", "/", param(cfg, "hourCycle") == "24" ? 24 : 12, dateInputEnglishLabels()) : localeDateInputFormat(dateInputEnglishLabels())
+
+component Fixture
+  state page = "all"
+  state config = ""
+  state custom = ""
+  action edited(text: string)
+    custom = text
+  action show(next: string)
+    config = next
+    page = "time-input"
+  action showIn(next: string, locale: string)
+    setLocale(locale)
+    config = next
+    page = "time-input"
+  action back
+    setLocale("")
+    page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "replay"
+        ReplayPage()
+      else if page == "time-input"
+        column direction=(has(config, "rtl") ? "rtl" : "ltr") width="100%" align-items="flex-start"
+          TimeInputPage(config=config, onBack=back)
+      else
+        button "Time input page" testId="page-time-input" press=show("")
+        button "Time input page with a time" testId="page-time-input-value" press=show("time=14:30")
+        button "Time input page on a 24 hour clock" testId="page-time-input-24" press=show("time=14:30;hourCycle=24")
+        button "Time input page with seconds" testId="page-time-input-seconds" press=show("time=14:30:15;hourCycle=24;granularity=second")
+        button "Uncontrolled time input page" testId="page-time-input-uncontrolled" press=show("uncontrolled;time=09:30;hourCycle=24")
+        button "Time input page in Korean" testId="page-time-input-korean" press=showIn("time=14:30", "ko")
+        button "Time input page in British English" testId="page-time-input-british" press=showIn("time=14:30", "en-GB")
+        button "Date and time input replay page" testId="page-replay" press=showPage("replay")
+        textarea id="time-input-config" testId="time-input-config" aria-label="Time input options" value=custom input=edited width="100%" min-width=0 box-sizing="border-box"
+        button "Time input page with these options" testId="page-time-input-custom" press=show(custom)
+
+component TimeInputPage
+  props
+    config: string
+    onBack: action
+  state value = param(config, "time")
+  state lastAction = ""
+  state changes = 0
+  action changed(next: string, reason: string)
+    lastAction = `time: ${shown(next)} (${reason})`
+    changes = changes + 1
+    if param(config, "cancel") != next or param(config, "cancel") == ""
+      value = next
+  action heard(next: string, reason: string)
+    lastAction = `time: ${shown(next)} (${reason})`
+    changes = changes + 1
+  view
+    column gap=8 align-items="flex-start" width="100%" testId="time-input-page"
+      button "Before" testId="time-input-before"
+      Label(id="time-label", control=timeInputFirstSegmentId("time", formatOf(config)), label="Meeting time", disabled=false)
+      if has(config, "uncontrolled")
+        UncontrolledTimeInput(id="time", label="Meeting time", defaultValue=param(config, "time"), granularity=(param(config, "granularity") == "second" ? "second" : param(config, "granularity") == "hour" ? "hour" : "minute"), format=formatOf(config), min=param(config, "min"), max=param(config, "max"), disabled=has(config, "disabled"), readOnly=has(config, "readonly"), required=has(config, "required"), direction=(has(config, "rtl") ? "rtl" : "ltr"), onChange=heard)
+      else
+        TimeInput(id="time", label="Meeting time", value=value, granularity=(param(config, "granularity") == "second" ? "second" : param(config, "granularity") == "hour" ? "hour" : "minute"), format=formatOf(config), min=param(config, "min"), max=param(config, "max"), disabled=has(config, "disabled"), readOnly=has(config, "readonly"), required=has(config, "required"), direction=(has(config, "rtl") ? "rtl" : "ltr"), onChange=changed)
+      row gap=8 flex-wrap="wrap"
+        button "After" testId="time-input-after"
+        button "Back to all pages" testId="time-input-back" press=onBack
+      text value testId="time-input-value"
+      text `${changes}` testId="time-input-changes"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component ReplayPage
+  state line = ""
+  action stepped(text: string)
+    line = text
+  view
+    column gap=8
+      textarea id="replay-setup" testId="replay-setup" aria-label="Replay setup" value=line input=stepped width="100%" min-width=0 box-sizing="border-box"
+      for setup in [line] key=setup
+        if word(setup.split(" "), 0) == "reset"
+          ReplayField(setup=setup.split(" "))
+
+fn replayFormat(setup: string[]): DateInputFormat = DateInputFormat(order=(word(setup, 8) == "en-US" or word(setup, 8) == "" ? "mdy" : "dmy"), dateSeparator=(word(setup, 8) == "de-DE" ? "." : "/"), timeSeparator=":", dateTimeSeparator=", ", hourCycle=(word(setup, 3) == "24" ? 24 : 12), periods=(word(setup, 8) == "en-GB" ? ["am", "pm"] : ["AM", "PM"]), periodFirst=false, periodSeparator=" ", labels=dateInputEnglishLabels())
+fn replayValue(text: string): string = text == "-" ? "" : text
+
+component ReplayField
+  props
+    setup: string[]
+  state value = replayValue(word(setup, 4))
+  state changes = 0
+  state last = ""
+  action changed(next: string, reason: string)
+    if not (word(setup, 9) == "r" and changes % 2 == 1)
+      value = next
+    changes = changes + 1
+    last = `${shown(next)}|${reason}`
+  view
+    column gap=4
+      if word(setup, 1) == "date" and word(setup, 2) == "day"
+        DateInput(id="replay", label="Replay", value=value, format=replayFormat(setup), today="2026-10-16", min=replayValue(word(setup, 5)), max=replayValue(word(setup, 6)), unavailable=(word(setup, 7) == "w" ? [matchWeekdays([0, 6])] : []), disabled=false, readOnly=false, required=false, direction="ltr", onChange=changed)
+      else if word(setup, 1) == "date"
+        DateTimeInput(id="replay", label="Replay", value=value, granularity=(word(setup, 2) == "second" ? "second" : word(setup, 2) == "hour" ? "hour" : "minute"), format=replayFormat(setup), today="2026-10-16", min=replayValue(word(setup, 5)), max=replayValue(word(setup, 6)), unavailable=(word(setup, 7) == "w" ? [matchWeekdays([0, 6])] : []), disabled=false, readOnly=false, required=false, direction="ltr", onChange=changed)
+      else
+        TimeInput(id="replay", label="Replay", value=value, granularity=(word(setup, 2) == "second" ? "second" : word(setup, 2) == "hour" ? "hour" : "minute"), format=replayFormat(setup), min=replayValue(word(setup, 5)), max=replayValue(word(setup, 6)), disabled=false, readOnly=false, required=false, direction="ltr", onChange=changed)
+      text shown(dateNormalize(value, word(setup, 1), dateTypes(word(setup, 1), word(setup, 2), word(setup, 3) == "24" ? 24 : 12), word(setup, 3) == "24" ? 24 : 12)) testId="replay-value"
+      text `${changes}` testId="replay-changes"
+      text last testId="replay-last"

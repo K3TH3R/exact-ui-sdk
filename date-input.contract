@@ -1,0 +1,639 @@
+use DateMatcher, dateMod, dateNumber, datePad, dateToDays, daysInMonth, isISODate, isoDate, matchesDateOn from "./date.contract"
+
+shape DateInputFormat
+  order: string
+  dateSeparator: string
+  timeSeparator: string
+  dateTimeSeparator: string
+  hourCycle: number
+  periods: string[]
+  periodFirst: bool
+  periodSeparator: string
+  labels: string[]
+
+shape DateFields
+  year: number
+  month: number
+  day: number
+  hour: number
+  minute: number
+  second: number
+  dayPeriod: number
+
+shape DateBuffer
+  type: string
+  text: string
+
+shape DateTyped
+  value: number
+  buffer: DateBuffer
+  done: bool
+
+shape DateItem
+  type: string
+  text: string
+
+shape DateSegment
+  key: string
+  type: string
+  text: string
+  value: number
+  min: number
+  max: number
+  empty: bool
+  label: string
+  index: number
+  slot: number
+  width: number
+  page: number
+  up: number
+  down: number
+  period: bool
+  mode: string
+  chars: string
+  placeholder: string
+
+shape DateUnit
+  slot: number
+  min: number
+  max: number
+  width: number
+  page: number
+  up: number
+  down: number
+
+shape DateEdit
+  value: number
+  buffer: DateBuffer
+  at: number
+  advanced: bool
+  stop: bool
+  touched: bool
+
+shape DateShape
+  types: string[]
+  layout: DateItem[]
+
+shape DateResult
+  fields: DateFields
+  buffer: DateBuffer
+  commit: bool
+  at: number
+  advanced: bool
+  stop: bool
+  next: string
+  report: bool
+  forKey: string
+  target: string
+  reason: string
+
+shape DateMoves
+  results: DateResult[]
+  none: DateResult
+
+shape DateStep
+  edit: DateEdit
+  commit: bool
+  reason: string
+  period: number
+
+shape DateSegmentView
+  seg: DateSegment
+  moves: DateMoves
+
+shape DateNext
+  value: number
+  buffer: DateBuffer
+  go: bool
+  advanced: bool
+  touched: bool
+
+shape DateValueParts
+  date: string
+  time: string
+  ok: bool
+
+
+shape DateInputCtx
+  kind: string
+  types: string[]
+  editables: string[]
+  hourCycle: number
+  periods: string[]
+  order: string
+  fields: DateFields
+  buffer: DateBuffer
+  value: string
+  editing: bool
+
+fn dateInputEnglishLabels(): string[] = ["year", "month", "day", "hour", "minute", "second", "AM/PM"]
+fn dateInputDigitsOnly(s: string): bool = s.length > 0 and s.split("").filter(c => "0123456789".includes(c)).length == s.length
+fn dateInputRuns(text: string): string[] = text.split("").map(c => "0123456789".includes(c) ? c : " ").join("").split(" ").filter(r => r != "")
+fn dateInputAt(xs: string[], at: number): string = match xs.at(at) { case some(x) => x, case none => "" }
+fn dateInputPlain(text: string): string = text.replaceAll("\u{200E}", "").replaceAll("\u{200F}", "").replaceAll("\u{61C}", "").replaceAll("\u{202F}", " ").replaceAll("\u{A0}", " ")
+fn dateInputAfter(text: string, run: string): string = text.slice(text.indexOf(run) + run.length)
+fn dateInputBefore(text: string, run: string): string = text.slice(0, text.indexOf(run))
+fn dateInputGap(text: string, runs: string[]): string = dateInputBefore(dateInputAfter(text, dateInputAt(runs, 0)), dateInputAt(runs, 1))
+fn dateInputTail(text: string, runs: string[]): string = dateInputAfter(dateInputAfter(text, dateInputAt(runs, 0)), dateInputAt(runs, 1))
+fn dateInputHead(text: string, runs: string[]): string = dateInputBefore(text, dateInputAt(runs, 0))
+fn dateInputEpoch(year: number, month: number, day: number, hour: number, minute: number): number = dateToDays(year, month, day) * 86400000 + hour * 3600000 + minute * 60000
+fn dateInputShortDate(): string = dateInputPlain(formatDay(dateInputEpoch(2001, 2, 3, 0, 0), dateInputEpoch(2026, 6, 15, 0, 0), 0, "list"))
+fn dateInputTimeOf(hour: number): string = dateInputPlain(formatTime(dateInputEpoch(2001, 2, 3, hour, 5), 0, "2-digit"))
+fn dateInputCycleOf(): number = formatTime(dateInputEpoch(2001, 2, 3, 13, 5), 0, "short").includes("13") ? 24 : 12
+fn dateInputOrderOf(short: string, runs: string[]): string = runs.length == 3 ? runs.map(r => dateInputLetter(r)).join("") : "mdy"
+fn dateInputSeparatorOf(short: string, runs: string[]): string = runs.length == 3 ? dateInputGap(short, runs) : "/"
+fn dateInputPeriodOf(text: string, runs: string[]): string = (dateInputHead(text, runs).trim() != "" ? dateInputHead(text, runs) : dateInputTail(text, runs)).trim()
+fn dateInputPeriodsOf(am: string, pm: string): string[] = am != "" and pm != "" ? [am, pm] : ["AM", "PM"]
+fn dateInputSpaceOf(head: string, tail: string): string = head.trim() != "" ? head.slice(head.trim().length) : tail.trim() == "" ? " " : tail.slice(0, tail.indexOf(tail.trim()))
+fn dateInputLocaleFrom(short: string, am: string, pm: string, labels: string[]): DateInputFormat = DateInputFormat(order=dateInputOrderOf(short, dateInputRuns(short)), dateSeparator=dateInputSeparatorOf(short, dateInputRuns(short)), timeSeparator=dateInputGap(pm, dateInputRuns(pm)), dateTimeSeparator=", ", hourCycle=dateInputCycleOf(), periods=dateInputPeriodsOf(dateInputPeriodOf(am, dateInputRuns(am)), dateInputPeriodOf(pm, dateInputRuns(pm))), periodFirst=(dateInputHead(pm, dateInputRuns(pm)).trim() != ""), periodSeparator=dateInputSpaceOf(dateInputHead(pm, dateInputRuns(pm)), dateInputTail(pm, dateInputRuns(pm))), labels=labels)
+fn localeDateInputFormat(labels: string[]): DateInputFormat = dateInputLocaleFrom(dateInputShortDate(), dateInputTimeOf(10), dateInputTimeOf(16), labels)
+fn datePeriodMatch(periods: string[], i: number, letter: string): bool = dateInputAt(periods, i).toLowerCase().startsWith(letter.toLowerCase()) or (i == 1 ? "pm" : "am").startsWith(letter.toLowerCase())
+fn datePeriodIndex(periods: string[], letter: string): number = datePeriodIndexOf(datePeriodMatch(periods, 0, letter), datePeriodMatch(periods, 1, letter))
+fn datePeriodIndexOf(am: bool, pm: bool): number = am ? 0 : pm ? 1 : -1
+fn dateInputLetter(run: string): string = dateNumber(run) == 3 ? "d" : dateNumber(run) == 2 ? "m" : "y"
+fn dateInputFormatWith(order: string, dateSeparator: string, hourCycle: number, labels: string[]): DateInputFormat = DateInputFormat(order=order, dateSeparator=dateSeparator, timeSeparator=":", dateTimeSeparator=", ", hourCycle=hourCycle, periods=["AM", "PM"], periodFirst=false, periodSeparator=" ", labels=labels)
+
+fn dateEmpty(): DateFields = DateFields(year=-1, month=-1, day=-1, hour=-1, minute=-1, second=-1, dayPeriod=-1)
+fn dateNoBuffer(): DateBuffer = DateBuffer(type="", text="")
+fn dateOrderType(letter: string): string = letter == "y" ? "year" : letter == "m" ? "month" : "day"
+fn dateOrderFor(order: string): string[] = order.length == 3 and order.includes("y") and order.includes("m") and order.includes("d") ? order.split("").map(l => dateOrderType(l)) : ["month", "day", "year"]
+fn dateLiteral(text: string): DateItem = DateItem(type="literal", text=text)
+fn dateField(type: string): DateItem = DateItem(type=type, text="")
+fn dateDateItems(order: string, separator: string): DateItem[] = dateOrderFor(order).map((t, i) => i == 0 ? [dateField(t)] : [dateLiteral(separator), dateField(t)]).flat()
+fn dateClock(types: string[], separator: string): DateItem[] = [dateField("hour")].concat(types.includes("minute") ? [dateLiteral(separator), dateField("minute")] : []).concat(types.includes("second") ? [dateLiteral(separator), dateField("second")] : [])
+fn dateTimeItems(types: string[], f: DateInputFormat): DateItem[] = types.includes("dayPeriod") ? (f.periodFirst ? [dateField("dayPeriod")].concat(f.periodSeparator == "" ? [] : [dateLiteral(f.periodSeparator)]).concat(dateClock(types, f.timeSeparator)) : dateClock(types, f.timeSeparator).concat(f.periodSeparator == "" ? [] : [dateLiteral(f.periodSeparator)]).concat([dateField("dayPeriod")])) : dateClock(types, f.timeSeparator)
+fn dateEditables(layout: DateItem[]): string[] = layout.filter(i => i.type != "literal").map(i => i.type)
+fn dateStepValue(current: number, min: number, max: number, delta: number, start: number): number = current == -1 ? start : min + dateMod(current - min + delta, max - min + 1)
+fn dateHour24(f: DateFields, hourCycle: number): number = hourCycle == 12 ? dateMod(f.hour, 12) + (f.dayPeriod == 1 ? 12 : 0) : f.hour
+fn dateClockText(f: DateFields, types: string[], hourCycle: number): string = `${datePad(dateHour24(f, hourCycle), 2)}:${datePad(f.minute == -1 ? 0 : f.minute, 2)}${types.includes("second") ? `:${datePad(f.second, 2)}` : ""}`
+fn dateDayText(f: DateFields, types: string[], hourCycle: number, date: string): string = date == "" ? "" : types.includes("hour") ? `${date}T${dateClockText(f, types, hourCycle)}` : date
+fn dateDigitAt(s: string, at: number): bool = s.slice(at, at + 1) != "" and "0123456789".includes(s.slice(at, at + 1))
+fn dateTimeShaped(t: string): bool = t.length >= 5 and dateDigitAt(t, 0) and dateDigitAt(t, 1) and t.slice(2, 3) == ":" and dateDigitAt(t, 3) and dateDigitAt(t, 4) and (t.length == 5 or (t.length >= 8 and t.slice(5, 6) == ":" and dateDigitAt(t, 6) and dateDigitAt(t, 7) and (t.length == 8 or (t.length > 9 and t.slice(8, 9) == "." and dateInputDigitsOnly(t.slice(9))))))
+fn dateTimeReal(t: string): bool = dateTimeShaped(t) and dateNumber(t.slice(0, 2)) <= 23 and dateNumber(t.slice(3, 5)) <= 59 and (t.length == 5 or dateNumber(t.slice(6, 8)) <= 59)
+fn dateWithClock(f: DateFields, time: string, types: string[], hourCycle: number): DateFields = DateFields(year=f.year, month=f.month, day=f.day, hour=(hourCycle == 12 ? (dateMod(dateNumber(time.slice(0, 2)), 12) == 0 ? 12 : dateMod(dateNumber(time.slice(0, 2)), 12)) : dateNumber(time.slice(0, 2))), minute=(types.includes("minute") ? dateNumber(time.slice(3, 5)) : -1), second=(types.includes("second") ? (time.length >= 8 ? dateNumber(time.slice(6, 8)) : 0) : -1), dayPeriod=(hourCycle == 12 ? (dateNumber(time.slice(0, 2)) >= 12 ? 1 : 0) : -1))
+fn dateWithDate(date: string): DateFields = DateFields(year=dateNumber(date.slice(0, 4)), month=dateNumber(date.slice(5, 7)), day=dateNumber(date.slice(8, 10)), hour=-1, minute=-1, second=-1, dayPeriod=-1)
+fn dateSortTime(time: string): string = time == "" ? "" : time.length >= 8 ? time.slice(0, 8) : `${time.slice(0, 5)}:00`
+fn dateSortKey(p: DateValueParts): string = p.date != "" ? `${p.date}${p.time == "" ? "" : `T${dateSortTime(p.time)}`}` : dateSortTime(p.time)
+fn dateCompare(a: DateValueParts, b: DateValueParts): number = not a.ok or not b.ok ? 0 : a.date != "" and b.date != "" and (b.time == "" or a.time == "") ? dateCompareKeys(a.date, b.date) : dateCompareKeys(dateSortKey(a), dateSortKey(b))
+fn dateAgainst(p: DateValueParts, bounds: DateValueParts[]): number[] = bounds.map(b => b.ok ? dateCompare(p, b) : 0)
+fn datePartsIn(parsed: DateValueParts[], at: number): DateValueParts = match parsed.at(at) { case some(p) => p, case none => DateValueParts(date="", time="", ok=false) }
+fn dateCompareKeys(left: string, right: string): number = left < right ? -1 : left > right ? 1 : 0
+fn dateSeparatorChar(ch: string): bool = " \t\n\u{A0}\u{202F}/.,:-–".includes(ch) and ch.length == 1
+fn dateLetterChar(ch: string, periods: string[]): bool = ch.length > 0 and (ch.toLowerCase() != ch.toUpperCase() or dateInputAt(periods, 0).startsWith(ch) or dateInputAt(periods, 1).startsWith(ch))
+fn dateDigitChar(ch: string): bool = ch.length == 1 and "0123456789".includes(ch)
+fn dateWide(): string = "０１２３４５６７８９"
+fn dateNarrow(ch: string): string = dateWide().indexOf(ch) >= 0 ? `${dateWide().indexOf(ch)}` : ch
+fn dateChars(text: string): string[] = text.split("").map(ch => dateNarrow(ch))
+fn dateKeyOf(value: string): string = value == "" ? "null" : value
+fn dateSegmentId(id: string, type: string): string = `${id}-${type}`
+fn dateDigitTextOf(text: string, digit: string, width: number, max: number): string = text.length > width or dateNumber(text) > max ? digit : text
+fn dateCodeOf(ch: string, periods: string[]): number = dateCodeWith(ch, dateLetterChar(ch, periods) ? datePeriodIndex(periods, ch) : -1)
+fn dateCodeWith(ch: string, period: number): number = dateDigitChar(ch) ? dateNumber(ch) : dateSeparatorChar(ch) ? 10 : period >= 0 ? 11 + period : -1
+fn dateStepKeys(): string[] = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", "Backspace", "Delete", "Enter"]
+fn datePick(results: DateResult[], at: number, fallback: DateResult): DateResult = match results.at(at) { case some(r) => r, case none => fallback }
+fn dateAddedDigits(typed: string, shown: string): string = dateAddedFrom(dateChars(typed).join(""), shown)
+fn dateAddedFrom(narrow: string, shown: string): string = dateAddedDigitsOf(dateDigitsIn(narrow), shown != "" and narrow.startsWith(shown), shown)
+fn dateAddedDigitsOf(digits: string, prefixed: bool, shown: string): string = digits == "" ? "" : prefixed ? digits.slice(dateDigitsIn(shown).length) : digits
+fn dateDigitsIn(text: string): string = text.split("").filter(ch => dateDigitChar(ch)).join("")
+fn dateStepKey(k: string): bool = k == "ArrowUp" or k == "ArrowDown" or k == "PageUp" or k == "PageDown" or k == "Home" or k == "End"
+fn dateInputPick(inputType: string, text: string, periods: string[], editable: bool): number = inputType == "insertLineBreak" ? 8 : not editable ? -1 : inputType.startsWith("delete") ? (inputType.includes("Backward") ? 6 : 7) : inputType.startsWith("insert") and inputType != "insertFromPaste" and inputType != "insertFromDrop" and text != "" ? dateInputPicked(dateCodeOf(dateNarrow(text.slice(0, 1)), periods)) : -1
+fn dateInputPicked(code: number): number = code >= 0 ? 9 + code : -1
+fn dateHandledKey(k: string): bool = dateStepKey(k) or k == "Backspace" or k == "Delete" or k == "ArrowLeft" or k == "ArrowRight"
+fn dateClockTypes(unit: string, hourCycle: number): string[] = unit == "day" ? [] : ["hour"].concat(unit == "hour" ? [] : ["minute"]).concat(unit == "second" ? ["second"] : []).concat(hourCycle == 12 ? ["dayPeriod"] : [])
+fn dateBoundProblem(value: string, against: number[]): string = value == "" ? "" : against.at(0) == some(-1) ? "rangeUnderflow" : against.at(1) == some(1) ? "rangeOverflow" : ""
+fn dateDayProblem(value: string, p: DateValueParts, against: number[], unavailable: DateMatcher[]): string = dateBoundProblem(value, against) != "" ? dateBoundProblem(value, against) : value != "" and p.date != "" and matchesDateOn(p.date, dateMod(dateToDays(dateNumber(p.date.slice(0, 4)), dateNumber(p.date.slice(5, 7)), dateNumber(p.date.slice(8, 10))) + 4, 7), unavailable) ? "unavailable" : ""
+fn dateOnlyPartsOf(date: string): DateValueParts = DateValueParts(date=date, time="", ok=isISODate(date))
+fn dateOnlyParts(value: string): DateValueParts = dateOnlyPartsOf(value.includes("T") ? dateInputAt(value.split("T"), 0) : value)
+fn dateTimedPartsOf(date: string, time: string): DateValueParts = DateValueParts(date=date, time=time, ok=(isISODate(date) and (time == "" or dateTimeReal(time))))
+fn dateTimedParts(value: string): DateValueParts = dateTimedPartsOf(dateInputAt(value.split("T"), 0), dateInputAt(value.split("T"), 1))
+fn timeOnlyPartsOf(time: string): DateValueParts = DateValueParts(date="", time=time, ok=dateTimeReal(time))
+fn timeOnlyParts(value: string): DateValueParts = timeOnlyPartsOf(value.includes("T") ? dateInputAt(value.split("T"), 1) : value)
+fn dateOnlyAgainst(p: DateValueParts, bounds: DateValueParts[]): number[] = bounds.map(b => p.ok and b.ok ? dateCompareKeys(p.date, b.date) : 0)
+fn timeOnlyAgainst(p: DateValueParts, bounds: DateValueParts[]): number[] = bounds.map(b => p.ok and b.ok ? dateCompareKeys(dateSortTime(p.time), dateSortTime(b.time)) : 0)
+fn dateOnlyFields(p: DateValueParts): DateFields = not p.ok ? dateEmpty() : dateWithDate(p.date)
+fn dateTimedFields(p: DateValueParts, types: string[], hourCycle: number): DateFields = not p.ok or p.date == "" ? dateEmpty() : dateWithClock(dateWithDate(p.date), p.time == "" ? "00:00:00" : p.time, types, hourCycle)
+fn dateTimeFields(p: DateValueParts, types: string[], hourCycle: number): DateFields = not p.ok ? dateEmpty() : dateWithClock(dateEmpty(), p.time, types, hourCycle)
+fn dateShapeWith(types: string[], layout: DateItem[]): DateShape = DateShape(types=types, layout=layout)
+fn dateOnlyShape(f: DateInputFormat): DateShape = dateShapeWith(["year", "month", "day"], dateDateItems(f.order, f.dateSeparator))
+fn dateTimedShapeOf(types: string[], f: DateInputFormat): DateShape = dateShapeWith(types, dateDateItems(f.order, f.dateSeparator).concat([dateLiteral(f.dateTimeSeparator)]).concat(dateTimeItems(types, f)))
+fn dateTimedShape(granularity: string, f: DateInputFormat): DateShape = dateTimedShapeOf(["year", "month", "day"].concat(dateClockTypes(granularity, f.hourCycle)), f)
+fn dateTimeShapeOf(types: string[], f: DateInputFormat): DateShape = dateShapeWith(types, dateTimeItems(types, f))
+fn dateTimeShape(granularity: string, f: DateInputFormat): DateShape = dateTimeShapeOf(dateClockTypes(granularity, f.hourCycle), f)
+fn dateCtxEditing(kind: string, shape: DateShape, f: DateInputFormat, own: DateFields, value: string, fields: DateFields, buffer: DateBuffer, editing: bool): DateInputCtx = DateInputCtx(kind=kind, types=shape.types, editables=dateEditables(shape.layout), hourCycle=f.hourCycle, periods=f.periods, order=f.order, fields=(editing ? fields : own), buffer=(editing ? buffer : dateNoBuffer()), value=value, editing=editing)
+fn dateCtxOwn(kind: string, shape: DateShape, f: DateInputFormat, own: DateFields, value: string, fields: DateFields, buffer: DateBuffer, fieldsFor: string): DateInputCtx = dateCtxEditing(kind, shape, f, own, value, fields, buffer, fieldsFor == dateKeyOf(value))
+fn dateGap(x: number, left: number, width: number): number = max(max(left - x, x - (left + width)), 0)
+fn dateNearest(gaps: number[]): number = gaps.indexOf(match sortBy(gaps, g => g).at(0) { case some(g) => g, case none => 0 })
+fn dateInputFirstSegmentId(id: string, format: DateInputFormat): string = `${id}-${dateInputAt(dateOrderFor(format.order), 0)}`
+fn timeInputFirstSegmentId(id: string, format: DateInputFormat): string = `${id}-${format.periodFirst and format.hourCycle == 12 ? "dayPeriod" : "hour"}`
+fn dateFieldOf(f: DateFields, type: string): number = type == "year" ? f.year : type == "month" ? f.month : type == "day" ? f.day : type == "hour" ? f.hour : type == "minute" ? f.minute : type == "second" ? f.second : f.dayPeriod
+fn dateMissing(f: DateFields, types: string[]): bool = types.filter(t => dateFieldOf(f, t) == -1).length > 0
+fn dateUnit(slot: number, min: number, max: number, width: number, page: number, up: number, down: number): DateUnit = DateUnit(slot=slot, min=min, max=max, width=width, page=page, up=up, down=down)
+fn dateTodayAt(today: string, from: number, to: number, fallback: number): number = today.length == 10 ? dateNumber(today.slice(from, to)) : fallback
+fn dateDayLimit(f: DateFields): number = f.month == -1 ? 31 : daysInMonth(f.year == -1 ? 2000 : f.year, f.month)
+fn dateDayUnit(last: number, today: string): DateUnit = dateUnit(2, 1, last, 2, 7, today.length == 10 ? min(dateNumber(today.slice(8, 10)), last) : 1, today.length == 10 ? min(dateNumber(today.slice(8, 10)), last) : last)
+fn dateOnlyUnit(type: string, f: DateFields, today: string): DateUnit = type == "year" ? dateUnit(0, 1, 9999, 4, 5, dateTodayAt(today, 0, 4, 1), dateTodayAt(today, 0, 4, 9999)) : type == "month" ? dateUnit(1, 1, 12, 2, 3, dateTodayAt(today, 5, 7, 1), dateTodayAt(today, 5, 7, 12)) : dateDayUnit(dateDayLimit(f), today)
+fn timeHourUnit(low: number, high: number): DateUnit = dateUnit(3, low, high, 2, 3, low, high)
+fn timeUnit(type: string, hourCycle: number): DateUnit = type == "hour" ? timeHourUnit(hourCycle == 12 ? 1 : 0, hourCycle == 12 ? 12 : 23) : type == "minute" ? dateUnit(4, 0, 59, 2, 15, 0, 59) : type == "second" ? dateUnit(5, 0, 59, 2, 15, 0, 59) : dateUnit(6, 0, 1, 2, 1, 0, 1)
+fn dateOnlyValueAt(f: DateFields, slot: number): number = slot == 0 ? f.year : slot == 1 ? f.month : f.day
+fn timeValueAt(f: DateFields, slot: number): number = slot == 3 ? f.hour : slot == 4 ? f.minute : slot == 5 ? f.second : f.dayPeriod
+fn dateSegmentWith(item: DateItem, u: DateUnit, value: number, b: DateBuffer, label: string, index: number, text: string, period: bool): DateSegment = DateSegment(key=item.type, type=item.type, text=(b.type == item.type ? b.text : value == -1 ? "" : text), value=value, min=u.min, max=u.max, empty=(value == -1 and b.type != item.type), label=label, index=index, slot=u.slot, width=u.width, page=u.page, up=u.up, down=u.down, period=period, mode=(period ? "text" : "numeric"), chars=(period ? "3ch" : u.width == 4 ? "4ch" : "2ch"), placeholder=(u.width == 4 ? "––––" : "––"))
+fn dateLiteralSegment(item: DateItem, i: number): DateSegment = DateSegment(key=`literal-${i}`, type="literal", text=item.text, value=-1, min=0, max=0, empty=false, label="", index=-1, slot=-1, width=0, page=0, up=0, down=0, period=false, mode="", chars="", placeholder="")
+fn dateIndexIn(layout: DateItem[], i: number): number = layout.slice(0, i).filter(x => x.type != "literal").length
+fn dateOnlySegmentOf(item: DateItem, u: DateUnit, f: DateFields, b: DateBuffer, labels: string[], index: number): DateSegment = dateNumberSegment(item, u, dateOnlyValueAt(f, u.slot), b, labels, index)
+fn dateNumberSegment(item: DateItem, u: DateUnit, value: number, b: DateBuffer, labels: string[], index: number): DateSegment = dateSegmentWith(item, u, value, b, dateInputAt(labels, u.slot), index, datePad(value, u.width), false)
+fn timeSegmentOf(item: DateItem, u: DateUnit, f: DateFields, b: DateBuffer, periods: string[], labels: string[], index: number): DateSegment = timeSegmentWith(item, u, timeValueAt(f, u.slot), b, periods, labels, index)
+fn timeSegmentWith(item: DateItem, u: DateUnit, value: number, b: DateBuffer, periods: string[], labels: string[], index: number): DateSegment = dateSegmentWith(item, u, value, b, dateInputAt(labels, u.slot), index, u.slot == 6 ? dateInputAt(periods, value) : datePad(value, u.width), u.slot == 6)
+fn dateOnlySegments(layout: DateItem[], f: DateFields, b: DateBuffer, today: string, labels: string[]): DateSegment[] = layout.map((item, i) => item.type == "literal" ? dateLiteralSegment(item, i) : dateOnlySegmentOf(item, dateOnlyUnit(item.type, f, today), f, b, labels, dateIndexIn(layout, i)))
+fn timeSegments(layout: DateItem[], f: DateFields, b: DateBuffer, hourCycle: number, periods: string[], labels: string[]): DateSegment[] = layout.map((item, i) => item.type == "literal" ? dateLiteralSegment(item, i) : timeSegmentOf(item, timeUnit(item.type, hourCycle), f, b, periods, labels, dateIndexIn(layout, i)))
+fn dateTimedUnit(type: string, f: DateFields, today: string, hourCycle: number): DateUnit = type == "year" or type == "month" or type == "day" ? dateOnlyUnit(type, f, today) : timeUnit(type, hourCycle)
+fn dateTimedSegmentAt(item: DateItem, u: DateUnit, f: DateFields, b: DateBuffer, periods: string[], labels: string[], index: number): DateSegment = timeSegmentWith(item, u, u.slot <= 2 ? dateOnlyValueAt(f, u.slot) : timeValueAt(f, u.slot), b, periods, labels, index)
+fn dateTimedSegmentOf(item: DateItem, f: DateFields, b: DateBuffer, today: string, hourCycle: number, periods: string[], labels: string[], index: number): DateSegment = dateTimedSegmentAt(item, dateTimedUnit(item.type, f, today, hourCycle), f, b, periods, labels, index)
+fn dateTimedSegments(layout: DateItem[], f: DateFields, b: DateBuffer, today: string, hourCycle: number, periods: string[], labels: string[]): DateSegment[] = layout.map((item, i) => item.type == "literal" ? dateLiteralSegment(item, i) : dateTimedSegmentOf(item, f, b, today, hourCycle, periods, labels, dateIndexIn(layout, i)))
+fn dateOnlySet(f: DateFields, slot: number, v: number): DateFields = DateFields(year=(slot == 0 ? v : f.year), month=(slot == 1 ? v : f.month), day=(slot == 2 ? v : f.day), hour=f.hour, minute=f.minute, second=f.second, dayPeriod=f.dayPeriod)
+fn timeSet(f: DateFields, slot: number, v: number, period: number): DateFields = DateFields(year=f.year, month=f.month, day=f.day, hour=(slot == 3 ? v : f.hour), minute=(slot == 4 ? v : f.minute), second=(slot == 5 ? v : f.second), dayPeriod=(period >= 0 ? period : slot == 6 ? v : f.dayPeriod))
+fn dateTimedSet(f: DateFields, slot: number, v: number, period: number): DateFields = DateFields(year=(slot == 0 ? v : f.year), month=(slot == 1 ? v : f.month), day=(slot == 2 ? v : f.day), hour=(slot == 3 ? v : f.hour), minute=(slot == 4 ? v : f.minute), second=(slot == 5 ? v : f.second), dayPeriod=(period >= 0 ? period : slot == 6 ? v : f.dayPeriod))
+fn dateClampDayTo(f: DateFields, last: number): DateFields = f.day > last ? DateFields(year=f.year, month=f.month, day=last, hour=f.hour, minute=f.minute, second=f.second, dayPeriod=f.dayPeriod) : f
+fn dateClampDay(f: DateFields): DateFields = f.day == -1 or f.month == -1 ? f : dateClampDayTo(f, dateDayLimit(f))
+fn dateClampedFor(f: DateFields, b: DateBuffer): DateFields = b.type == "year" ? f : dateClampDay(f)
+fn dateEdit(value: number, buffer: DateBuffer, at: number, advanced: bool, stop: bool, touched: bool): DateEdit = DateEdit(value=value, buffer=buffer, at=at, advanced=advanced, stop=stop, touched=touched)
+fn dateStay(c: DateInputCtx, seg: DateSegment, at: number): DateEdit = dateEdit(seg.value, c.buffer, at, false, false, false)
+fn dateTypedDone(seg: DateSegment, text: string, value: number, done: bool): DateTyped = DateTyped(value=value, buffer=(done ? dateNoBuffer() : DateBuffer(type=seg.type, text=text)), done=done)
+fn dateTypedNum(seg: DateSegment, text: string, n: number): DateTyped = dateTypedDone(seg, text, n >= seg.min and n <= seg.max ? n : -1, text.length >= seg.width or n * 10 > seg.max)
+fn dateTypedFrom(seg: DateSegment, text: string): DateTyped = dateTypedNum(seg, text, dateNumber(text))
+fn dateDigitText(b: DateBuffer, seg: DateSegment, digit: string): string = dateDigitTextOf(b.type == seg.type ? b.text + digit : digit, digit, seg.width, seg.max)
+fn dateTypeDigit(b: DateBuffer, seg: DateSegment, digit: string): DateTyped = dateTypedFrom(seg, dateDigitText(b, seg, digit))
+fn dateSteppedValue(seg: DateSegment, k: string): number = k == "Home" ? seg.min : k == "End" ? seg.max : dateStepValue(seg.value, seg.min, seg.max, (k == "ArrowUp" or k == "PageUp" ? 1 : -1) * (k.startsWith("Page") ? seg.page : 1), k == "ArrowUp" or k == "PageUp" ? seg.up : seg.down)
+fn dateRemovedFrom(seg: DateSegment, text: string): DateEdit = dateEdit(dateTypedFrom(seg, text).value, DateBuffer(type=seg.type, text=text), seg.index, false, false, true)
+fn dateRemoveEdit(c: DateInputCtx, seg: DateSegment, backward: bool): DateEdit = backward and c.buffer.type == seg.type and c.buffer.text.length > 1 ? dateRemovedFrom(seg, c.buffer.text.slice(0, c.buffer.text.length - 1)) : seg.value != -1 or c.buffer.type == seg.type ? dateEdit(-1, dateNoBuffer(), seg.index, false, false, true) : dateStay(c, seg, backward ? max(0, seg.index - 1) : seg.index)
+fn dateFinishEdit(c: DateInputCtx, seg: DateSegment): DateEdit = c.buffer.type == "" ? dateStay(c, seg, seg.index) : dateEdit(seg.value, dateNoBuffer(), seg.index, false, false, true)
+fn dateKeyEdit(c: DateInputCtx, seg: DateSegment, k: string, editable: bool): DateEdit = k == "Enter" ? dateFinishEdit(c, seg) : not editable ? dateStay(c, seg, seg.index) : dateStepKey(k) ? dateEdit(dateSteppedValue(seg, k), dateNoBuffer(), seg.index, false, false, true) : dateRemoveEdit(c, seg, k == "Backspace")
+fn dateKeyStep(c: DateInputCtx, seg: DateSegment, k: string, editable: bool): DateStep = DateStep(edit=dateKeyEdit(c, seg, k, editable), commit=(k == "Enter" or editable), reason=(dateStepKey(k) ? "step-key" : "input-change"), period=-1)
+fn dateNextKept(e: DateEdit): DateNext = DateNext(value=e.value, buffer=e.buffer, go=false, advanced=false, touched=e.touched)
+fn dateNextDigit(t: DateTyped): DateNext = DateNext(value=t.value, buffer=t.buffer, go=t.done, advanced=true, touched=true)
+fn dateNextSeparator(e: DateEdit, seg: DateSegment): DateNext = e.advanced or (e.buffer.type != seg.type and seg.value == -1) ? dateNextKept(e) : DateNext(value=e.value, buffer=dateNoBuffer(), go=true, advanced=false, touched=(e.touched or e.buffer.type != ""))
+fn dateNextOf(e: DateEdit, code: string, seg: DateSegment): DateNext = code.length == 1 ? (seg.period ? dateNextKept(e) : dateNextDigit(dateTypeDigit(e.buffer, seg, code))) : dateNextSeparator(e, seg)
+fn dateMoveOn(e: DateEdit, n: DateNext, count: number): DateEdit = n.go and e.at + 1 < count ? dateEdit(n.value, n.buffer, e.at + 1, n.advanced, false, n.touched) : dateEdit(n.value, n.buffer, e.at, false, n.go, n.touched)
+fn dateCharFrom(e: DateEdit, code: string, seg: DateSegment, count: number, editable: bool): DateStep = DateStep(edit=dateMoveOn(e, dateNextOf(e, code, seg), count), commit=editable, reason="input-change", period=-1)
+fn dateCharStep(c: DateInputCtx, seg: DateSegment, code: string, editable: bool, advanced: bool): DateStep = dateCharFrom(dateEdit(seg.value, c.buffer, seg.index, advanced, false, false), code, seg, c.editables.length, editable)
+fn dateCodes(): string[] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "sep"]
+fn dateStepsOf(c: DateInputCtx, seg: DateSegment, editable: bool, advanced: bool): DateStep[] = dateStepKeys().map(k => dateKeyStep(c, seg, k, editable)).concat(dateCodes().map(code => dateCharStep(c, seg, code, editable, advanced)))
+fn dateLetterStep(c: DateInputCtx, seg: DateSegment, editable: bool, takes: bool): DateStep = DateStep(edit=(takes ? dateEdit(seg.value, dateNoBuffer(), seg.index, false, false, true) : dateStay(c, seg, seg.index)), commit=editable, reason="input-change", period=-1)
+fn dateLetterSteps(st: DateStep): DateStep[] = [st, st]
+fn datePeriodStep(c: DateInputCtx, seg: DateSegment, period: number, editable: bool): DateStep = not (seg.period or c.hourCycle == 12) ? DateStep(edit=dateStay(c, seg, seg.index), commit=editable, reason="input-change", period=-1) : DateStep(edit=dateMoveOn(dateStay(c, seg, seg.index), DateNext(value=(seg.period ? period : seg.value), buffer=dateNoBuffer(), go=seg.period, advanced=false, touched=true), c.editables.length), commit=editable, reason="input-change", period=period)
+fn datePeriodSteps(c: DateInputCtx, seg: DateSegment, editable: bool): DateStep[] = [datePeriodStep(c, seg, 0, editable), datePeriodStep(c, seg, 1, editable)]
+fn dateResolveWith(c: DateInputCtx, f: DateFields, e: DateEdit, commit: bool, reason: string, next: string): DateResult = DateResult(fields=f, buffer=e.buffer, commit=commit, at=e.at, advanced=e.advanced, stop=e.stop, next=next, report=(commit and e.buffer.type == "" and next != c.value), forKey=dateKeyOf(next), target=dateInputAt(c.editables, e.at), reason=reason)
+fn dateNone(c: DateInputCtx, index: number): DateResult = dateResolveWith(c, c.fields, dateEdit(-1, c.buffer, index, false, false, false), false, "input-change", c.value)
+fn dateNextOr(e: DateEdit, commit: bool): bool = not commit or e.buffer.type != ""
+fn dateOnlyResolve(c: DateInputCtx, f: DateFields, st: DateStep): DateResult = dateResolveWith(c, f, st.edit, st.edit.touched and st.commit, st.reason, dateNextOr(st.edit, st.edit.touched and st.commit) ? c.value : dateOnlyValue(f))
+fn dateTimedResolve(c: DateInputCtx, f: DateFields, st: DateStep): DateResult = dateResolveWith(c, f, st.edit, st.edit.touched and st.commit, st.reason, dateNextOr(st.edit, st.edit.touched and st.commit) ? c.value : dateTimedValue(f, c.types, c.hourCycle))
+fn dateTimeResolve(c: DateInputCtx, f: DateFields, st: DateStep): DateResult = dateResolveWith(c, f, st.edit, st.edit.touched and st.commit, st.reason, dateNextOr(st.edit, st.edit.touched and st.commit) ? c.value : dateTimeValue(f, c.types, c.hourCycle))
+fn dateOnlyViews(segments: DateSegment[], c: DateInputCtx, editable: bool, advancedTo: number): DateSegmentView[] = segments.map(seg => DateSegmentView(seg=seg, moves=DateMoves(results=(seg.type == "literal" ? [] : dateStepsOf(c, seg, editable, advancedTo == seg.index).concat(dateLetterSteps(dateLetterStep(c, seg, editable, c.hourCycle == 12))).map(st => dateOnlyResolve(c, dateClampedFor(dateOnlySet(c.fields, seg.slot, st.edit.value), st.edit.buffer), st))), none=dateNone(c, max(0, seg.index)))))
+fn dateTimedViews(segments: DateSegment[], c: DateInputCtx, editable: bool, advancedTo: number): DateSegmentView[] = segments.map(seg => DateSegmentView(seg=seg, moves=DateMoves(results=(seg.type == "literal" ? [] : dateStepsOf(c, seg, editable, advancedTo == seg.index).concat(datePeriodSteps(c, seg, editable)).map(st => dateTimedResolve(c, dateClampedFor(dateTimedSet(c.fields, seg.slot, st.edit.value, st.period), st.edit.buffer), st))), none=dateNone(c, max(0, seg.index)))))
+fn dateTimeViews(segments: DateSegment[], c: DateInputCtx, editable: bool, advancedTo: number): DateSegmentView[] = segments.map(seg => DateSegmentView(seg=seg, moves=DateMoves(results=(seg.type == "literal" ? [] : dateStepsOf(c, seg, editable, advancedTo == seg.index).concat(datePeriodSteps(c, seg, editable)).map(st => dateTimeResolve(c, timeSet(c.fields, seg.slot, st.edit.value, st.period), st))), none=dateNone(c, max(0, seg.index)))))
+fn dateOnlyValue(f: DateFields): string = f.year == -1 or f.month == -1 or f.day == -1 ? "" : isoDate(f.year, f.month, f.day)
+fn dateTimedValue(f: DateFields, types: string[], hourCycle: number): string = dateMissing(f, types) ? "" : dateDayText(f, types, hourCycle, isoDate(f.year, f.month, f.day))
+fn dateTimeValue(f: DateFields, types: string[], hourCycle: number): string = dateMissing(f, types) ? "" : dateClockText(f, types, hourCycle)
+fn dateOnlyProblemOf(value: string, p: DateValueParts, parsed: DateValueParts[], unavailable: DateMatcher[]): string = dateDayProblem(value, p, dateOnlyAgainst(p, [datePartsIn(parsed, 1), datePartsIn(parsed, 2)]), unavailable)
+fn dateOnlyProblem(value: string, parsed: DateValueParts[], unavailable: DateMatcher[]): string = dateOnlyProblemOf(value, DateValueParts(date=value, time="", ok=(value != "")), parsed, unavailable)
+fn dateTimedProblemOf(value: string, p: DateValueParts, parsed: DateValueParts[], unavailable: DateMatcher[]): string = dateDayProblem(value, p, dateAgainst(p, [datePartsIn(parsed, 1), datePartsIn(parsed, 2)]), unavailable)
+fn dateTimedProblem(value: string, parsed: DateValueParts[], unavailable: DateMatcher[]): string = dateTimedProblemOf(value, DateValueParts(date=value.slice(0, 10), time=value.slice(11), ok=(value != "")), parsed, unavailable)
+fn dateTimeProblem(value: string, parsed: DateValueParts[]): string = dateBoundProblem(value, timeOnlyAgainst(DateValueParts(date="", time=value, ok=(value != "")), [datePartsIn(parsed, 1), datePartsIn(parsed, 2)]))
+fn datePasteDate(runs: string[], order: string[]): string = runs.length == 3 ? datePasteDateIn(runs, dateInputAt(runs, 0).length == 4, order) : ""
+fn datePasteDateIn(runs: string[], first: bool, order: string[]): string = datePasteDateAt(runs, first ? 0 : order.indexOf("year"), first ? 1 : order.indexOf("month"), first ? 2 : order.indexOf("day"))
+fn datePasteDateAt(runs: string[], y: number, m: number, d: number): string = dateInputAt(runs, y).length == 4 ? isoDate(dateNumber(dateInputAt(runs, y)), dateNumber(dateInputAt(runs, m)), dateNumber(dateInputAt(runs, d))) : ""
+fn dateOnlyPastedOr(iso: string, text: string, c: DateInputCtx): string = iso != "" ? iso : datePasteDate(dateInputRuns(text), dateOrderFor(c.order))
+fn dateOnlyPasted(text: string, c: DateInputCtx): string = dateOnlyPastedOr(dateOnlyValue(dateOnlyFields(dateOnlyParts(text))), text, c)
+fn dateTimedFromDate(date: string, c: DateInputCtx): string = date == "" ? "" : `${date}T00:00${c.types.includes("second") ? ":00" : ""}`
+fn dateTimedPastedOr(iso: string, text: string, c: DateInputCtx): string = iso != "" ? iso : dateTimedFromDate(datePasteDate(dateInputRuns(text), dateOrderFor(c.order)), c)
+fn dateTimedPasted(text: string, c: DateInputCtx): string = dateTimedPastedOr(dateTimedValue(dateTimedFields(dateTimedParts(text), c.types, c.hourCycle), c.types, c.hourCycle), text, c)
+fn dateTimePasted(text: string, c: DateInputCtx): string = dateTimeValue(dateTimeFields(timeOnlyParts(text), c.types, c.hourCycle), c.types, c.hourCycle)
+fn dateTypes(kind: string, granularity: string, hourCycle: number): string[] = (kind == "date" ? ["year", "month", "day"] : []).concat(dateClockTypes(kind == "time" and granularity == "day" ? "minute" : granularity, hourCycle))
+fn dateNormalize(value: string, kind: string, types: string[], hourCycle: number): string = kind == "time" ? dateTimeValue(dateTimeFields(timeOnlyParts(value), types, hourCycle), types, hourCycle) : types.includes("hour") ? dateTimedValue(dateTimedFields(dateTimedParts(value), types, hourCycle), types, hourCycle) : dateOnlyValue(dateOnlyFields(dateOnlyParts(value)))
+
+component DateInput
+  props
+    id: string
+    label: string
+    value: string
+    format: DateInputFormat
+    today: string
+    min: string
+    max: string
+    unavailable: DateMatcher[]
+    disabled: bool
+    readOnly: bool
+    required: bool
+    direction: enum<"ltr", "rtl">
+    onChange: action
+  view
+    DateOnlyField(id=id, label=label, controlled=true, value=value, format=format, today=today, min=min, max=max, unavailable=unavailable, disabled=disabled, readOnly=readOnly, required=required, direction=direction, onChange=onChange)
+
+component DateSegmentsView
+  props
+    id: string
+    label: string
+    c: DateInputCtx
+    views: DateSegmentView[]
+    invalid: bool
+    disabled: bool
+    readOnly: bool
+    required: bool
+    direction: string
+    advancedTo: number
+    pending: string
+    onApply: action
+    onPaste: action
+    onClear: action
+  state onSegment = false
+  action keyed(v: DateSegmentView, k: string, e: KeyboardEvent)
+    if not e.isComposing and not e.altKey and not e.ctrlKey and not e.metaKey
+      if dateHandledKey(k)
+        preventDefault()
+      if k == "ArrowLeft" or k == "ArrowRight"
+        let to = v.seg.index + ((k == "ArrowRight") != (direction == "rtl") ? 1 : -1)
+        if to >= 0 and to < c.editables.length
+          focus(dateSegmentId(id, dateInputAt(c.editables, to)))
+      else if dateStepKeys().indexOf(k) >= 0
+        onApply(datePick(v.moves.results, dateStepKeys().indexOf(k), v.moves.none), v.seg.index, "", true, false)
+  action typed(v: DateSegmentView, e: InputEvent)
+    if not (e.isComposing and not e.cancelable)
+      if e.inputType != "insertLineBreak"
+        preventDefault()
+      let text = match e.data { case some(d) => d, case none => "" }
+      let pick = dateInputPick(e.inputType, text, c.periods, not disabled and not readOnly)
+      if pick >= 0
+        onApply(datePick(v.moves.results, pick, v.moves.none), v.seg.index, pick >= 9 ? text.slice(1) : "", true, pick >= 9)
+  action adopted(v: DateSegmentView, typedText: string, e: InputEvent)
+    let replaced = e.inputType == "insertReplacementText"
+    let added = replaced ? pending : (typedText != v.seg.text and not disabled and not readOnly ? dateAddedDigits(typedText, v.seg.text) : "")
+    if added != ""
+      onApply(datePick(v.moves.results, 9 + dateCodeOf(dateNarrow(added.slice(0, 1)), c.periods), v.moves.none), v.seg.index, added.slice(1), true, true)
+  action pasted(e: ClipboardEvent)
+    preventDefault()
+    if e.text.trim() != "" and not disabled and not readOnly
+      onPaste(c, e.text.trim())
+  action gained(index: number, type: string)
+    if advancedTo != index and advancedTo != -1
+      onClear()
+    selectText(dateSegmentId(id, type))
+  action left(v: DateSegmentView, e: FocusEvent)
+    let into = match e.relatedTarget { case some(t) => t, case none => "" }
+    if advancedTo >= 0 and into != dateSegmentId(id, dateInputAt(c.editables, advancedTo))
+      onClear()
+    let r = datePick(v.moves.results, 8, v.moves.none)
+    if r.commit
+      onApply(r, v.seg.index, "", false, false)
+  action held(e: PointerEvent)
+    stopPropagation()
+    onSegment = true
+  action kept(e: PointerEvent)
+    onSegment = false
+    if not disabled and not readOnly
+      preventDefault()
+  action boxed(e: MouseEvent)
+    if not disabled and not readOnly and not onSegment
+      let gaps = c.editables.map(t => dateGap(e.clientX, frame(dateSegmentId(id, t)).x, frame(dateSegmentId(id, t)).width))
+      focus(dateSegmentId(id, dateInputAt(c.editables, dateNearest(gaps))))
+  view
+    row id=id testId=id role="group" aria-label=label tabindex=-1 pointerdown=kept press=boxed align-items="center" flex-wrap="wrap" gap=0 padding=4 border-width=1 border-style="solid" border-color=(invalid ? "-exact-system-red" : "-exact-separator") border-radius=6 opacity=(disabled ? 0.5 : 1) max-width="100%" box-sizing="border-box"
+      for v in views key=v.seg.key
+        if v.seg.type == "literal"
+          text v.seg.text aria-hidden=true white-space="pre"
+        else
+          input id=dateSegmentId(id, v.seg.type) testId=dateSegmentId(id, v.seg.type) type="text" role="spinbutton" value=v.seg.text inputmode=v.seg.mode aria-label=v.seg.label aria-valuenow=(v.seg.value == -1 ? v.seg.min : v.seg.value) aria-valuemin=v.seg.min aria-valuemax=v.seg.max aria-valuetext=(v.seg.empty ? "Empty" : v.seg.text) aria-invalid=invalid aria-required=required placeholder=v.seg.placeholder autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck=false disabled=disabled readonly=readOnly key=keyed(v) beforeinput=typed(v) input=adopted(v) paste=pasted focus=gained(v.seg.index, v.seg.type) focusout=left(v) pointerdown=held width=v.seg.chars border-width=0 padding=0 text-align="center" background-color="transparent"
+
+component DateOnlyField
+  props
+    id: string
+    label: string
+    controlled: bool
+    value: string
+    format: DateInputFormat
+    today: string
+    min: string
+    max: string
+    unavailable: DateMatcher[]
+    disabled: bool
+    readOnly: bool
+    required: bool
+    direction: string
+    onChange: action
+  state own = value
+  state fields = dateEmpty()
+  state buffer = dateNoBuffer()
+  state fieldsFor = ""
+  state advancedTo = -1
+  state pending = ""
+  action applied(r: DateResult, from: number, rest: string, select: bool, typing: bool)
+    if typing
+      advancedTo = r.advanced ? r.at : -1
+    pending = r.stop ? "" : rest
+    if r.commit
+      fields = r.fields
+      buffer = r.buffer
+      fieldsFor = r.forKey
+      if r.report
+        if not controlled
+          own = r.next
+        onChange(r.next, r.reason)
+    if r.at != from
+      focus(dateSegmentId(id, r.target))
+    else if r.commit and select
+      selectText(dateSegmentId(id, r.target))
+    if rest != "" and not r.stop
+      setRangeText(dateSegmentId(id, r.target), "", 0, 0)
+  action pastedText(c: DateInputCtx, text: string)
+    let next = dateOnlyPasted(text, c)
+    if next != ""
+      fields = dateEmpty()
+      buffer = dateNoBuffer()
+      fieldsFor = ""
+      pending = ""
+      if next != c.value
+        if not controlled
+          own = next
+        onChange(next, "paste")
+  action cleared
+    advancedTo = -1
+  view
+    for shape in [dateOnlyShape(format)] key="shape"
+      for parsed in [[controlled ? value : own, min, max].map(x => dateOnlyParts(x))] key="parsed"
+        for own in [dateOnlyFields(datePartsIn(parsed, 0))] key="own"
+          for c in [dateCtxOwn("date", shape, format, own, dateOnlyValue(own), fields, buffer, fieldsFor)] key="ctx"
+            DateSegmentsView(id=id, label=label, c=c, views=dateOnlyViews(dateOnlySegments(shape.layout, c.fields, c.buffer, today, format.labels), c, not disabled and not readOnly, advancedTo), invalid=(dateOnlyProblem(c.value, parsed, unavailable) != ""), disabled=disabled, readOnly=readOnly, required=required, direction=direction, advancedTo=advancedTo, pending=pending, onApply=applied, onPaste=pastedText, onClear=cleared)
+
+component DateTimeField
+  props
+    id: string
+    label: string
+    controlled: bool
+    value: string
+    granularity: string
+    format: DateInputFormat
+    today: string
+    min: string
+    max: string
+    unavailable: DateMatcher[]
+    disabled: bool
+    readOnly: bool
+    required: bool
+    direction: string
+    onChange: action
+  state own = value
+  state fields = dateEmpty()
+  state buffer = dateNoBuffer()
+  state fieldsFor = ""
+  state advancedTo = -1
+  state pending = ""
+  action applied(r: DateResult, from: number, rest: string, select: bool, typing: bool)
+    if typing
+      advancedTo = r.advanced ? r.at : -1
+    pending = r.stop ? "" : rest
+    if r.commit
+      fields = r.fields
+      buffer = r.buffer
+      fieldsFor = r.forKey
+      if r.report
+        if not controlled
+          own = r.next
+        onChange(r.next, r.reason)
+    if r.at != from
+      focus(dateSegmentId(id, r.target))
+    else if r.commit and select
+      selectText(dateSegmentId(id, r.target))
+    if rest != "" and not r.stop
+      setRangeText(dateSegmentId(id, r.target), "", 0, 0)
+  action pastedText(c: DateInputCtx, text: string)
+    let next = dateTimedPasted(text, c)
+    if next != ""
+      fields = dateEmpty()
+      buffer = dateNoBuffer()
+      fieldsFor = ""
+      pending = ""
+      if next != c.value
+        if not controlled
+          own = next
+        onChange(next, "paste")
+  action cleared
+    advancedTo = -1
+  view
+    for shape in [dateTimedShape(granularity, format)] key="shape"
+      for parsed in [[controlled ? value : own, min, max].map(x => dateTimedParts(x))] key="parsed"
+        for own in [dateTimedFields(datePartsIn(parsed, 0), shape.types, format.hourCycle)] key="own"
+          for c in [dateCtxOwn("date", shape, format, own, dateTimedValue(own, shape.types, format.hourCycle), fields, buffer, fieldsFor)] key="ctx"
+            DateSegmentsView(id=id, label=label, c=c, views=dateTimedViews(dateTimedSegments(shape.layout, c.fields, c.buffer, today, c.hourCycle, format.periods, format.labels), c, not disabled and not readOnly, advancedTo), invalid=(dateTimedProblem(c.value, parsed, unavailable) != ""), disabled=disabled, readOnly=readOnly, required=required, direction=direction, advancedTo=advancedTo, pending=pending, onApply=applied, onPaste=pastedText, onClear=cleared)
+
+component TimeField
+  props
+    id: string
+    label: string
+    controlled: bool
+    value: string
+    granularity: string
+    format: DateInputFormat
+    min: string
+    max: string
+    disabled: bool
+    readOnly: bool
+    required: bool
+    direction: string
+    onChange: action
+  state own = value
+  state fields = dateEmpty()
+  state buffer = dateNoBuffer()
+  state fieldsFor = ""
+  state advancedTo = -1
+  state pending = ""
+  action applied(r: DateResult, from: number, rest: string, select: bool, typing: bool)
+    if typing
+      advancedTo = r.advanced ? r.at : -1
+    pending = r.stop ? "" : rest
+    if r.commit
+      fields = r.fields
+      buffer = r.buffer
+      fieldsFor = r.forKey
+      if r.report
+        if not controlled
+          own = r.next
+        onChange(r.next, r.reason)
+    if r.at != from
+      focus(dateSegmentId(id, r.target))
+    else if r.commit and select
+      selectText(dateSegmentId(id, r.target))
+    if rest != "" and not r.stop
+      setRangeText(dateSegmentId(id, r.target), "", 0, 0)
+  action pastedText(c: DateInputCtx, text: string)
+    let next = dateTimePasted(text, c)
+    if next != ""
+      fields = dateEmpty()
+      buffer = dateNoBuffer()
+      fieldsFor = ""
+      pending = ""
+      if next != c.value
+        if not controlled
+          own = next
+        onChange(next, "paste")
+  action cleared
+    advancedTo = -1
+  view
+    for shape in [dateTimeShape(granularity, format)] key="shape"
+      for parsed in [[controlled ? value : own, min, max].map(x => timeOnlyParts(x))] key="parsed"
+        for own in [dateTimeFields(datePartsIn(parsed, 0), shape.types, format.hourCycle)] key="own"
+          for c in [dateCtxOwn("time", shape, format, own, dateTimeValue(own, shape.types, format.hourCycle), fields, buffer, fieldsFor)] key="ctx"
+            DateSegmentsView(id=id, label=label, c=c, views=dateTimeViews(timeSegments(shape.layout, c.fields, c.buffer, c.hourCycle, format.periods, format.labels), c, not disabled and not readOnly, advancedTo), invalid=(dateTimeProblem(c.value, parsed) != ""), disabled=disabled, readOnly=readOnly, required=required, direction=direction, advancedTo=advancedTo, pending=pending, onApply=applied, onPaste=pastedText, onClear=cleared)
+
+component UncontrolledDateInput
+  props
+    id: string
+    label: string
+    defaultValue: string
+    format: DateInputFormat
+    today: string
+    min: string
+    max: string
+    unavailable: DateMatcher[]
+    disabled: bool
+    readOnly: bool
+    required: bool
+    direction: enum<"ltr", "rtl">
+    onChange: action
+  view
+    DateOnlyField(id=id, label=label, controlled=false, value=defaultValue, format=format, today=today, min=min, max=max, unavailable=unavailable, disabled=disabled, readOnly=readOnly, required=required, direction=direction, onChange=onChange)
+
+component DateTimeInput
+  props
+    id: string
+    label: string
+    value: string
+    granularity: enum<"hour", "minute", "second">
+    format: DateInputFormat
+    today: string
+    min: string
+    max: string
+    unavailable: DateMatcher[]
+    disabled: bool
+    readOnly: bool
+    required: bool
+    direction: enum<"ltr", "rtl">
+    onChange: action
+  view
+    DateTimeField(id=id, label=label, controlled=true, value=value, granularity=granularity, format=format, today=today, min=min, max=max, unavailable=unavailable, disabled=disabled, readOnly=readOnly, required=required, direction=direction, onChange=onChange)
+
+component UncontrolledDateTimeInput
+  props
+    id: string
+    label: string
+    defaultValue: string
+    granularity: enum<"hour", "minute", "second">
+    format: DateInputFormat
+    today: string
+    min: string
+    max: string
+    unavailable: DateMatcher[]
+    disabled: bool
+    readOnly: bool
+    required: bool
+    direction: enum<"ltr", "rtl">
+    onChange: action
+  view
+    DateTimeField(id=id, label=label, controlled=false, value=defaultValue, granularity=granularity, format=format, today=today, min=min, max=max, unavailable=unavailable, disabled=disabled, readOnly=readOnly, required=required, direction=direction, onChange=onChange)
