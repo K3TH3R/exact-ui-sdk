@@ -507,10 +507,11 @@ function webkitSession(browser, url) {
   const contexts = [];
   const errors = [];
   const pageAt = async (button, { touch = false, clock = 'agent' } = {}) => {
-    if (!['agent', 'playwright'].includes(clock)) throw new Error(`pageAt: clock ${JSON.stringify(clock)} is neither 'agent' nor 'playwright'`);
+    if (!['agent', 'playwright', 'real'].includes(clock)) throw new Error(`pageAt: clock ${JSON.stringify(clock)} is none of 'agent', 'playwright' and 'real'`);
     const context = await browser.newContext({ hasTouch: touch, viewport: { width: 1000, height: 900 } });
     contexts.push(context);
     const address = new URL(url);
+    if (clock === 'real') address.searchParams.delete('agent');
     if (clock === 'playwright') {
       address.searchParams.delete('agent');
       const epoch = Number(address.searchParams.get('epoch') ?? Date.now());

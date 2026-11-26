@@ -15,6 +15,7 @@ const componentDir = docs + 'react/components';
 const snapshot = join(dir, 'upstream-inventory.json');
 const TEST_FILE = /^(tests\/specs\/.+\.spec\.tsx?|packages\/core\/test\/.+\.test\.tsx?)$/;
 const SPEC = /^tests\/specs\//;
+const DOCS_SPEC = /^tests\/docs\/([^/]+)\.spec\.ts$/;
 
 async function readUpstream() {
   const { Upstream, fixtureComponentsOf } = await import('./upstream-cases.mjs');
@@ -78,8 +79,11 @@ async function readUpstream() {
   const byFile = {};
   const units = {};
   const fixtures = {};
-  for (const path of all.filter((candidate) => TEST_FILE.test(candidate))) {
-    const found = upstream.scan(path, fixtureComponents);
+  const frameworks = JSON.parse(/^const frameworks = (\[[^\]]*\])/m.exec(read('tests/docs/docs-helpers.ts'))?.[1] ?? 'null');
+  if (!Array.isArray(frameworks) || !frameworks.length) throw new Error('Check how tests/docs/docs-helpers.ts lists its frameworks before refreshing.');
+  const docsExamples = (path) => [...read(path).matchAll(/\btestExamples\(\s*"([^"]+)"/g)].flatMap(([, name]) => frameworks.map((framework) => ({ title: `every ${name} example works in ${framework}`, uses: [], units: [] })));
+  for (const path of all.filter((candidate) => TEST_FILE.test(candidate) || components.includes(DOCS_SPEC.exec(candidate)?.[1]))) {
+    const found = [...upstream.scan(path, fixtureComponents), ...(DOCS_SPEC.test(path) ? docsExamples(path) : [])];
     if (!found.length) throw new Error(`${path} yielded no test cases; check the reader in upstream-cases.mjs`);
     byFile[path] = Object.fromEntries(found.map(({ title, uses }) => [title, uses]));
     const reaching = found.filter((found) => found.units.length);

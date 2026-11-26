@@ -1,0 +1,121 @@
+use HoverCard, HoverCardGroup, HoverCards, hoverCardCardHover, hoverCardClose, hoverCardHover, hoverCardOutside, hoverCardTick, hoverCards from "exact-ui-sdk/hover-card"
+use Tooltip, TooltipGroup, Tooltips, tooltipOutside, tooltips from "exact-ui-sdk/tooltip"
+
+shape Person
+  id: string
+  handle: string
+  name: string
+  bio: string
+
+fn replayWord(p: string[], i: number): string = match p.at(i) { case some(w) => w, case none => "" }
+fn replayNumber(p: string[], i: number): number = match parseNumber(replayWord(p, i)) { case some(n) => n, case none => 0 }
+fn replayEvent(t: HoverCards, p: string[], now: number): HoverCards = replayWord(p, 1) == "enter" ? hoverCardHover(t, replayWord(p, 2), replayWord(p, 2), true, replayNumber(p, 3), replayNumber(p, 4), now) : replayWord(p, 1) == "leave" ? hoverCardHover(t, replayWord(p, 2), replayWord(p, 2), false, replayNumber(p, 3), replayNumber(p, 4), now) : replayWord(p, 1) == "cross" ? hoverCardCardHover(hoverCardHover(t, replayWord(p, 2), replayWord(p, 2), false, replayNumber(p, 3), replayNumber(p, 4), now), replayWord(p, 2), true, replayNumber(p, 4), now) : replayWord(p, 1) == "escape" ? hoverCardClose(t, t.open) : t
+fn replayStep(t: HoverCards, p: string[]): HoverCards = replayWord(p, 0) == "reset" ? hoverCards() : hoverCardTick(replayEvent(hoverCardTick(t, replayNumber(p, 0)), p, replayNumber(p, 0)), replayNumber(p, 0))
+
+component Fixture
+  state page = "all"
+  state cards = hoverCards()
+  state tips = tooltips()
+  state delay = 100
+  state closeDelay = 100
+  state side = "bottom"
+  state align = "center"
+  state off = false
+  state rtl = false
+  action showCards(d: number, c: number, s: string, a: string, disabled: bool, right: bool)
+    delay = d
+    closeDelay = c
+    side = s
+    align = a
+    off = disabled
+    rtl = right
+    page = "hover-card"
+  action showPage(name: string)
+    page = name
+  action changed(next: HoverCards)
+    cards = next
+  action tipped(next: Tooltips)
+    tips = next
+  action pressedAnywhere
+    cards = hoverCardOutside(cards)
+    tips = tooltipOutside(tips, performanceNow())
+  view
+    column testId="page-root" pointerdown=pressedAnywhere
+      if page == "hover-card"
+        HoverCardPage(cards=cards, onCards=changed, onBack=showPage("all"), delay=delay, closeDelay=closeDelay, side=(side == "right" ? "right" : side == "top" ? "top" : "bottom"), align=(align == "start" ? "start" : align == "end" ? "end" : "center"), off=off, rtl=rtl)
+      else if page == "hover-card-list"
+        HoverCardList(cards=cards, onCards=changed, tips=tips, onTips=tipped)
+      else if page == "hover-card-stretch"
+        column align-items="stretch" width="100%" gap=8 testId="hover-card-stretch"
+          button "Before" id="stretch-before" testId="stretch-before"
+          HoverCard(id="ada", label="@ada", href="#ada", hoverCards=cards, side="bottom", align="center", sideOffset=4, delay=100, closeDelay=100, disabled=false, onChange=changed)
+            text "Wrote the first program for the Analytical Engine." role="paragraph" testId="ada-bio"
+          button "After" id="stretch-after" testId="stretch-after"
+      else if page == "hover-card-replay"
+        HoverCardReplay()
+      else
+        button "Hover card page" testId="page-hover-card" press=showCards(100, 100, "bottom", "center", false, false)
+        button "Hover card page waiting 500 ms" testId="page-hover-card-500" press=showCards(500, 100, "bottom", "center", false, false)
+        button "Hover card page closing after 400 ms" testId="page-hover-card-close-400" press=showCards(100, 400, "bottom", "center", false, false)
+        button "Hover card page waiting 2000 ms" testId="page-hover-card-2000" press=showCards(2000, 100, "bottom", "center", false, false)
+        button "Hover card page opening at once" testId="page-hover-card-0" press=showCards(0, 100, "bottom", "center", false, false)
+        button "Hover card page above" testId="page-hover-card-top" press=showCards(100, 100, "top", "center", false, false)
+        button "Hover card page on the right" testId="page-hover-card-right" press=showCards(100, 100, "right", "center", false, false)
+        button "Hover card page right to left" testId="page-hover-card-rtl" press=showCards(100, 100, "bottom", "end", false, true)
+        button "Hover card page disabled" testId="page-hover-card-off" press=showCards(100, 100, "bottom", "center", true, false)
+        button "Hover card list page" testId="page-hover-card-list" press=showPage("hover-card-list")
+        button "Hover card page in a stretching column" testId="page-hover-card-stretch" press=showPage("hover-card-stretch")
+        button "Hover card replay page" testId="page-hover-card-replay" press=showPage("hover-card-replay")
+      text `${cards.open}|${cards.by}|${cards.hover}${cards.focus}|${cards.inside}` testId="hover-card-state"
+      HoverCardGroup(hoverCards=cards, onChange=changed)
+      TooltipGroup(tooltips=tips, onChange=tipped)
+
+component HoverCardPage
+  props
+    cards: HoverCards
+    onCards: action
+    delay: number
+    closeDelay: number
+    side: enum<"top", "bottom", "right">
+    align: enum<"start", "center", "end">
+    off: bool
+    rtl: bool
+    onBack: action
+  view
+    column gap=8 width="100%" align-items="flex-start" direction=(rtl ? "rtl" : "ltr") padding-top=(side == "top" ? 240 : 0) testId="hover-card-page"
+      button "Before" id="before" testId="before"
+      HoverCard(id="ada", label="@ada", href="#ada", hoverCards=cards, side=side, align=align, sideOffset=4, delay=delay, closeDelay=closeDelay, disabled=off, onChange=onCards)
+        text "Ada Lovelace" role="paragraph" font-weight=700 testId="ada-name"
+        text "Wrote the first program for the Analytical Engine." role="paragraph" testId="ada-bio"
+        link id="ada-profile" testId="ada-profile" href="#profile"
+          text "View profile"
+      button "After" id="after" testId="after"
+      button "Back to all pages" testId="hover-card-back" press=onBack
+
+component HoverCardList
+  props
+    cards: HoverCards
+    onCards: action
+    tips: Tooltips
+    onTips: action
+  view
+    column gap=8 align-items="flex-start" testId="hover-card-list"
+      button "Before" id="list-before" testId="list-before"
+      for p in [Person(id="grace", handle="@grace", name="Grace Hopper", bio="Wrote the first compiler."), Person(id="alan", handle="@alan", name="Alan Turing", bio="Described the universal machine."), Person(id="hedy", handle="@hedy", name="Hedy Lamarr", bio="Co-invented frequency hopping.")] key=p.id
+        HoverCard(id=p.id, label=p.handle, href=`#${p.id}`, hoverCards=cards, side="bottom", align="start", sideOffset=4, delay=100, closeDelay=100, disabled=false, onChange=onCards)
+          text p.name role="paragraph" font-weight=700
+          text p.bio role="paragraph" testId=`${p.id}-bio`
+          Tooltip(id=`${p.id}-follow-tip`, trigger=`${p.id}-follow`, label=`Follow ${p.name}`, tooltips=tips, side="top", delay=100, closeDelay=0, disabled=false, toggleable=false, closeOnPress=true, onChange=onTips)
+            button "Follow" id=`${p.id}-follow` testId=`${p.id}-follow` aria-describedby=`${p.id}-follow-tip`
+      button "After" id="list-after" testId="list-after"
+
+component HoverCardReplay
+  state t = hoverCards()
+  state line = ""
+  action stepped(text: string)
+    line = text
+    t = replayStep(t, text.split(" "))
+  view
+    column gap=8
+      textarea id="hover-card-replay" testId="hover-card-replay" aria-label="Hover card replay" value=line input=stepped width="100%" min-width=0 box-sizing="border-box"
+      text (t.open == "" ? "-" : t.open) testId="hover-card-replay-result"

@@ -1,0 +1,403 @@
+shape DrawerPoint
+  id: string
+  extent: number
+  ids: string[]
+
+shape DrawerMeasured
+  id: string
+  extent: number
+  index: number
+
+shape DrawerRelease
+  index: number
+  outcome: string
+
+shape DrawerDrag
+  phase: string
+  anchorY: number
+  anchorExtent: number
+  extent: number
+  lastY: number
+
+fn drawerDigits(p: string): bool = p.length > 0 and p.split("").filter(c => "0123456789.".indexOf(c) < 0).length == 0
+fn drawerPointId(p: string): string = drawerDigits(p.trim()) ? (match parseNumber(p.trim()) { case some(n) => `${n}`, case none => p.trim() }) : p.trim()
+fn drawerPoints(points: string[]): string[] = points.length == 0 ? ["content"] : points.map(p => drawerPointId(p))
+fn drawerDefault(points: string[], defaultPoint: string): string = defaultPoint != "" ? drawerPointId(defaultPoint) : match drawerPoints(points).at(0) { case some(p) => p, case none => "content" }
+fn drawerAmount(p: string, cut: number): number = match parseNumber(p.slice(0, p.length - cut)) { case some(n) => n, case none => 0 - 1 }
+fn drawerExtentOf(p: string, container: number, content: number, rem: number): number = p == "content" ? content : drawerDigits(p) ? (match parseNumber(p) { case some(n) => (n <= 1 ? n * container : n), case none => 0 - 1 }) : p.endsWith("rem") ? drawerAmount(p, 3) * rem : p.endsWith("%") ? (drawerAmount(p, 1) / 100) * container : p.endsWith("px") ? drawerAmount(p, 2) : 0 - 1
+fn drawerRound(n: number): number = round(n * 100) / 100
+fn drawerMeasure(points: string[], container: number, content: number, rem: number): DrawerMeasured[] = sortBy(sortBy(points.map((p, i) => DrawerMeasured(id=p, extent=min(drawerExtentOf(p, container, content, rem), content), index=i)).filter(m => m.extent > 0), m => m.index), m => m.extent)
+fn drawerAt(ms: DrawerMeasured[], i: number): DrawerMeasured = match ms.at(i) { case some(m) => m, case none => DrawerMeasured(id="", extent=0, index=0) }
+fn drawerFlags(ms: DrawerMeasured[]): bool[] = range(ms.length).map(k => k == 0 or drawerAt(ms, k).extent - drawerAt(ms, k - 1).extent >= 1)
+fn drawerFlag(fs: bool[], i: number): bool = match fs.at(i) { case some(b) => b, case none => false }
+fn drawerRef(ms: DrawerMeasured[], fs: bool[], k: number): number = drawerFlag(fs, k - 1) ? drawerRound(drawerAt(ms, k - 1).extent) : max(drawerRound(drawerAt(ms, drawerNum(range(k).filter(i => drawerFlag(fs, i)), 0 - 1)).extent), drawerAt(ms, k - 1).extent)
+fn drawerStartsWith(ms: DrawerMeasured[], fs: bool[]): number[] = range(ms.length).filter(k => k == 0 or drawerAt(ms, k).extent - drawerRef(ms, fs, k) >= 1)
+fn drawerStarts(ms: DrawerMeasured[]): number[] = drawerStartsWith(ms, drawerFlags(ms))
+fn drawerGroup(ms: DrawerMeasured[], members: DrawerMeasured[]): DrawerPoint = DrawerPoint(id=drawerAt(sortBy(members, m => m.index), members.length - 1).id, extent=(members.length == 1 ? drawerRound(drawerAt(members, 0).extent) : max(drawerRound(drawerAt(members, 0).extent), drawerAt(members, members.length - 1).extent)), ids=members.map(m => m.id))
+fn drawerResolveFrom(ms: DrawerMeasured[], starts: number[]): DrawerPoint[] = range(starts.length).map(g => drawerGroup(ms, ms.slice(drawerNum(starts, g), (g + 1 < starts.length ? drawerNum(starts, g + 1) : ms.length))))
+fn drawerResolveMeasured(ms: DrawerMeasured[]): DrawerPoint[] = drawerResolveFrom(ms, drawerStarts(ms))
+fn drawerResolve(points: string[], container: number, content: number, rem: number): DrawerPoint[] = drawerResolveMeasured(drawerMeasure(drawerPoints(points), container, content, rem))
+fn drawerNum(xs: number[], i: number): number = match xs.at(i) { case some(x) => x, case none => 0 }
+fn drawerIndexOf(resolved: DrawerPoint[], id: string): number = match range(resolved.length).filter(i => match resolved.at(i) { case some(p) => p.ids.includes(id), case none => false }).at(0) { case some(i) => i, case none => 0 - 1 }
+fn drawerPointAt(resolved: DrawerPoint[], i: number): DrawerPoint = match resolved.at(i) { case some(p) => p, case none => DrawerPoint(id="", extent=0, ids=[]) }
+fn drawerExtents(resolved: DrawerPoint[]): number[] = resolved.map(p => p.extent)
+fn drawerBand(over: number): number = over <= 0 ? 0 : (1 - 1 / ((over * 1.9) / 24 + 1)) * 24
+fn drawerBandInverse(shown: number): number = shown <= 0 ? 0 : ((1 / (1 - min(shown / 24, 0.999999)) - 1) * 24) / 1.9
+fn drawerBandSlope(over: number): number = over <= 0 ? 1 : 1.9 / (((over * 1.9) / 24 + 1) * ((over * 1.9) / 24 + 1))
+fn drawerLargest(extents: number[]): number = drawerNum(extents, extents.length - 1)
+fn drawerConstrain(finger: number, extents: number[], dismissible: bool): number = finger > drawerLargest(extents) ? drawerLargest(extents) + drawerBand(finger - drawerLargest(extents)) : dismissible ? max(0, finger) : finger < drawerNum(extents, 0) ? drawerNum(extents, 0) - drawerBand(drawerNum(extents, 0) - finger) : finger
+fn drawerUnconstrain(extent: number, extents: number[], dismissible: bool): number = extent > drawerLargest(extents) ? drawerLargest(extents) + drawerBandInverse(extent - drawerLargest(extents)) : (not dismissible and extent < drawerNum(extents, 0)) ? drawerNum(extents, 0) - drawerBandInverse(drawerNum(extents, 0) - extent) : extent
+fn drawerSlope(extent: number, extents: number[], dismissible: bool): number = extent > drawerLargest(extents) ? drawerBandSlope(drawerBandInverse(extent - drawerLargest(extents))) : (not dismissible and extent < drawerNum(extents, 0)) ? drawerBandSlope(drawerBandInverse(drawerNum(extents, 0) - extent)) : 1
+fn drawerDistance(a: number, b: number): number = a > b ? a - b : b - a
+fn drawerNearest(candidates: number[], value: number): number = match sortBy(range(candidates.length), i => drawerDistance(drawerNum(candidates, i), value)).at(0) { case some(i) => i, case none => 0 }
+fn drawerBeyond(candidates: number[], extent: number, direction: number): number = direction > 0 ? (match range(candidates.length).filter(i => drawerNum(candidates, i) > extent + 0.5).at(0) { case some(i) => i, case none => 0 - 1 }) : (match range(candidates.length).filter(i => drawerNum(candidates, i) < extent - 0.5).at(-1) { case some(i) => i, case none => 0 - 1 })
+fn drawerTarget(extent: number, velocity: number, candidates: number[]): number = drawerTargetFrom(extent, velocity, candidates, [extent, extent + velocity * 99].map(v => drawerNearest(candidates, v)))
+fn drawerTargetFrom(extent: number, velocity: number, candidates: number[], nearest: number[]): number = drawerDistance(velocity, 0) < 0.5 ? drawerNum(nearest, 0) : drawerAhead(extent, velocity, candidates, drawerNum(nearest, 1), drawerBeyond(candidates, extent, (velocity > 0 ? 1 : 0 - 1)))
+fn drawerAhead(extent: number, velocity: number, candidates: number[], target: number, next: number): number = (next != 0 - 1 and (velocity > 0 ? drawerNum(candidates, target) <= extent + 0.5 : drawerNum(candidates, target) >= extent - 0.5)) ? next : target
+fn drawerRelease(extent: number, finger: number, velocity: number, extents: number[], dismissible: bool): DrawerRelease = drawerReleaseWith(extent, finger, velocity, drawerSlope(extent, extents, dismissible), extents, dismissible)
+fn drawerReleaseWith(extent: number, finger: number, velocity: number, slope: number, extents: number[], dismissible: bool): DrawerRelease = drawerReleaseFrom([[extent, (0 - velocity) * slope], [finger, 0 - velocity]].map(q => drawerTarget(drawerNum(q, 0), drawerNum(q, 1), [0].concat(extents))), dismissible)
+fn drawerReleaseFrom(targets: number[], dismissible: bool): DrawerRelease = drawerReleaseAt(drawerNum(targets, 0), drawerNum(targets, 1), dismissible)
+fn drawerReleaseAt(candidate: number, fingerCandidate: number, dismissible: bool): DrawerRelease = dismissible ? (candidate > 0 ? DrawerRelease(index=candidate - 1, outcome="") : DrawerRelease(index=0 - 1, outcome="dismiss")) : fingerCandidate == 0 ? DrawerRelease(index=0, outcome="attempt") : DrawerRelease(index=max(0, candidate - 1), outcome="")
+fn drawerDragAt(x: number, y: number, slop: number, start: number, extents: number[], dismissible: bool): DrawerDrag = max(drawerDistance(x, 0), drawerDistance(y, 0)) < slop ? DrawerDrag(phase="pending", anchorY=0, anchorExtent=start, extent=start, lastY=0) : drawerDistance(x, 0) > drawerDistance(y, 0) ? DrawerDrag(phase="ignored", anchorY=0, anchorExtent=start, extent=start, lastY=0) : DrawerDrag(phase="dragging", anchorY=drawerSign(y) * slop, anchorExtent=start, extent=drawerConstrain(start + (drawerSign(y) * slop - y), extents, dismissible), lastY=y)
+fn drawerDragTo(d: DrawerDrag, y: number, extents: number[], dismissible: bool): DrawerDrag = DrawerDrag(phase=d.phase, anchorY=d.anchorY, anchorExtent=d.anchorExtent, extent=drawerConstrain(d.anchorExtent + (d.anchorY - y), extents, dismissible), lastY=y)
+fn drawerLetGo(d: DrawerDrag, velocity: number, slope: number, extents: number[], dismissible: bool): DrawerRelease = drawerReleaseWith(d.extent, d.anchorExtent + (d.anchorY - d.lastY), velocity, slope, extents, dismissible)
+fn drawerIdle(): DrawerDrag = DrawerDrag(phase="idle", anchorY=0, anchorExtent=0, extent=0, lastY=0)
+fn drawerCurrent(resolved: DrawerPoint[], snap: string): string = drawerPointAt(resolved, drawerIndexOf(resolved, snap)).id
+fn drawerStep(index: number, count: number, action: string): number = count == 0 ? 0 - 1 : action == "first" ? 0 : action == "last" ? count - 1 : action == "cycle" ? (index + 1) - floor((index + 1) / count) * count : action == "expand" ? min(count - 1, index + 1) : max(0, index - 1)
+fn drawerHandleKey(side: string, k: string): string = k == "Home" ? "first" : k == "End" ? "last" : side == "bottom" ? (k == "ArrowUp" ? "expand" : k == "ArrowDown" ? "collapse" : "") : side == "top" ? (k == "ArrowDown" ? "expand" : k == "ArrowUp" ? "collapse" : "") : side == "left" ? (k == "ArrowRight" ? "expand" : k == "ArrowLeft" ? "collapse" : "") : (k == "ArrowLeft" ? "expand" : k == "ArrowRight" ? "collapse" : "")
+fn drawerVertical(side: string): bool = side == "bottom" or side == "top"
+fn drawerToward(side: string): number = side == "bottom" or side == "right" ? 1 : 0 - 1
+fn drawerAlong(side: string, x: number, y: number): number = (drawerVertical(side) ? y : x) * drawerToward(side)
+fn drawerAcross(side: string, x: number, y: number): number = drawerVertical(side) ? x : y
+fn drawerSign(n: number): number = n > 0 ? 1 : n < 0 ? 0 - 1 : 0
+fn drawerTranslate(side: string, offset: number): string = drawerVertical(side) ? `0px ${drawerRound(offset * drawerToward(side))}px` : `${drawerRound(offset * drawerToward(side))}px 0px`
+fn drawerRefusal(reason: string, dismissible: bool, outsidePress: bool): string = ["escape-key", "outside-press", "focus-out", "window-blur", "back", "swipe"].includes(reason) and (not dismissible or (reason == "outside-press" and not outsidePress)) ? "attempt" : ""
+fn drawerEdge(side: string, wanted: string): string = side == wanted ? "0px" : "auto"
+fn drawerShown(side: string, x: number, y: number, width: number, height: number, screenW: number, screenH: number): number = side == "bottom" ? screenH - y : side == "top" ? y + height : side == "right" ? screenW - x : x + width
+fn drawerRestExtent(resolved: DrawerPoint[], snap: string, size: number): number = drawerIndexOf(resolved, snap) >= 0 ? drawerPointAt(resolved, drawerIndexOf(resolved, snap)).extent : size
+fn drawerVelocity(side: string, vx: number, vy: number): string = drawerVertical(side) ? `0 ${drawerRound(vy)}` : `${drawerRound(vx)} 0`
+fn drawerSpring(fling: bool): string = fling ? "translate -exact-spring(341.5, 32.52, 1)" : "translate -exact-spring(341.5, 36.96, 1)"
+fn drawerHidden(side: string): string = side == "bottom" ? "0px 100%" : side == "top" ? "0px -100%" : side == "left" ? "-100% 0px" : "100% 0px"
+
+component Drawer
+  props
+    id: string
+    title: string
+    description: string
+    side: enum<"bottom", "top", "left", "right">
+    dismissible: bool
+    closeOnOutsidePress: bool
+    onClose: action
+    onDismissAttempt: action
+  slot
+  state focused = ""
+  state tabbing = false
+  state back = false
+  state size = 0
+  state screenW = 0
+  state screenH = 0
+  state measured = false
+  state slop = 4
+  state downOutside = false
+  state downX = 0
+  state downY = 0
+  state refused = false
+  state drag = drawerIdle()
+  state moveX = 0
+  state moveY = 0
+  state fling = false
+  state velocity = "0 0"
+  action keys(k: string, e: KeyboardEvent)
+    tabbing = k == "Tab"
+    if k == "Tab" and e.shiftKey and not e.altKey and not e.ctrlKey and not e.metaKey and focused == id
+      back = true
+      focus(`${id}-end`)
+  action cancelled
+    refused = not dismissible
+  action entered(e: FocusEvent)
+    if e.target != `${id}-end`
+      focused = e.target
+      tabbing = false
+  action left(e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        focused = focused
+      case none
+        if tabbing
+          stopPropagation()
+          tabbing = false
+          focus(id)
+  action reachedEnd
+    if back
+      back = false
+    else
+      focus(id)
+  action sized(w: number, h: number)
+    let along = drawerVertical(side) ? h : w
+    if w > 0 and h > 0
+      size = along
+      measured = true
+  action screened(w: number, h: number, r: DOMRectReadOnly)
+    screenW = w
+    screenH = h
+  action pointed(e: PointerEvent)
+    slop = e.pointerType == "mouse" ? 4 : 8
+    downOutside = false
+  action backdropDown(e: PointerEvent)
+    downOutside = e.button == 0
+    downX = e.clientX
+    downY = e.clientY
+  action backdropUp(e: PointerEvent)
+    let box = frame(`${id}-panel`)
+    let over = box.unavailable or box.provisional or (e.clientX >= box.x and e.clientX <= box.x + box.width and e.clientY >= box.y and e.clientY <= box.y + box.height)
+    if downOutside and e.button == 0 and not over and max(drawerDistance(e.clientX, downX), drawerDistance(e.clientY, downY)) <= 8
+      if drawerRefusal("outside-press", dismissible, closeOnOutsidePress) == "attempt"
+        onDismissAttempt("outside-press")
+      else
+        close(id)
+    downOutside = false
+  action held
+    preventDefault()
+  action panned(dx: number, dy: number)
+    let x = moveX + dx
+    let y = moveY + dy
+    moveX = x
+    moveY = y
+    if drag.phase == "dragging"
+      drag = drawerDragTo(drag, drawerAlong(side, x, y), [size], dismissible)
+    else if drag.phase == "idle" and measured
+      let box = frame(`${id}-panel`)
+      if box.unavailable or box.provisional
+        drag = DrawerDrag(phase="ignored", anchorY=0, anchorExtent=0, extent=0, lastY=0)
+      else
+        let next = drawerDragAt(drawerAcross(side, x, y), drawerAlong(side, x, y), slop, drawerUnconstrain(drawerShown(side, box.x, box.y, box.width, box.height, screenW, screenH), [size], dismissible), [size], dismissible)
+        if next.phase != "pending"
+          drag = next
+          fling = false
+          velocity = "0 0"
+  action released(vx: number, vy: number)
+    let was = drag
+    drag = drawerIdle()
+    moveX = 0
+    moveY = 0
+    if was.phase == "dragging"
+      let toward = drawerAlong(side, vx, vy) / 1000
+      let slope = drawerSlope(was.extent, [size], dismissible)
+      let result = drawerLetGo(was, toward, slope, [size], dismissible)
+      fling = drawerDistance(toward * slope, 0) >= 0.5
+      velocity = drawerVelocity(side, vx * slope, vy * slope)
+      if result.outcome == "dismiss"
+        close(id)
+      else if result.outcome == "attempt"
+        onDismissAttempt("swipe")
+  action closed
+    if refused
+      refused = false
+      showModal(id)
+      if focused != ""
+        focus(focused)
+      onDismissAttempt("escape-key")
+    else
+      reset()
+  action reset
+    focused = ""
+    tabbing = false
+    back = false
+    measured = false
+    fling = false
+    velocity = "0 0"
+    downOutside = false
+    drag = drawerIdle()
+    moveX = 0
+    moveY = 0
+    onClose()
+  view
+    dialog id=id testId=id role="dialog" aria-modal=true tabindex=-1 aria-labelledby=`${id}-title` aria-describedby=(description == "" ? "" : `${id}-description`) closedby="closerequest" width="100%" height="100%" max-width="100%" max-height="100%" margin=0 padding=0 border-width=0 border-radius=0 box-shadow="none" background-color="transparent" overflow="clip" focusin=entered focusout=left keycapture=keys cancel=cancelled close=closed
+      box testId=`${id}-backdrop` position="absolute" top=0 left=0 width="100%" height="100%" box-sizing="border-box" tabindex=-1 touch-action="none" resize=screened wheel=held pointerdown=backdropDown pointerup=backdropUp
+      column id=`${id}-panel` testId=`${id}-panel` position="absolute" top=drawerEdge(side, (drawerVertical(side) ? "top" : side)) bottom=drawerEdge(side, (drawerVertical(side) ? "bottom" : side)) left=drawerEdge(side, (drawerVertical(side) ? side : "left")) right=drawerEdge(side, (drawerVertical(side) ? side : "right")) width=(drawerVertical(side) ? "100%" : "min(20rem, calc(100% - 48px))") max-height=(drawerVertical(side) ? "calc(100% - 48px)" : "100%") border-radius=(side == "bottom" ? "12px 12px 0px 0px" : side == "top" ? "0px 0px 12px 12px" : side == "left" ? "0px 12px 12px 0px" : "12px 0px 0px 12px") background-color="-exact-background" box-shadow="0px 0px 24px rgba(0, 0, 0, 0.18)" overflow="hidden" translate=(measured ? drawerTranslate(side, size - (drag.phase == "dragging" ? drag.extent : size)) : drawerHidden(side)) transition=(drag.phase == "dragging" ? "none" : drawerSpring(fling)) -exact-translate-velocity=velocity touch-action="none" user-select=(drag.phase == "dragging" ? "none" : "auto") resize=sized pointerdown=pointed pan=panned panrelease=released
+        column padding=16 gap=8 flex-shrink=0 wheel=held
+          text title id=`${id}-title` testId=`${id}-title` role="heading" aria-level=2 font="-exact-headline"
+          if description != ""
+            text description id=`${id}-description` testId=`${id}-description` role="paragraph"
+        column testId=`${id}-body` padding-left=16 padding-right=16 padding-bottom=16 gap=8 flex=1 min-height=0 overflow-y="auto" touch-action="pan-y" overscroll-behavior="contain"
+          children
+      box id=`${id}-end` testId=`${id}-end` tabindex=-1 aria-hidden=true focus=reachedEnd width=0 height=0
+
+component SnapDrawer
+  props
+    id: string
+    title: string
+    description: string
+    side: enum<"bottom", "top", "left", "right">
+    snapPoints: string[]
+    defaultSnapPoint: string
+    handle: string
+    dismissible: bool
+    closeOnOutsidePress: bool
+    onClose: action
+    onSnapPointChange: action
+    onDismissAttempt: action
+  slot
+  state focused = ""
+  state tabbing = false
+  state back = false
+  state snap = ""
+  state resolved: DrawerPoint[] = []
+  state rem = 16
+  state size = 0
+  state screenW = 0
+  state screenH = 0
+  state measured = false
+  state slop = 4
+  state downOutside = false
+  state downX = 0
+  state downY = 0
+  state refused = false
+  state drag = drawerIdle()
+  state moveX = 0
+  state moveY = 0
+  state fling = false
+  state velocity = "0 0"
+  action keys(k: string, e: KeyboardEvent)
+    tabbing = k == "Tab"
+    if k == "Tab" and e.shiftKey and not e.altKey and not e.ctrlKey and not e.metaKey and focused == id
+      back = true
+      focus(`${id}-end`)
+  action cancelled
+    refused = not dismissible
+  action entered(e: FocusEvent)
+    if e.target != `${id}-end`
+      focused = e.target
+      tabbing = false
+  action left(e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        focused = focused
+      case none
+        if tabbing
+          stopPropagation()
+          tabbing = false
+          focus(id)
+  action reachedEnd
+    if back
+      back = false
+    else
+      focus(id)
+  action sized(w: number, h: number)
+    let along = drawerVertical(side) ? h : w
+    if w > 0 and h > 0
+      size = along
+      measured = true
+    resolved = drawerResolve(snapPoints, (drawerVertical(side) ? screenH : screenW), along, rem)
+    if snap == "" and w > 0 and h > 0
+      snap = drawerDefault(snapPoints, defaultSnapPoint)
+  action screened(w: number, h: number, r: DOMRectReadOnly)
+    let font = r.x > 0 ? r.x : rem
+    screenW = w + r.x
+    screenH = h
+    rem = font
+    resolved = drawerResolve(snapPoints, (drawerVertical(side) ? h : w + r.x), size, font)
+  action pointed(e: PointerEvent)
+    slop = e.pointerType == "mouse" ? 4 : 8
+    downOutside = false
+  action backdropDown(e: PointerEvent)
+    downOutside = e.button == 0
+    downX = e.clientX
+    downY = e.clientY
+  action backdropUp(e: PointerEvent)
+    let box = frame(`${id}-panel`)
+    let over = box.unavailable or box.provisional or (e.clientX >= box.x and e.clientX <= box.x + box.width and e.clientY >= box.y and e.clientY <= box.y + box.height)
+    if downOutside and e.button == 0 and not over and max(drawerDistance(e.clientX, downX), drawerDistance(e.clientY, downY)) <= 8
+      if drawerRefusal("outside-press", dismissible, closeOnOutsidePress) == "attempt"
+        onDismissAttempt("outside-press")
+      else
+        close(id)
+    downOutside = false
+  action held
+    preventDefault()
+  action panned(dx: number, dy: number)
+    let x = moveX + dx
+    let y = moveY + dy
+    moveX = x
+    moveY = y
+    if drag.phase == "dragging"
+      drag = drawerDragTo(drag, drawerAlong(side, x, y), drawerExtents(resolved), dismissible)
+    else if drag.phase == "idle" and measured
+      let box = frame(`${id}-panel`)
+      if box.unavailable or box.provisional
+        drag = DrawerDrag(phase="ignored", anchorY=0, anchorExtent=0, extent=0, lastY=0)
+      else
+        let next = drawerDragAt(drawerAcross(side, x, y), drawerAlong(side, x, y), slop, drawerUnconstrain(drawerShown(side, box.x, box.y, box.width, box.height, screenW, screenH), drawerExtents(resolved), dismissible), drawerExtents(resolved), dismissible)
+        if next.phase != "pending"
+          drag = next
+          fling = false
+          velocity = "0 0"
+  action released(vx: number, vy: number)
+    let was = drag
+    drag = drawerIdle()
+    moveX = 0
+    moveY = 0
+    if was.phase == "dragging"
+      let toward = drawerAlong(side, vx, vy) / 1000
+      let slope = drawerSlope(was.extent, drawerExtents(resolved), dismissible)
+      let result = drawerLetGo(was, toward, slope, drawerExtents(resolved), dismissible)
+      fling = drawerDistance(toward * slope, 0) >= 0.5
+      velocity = drawerVelocity(side, vx * slope, vy * slope)
+      if result.outcome == "dismiss"
+        close(id)
+      else
+        let next = drawerPointAt(resolved, result.index).id
+        let before = drawerCurrent(resolved, snap)
+        snap = next
+        if next != before
+          onSnapPointChange(next)
+        if result.outcome == "attempt"
+          onDismissAttempt("swipe")
+  action handled(k: string)
+    let how = k == "press" ? "cycle" : drawerHandleKey(side, k)
+    if how != ""
+      if k != "press"
+        preventDefault()
+      let index = drawerStep(drawerIndexOf(resolved, snap), resolved.length, how)
+      if index >= 0 and measured
+        let next = drawerPointAt(resolved, index).id
+        fling = false
+        velocity = "0 0"
+        if next != drawerCurrent(resolved, snap)
+          snap = next
+          onSnapPointChange(next)
+  action closed
+    if refused
+      refused = false
+      showModal(id)
+      if focused != ""
+        focus(focused)
+      onDismissAttempt("escape-key")
+    else
+      reset()
+  action reset
+    focused = ""
+    tabbing = false
+    back = false
+    snap = ""
+    measured = false
+    fling = false
+    velocity = "0 0"
+    downOutside = false
+    drag = drawerIdle()
+    moveX = 0
+    moveY = 0
+    onClose()
+  view
+    dialog id=id testId=id role="dialog" aria-modal=true tabindex=-1 aria-labelledby=`${id}-title` aria-describedby=(description == "" ? "" : `${id}-description`) closedby="closerequest" width="100%" height="100%" max-width="100%" max-height="100%" margin=0 padding=0 border-width=0 border-radius=0 box-shadow="none" background-color="transparent" overflow="clip" focusin=entered focusout=left keycapture=keys cancel=cancelled close=closed
+      box testId=`${id}-backdrop` position="absolute" top=0 left=0 width="100%" height="100%" box-sizing="border-box" padding-left="1rem" tabindex=-1 touch-action="none" resize=screened wheel=held pointerdown=backdropDown pointerup=backdropUp
+      column id=`${id}-panel` testId=`${id}-panel` position="absolute" top=drawerEdge(side, (drawerVertical(side) ? "top" : side)) bottom=drawerEdge(side, (drawerVertical(side) ? "bottom" : side)) left=drawerEdge(side, (drawerVertical(side) ? side : "left")) right=drawerEdge(side, (drawerVertical(side) ? side : "right")) width=(drawerVertical(side) ? "100%" : "min(20rem, calc(100% - 48px))") max-height=(drawerVertical(side) ? "calc(100% - 48px)" : "100%") border-radius=(side == "bottom" ? "12px 12px 0px 0px" : side == "top" ? "0px 0px 12px 12px" : side == "left" ? "0px 12px 12px 0px" : "12px 0px 0px 12px") background-color="-exact-background" box-shadow="0px 0px 24px rgba(0, 0, 0, 0.18)" overflow="hidden" translate=(measured ? drawerTranslate(side, size - (drag.phase == "dragging" ? drag.extent : drawerRestExtent(resolved, snap, size))) : drawerHidden(side)) transition=(drag.phase == "dragging" ? "none" : drawerSpring(fling)) -exact-translate-velocity=velocity touch-action="none" user-select=(drag.phase == "dragging" ? "none" : "auto") resize=sized pointerdown=pointed pan=panned panrelease=released
+        column padding=16 gap=8 flex-shrink=0 wheel=held
+          if handle != ""
+            button testId=`${id}-handle` aria-label=handle aria-controls=id press=handled("press") key=handled align-self="center" width=48 height=6 min-height=6 padding=0 border-width=0 border-radius=3 background-color="-exact-secondary-fill" touch-action="none"
+          text title id=`${id}-title` testId=`${id}-title` role="heading" aria-level=2 font="-exact-headline"
+          if description != ""
+            text description id=`${id}-description` testId=`${id}-description` role="paragraph"
+        column testId=`${id}-body` padding-left=16 padding-right=16 padding-bottom=16 gap=8 flex=1 min-height=0 overflow-y="auto" touch-action="pan-y" overscroll-behavior="contain"
+          children
+      box id=`${id}-end` testId=`${id}-end` tabindex=-1 aria-hidden=true focus=reachedEnd width=0 height=0

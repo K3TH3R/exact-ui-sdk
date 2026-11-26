@@ -72,6 +72,16 @@ WEB_TEST_CONTRACTS = {
         "otp-input.contract",
         "radio.contract",
     ],
+    "drawer": [
+        "combobox.contract",
+        "dialog.contract",
+        "drawer.contract",
+        "hover-card.contract",
+        "label.contract",
+        "listbox.contract",
+        "menu.contract",
+        "popover.contract",
+    ],
     "field": [
         "alert-dialog.contract",
         "button.contract",
@@ -83,6 +93,11 @@ WEB_TEST_CONTRACTS = {
     ],
     "focus": [
         "focus.contract",
+    ],
+    "hover-card": [
+        "hover-card.contract",
+        "popover.contract",
+        "tooltip.contract",
     ],
     "input": [
         "alert-dialog.contract",
@@ -211,8 +226,10 @@ WEB_TEST_CONTRACTS = {
         "command.contract",
         "date.contract",
         "dialog.contract",
+        "drawer.contract",
         "field.contract",
         "focus.contract",
+        "hover-card.contract",
         "index.contract",
         "input.contract",
         "label.contract",

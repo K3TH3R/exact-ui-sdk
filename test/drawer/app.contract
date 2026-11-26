@@ -1,0 +1,232 @@
+use DialogClose, DialogTrigger from "exact-ui-sdk/dialog"
+use Popover, PopoverClose from "exact-ui-sdk/popover"
+use Menu, MenuItem from "exact-ui-sdk/menu"
+use Drawer, DrawerDrag, SnapDrawer, DrawerPoint, DrawerRelease, drawerDragAt, drawerDragTo, drawerHandleKey, drawerIdle, drawerRefusal, drawerRelease, drawerResolve, drawerStep from "exact-ui-sdk/drawer"
+use Combobox, ComboboxOption from "exact-ui-sdk/combobox"
+use HoverCard, HoverCardGroup, HoverCards, hoverCardOutside, hoverCards from "exact-ui-sdk/hover-card"
+
+fn word(p: string[], i: number): string = match p.at(i) { case some(w) => w, case none => "" }
+fn num(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn nums(text: string): number[] = text == "" ? [] : text.split("~").map(t => num(t))
+fn pointsOf(text: string): string[] = text == "" ? [] : text.split("~")
+fn showPoint(p: DrawerPoint): string = `${p.id}:${p.extent}:${p.ids.join("+")}`
+fn replayDragStep(d: DrawerDrag, move: string, slop: number, start: number, extents: number[], dismissible: bool): DrawerDrag = d.phase == "dragging" ? drawerDragTo(d, num(word(move.split(","), 1)), extents, dismissible) : d.phase == "ignored" ? d : drawerDragAt(num(word(move.split(","), 0)), num(word(move.split(","), 1)), slop, start, extents, dismissible)
+fn dragShown(d: DrawerDrag): string = d.phase == "dragging" ? `${d.extent}` : d.phase == "ignored" ? "idle" : d.phase
+
+component Fixture
+  state page = "all"
+  state snaps: string[] = []
+  state defaultSnap = ""
+  state side = "bottom"
+  state dismissible = true
+  state outside = true
+  state scroll = false
+  state nested = false
+  state field = false
+  state grow = false
+  state popover = false
+  state parts = ""
+  state gone = false
+  state choices: string[] = []
+  state more = false
+  state log: string[] = []
+  state cards = hoverCards()
+  action carded(next: HoverCards)
+    cards = next
+  action pressedPage
+    cards = hoverCardOutside(cards)
+  state attempts: string[] = []
+  state lastAction = ""
+  action showDrawer(points: string[], first: string, edge: string, canDismiss: bool, which: string)
+    snaps = points
+    defaultSnap = first
+    side = edge
+    dismissible = canDismiss
+    outside = not which.includes("keep")
+    scroll = which.includes("scroll")
+    nested = which.includes("nested")
+    field = which.includes("field")
+    grow = which.includes("grow")
+    popover = which.includes("popover")
+    parts = which
+    gone = false
+    choices = []
+    more = false
+    log = []
+    attempts = []
+    lastAction = ""
+    page = "drawer"
+  action record(entry: string)
+    log = log.concat([entry])
+  action snapped(point: string)
+    log = log.concat([`snap:${point}`])
+  action attempted(reason: string)
+    attempts = attempts.concat([`attempt:${reason}`])
+  action report(text: string)
+    lastAction = text
+  action popped(open: bool)
+    log = log.concat([`popover:${open}`])
+  action removeGone
+    gone = true
+  action picked(next: string[])
+    choices = next
+  state query = ""
+  state comboOpen = false
+  action ignored(text: string)
+    query = text
+  action combed(open: bool)
+    comboOpen = open
+  action chose(value: string)
+    lastAction = value
+  action showMore
+    more = true
+  action showPage(name: string)
+    page = name
+  action openGoal
+    showModal("goal")
+  view
+    column testId="page-root" gap=8 align-items="flex-start" pointerdown=pressedPage
+      HoverCardGroup(hoverCards=cards, onChange=carded)
+      if page == "drawer-replay"
+        DrawerReplay()
+      else if page == "drawer-card"
+        DialogTrigger(id="card-trigger", dialog="card", label="Open the card drawer")
+        Drawer(id="card", title="People", description="", side="bottom", dismissible=true, closeOnOutsidePress=true, onClose=record("closed"), onDismissAttempt=attempted)
+          HoverCard(id="ada", label="@ada", href="#ada", hoverCards=cards, side="top", align="center", sideOffset=4, delay=100, closeDelay=100, disabled=false, onChange=carded)
+            text "Ada Lovelace" role="paragraph"
+        text log.join(" ") testId="drawer-log"
+      else if page == "drawer-list"
+        for row in ["first", "second"] key=row
+          DialogTrigger(id=`row-${row}-trigger`, dialog=`row-${row}`, label=`Open the ${row} row`)
+          SnapDrawer(id=`row-${row}`, title=`The ${row} row`, description="", side="bottom", snapPoints=["0.5", "1"], defaultSnapPoint="", handle="Resize", dismissible=true, closeOnOutsidePress=true, onClose=record(`${row} closed`), onSnapPointChange=snapped, onDismissAttempt=attempted)
+            text `Details of the ${row} row` role="paragraph"
+        text log.join(" ") testId="drawer-log"
+      else if page == "drawer"
+        button "Before" testId="before"
+        DialogTrigger(id="goal-trigger", dialog="goal", label="Move goal")
+        if snaps.length == 0
+          Drawer(id="goal", title="Move goal", description="Set your daily activity goal.", side=(side == "top" ? "top" : side == "left" ? "left" : side == "right" ? "right" : "bottom"), dismissible=dismissible, closeOnOutsidePress=outside, onClose=record("closed"), onDismissAttempt=attempted)
+            GoalBody(field=field, scroll=scroll, grow=grow, more=more, nested=nested, popover=popover, parts=parts, gone=gone, choices=choices, onGone=removeGone, onPick=picked, onQuery=ignored, onCombo=combed, onChoose=chose, onReport=report, onMore=showMore, onNestedClose=record("nested closed"), onAttempt=attempted, onPopped=popped)
+        else
+          SnapDrawer(id="goal", title="Move goal", description="Set your daily activity goal.", side=(side == "top" ? "top" : side == "left" ? "left" : side == "right" ? "right" : "bottom"), snapPoints=snaps, defaultSnapPoint=defaultSnap, handle="Resize", dismissible=dismissible, closeOnOutsidePress=outside, onClose=record("closed"), onSnapPointChange=snapped, onDismissAttempt=attempted)
+            GoalBody(field=field, scroll=scroll, grow=grow, more=more, nested=nested, popover=popover, parts=parts, gone=gone, choices=choices, onGone=removeGone, onPick=picked, onQuery=ignored, onCombo=combed, onChoose=chose, onReport=report, onMore=showMore, onNestedClose=record("nested closed"), onAttempt=attempted, onPopped=popped)
+        button "After" testId="after"
+        button "Open from an action" testId="open-action" press=openGoal
+        button "Page action" testId="page-action" press=report("page")
+        text lastAction testId="last-action" role="status" aria-label="Last action"
+        text log.join(" ") testId="drawer-log"
+        text attempts.join(" ") testId="drawer-attempts"
+        button "Back to all pages" testId="drawer-back" press=showPage("all")
+        if parts.includes("tall")
+          box testId="filler" height=1800 width=10
+      else
+        button "Drawer replay page" testId="page-drawer-replay" press=showPage("drawer-replay")
+        button "Drawer list page" testId="page-drawer-list" press=showPage("drawer-list")
+        button "Drawer page with a hover card" testId="page-drawer-card" press=showPage("drawer-card")
+        button "Drawer page" testId="page-drawer" press=showDrawer([], "", "bottom", true, "")
+        button "Drawer page with snap points" testId="page-drawer-snap" press=showDrawer(["0.25", "0.5", "1"], "", "bottom", true, "scroll")
+        button "Drawer page at 320 px" testId="page-drawer-px" press=showDrawer(["320px", "1"], "", "bottom", true, "scroll")
+        button "Drawer page at 20 rem" testId="page-drawer-rem" press=showDrawer(["20rem", "1"], "", "bottom", true, "scroll")
+        button "Drawer page opening at its middle snap point" testId="page-drawer-default" press=showDrawer(["0.25", "0.5", "1"], "0.5", "bottom", true, "scroll")
+        button "Drawer page not dismissible, holding layers" testId="page-drawer-kept-layers" press=showDrawer([], "", "bottom", false, "nested popover menu combo gone")
+        button "Drawer page that keeps presses beside it" testId="page-drawer-keep" press=showDrawer([], "", "bottom", true, "keep")
+        button "Drawer page on a tall page" testId="page-drawer-tall" press=showDrawer(["0.5", "1"], "", "bottom", true, "scroll tall")
+        button "Drawer page with two snap points" testId="page-drawer-half" press=showDrawer(["0.5", "1"], "", "bottom", true, "scroll")
+        button "Drawer page from the top" testId="page-drawer-top" press=showDrawer([], "", "top", true, "")
+        button "Drawer page from the left" testId="page-drawer-left" press=showDrawer([], "", "left", true, "")
+        button "Drawer page from the right" testId="page-drawer-right" press=showDrawer([], "", "right", true, "")
+        button "Drawer page not dismissible" testId="page-drawer-kept" press=showDrawer([], "", "bottom", false, "")
+        button "Drawer page with a nested drawer" testId="page-drawer-nested" press=showDrawer([], "", "bottom", true, "nested")
+        button "Drawer page with a field" testId="page-drawer-field" press=showDrawer([], "", "bottom", true, "field")
+        button "Drawer page that grows" testId="page-drawer-grow" press=showDrawer([], "", "bottom", true, "grow")
+
+component GoalBody
+  props
+    field: bool
+    scroll: bool
+    grow: bool
+    more: bool
+    nested: bool
+    popover: bool
+    parts: string
+    gone: bool
+    choices: string[]
+    onGone: action
+    onPick: action
+    onQuery: action
+    onCombo: action
+    onChoose: action
+    onReport: action
+    onMore: action
+    onNestedClose: action
+    onAttempt: action
+    onPopped: action
+  view
+    column gap=8
+      if parts.includes("gone") and not gone
+        button "Remove me" testId="goal-gone" press=onGone
+      if field
+        text "Goal" id="goal-field-label"
+        input id="goal-field" testId="goal-field" aria-labelledby="goal-field-label" value=""
+      if scroll
+        column role="list" aria-label="Activity" gap=4
+          for day in range(40) key=day
+            text `Day ${day + 1}` role="listitem"
+      if grow
+        button "Show more" testId="goal-more" press=onMore
+        if more
+          text "More details about the goal." role="paragraph" testId="goal-more-text"
+      row gap=8 flex-wrap="wrap"
+        button "Submit" testId="goal-submit" press=onReport("submit")
+        DialogClose(id="goal-cancel", dialog="goal", label="Cancel")
+      if nested
+        DialogTrigger(id="options-trigger", dialog="options", label="More options")
+        Drawer(id="options", title="More options", description="", side="bottom", dismissible=true, closeOnOutsidePress=true, onClose=onNestedClose, onDismissAttempt=onAttempt)
+          DialogClose(id="options-done", dialog="options", label="Done")
+      if popover
+        Popover(id="goal-pop", label="More", title="More", description="", side="top", align="center", sideOffset=8, initialFocus="goal-pop-done", disabled=false, onOpenChange=onPopped)
+          PopoverClose(id="goal-pop-done", popover="goal-pop", label="Done")
+      if parts.includes("menu")
+        Menu(id="goal-menu", label="Actions", disabled=false)
+          MenuItem(id="goal-menu-copy", menu="goal-menu", label="Copy", disabled=false, onSelect=onChoose("copy"))
+      if parts.includes("combo")
+        Combobox(id="goal-combo", label="Unit", placeholder="", value=choices, options=[ComboboxOption(value="steps", label="Steps", keywords=[], disabled=false, group=""), ComboboxOption(value="minutes", label="Minutes", keywords=[], disabled=false, group="")], groups=[], multiple=false, filter="contains", autoHighlight="always", loop=true, keepQuery=false, maxSelected=0, disabled=false, readOnly=false, direction="ltr", empty="None", triggerLabel="Choose", clearLabel="Clear", indicator="*", side="top", align="start", maxHeight="240px", onChange=onPick, onQueryChange=onQuery, onOpenChange=onCombo)
+
+component DrawerReplay
+  state answer = ""
+  state line = ""
+  state d = drawerIdle()
+  state canDismiss = false
+  state slop = 4
+  state start = 0
+  state extents: number[] = []
+  action stepped(text: string)
+    let p = text.split("|")
+    line = text
+    if word(p, 0) == "resolve"
+      answer = drawerResolve(pointsOf(word(p, 4)), num(word(p, 1)), num(word(p, 2)), num(word(p, 3))).map(q => showPoint(q)).join(";")
+    else if word(p, 0) == "step"
+      answer = `${drawerStep(num(word(p, 1)), num(word(p, 2)), word(p, 3))}`
+    else if word(p, 0) == "key"
+      answer = drawerHandleKey(word(p, 1), word(p, 2))
+    else if word(p, 0) == "refusal"
+      answer = drawerRefusal(word(p, 1), word(p, 2) == "true", word(p, 3) == "true")
+    else if word(p, 0) == "down"
+      canDismiss = word(p, 1) == "1"
+      slop = num(word(p, 2))
+      start = num(word(p, 3))
+      extents = nums(word(p, 4))
+      d = DrawerDrag(phase="pending", anchorY=0, anchorExtent=0, extent=0, lastY=0)
+      answer = ""
+    else if word(p, 0) == "move"
+      let next = replayDragStep(d, `${word(p, 1)},${word(p, 2)}`, slop, start, extents, canDismiss)
+      d = next
+      answer = dragShown(next)
+    else if word(p, 0) == "up"
+      answer = d.phase == "dragging" ? replayOutcome(drawerRelease(d.extent, d.anchorExtent + (d.anchorY - d.lastY), num(word(p, 1)), extents, canDismiss)) : "none:"
+  view
+    column gap=8
+      textarea id="drawer-replay" testId="drawer-replay" aria-label="Drawer replay" value=line input=stepped width="100%" min-width=0 box-sizing="border-box"
+      text answer testId="drawer-replay-result"
+
+fn replayOutcome(r: DrawerRelease): string = `${r.index}:${r.outcome}`
