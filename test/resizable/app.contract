@@ -1,0 +1,474 @@
+use CollapsibleResizableHandle, Resizable, ResizableBounds, ResizableGroup, ResizableHandle, ResizableHandleView, ResizablePanel, ResizablePanelSpec, resizableBoundsOf, resizableCarry, resizableChangedAt, resizableCollapse, resizableDragDelta, resizableExpand, resizableFit, resizableGroup, resizableHandleView, resizableInitial, resizableKeyPick, resizableMeasure, resizableMove, resizableMoveAt, resizablePanelId, resizablePanels, resizablePercent, resizableRequest, resizableResize, resizableSetLayout, resizableStartShares, resizableToggleTarget, resizableToggleView, resizableToward from "exact-ui-sdk/resizable"
+
+fn layoutText(g: ResizableGroup): string = g.sizes.map(s => `${round(s)}`).join(",")
+fn editorPanels(): ResizablePanelSpec[] = [ResizablePanelSpec(id="sidebar", defaultSize="25", minSize="15", maxSize="40", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="main", defaultSize="", minSize="30", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="preview", defaultSize="25", minSize="120px", maxSize="", collapsible=false, collapsedSize="")]
+fn areaPanels(): ResizablePanelSpec[] = [ResizablePanelSpec(id="code", defaultSize="70", minSize="20", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="terminal", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize="")]
+
+shape EditorConfig
+  orientation: string
+  direction: string
+  disabled: bool
+  mode: string
+  start: number[]
+  step: number
+  largeStep: number
+  width: string
+
+fn editorConfig(name: string, saved: number[]): EditorConfig = EditorConfig(orientation=(name == "resizable-vertical" or name == "resizable-vertical-disabled" ? "vertical" : name == "resizable-typo" ? "sideways" : "horizontal"), direction=(name == "resizable-rtl" ? "rtl" : "ltr"), disabled=(name == "resizable-disabled" or name == "resizable-vertical-disabled"), mode=(name == "resizable-lock" ? "lock" : name == "resizable-remove" ? "remove" : name == "resizable-ignore" ? "ignore" : name == "resizable-cancel" ? "cancel" : name == "resizable-locked" ? "locked" : name == "resizable-saved" ? "save" : ""), start=(name == "resizable-15-60-25" ? [15, 60, 25] : name == "resizable-20-50-30" ? [20, 50, 30] : name == "resizable-saved" ? saved : []), step=(name == "resizable-steps" ? 5 : 1), largeStep=(name == "resizable-steps" ? 12 : 10), width=(name == "resizable-narrow" ? "600px" : "800px"))
+
+component Fixture
+  state page = "all"
+  state saved: number[] = [] persist
+  state ancestor = "ltr"
+  state heard = ""
+  action showPage(name: string)
+    page = name
+  action turnPage(next: string)
+    ancestor = next
+  action namesMeasured(given: ResizableGroup)
+    heard = given.id
+  action text(text: ResizableGroup, reason: string)
+    heard = reason
+  action key(key: ResizableGroup, reason: string)
+    heard = reason
+  action value(value: ResizableGroup, reason: string)
+    heard = reason
+  action next(next: ResizableGroup, reason: string)
+    heard = reason
+  action item(item: ResizableGroup, reason: string)
+    heard = reason
+  action index(index: ResizableGroup, reason: string)
+    heard = reason
+  action e(e: ResizableGroup, reason: string)
+    heard = reason
+  action id(id: ResizableGroup, reason: string)
+    heard = reason
+  action open(open: ResizableGroup, reason: string)
+    heard = reason
+  action query(query: ResizableGroup, reason: string)
+    heard = reason
+  action sizes(sizes: ResizableGroup, reason: string)
+    heard = reason
+  action top(top: ResizableGroup, reason: string)
+    heard = reason
+  action left(left: ResizableGroup, reason: string)
+    heard = reason
+  action save(next: number[])
+    saved = next
+  view
+    column testId="page-root" padding=8
+      if page == "resizable-kitchen-sink"
+        KitchenPage()
+      else if page == "resizable-fluid"
+        FluidPage()
+      else if page.startsWith("resizable-many-")
+        ManyPage(count=(match parseNumber(page.slice(15)) { case some(n) => n, case none => 2 }))
+      else if page == "resizable-names"
+        column gap=8
+          column width=300 height=60
+            Resizable(group=resizableGroup("names-text", [ResizablePanelSpec(id="names-text-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-text-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-text-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), onMeasure=namesMeasured, onChange=text)
+              ResizablePanel(group=resizableGroup("names-text", [ResizablePanelSpec(id="names-text-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-text-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-text-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="A")
+                text "A"
+              CollapsibleResizableHandle(group=resizableGroup("names-text", [ResizablePanelSpec(id="names-text-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-text-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-text-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="Resize A", onChange=key, onCommit=value)
+              ResizablePanel(group=resizableGroup("names-text", [ResizablePanelSpec(id="names-text-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-text-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-text-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="B")
+                text "B"
+              ResizableHandle(group=resizableGroup("names-text", [ResizablePanelSpec(id="names-text-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-text-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-text-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="Resize B", onChange=next, onCommit=item)
+              ResizablePanel(group=resizableGroup("names-text", [ResizablePanelSpec(id="names-text-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-text-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-text-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=2, label="C")
+                text "C"
+          column width=300 height=60
+            Resizable(group=resizableGroup("names-key", [ResizablePanelSpec(id="names-key-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-key-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-key-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), onMeasure=namesMeasured, onChange=key)
+              ResizablePanel(group=resizableGroup("names-key", [ResizablePanelSpec(id="names-key-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-key-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-key-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="A")
+                text "A"
+              CollapsibleResizableHandle(group=resizableGroup("names-key", [ResizablePanelSpec(id="names-key-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-key-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-key-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="Resize A", onChange=value, onCommit=next)
+              ResizablePanel(group=resizableGroup("names-key", [ResizablePanelSpec(id="names-key-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-key-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-key-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="B")
+                text "B"
+              ResizableHandle(group=resizableGroup("names-key", [ResizablePanelSpec(id="names-key-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-key-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-key-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="Resize B", onChange=item, onCommit=index)
+              ResizablePanel(group=resizableGroup("names-key", [ResizablePanelSpec(id="names-key-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-key-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-key-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=2, label="C")
+                text "C"
+          column width=300 height=60
+            Resizable(group=resizableGroup("names-value", [ResizablePanelSpec(id="names-value-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-value-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-value-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), onMeasure=namesMeasured, onChange=value)
+              ResizablePanel(group=resizableGroup("names-value", [ResizablePanelSpec(id="names-value-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-value-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-value-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="A")
+                text "A"
+              CollapsibleResizableHandle(group=resizableGroup("names-value", [ResizablePanelSpec(id="names-value-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-value-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-value-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="Resize A", onChange=next, onCommit=item)
+              ResizablePanel(group=resizableGroup("names-value", [ResizablePanelSpec(id="names-value-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-value-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-value-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="B")
+                text "B"
+              ResizableHandle(group=resizableGroup("names-value", [ResizablePanelSpec(id="names-value-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-value-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-value-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="Resize B", onChange=index, onCommit=e)
+              ResizablePanel(group=resizableGroup("names-value", [ResizablePanelSpec(id="names-value-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-value-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-value-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=2, label="C")
+                text "C"
+          column width=300 height=60
+            Resizable(group=resizableGroup("names-next", [ResizablePanelSpec(id="names-next-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-next-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-next-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), onMeasure=namesMeasured, onChange=next)
+              ResizablePanel(group=resizableGroup("names-next", [ResizablePanelSpec(id="names-next-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-next-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-next-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="A")
+                text "A"
+              CollapsibleResizableHandle(group=resizableGroup("names-next", [ResizablePanelSpec(id="names-next-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-next-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-next-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="Resize A", onChange=item, onCommit=index)
+              ResizablePanel(group=resizableGroup("names-next", [ResizablePanelSpec(id="names-next-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-next-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-next-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="B")
+                text "B"
+              ResizableHandle(group=resizableGroup("names-next", [ResizablePanelSpec(id="names-next-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-next-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-next-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="Resize B", onChange=e, onCommit=id)
+              ResizablePanel(group=resizableGroup("names-next", [ResizablePanelSpec(id="names-next-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-next-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-next-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=2, label="C")
+                text "C"
+          column width=300 height=60
+            Resizable(group=resizableGroup("names-item", [ResizablePanelSpec(id="names-item-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-item-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-item-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), onMeasure=namesMeasured, onChange=item)
+              ResizablePanel(group=resizableGroup("names-item", [ResizablePanelSpec(id="names-item-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-item-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-item-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="A")
+                text "A"
+              CollapsibleResizableHandle(group=resizableGroup("names-item", [ResizablePanelSpec(id="names-item-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-item-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-item-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="Resize A", onChange=index, onCommit=e)
+              ResizablePanel(group=resizableGroup("names-item", [ResizablePanelSpec(id="names-item-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-item-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-item-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="B")
+                text "B"
+              ResizableHandle(group=resizableGroup("names-item", [ResizablePanelSpec(id="names-item-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-item-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-item-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="Resize B", onChange=id, onCommit=open)
+              ResizablePanel(group=resizableGroup("names-item", [ResizablePanelSpec(id="names-item-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-item-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-item-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=2, label="C")
+                text "C"
+          column width=300 height=60
+            Resizable(group=resizableGroup("names-index", [ResizablePanelSpec(id="names-index-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-index-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-index-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), onMeasure=namesMeasured, onChange=index)
+              ResizablePanel(group=resizableGroup("names-index", [ResizablePanelSpec(id="names-index-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-index-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-index-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="A")
+                text "A"
+              CollapsibleResizableHandle(group=resizableGroup("names-index", [ResizablePanelSpec(id="names-index-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-index-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-index-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="Resize A", onChange=e, onCommit=id)
+              ResizablePanel(group=resizableGroup("names-index", [ResizablePanelSpec(id="names-index-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-index-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-index-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="B")
+                text "B"
+              ResizableHandle(group=resizableGroup("names-index", [ResizablePanelSpec(id="names-index-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-index-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-index-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="Resize B", onChange=open, onCommit=query)
+              ResizablePanel(group=resizableGroup("names-index", [ResizablePanelSpec(id="names-index-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-index-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-index-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=2, label="C")
+                text "C"
+          column width=300 height=60
+            Resizable(group=resizableGroup("names-e", [ResizablePanelSpec(id="names-e-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-e-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-e-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), onMeasure=namesMeasured, onChange=e)
+              ResizablePanel(group=resizableGroup("names-e", [ResizablePanelSpec(id="names-e-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-e-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-e-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="A")
+                text "A"
+              CollapsibleResizableHandle(group=resizableGroup("names-e", [ResizablePanelSpec(id="names-e-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-e-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-e-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="Resize A", onChange=id, onCommit=open)
+              ResizablePanel(group=resizableGroup("names-e", [ResizablePanelSpec(id="names-e-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-e-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-e-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="B")
+                text "B"
+              ResizableHandle(group=resizableGroup("names-e", [ResizablePanelSpec(id="names-e-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-e-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-e-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="Resize B", onChange=query, onCommit=sizes)
+              ResizablePanel(group=resizableGroup("names-e", [ResizablePanelSpec(id="names-e-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-e-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-e-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=2, label="C")
+                text "C"
+          column width=300 height=60
+            Resizable(group=resizableGroup("names-id", [ResizablePanelSpec(id="names-id-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-id-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-id-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), onMeasure=namesMeasured, onChange=id)
+              ResizablePanel(group=resizableGroup("names-id", [ResizablePanelSpec(id="names-id-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-id-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-id-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="A")
+                text "A"
+              CollapsibleResizableHandle(group=resizableGroup("names-id", [ResizablePanelSpec(id="names-id-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-id-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-id-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="Resize A", onChange=open, onCommit=query)
+              ResizablePanel(group=resizableGroup("names-id", [ResizablePanelSpec(id="names-id-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-id-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-id-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="B")
+                text "B"
+              ResizableHandle(group=resizableGroup("names-id", [ResizablePanelSpec(id="names-id-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-id-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-id-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="Resize B", onChange=sizes, onCommit=top)
+              ResizablePanel(group=resizableGroup("names-id", [ResizablePanelSpec(id="names-id-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-id-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-id-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=2, label="C")
+                text "C"
+          column width=300 height=60
+            Resizable(group=resizableGroup("names-open", [ResizablePanelSpec(id="names-open-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-open-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-open-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), onMeasure=namesMeasured, onChange=open)
+              ResizablePanel(group=resizableGroup("names-open", [ResizablePanelSpec(id="names-open-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-open-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-open-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="A")
+                text "A"
+              CollapsibleResizableHandle(group=resizableGroup("names-open", [ResizablePanelSpec(id="names-open-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-open-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-open-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="Resize A", onChange=query, onCommit=sizes)
+              ResizablePanel(group=resizableGroup("names-open", [ResizablePanelSpec(id="names-open-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-open-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-open-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="B")
+                text "B"
+              ResizableHandle(group=resizableGroup("names-open", [ResizablePanelSpec(id="names-open-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-open-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-open-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="Resize B", onChange=top, onCommit=left)
+              ResizablePanel(group=resizableGroup("names-open", [ResizablePanelSpec(id="names-open-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-open-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-open-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=2, label="C")
+                text "C"
+          column width=300 height=60
+            Resizable(group=resizableGroup("names-query", [ResizablePanelSpec(id="names-query-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-query-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-query-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), onMeasure=namesMeasured, onChange=query)
+              ResizablePanel(group=resizableGroup("names-query", [ResizablePanelSpec(id="names-query-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-query-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-query-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="A")
+                text "A"
+              CollapsibleResizableHandle(group=resizableGroup("names-query", [ResizablePanelSpec(id="names-query-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-query-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-query-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="Resize A", onChange=sizes, onCommit=top)
+              ResizablePanel(group=resizableGroup("names-query", [ResizablePanelSpec(id="names-query-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-query-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-query-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="B")
+                text "B"
+              ResizableHandle(group=resizableGroup("names-query", [ResizablePanelSpec(id="names-query-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-query-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-query-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="Resize B", onChange=left, onCommit=text)
+              ResizablePanel(group=resizableGroup("names-query", [ResizablePanelSpec(id="names-query-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-query-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-query-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=2, label="C")
+                text "C"
+          column width=300 height=60
+            Resizable(group=resizableGroup("names-sizes", [ResizablePanelSpec(id="names-sizes-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-sizes-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-sizes-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), onMeasure=namesMeasured, onChange=sizes)
+              ResizablePanel(group=resizableGroup("names-sizes", [ResizablePanelSpec(id="names-sizes-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-sizes-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-sizes-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="A")
+                text "A"
+              CollapsibleResizableHandle(group=resizableGroup("names-sizes", [ResizablePanelSpec(id="names-sizes-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-sizes-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-sizes-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="Resize A", onChange=top, onCommit=left)
+              ResizablePanel(group=resizableGroup("names-sizes", [ResizablePanelSpec(id="names-sizes-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-sizes-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-sizes-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="B")
+                text "B"
+              ResizableHandle(group=resizableGroup("names-sizes", [ResizablePanelSpec(id="names-sizes-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-sizes-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-sizes-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="Resize B", onChange=text, onCommit=key)
+              ResizablePanel(group=resizableGroup("names-sizes", [ResizablePanelSpec(id="names-sizes-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-sizes-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-sizes-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=2, label="C")
+                text "C"
+          column width=300 height=60
+            Resizable(group=resizableGroup("names-top", [ResizablePanelSpec(id="names-top-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-top-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-top-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), onMeasure=namesMeasured, onChange=top)
+              ResizablePanel(group=resizableGroup("names-top", [ResizablePanelSpec(id="names-top-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-top-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-top-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="A")
+                text "A"
+              CollapsibleResizableHandle(group=resizableGroup("names-top", [ResizablePanelSpec(id="names-top-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-top-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-top-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="Resize A", onChange=left, onCommit=text)
+              ResizablePanel(group=resizableGroup("names-top", [ResizablePanelSpec(id="names-top-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-top-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-top-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="B")
+                text "B"
+              ResizableHandle(group=resizableGroup("names-top", [ResizablePanelSpec(id="names-top-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-top-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-top-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="Resize B", onChange=key, onCommit=value)
+              ResizablePanel(group=resizableGroup("names-top", [ResizablePanelSpec(id="names-top-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-top-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-top-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=2, label="C")
+                text "C"
+          column width=300 height=60
+            Resizable(group=resizableGroup("names-left", [ResizablePanelSpec(id="names-left-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-left-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-left-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), onMeasure=namesMeasured, onChange=left)
+              ResizablePanel(group=resizableGroup("names-left", [ResizablePanelSpec(id="names-left-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-left-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-left-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="A")
+                text "A"
+              CollapsibleResizableHandle(group=resizableGroup("names-left", [ResizablePanelSpec(id="names-left-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-left-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-left-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=0, label="Resize A", onChange=text, onCommit=key)
+              ResizablePanel(group=resizableGroup("names-left", [ResizablePanelSpec(id="names-left-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-left-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-left-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="B")
+                text "B"
+              ResizableHandle(group=resizableGroup("names-left", [ResizablePanelSpec(id="names-left-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-left-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-left-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=1, label="Resize B", onChange=value, onCommit=next)
+              ResizablePanel(group=resizableGroup("names-left", [ResizablePanelSpec(id="names-left-a", defaultSize="", minSize="10", maxSize="", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="names-left-b", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="names-left-c", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10), index=2, label="C")
+                text "C"
+      else if page == "resizable-corpus"
+        CorpusPage()
+      else if page != "all"
+        column direction=ancestor width="max-content"
+          EditorPage(config=editorConfig(page, saved), onSave=save)
+          button "Turn the page right to left" testId="turn-page-rtl" press=turnPage("rtl")
+      else
+        button "Resizable page" testId="page-resizable" press=showPage("resizable")
+        button "Vertical resizable page" testId="page-resizable-vertical" press=showPage("resizable-vertical")
+        button "Vertical disabled resizable page" testId="page-resizable-vertical-disabled" press=showPage("resizable-vertical-disabled")
+        button "Resizable page whose orientation is a typo" testId="page-resizable-typo" press=showPage("resizable-typo")
+        button "Disabled resizable page" testId="page-resizable-disabled" press=showPage("resizable-disabled")
+        button "Resizable page that ignores changes" testId="page-resizable-ignore" press=showPage("resizable-ignore")
+        button "Resizable page that cancels changes" testId="page-resizable-cancel" press=showPage("resizable-cancel")
+        button "Resizable page with Resize sidebar disabled" testId="page-resizable-locked" press=showPage("resizable-locked")
+        button "Resizable page starting at 15, 60 and 25" testId="page-resizable-15-60-25" press=showPage("resizable-15-60-25")
+        button "Resizable page starting at 20, 50 and 30" testId="page-resizable-20-50-30" press=showPage("resizable-20-50-30")
+        button "Resizable page stepping by 5 and 12" testId="page-resizable-steps" press=showPage("resizable-steps")
+        button "Resizable page 600 pixels wide" testId="page-resizable-narrow" press=showPage("resizable-narrow")
+        button "Right-to-left resizable page" testId="page-resizable-rtl" press=showPage("resizable-rtl")
+        button "Resizable page that saves its layout" testId="page-resizable-saved" press=showPage("resizable-saved")
+        button "Resizable page whose caller disables the editor at 35" testId="page-resizable-lock" press=showPage("resizable-lock")
+        button "Resizable page whose caller removes the editor at 35" testId="page-resizable-remove" press=showPage("resizable-remove")
+        button "Resizable page filling the window width" testId="page-resizable-fluid" press=showPage("resizable-fluid")
+        button "Resizable page of 56 panels" testId="page-resizable-many-56" press=showPage("resizable-many-56")
+        button "Resizable page of 128 panels" testId="page-resizable-many-128" press=showPage("resizable-many-128")
+        button "Resizable kitchen sink page" testId="page-resizable-kitchen-sink" press=showPage("resizable-kitchen-sink")
+        button "Resizable corpus page" testId="page-resizable-corpus" press=showPage("resizable-corpus")
+
+component EditorPage
+  props
+    config: EditorConfig
+    onSave: action
+  state editor = ResizableGroup(resizableGroup("editor", editorPanels(), config.start, config.orientation, config.direction, config.step, config.largeStep), disabled=config.disabled, locked=(config.mode == "locked" ? [true, false] : []))
+  state area = resizableGroup("main-area", areaPanels(), [], "vertical", config.direction, config.step, config.largeStep)
+  state wide = config.width
+  state shown = true
+  state last = ""
+  state committed = ""
+  action measuredEditor(next: ResizableGroup)
+    editor = next
+  action changedEditor(next: ResizableGroup, reason: string)
+    last = `editor:${layoutText(next)}:${reason}`
+    if config.mode == "lock" and round(match next.sizes.at(0) { case some(v) => v, case none => 0 }) >= 35
+      editor = ResizableGroup(next, disabled=true)
+    else if config.mode == "remove" and (match next.sizes.at(0) { case some(v) => v, case none => 0 }) >= 35
+      editor = next
+      shown = false
+    else if config.mode != "ignore" and config.mode != "cancel"
+      editor = next
+  action committedEditor(next: ResizableGroup, reason: string)
+    committed = `${committed}${committed == "" ? "" : " "}editor:${layoutText(next)}:${reason}`
+    if config.mode == "save"
+      onSave(next.sizes)
+  action measuredArea(next: ResizableGroup)
+    area = next
+  action changedArea(next: ResizableGroup, reason: string)
+    last = `main-area:${layoutText(next)}:${reason}`
+    area = next
+  action committedArea(next: ResizableGroup, reason: string)
+    committed = `${committed}${committed == "" ? "" : " "}main-area:${layoutText(next)}:${reason}`
+  action imperative(next: ResizableGroup)
+    if next.sizes != editor.sizes
+      last = `editor:${layoutText(next)}:imperative`
+      committed = `${committed}${committed == "" ? "" : " "}editor:${layoutText(next)}:imperative`
+      editor = next
+  action collapseSidebar
+    imperative(resizableCollapse(editor, 0))
+  action expandSidebar
+    imperative(resizableExpand(editor, 0))
+  action resizePreview
+    imperative(resizableResize(editor, 2, "200px"))
+  action resizePreviewSmall
+    imperative(resizableResize(editor, 2, "132px"))
+  action raiseSidebar
+    let next = resizablePanels(editor, [ResizablePanelSpec(id="sidebar", defaultSize="25", minSize="30", maxSize="40", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="main", defaultSize="", minSize="30", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="preview", defaultSize="25", minSize="120px", maxSize="", collapsible=false, collapsedSize="")])
+    last = `editor:${layoutText(next)}:panels`
+    editor = next
+  action widen(next: string)
+    wide = next
+  view
+    column gap=8 testId="resizable-page"
+      button "Before" testId="before"
+      if shown
+        column width=wide height=300 testId="editor-frame"
+          Resizable(group=editor, onMeasure=measuredEditor, onChange=changedEditor)
+            ResizablePanel(group=editor, index=0, label="Sidebar")
+              button "Sidebar action" testId="sidebar-action"
+            CollapsibleResizableHandle(group=editor, index=0, label="Resize sidebar", onChange=changedEditor, onCommit=committedEditor)
+            ResizablePanel(group=editor, index=1, label="Main")
+              Resizable(group=area, onMeasure=measuredArea, onChange=changedArea)
+                ResizablePanel(group=area, index=0, label="Code")
+                  text "Code"
+                CollapsibleResizableHandle(group=area, index=0, label="Resize terminal", onChange=changedArea, onCommit=committedArea)
+                ResizablePanel(group=area, index=1, label="Terminal")
+                  text "Terminal"
+            ResizableHandle(group=editor, index=1, label="Resize preview", onChange=changedEditor, onCommit=committedEditor)
+            ResizablePanel(group=editor, index=2, label="Preview")
+              text "Preview"
+      else
+        text "Removed" testId="removed"
+      row gap=8 flex-wrap="wrap"
+        button "Collapse sidebar" testId="collapse-sidebar" press=collapseSidebar
+        button "Expand sidebar" testId="expand-sidebar" press=expandSidebar
+        button "Resize preview to 200 pixels" testId="resize-preview" press=resizePreview
+        button "Resize preview to 132 pixels" testId="resize-preview-small" press=resizePreviewSmall
+        button "Raise the sidebar minimum to 30" testId="raise-sidebar-minimum" press=raiseSidebar
+        button "Make the editor 600 pixels wide" testId="editor-600" press=widen("600px")
+        button "Make the editor 1000 pixels wide" testId="editor-1000" press=widen("1000px")
+      button "After" testId="after"
+      text last testId="last-action" role="status" aria-label="Last action"
+      text committed testId="committed" role="status" aria-label="Committed"
+
+shape KitchenVariant
+  id: string
+  title: string
+  orientation: string
+  direction: string
+  disabled: bool
+  locked: bool[]
+  step: number
+  largeStep: number
+  collapsible: bool
+  nested: bool
+  place: string
+  panels: ResizablePanelSpec[]
+
+fn kitchenPanel(id: string, defaultSize: string, minSize: string, maxSize: string, collapsible: bool, collapsedSize: string): ResizablePanelSpec = ResizablePanelSpec(id=id, defaultSize=defaultSize, minSize=minSize, maxSize=maxSize, collapsible=collapsible, collapsedSize=collapsedSize)
+fn kitchenVariant(id: string, title: string, orientation: string, collapsible: bool, panels: ResizablePanelSpec[]): KitchenVariant = KitchenVariant(id=id, title=title, orientation=orientation, direction="ltr", disabled=false, locked=[], step=1, largeStep=10, collapsible=collapsible, nested=false, place="", panels=panels)
+fn kitchenVariants(): KitchenVariant[] = [kitchenVariant("two", "Two panels", "horizontal", false, [kitchenPanel("two-one", "", "", "", false, ""), kitchenPanel("two-two", "", "", "", false, "")]), kitchenVariant("three", "Three panels", "horizontal", false, [kitchenPanel("three-one", "20", "", "", false, ""), kitchenPanel("three-two", "", "", "", false, ""), kitchenPanel("three-three", "20", "", "", false, "")]), kitchenVariant("vertical", "Vertical", "vertical", false, [kitchenPanel("vertical-one", "", "", "", false, ""), kitchenPanel("vertical-two", "", "", "", false, "")]), KitchenVariant(kitchenVariant("nested", "Nested", "horizontal", false, [kitchenPanel("nested-left", "40", "", "", false, ""), kitchenPanel("nested-right", "", "", "", false, "")]), nested=true), kitchenVariant("many", "Five panels, cascading", "horizontal", false, ["a", "b", "c", "d", "e"].map(l => kitchenPanel(`many-${l}`, "", "10", "", false, ""))), kitchenVariant("min-max", "Min and max in percent", "horizontal", true, [kitchenPanel("min-max-sidebar", "30", "15", "50", true, ""), kitchenPanel("min-max-main", "", "", "", false, "")]), kitchenVariant("pixels", "Min and max in pixels", "horizontal", false, [kitchenPanel("pixels-rail", "120px", "80px", "200px", false, ""), kitchenPanel("pixels-main", "", "", "", false, "")]), kitchenVariant("rem", "Sizes in rem", "horizontal", false, [kitchenPanel("rem-rail", "8rem", "5rem", "", false, ""), kitchenPanel("rem-main", "", "", "", false, "")]), kitchenVariant("collapsed-size", "Collapses to an icon rail", "horizontal", true, [kitchenPanel("collapsed-size-rail", "30", "20", "", true, "40px"), kitchenPanel("collapsed-size-main", "", "", "", false, "")]), kitchenVariant("both-ends", "Collapsible at both ends", "horizontal", true, [kitchenPanel("both-ends-left", "25", "15", "", true, ""), kitchenPanel("both-ends-middle", "", "30", "", false, ""), kitchenPanel("both-ends-right", "25", "15", "", true, "")]), KitchenVariant(kitchenVariant("steps", "Steps of 5 and 20", "horizontal", false, [kitchenPanel("steps-one", "", "", "", false, ""), kitchenPanel("steps-two", "", "", "", false, "")]), step=5, largeStep=20), KitchenVariant(kitchenVariant("locked", "A disabled handle", "horizontal", false, [kitchenPanel("locked-one", "", "10", "", false, ""), kitchenPanel("locked-two", "", "10", "", false, ""), kitchenPanel("locked-three", "", "10", "", false, "")]), locked=[false, true]), KitchenVariant(kitchenVariant("disabled", "Disabled", "horizontal", false, [kitchenPanel("disabled-one", "", "", "", false, ""), kitchenPanel("disabled-two", "", "", "", false, "")]), disabled=true), KitchenVariant(kitchenVariant("rtl", "Right to left", "horizontal", true, [kitchenPanel("rtl-start", "30", "15", "", true, ""), kitchenPanel("rtl-end", "", "", "", false, "")]), direction="rtl"), KitchenVariant(kitchenVariant("transformed", "In a scaled ancestor", "horizontal", false, [kitchenPanel("transformed-one", "", "", "", false, ""), kitchenPanel("transformed-two", "", "", "", false, "")]), place="transformed"), KitchenVariant(kitchenVariant("scroll", "In a scrolling box", "horizontal", false, [kitchenPanel("scroll-one", "", "", "", false, ""), kitchenPanel("scroll-two", "", "", "", false, "")]), place="scroll")]
+
+component KitchenPage
+  view
+    column gap=12 testId="kitchen"
+      for variant in kitchenVariants() key=variant.id
+        KitchenCard(variant=variant)
+
+component KitchenCard
+  props
+    variant: KitchenVariant
+  state g = ResizableGroup(resizableGroup(variant.id, variant.panels, [], variant.orientation, variant.direction, variant.step, variant.largeStep), disabled=variant.disabled, locked=variant.locked)
+  state inner = resizableGroup(`${variant.id}-inner`, [kitchenPanel(`${variant.id}-top`, "", "", "", false, ""), kitchenPanel(`${variant.id}-bottom`, "", "", "", false, "")], [], "vertical", variant.direction, 1, 10)
+  state change = "none"
+  state commit = "none"
+  action measured(next: ResizableGroup)
+    g = next
+  action changed(next: ResizableGroup, reason: string)
+    g = next
+    change = `${layoutText(next)}:${reason}`
+  action committed(next: ResizableGroup, reason: string)
+    commit = `${layoutText(next)}:${reason}`
+  action measuredInner(next: ResizableGroup)
+    inner = next
+  action changedInner(next: ResizableGroup, reason: string)
+    inner = next
+    change = `inner:${layoutText(next)}:${reason}`
+  action committedInner(next: ResizableGroup, reason: string)
+    commit = `inner:${layoutText(next)}:${reason}`
+  view
+    column testId=`card-${variant.id}` gap=4 direction=variant.direction
+      text variant.title
+      column width="100%" max-width=(variant.orientation == "vertical" ? "240px" : "320px") height=(variant.place == "scroll" ? 80 : variant.orientation == "vertical" ? 200 : 120) overflow-y=(variant.place == "scroll" ? "auto" : "visible") scale=(variant.place == "transformed" ? 0.8 : 1) border-width=1 border-style="solid" border-color="-exact-separator"
+        column width="100%" height=(variant.place == "scroll" ? 160 : variant.orientation == "vertical" ? 200 : 120) flex-shrink=0
+          Resizable(group=g, onMeasure=measured, onChange=changed)
+            for p, i in variant.panels key=p.id
+              if i > 0 and variant.collapsible
+                CollapsibleResizableHandle(group=g, index=i - 1, label=`Resize ${resizablePanelId(g, i - 1)}`, onChange=changed, onCommit=committed)
+              else if i > 0
+                ResizableHandle(group=g, index=i - 1, label=`Resize ${resizablePanelId(g, i - 1)}`, onChange=changed, onCommit=committed)
+              ResizablePanel(group=g, index=i, label=p.id)
+                if variant.nested and i == variant.panels.length - 1
+                  Resizable(group=inner, onMeasure=measuredInner, onChange=changedInner)
+                    ResizablePanel(group=inner, index=0, label=`${variant.id}-top`)
+                      text "T"
+                    ResizableHandle(group=inner, index=0, label=`Resize ${variant.id}-top`, onChange=changedInner, onCommit=committedInner)
+                    ResizablePanel(group=inner, index=1, label=`${variant.id}-bottom`)
+                      text "B"
+                else
+                  text `${i + 1}`
+      text change testId=`change-${variant.id}`
+      text commit testId=`commit-${variant.id}`
+
+component FluidPage
+  state outer = resizableGroup("fluid", [ResizablePanelSpec(id="fluid-side", defaultSize="25", minSize="15", maxSize="40", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="fluid-main", defaultSize="", minSize="30", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="fluid-end", defaultSize="0", minSize="10", maxSize="", collapsible=true, collapsedSize="")], [], "horizontal", "ltr", 1, 10)
+  state inner = resizableGroup("fluid-inner", [ResizablePanelSpec(id="fluid-top", defaultSize="", minSize="", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="fluid-bottom", defaultSize="", minSize="", maxSize="", collapsible=false, collapsedSize="")], [], "vertical", "ltr", 1, 10)
+  action changedOuter(next: ResizableGroup, reason: string)
+    outer = next
+  action measuredOuter(next: ResizableGroup)
+    outer = next
+  action changedInner(next: ResizableGroup, reason: string)
+    inner = next
+  action measuredInner(next: ResizableGroup)
+    inner = next
+  action done(next: ResizableGroup, reason: string)
+  view
+    column width="100%" height=300 testId="fluid-frame"
+      Resizable(group=outer, onMeasure=measuredOuter, onChange=changedOuter)
+        ResizablePanel(group=outer, index=0, label="Side")
+          text "S"
+        CollapsibleResizableHandle(group=outer, index=0, label="Resize side", onChange=changedOuter, onCommit=done)
+        ResizablePanel(group=outer, index=1, label="Main")
+          Resizable(group=inner, onMeasure=measuredInner, onChange=changedInner)
+            ResizablePanel(group=inner, index=0, label="Top")
+              text "T"
+            ResizableHandle(group=inner, index=0, label="Resize top", onChange=changedInner, onCommit=done)
+            ResizablePanel(group=inner, index=1, label="Bottom")
+              text "B"
+        CollapsibleResizableHandle(group=outer, index=1, label="Resize end", onChange=changedOuter, onCommit=done)
+        ResizablePanel(group=outer, index=2, label="End")
+          text "E"
+
+component ManyPage
+  props
+    count: number
+  state many = resizableGroup("many", range(count).map(i => ResizablePanelSpec(id=`many-${i}`, defaultSize="", minSize=(count > 64 ? "0.5" : "1"), maxSize="", collapsible=(i == 0 or i == count - 1), collapsedSize="")), [], "horizontal", "ltr", 1, 10)
+  state commits = 0
+  action space(given: ResizableGroup)
+    many = given
+  action pick(given: ResizableGroup, reason: string)
+    many = given
+  action committed(next: ResizableGroup, reason: string)
+    commits = commits + 1
+  view
+    column width=(count > 64 ? `${count * 24}px` : "100%") height=120 gap=4
+      text `${commits}` testId="many-commits"
+      Resizable(group=many, onMeasure=space, onChange=pick)
+        for p, i in many.panels key=p.id
+          if i > 0
+            CollapsibleResizableHandle(group=many, index=i - 1, label=`Resize ${i}`, onChange=pick, onCommit=committed)
+          ResizablePanel(group=many, index=i, label=`Panel ${i + 1}`)
+            text ""
+
+shape CorpusTrace
+  g: ResizableGroup
+  dragging: number
+  base: number[]
+  log: string
+
+fn corpusCell(cells: string[], at: number): string = match cells.at(at) { case some(cell) => cell, case none => "" }
+fn corpusNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn corpusList(text: string): number[] = text == "" ? [] : text.split(",").map(t => corpusNumber(t))
+fn corpusBools(text: string): bool[] = text == "" ? [] : text.split(",").map(t => t == "1")
+fn corpusText(values: number[]): string = values.map(v => `${v}`).join(",")
+fn corpusBound(cells: string[]): ResizableBounds = ResizableBounds(min=corpusNumber(corpusCell(cells, 0)), max=corpusNumber(corpusCell(cells, 1)), collapsible=corpusCell(cells, 2) == "1", collapsed=corpusNumber(corpusCell(cells, 3)), initial=(corpusCell(cells, 4) == "-" ? none : some(corpusNumber(corpusCell(cells, 4)))))
+fn corpusBounds(text: string): ResizableBounds[] = text.split("|").map(p => corpusBound(p.split("/")))
+fn corpusBoundText(b: ResizableBounds): string = `${b.min}/${b.max}/${b.collapsible ? "1" : "0"}/${b.collapsed}/${match b.initial { case some(v) => `${v}`, case none => "-" }}`
+fn corpusSpecs(text: string): ResizablePanelSpec[] = text.split("|").map((p, i) => corpusSpec(p.split("~"), i))
+fn corpusSpec(c: string[], i: number): ResizablePanelSpec = ResizablePanelSpec(id=`p${i}`, minSize=corpusCell(c, 0), maxSize=corpusCell(c, 1), collapsedSize=corpusCell(c, 2), defaultSize=corpusCell(c, 3), collapsible=corpusCell(c, 4) == "1")
+fn corpusLayoutLog(kind: string, g: ResizableGroup, reason: string): string = `${kind}:${corpusText(g.sizes)}:${reason}`
+fn corpusAdd(t: CorpusTrace, g: ResizableGroup, entry: string): CorpusTrace = CorpusTrace(t, g=g, log=(t.log.endsWith("/") or t.log.endsWith("#") ? `${t.log}${entry}` : `${t.log} ${entry}`))
+fn corpusTwice(t: CorpusTrace, g: ResizableGroup, reason: string): CorpusTrace = g.sizes == t.g.sizes ? t : corpusAdd(corpusAdd(t, g, corpusLayoutLog("c", g, reason)), g, corpusLayoutLog("k", g, reason))
+fn corpusStep(t: CorpusTrace, event: string): CorpusTrace = event == "" ? t : corpusEvent(CorpusTrace(t, log=`${t.log}/`), event.split(":"))
+fn corpusEvent(t: CorpusTrace, e: string[]): CorpusTrace = corpusCell(e, 0) == "key" or corpusCell(e, 0) == "dbl" ? corpusHandleEvent(t, e, resizableToggleView(t.g, corpusNumber(corpusCell(e, 1)))) : corpusCell(e, 0) == "down" ? CorpusTrace(t, dragging=corpusNumber(corpusCell(e, 1)), base=t.g.sizes) : corpusCell(e, 0) == "move" ? corpusMoved(t, resizableMove(t.base, t.g.bounds, t.dragging, resizableDragDelta(corpusNumber(corpusCell(e, 1)), t.g.space, t.g.direction == "rtl", t.g.orientation == "vertical"), 0.5, t.g.locked)) : corpusCell(e, 0) == "up" ? CorpusTrace((t.g.sizes != t.base ? corpusAdd(t, t.g, corpusLayoutLog("k", t.g, "drag")) : t), dragging=0 - 1) : corpusCell(e, 0) == "escape" ? CorpusTrace((t.g.sizes != t.base ? corpusAdd(t, ResizableGroup(t.g, sizes=t.base), corpusLayoutLog("c", ResizableGroup(t.g, sizes=t.base), "drag")) : t), dragging=0 - 1) : corpusCell(e, 0) == "measure" ? corpusMeasured(t, resizableMeasure(t.g, corpusNumber(corpusCell(e, 1)), t.g.rem)) : corpusTwice(t, corpusCell(e, 0) == "collapse" ? resizableCollapse(t.g, corpusNumber(corpusCell(e, 1))) : corpusCell(e, 0) == "expand" ? resizableExpand(t.g, corpusNumber(corpusCell(e, 1))) : corpusCell(e, 0) == "resize" ? resizableResize(t.g, corpusNumber(corpusCell(e, 1)), corpusCell(e, 2)) : resizableSetLayout(t.g, corpusList(corpusCell(e, 1))), "imperative")
+fn corpusMoved(t: CorpusTrace, next: number[]): CorpusTrace = next == t.g.sizes ? t : corpusAdd(t, resizableRequest(t.g, next, t.base), corpusLayoutLog("c", resizableRequest(t.g, next, t.base), "drag"))
+fn corpusMeasured(t: CorpusTrace, m: ResizableGroup): CorpusTrace = corpusMeasuredFit(t, m, resizableFit(t.g.sizes, m.bounds))
+fn corpusMeasuredFit(t: CorpusTrace, m: ResizableGroup, fitted: number[]): CorpusTrace = fitted == t.g.sizes ? CorpusTrace(t, g=m) : corpusAdd(t, resizableRequest(m, fitted, t.g.sizes), corpusLayoutLog("c", resizableRequest(m, fitted, t.g.sizes), "resize"))
+fn corpusHandleEvent(t: CorpusTrace, e: string[], v: ResizableHandleView): CorpusTrace = corpusPicked(t, v, corpusCell(e, 0) == "dbl" ? (v.active ? 6 : 0 - 1) : (v.active ? resizableKeyPick(corpusCell(e, 2), corpusCell(e, 3) == "1", t.g.orientation == "vertical", t.g.direction == "rtl") : 0 - 1))
+fn corpusPicked(t: CorpusTrace, v: ResizableHandleView, pick: number): CorpusTrace = resizableChangedAt(v.changed, pick) ? corpusTwice(t, resizableMoveAt(v.moves, pick, t.g), pick == 6 ? "collapse" : "step-key") : t
+fn corpusStart(g: ResizableGroup, space: number): ResizableGroup = corpusStarted(resizableMeasure(g, space, 16), g.start)
+fn corpusStarted(m: ResizableGroup, start: number[]): ResizableGroup = ResizableGroup(m, sizes=resizableFit(resizableStartShares(m.bounds, start), m.bounds))
+fn corpusRun(t: CorpusTrace, events: string[]): string = corpusStep(corpusStep(corpusStep(corpusStep(corpusStep(corpusStep(corpusStep(corpusStep(t, corpusCell(events, 0)), corpusCell(events, 1)), corpusCell(events, 2)), corpusCell(events, 3)), corpusCell(events, 4)), corpusCell(events, 5)), corpusCell(events, 6)), corpusCell(events, 7)).log
+fn corpusSeq(p: string[], g: ResizableGroup): string = corpusRun(CorpusTrace(g=g, dragging=0 - 1, base=g.sizes, log=`${corpusText(g.sizes)}#`), corpusCell(p, 6).split("/"))
+fn corpusPercent(o: option<number>): string = match o { case some(v) => `${v}`, case none => "-" }
+fn corpusAnswer(kind: string, p: string[]): string = kind == "percent" ? corpusPercent(resizablePercent(corpusCell(p, 0), corpusNumber(corpusCell(p, 1)), corpusNumber(corpusCell(p, 2)))) : kind == "bounds" ? corpusBoundText(resizableBoundsOf(ResizablePanelSpec(id="p", minSize=corpusCell(p, 0), maxSize=corpusCell(p, 1), collapsedSize=corpusCell(p, 2), defaultSize=corpusCell(p, 3), collapsible=corpusCell(p, 4) == "1"), corpusNumber(corpusCell(p, 5)), corpusNumber(corpusCell(p, 6)))) : kind == "fit" ? corpusText(resizableFit(corpusList(corpusCell(p, 1)), corpusBounds(corpusCell(p, 0)))) : kind == "initial" ? corpusText(resizableInitial(corpusBounds(corpusCell(p, 0)))) : kind == "carry" ? corpusText(resizableCarry(corpusCell(p, 0) == "" ? [] : corpusCell(p, 0).split(","), corpusList(corpusCell(p, 1)), corpusCell(p, 2).split(","), corpusBounds(corpusCell(p, 3)))) : kind == "move" ? corpusText(resizableMove(corpusList(corpusCell(p, 1)), corpusBounds(corpusCell(p, 0)), corpusNumber(corpusCell(p, 2)), corpusNumber(corpusCell(p, 3)), corpusNumber(corpusCell(p, 4)), corpusBools(corpusCell(p, 5)))) : kind == "toward" ? corpusText(resizableToward(corpusList(corpusCell(p, 1)), corpusBounds(corpusCell(p, 0)), corpusNumber(corpusCell(p, 2)), corpusNumber(corpusCell(p, 3)), corpusNumber(corpusCell(p, 4)), corpusBools(corpusCell(p, 5)))) : kind == "handle" ? corpusHandle(resizableHandleView(ResizableGroup(resizableGroup("g", [], [], "horizontal", "ltr", 1, 10), bounds=corpusBounds(corpusCell(p, 0)), sizes=corpusList(corpusCell(p, 1)), locked=corpusBools(corpusCell(p, 3))), corpusNumber(corpusCell(p, 2)))) : kind == "toggle" ? `${resizableToggleTarget(corpusBounds(corpusCell(p, 0)), corpusNumber(corpusCell(p, 1)))}` : kind == "key" ? corpusKey(resizableKeyPick(corpusCell(p, 0), corpusCell(p, 5) == "1", corpusCell(p, 1) == "1", corpusCell(p, 2) == "1"), corpusNumber(corpusCell(p, 3)), corpusNumber(corpusCell(p, 4))) : kind == "seq" ? corpusSeq(p, corpusStart(resizableGroup("g", corpusSpecs(corpusCell(p, 0)), [], corpusCell(p, 2), corpusCell(p, 3), corpusNumber(corpusCell(p, 4)), corpusNumber(corpusCell(p, 5))), corpusNumber(corpusCell(p, 1)))) : ""
+fn corpusHandle(v: ResizableHandleView): string = `${v.min}/${v.max}`
+fn corpusKey(pick: number, step: number, large: number): string = pick == 2 ? `${0 - step}` : pick == 3 ? `${step}` : pick == 4 ? `${0 - large}` : pick == 5 ? `${large}` : "-"
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea id="resizable-corpus" testId="resizable-corpus" aria-label="Resizable corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=i
+        text corpusAnswer(corpusCell(line.split(";"), 0), line.split(";").slice(1)) testId=`corpus-${i}`
+

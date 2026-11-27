@@ -1,0 +1,19 @@
+use Resizable, ResizableGroup, ResizableHandle, ResizablePanel, ResizablePanelSpec, resizableGroup from "exact-ui-sdk/resizable"
+
+component Fixture
+  state group = resizableGroup("split", [ResizablePanelSpec(id="files", defaultSize="30", minSize="10", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="editor", defaultSize="", minSize="20", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10)
+  action m(rzGiven: ResizableGroup)
+    group = rzGiven
+  action fitted(rzGiven: ResizableGroup, reason: string)
+    group = rzGiven
+  action next(rzGiven: ResizableGroup, reason: string)
+    group = rzGiven
+  action done(rzGiven: ResizableGroup, reason: string)
+  view
+    column testId="page-root" width=600 height=200
+      Resizable(group=group, onMeasure=m, onChange=fitted)
+        ResizablePanel(group=group, index=0, label="Files")
+          text "Files"
+        ResizableHandle(group=group, index=0, label="Resize files", onChange=next, onCommit=done)
+        ResizablePanel(group=group, index=1, label="Editor")
+          text "Editor"

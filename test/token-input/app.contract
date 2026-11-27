@@ -1,0 +1,240 @@
+use TokenInput, TokenInputMenu, TokenInputPiece, TokenInputSpan, TokenTrigger, UncontrolledTokenInput, tokenInputFromText, tokenInputOptionId, tokenInputToLabel, tokenInputToText, tokenInputTokens, tokenInputWordSpan from "exact-ui-sdk/token-input"
+use TriggerMenuItem, TriggerRule from "exact-ui-sdk/trigger-menu"
+
+fn pageId(config: string): string = `page-${config.replaceAll(" ", "_")}`
+fn flagOn(config: string, name: string): bool = config.split(" ").includes(name)
+fn fileItem(value: string, label: string): TriggerMenuItem = TriggerMenuItem(value=value, label=label, keywords=[], disabled=false, group="", trigger="@")
+fn fixtureItems(): TriggerMenuItem[] = [fileItem("src/a.ts", "a.ts"), fileItem("src/b.ts", "b.ts"), fileItem("README.md", "README.md"), TriggerMenuItem(value="search", label="search", keywords=[], disabled=false, group="", trigger="/")]
+fn fixtureTriggers(): TokenTrigger[] = [TokenTrigger(rule=TriggerRule(char="@", boundary="word", spaces=0, maxLength=50, filter="contains"), type="file"), TokenTrigger(rule=TriggerRule(char="/", boundary="start", spaces=0, maxLength=50, filter="contains"), type="skill")]
+fn bank(n: number, from: number): string = range(n).map(i => `[@f${i + from}](file:f${i + from}) `).join("")
+fn startOf(config: string): string = flagOn(config, "near") ? "[@a.ts](file:src/a.ts)word" : flagOn(config, "url") ? "[@Alice](https://example.org/alice)" : flagOn(config, "bank") ? bank(200, 0) : flagOn(config, "word") ? "one [@a.ts](file:src/a.ts)two three" : flagOn(config, "ahead") ? "one two[@a.ts](file:src/a.ts) three" : flagOn(config, "atplain") ? "see @b" : flagOn(config, "start") ? "Summarize [@a.ts](file:src/a.ts) please" : flagOn(config, "two") ? "[@a.ts](file:src/a.ts) and [@b.ts](file:src/b.ts)" : flagOn(config, "adjacent") ? "[@a.ts](file:src/a.ts)[@b.ts](file:src/b.ts)" : ""
+fn deletionOf(config: string): enum<"whole", "select", "revert"> = flagOn(config, "select") ? "select" : flagOn(config, "revert") ? "revert" : "whole"
+
+component Fixture
+  state page = ""
+  derive pages = ["menu", "menu start", "menu two", "menu two roomy", "menu adjacent", "menu select two", "menu revert", "menu modenter", "menu disabled start", "menu readonly start", "menu refuse", "menu nosubmit", "plain", "plain start", "plain two", "plain disabled start", "plain readonly start", "plain refuse start", "uncontrolled start", "uncontrolled modenter", "twice", "menu word", "menu ahead", "plain word", "plain ahead", "menu readonly atplain", "menu revert two", "plain md", "names", "plain refuse near", "menu refuse near", "plain bank", "menu bank", "menu whole url", "menu select url", "menu revert url", "menu whole two"]
+  action showPage(name: string)
+    page = name
+  state held = ""
+  state heard = ""
+  action text(next: string, reason: string)
+    held = next
+  action key(chosen: string)
+    heard = `select:${chosen}`
+  action open(shown: bool)
+    heard = `open:${shown}`
+  action query(typed: string)
+    heard = `query:${typed}`
+  action value(sent: string)
+    heard = `submit:${sent}`
+  action next(typed: string, reason: string)
+    held = typed
+  action item(sent: string)
+    heard = `plain:${sent}`
+  action index(typed: string, reason: string)
+    heard = `uncontrolled:${typed}`
+  action e(sent: string)
+    heard = `uncontrolled submit:${sent}`
+  action id(typed: string, reason: string)
+    heard = `fourth:${typed}`
+  action sizes(sent: string)
+    heard = `fourth submit:${sent}`
+  action top(typed: string, reason: string)
+    heard = `fifth:${typed}`
+  action left(sent: string)
+    heard = `fifth submit:${sent}`
+  view
+    column testId="page-root" gap=8
+      if page == "corpus"
+        CorpusPage()
+      else if page == "twice"
+        TwicePage(onBack=showPage(""))
+      else if page == "names"
+        column gap=8 padding=8 testId="names-page"
+          TokenInputMenu(id="prompt", label="Prompt", placeholder="", value=held, triggers=fixtureTriggers(), items=fixtureItems(), groups=[], autoHighlight=true, loop=true, empty="", tokenDeletion="revert", submitShortcut="enter", disabled=false, readOnly=false, onValueChange=text, onSubmit=value, onSelect=key, onQueryChange=query, onOpenChange=open)
+          TokenInput(id="second", label="Second", placeholder="", value=held, submitShortcut="enter", disabled=false, readOnly=false, onValueChange=next, onSubmit=item)
+          UncontrolledTokenInput(id="third", label="Third", placeholder="", defaultValue="", submitShortcut="enter", disabled=false, readOnly=false, onValueChange=index, onSubmit=e)
+          TokenInput(id="fourth", label="Fourth", placeholder="", value="", submitShortcut="enter", disabled=false, readOnly=false, onValueChange=id, onSubmit=sizes)
+          TokenInput(id="fifth", label="Fifth", placeholder="", value="", submitShortcut="enter", disabled=false, readOnly=false, onValueChange=top, onSubmit=left)
+          button "Back to all pages" testId="back" press=showPage("")
+          text heard testId="heard" role="status" aria-label="Heard"
+          text held testId="value" role="status" aria-label="Value"
+      else if page.startsWith("plain")
+        PlainPage(config=page, onBack=showPage(""))
+      else if page.startsWith("uncontrolled")
+        UncontrolledPage(config=page, onBack=showPage(""))
+      else if page != ""
+        MenuPage(config=page, onBack=showPage(""))
+      else
+        row flex-wrap="wrap" gap=4
+          for p in pages key=p
+            button p testId=pageId(p) press=showPage(p)
+          button "Corpus page" testId="page-corpus" press=showPage("corpus")
+
+component MenuPage
+  props
+    config: string
+    onBack: action
+  state text = startOf(config)
+  state lastAction = ""
+  state submitted = ""
+  state selected = ""
+  state openText = ""
+  state queryText = ""
+  state count = 0
+  state refusing = flagOn(config, "refuse")
+  state banks = 0
+  state calls: string[] = []
+  action changed(next: string, reason: string)
+    calls = calls.concat([`change:${reason}`])
+    count = count + 1
+    lastAction = `${reason}:${next}`
+    if not refusing
+      text = next
+  action accept
+    refusing = false
+  action sent(value: string)
+    calls = calls.concat(["submit"])
+    submitted = value
+  action chose(value: string)
+    calls = calls.concat([`select:${value}`])
+    selected = value
+  action opened(open: bool)
+    calls = calls.concat([`open:${open}`])
+    openText = open ? "true" : "false"
+  action queried(query: string)
+    calls = calls.concat([`query:${query}`])
+    queryText = query
+  action writeValue
+    text = "Written [@b.ts](file:src/b.ts) here"
+  action writePlain
+    text = "abcdefghijklmnopqrstuvwxyz and more"
+  action swapBank
+    let loaded = banks + 1
+    banks = loaded
+    text = bank(200, loaded * 200)
+  view
+    column gap=8 padding=8 testId="menu-page"
+      button "Before" testId="before"
+      TokenInputMenu(id="prompt", label="Prompt", placeholder="Ask anything", value=text, triggers=fixtureTriggers(), items=fixtureItems(), groups=[], autoHighlight=true, loop=true, empty="", tokenDeletion=deletionOf(config), submitShortcut=(flagOn(config, "nosubmit") ? "" : flagOn(config, "modenter") ? "mod+enter" : "enter"), disabled=flagOn(config, "disabled"), readOnly=flagOn(config, "readonly"), onValueChange=changed, onSubmit=sent, onSelect=chose, onQueryChange=queried, onOpenChange=opened)
+      if flagOn(config, "roomy")
+        box testId="room" height=320
+      textarea id="scratch" testId="scratch" aria-label="Scratch" value=""
+      row gap=8 flex-wrap="wrap"
+        button "Back to all pages" testId="back" press=onBack
+        button "Write a value" testId="write-value" press=writeValue
+        button "Write plain text" testId="write-plain" press=writePlain
+        button "Load the next prompt" testId="swap" press=swapBank
+        button "Accept changes" testId="accept" press=accept
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text submitted testId="submitted" role="status" aria-label="Submitted"
+      text selected testId="selected" role="status" aria-label="Selected"
+      text openText testId="open" role="status" aria-label="Open"
+      text queryText testId="query" role="status" aria-label="Query"
+      text `${count}` testId="count" role="status" aria-label="Changes"
+      text text testId="value" role="status" aria-label="Value"
+      text calls.join(" ") testId="calls" role="status" aria-label="Calls"
+      text tokenInputOptionId("prompt", "src/a.ts") testId="option-id"
+
+component PlainPage
+  props
+    config: string
+    onBack: action
+  state text = startOf(config)
+  state lastAction = ""
+  state submitted = ""
+  state count = 0
+  state refusing = flagOn(config, "refuse")
+  state banks = 0
+  action changed(next: string, reason: string)
+    count = count + 1
+    lastAction = `${reason}:${next}`
+    if not refusing
+      text = next
+  action accept
+    refusing = false
+  action sent(value: string)
+    submitted = value
+  action writeValue
+    text = "Written [@b.ts](file:src/b.ts) here"
+  action writePlain
+    text = "abcdefghijklmnopqrstuvwxyz and more"
+  action swapBank
+    let loaded = banks + 1
+    banks = loaded
+    text = bank(200, loaded * 200)
+  view
+    column gap=8 padding=8 testId="plain-page"
+      button "Before" testId="before"
+      TokenInput(id="prompt", label="Prompt", placeholder="Ask anything", value=text, submitShortcut=(flagOn(config, "modenter") ? "mod+enter" : "enter"), disabled=flagOn(config, "disabled"), readOnly=flagOn(config, "readonly"), onValueChange=changed, onSubmit=sent)
+      textarea id="scratch" testId="scratch" aria-label="Scratch" value=""
+      row gap=8 flex-wrap="wrap"
+        button "Back to all pages" testId="back" press=onBack
+        button "Write a value" testId="write-value" press=writeValue
+        button "Write plain text" testId="write-plain" press=writePlain
+        button "Load the next prompt" testId="swap" press=swapBank
+        button "Accept changes" testId="accept" press=accept
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text submitted testId="submitted" role="status" aria-label="Submitted"
+      text `${count}` testId="count" role="status" aria-label="Changes"
+      text text testId="value" role="status" aria-label="Value"
+
+component UncontrolledPage
+  props
+    config: string
+    onBack: action
+  state lastAction = ""
+  state submitted = ""
+  action changed(next: string, reason: string)
+    lastAction = `${reason}:${next}`
+  action sent(value: string)
+    submitted = value
+  view
+    column gap=8 padding=8 testId="uncontrolled-page"
+      UncontrolledTokenInput(id="prompt", label="Prompt", placeholder="Ask anything", defaultValue=startOf(config), submitShortcut=(flagOn(config, "modenter") ? "mod+enter" : "enter"), disabled=false, readOnly=false, onValueChange=changed, onSubmit=sent)
+      button "Back to all pages" testId="back" press=onBack
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text submitted testId="submitted" role="status" aria-label="Submitted"
+
+component TwicePage
+  props
+    onBack: action
+  state first = "One [@a.ts](file:src/a.ts)"
+  state second = "Two [@b.ts](file:src/b.ts)"
+  state noted = ""
+  action firstChanged(next: string, reason: string)
+    first = next
+  action secondChanged(next: string, reason: string)
+    second = next
+  action sent(value: string)
+    noted = value
+  action openedFirst(open: bool)
+    noted = open ? "open" : "closed"
+  view
+    column gap=8 padding=8 testId="twice-page"
+      TokenInputMenu(id="first", label="First", placeholder="", value=first, triggers=fixtureTriggers(), items=fixtureItems(), groups=[], autoHighlight=true, loop=true, empty="", tokenDeletion="whole", submitShortcut="enter", disabled=false, readOnly=false, onValueChange=firstChanged, onSubmit=sent, onSelect=sent, onQueryChange=sent, onOpenChange=openedFirst)
+      TokenInput(id="second", label="Second", placeholder="", value=second, submitShortcut="enter", disabled=false, readOnly=false, onValueChange=secondChanged, onSubmit=sent)
+      button "Back to all pages" testId="back" press=onBack
+      text first testId="first-value"
+      text second testId="second-value"
+
+fn corpusPiece(cell: string): TokenInputPiece = cell.startsWith("T") ? corpusToken(cell.slice(1).split("\u{1d}")) : TokenInputPiece(text=cell.slice(1), token=false, type="", value="", label="")
+fn corpusField(xs: string[], at: number): string = match xs.at(at) { case some(x) => x, case none => "" }
+fn corpusToken(xs: string[]): TokenInputPiece = TokenInputPiece(text="", token=true, type=corpusField(xs, 0), value=corpusField(xs, 1), label=corpusField(xs, 2))
+fn corpusShow(pieces: TokenInputPiece[]): string = pieces.map(p => p.token ? `T${p.type}\u{1d}${p.value}\u{1d}${p.label}` : `S${p.text}`).join("\u{1f}")
+fn corpusWord(forward: bool, fields: string[]): string = corpusSpan(match parseNumber(corpusField(fields, 0)) { case some(n) => n, case none => 0 }, corpusField(fields, 1), forward)
+fn corpusSpan(caret: number, text: string, forward: bool): string = corpusShowSpan(tokenInputWordSpan(tokenInputTokens(text), text, caret, forward))
+fn corpusShowSpan(s: TokenInputSpan): string = s.lo < 0 ? "none" : `${s.lo},${s.hi}`
+fn corpusAnswer(line: string): string = line.startsWith("W") ? corpusWord(line.startsWith("WF"), line.slice(2).split("\u{1d}")) : line.startsWith("V") ? corpusValue(line.slice(1).split("\u{1f}").filter(c => c != "").map(c => corpusPiece(c))) : corpusParsed(tokenInputFromText(line.slice(1)))
+fn corpusValue(pieces: TokenInputPiece[]): string = `${tokenInputToText(pieces)}\u{1c}${tokenInputToLabel(pieces)}`
+fn corpusParsed(pieces: TokenInputPiece[]): string = `${corpusShow(pieces)}\u{1c}${tokenInputToLabel(pieces)}\u{1c}${tokenInputToText(pieces)}`
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea id="token-input-corpus" testId="token-input-corpus" aria-label="Token input corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\u{1e}").filter(l => l != "") key=i
+        text corpusAnswer(line) testId=`corpus-${i}` white-space="pre"

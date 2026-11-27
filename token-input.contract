@@ -1,0 +1,345 @@
+use Label from "./label.contract"
+use ListboxGroup, listboxPart, listboxRunsOf from "./listbox.contract"
+use popoverArea, popoverFlips, popoverMarginBottom, popoverMarginLeft, popoverMarginRight, popoverMarginTop from "./popover.contract"
+use textareaSubmits from "./textarea.contract"
+use TriggerKeys, TriggerMenuItem, TriggerResult, TriggerRule, TriggerView, triggerEntries, triggerFresh, triggerHover, triggerInput, triggerKey, triggerLeave, triggerOwnPart, triggerPlaced, triggerPress, triggerRowsOf, triggerSelected from "./trigger-menu.contract"
+
+atom file link="file:"
+atom mention link="mention:"
+atom skill link="skill:"
+
+shape TokenInputPiece
+  text: string
+  token: bool
+  type: string
+  value: string
+  label: string
+
+shape TokenInputLink
+  at: number
+  slashes: number
+  token: bool
+  end: number
+  type: string
+  value: string
+  label: string
+
+shape TokenInputSpan
+  lo: number
+  hi: number
+
+shape TokenInputShown
+  text: string
+  tokens: TokenInputLink[]
+
+shape TokenTrigger
+  rule: TriggerRule
+  type: string
+
+shape TokenInputJumps
+  j0: number[]
+  j1: number[]
+  j2: number[]
+  j3: number[]
+  j4: number[]
+  j5: number[]
+  j6: number[]
+  j7: number[]
+  j8: number[]
+  j9: number[]
+  j10: number[]
+  j11: number[]
+
+fn tokenInputSeek(ats: number[], stop: number): number = tokenInputHalve(ats, stop, tokenInputHalve(ats, stop, tokenInputHalve(ats, stop, tokenInputHalve(ats, stop, tokenInputHalve(ats, stop, tokenInputHalve(ats, stop, tokenInputHalve(ats, stop, tokenInputHalve(ats, stop, tokenInputHalve(ats, stop, tokenInputHalve(ats, stop, tokenInputHalve(ats, stop, tokenInputHalve(ats, stop, tokenInputHalve(ats, stop, TokenInputSpan(lo=0, hi=ats.length)))))))))))))).lo
+fn tokenInputJumps1(j0: number[]): TokenInputJumps = tokenInputJumps2(j0, tokenInputTwice(j0))
+fn tokenInputJumps2(j0: number[], j1: number[]): TokenInputJumps = tokenInputJumps3(j0, j1, tokenInputTwice(j1))
+fn tokenInputJumps3(j0: number[], j1: number[], j2: number[]): TokenInputJumps = tokenInputJumps4(j0, j1, j2, tokenInputTwice(j2))
+fn tokenInputJumps4(j0: number[], j1: number[], j2: number[], j3: number[]): TokenInputJumps = tokenInputJumps5(j0, j1, j2, j3, tokenInputTwice(j3))
+fn tokenInputJumps5(j0: number[], j1: number[], j2: number[], j3: number[], j4: number[]): TokenInputJumps = tokenInputJumps6(j0, j1, j2, j3, j4, tokenInputTwice(j4))
+fn tokenInputJumps6(j0: number[], j1: number[], j2: number[], j3: number[], j4: number[], j5: number[]): TokenInputJumps = tokenInputJumps7(j0, j1, j2, j3, j4, j5, tokenInputTwice(j5))
+fn tokenInputJumps7(j0: number[], j1: number[], j2: number[], j3: number[], j4: number[], j5: number[], j6: number[]): TokenInputJumps = tokenInputJumps8(j0, j1, j2, j3, j4, j5, j6, tokenInputTwice(j6))
+fn tokenInputJumps8(j0: number[], j1: number[], j2: number[], j3: number[], j4: number[], j5: number[], j6: number[], j7: number[]): TokenInputJumps = tokenInputJumps9(j0, j1, j2, j3, j4, j5, j6, j7, tokenInputTwice(j7))
+fn tokenInputJumps9(j0: number[], j1: number[], j2: number[], j3: number[], j4: number[], j5: number[], j6: number[], j7: number[], j8: number[]): TokenInputJumps = tokenInputJumps10(j0, j1, j2, j3, j4, j5, j6, j7, j8, tokenInputTwice(j8))
+fn tokenInputJumps10(j0: number[], j1: number[], j2: number[], j3: number[], j4: number[], j5: number[], j6: number[], j7: number[], j8: number[], j9: number[]): TokenInputJumps = tokenInputJumps11(j0, j1, j2, j3, j4, j5, j6, j7, j8, j9, tokenInputTwice(j9))
+fn tokenInputJumps11(j0: number[], j1: number[], j2: number[], j3: number[], j4: number[], j5: number[], j6: number[], j7: number[], j8: number[], j9: number[], j10: number[]): TokenInputJumps = TokenInputJumps(j0=j0, j1=j1, j2=j2, j3=j3, j4=j4, j5=j5, j6=j6, j7=j7, j8=j8, j9=j9, j10=j10, j11=tokenInputTwice(j10))
+fn tokenInputOrbit(j: TokenInputJumps, m: number): number = tokenInputJump(j.j11, floor(m / 2048) % 2 == 1, tokenInputJump(j.j10, floor(m / 1024) % 2 == 1, tokenInputJump(j.j9, floor(m / 512) % 2 == 1, tokenInputJump(j.j8, floor(m / 256) % 2 == 1, tokenInputJump(j.j7, floor(m / 128) % 2 == 1, tokenInputJump(j.j6, floor(m / 64) % 2 == 1, tokenInputJump(j.j5, floor(m / 32) % 2 == 1, tokenInputJump(j.j4, floor(m / 16) % 2 == 1, tokenInputJump(j.j3, floor(m / 8) % 2 == 1, tokenInputJump(j.j2, floor(m / 4) % 2 == 1, tokenInputJump(j.j1, floor(m / 2) % 2 == 1, tokenInputJump(j.j0, floor(m / 1) % 2 == 1, 0))))))))))))
+
+fn tokenInputNum(xs: number[], at: number): number = match xs.at(at) { case some(n) => n, case none => 0 }
+fn tokenInputHalve(ats: number[], stop: number, s: TokenInputSpan): TokenInputSpan = s.lo >= s.hi ? s : tokenInputNum(ats, floor((s.lo + s.hi) / 2)) < stop ? TokenInputSpan(lo=floor((s.lo + s.hi) / 2) + 1, hi=s.hi) : TokenInputSpan(lo=s.lo, hi=floor((s.lo + s.hi) / 2))
+fn tokenInputTwice(j: number[]): number[] = j.map(x => tokenInputNum(j, x))
+fn tokenInputJump(j: number[], take: bool, o: number): number = take ? tokenInputNum(j, o) : o
+fn tokenInputTrail(s: string): number = tokenInputTrailOf(s, s.split("\\"))
+fn tokenInputTrailOf(s: string, pieces: string[]): number = match range(pieces.length).filter(i => match pieces.at(i) { case some(p) => p != "", case none => false }).at(-1) { case some(i) => pieces.length - 1 - i, case none => s.length }
+fn tokenInputEven(n: number): bool = n % 2 == 0
+fn tokenInputWordy(type: string): bool = type.split("").filter(c => not "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-".includes(c)).length == 0
+fn tokenInputUnescape(text: string): string = text.split("\\\\").map(p => p.replaceAll("\\", "")).join("\\")
+fn tokenInputMask(text: string): string = text.replaceAll("\\\\", "\u{1}\u{1}").replaceAll("\\[", "\u{1}\u{1}").replaceAll("\\]", "\u{1}\u{1}").replaceAll("\\(", "\u{1}\u{1}").replaceAll("\\)", "\u{1}\u{1}")
+fn tokenInputLiteral(at: number, slashes: number): TokenInputLink = TokenInputLink(at=at, slashes=slashes, token=false, end=at + 2, type="", value="", label="")
+fn tokenInputAt(parts: string[], k: number): number = sum(parts.slice(0, k + 1).map(p => p.length)) + 2 * k
+fn tokenInputLinks(text: string): TokenInputLink[] = tokenInputLinksOf(text, tokenInputMask(text), text.split("[@"))
+fn tokenInputLinksOf(text: string, masked: string, parts: string[]): TokenInputLink[] = range(parts.length - 1).map(k => tokenInputMatch(text, masked, tokenInputAt(parts, k), tokenInputTrail(match parts.at(k) { case some(p) => p, case none => "" })))
+fn tokenInputTokens(text: string): TokenInputLink[] = tokenInputTokensOf(text, tokenInputMask(text))
+fn tokenInputTokensOf(text: string, masked: string): TokenInputLink[] = tokenInputTokensAt(text, masked, masked.split("[@"))
+fn tokenInputTokensAt(text: string, masked: string, parts: string[]): TokenInputLink[] = range(parts.length - 1).map(k => tokenInputMatch(text, masked, tokenInputAt(parts, k), 0)).filter(l => l.token and tokenInputKind(l.type))
+fn tokenInputKind(type: string): bool = ["file", "mention", "skill"].includes(type.toLowerCase())
+fn tokenInputMatch(text: string, masked: string, at: number, slashes: number): TokenInputLink = tokenInputMatchLabel(text, at, slashes, masked.slice(at + 2), masked.slice(at + 2).indexOf("]"))
+fn tokenInputMatchLabel(text: string, at: number, slashes: number, rest: string, close: number): TokenInputLink = close < 0 or not rest.slice(close + 1).startsWith("(") ? tokenInputLiteral(at, slashes) : tokenInputMatchType(text, at, slashes, close, rest.slice(close + 2), rest.slice(close + 2).indexOf(":"))
+fn tokenInputMatchType(text: string, at: number, slashes: number, close: number, rest: string, colon: number): TokenInputLink = colon <= 0 or not tokenInputWordy(rest.slice(0, colon)) ? tokenInputLiteral(at, slashes) : tokenInputMatchValue(text, at, slashes, close, colon, rest.slice(colon + 1), rest.slice(colon + 1).indexOf(")"))
+fn tokenInputMatchValue(text: string, at: number, slashes: number, close: number, colon: number, rest: string, shut: number): TokenInputLink = shut < 0 or rest.slice(0, shut).includes("(") or not tokenInputEven(slashes) ? tokenInputLiteral(at, slashes) : TokenInputLink(at=at, slashes=slashes, token=true, end=at + close + colon + shut + 6, type=text.slice(at + close + 4, at + close + colon + 4), value=tokenInputUnescape(text.slice(at + close + colon + 5, at + close + colon + shut + 5)), label=tokenInputUnescape(text.slice(at + 2, at + close + 2)))
+fn tokenInputLinkOf(links: TokenInputLink[], at: number): TokenInputLink = match links.at(at) { case some(l) => l, case none => tokenInputLiteral(0, 0) }
+fn tokenInputLive(links: TokenInputLink[]): TokenInputLink[] = tokenInputLiveAt(links, links.map(l => l.at))
+fn tokenInputLiveAt(links: TokenInputLink[], ats: number[]): TokenInputLink[] = tokenInputLiveWith(links, tokenInputJumps1(range(links.length + 1).map(i => i == links.length ? links.length : tokenInputSeek(ats, tokenInputLinkOf(links, i).end))))
+fn tokenInputLiveWith(links: TokenInputLink[], j: TokenInputJumps): TokenInputLink[] = range(links.length).map(m => tokenInputOrbit(j, m)).filter(o => o < links.length).map(o => tokenInputLinkOf(links, o))
+fn tokenInputFragment(text: string, live: TokenInputLink[], m: number): string = tokenInputFragmentAt(text, m == 0 ? 0 : tokenInputLinkOf(live, m - 1).end, tokenInputLinkOf(live, m))
+fn tokenInputFragmentAt(text: string, from: number, l: TokenInputLink): string = `${text.slice(from, l.at - l.slashes)}${text.slice(l.at - l.slashes, l.at - l.slashes + floor(l.slashes / 2))}${l.token ? "" : "[@"}`
+fn tokenInputText(text: string): TokenInputPiece = TokenInputPiece(text=text, token=false, type="", value="", label="")
+fn tokenInputToken(type: string, value: string, label: string): TokenInputPiece = TokenInputPiece(text="", token=true, type=type, value=value, label=label)
+fn tokenInputFromText(text: string): TokenInputPiece[] = tokenInputPiecesOf(text, tokenInputLive(tokenInputLinks(text)))
+fn tokenInputPiecesOf(text: string, live: TokenInputLink[]): TokenInputPiece[] = tokenInputPiecesWith(text, live, range(live.length).map(m => tokenInputFragment(text, live, m)), range(live.length).filter(m => tokenInputLinkOf(live, m).token))
+fn tokenInputPiecesWith(text: string, live: TokenInputLink[], fragments: string[], tokens: number[]): TokenInputPiece[] = range(tokens.length * 2 + 1).map(p => tokenInputEven(p) ? tokenInputText(`${fragments.slice(p == 0 ? 0 : tokenInputNum(tokens, p / 2 - 1) + 1, p / 2 < tokens.length ? tokenInputNum(tokens, p / 2) + 1 : live.length).join("")}${p / 2 == tokens.length ? text.slice(live.length == 0 ? 0 : tokenInputLinkOf(live, live.length - 1).end) : ""}`) : tokenInputPieceOf(tokenInputLinkOf(live, tokenInputNum(tokens, (p - 1) / 2)))).filter(p => p.token or p.text != "")
+fn tokenInputPieceOf(l: TokenInputLink): TokenInputPiece = tokenInputToken(l.type, l.value, l.label)
+fn tokenInputFormat(type: string, value: string, label: string): string = `[@${label.replaceAll("\\", "\\\\").replaceAll("[", "\\[").replaceAll("]", "\\]")}](${type}:${value.replaceAll("\\", "\\\\").replaceAll("(", "\\(").replaceAll(")", "\\)")})`
+fn tokenInputTrailing(text: string): string = text.slice(text.length - tokenInputTrail(text))
+fn tokenInputEscape(text: string, beforeToken: bool): string = tokenInputEscapeOf(text.split("[@"), beforeToken)
+fn tokenInputEscapeOf(parts: string[], beforeToken: bool): string = `${parts.slice(0, parts.length - 1).map(part => `${part}${tokenInputTrailing(part)}\\[@`).join("")}${match parts.at(-1) { case some(last) => `${last}${beforeToken ? tokenInputTrailing(last) : ""}`, case none => "" }}`
+fn tokenInputToText(pieces: TokenInputPiece[]): string = pieces.map((p, i) => p.token ? tokenInputFormat(p.type, p.value, p.label) : tokenInputEscape(p.text, match pieces.at(i + 1) { case some(next) => next.token, case none => false })).join("")
+fn tokenInputToLabel(pieces: TokenInputPiece[]): string = pieces.map(p => p.token ? p.label : p.text).join("")
+fn tokenInputMenuFaces(value: string, tokens: TokenInputLink[], entries: TriggerMenuItem[], triggers: TokenTrigger[]): AtomFace[] = tokenInputFacesOf(value, tokens).concat(entries.map(o => tokenInputFace(o.label, tokenInputTypeOf(triggers, o.trigger), tokenInputFormat(tokenInputTypeOf(triggers, o.trigger), o.value, o.label))))
+fn tokenInputFace(label: string, type: string, source: string): AtomFace = AtomFace(source=source, label=label, icon="", title="", color="", backgroundColor="", direction="", ariaLabel=`${label} ${type}`)
+fn tokenInputKeep(kept: AtomFace[], was: TokenInputShown, text: string): AtomFace[] = tokenInputBound(kept.concat(was.tokens.filter(l => not text.includes(was.text.slice(l.at, l.end))).map(l => tokenInputFace(l.label, l.type, was.text.slice(l.at, l.end)))))
+fn tokenInputBound(faces: AtomFace[]): AtomFace[] = faces.length > 150 ? faces.slice(faces.length - 150) : faces
+fn tokenInputShownOf(text: string): TokenInputShown = TokenInputShown(text=text, tokens=tokenInputTokens(text))
+fn tokenInputDisplayed(value: string, draft: string, draftFor: string): string = value == draftFor ? draft : value
+fn tokenInputOptionId(id: string, value: string): string = `${id}-option-${listboxPart(value)}`
+fn tokenInputFacesOf(text: string, tokens: TokenInputLink[]): AtomFace[] = tokens.map(l => tokenInputFace(l.label, l.type, text.slice(l.at, l.end)))
+fn tokenInputReason(inputType: string): string = inputType == "insertFromPaste" or inputType == "insertFromPasteAsQuotation" ? "paste" : inputType == "insertFromDrop" or inputType == "deleteByDrag" ? "drop" : inputType == "deleteByCut" ? "cut" : inputType == "historyUndo" ? "undo" : inputType == "historyRedo" ? "redo" : "input-change"
+fn tokenInputFormatKey(k: string, e: KeyboardEvent): bool = (e.ctrlKey or e.metaKey) and not e.altKey and ["b", "i", "u", "B", "I", "U"].includes(k)
+fn tokenInputEndingAt(tokens: TokenInputLink[], caret: number, forward: bool): TokenInputLink = match tokens.filter(l => forward ? l.at == caret : l.end == caret).at(0) { case some(l) => l, case none => tokenInputLiteral(-1, 0) }
+fn tokenInputRules(triggers: TokenTrigger[]): TriggerRule[] = triggers.map(t => t.rule)
+fn tokenInputNoCut(): TokenInputSpan = TokenInputSpan(lo=-1, hi=-1)
+fn tokenInputWordKey(k: string, e: KeyboardEvent): bool = (k == "Backspace" or k == "Delete") and (e.ctrlKey or e.altKey) and not e.metaKey and not e.shiftKey
+fn tokenInputPolicyKey(k: string, e: KeyboardEvent): bool = (k == "Backspace" or k == "Delete") and not e.metaKey
+fn tokenInputEdge(at: number): TokenInputLink = TokenInputLink(at=at, slashes=0, token=false, end=at, type="", value="", label="")
+fn tokenInputGaps(s: string): string = s.replaceAll("\n", "\u{1}").replaceAll("\t", " ").replaceAll("\u{b}", " ").replaceAll("\u{c}", " ").replaceAll("\u{d}", " ").replaceAll("\u{a0}", " ").replaceAll("\u{1680}", " ").replaceAll("\u{2000}", " ").replaceAll("\u{2001}", " ").replaceAll("\u{2002}", " ").replaceAll("\u{2003}", " ").replaceAll("\u{2004}", " ").replaceAll("\u{2005}", " ").replaceAll("\u{2006}", " ").replaceAll("\u{2007}", " ").replaceAll("\u{2008}", " ").replaceAll("\u{2009}", " ").replaceAll("\u{200a}", " ").replaceAll("\u{2028}", " ").replaceAll("\u{2029}", " ").replaceAll("\u{202f}", " ").replaceAll("\u{205f}", " ").replaceAll("\u{3000}", " ").replaceAll("\u{feff}", " ")
+fn tokenInputWordSpan(tokens: TokenInputLink[], text: string, caret: number, forward: bool): TokenInputSpan = forward ? tokenInputWordAhead(caret, match tokens.filter(l => l.at >= caret).at(0) { case some(l) => l, case none => tokenInputEdge(text.length) }, text) : tokenInputWordBehind(caret, match tokens.filter(l => l.end <= caret).at(-1) { case some(l) => l, case none => tokenInputEdge(0) }, text)
+fn tokenInputWordBehind(caret: number, edge: TokenInputLink, text: string): TokenInputSpan = edge.token and edge.end == caret ? TokenInputSpan(lo=edge.at, hi=caret) : tokenInputBack(caret, tokenInputGaps(text.slice(edge.end, caret)))
+fn tokenInputBack(caret: number, w: string): TokenInputSpan = tokenInputBackBy(caret, w.length + 1 - `x${w}`.trim().length, w)
+fn tokenInputBackBy(caret: number, k1: number, w: string): TokenInputSpan = tokenInputBackAt(caret, caret - k1 - (w.slice(0, w.length - k1).endsWith("\u{1}") ? 0 : match w.slice(0, w.length - k1).replaceAll("\u{1}", " ").split(" ").at(-1) { case some(p) => p.length, case none => 0 }))
+fn tokenInputBackAt(caret: number, at: number): TokenInputSpan = at < caret ? TokenInputSpan(lo=at, hi=caret) : caret > 0 ? TokenInputSpan(lo=caret - 1, hi=caret) : tokenInputNoCut()
+fn tokenInputWordAhead(caret: number, edge: TokenInputLink, text: string): TokenInputSpan = edge.token and edge.at == caret ? TokenInputSpan(lo=caret, hi=edge.end) : tokenInputFore(caret, tokenInputGaps(text.slice(caret, edge.at)), text.length)
+fn tokenInputFore(caret: number, w: string, size: number): TokenInputSpan = tokenInputForeBy(caret, w.length + 1 - `${w}x`.trim().length, w, size)
+fn tokenInputForeBy(caret: number, k1: number, w: string, size: number): TokenInputSpan = tokenInputForeAt(caret, caret + k1 + (w.slice(k1).startsWith("\u{1}") ? 0 : match w.slice(k1).replaceAll("\u{1}", " ").split(" ").at(0) { case some(p) => p.length, case none => 0 }), size)
+fn tokenInputForeAt(caret: number, at: number, size: number): TokenInputSpan = at > caret ? TokenInputSpan(lo=caret, hi=at) : caret < size ? TokenInputSpan(lo=caret, hi=caret + 1) : tokenInputNoCut()
+fn tokenInputTypeOf(triggers: TokenTrigger[], char: string): string = match triggers.filter(t => t.rule.char == char).at(0) { case some(t) => t.type, case none => "" }
+fn tokenInputCharOf(triggers: TokenTrigger[], type: string): string = match triggers.filter(t => t.type == type).at(0) { case some(t) => t.rule.char, case none => "" }
+fn tokenInputInsertOf(items: TriggerMenuItem[], triggers: TokenTrigger[], r: TriggerResult): string = match items.filter(o => o.value == r.chosen and o.trigger == r.start.trigger).at(0) { case some(o) => `${tokenInputFormat(tokenInputTypeOf(triggers, r.start.trigger), o.value, o.label)} `, case none => r.insert }
+
+
+component TokenInput
+  props
+    id: string
+    label: string
+    placeholder: string
+    value: string
+    submitShortcut: string
+    disabled: bool
+    readOnly: bool
+    onValueChange: action
+    onSubmit: action
+  state tokenInputComposing = false
+  state tokenInputKept: AtomFace[] = []
+  state tokenInputDraft = value
+  state tokenInputDraftFor = value
+  state tokenInputCaretStart = value.length
+  state tokenInputCaretEnd = value.length
+  action typed(tokenInputWas: TokenInputShown, tokenInputText: string, tokenInputEvent: InputEvent)
+    tokenInputKept = tokenInputKeep(tokenInputKept, tokenInputWas, tokenInputText)
+    tokenInputDraft = tokenInputText
+    tokenInputDraftFor = value
+    tokenInputCaretStart = tokenInputEvent.selectionStart
+    tokenInputCaretEnd = tokenInputEvent.selectionEnd
+    if tokenInputEvent.isComposing
+      tokenInputComposing = true
+    else
+      tokenInputComposing = false
+      if tokenInputText != value
+        onValueChange(tokenInputText, tokenInputReason(tokenInputEvent.inputType))
+  action moved(tokenInputEvent: InputEvent)
+    tokenInputDraft = tokenInputEvent.value
+    tokenInputDraftFor = value
+    tokenInputCaretStart = tokenInputEvent.selectionStart
+    tokenInputCaretEnd = tokenInputEvent.selectionEnd
+    if tokenInputComposing
+      tokenInputComposing = false
+      if tokenInputEvent.value != value
+        onValueChange(tokenInputEvent.value, "input-change")
+  action keyed(tokenInputWas: TokenInputShown, tokenInputKey: string, tokenInputEvent: KeyboardEvent)
+    if tokenInputFormatKey(tokenInputKey, tokenInputEvent)
+      preventDefault()
+    else if tokenInputWordKey(tokenInputKey, tokenInputEvent)
+      if not disabled and not readOnly and not tokenInputEvent.isComposing and tokenInputCaretStart == tokenInputCaretEnd
+        let tokenInputCutSpan = tokenInputWordSpan(tokenInputWas.tokens, tokenInputWas.text, tokenInputCaretEnd, tokenInputKey == "Delete")
+        if tokenInputCutSpan.lo >= 0
+          preventDefault()
+          setRangeText(id, "", tokenInputCutSpan.lo, tokenInputCutSpan.hi, "end")
+    else if not disabled and textareaSubmits(submitShortcut, tokenInputKey, tokenInputEvent.shiftKey, tokenInputEvent.ctrlKey or tokenInputEvent.metaKey, tokenInputEvent.altKey, tokenInputEvent.isComposing)
+      preventDefault()
+      onSubmit(value)
+  view
+    for tokenInputShown in [tokenInputShownOf(tokenInputDisplayed(value, tokenInputDraft, tokenInputDraftFor))] key="tokens"
+      column id=`${id}-root` testId=`${id}-root` gap=4 min-width=0
+        Label(id=`${id}-label`, control=id, label=label, disabled=disabled)
+        textarea id=id testId=id markup="markdown" atoms="file mention skill" atomFaces=tokenInputKept.concat(tokenInputFacesOf(tokenInputShown.text, tokenInputShown.tokens)) value=value placeholder=placeholder aria-labelledby=`${id}-label` disabled=disabled readonly=readOnly input=typed(tokenInputShown) selectionchange=moved key=keyed(tokenInputShown) min-height="4rem" min-width=0 padding=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 white-space="pre-wrap"
+
+component UncontrolledTokenInput
+  props
+    id: string
+    label: string
+    placeholder: string
+    defaultValue: string
+    submitShortcut: string
+    disabled: bool
+    readOnly: bool
+    onValueChange: action
+    onSubmit: action
+  state tokenInputHeld = defaultValue
+  action changed(tokenInputText: string, tokenInputWhy: string)
+    tokenInputHeld = tokenInputText
+    onValueChange(tokenInputText, tokenInputWhy)
+  view
+    TokenInput(id=id, label=label, placeholder=placeholder, value=tokenInputHeld, submitShortcut=submitShortcut, disabled=disabled, readOnly=readOnly, onValueChange=changed, onSubmit=onSubmit)
+
+component TokenInputMenu
+  props
+    id: string
+    label: string
+    placeholder: string
+    value: string
+    triggers: TokenTrigger[]
+    items: TriggerMenuItem[]
+    groups: ListboxGroup[]
+    autoHighlight: bool
+    loop: bool
+    empty: string
+    tokenDeletion: enum<"whole", "select", "revert">
+    submitShortcut: string
+    disabled: bool
+    readOnly: bool
+    onValueChange: action
+    onSubmit: action
+    onSelect: action
+    onQueryChange: action
+    onOpenChange: action
+  state tokenInputMemory = triggerFresh(value)
+  state tokenInputScripted = ""
+  state tokenInputKept: AtomFace[] = []
+  state tokenInputDraftFor = value
+  derive tokenInputOptions = `${id}-option-`
+  derive tokenInputContent = `${id}-content`
+  action commit(tokenInputResult: TriggerResult, tokenInputWhy: string)
+    if tokenInputResult.place
+      let tokenInputPlaced = triggerPlaced(tokenInputResult.memory, rangeFrame(id, tokenInputResult.memory.at, tokenInputResult.memory.at), frame(`${id}-field`))
+      tokenInputMemory = tokenInputPlaced
+      if tokenInputPlaced.open and not tokenInputResult.start.open
+        showPopover(tokenInputContent, source=(tokenInputPlaced.placed ? `${id}-anchor` : `${id}-field`))
+    else
+      tokenInputMemory = tokenInputResult.memory
+      if tokenInputResult.memory.open and not tokenInputResult.start.open
+        showPopover(tokenInputContent, source=(tokenInputResult.memory.placed ? `${id}-anchor` : `${id}-field`))
+    if tokenInputResult.prevent
+      preventDefault()
+    if tokenInputResult.start.open and not tokenInputResult.memory.open
+      hidePopover(tokenInputContent)
+    if tokenInputResult.changed and not tokenInputResult.memory.composing and tokenInputResult.memory.text != value
+      onValueChange(tokenInputResult.memory.text, tokenInputWhy)
+    if tokenInputResult.memory.active and tokenInputResult.memory.query != tokenInputResult.start.query
+      onQueryChange(tokenInputResult.memory.query)
+    if tokenInputResult.memory.open != tokenInputResult.start.open
+      onOpenChange(tokenInputResult.memory.open)
+    if tokenInputResult.chosen != ""
+      tokenInputScripted = "item"
+      setRangeText(id, tokenInputResult.insert, tokenInputResult.from, tokenInputResult.to, "end")
+      onSelect(tokenInputResult.chosen)
+    if tokenInputResult.memory.open and tokenInputResult.memory.highlighted != "" and tokenInputResult.memory.highlighted != tokenInputResult.start.highlighted
+      scrollIntoView(`${tokenInputOptions}${listboxPart(tokenInputResult.memory.highlighted)}`, block="nearest", behavior="instant")
+  action typed(tokenInputWas: TokenInputShown, tokenInputText: string, tokenInputEvent: InputEvent)
+    tokenInputKept = tokenInputKeep(tokenInputKept, tokenInputWas, tokenInputText)
+    tokenInputDraftFor = value
+    let tokenInputScript = tokenInputEvent.inputType == "insertReplacementText" ? tokenInputScripted : ""
+    tokenInputScripted = ""
+    commit(triggerInput(items, tokenInputRules(triggers), tokenInputMemory, tokenInputText, tokenInputEvent.selectionStart, tokenInputEvent.selectionEnd, tokenInputScript == "revert" ? "insertText" : tokenInputScript == "word" ? "deleteWordBackward" : tokenInputEvent.inputType, tokenInputEvent.isComposing, autoHighlight, empty != ""), tokenInputScript == "item" ? "item-press" : tokenInputReason(tokenInputEvent.inputType))
+  action moved(tokenInputEvent: InputEvent)
+    tokenInputDraftFor = value
+    commit(triggerSelected(items, tokenInputMemory, tokenInputRules(triggers), tokenInputEvent.value, tokenInputEvent.selectionStart, tokenInputEvent.selectionEnd, autoHighlight, empty != ""), "input-change")
+  action keyed(tokenInputView: TriggerView, tokenInputWas: TokenInputShown, tokenInputKey: string, tokenInputEvent: KeyboardEvent)
+    let tokenInputKeyed = triggerKey(items, tokenInputRules(triggers), tokenInputView, tokenInputMemory, tokenInputKey, TriggerKeys(shift=tokenInputEvent.shiftKey, ctrl=tokenInputEvent.ctrlKey, alt=tokenInputEvent.altKey, meta=tokenInputEvent.metaKey, composing=tokenInputEvent.isComposing), autoHighlight, loop, empty != "")
+    if not disabled and not readOnly and (tokenInputKeyed.prevent or tokenInputKeyed.chosen != "" or tokenInputKeyed.memory != tokenInputMemory)
+      commit(TriggerResult(tokenInputKeyed, insert=tokenInputInsertOf(items, triggers, tokenInputKeyed)), "input-change")
+    else if tokenInputFormatKey(tokenInputKey, tokenInputEvent)
+      preventDefault()
+    else if tokenInputPolicyKey(tokenInputKey, tokenInputEvent) and not disabled and not readOnly and not tokenInputEvent.isComposing and tokenInputMemory.start == tokenInputMemory.end
+      let tokenInputBeside = tokenInputEndingAt(tokenInputWas.tokens, tokenInputMemory.end, tokenInputKey == "Delete")
+      if tokenInputBeside.token and tokenDeletion != "whole"
+        preventDefault()
+        if tokenDeletion == "select"
+          setSelectionRange(id, tokenInputBeside.at, tokenInputBeside.end)
+        else
+          tokenInputScripted = "revert"
+          setRangeText(id, `${tokenInputCharOf(triggers, tokenInputBeside.type)}${tokenInputBeside.label}`, tokenInputBeside.at, tokenInputBeside.end, "end")
+      else if tokenInputWordKey(tokenInputKey, tokenInputEvent)
+        let tokenInputCutSpan = tokenInputWordSpan(tokenInputWas.tokens, tokenInputWas.text, tokenInputMemory.end, tokenInputKey == "Delete")
+        if tokenInputCutSpan.lo >= 0
+          preventDefault()
+          tokenInputScripted = "word"
+          setRangeText(id, "", tokenInputCutSpan.lo, tokenInputCutSpan.hi, "end")
+    else if not disabled and textareaSubmits(submitShortcut, tokenInputKey, tokenInputEvent.shiftKey, tokenInputEvent.ctrlKey or tokenInputEvent.metaKey, tokenInputEvent.altKey, tokenInputEvent.isComposing)
+      preventDefault()
+      onSubmit(value)
+  action pressed(tokenInputView: TriggerView, tokenInputChoice: string)
+    let tokenInputPressed = triggerPress(tokenInputView, tokenInputMemory, tokenInputChoice)
+    if tokenInputPressed.chosen != "" and not disabled and not readOnly
+      tokenInputMemory = tokenInputPressed.memory
+      if tokenInputPressed.start.open
+        hidePopover(tokenInputContent)
+        onOpenChange(false)
+      tokenInputScripted = "item"
+      setRangeText(id, tokenInputInsertOf(items, triggers, tokenInputPressed), tokenInputPressed.from, tokenInputPressed.to, "end")
+      onSelect(tokenInputPressed.chosen)
+  action hovered(tokenInputView: TriggerView, tokenInputChoice: string, tokenInputOff: bool, tokenInputEvent: PointerEvent)
+    if tokenInputEvent.pointerType != "touch"
+      tokenInputMemory = triggerHover(tokenInputView, tokenInputMemory, tokenInputChoice, tokenInputOff).memory
+  action reposition(tokenInputWidth: number, tokenInputHeight: number)
+    if tokenInputMemory.active and tokenInputMemory.open and tokenInputMemory.placed
+      tokenInputMemory = triggerPlaced(tokenInputMemory, rangeFrame(id, tokenInputMemory.at, tokenInputMemory.at), frame(`${id}-field`))
+  action left(tokenInputView: TriggerView, tokenInputEvent: FocusEvent)
+    if tokenInputMemory.active and match tokenInputEvent.relatedTarget { case some(tokenInputOther) => not triggerOwnPart(id, tokenInputView, tokenInputOther), case none => true }
+      let tokenInputLeft = triggerLeave(tokenInputMemory)
+      tokenInputMemory = tokenInputLeft.memory
+      if tokenInputLeft.start.open
+        hidePopover(tokenInputContent)
+        onOpenChange(false)
+  view
+    for tokenInputView in [TriggerView(entries=triggerEntries(items, tokenInputRules(triggers), tokenInputMemory), memory=tokenInputMemory)] key="view"
+      for tokenInputShown in [tokenInputShownOf(tokenInputDisplayed(value, tokenInputMemory.text, tokenInputDraftFor))] key="tokens"
+        for tokenInputRuns in [listboxRunsOf(triggerRowsOf(tokenInputView.entries, tokenInputMemory.highlighted), groups)] key="runs"
+          column id=`${id}-root` testId=`${id}-root` gap=4 min-width=0 focusout=left(tokenInputView)
+            Label(id=`${id}-label`, control=id, label=label, disabled=disabled)
+            column id=`${id}-field` testId=`${id}-field` min-width=0 position="relative"
+              row id=`${id}-anchor` testId=`${id}-anchor` aria-hidden=true position="absolute" left=`${tokenInputMemory.x}px` top=`${tokenInputMemory.y}px` width=1 height=`${tokenInputMemory.h}px` pointer-events="none"
+              textarea id=id testId=id markup="markdown" atoms="file mention skill" atomFaces=tokenInputKept.concat(tokenInputMenuFaces(tokenInputShown.text, tokenInputShown.tokens, tokenInputView.entries, triggers)) resize=reposition scroll=reposition value=value placeholder=placeholder aria-labelledby=`${id}-label` aria-haspopup="listbox" aria-controls=(tokenInputMemory.open ? `${id}-list` : "") aria-activedescendant=(tokenInputMemory.open and tokenInputMemory.navigated and tokenInputMemory.highlighted != "" ? `${tokenInputOptions}${listboxPart(tokenInputMemory.highlighted)}` : "") disabled=disabled readonly=readOnly input=typed(tokenInputShown) selectionchange=moved key=keyed(tokenInputView, tokenInputShown) min-height="4rem" min-width=0 padding=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 white-space="pre-wrap"
+            column id=tokenInputContent testId=tokenInputContent popover="manual" retainFocus=true position-area=popoverArea("bottom", "start") position-try-fallbacks=popoverFlips("bottom", "start") margin=0 margin-top=popoverMarginTop("bottom", "start", 4) margin-bottom=popoverMarginBottom("bottom", "start", 4) margin-left=popoverMarginLeft("bottom", "start", 4) margin-right=popoverMarginRight("bottom", "start", 4) padding=4 gap=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(12rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))"
+              text (tokenInputMemory.open and tokenInputView.entries.length == 0 ? empty : "") id=`${id}-empty` testId=`${id}-empty`
+              column id=`${id}-list` testId=`${id}-list` role="listbox" aria-labelledby=`${id}-label` gap=2 overflow-y="auto" max-height="240px"
+                for tokenInputRun in tokenInputRuns key=tokenInputRun.key
+                  if not tokenInputRun.first
+                    row role="none" aria-hidden=true height=1 margin-top=2 margin-bottom=2 background-color="-exact-separator"
+                  if tokenInputRun.group == ""
+                    for tokenInputItem in tokenInputRun.rows key=tokenInputItem.value
+                      row id=`${tokenInputOptions}${tokenInputItem.part}` testId=`${tokenInputOptions}${tokenInputItem.part}` role="option" aria-selected=tokenInputItem.selected aria-disabled=tokenInputItem.disabled tabindex=-1 retainFocus=true press=pressed(tokenInputView, tokenInputItem.value) pointermove=hovered(tokenInputView, tokenInputItem.value, tokenInputItem.disabled) padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=(tokenInputItem.disabled ? 0.5 : 1) background-color=(tokenInputItem.selected ? "-exact-separator" : "transparent")
+                        text tokenInputItem.label
+                  else
+                    column id=`${id}-group-${tokenInputRun.part}` testId=`${id}-group-${tokenInputRun.part}` role="group" aria-labelledby=`${id}-grouplabel-${tokenInputRun.part}` gap=2
+                      text tokenInputRun.label id=`${id}-grouplabel-${tokenInputRun.part}` testId=`${id}-grouplabel-${tokenInputRun.part}` font="-exact-footnote" padding-left=8
+                      for tokenInputItem in tokenInputRun.rows key=tokenInputItem.value
+                        row id=`${tokenInputOptions}${tokenInputItem.part}` testId=`${tokenInputOptions}${tokenInputItem.part}` role="option" aria-selected=tokenInputItem.selected aria-disabled=tokenInputItem.disabled tabindex=-1 retainFocus=true press=pressed(tokenInputView, tokenInputItem.value) pointermove=hovered(tokenInputView, tokenInputItem.value, tokenInputItem.disabled) padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=(tokenInputItem.disabled ? 0.5 : 1) background-color=(tokenInputItem.selected ? "-exact-separator" : "transparent")
+                          text tokenInputItem.label

@@ -1,0 +1,275 @@
+use BothAxesScrollArea, HorizontalScrollArea, ScrollArea, StickyScrollArea, scrollAreaDragged, scrollAreaEdges, scrollAreaFollows, scrollAreaMainAxis, scrollAreaOverflows, scrollAreaPage, scrollAreaPageDirection, scrollAreaPositionAt, scrollAreaShown, scrollAreaThumb, scrollAreaTowardStart, scrollAreaWheel from "exact-ui-sdk/scroll-area"
+
+fn cell(cells: string[], at: number): string = match cells.at(at) { case some(c) => c, case none => "" }
+fn num(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn flag(text: string): bool = text == "1"
+fn bit(b: bool): string = b ? "1" : "0"
+fn r6(n: number): string = `${round(n * 1000000) / 1000000}`
+fn corpusAnswer(c: string[]): string = cell(c, 0) == "thumb" ? `${r6(scrollAreaThumb(num(cell(c, 1)), num(cell(c, 2)), num(cell(c, 3)), num(cell(c, 4))).size)},${r6(scrollAreaThumb(num(cell(c, 1)), num(cell(c, 2)), num(cell(c, 3)), num(cell(c, 4))).offset)}` : cell(c, 0) == "edges" ? corpusEdges(num(cell(c, 1)), num(cell(c, 2)), num(cell(c, 3))) : cell(c, 0) == "dragged" ? r6(scrollAreaDragged(num(cell(c, 1)), num(cell(c, 2)), num(cell(c, 3)), num(cell(c, 4)), num(cell(c, 5)))) : cell(c, 0) == "at" ? r6(scrollAreaPositionAt(num(cell(c, 1)), num(cell(c, 2)), num(cell(c, 3)), num(cell(c, 4)))) : cell(c, 0) == "page" ? `${scrollAreaPageDirection(num(cell(c, 1)), num(cell(c, 2)), num(cell(c, 3)))}` : cell(c, 0) == "length" ? `${scrollAreaPage(num(cell(c, 1)))}` : cell(c, 0) == "wheel" ? r6(scrollAreaWheel(num(cell(c, 1)), num(cell(c, 2)), num(cell(c, 3)), num(cell(c, 4)))) : cell(c, 0) == "shown" ? bit(scrollAreaShown(cell(c, 1), flag(cell(c, 2)), flag(cell(c, 3)), flag(cell(c, 4)), flag(cell(c, 5)))) : cell(c, 0) == "follows" ? bit(scrollAreaFollows(flag(cell(c, 1)), num(cell(c, 2)), num(cell(c, 3)))) : cell(c, 0) == "start" ? bit(scrollAreaTowardStart(cell(c, 1), flag(cell(c, 2)), flag(cell(c, 3)))) : cell(c, 0) == "axis" ? scrollAreaMainAxis(flag(cell(c, 1)), flag(cell(c, 2))) : cell(c, 0) == "overflows" ? bit(scrollAreaOverflows(num(cell(c, 1)), num(cell(c, 2)))) : "?"
+fn corpusEdges(p: number, client: number, scroll: number): string = `${r6(scrollAreaEdges(p, client, scroll).before)},${r6(scrollAreaEdges(p, client, scroll).after)},${bit(scrollAreaEdges(p, client, scroll).atStart)},${bit(scrollAreaEdges(p, client, scroll).atEnd)},${r6(scrollAreaEdges(p, client, scroll).progress)}`
+
+component Fixture
+  state page = "all"
+  state type: enum<"hover", "scroll", "auto", "always"> = "hover"
+  state rtl = false
+  action show(name: string, kind: enum<"hover", "scroll", "auto", "always">, right: bool)
+    type = kind
+    rtl = right
+    page = name
+  view
+    column testId="page-root" gap=12 padding=16
+      if page == "areas"
+        column direction=(rtl ? "rtl" : "ltr")
+          AreasPage(type=type, direction=(rtl ? "rtl" : "ltr"))
+      else if page == "kitchen"
+        KitchenPage()
+      else if page == "nested"
+        NestedPage()
+      else if page == "wide"
+        WidePage()
+      else if page == "names"
+        NamesPage()
+      else if page == "corpus"
+        CorpusPage()
+      else
+        button "Scroll areas" testId="page-areas" press=show("areas", "hover", false)
+        button "Scroll areas that show on scroll" testId="page-areas-scroll" press=show("areas", "scroll", false)
+        button "Scroll areas that show when they overflow" testId="page-areas-auto" press=show("areas", "auto", false)
+        button "Scroll areas that always show" testId="page-areas-always" press=show("areas", "always", false)
+        button "Right-to-left scroll areas" testId="page-areas-rtl" press=show("areas", "auto", true)
+        button "Scroll area kitchen sink" testId="page-kitchen" press=show("kitchen", "hover", false)
+        button "Scroll area holding a scroller and a widget" testId="page-nested" press=show("nested", "auto", false)
+        button "Scroll areas with wide content" testId="page-wide" press=show("wide", "scroll", false)
+        button "Scroll areas holding a caller's actions" testId="page-names" press=show("names", "auto", false)
+        button "Scroll area corpus" testId="page-corpus" press=show("corpus", "hover", false)
+
+component AreasPage
+  props
+    type: enum<"hover", "scroll", "auto", "always">
+    direction: enum<"ltr", "rtl">
+  state messages = 20
+  state streamed = ""
+  state images = 0
+  state loaded = false
+  state lastAction = ""
+  action added
+    messages = messages + 1
+  action streamed1
+    streamed = `${streamed} and more words arrive while the answer streams in`
+  action imaged
+    images = images + 1
+  action loadedImages
+    loaded = true
+  action point(n: number)
+    lastAction = `tag ${n}`
+  view
+    column gap=12
+      row gap=8 flex-wrap="wrap"
+        button "Before" testId="before"
+        button "Add message" testId="add-message" press=added
+        button "Stream" testId="stream" press=streamed1
+        button "Add image" testId="add-image" press=imaged
+        button "Load images" testId="load-images" press=loadedImages
+        text lastAction testId="last-action" role="status" aria-label="Last action"
+      row gap=12 align-items="flex-start" flex-wrap="wrap"
+        column width="14rem"
+          ScrollArea(id="tags", label="Tags", type=type, height="200px", direction=direction, hideDelay=600)
+            for n in range(50) key=n
+              text `Tag ${n + 1}` testId=`tag-${n + 1}` padding=4 pointerdown=point(n + 1)
+        column width="14rem"
+          ScrollArea(id="short", label="Short", type=type, height="200px", direction=direction, hideDelay=600)
+            text "One" padding=4
+            text "Two" padding=4
+        column width="16rem"
+          StickyScrollArea(id="chat", label="Messages", type=type, height="240px", direction=direction, hideDelay=600, jumpLabel="Jump to latest")
+            for n in range(messages) key=n
+              text `Message ${n + 1}${n == messages - 1 ? streamed : ""}` testId=`message-${n + 1}` padding=4
+            for n in range(images) key=n
+              box testId=`image-${n + 1}` height=(loaded ? 160 : 0) background-color="-exact-separator"
+      column width="100%" max-width="22rem"
+        BothAxesScrollArea(id="gallery", label="Gallery", type=type, height="220px", direction=direction, hideDelay=600)
+          for r in range(6) key=r
+            row gap=8 padding=4
+              for c in range(6) key=c
+                link href="#gallery-end" testId=`artwork-${r * 6 + c + 1}` width="9rem" min-height=60 flex-shrink=0
+                  text `Artwork ${r * 6 + c + 1}`
+          box id="gallery-end" testId="gallery-end" height=1
+      column width="100%" max-width="22rem"
+        HorizontalScrollArea(id="palette", label="Palette", type=type, height="80px", direction=direction, hideDelay=600)
+          row gap=8 padding=4
+            for name in ["Sand", "Clay", "Rust", "Moss", "Pine", "Sea", "Sky", "Dusk", "Plum", "Ink"] key=name
+              text name testId=`swatch-${name}` width="5rem" flex-shrink=0
+      button "After" testId="after"
+      column height=1400
+
+component NestedPage
+  state messages = 20
+  state keys = 0
+  action added
+    messages = messages + 1
+  action keyed(k: string, e: KeyboardEvent)
+    preventDefault()
+    keys = keys + 1
+  view
+    column gap=12
+      button "Add message" testId="add-message" press=added
+      text `${keys}` testId="keys"
+      column width="16rem"
+        StickyScrollArea(id="ns", label="Nested", type="auto", height="240px", direction="ltr", hideDelay=600, jumpLabel="")
+          for n in range(messages) key=n
+            text `Message ${n + 1}` padding=4
+          column testId="nested" height=40 overflow="auto"
+            for n in range(12) key=n
+              text `line ${n + 1}`
+          box testId="widget" tabindex=0 role="listbox" aria-label="Widget" key=keyed height=20
+
+component WidePage
+  state long = true
+  action toggled
+    long = not long
+  view
+    row gap=12 flex-wrap="wrap"
+      column width="14rem" gap=8
+        button "Grow or shrink" testId="tg-toggle" press=toggled
+        ScrollArea(id="tg", label="Toggled", type="hover", height="120px", direction="ltr", hideDelay=600)
+          for n in range(long ? 30 : 2) key=n
+            text `Row ${n + 1}` padding=4
+      column width="14rem"
+        ScrollArea(id="wd", label="Wide", type="scroll", height="160px", direction="ltr", hideDelay=600)
+          for n in range(30) key=n
+            text `Row ${n + 1} with a long unwrapped line of text that runs past the edge` white-space="nowrap" padding=4
+      column width="14rem" scale=0.5 transform-origin="top left" testId="scaled-holder"
+        ScrollArea(id="sc", label="Scaled", type="auto", height="200px", direction="ltr", hideDelay=600)
+          for n in range(50) key=n
+            text `Row ${n + 1}` padding=4
+        HorizontalScrollArea(id="sch", label="Scaled across", type="auto", height="60px", direction="ltr", hideDelay=600)
+          row gap=8 padding=4
+            for n in range(20) key=n
+              text `Cell ${n + 1}` width="5rem" flex-shrink=0
+      column width="14rem" gap=8
+        ScrollArea(id="wa", label="Wide both ways", type="auto", height="160px", direction="ltr", hideDelay=600)
+          for n in range(30) key=n
+            text `Row ${n + 1} with a long unwrapped line of text that runs past the edge` white-space="nowrap" padding=4
+        HorizontalScrollArea(id="wh", label="Tall across", type="auto", height="60px", direction="ltr", hideDelay=600)
+          for r in range(6) key=r
+            row gap=8 padding=4
+              for c in range(20) key=c
+                text `Cell ${r * 20 + c + 1}` width="5rem" flex-shrink=0
+        ScrollArea(id="hd", label="Slow to hide", type="hover", height="120px", direction="ltr", hideDelay=2000)
+          for n in range(30) key=n
+            text `Row ${n + 1}` padding=4
+      column width="14rem"
+        StickyScrollArea(id="wsd", label="Wide messages", type="scroll", height="160px", direction="ltr", hideDelay=600, jumpLabel="")
+          for n in range(30) key=n
+            text `Message ${n + 1} with a long unwrapped line of text that runs past the edge` white-space="nowrap" padding=4
+
+component KitchenPage
+  view
+    column gap=12
+      for name in ["One", "Two", "Three", "Four"] key=name
+        column width="14rem"
+          ScrollArea(id=`card-${name}`, label=`Card ${name}`, type="auto", height="120px", direction="ltr", hideDelay=600)
+            for n in range(12) key=n
+              text `${name} item ${n + 1}` padding=4
+
+component NamesPage
+  state count = 0
+  action text
+    count = count + 1
+  action key
+    count = count + 1
+  action value
+    count = count + 1
+  action next
+    count = count + 1
+  action item
+    count = count + 1
+  action index
+    count = count + 1
+  action e
+    count = count + 1
+  action id
+    count = count + 1
+  action open
+    count = count + 1
+  action query
+    count = count + 1
+  action sizes
+    count = count + 1
+  action top
+    count = count + 1
+  action left
+    count = count + 1
+  view
+    column gap=8
+      text `${count}` testId="names-count"
+      ScrollArea(id="names-scrollarea", label="ScrollArea of names", type="auto", height="120px", direction="ltr", hideDelay=600)
+        row gap=4 flex-wrap="wrap"
+          button "text" testId="names-scrollarea-text" press=text
+          button "key" testId="names-scrollarea-key" press=key
+          button "value" testId="names-scrollarea-value" press=value
+          button "next" testId="names-scrollarea-next" press=next
+          button "item" testId="names-scrollarea-item" press=item
+          button "index" testId="names-scrollarea-index" press=index
+          button "e" testId="names-scrollarea-e" press=e
+          button "id" testId="names-scrollarea-id" press=id
+          button "open" testId="names-scrollarea-open" press=open
+          button "query" testId="names-scrollarea-query" press=query
+          button "sizes" testId="names-scrollarea-sizes" press=sizes
+          button "top" testId="names-scrollarea-top" press=top
+          button "left" testId="names-scrollarea-left" press=left
+      StickyScrollArea(id="names-stickyscrollarea", label="StickyScrollArea of names", type="auto", height="120px", direction="ltr", hideDelay=600, jumpLabel="")
+        row gap=4 flex-wrap="wrap"
+          button "text" testId="names-stickyscrollarea-text" press=text
+          button "key" testId="names-stickyscrollarea-key" press=key
+          button "value" testId="names-stickyscrollarea-value" press=value
+          button "next" testId="names-stickyscrollarea-next" press=next
+          button "item" testId="names-stickyscrollarea-item" press=item
+          button "index" testId="names-stickyscrollarea-index" press=index
+          button "e" testId="names-stickyscrollarea-e" press=e
+          button "id" testId="names-stickyscrollarea-id" press=id
+          button "open" testId="names-stickyscrollarea-open" press=open
+          button "query" testId="names-stickyscrollarea-query" press=query
+          button "sizes" testId="names-stickyscrollarea-sizes" press=sizes
+          button "top" testId="names-stickyscrollarea-top" press=top
+          button "left" testId="names-stickyscrollarea-left" press=left
+      HorizontalScrollArea(id="names-horizontalscrollarea", label="HorizontalScrollArea of names", type="auto", height="120px", direction="ltr", hideDelay=600)
+        row gap=4
+          button "text" testId="names-horizontalscrollarea-text" press=text
+          button "key" testId="names-horizontalscrollarea-key" press=key
+          button "value" testId="names-horizontalscrollarea-value" press=value
+          button "next" testId="names-horizontalscrollarea-next" press=next
+          button "item" testId="names-horizontalscrollarea-item" press=item
+          button "index" testId="names-horizontalscrollarea-index" press=index
+          button "e" testId="names-horizontalscrollarea-e" press=e
+          button "id" testId="names-horizontalscrollarea-id" press=id
+          button "open" testId="names-horizontalscrollarea-open" press=open
+          button "query" testId="names-horizontalscrollarea-query" press=query
+          button "sizes" testId="names-horizontalscrollarea-sizes" press=sizes
+          button "top" testId="names-horizontalscrollarea-top" press=top
+          button "left" testId="names-horizontalscrollarea-left" press=left
+      BothAxesScrollArea(id="names-bothaxesscrollarea", label="BothAxesScrollArea of names", type="auto", height="120px", direction="ltr", hideDelay=600)
+        row gap=4
+          button "text" testId="names-bothaxesscrollarea-text" press=text
+          button "key" testId="names-bothaxesscrollarea-key" press=key
+          button "value" testId="names-bothaxesscrollarea-value" press=value
+          button "next" testId="names-bothaxesscrollarea-next" press=next
+          button "item" testId="names-bothaxesscrollarea-item" press=item
+          button "index" testId="names-bothaxesscrollarea-index" press=index
+          button "e" testId="names-bothaxesscrollarea-e" press=e
+          button "id" testId="names-bothaxesscrollarea-id" press=id
+          button "open" testId="names-bothaxesscrollarea-open" press=open
+          button "query" testId="names-bothaxesscrollarea-query" press=query
+          button "sizes" testId="names-bothaxesscrollarea-sizes" press=sizes
+          button "top" testId="names-bothaxesscrollarea-top" press=top
+          button "left" testId="names-bothaxesscrollarea-left" press=left
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea testId="scroll-area-corpus" aria-label="Scroll area corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=i
+        text corpusAnswer(line.split(";")) testId=`corpus-${i}`

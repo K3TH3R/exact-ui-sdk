@@ -1,0 +1,552 @@
+keyframes scroll-area-fade
+  from opacity=1
+  to opacity=0
+
+shape ScrollAreaEdges
+  before: number
+  after: number
+  atStart: bool
+  atEnd: bool
+  progress: number
+
+shape ScrollAreaThumb
+  size: number
+  offset: number
+
+fn scrollAreaMax(client: number, scroll: number): number = max(0, scroll - client)
+fn scrollAreaOverflows(client: number, scroll: number): bool = scrollAreaMax(client, scroll) >= 1
+fn scrollAreaClamped(position: number, client: number, scroll: number): number = min(max(position, 0), scrollAreaMax(client, scroll))
+fn scrollAreaEdges(position: number, client: number, scroll: number): ScrollAreaEdges = scrollAreaEdgesAt(scrollAreaMax(client, scroll), scrollAreaClamped(position, client, scroll))
+fn scrollAreaEdgesAt(m: number, p: number): ScrollAreaEdges = m < 1 ? ScrollAreaEdges(before=0, after=0, atStart=true, atEnd=true, progress=0) : ScrollAreaEdges(before=p, after=m - p, atStart=p < 1, atEnd=m - p < 1, progress=p / m)
+fn scrollAreaThumbSize(client: number, scroll: number, track: number): number = track <= 0 or scroll <= 0 ? 0 : min(track, max(16, (track * client) / scroll))
+fn scrollAreaThumb(position: number, client: number, scroll: number, track: number): ScrollAreaThumb = scrollAreaThumbAt(scrollAreaThumbSize(client, scroll, track), track, scrollAreaClamped(position, client, scroll), scrollAreaMax(client, scroll), scroll)
+fn scrollAreaThumbAt(size: number, track: number, p: number, m: number, scroll: number): ScrollAreaThumb = track <= 0 or scroll <= 0 ? ScrollAreaThumb(size=0, offset=0) : ScrollAreaThumb(size=size, offset=(m <= 0 ? 0 : ((track - size) * p) / m))
+fn scrollAreaDragged(start: number, delta: number, client: number, scroll: number, track: number): number = scrollAreaDraggedBy(start, delta, track - scrollAreaThumbSize(client, scroll, track), scrollAreaMax(client, scroll))
+fn scrollAreaDraggedBy(start: number, delta: number, travel: number, m: number): number = travel <= 0 ? start : min(max(start + (delta / travel) * m, 0), m)
+fn scrollAreaPositionAt(point: number, client: number, scroll: number, track: number): number = scrollAreaPositionBy(point, scrollAreaThumbSize(client, scroll, track), track, scrollAreaMax(client, scroll))
+fn scrollAreaPositionBy(point: number, size: number, track: number, m: number): number = track - size <= 0 ? 0 : min(max((point - size / 2) / (track - size), 0), 1) * m
+fn scrollAreaPageDirection(point: number, size: number, offset: number): number = point < offset ? 0 - 1 : point > offset + size ? 1 : 0
+fn scrollAreaPage(client: number): number = max(1, round(client * 0.875))
+fn scrollAreaWheel(delta: number, mode: number, lineHeight: number, page: number): number = mode == 1 ? delta * lineHeight : mode == 2 ? delta * page : delta
+fn scrollAreaCanScroll(toward: number, position: number, client: number, scroll: number): bool = toward < 0 ? position > 0 : toward > 0 and scrollAreaMax(client, scroll) - position >= 1
+fn scrollAreaShown(type: string, overflow: bool, hovering: bool, scrolling: bool, dragging: bool): bool = type == "always" ? true : not overflow ? false : type == "auto" or dragging or scrolling ? true : type == "hover" and hovering
+fn scrollAreaFollows(following: bool, delta: number, after: number): bool = following ? after < 1 or delta >= 0 : after < 1 and delta > 0
+fn scrollAreaTowardStart(k: string, shiftKey: bool, editing: bool): bool = editing ? false : k == "ArrowUp" or k == "PageUp" or k == "Home" or (k == " " and shiftKey)
+fn scrollAreaMainAxis(overflowX: bool, overflowY: bool): string = overflowX and not overflowY ? "x" : "y"
+fn scrollAreaScale(screen: number, layout: number): number = screen > 0 and layout > 0 ? screen / layout : 1
+fn scrollAreaPx(n: number): string = `${round(n * 100) / 100}px`
+
+component ScrollArea
+  props
+    id: string
+    label: string
+    type: enum<"hover", "scroll", "auto", "always">
+    height: string
+    direction: enum<"ltr", "rtl">
+    hideDelay: number
+  slot
+  state top = 0
+  state client = 0
+  state content = 0
+  state track = 0
+  state hovering = false
+  state scrolling = false
+  state dragging = false
+  state dragFrom = 0
+  state dragStart = 0
+  state dragScale = 1
+  state fading = false
+  state sideLeft = 0
+  state sideClient = 0
+  state sideScroll = 0
+  derive scroll = max(content, client)
+  derive limit = scrollAreaMax(client, scroll)
+  derive overflow = limit >= 1
+  derive size = scrollAreaThumbSize(client, scroll, track)
+  derive thumb = scrollAreaThumbAt(size, track, min(max(top, 0), limit), limit, scroll)
+  derive edges = scrollAreaEdgesAt(limit, min(max(top, 0), limit))
+  derive shown = scrollAreaShown(type, overflow, hovering, scrolling, dragging)
+  derive hiding = not shown and fading and (type == "hover" or type == "scroll")
+  action scrolled(x: number, y: number, e: ScrollEvent)
+    if e.scrollTop != top
+      scrolling = true
+      fading = true
+    top = e.scrollTop
+    client = e.clientHeight
+    content = e.scrollHeight
+    sideLeft = e.scrollLeft
+    sideClient = e.clientWidth
+    sideScroll = e.scrollWidth
+  action settled
+    scrolling = false
+  action portSized(w: number, h: number)
+    client = h
+    if max(content, h) - h < 1
+      fading = false
+  action contentSized(w: number, h: number)
+    content = h
+    if max(h, client) - client < 1
+      fading = false
+  action trackSized(w: number, h: number)
+    track = h
+  action hovered(on: bool)
+    hovering = on
+    if on and overflow and type == "hover"
+      fading = true
+  action pressed(e: PointerEvent)
+    if e.button == 0 and overflow
+      preventDefault()
+      let box = frame(`${id}-track`)
+      if not box.unavailable and not box.provisional
+        let ratio = scrollAreaScale(box.height, track)
+        let point = (e.clientY - box.y) / ratio
+        if elementFromPoint(e.clientX, e.clientY) == some(`${id}-thumb`)
+          dragging = true
+          fading = true
+          dragFrom = e.clientY
+          dragScale = ratio
+          dragStart = top
+        else
+          if e.altKey
+            let at = scrollAreaPositionBy(point, size, track, limit)
+            dragging = true
+            fading = true
+            dragFrom = e.clientY
+            dragScale = ratio
+            dragStart = at
+            top = at
+          else
+            let way = scrollAreaPageDirection(point, thumb.size, thumb.offset)
+            if way != 0
+              top = min(max(top + way * scrollAreaPage(client), 0), limit)
+  action moved(e: PointerEvent)
+    if dragging
+      top = scrollAreaDraggedBy(dragStart, (e.clientY - dragFrom) / dragScale, track - size, limit)
+  action lifted
+    dragging = false
+  action escaped
+    if dragging
+      dragging = false
+      top = dragStart
+  action wheeled(e: WheelEvent)
+    if not e.ctrlKey
+      let dx = scrollAreaWheel(e.deltaX, e.deltaMode, 16, sideClient)
+      let dy = scrollAreaWheel(e.deltaY, e.deltaMode, 16, client)
+      if scrollAreaCanScroll(dy, top, client, scroll) or scrollAreaCanScroll(direction == "rtl" ? 0 - dx : dx, direction == "rtl" ? 0 - sideLeft : sideLeft, sideClient, sideScroll)
+        preventDefault()
+        scrollBy(`${id}-viewport`, dx, dy)
+  view
+    column id=id testId=id direction=direction position="relative" height=height min-height=0 overflow="hidden" hover=hovered --scroll-area-overflow-y-start=scrollAreaPx(edges.before) --scroll-area-overflow-y-end=scrollAreaPx(edges.after) --scroll-area-progress-y=`${round(edges.progress * 10000) / 10000}`
+      column id=`${id}-viewport` testId=`${id}-viewport` role="region" aria-label=label height="100%" overflow="auto" scrollbar-width="none" scrollTop=top scroll=scrolled scrollend=settled resize=portSized
+        column id=`${id}-content` testId=`${id}-content` resize=contentSized
+          children
+      box id=`${id}-scrollbar` testId=`${id}-scrollbar` aria-hidden=true retainFocus=true position="absolute" top=0 bottom=0 left=(direction == "rtl" ? "0px" : "auto") right=(direction == "rtl" ? "auto" : "0px") width=10 padding=2 box-sizing="border-box" display=(overflow or type == "always" ? "flex" : "none") opacity=(shown ? 1 : 0) animation=(hiding ? `scroll-area-fade 100ms linear ${max(0, hideDelay)}ms both` : "none") pointer-events=(shown ? "auto" : "none") touch-action="none" user-select="none" --scroll-area-thumb-height=scrollAreaPx(thumb.size) --scroll-area-thumb-offset=scrollAreaPx(thumb.offset) pointerdown=pressed pointermove=moved pointerup=lifted wheel=wheeled
+        box id=`${id}-track` testId=`${id}-track` position="relative" flex=1 height="100%" resize=trackSized
+          box id=`${id}-thumb` testId=`${id}-thumb` position="absolute" left=0 right=0 top=0 height=scrollAreaPx(thumb.size) translate=`0px ${scrollAreaPx(thumb.offset)}` display=(overflow ? "block" : "none") border-radius=3 background-color="-exact-secondary-label"
+      if dragging
+        button testId=`${id}-escape` aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+component StickyScrollArea
+  props
+    id: string
+    label: string
+    type: enum<"hover", "scroll", "auto", "always">
+    height: string
+    direction: enum<"ltr", "rtl">
+    hideDelay: number
+    jumpLabel: string
+  slot
+  state top = 1000000000
+  state client = 0
+  state content = 0
+  state track = 0
+  state hovering = false
+  state scrolling = false
+  state dragging = false
+  state dragFrom = 0
+  state dragStart = 0
+  state dragScale = 1
+  state fading = false
+  state sideLeft = 0
+  state sideClient = 0
+  state sideScroll = 0
+  derive scroll = max(content, client)
+  derive limit = scrollAreaMax(client, scroll)
+  derive overflow = limit >= 1
+  derive size = scrollAreaThumbSize(client, scroll, track)
+  derive thumb = scrollAreaThumbAt(size, track, min(max(top, 0), limit), limit, scroll)
+  derive edges = scrollAreaEdgesAt(limit, min(max(top, 0), limit))
+  derive shown = scrollAreaShown(type, overflow, hovering, scrolling, dragging)
+  derive hiding = not shown and fading and (type == "hover" or type == "scroll")
+  action scrolled(x: number, y: number, e: ScrollEvent)
+    let grew = e.scrollHeight > max(content, client)
+    if e.scrollTop != top and not (grew and e.scrollHeight - e.clientHeight - e.scrollTop < 1)
+      scrolling = true
+      fading = true
+    top = e.scrollTop
+    client = e.clientHeight
+    content = e.scrollHeight
+    sideLeft = e.scrollLeft
+    sideClient = e.clientWidth
+    sideScroll = e.scrollWidth
+  action settled
+    scrolling = false
+  action portSized(w: number, h: number)
+    client = h
+    if max(content, h) - h < 1
+      fading = false
+  action contentSized(w: number, h: number)
+    content = h
+    if max(h, client) - client < 1
+      fading = false
+  action trackSized(w: number, h: number)
+    track = h
+  action hovered(on: bool)
+    hovering = on
+    if on and overflow and type == "hover"
+      fading = true
+  action pressed(e: PointerEvent)
+    if e.button == 0 and overflow
+      preventDefault()
+      let box = frame(`${id}-track`)
+      if not box.unavailable and not box.provisional
+        let ratio = scrollAreaScale(box.height, track)
+        let point = (e.clientY - box.y) / ratio
+        if elementFromPoint(e.clientX, e.clientY) == some(`${id}-thumb`)
+          dragging = true
+          fading = true
+          dragFrom = e.clientY
+          dragScale = ratio
+          dragStart = top
+        else
+          if e.altKey
+            let at = scrollAreaPositionBy(point, size, track, limit)
+            dragging = true
+            fading = true
+            dragFrom = e.clientY
+            dragScale = ratio
+            dragStart = at
+            top = at
+          else
+            let way = scrollAreaPageDirection(point, thumb.size, thumb.offset)
+            if way != 0
+              top = min(max(top + way * scrollAreaPage(client), 0), limit)
+  action moved(e: PointerEvent)
+    if dragging
+      top = scrollAreaDraggedBy(dragStart, (e.clientY - dragFrom) / dragScale, track - size, limit)
+  action lifted
+    dragging = false
+  action escaped
+    if dragging
+      dragging = false
+      top = dragStart
+  action wheeled(e: WheelEvent)
+    if not e.ctrlKey
+      let dx = scrollAreaWheel(e.deltaX, e.deltaMode, 16, sideClient)
+      let dy = scrollAreaWheel(e.deltaY, e.deltaMode, 16, client)
+      if scrollAreaCanScroll(dy, top, client, scroll) or scrollAreaCanScroll(direction == "rtl" ? 0 - dx : dx, direction == "rtl" ? 0 - sideLeft : sideLeft, sideClient, sideScroll)
+        preventDefault()
+        scrollBy(`${id}-viewport`, dx, dy)
+  action jumped(e: MouseEvent)
+    focus(`${id}-viewport`)
+    top = scroll
+  view
+    column id=id testId=id direction=direction position="relative" height=height min-height=0 overflow="hidden" hover=hovered --scroll-area-overflow-y-start=scrollAreaPx(edges.before) --scroll-area-overflow-y-end=scrollAreaPx(edges.after) --scroll-area-progress-y=`${round(edges.progress * 10000) / 10000}`
+      column id=`${id}-viewport` testId=`${id}-viewport` role="region" aria-label=label height="100%" overflow="auto" scrollbar-width="none" scrollTop=top scrollFollowEnd=true scroll=scrolled scrollend=settled resize=portSized
+        column id=`${id}-content` testId=`${id}-content` resize=contentSized
+          children
+      box id=`${id}-scrollbar` testId=`${id}-scrollbar` aria-hidden=true retainFocus=true position="absolute" top=0 bottom=0 left=(direction == "rtl" ? "0px" : "auto") right=(direction == "rtl" ? "auto" : "0px") width=10 padding=2 box-sizing="border-box" display=(overflow or type == "always" ? "flex" : "none") opacity=(shown ? 1 : 0) animation=(hiding ? `scroll-area-fade 100ms linear ${max(0, hideDelay)}ms both` : "none") pointer-events=(shown ? "auto" : "none") touch-action="none" user-select="none" --scroll-area-thumb-height=scrollAreaPx(thumb.size) --scroll-area-thumb-offset=scrollAreaPx(thumb.offset) pointerdown=pressed pointermove=moved pointerup=lifted wheel=wheeled
+        box id=`${id}-track` testId=`${id}-track` position="relative" flex=1 height="100%" resize=trackSized
+          box id=`${id}-thumb` testId=`${id}-thumb` position="absolute" left=0 right=0 top=0 height=scrollAreaPx(thumb.size) translate=`0px ${scrollAreaPx(thumb.offset)}` display=(overflow ? "block" : "none") border-radius=3 background-color="-exact-secondary-label"
+      if jumpLabel != ""
+        button jumpLabel id=`${id}-jump` testId=`${id}-jump` inert=edges.atEnd press=jumped position="absolute" bottom=8 left="50%" translate="-50% 0px" opacity=(edges.atEnd ? 0 : 1) padding="4px 12px" border-radius=12
+      if dragging
+        button testId=`${id}-escape` aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+component HorizontalScrollArea
+  props
+    id: string
+    label: string
+    type: enum<"hover", "scroll", "auto", "always">
+    height: string
+    direction: enum<"ltr", "rtl">
+    hideDelay: number
+  slot
+  state left = 0
+  state clientX = 0
+  state contentX = 0
+  state trackX = 0
+  state hovering = false
+  state scrollingX = false
+  state draggingX = false
+  state dragFrom = 0
+  state dragStart = 0
+  state dragScale = 1
+  state fadingX = false
+  state sideTop = 0
+  state sideClient = 0
+  state sideScroll = 0
+  derive rtl = direction == "rtl"
+  derive x = rtl ? 0 - left : left
+  derive scrollX = max(contentX, clientX)
+  derive limitX = scrollAreaMax(clientX, scrollX)
+  derive overflowX = limitX >= 1
+  derive sizeX = scrollAreaThumbSize(clientX, scrollX, trackX)
+  derive thumbX = scrollAreaThumbAt(sizeX, trackX, min(max(x, 0), limitX), limitX, scrollX)
+  derive edgesX = scrollAreaEdgesAt(limitX, min(max(x, 0), limitX))
+  derive shownX = scrollAreaShown(type, overflowX, hovering, scrollingX, draggingX)
+  derive hidingX = not shownX and fadingX and (type == "hover" or type == "scroll")
+  action scrolled(sx: number, sy: number, e: ScrollEvent)
+    if e.scrollLeft != left
+      scrollingX = true
+      fadingX = true
+    left = e.scrollLeft
+    clientX = e.clientWidth
+    contentX = e.scrollWidth
+    sideTop = e.scrollTop
+    sideClient = e.clientHeight
+    sideScroll = e.scrollHeight
+  action settled
+    scrollingX = false
+  action portSized(w: number, h: number)
+    clientX = w
+    if max(contentX, w) - w < 1
+      fadingX = false
+  action contentSized(w: number, h: number)
+    contentX = w
+    if max(w, clientX) - clientX < 1
+      fadingX = false
+  action trackXSized(w: number, h: number)
+    trackX = w
+  action hovered(on: bool)
+    hovering = on
+    if on and overflowX and type == "hover"
+      fadingX = true
+  action pressedX(e: PointerEvent)
+    if e.button == 0 and overflowX
+      preventDefault()
+      let box = frame(`${id}-track-x`)
+      if not box.unavailable and not box.provisional
+        let ratio = scrollAreaScale(box.width, trackX)
+        let point = (rtl ? box.x + box.width - e.clientX : e.clientX - box.x) / ratio
+        if elementFromPoint(e.clientX, e.clientY) == some(`${id}-thumb-x`)
+          draggingX = true
+          fadingX = true
+          dragFrom = e.clientX
+          dragScale = ratio
+          dragStart = x
+        else
+          if e.altKey
+            let at = scrollAreaPositionBy(point, sizeX, trackX, limitX)
+            draggingX = true
+            fadingX = true
+            dragFrom = e.clientX
+            dragScale = ratio
+            dragStart = at
+            left = rtl ? 0 - at : at
+          else
+            let way = scrollAreaPageDirection(point, thumbX.size, thumbX.offset)
+            if way != 0
+              left = (rtl ? 0 - 1 : 1) * min(max(x + way * scrollAreaPage(clientX), 0), limitX)
+  action movedX(e: PointerEvent)
+    if draggingX
+      left = (rtl ? 0 - 1 : 1) * scrollAreaDraggedBy(dragStart, (rtl ? dragFrom - e.clientX : e.clientX - dragFrom) / dragScale, trackX - sizeX, limitX)
+  action liftedX
+    draggingX = false
+  action escaped
+    if draggingX
+      draggingX = false
+      left = rtl ? 0 - dragStart : dragStart
+  action wheeled(e: WheelEvent)
+    if not e.ctrlKey
+      let dx = scrollAreaWheel(e.deltaX, e.deltaMode, 16, clientX)
+      let dy = scrollAreaWheel(e.deltaY, e.deltaMode, 16, sideClient)
+      if scrollAreaCanScroll(rtl ? 0 - dx : dx, x, clientX, scrollX) or scrollAreaCanScroll(dy, sideTop, sideClient, sideScroll)
+        preventDefault()
+        scrollBy(`${id}-viewport`, dx, dy)
+  view
+    column id=id testId=id direction=direction position="relative" height=height min-height=0 overflow="hidden" hover=hovered --scroll-area-overflow-x-start=scrollAreaPx(edgesX.before) --scroll-area-overflow-x-end=scrollAreaPx(edgesX.after) --scroll-area-progress-x=`${round(edgesX.progress * 10000) / 10000}`
+      column id=`${id}-viewport` testId=`${id}-viewport` role="region" aria-label=label height="100%" overflow="auto" scrollbar-width="none" scrollLeft=left scroll=scrolled scrollend=settled resize=portSized
+        column id=`${id}-content` testId=`${id}-content` min-width="fit-content" resize=contentSized
+          children
+      box id=`${id}-scrollbar-x` testId=`${id}-scrollbar-x` aria-hidden=true retainFocus=true position="absolute" bottom=0 left=0 right=0 height=10 padding=2 box-sizing="border-box" display=(overflowX or type == "always" ? "flex" : "none") opacity=(shownX ? 1 : 0) animation=(hidingX ? `scroll-area-fade 100ms linear ${max(0, hideDelay)}ms both` : "none") pointer-events=(shownX ? "auto" : "none") touch-action="none" user-select="none" --scroll-area-thumb-width=scrollAreaPx(thumbX.size) --scroll-area-thumb-offset=scrollAreaPx(rtl ? 0 - thumbX.offset : thumbX.offset) pointerdown=pressedX pointermove=movedX pointerup=liftedX wheel=wheeled
+        box id=`${id}-track-x` testId=`${id}-track-x` position="relative" flex=1 width="100%" resize=trackXSized
+          box id=`${id}-thumb-x` testId=`${id}-thumb-x` position="absolute" top=0 bottom=0 left=(rtl ? "auto" : "0px") right=(rtl ? "0px" : "auto") width=scrollAreaPx(thumbX.size) translate=`${scrollAreaPx(rtl ? 0 - thumbX.offset : thumbX.offset)} 0px` display=(overflowX ? "block" : "none") border-radius=3 background-color="-exact-secondary-label"
+      if draggingX
+        button testId=`${id}-escape` aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+component BothAxesScrollArea
+  props
+    id: string
+    label: string
+    type: enum<"hover", "scroll", "auto", "always">
+    height: string
+    direction: enum<"ltr", "rtl">
+    hideDelay: number
+  slot
+  state left = 0
+  state top = 0
+  state clientX = 0
+  state clientY = 0
+  state contentX = 0
+  state contentY = 0
+  state trackX = 0
+  state trackY = 0
+  state hovering = false
+  state scrollingX = false
+  state scrollingY = false
+  state draggingX = false
+  state draggingY = false
+  state dragFrom = 0
+  state dragStart = 0
+  state dragScale = 1
+  state fadingX = false
+  state fadingY = false
+  derive rtl = direction == "rtl"
+  derive x = rtl ? 0 - left : left
+  derive scrollX = max(contentX, clientX)
+  derive scrollY = max(contentY, clientY)
+  derive limitX = scrollAreaMax(clientX, scrollX)
+  derive overflowX = limitX >= 1
+  derive sizeX = scrollAreaThumbSize(clientX, scrollX, trackX)
+  derive limitY = scrollAreaMax(clientY, scrollY)
+  derive overflowY = limitY >= 1
+  derive sizeY = scrollAreaThumbSize(clientY, scrollY, trackY)
+  derive corner = overflowX and overflowY
+  derive thumbX = scrollAreaThumbAt(sizeX, trackX, min(max(x, 0), limitX), limitX, scrollX)
+  derive thumbY = scrollAreaThumbAt(sizeY, trackY, min(max(top, 0), limitY), limitY, scrollY)
+  derive edgesX = scrollAreaEdgesAt(limitX, min(max(x, 0), limitX))
+  derive edgesY = scrollAreaEdgesAt(limitY, min(max(top, 0), limitY))
+  derive shownX = scrollAreaShown(type, overflowX, hovering, scrollingX, draggingX)
+  derive hidingX = not shownX and fadingX and (type == "hover" or type == "scroll")
+  derive shownY = scrollAreaShown(type, overflowY, hovering, scrollingY, draggingY)
+  derive hidingY = not shownY and fadingY and (type == "hover" or type == "scroll")
+  action scrolled(sx: number, sy: number, e: ScrollEvent)
+    if e.scrollLeft != left
+      scrollingX = true
+      fadingX = true
+    if e.scrollTop != top
+      scrollingY = true
+      fadingY = true
+    left = e.scrollLeft
+    top = e.scrollTop
+    clientX = e.clientWidth
+    clientY = e.clientHeight
+    contentX = e.scrollWidth
+    contentY = e.scrollHeight
+  action settled
+    scrollingX = false
+    scrollingY = false
+  action portSized(w: number, h: number)
+    clientX = w
+    clientY = h
+    if max(contentX, w) - w < 1
+      fadingX = false
+    if max(contentY, h) - h < 1
+      fadingY = false
+  action contentSized(w: number, h: number)
+    contentX = w
+    contentY = h
+    if max(w, clientX) - clientX < 1
+      fadingX = false
+    if max(h, clientY) - clientY < 1
+      fadingY = false
+  action trackXSized(w: number, h: number)
+    trackX = w
+  action trackYSized(w: number, h: number)
+    trackY = h
+  action hovered(on: bool)
+    hovering = on
+    if on and type == "hover"
+      fadingX = overflowX or fadingX
+      fadingY = overflowY or fadingY
+  action pressedX(e: PointerEvent)
+    if e.button == 0 and overflowX
+      preventDefault()
+      let box = frame(`${id}-track-x`)
+      if not box.unavailable and not box.provisional
+        let ratio = scrollAreaScale(box.width, trackX)
+        let point = (rtl ? box.x + box.width - e.clientX : e.clientX - box.x) / ratio
+        if elementFromPoint(e.clientX, e.clientY) == some(`${id}-thumb-x`)
+          draggingX = true
+          fadingX = true
+          dragFrom = e.clientX
+          dragScale = ratio
+          dragStart = x
+        else
+          if e.altKey
+            let at = scrollAreaPositionBy(point, sizeX, trackX, limitX)
+            draggingX = true
+            fadingX = true
+            dragFrom = e.clientX
+            dragScale = ratio
+            dragStart = at
+            left = rtl ? 0 - at : at
+          else
+            let way = scrollAreaPageDirection(point, thumbX.size, thumbX.offset)
+            if way != 0
+              left = (rtl ? 0 - 1 : 1) * min(max(x + way * scrollAreaPage(clientX), 0), limitX)
+  action movedX(e: PointerEvent)
+    if draggingX
+      left = (rtl ? 0 - 1 : 1) * scrollAreaDraggedBy(dragStart, (rtl ? dragFrom - e.clientX : e.clientX - dragFrom) / dragScale, trackX - sizeX, limitX)
+  action liftedX
+    draggingX = false
+  action pressedY(e: PointerEvent)
+    if e.button == 0 and overflowY
+      preventDefault()
+      let box = frame(`${id}-track-y`)
+      if not box.unavailable and not box.provisional
+        let ratio = scrollAreaScale(box.height, trackY)
+        let point = (e.clientY - box.y) / ratio
+        if elementFromPoint(e.clientX, e.clientY) == some(`${id}-thumb-y`)
+          draggingY = true
+          fadingY = true
+          dragFrom = e.clientY
+          dragScale = ratio
+          dragStart = top
+        else
+          if e.altKey
+            let at = scrollAreaPositionBy(point, sizeY, trackY, limitY)
+            draggingY = true
+            fadingY = true
+            dragFrom = e.clientY
+            dragScale = ratio
+            dragStart = at
+            top = at
+          else
+            let way = scrollAreaPageDirection(point, thumbY.size, thumbY.offset)
+            if way != 0
+              top = min(max(top + way * scrollAreaPage(clientY), 0), limitY)
+  action movedY(e: PointerEvent)
+    if draggingY
+      top = scrollAreaDraggedBy(dragStart, (e.clientY - dragFrom) / dragScale, trackY - sizeY, limitY)
+  action liftedY
+    draggingY = false
+  action escaped
+    if draggingX
+      draggingX = false
+      left = rtl ? 0 - dragStart : dragStart
+    if draggingY
+      draggingY = false
+      top = dragStart
+  action wheeled(e: WheelEvent)
+    if not e.ctrlKey
+      let dx = scrollAreaWheel(e.deltaX, e.deltaMode, 16, clientX)
+      let dy = scrollAreaWheel(e.deltaY, e.deltaMode, 16, clientY)
+      if scrollAreaCanScroll(rtl ? 0 - dx : dx, x, clientX, scrollX) or scrollAreaCanScroll(dy, top, clientY, scrollY)
+        preventDefault()
+        scrollBy(`${id}-viewport`, dx, dy)
+  view
+    column id=id testId=id direction=direction position="relative" height=height min-height=0 overflow="hidden" hover=hovered --scroll-area-overflow-x-start=scrollAreaPx(edgesX.before) --scroll-area-overflow-x-end=scrollAreaPx(edgesX.after) --scroll-area-progress-x=`${round(edgesX.progress * 10000) / 10000}` --scroll-area-overflow-y-start=scrollAreaPx(edgesY.before) --scroll-area-overflow-y-end=scrollAreaPx(edgesY.after) --scroll-area-progress-y=`${round(edgesY.progress * 10000) / 10000}` --scroll-area-corner-width=scrollAreaPx(corner ? 10 : 0) --scroll-area-corner-height=scrollAreaPx(corner ? 10 : 0)
+      column id=`${id}-viewport` testId=`${id}-viewport` role="region" aria-label=label height="100%" overflow="auto" scrollbar-width="none" scrollLeft=left scrollTop=top scroll=scrolled scrollend=settled resize=portSized
+        column id=`${id}-content` testId=`${id}-content` min-width="fit-content" resize=contentSized
+          children
+      box id=`${id}-scrollbar-x` testId=`${id}-scrollbar-x` aria-hidden=true retainFocus=true position="absolute" bottom=0 left=(rtl and corner ? "10px" : "0px") right=(not rtl and corner ? "10px" : "0px") height=10 padding=2 box-sizing="border-box" display=(overflowX or type == "always" ? "flex" : "none") opacity=(shownX ? 1 : 0) animation=(hidingX ? `scroll-area-fade 100ms linear ${max(0, hideDelay)}ms both` : "none") pointer-events=(shownX ? "auto" : "none") touch-action="none" user-select="none" --scroll-area-thumb-width=scrollAreaPx(thumbX.size) --scroll-area-thumb-offset=scrollAreaPx(rtl ? 0 - thumbX.offset : thumbX.offset) pointerdown=pressedX pointermove=movedX pointerup=liftedX wheel=wheeled
+        box id=`${id}-track-x` testId=`${id}-track-x` position="relative" flex=1 width="100%" resize=trackXSized
+          box id=`${id}-thumb-x` testId=`${id}-thumb-x` position="absolute" top=0 bottom=0 left=(rtl ? "auto" : "0px") right=(rtl ? "0px" : "auto") width=scrollAreaPx(thumbX.size) translate=`${scrollAreaPx(rtl ? 0 - thumbX.offset : thumbX.offset)} 0px` display=(overflowX ? "block" : "none") border-radius=3 background-color="-exact-secondary-label"
+      box id=`${id}-scrollbar-y` testId=`${id}-scrollbar-y` aria-hidden=true retainFocus=true position="absolute" top=0 bottom=(corner ? "10px" : "0px") left=(rtl ? "0px" : "auto") right=(rtl ? "auto" : "0px") width=10 padding=2 box-sizing="border-box" display=(overflowY or type == "always" ? "flex" : "none") opacity=(shownY ? 1 : 0) animation=(hidingY ? `scroll-area-fade 100ms linear ${max(0, hideDelay)}ms both` : "none") pointer-events=(shownY ? "auto" : "none") touch-action="none" user-select="none" --scroll-area-thumb-height=scrollAreaPx(thumbY.size) --scroll-area-thumb-offset=scrollAreaPx(thumbY.offset) pointerdown=pressedY pointermove=movedY pointerup=liftedY wheel=wheeled
+        box id=`${id}-track-y` testId=`${id}-track-y` position="relative" flex=1 height="100%" resize=trackYSized
+          box id=`${id}-thumb-y` testId=`${id}-thumb-y` position="absolute" left=0 right=0 top=0 height=scrollAreaPx(thumbY.size) translate=`0px ${scrollAreaPx(thumbY.offset)}` display=(overflowY ? "block" : "none") border-radius=3 background-color="-exact-secondary-label"
+      box id=`${id}-corner` testId=`${id}-corner` aria-hidden=true position="absolute" bottom=0 left=(rtl ? "0px" : "auto") right=(rtl ? "auto" : "0px") width=10 height=10 display=(corner ? "block" : "none")
+      if draggingX or draggingY
+        button testId=`${id}-escape` aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"

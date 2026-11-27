@@ -1,0 +1,334 @@
+use clamp from "./number.contract"
+
+shape ResizablePanelSpec
+  id: string
+  defaultSize: string
+  minSize: string
+  maxSize: string
+  collapsible: bool
+  collapsedSize: string
+
+shape ResizableBounds
+  min: number
+  max: number
+  collapsible: bool
+  collapsed: number
+  initial: option<number>
+
+shape ResizableGroup
+  id: string
+  panels: ResizablePanelSpec[]
+  bounds: ResizableBounds[]
+  sizes: number[]
+  start: number[]
+  expanded: number[]
+  locked: bool[]
+  space: number
+  rem: number
+  orientation: string
+  direction: string
+  step: number
+  largeStep: number
+  disabled: bool
+
+shape ResizableSize
+  given: bool
+  value: number
+
+shape ResizableMoveCase
+  handle: number
+  delta: number
+
+shape ResizableHandleView
+  index: number
+  panel: string
+  active: bool
+  now: number
+  min: number
+  max: number
+  moves: ResizableGroup[]
+  changed: bool[]
+
+fn resizableAbs(x: number): number = x < 0 ? 0 - x : x
+fn resizableSame(a: number, b: number): bool = resizableAbs(a - b) < 0.000001
+fn resizableAt(xs: number[], i: number): number = i < 0 ? 0 : match xs.at(i) { case some(v) => v, case none => 0 }
+fn resizableMemory(xs: number[], i: number): number = i < 0 ? 0 - 1 : match xs.at(i) { case some(v) => v, case none => 0 - 1 }
+fn resizableRowAt(xs: number[][], i: number): number[] = i < 0 ? [] : match xs.at(i) { case some(r) => r, case none => [] }
+fn resizableSameLayout(a: number[], b: number[]): bool = a.length == b.length and range(a.length).filter(i => not resizableSame(resizableAt(a, i), resizableAt(b, i))).length == 0
+fn resizableBoundsAt(bs: ResizableBounds[], i: number): ResizableBounds = i < 0 ? ResizableBounds(min=0, max=100, collapsible=false, collapsed=0, initial=none) : match bs.at(i) { case some(b) => b, case none => ResizableBounds(min=0, max=100, collapsible=false, collapsed=0, initial=none) }
+fn resizableLockedAt(ls: bool[], i: number): bool = i >= 0 and (match ls.at(i) { case some(l) => l, case none => false })
+fn resizablePanelId(g: ResizableGroup, i: number): string = i < 0 ? "" : match g.panels.at(i) { case some(p) => p.id, case none => "" }
+fn resizableOr(o: option<number>, d: number): number = match o { case some(v) => v, case none => d }
+
+fn resizableAbsolute(size: string): bool = size.trim().endsWith("px") or size.trim().endsWith("rem")
+fn resizableDigits(t: string): string = t.endsWith("rem") ? t.slice(0, -3) : t.endsWith("px") ? t.slice(0, -2) : t.endsWith("%") ? t.slice(0, -1) : t
+fn resizablePercent(size: string, space: number, rem: number): option<number> = resizablePercentOf(parseNumber(resizableDigits(size.trim())), size.trim(), space, rem)
+fn resizablePercentOf(value: option<number>, t: string, space: number, rem: number): option<number> = match value { case some(v) => (t.endsWith("px") or t.endsWith("rem") ? (space > 0 ? some(((t.endsWith("rem") ? v * rem : v) / space) * 100) : none) : some(v)), case none => none }
+fn resizableBoundsOf(p: ResizablePanelSpec, space: number, rem: number): ResizableBounds = resizableBoundsFrom(p.collapsible, [p.minSize, p.maxSize, p.collapsedSize, p.defaultSize].map(size => match resizablePercent(size, space, rem) { case some(v) => ResizableSize(given=true, value=v), case none => ResizableSize(given=false, value=0) }))
+fn resizableBoundsFrom(collapsible: bool, sizes: ResizableSize[]): ResizableBounds = resizableBoundsLow(collapsible, sizes, clamp(resizableSizeAt(sizes, 0, 0), 0, 100))
+fn resizableBoundsLow(collapsible: bool, sizes: ResizableSize[], low: number): ResizableBounds = ResizableBounds(min=low, max=clamp(resizableSizeAt(sizes, 1, 100), low, 100), collapsible=collapsible, collapsed=clamp(resizableSizeAt(sizes, 2, 0), 0, low), initial=(match sizes.at(3) { case some(d) => (d.given ? some(clamp(d.value, 0, 100)) : none), case none => none }))
+fn resizableSizeAt(sizes: ResizableSize[], i: number, d: number): number = match sizes.at(i) { case some(o) => (o.given ? o.value : d), case none => d }
+
+fn resizableLowest(b: ResizableBounds): number = b.collapsible ? b.collapsed : b.min
+fn resizableShut(b: ResizableBounds, size: number): bool = b.collapsible and size <= b.collapsed + 0.000001 and b.collapsed < b.min
+fn resizableAllowed(b: ResizableBounds, size: number): bool = (size >= b.min - 0.000001 and size <= b.max + 0.000001) or (b.collapsible and resizableSame(size, b.collapsed))
+fn resizableSettle(b: ResizableBounds, target: number, current: number, t: number): number = target >= b.min - 0.000001 ? clamp(target, b.min, b.max) : not b.collapsible ? b.min : current <= b.collapsed + 0.000001 ? (target > b.collapsed + (b.min - b.collapsed) * (1 - t) + 0.000001 ? b.min : b.collapsed) : (target < b.collapsed + (b.min - b.collapsed) * t - 0.000001 ? b.collapsed : b.min)
+
+fn resizableMove(layout: number[], bounds: ResizableBounds[], handle: number, delta: number, t: number, locked: bool[]): number[] = resizableAbs(delta) < 0.000001 or handle < 0 or handle >= layout.length - 1 ? layout : resizableMoveSpan(layout, bounds, delta, t, delta > 0, delta > 0 ? handle : handle + 1, delta > 0 ? handle + 1 : resizableBackStop(locked, handle), delta > 0 ? resizableForwardEnd(locked, handle, layout.length) : handle + 1)
+fn resizableForwardEnd(locked: bool[], handle: number, n: number): number = locked.slice(handle + 1).indexOf(true) < 0 ? n : handle + 2 + locked.slice(handle + 1).indexOf(true)
+fn resizableBackStop(locked: bool[], handle: number): number = match range(handle).filter(j => resizableLockedAt(locked, j)).at(-1) { case some(j) => j + 1, case none => 0 }
+fn resizableMoveSpan(layout: number[], bounds: ResizableBounds[], delta: number, t: number, forward: bool, pivot: number, lo: number, hi: number): number[] = resizableMoveOrdered(layout, bounds, delta, t, pivot, lo, hi, forward, range(hi - lo).map(k => forward ? lo + k : hi - 1 - k))
+fn resizableMoveOrdered(layout: number[], bounds: ResizableBounds[], delta: number, t: number, pivot: number, lo: number, hi: number, forward: bool, order: number[]): number[] = resizableMovePivot(layout, order.map(i => resizableBoundsAt(bounds, i)), order.map(i => resizableAt(layout, i)), delta, t, forward, pivot, lo, hi, resizableBoundsAt(bounds, pivot), resizableAt(layout, pivot))
+fn resizableMovePivot(layout: number[], bs: ResizableBounds[], zs: number[], delta: number, t: number, forward: bool, pivot: number, lo: number, hi: number, pb: ResizableBounds, start: number): number[] = resizableMoveWanted(layout, bs, zs, t, forward, pivot, lo, hi, pb, start, pb.max - start, resizableSettle(pb, start + min(min(resizableAbs(delta), pb.max - start), sum(bs.map((b, q) => max(0, sum(zs.slice(q, q + 1)) - resizableLowest(b))))), start, t) - start)
+fn resizableMoveWanted(layout: number[], bs: ResizableBounds[], zs: number[], t: number, forward: bool, pivot: number, lo: number, hi: number, pb: ResizableBounds, start: number, room: number, wanted: number): number[] = wanted <= 0.000001 ? layout : resizableMoveCaps(layout, bs, zs, t, forward, pivot, lo, hi, pb, start, room, wanted, bs.map((b, q) => resizableStaged(b, sum(zs.slice(q, q + 1))) ? 0 : max(0, sum(zs.slice(q, q + 1)) - b.min)), range(bs.length).filter(q => resizableStaged(resizableBoundsAt(bs, q), resizableAt(zs, q))))
+fn resizableStaged(b: ResizableBounds, size: number): bool = b.collapsible or size > b.max + 0.000001
+fn resizableMoveCaps(layout: number[], bs: ResizableBounds[], zs: number[], t: number, forward: bool, pivot: number, lo: number, hi: number, pb: ResizableBounds, start: number, room: number, wanted: number, caps: number[], cs: number[]): number[] = resizableMoveStaged(layout, bs, zs, t, forward, pivot, lo, hi, pb, start, room, wanted, caps, cs, resizableStage(bs, zs, t, room, wanted, caps, cs, 0, wanted))
+fn resizableMoveStaged(layout: number[], bs: ResizableBounds[], zs: number[], t: number, forward: bool, pivot: number, lo: number, hi: number, pb: ResizableBounds, start: number, room: number, wanted: number, caps: number[], cs: number[], first: number): number[] = resizableMoveDone(layout, zs, forward, pivot, lo, hi, pb, start, resizableSettledThird(bs, zs, t, room, wanted, caps, cs, first, resizableStage(bs, zs, t, room, wanted, caps, cs, 1, first)))
+fn resizableSettledThird(bs: ResizableBounds[], zs: number[], t: number, room: number, wanted: number, caps: number[], cs: number[], first: number, second: number): number[] = resizableSettled(zs, caps, cs, [wanted, first, second, resizableStage(bs, zs, t, room, wanted, caps, cs, 2, second)])
+fn resizableStage(bs: ResizableBounds[], zs: number[], t: number, room: number, wanted: number, caps: number[], cs: number[], j: number, left: number): number = resizableStageAt(bs, zs, t, room, wanted, resizableAt(cs, j), max(0, left - sum(caps.slice(j > 0 ? resizableAt(cs, j - 1) + 1 : 0, j < cs.length ? resizableAt(cs, j) : caps.length))))
+fn resizableStageAt(bs: ResizableBounds[], zs: number[], t: number, room: number, wanted: number, c: number, entering: number): number = entering - resizableCollapseGive(resizableBoundsAt(bs, c), resizableAt(zs, c), t, room, wanted - entering, entering)
+fn resizableCollapseGive(b: ResizableBounds, size: number, t: number, room: number, given: number, remaining: number): number = remaining <= 0.000001 ? 0 : size - resizableKeptAt(b, size, remaining, given, room, min(size, resizableSettle(b, size - remaining, size, t)))
+fn resizableKeptAt(b: ResizableBounds, size: number, remaining: number, given: number, room: number, settled: number): number = given + size - settled > room + 0.000001 ? min(size, max(b.min, size - remaining)) : settled
+fn resizableSettled(zs: number[], caps: number[], cs: number[], after: number[]): number[] = zs.map((size, q) => resizableSettledFor(size, q, caps, cs, after, cs.filter(c => c < q).length))
+fn resizableSettledFor(size: number, q: number, caps: number[], cs: number[], after: number[], j: number): number = resizableSettledWith(size, sum(caps.slice(q, q + 1)), cs.includes(q), max(0, resizableAt(after, j) - sum(caps.slice(j > 0 ? resizableAt(cs, j - 1) + 1 : 0, q))), resizableAt(after, j + 1))
+fn resizableSettledWith(size: number, cap: number, staged: bool, entering: number, left: number): number = staged ? size - (entering - left) : entering <= 0.000001 ? size : size - min(entering, cap)
+fn resizableMoveDone(layout: number[], zs: number[], forward: bool, pivot: number, lo: number, hi: number, pb: ResizableBounds, start: number, settled: number[]): number[] = resizableMoveTotal(layout, forward, pivot, lo, hi, pb, start, settled, sum(zs) - sum(settled))
+fn resizableMoveTotal(layout: number[], forward: bool, pivot: number, lo: number, hi: number, pb: ResizableBounds, start: number, settled: number[], given: number): number[] = given <= 0.000001 or not resizableAllowed(pb, start + given) ? layout : layout.map((v, i) => i == pivot ? start + given : i >= lo and i < hi ? sum(settled.slice(forward ? i - lo : hi - 1 - i, (forward ? i - lo : hi - 1 - i) + 1)) : v)
+
+fn resizableFit(layout: number[], bounds: ResizableBounds[]): number[] = resizableFitLeft(bounds, bounds.map((b, i) => resizableSettle(b, resizableAt(layout, i) * resizableScale(layout), resizableAt(layout, i) * resizableScale(layout), 0.5)))
+fn resizableScale(layout: number[]): number = sum(layout) > 0.000001 and not resizableSame(sum(layout), 100) ? 100 / sum(layout) : 1
+fn resizableFitLeft(bounds: ResizableBounds[], next: number[]): number[] = resizableFitShare(bounds, next, 100 - sum(next))
+fn resizableFitShare(bounds: ResizableBounds[], next: number[], left: number): number[] = resizableFitChanges(next, left, bounds.map((b, i) => resizableShut(b, resizableAt(next, i)) ? 0 : left > 0 ? b.max - resizableAt(next, i) : b.min - resizableAt(next, i)))
+fn resizableFitChanges(next: number[], left: number, caps: number[]): number[] = resizableFitDone(next, caps.map((c, i) => resizableFitChange(left, left > 0 ? max(0, left - sum(caps.slice(0, i))) : min(0, left - sum(caps.slice(0, i))), c)), left)
+fn resizableFitChange(left: number, now: number, cap: number): number = resizableAbs(now) <= 0.000001 ? 0 : left > 0 ? min(now, cap) : max(now, cap)
+fn resizableFitDone(next: number[], changes: number[], left: number): number[] = next.map((s, i) => s + sum(changes.slice(i, i + 1)) + (i == next.length - 1 and resizableAbs(left - sum(changes)) > 0.000001 ? left - sum(changes) : 0))
+fn resizableShares(bounds: ResizableBounds[]): number[] = resizableSharesOf(bounds, bounds.filter(b => b.initial != none).length, max(0, 100 - sum(bounds.map(b => resizableOr(b.initial, 0)))))
+fn resizableSharesOf(bounds: ResizableBounds[], given: number, left: number): number[] = bounds.map(b => resizableOr(b.initial, bounds.length > given ? left / (bounds.length - given) : 0))
+fn resizableInitial(bounds: ResizableBounds[]): number[] = resizableFit(resizableShares(bounds), bounds)
+fn resizableStartOf(bounds: ResizableBounds[], start: number[]): number[] = resizableFit(resizableStartShares(bounds, start), bounds)
+fn resizableStartShares(bounds: ResizableBounds[], start: number[]): number[] = start.length == bounds.length and bounds.length > 0 ? start : resizableShares(bounds)
+fn resizableCarry(ids: string[], sizes: number[], next: string[], bounds: ResizableBounds[]): number[] = resizableFit(next.filter(id => ids.includes(id)).length == 0 ? resizableShares(bounds) : resizableCarryWith(ids, sizes, next, next.map((id, i) => ids.includes(id) ? 0 - 1 : resizableOr(resizableBoundsAt(bounds, i).initial, 100 / next.length))), bounds)
+fn resizableCarryWith(ids: string[], sizes: number[], next: string[], fresh: number[]): number[] = resizableCarryRoom(ids, sizes, next, fresh, sum(next.map(id => ids.includes(id) ? resizableAt(sizes, ids.indexOf(id)) : 0)), max(0, 100 - sum(fresh.map(f => max(0, f)))))
+fn resizableCarryRoom(ids: string[], sizes: number[], next: string[], fresh: number[], kept: number, room: number): number[] = next.map((id, i) => resizableAt(fresh, i) >= 0 ? resizableAt(fresh, i) : (resizableAt(sizes, ids.indexOf(id)) / (kept != 0 ? kept : 1)) * room)
+
+fn resizableGroup(id: string, panels: ResizablePanelSpec[], layout: number[], orientation: string, direction: string, step: number, largeStep: number): ResizableGroup = resizableGroupWith(id, panels, layout, orientation, direction, step, largeStep, panels.map(p => resizableBoundsOf(p, 0, 16)))
+fn resizableGroupWith(id: string, panels: ResizablePanelSpec[], layout: number[], orientation: string, direction: string, step: number, largeStep: number, bounds: ResizableBounds[]): ResizableGroup = ResizableGroup(id=id, panels=panels, bounds=bounds, sizes=resizableStartOf(bounds, layout), start=layout, expanded=panels.map(p => 0 - 1), locked=[], space=0, rem=16, orientation=orientation, direction=direction, step=step, largeStep=largeStep, disabled=false)
+fn resizableMeasure(g: ResizableGroup, space: number, rem: number): ResizableGroup = ResizableGroup(g, space=space, rem=rem, bounds=g.panels.map(p => resizableBoundsOf(p, space, rem)))
+fn resizablePanels(g: ResizableGroup, panels: ResizablePanelSpec[]): ResizableGroup = resizablePanelsWith(g, panels, panels.map(p => resizableBoundsOf(p, g.space, g.rem)), panels.map(p => p.id), g.panels.map(p => p.id))
+fn resizablePanelsWith(g: ResizableGroup, panels: ResizablePanelSpec[], bounds: ResizableBounds[], ids: string[], was: string[]): ResizableGroup = ResizableGroup(g, panels=panels, bounds=bounds, sizes=(ids == was ? resizableFit(g.sizes, bounds) : resizableCarry(was, g.sizes, ids, bounds)), expanded=ids.map(id => was.includes(id) ? resizableMemory(g.expanded, was.indexOf(id)) : 0 - 1))
+fn resizableRequest(g: ResizableGroup, next: number[], base: number[]): ResizableGroup = ResizableGroup(g, sizes=next, expanded=g.bounds.map((b, i) => resizableRemember(b, resizableAt(next, i), resizableAt(g.sizes, i), resizableAt(base, i), resizableMemory(g.expanded, i))))
+fn resizableRemember(b: ResizableBounds, next: number, size: number, base: number, memory: number): number = resizableShut(b, next) and not resizableShut(b, size) ? (resizableShut(b, base) ? size : base) : memory
+fn resizableToward(layout: number[], bounds: ResizableBounds[], index: number, target: number, t: number, locked: bool[]): number[] = resizableBestOf(layout, index, target, [ResizableMoveCase(handle=index, delta=(index < layout.length - 1 and not resizableLockedAt(locked, index) ? target - resizableAt(layout, index) : 0)), ResizableMoveCase(handle=index - 1, delta=(index > 0 and not resizableLockedAt(locked, index - 1) ? 0 - (target - resizableAt(layout, index)) : 0))].map(c => resizableMove(layout, bounds, c.handle, c.delta, t, locked)))
+fn resizableBestOf(layout: number[], index: number, target: number, candidates: number[][]): number[] = resizableBest(index, target, resizableBest(index, target, layout, resizableRowAt(candidates, 0)), resizableRowAt(candidates, 1))
+fn resizableBest(index: number, target: number, best: number[], candidate: number[]): number[] = resizableAbs(resizableAt(candidate, index) - target) < resizableAbs(resizableAt(best, index) - target) - 0.000001 ? candidate : best
+fn resizableCollapsed(g: ResizableGroup, index: number): bool = resizableShut(resizableBoundsAt(g.bounds, index), resizableAt(g.sizes, index))
+fn resizableCollapse(g: ResizableGroup, index: number): ResizableGroup = not resizableBoundsAt(g.bounds, index).collapsible or resizableCollapsed(g, index) ? g : resizableKeepIf(g, index, true, resizableToward(g.sizes, g.bounds, index, resizableBoundsAt(g.bounds, index).collapsed, 1, []))
+fn resizableExpand(g: ResizableGroup, index: number): ResizableGroup = not resizableCollapsed(g, index) ? g : resizableKeepIf(g, index, false, resizableToward(g.sizes, g.bounds, index, resizableOpenSize(g, index), 1, []))
+fn resizableKeepIf(g: ResizableGroup, index: number, shut: bool, next: number[]): ResizableGroup = resizableShut(resizableBoundsAt(g.bounds, index), resizableAt(next, index)) == shut ? resizableRequest(g, next, g.sizes) : g
+fn resizableOpenSize(g: ResizableGroup, index: number): number = resizableOpenOf(resizableBoundsAt(g.bounds, index), resizableMemory(g.expanded, index))
+fn resizableOpenOf(b: ResizableBounds, memory: number): number = max(b.min, memory >= 0 ? memory : resizableOr(b.initial, b.min))
+fn resizableResize(g: ResizableGroup, index: number, size: string): ResizableGroup = index < 0 or index >= g.sizes.length ? g : match resizablePercent(size, g.space, g.rem) { case some(target) => resizableRequest(g, resizableToward(g.sizes, g.bounds, index, target, 0.5, []), g.sizes), case none => g }
+fn resizableSetLayout(g: ResizableGroup, layout: number[]): ResizableGroup = layout.length != g.bounds.length ? g : resizableRequest(g, resizableFit(layout, g.bounds), g.sizes)
+
+fn resizableToggleTarget(bounds: ResizableBounds[], h: number): number = resizableBoundsAt(bounds, h).collapsible ? h : resizableBoundsAt(bounds, h + 1).collapsible ? h + 1 : 0 - 1
+fn resizableKeyCases(g: ResizableGroup, h: number, own: ResizableBounds, size: number): ResizableMoveCase[] = [ResizableMoveCase(handle=h, delta=resizableLowest(own) - size), ResizableMoveCase(handle=h, delta=own.max - size), ResizableMoveCase(handle=h, delta=0 - g.step), ResizableMoveCase(handle=h, delta=g.step), ResizableMoveCase(handle=h, delta=0 - g.largeStep), ResizableMoveCase(handle=h, delta=g.largeStep)]
+fn resizableHandleView(g: ResizableGroup, h: number): ResizableHandleView = resizableViewMoved(g, h, resizableKeyCases(g, h, resizableBoundsAt(g.bounds, h), resizableAt(g.sizes, h)).map(c => resizableMove(g.sizes, g.bounds, c.handle, c.delta, 1, g.locked)))
+fn resizableViewMoved(g: ResizableGroup, h: number, moved: number[][]): ResizableHandleView = resizableViewDone(g, h, moved, moved)
+fn resizableToggleView(g: ResizableGroup, h: number): ResizableHandleView = resizableToggleOf(g, h, resizableToggleTarget(g.bounds, h))
+fn resizableToggleOf(g: ResizableGroup, h: number, tt: number): ResizableHandleView = resizableToggleWith(g, h, tt, resizableBoundsAt(g.bounds, tt), resizableAt(g.sizes, tt))
+fn resizableToggleWith(g: ResizableGroup, h: number, tt: number, tb: ResizableBounds, tsize: number): ResizableHandleView = resizableToggleTo(g, h, tt, tb, tsize, resizableShut(tb, tsize) ? resizableOpenOf(tb, resizableMemory(g.expanded, tt)) : tb.collapsed)
+fn resizableToggleTo(g: ResizableGroup, h: number, tt: number, tb: ResizableBounds, tsize: number, ts: number): ResizableHandleView = resizableToggleFrom(g, h, tt, tb, tsize, ts, resizableKeyCases(g, h, resizableBoundsAt(g.bounds, h), resizableAt(g.sizes, h)).concat([ResizableMoveCase(handle=tt, delta=(tt >= 0 and tt < g.sizes.length - 1 and not resizableLockedAt(g.locked, tt) ? ts - tsize : 0)), ResizableMoveCase(handle=tt - 1, delta=(tt > 0 and not resizableLockedAt(g.locked, tt - 1) ? 0 - (ts - tsize) : 0))]).map(c => resizableMove(g.sizes, g.bounds, c.handle, c.delta, 1, g.locked)))
+fn resizableToggleFrom(g: ResizableGroup, h: number, tt: number, tb: ResizableBounds, tsize: number, ts: number, moved: number[][]): ResizableHandleView = resizableViewDone(g, h, moved, moved.slice(0, 6).concat([resizableToggled(tt, tb, tsize, resizableBest(tt, ts, resizableBest(tt, ts, g.sizes, resizableRowAt(moved, 6)), resizableRowAt(moved, 7)), g.sizes)]))
+fn resizableToggled(tt: number, tb: ResizableBounds, tsize: number, next: number[], sizes: number[]): number[] = tt >= 0 and resizableShut(tb, resizableAt(next, tt)) != resizableShut(tb, tsize) ? next : sizes
+fn resizableViewDone(g: ResizableGroup, h: number, moved: number[][], nexts: number[][]): ResizableHandleView = ResizableHandleView(index=h, panel=resizablePanelId(g, h), active=(h >= 0 and h < g.sizes.length - 1 and not g.disabled and not resizableLockedAt(g.locked, h)), now=resizableAt(g.sizes, h), min=resizableAt(resizableRowAt(moved, 0), h), max=resizableAt(resizableRowAt(moved, 1), h), moves=nexts.map(n => resizableRequest(g, n, g.sizes)), changed=nexts.map(n => n != g.sizes))
+fn resizableMoveAt(moves: ResizableGroup[], pick: number, g: ResizableGroup): ResizableGroup = pick < 0 ? g : match moves.at(pick) { case some(m) => m, case none => g }
+fn resizableChangedAt(changed: bool[], pick: number): bool = pick >= 0 and (match changed.at(pick) { case some(c) => c, case none => false })
+fn resizableKeyPick(k: string, shift: bool, vertical: bool, rtl: bool): number = k == "Enter" ? 6 : resizableStepPick(k, shift, vertical, rtl)
+fn resizableStepPick(k: string, shift: bool, vertical: bool, rtl: bool): number = k == "Home" ? 0 : k == "End" ? 1 : k == (vertical ? "ArrowUp" : rtl ? "ArrowRight" : "ArrowLeft") ? (shift ? 4 : 2) : k == (vertical ? "ArrowDown" : rtl ? "ArrowLeft" : "ArrowRight") ? (shift ? 5 : 3) : 0 - 1
+fn resizableDragDelta(moved: number, space: number, rtl: bool, vertical: bool): number = ((rtl and not vertical ? 0 - moved : moved) / space) * 100
+fn resizableCursor(v: ResizableHandleView, vertical: bool, rtl: bool): string = not v.active ? "auto" : (v.now <= v.min + 0.000001) == (v.now >= v.max - 0.000001) ? (vertical ? "ns-resize" : "ew-resize") : vertical ? (v.now <= v.min + 0.000001 ? "s-resize" : "n-resize") : ((v.now <= v.min + 0.000001) != rtl ? "e-resize" : "w-resize")
+
+component Resizable
+  props
+    group: ResizableGroup
+    onMeasure: action
+    onChange: action
+  slot
+  action measured(rzWidth: number, rzHeight: number, rzRect: DOMRectReadOnly)
+    let rzSpace = (group.orientation == "vertical" ? rzHeight : rzWidth + rzRect.x) - max(0, group.panels.length - 1)
+    if rzSpace > 0 and rzRect.x > 0 and (not resizableSame(rzSpace, group.space) or not resizableSame(rzRect.x, group.rem))
+      let rzMeasure = resizableMeasure(group, rzSpace, rzRect.x)
+      let rzFitted = resizableFit(group.space <= 0 ? resizableStartShares(rzMeasure.bounds, group.start) : group.sizes, rzMeasure.bounds)
+      if group.space <= 0
+        onMeasure(ResizableGroup(rzMeasure, sizes=rzFitted))
+      else
+        onMeasure(rzMeasure)
+        if rzFitted != group.sizes
+          onChange(resizableRequest(rzMeasure, rzFitted, group.sizes), "resize")
+  view
+    column id=group.id testId=group.id direction=(group.direction == "rtl" ? "rtl" : "ltr") flex-direction=(group.orientation == "vertical" ? "column" : "row") position="relative" width="100%" height="100%" flex-grow=1 min-width=0 min-height=0
+      box testId=`${group.id}-measure` aria-hidden=true position="absolute" left=0 right=0 top=0 bottom=0 padding-left="1rem" visibility="hidden" pointer-events="none" resize=measured
+      children
+
+component ResizablePanel
+  props
+    group: ResizableGroup
+    index: number
+    label: string
+  slot
+  view
+    column id=resizablePanelId(group, index) testId=resizablePanelId(group, index) role="group" aria-label=label flex-grow=resizableAt(group.sizes, index) flex-shrink=1 flex-basis="0px" min-width=0 min-height=0 overflow="hidden" inert=(resizableCollapsed(group, index) and resizableAt(group.sizes, index) < 0.000001) --resizable-panel-size=`${resizableAt(group.sizes, index)}%`
+      children
+
+component ResizableHandle
+  props
+    group: ResizableGroup
+    index: number
+    label: string
+    onChange: action
+    onCommit: action
+  slot
+  state dragging = false
+  state base: number[] = []
+  state origin = 0
+  state space = 0
+  state keyStart: option<number[]> = none
+  action pressed(rzPointer: PointerEvent)
+    if rzPointer.button == 0 and not dragging and not group.disabled and not resizableLockedAt(group.locked, index) and index >= 0 and index < group.sizes.length - 1
+      preventDefault()
+      let rzBoxes = group.panels.map(rzPanel => frame(rzPanel.id))
+      let rzMeasured = sum(rzBoxes.map(rzBox => group.orientation == "vertical" ? rzBox.height : rzBox.width))
+      if rzMeasured > 0 and rzBoxes.filter(rzBox => rzBox.unavailable or rzBox.provisional).length == 0
+        dragging = true
+        base = group.sizes
+        origin = group.orientation == "vertical" ? rzPointer.clientY : rzPointer.clientX
+        space = rzMeasured
+  action moved(rzPointer: PointerEvent)
+    if dragging and not group.disabled and not resizableLockedAt(group.locked, index)
+      let rzNext = resizableMove(base, group.bounds, index, resizableDragDelta((group.orientation == "vertical" ? rzPointer.clientY : rzPointer.clientX) - origin, space, group.direction == "rtl", group.orientation == "vertical"), 0.5, group.locked)
+      if rzNext != group.sizes
+        onChange(resizableRequest(group, rzNext, base), "drag")
+  action ended
+    if dragging
+      dragging = false
+      if group.sizes != base
+        onCommit(group, "drag")
+  action escaped
+    if dragging
+      dragging = false
+      if base != group.sizes
+        onChange(ResizableGroup(group, sizes=base), "drag")
+  action keyed(rzView: ResizableHandleView, rzKey: string, rzEvent: KeyboardEvent)
+    let rzPick = rzView.active and not rzEvent.altKey and not rzEvent.ctrlKey and not rzEvent.metaKey ? resizableStepPick(rzKey, rzEvent.shiftKey, group.orientation == "vertical", group.direction == "rtl") : 0 - 1
+    if rzPick >= 0
+      preventDefault()
+      if keyStart == none
+        keyStart = some(group.sizes)
+      if resizableChangedAt(rzView.changed, rzPick)
+        onChange(resizableMoveAt(rzView.moves, rzPick, group), "step-key")
+  action lifted(rzKey: string)
+    released()
+  action released
+    match keyStart
+      case some(rzStart)
+        keyStart = none
+        if rzStart != group.sizes
+          onCommit(group, "step-key")
+      case none
+        keyStart = none
+  view
+    for rzView in [resizableHandleView(group, index)] key="view"
+      box id=`${group.id}-handle-${index}` testId=`${group.id}-handle-${index}` role="separator" aria-label=label tabindex=(rzView.active ? 0 : -1) aria-orientation=(group.orientation == "vertical" ? "horizontal" : "vertical") aria-valuenow=round(rzView.now) aria-valuemin=round(rzView.min) aria-valuemax=round(rzView.max) aria-controls=rzView.panel aria-disabled=(not rzView.active) key=keyed(rzView) keyup=lifted focusout=released pointerdown=pressed pointermove=moved pointerup=ended touch-action="none" user-select="none" flex-grow=0 flex-shrink=0 width=(group.orientation == "vertical" ? "auto" : "1px") height=(group.orientation == "vertical" ? "1px" : "auto") align-self="stretch" background-color="-exact-separator" cursor=resizableCursor(rzView, group.orientation == "vertical", group.direction == "rtl") -exact-hit-slop=(group.orientation == "vertical" ? "4.5px 0px" : "0px 4.5px") position="relative" z-index=1
+        children
+        if dragging
+          button testId=`${group.id}-handle-${index}-escape` aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+component CollapsibleResizableHandle
+  props
+    group: ResizableGroup
+    index: number
+    label: string
+    onChange: action
+    onCommit: action
+  slot
+  state dragging = false
+  state base: number[] = []
+  state origin = 0
+  state space = 0
+  state keyStart: option<number[]> = none
+  state toggling = false
+  state toggleTo = group
+  state toggleAt = 0
+  action settle
+    if toggling and resizableSame(resizableAt(group.sizes, toggleAt), resizableAt(toggleTo.sizes, toggleAt))
+      onCommit(toggleTo, "collapse")
+    toggling = false
+  action ask(rzAsked: ResizableGroup)
+    settle()
+    toggling = true
+    toggleTo = rzAsked
+    toggleAt = resizableToggleTarget(group.bounds, index)
+  action pressed(rzPointer: PointerEvent)
+    settle()
+    if rzPointer.button == 0 and not dragging and not group.disabled and not resizableLockedAt(group.locked, index) and index >= 0 and index < group.sizes.length - 1
+      preventDefault()
+      let rzBoxes = group.panels.map(rzPanel => frame(rzPanel.id))
+      let rzMeasured = sum(rzBoxes.map(rzBox => group.orientation == "vertical" ? rzBox.height : rzBox.width))
+      if rzMeasured > 0 and rzBoxes.filter(rzBox => rzBox.unavailable or rzBox.provisional).length == 0
+        dragging = true
+        base = group.sizes
+        origin = group.orientation == "vertical" ? rzPointer.clientY : rzPointer.clientX
+        space = rzMeasured
+  action moved(rzPointer: PointerEvent)
+    if toggling
+      settle()
+    if dragging and not group.disabled and not resizableLockedAt(group.locked, index)
+      let rzNext = resizableMove(base, group.bounds, index, resizableDragDelta((group.orientation == "vertical" ? rzPointer.clientY : rzPointer.clientX) - origin, space, group.direction == "rtl", group.orientation == "vertical"), 0.5, group.locked)
+      if rzNext != group.sizes
+        onChange(resizableRequest(group, rzNext, base), "drag")
+  action hovered(rzOver: bool)
+    if not rzOver and toggling
+      settle()
+  action ended
+    if dragging
+      dragging = false
+      if group.sizes != base
+        onCommit(group, "drag")
+  action escaped
+    if dragging
+      dragging = false
+      if base != group.sizes
+        onChange(ResizableGroup(group, sizes=base), "drag")
+  action keyed(rzView: ResizableHandleView, rzKey: string, rzEvent: KeyboardEvent)
+    let rzPick = rzView.active and not rzEvent.altKey and not rzEvent.ctrlKey and not rzEvent.metaKey ? resizableKeyPick(rzKey, rzEvent.shiftKey, group.orientation == "vertical", group.direction == "rtl") : 0 - 1
+    if rzPick == 6 and resizableChangedAt(rzView.changed, 6)
+      ask(resizableMoveAt(rzView.moves, 6, group))
+    else
+      settle()
+    if rzPick >= 0
+      preventDefault()
+      if rzPick != 6 and keyStart == none
+        keyStart = some(group.sizes)
+      if resizableChangedAt(rzView.changed, rzPick)
+        onChange(resizableMoveAt(rzView.moves, rzPick, group), rzPick == 6 ? "collapse" : "step-key")
+  action lifted(rzKey: string)
+    released()
+  action released
+    settle()
+    match keyStart
+      case some(rzStart)
+        keyStart = none
+        if rzStart != group.sizes
+          onCommit(group, "step-key")
+      case none
+        keyStart = none
+  action toggled(rzView: ResizableHandleView)
+    if rzView.active and resizableChangedAt(rzView.changed, 6)
+      ask(resizableMoveAt(rzView.moves, 6, group))
+      onChange(resizableMoveAt(rzView.moves, 6, group), "collapse")
+  view
+    for rzView in [resizableToggleView(group, index)] key="view"
+      box id=`${group.id}-handle-${index}` testId=`${group.id}-handle-${index}` role="separator" aria-label=label tabindex=(rzView.active ? 0 : -1) aria-orientation=(group.orientation == "vertical" ? "horizontal" : "vertical") aria-valuenow=round(rzView.now) aria-valuemin=round(rzView.min) aria-valuemax=round(rzView.max) aria-controls=rzView.panel aria-disabled=(not rzView.active) key=keyed(rzView) keyup=lifted focusout=released dblclick=toggled(rzView) hover=hovered pointerdown=pressed pointermove=moved pointerup=ended touch-action="none" user-select="none" flex-grow=0 flex-shrink=0 width=(group.orientation == "vertical" ? "auto" : "1px") height=(group.orientation == "vertical" ? "1px" : "auto") align-self="stretch" background-color="-exact-separator" cursor=resizableCursor(rzView, group.orientation == "vertical", group.direction == "rtl") -exact-hit-slop=(group.orientation == "vertical" ? "4.5px 0px" : "0px 4.5px") position="relative" z-index=1
+        children
+        if dragging
+          button testId=`${group.id}-handle-${index}-escape` aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"

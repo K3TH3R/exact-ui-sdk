@@ -234,6 +234,23 @@ WEB_TEST_CONTRACTS = {
         "rating.contract",
         "roving.contract",
     ],
+    "resizable": [
+        "number.contract",
+        "resizable.contract",
+    ],
+    "resizable-alone": [
+        "number.contract",
+        "resizable.contract",
+    ],
+    "scroll-area": [
+        "scroll-area.contract",
+    ],
+    "scroll-area-alone": [
+        "scroll-area.contract",
+    ],
+    "scroll-area-horizontal-alone": [
+        "scroll-area.contract",
+    ],
     "segmented-control": [
         "roving.contract",
         "segmented-control.contract",
@@ -327,7 +344,9 @@ WEB_TEST_CONTRACTS = {
         "progress.contract",
         "radio.contract",
         "rating.contract",
+        "resizable.contract",
         "roving.contract",
+        "scroll-area.contract",
         "segmented-control.contract",
         "select.contract",
         "separator.contract",
@@ -339,6 +358,7 @@ WEB_TEST_CONTRACTS = {
         "timeline.contract",
         "toast.contract",
         "toggle.contract",
+        "token-input.contract",
         "toolbar.contract",
         "tooltip.contract",
         "tree.contract",
@@ -349,6 +369,26 @@ WEB_TEST_CONTRACTS = {
         "roving.contract",
         "separator.contract",
         "toggle.contract",
+    ],
+    "token-input": [
+        "field.contract",
+        "input.contract",
+        "label.contract",
+        "listbox.contract",
+        "popover.contract",
+        "textarea.contract",
+        "token-input.contract",
+        "trigger-menu.contract",
+    ],
+    "token-input-alone": [
+        "field.contract",
+        "input.contract",
+        "label.contract",
+        "listbox.contract",
+        "popover.contract",
+        "textarea.contract",
+        "token-input.contract",
+        "trigger-menu.contract",
     ],
     "toolbar": [
         "listbox.contract",
