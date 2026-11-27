@@ -1,0 +1,382 @@
+use ColorArea, ColorChannelInput, ColorInput, ColorPicker, NamedColorSwatch, oklchColorPickerBlack, OklchColorArea, OklchColorChannelInput, OklchColorInput, OklchColorPicker, OklchColorPickerValue, OklchColorSlider, OklchColorSwatch, OklchColorSwatches, OklchSwatchView, describeOklch, oklchColorPickerAreaText, oklchColorPickerAxisX, oklchColorPickerAxisY, oklchColorPickerChannel, oklchColorPickerChoose, oklchColorPickerCss, oklchColorPickerFit, oklchColorPickerGradient, oklchColorPickerIn, oklchColorPickerKeyed, oklchColorPickerRead, oklchColorPickerSetChannel, oklchColorPickerSetPoint, oklchColorPickerSetValue, oklchColorPickerSwatches, oklchColorPickerValue, oklchColorPickerValueText, colorPickerName, colorPickerSwatches, colorPickerSliderTarget, colorPickerAreaTarget, ColorSwatchView, ColorPickerChannel, ColorPickerColor, ColorPickerKeyMove, ColorPickerPoint, ColorPickerValue, ColorSlider, ColorSwatch, ColorSwatchItem, ColorSwatches, colorConvert, colorFormat, colorIn, colorOf, colorParse, colorPickerAreaAt, colorPickerAreaGradient, colorPickerAreaKeys, colorPickerAreaText, colorPickerAxisX, colorPickerAxisY, colorPickerBlack, colorPickerChannel, colorPickerChoose, colorPickerCss, colorPickerGradient, colorPickerKeyFor, colorPickerRead, colorPickerSelected, colorPickerSetChannel, colorPickerSetFormat, colorPickerSetPoint, colorPickerSetValue, colorPickerSliderAt, colorPickerSliderKeys, colorPickerValue, colorPickerValueText from "exact-ui-sdk/color-picker"
+use Popover from "exact-ui-sdk/popover"
+
+shape CorpusStep
+  picker: ColorPickerValue
+  events: string[]
+
+shape OklchStep
+  picker: OklchColorPickerValue
+  events: string[]
+
+fn cell(c: string[], at: number): string = match c.at(at) { case some(x) => x, case none => "" }
+fn num(t: string): number = match parseNumber(t) { case some(n) => n, case none => 0 }
+fn coordText(c: ColorPickerColor): string = `${c.missing ? "none" : `${c.a}`},${c.b},${c.c}`
+fn presets(): ColorSwatchItem[] = [ColorSwatchItem(value="#ef4444", label="vivid red"), ColorSwatchItem(value="#22c55e", label="green"), ColorSwatchItem(value="#eab308", label="vivid yellow"), ColorSwatchItem(value="#0ea5e9", label="vivid cyan"), ColorSwatchItem(value="#6366f1", label="vivid blue"), ColorSwatchItem(value="#a855f7", label="vivid purple"), ColorSwatchItem(value="#ec4899", label="vivid pink"), ColorSwatchItem(value="red;position:fixed;inset:0", label="")]
+fn corpusColor(c: string[], at: number): ColorPickerColor = colorOf(cell(c, at), cell(c, at + 1) == "none" ? 0 : num(cell(c, at + 1)), num(cell(c, at + 2)), num(cell(c, at + 3)), num(cell(c, at + 4)), cell(c, at + 1) == "none")
+fn corpusParsed(text: string, space: string): ColorPickerColor = match colorParse(text) { case some(p) => colorIn(p, space), case none => colorPickerBlack(space) }
+fn corpusPart(p: string): string[] = p.split("/")
+fn corpusPicker(c: string[]): ColorPickerValue = colorPickerValue(cell(c, 1), cell(c, 2), cell(c, 3), false, false, "ltr")
+fn corpusReading(p: ColorPickerValue, part: string[]): string = cell(part, 0) == "area" ? `${colorPickerRead(p.color, colorPickerAxisX(p.space, cell(part, 1)))}|${colorPickerAreaText(colorPickerRead(p.color, colorPickerAxisX(p.space, cell(part, 1))), colorPickerRead(p.color, colorPickerAxisY(p.space, cell(part, 2))), colorPickerAxisX(p.space, cell(part, 1)), colorPickerAxisY(p.space, cell(part, 2)))}` : `${colorPickerRead(p.color, colorPickerChannel(p.space, cell(part, 1)))}|${colorPickerValueText(colorPickerRead(p.color, colorPickerChannel(p.space, cell(part, 1))), colorPickerChannel(p.space, cell(part, 1)))}`
+fn corpusEmit(p: ColorPickerValue, next: ColorPickerValue, reason: string, events: string[]): CorpusStep = CorpusStep(picker=next, events=(next.value != p.value ? events.concat([`change:${next.value}:${reason}`, `commit:${next.value}:${reason}`]) : events))
+fn corpusKeyed(p: ColorPickerValue, part: string[], k: string, shift: bool): option<ColorPickerKeyMove> = colorPickerKeyFor(cell(part, 0) == "area" ? colorPickerAreaKeys(p, colorPickerAxisX(p.space, cell(part, 1)), colorPickerAxisY(p.space, cell(part, 2)), colorPickerRead(p.color, colorPickerAxisX(p.space, cell(part, 1))), colorPickerRead(p.color, colorPickerAxisY(p.space, cell(part, 2)))) : colorPickerSliderKeys(p, colorPickerChannel(p.space, cell(part, 1)), colorPickerRead(p.color, colorPickerChannel(p.space, cell(part, 1)))), k, shift)
+fn corpusKey(s: CorpusStep, op: string[], rtl: ColorPickerValue): CorpusStep = match corpusKeyed(rtl, op.slice(1, 4), cell(op, 4), cell(op, 5) == "1") { case some(m) => corpusEmit(s.picker, ColorPickerValue(m.next, direction="ltr"), "step-key", s.events), case none => s }
+fn corpusOp(s: CorpusStep, op: string[]): CorpusStep = cell(op, 0) == "key" ? corpusKey(s, op, ColorPickerValue(s.picker, direction=(cell(op, 6) == "1" ? "rtl" : "ltr"))) : cell(op, 0) == "choose" ? corpusEmit(s.picker, colorPickerChoose(s.picker, op.slice(1).join("/")), "item-press", s.events) : cell(op, 0) == "text" ? corpusEmit(s.picker, colorPickerChoose(s.picker, op.slice(1).join("/")), "input-commit", s.events) : cell(op, 0) == "channel" ? corpusEmit(s.picker, colorPickerSetChannel(s.picker, colorPickerChannel(s.picker.space, cell(op, 1)), num(cell(op, 2))), "input-commit", s.events) : CorpusStep(picker=colorPickerSetValue(s.picker, op.slice(1).join("/")), events=s.events)
+fn corpusOps(c: string[]): string = corpusOpsDone(corpusPart(cell(c, 4)), c.length > 6 ? corpusOp(corpusOp(CorpusStep(picker=corpusPicker(c), events=[]), corpusPart(cell(c, 5))), corpusPart(cell(c, 6))) : corpusOp(CorpusStep(picker=corpusPicker(c), events=[]), corpusPart(cell(c, 5))))
+fn corpusOpsDone(part: string[], s: CorpusStep): string = `${s.picker.value}|${s.events.join(",")}|${corpusReading(s.picker, part)}`
+fn corpusPressAt(p: ColorPickerValue, part: string[], vertical: bool, x: number, y: number): ColorPickerValue = cell(part, 0) == "area" ? colorPickerSetPoint(p, colorPickerAxisX(p.space, cell(part, 1)), colorPickerAxisY(p.space, cell(part, 2)), colorPickerAreaAt(x, y, 0, 0, 200, 100, p.direction == "rtl", colorPickerAxisX(p.space, cell(part, 1)), colorPickerAxisY(p.space, cell(part, 2)))) : colorPickerSetChannel(p, colorPickerChannel(p.space, cell(part, 1)), colorPickerSliderAt(x, y, 0, 0, 200, 100, p.direction == "rtl", vertical, colorPickerChannel(p.space, cell(part, 1))))
+fn corpusPress(c: string[]): string = corpusPressed(c, ColorPickerValue(corpusPicker(c), direction=(cell(c, 5) == "1" ? "rtl" : "ltr")), corpusPart(cell(c, 4)))
+fn corpusPressed(c: string[], p: ColorPickerValue, part: string[]): string = corpusPressMoved(c, p, part, corpusPressAt(p, part, cell(c, 6) == "1", num(cell(c, 7)), num(cell(c, 8))))
+fn corpusPressMoved(c: string[], p: ColorPickerValue, part: string[], down: ColorPickerValue): string = c.length > 9 ? corpusPressEnded(p, part, down, corpusPressAt(down, part, cell(c, 6) == "1", num(cell(c, 9)), num(cell(c, 10))), true) : corpusPressEnded(p, part, down, down, false)
+fn corpusPressEnded(p: ColorPickerValue, part: string[], down: ColorPickerValue, moved: ColorPickerValue, dragged: bool): string = `${moved.value}|${[down.value != p.value ? `change:${down.value}:track-press` : "", dragged and moved.value != down.value ? `change:${moved.value}:drag` : "", moved.value != p.value ? `commit:${moved.value}:${dragged and moved != down ? "drag" : "track-press"}` : ""].filter(e => e != "").join(",")}|${corpusReading(moved, part)}`
+fn swatchOf(views: ColorSwatchView[]): string = match views.at(0) { case some(v) => `${v.selected ? "1" : "0"}|${v.label}`, case none => "?" }
+fn oklchSwatchOf(views: OklchSwatchView[], p: OklchColorPickerValue): string = match views.at(0) { case some(v) => `${v.selected ? "1" : "0"}|${v.label}|${p.value}`, case none => "?" }
+fn okPicker(c: string[]): OklchColorPickerValue = oklchColorPickerValue(cell(c, 1), cell(c, 2), cell(c, 3), false, false, "ltr")
+fn okInit(p: OklchColorPickerValue): string = `${p.value}|${["lightness", "chroma", "hue", "alpha"].map(ch => `${oklchColorPickerRead(p.color, oklchColorPickerChannel(ch))}`).join(",")}|${p.out ? "1" : "0"}|${describeOklch(p.shown)}|${oklchColorPickerCss(p)}`
+fn okReading(p: OklchColorPickerValue, part: string[]): string = cell(part, 0) == "area" ? `${oklchColorPickerRead(p.color, oklchColorPickerAxisX(cell(part, 1)))}|${oklchColorPickerAreaText(oklchColorPickerRead(p.color, oklchColorPickerAxisX(cell(part, 1))), oklchColorPickerRead(p.color, oklchColorPickerAxisY(cell(part, 2))), oklchColorPickerAxisX(cell(part, 1)), oklchColorPickerAxisY(cell(part, 2)))}` : `${oklchColorPickerRead(p.color, oklchColorPickerChannel(cell(part, 1)))}|${oklchColorPickerValueText(oklchColorPickerRead(p.color, oklchColorPickerChannel(cell(part, 1))), oklchColorPickerChannel(cell(part, 1)))}`
+fn okEmit(p: OklchColorPickerValue, next: OklchColorPickerValue, reason: string, events: string[]): OklchStep = OklchStep(picker=next, events=(next.value != p.value ? events.concat([`change:${next.value}:${reason}`, `commit:${next.value}:${reason}`]) : events))
+fn okKeyed(p: OklchColorPickerValue, part: string[], k: string, shift: bool): OklchColorPickerValue = not oklchColorPickerKeyed(k) ? p : cell(part, 0) == "area" ? oklchColorPickerSetPoint(p, oklchColorPickerAxisX(cell(part, 1)), oklchColorPickerAxisY(cell(part, 2)), colorPickerAreaTarget(k, shift, p.direction == "rtl", oklchColorPickerRead(p.color, oklchColorPickerAxisX(cell(part, 1))), oklchColorPickerRead(p.color, oklchColorPickerAxisY(cell(part, 2))), oklchColorPickerAxisX(cell(part, 1)), oklchColorPickerAxisY(cell(part, 2))), true) : oklchColorPickerFit(oklchColorPickerSetChannel(p, oklchColorPickerChannel(cell(part, 1)), colorPickerSliderTarget(k, shift, p.direction == "rtl", oklchColorPickerRead(p.color, oklchColorPickerChannel(cell(part, 1))), oklchColorPickerChannel(cell(part, 1))), true))
+fn okKey(s: OklchStep, op: string[], rtl: OklchColorPickerValue): OklchStep = okEmit(s.picker, OklchColorPickerValue(okKeyed(rtl, op.slice(1, 4), cell(op, 4), cell(op, 5) == "1"), direction="ltr"), "step-key", s.events)
+fn okOp(s: OklchStep, op: string[]): OklchStep = cell(op, 0) == "key" ? okKey(s, op, OklchColorPickerValue(s.picker, direction=(cell(op, 6) == "1" ? "rtl" : "ltr"))) : cell(op, 0) == "choose" ? okEmit(s.picker, oklchColorPickerChoose(s.picker, op.slice(1).join("/")), "item-press", s.events) : cell(op, 0) == "text" ? okEmit(s.picker, oklchColorPickerChoose(s.picker, op.slice(1).join("/")), "input-commit", s.events) : cell(op, 0) == "channel" ? okEmit(s.picker, oklchColorPickerFit(oklchColorPickerSetChannel(s.picker, oklchColorPickerChannel(cell(op, 1)), num(cell(op, 2)), true)), "input-commit", s.events) : OklchStep(picker=oklchColorPickerSetValue(s.picker, op.slice(1).join("/")), events=s.events)
+fn okOps(c: string[]): string = okOpsDone(corpusPart(cell(c, 4)), c.length > 6 ? okOp(okOp(OklchStep(picker=okPicker(c), events=[]), corpusPart(cell(c, 5))), corpusPart(cell(c, 6))) : okOp(OklchStep(picker=okPicker(c), events=[]), corpusPart(cell(c, 5))))
+fn okOpsDone(part: string[], s: OklchStep): string = `${s.picker.value}|${s.events.join(",")}|${okReading(s.picker, part)}|${s.picker.out ? "1" : "0"}`
+fn okPressAt(p: OklchColorPickerValue, part: string[], vertical: bool, x: number, y: number): OklchColorPickerValue = cell(part, 0) == "area" ? oklchColorPickerSetPoint(p, oklchColorPickerAxisX(cell(part, 1)), oklchColorPickerAxisY(cell(part, 2)), colorPickerAreaAt(x, y, 0, 0, 200, 100, p.direction == "rtl", oklchColorPickerAxisX(cell(part, 1)), oklchColorPickerAxisY(cell(part, 2))), false) : oklchColorPickerSetChannel(p, oklchColorPickerChannel(cell(part, 1)), colorPickerSliderAt(x, y, 0, 0, 200, 100, p.direction == "rtl", vertical, oklchColorPickerChannel(cell(part, 1))), false)
+fn okPress(c: string[]): string = okPressed(c, OklchColorPickerValue(okPicker(c), direction=(cell(c, 5) == "1" ? "rtl" : "ltr")), corpusPart(cell(c, 4)))
+fn okPressed(c: string[], p: OklchColorPickerValue, part: string[]): string = okPressMoved(c, p, part, okPressAt(p, part, cell(c, 6) == "1", num(cell(c, 7)), num(cell(c, 8))))
+fn okPressMoved(c: string[], p: OklchColorPickerValue, part: string[], down: OklchColorPickerValue): string = c.length > 9 ? okPressEnded(p, part, down, okPressAt(down, part, cell(c, 6) == "1", num(cell(c, 9)), num(cell(c, 10))), true) : okPressEnded(p, part, down, down, false)
+fn okPressEnded(p: OklchColorPickerValue, part: string[], down: OklchColorPickerValue, moved: OklchColorPickerValue, dragged: bool): string = `${moved.value}|${[down.value != p.value ? `change:${down.value}:track-press` : "", dragged and moved.value != down.value ? `change:${moved.value}:drag` : "", moved.value != p.value ? `commit:${moved.value}:${dragged and moved != down ? "drag" : "track-press"}` : ""].filter(e => e != "").join(",")}|${okReading(oklchColorPickerFit(moved), part)}|${oklchColorPickerFit(moved).out ? "1" : "0"}`
+fn okSwatch(c: string[]): string = okSwatchIn(c, cell(c, 4) == "1" ? oklchColorPickerChoose(oklchColorPickerValue(cell(c, 1), "", cell(c, 2), false, false, "ltr"), cell(c, 3)) : oklchColorPickerValue(cell(c, 1), "", cell(c, 2), false, false, "ltr"))
+fn okSwatchIn(c: string[], p: OklchColorPickerValue): string = oklchSwatchOf(oklchColorPickerSwatches(p, [ColorSwatchItem(value=cell(c, 3), label="")]), p)
+fn corpusWide(c: string[]): string = cell(c, 0) == "oinit" ? okInit(okPicker(c)) : cell(c, 0) == "oops" ? okOps(c) : cell(c, 0) == "opress" ? okPress(c) : cell(c, 0) == "oswatch" ? okSwatch(c) : cell(c, 0) == "ogradient" ? oklchColorPickerGradient(match oklchColorPickerIn(cell(c, 1)) { case some(x) => x, case none => oklchColorPickerBlack() }, oklchColorPickerChannel(cell(c, 2)), cell(c, 3)) : "?"
+fn corpusAnswer(c: string[]): string = ["oinit", "oops", "opress", "oswatch", "ogradient"].includes(cell(c, 0)) ? corpusWide(c) : cell(c, 0) == "select" or cell(c, 0) == "name" ? swatchOf(colorPickerSwatches(colorPickerValue(cell(c, 1), cell(c, 2), "", false, false, "ltr"), [ColorSwatchItem(value=cell(c, 3), label="")])) : cell(c, 0) == "named" ? colorPickerName(colorPickerValue(cell(c, 1), cell(c, 2), "", false, false, "ltr").color) : cell(c, 0) == "parse" ? (match colorParse(cell(c, 1)) { case some(p) => corpusParseText(colorIn(p, cell(c, 2)), cell(c, 3)), case none => "none" }) : cell(c, 0) == "format" ? colorFormat(corpusColor(c, 1), cell(c, 6)) : cell(c, 0) == "convert" ? corpusConverted(colorConvert(corpusColor(c, 1), cell(c, 6))) : cell(c, 0) == "ops" ? corpusOps(c) : cell(c, 0) == "press" ? corpusPress(c) : cell(c, 0) == "gradient" ? colorPickerGradient(corpusParsed(cell(c, 1), cell(c, 2)), colorPickerChannel(cell(c, 2), cell(c, 3)), cell(c, 4)) : cell(c, 0) == "area" ? colorPickerAreaGradient(corpusParsed(cell(c, 1), cell(c, 2)), cell(c, 3), cell(c, 4), cell(c, 5) == "1") : "?"
+fn corpusParseText(c: ColorPickerColor, format: string): string = `${colorFormat(c, format)}|${c.space}|${coordText(c)}|${c.alpha}`
+fn corpusConverted(c: ColorPickerColor): string = `${coordText(c)}|${c.alpha}`
+fn tailwind(): ColorSwatchItem[] = [ColorSwatchItem(value="oklch(55.4% 0.046 257.417)", label="slate-500"), ColorSwatchItem(value="oklch(55.1% 0.027 264.364)", label="gray-500"), ColorSwatchItem(value="oklch(55.2% 0.016 285.938)", label="zinc-500"), ColorSwatchItem(value="oklch(55.6% 0 none)", label="neutral-500"), ColorSwatchItem(value="oklch(55.3% 0.013 58.071)", label="stone-500"), ColorSwatchItem(value="oklch(54.2% 0.034 322.5)", label="mauve-500"), ColorSwatchItem(value="oklch(58% 0.031 107.3)", label="olive-500"), ColorSwatchItem(value="oklch(56% 0.021 213.5)", label="mist-500"), ColorSwatchItem(value="oklch(54.7% 0.021 43.1)", label="taupe-500"), ColorSwatchItem(value="oklch(63.7% 0.237 25.331)", label="red-500"), ColorSwatchItem(value="oklch(70.5% 0.213 47.604)", label="orange-500"), ColorSwatchItem(value="oklch(76.9% 0.188 70.08)", label="amber-500"), ColorSwatchItem(value="oklch(79.5% 0.184 86.047)", label="yellow-500"), ColorSwatchItem(value="oklch(76.8% 0.233 130.85)", label="lime-500"), ColorSwatchItem(value="oklch(72.3% 0.219 149.579)", label="green-500"), ColorSwatchItem(value="oklch(69.6% 0.17 162.48)", label="emerald-500"), ColorSwatchItem(value="oklch(70.4% 0.14 182.503)", label="teal-500"), ColorSwatchItem(value="oklch(71.5% 0.143 215.221)", label="cyan-500"), ColorSwatchItem(value="oklch(68.5% 0.169 237.323)", label="sky-500"), ColorSwatchItem(value="oklch(62.3% 0.214 259.815)", label="blue-500"), ColorSwatchItem(value="oklch(58.5% 0.233 277.117)", label="indigo-500"), ColorSwatchItem(value="oklch(60.6% 0.25 292.717)", label="violet-500"), ColorSwatchItem(value="oklch(62.7% 0.265 303.9)", label="purple-500"), ColorSwatchItem(value="oklch(66.7% 0.295 322.15)", label="fuchsia-500"), ColorSwatchItem(value="oklch(65.6% 0.241 354.308)", label="pink-500"), ColorSwatchItem(value="oklch(64.5% 0.246 16.439)", label="rose-500"), ColorSwatchItem(value="oklch(70.4% 0.04 256.788)", label="slate-400"), ColorSwatchItem(value="oklch(44.6% 0.043 257.281)", label="slate-600"), ColorSwatchItem(value="oklch(70.7% 0.022 261.325)", label="gray-400"), ColorSwatchItem(value="oklch(44.6% 0.03 256.802)", label="gray-600"), ColorSwatchItem(value="oklch(70.5% 0.015 286.067)", label="zinc-400"), ColorSwatchItem(value="oklch(44.2% 0.017 285.786)", label="zinc-600"), ColorSwatchItem(value="oklch(70.8% 0 none)", label="neutral-400"), ColorSwatchItem(value="oklch(43.9% 0 none)", label="neutral-600"), ColorSwatchItem(value="oklch(70.9% 0.01 56.259)", label="stone-400"), ColorSwatchItem(value="oklch(44.4% 0.011 73.639)", label="stone-600"), ColorSwatchItem(value="oklch(71.1% 0.019 323.02)", label="mauve-400"), ColorSwatchItem(value="oklch(43.5% 0.029 321.78)", label="mauve-600"), ColorSwatchItem(value="oklch(73.7% 0.021 106.9)", label="olive-400"), ColorSwatchItem(value="oklch(46.6% 0.025 107.3)", label="olive-600"), ColorSwatchItem(value="oklch(72.3% 0.014 214.4)", label="mist-400"), ColorSwatchItem(value="oklch(45% 0.017 213.2)", label="mist-600"), ColorSwatchItem(value="oklch(71.4% 0.014 41.2)", label="taupe-400"), ColorSwatchItem(value="oklch(43.8% 0.017 39.3)", label="taupe-600"), ColorSwatchItem(value="oklch(70.4% 0.191 22.216)", label="red-400"), ColorSwatchItem(value="oklch(57.7% 0.245 27.325)", label="red-600"), ColorSwatchItem(value="oklch(75% 0.183 55.934)", label="orange-400"), ColorSwatchItem(value="oklch(64.6% 0.222 41.116)", label="orange-600"), ColorSwatchItem(value="oklch(82.8% 0.189 84.429)", label="amber-400"), ColorSwatchItem(value="oklch(66.6% 0.179 58.318)", label="amber-600"), ColorSwatchItem(value="oklch(85.2% 0.199 91.936)", label="yellow-400"), ColorSwatchItem(value="oklch(68.1% 0.162 75.834)", label="yellow-600"), ColorSwatchItem(value="oklch(84.1% 0.238 128.85)", label="lime-400"), ColorSwatchItem(value="oklch(64.8% 0.2 131.684)", label="lime-600"), ColorSwatchItem(value="oklch(79.2% 0.209 151.711)", label="green-400"), ColorSwatchItem(value="oklch(62.7% 0.194 149.214)", label="green-600"), ColorSwatchItem(value="oklch(76.5% 0.177 163.223)", label="emerald-400"), ColorSwatchItem(value="oklch(59.6% 0.145 163.225)", label="emerald-600"), ColorSwatchItem(value="oklch(77.7% 0.152 181.912)", label="teal-400"), ColorSwatchItem(value="oklch(60% 0.118 184.704)", label="teal-600"), ColorSwatchItem(value="oklch(78.9% 0.154 211.53)", label="cyan-400"), ColorSwatchItem(value="oklch(60.9% 0.126 221.723)", label="cyan-600"), ColorSwatchItem(value="oklch(74.6% 0.16 232.661)", label="sky-400"), ColorSwatchItem(value="oklch(58.8% 0.158 241.966)", label="sky-600"), ColorSwatchItem(value="oklch(70.7% 0.165 254.624)", label="blue-400"), ColorSwatchItem(value="oklch(54.6% 0.245 262.881)", label="blue-600"), ColorSwatchItem(value="oklch(67.3% 0.182 276.935)", label="indigo-400"), ColorSwatchItem(value="oklch(51.1% 0.262 276.966)", label="indigo-600"), ColorSwatchItem(value="oklch(70.2% 0.183 293.541)", label="violet-400"), ColorSwatchItem(value="oklch(54.1% 0.281 293.009)", label="violet-600"), ColorSwatchItem(value="oklch(71.4% 0.203 305.504)", label="purple-400"), ColorSwatchItem(value="oklch(55.8% 0.288 302.321)", label="purple-600"), ColorSwatchItem(value="oklch(74% 0.238 322.16)", label="fuchsia-400"), ColorSwatchItem(value="oklch(59.1% 0.293 322.896)", label="fuchsia-600"), ColorSwatchItem(value="oklch(71.8% 0.202 349.761)", label="pink-400"), ColorSwatchItem(value="oklch(59.2% 0.249 0.584)", label="pink-600"), ColorSwatchItem(value="oklch(71.2% 0.194 13.428)", label="rose-400"), ColorSwatchItem(value="oklch(58.6% 0.253 17.585)", label="rose-600"), ColorSwatchItem(value="oklch(86.9% 0.022 252.894)", label="slate-300"), ColorSwatchItem(value="oklch(37.2% 0.044 257.287)", label="slate-700"), ColorSwatchItem(value="oklch(87.2% 0.01 258.338)", label="gray-300"), ColorSwatchItem(value="oklch(37.3% 0.034 259.733)", label="gray-700"), ColorSwatchItem(value="oklch(87.1% 0.006 286.286)", label="zinc-300"), ColorSwatchItem(value="oklch(37% 0.013 285.805)", label="zinc-700"), ColorSwatchItem(value="oklch(87% 0 none)", label="neutral-300"), ColorSwatchItem(value="oklch(37.1% 0 none)", label="neutral-700"), ColorSwatchItem(value="oklch(86.9% 0.005 56.366)", label="stone-300"), ColorSwatchItem(value="oklch(37.4% 0.01 67.558)", label="stone-700"), ColorSwatchItem(value="oklch(86.5% 0.012 325.68)", label="mauve-300"), ColorSwatchItem(value="oklch(36.4% 0.029 323.89)", label="mauve-700"), ColorSwatchItem(value="oklch(88% 0.011 106.6)", label="olive-300"), ColorSwatchItem(value="oklch(39.4% 0.023 107.4)", label="olive-700"), ColorSwatchItem(value="oklch(87.2% 0.007 219.6)", label="mist-300"), ColorSwatchItem(value="oklch(37.8% 0.015 216)", label="mist-700"), ColorSwatchItem(value="oklch(86.8% 0.007 39.5)", label="taupe-300"), ColorSwatchItem(value="oklch(36.7% 0.016 35.7)", label="taupe-700"), ColorSwatchItem(value="oklch(80.8% 0.114 19.571)", label="red-300"), ColorSwatchItem(value="oklch(50.5% 0.213 27.518)", label="red-700"), ColorSwatchItem(value="oklch(83.7% 0.128 66.29)", label="orange-300"), ColorSwatchItem(value="oklch(55.3% 0.195 38.402)", label="orange-700"), ColorSwatchItem(value="oklch(87.9% 0.169 91.605)", label="amber-300"), ColorSwatchItem(value="oklch(55.5% 0.163 48.998)", label="amber-700"), ColorSwatchItem(value="oklch(90.5% 0.182 98.111)", label="yellow-300"), ColorSwatchItem(value="oklch(55.4% 0.135 66.442)", label="yellow-700"), ColorSwatchItem(value="oklch(89.7% 0.196 126.665)", label="lime-300"), ColorSwatchItem(value="oklch(53.2% 0.157 131.589)", label="lime-700"), ColorSwatchItem(value="oklch(87.1% 0.15 154.449)", label="green-300"), ColorSwatchItem(value="oklch(52.7% 0.154 150.069)", label="green-700"), ColorSwatchItem(value="oklch(84.5% 0.143 164.978)", label="emerald-300"), ColorSwatchItem(value="oklch(50.8% 0.118 165.612)", label="emerald-700"), ColorSwatchItem(value="oklch(85.5% 0.138 181.071)", label="teal-300"), ColorSwatchItem(value="oklch(51.1% 0.096 186.391)", label="teal-700"), ColorSwatchItem(value="oklch(86.5% 0.127 207.078)", label="cyan-300"), ColorSwatchItem(value="oklch(52% 0.105 223.128)", label="cyan-700"), ColorSwatchItem(value="oklch(82.8% 0.111 230.318)", label="sky-300"), ColorSwatchItem(value="oklch(50% 0.134 242.749)", label="sky-700"), ColorSwatchItem(value="oklch(80.9% 0.105 251.813)", label="blue-300"), ColorSwatchItem(value="oklch(48.8% 0.243 264.376)", label="blue-700"), ColorSwatchItem(value="oklch(78.5% 0.115 274.713)", label="indigo-300"), ColorSwatchItem(value="oklch(45.7% 0.24 277.023)", label="indigo-700"), ColorSwatchItem(value="oklch(81.1% 0.111 293.571)", label="violet-300"), ColorSwatchItem(value="oklch(49.1% 0.27 292.581)", label="violet-700"), ColorSwatchItem(value="oklch(82.7% 0.119 306.383)", label="purple-300"), ColorSwatchItem(value="oklch(49.6% 0.265 301.924)", label="purple-700"), ColorSwatchItem(value="oklch(83.3% 0.145 321.434)", label="fuchsia-300"), ColorSwatchItem(value="oklch(51.8% 0.253 323.949)", label="fuchsia-700"), ColorSwatchItem(value="oklch(82.3% 0.12 346.018)", label="pink-300"), ColorSwatchItem(value="oklch(52.5% 0.223 3.958)", label="pink-700"), ColorSwatchItem(value="oklch(81% 0.117 11.638)", label="rose-300"), ColorSwatchItem(value="oklch(51.4% 0.222 16.935)", label="rose-700"), ColorSwatchItem(value="oklch(92.9% 0.013 255.508)", label="slate-200"), ColorSwatchItem(value="oklch(27.9% 0.041 260.031)", label="slate-800"), ColorSwatchItem(value="oklch(92.8% 0.006 264.531)", label="gray-200"), ColorSwatchItem(value="oklch(27.8% 0.033 256.848)", label="gray-800"), ColorSwatchItem(value="oklch(92% 0.004 286.32)", label="zinc-200"), ColorSwatchItem(value="oklch(27.4% 0.006 286.033)", label="zinc-800"), ColorSwatchItem(value="oklch(92.2% 0 none)", label="neutral-200"), ColorSwatchItem(value="oklch(26.9% 0 none)", label="neutral-800"), ColorSwatchItem(value="oklch(92.3% 0.003 48.717)", label="stone-200"), ColorSwatchItem(value="oklch(26.8% 0.007 34.298)", label="stone-800"), ColorSwatchItem(value="oklch(92.2% 0.005 325.62)", label="mauve-200"), ColorSwatchItem(value="oklch(26.3% 0.024 320.12)", label="mauve-800"), ColorSwatchItem(value="oklch(93% 0.007 106.5)", label="olive-200"), ColorSwatchItem(value="oklch(28.6% 0.016 107.4)", label="olive-800"), ColorSwatchItem(value="oklch(92.5% 0.005 214.3)", label="mist-200"), ColorSwatchItem(value="oklch(27.5% 0.011 216.9)", label="mist-800"), ColorSwatchItem(value="oklch(92.2% 0.005 34.3)", label="taupe-200"), ColorSwatchItem(value="oklch(26.8% 0.011 36.5)", label="taupe-800"), ColorSwatchItem(value="oklch(88.5% 0.062 18.334)", label="red-200"), ColorSwatchItem(value="oklch(44.4% 0.177 26.899)", label="red-800"), ColorSwatchItem(value="oklch(90.1% 0.076 70.697)", label="orange-200"), ColorSwatchItem(value="oklch(47% 0.157 37.304)", label="orange-800"), ColorSwatchItem(value="oklch(92.4% 0.12 95.746)", label="amber-200"), ColorSwatchItem(value="oklch(47.3% 0.137 46.201)", label="amber-800"), ColorSwatchItem(value="oklch(94.5% 0.129 101.54)", label="yellow-200"), ColorSwatchItem(value="oklch(47.6% 0.114 61.907)", label="yellow-800"), ColorSwatchItem(value="oklch(93.8% 0.127 124.321)", label="lime-200"), ColorSwatchItem(value="oklch(45.3% 0.124 130.933)", label="lime-800"), ColorSwatchItem(value="oklch(92.5% 0.084 155.995)", label="green-200"), ColorSwatchItem(value="oklch(44.8% 0.119 151.328)", label="green-800"), ColorSwatchItem(value="oklch(90.5% 0.093 164.15)", label="emerald-200"), ColorSwatchItem(value="oklch(43.2% 0.095 166.913)", label="emerald-800"), ColorSwatchItem(value="oklch(91% 0.096 180.426)", label="teal-200"), ColorSwatchItem(value="oklch(43.7% 0.078 188.216)", label="teal-800"), ColorSwatchItem(value="oklch(91.7% 0.08 205.041)", label="cyan-200"), ColorSwatchItem(value="oklch(45% 0.085 224.283)", label="cyan-800"), ColorSwatchItem(value="oklch(90.1% 0.058 230.902)", label="sky-200"), ColorSwatchItem(value="oklch(44.3% 0.11 240.79)", label="sky-800"), ColorSwatchItem(value="oklch(88.2% 0.059 254.128)", label="blue-200"), ColorSwatchItem(value="oklch(42.4% 0.199 265.638)", label="blue-800"), ColorSwatchItem(value="oklch(87% 0.065 274.039)", label="indigo-200"), ColorSwatchItem(value="oklch(39.8% 0.195 277.366)", label="indigo-800"), ColorSwatchItem(value="oklch(89.4% 0.057 293.283)", label="violet-200"), ColorSwatchItem(value="oklch(43.2% 0.232 292.759)", label="violet-800"), ColorSwatchItem(value="oklch(90.2% 0.063 306.703)", label="purple-200"), ColorSwatchItem(value="oklch(43.8% 0.218 303.724)", label="purple-800"), ColorSwatchItem(value="oklch(90.3% 0.076 319.62)", label="fuchsia-200"), ColorSwatchItem(value="oklch(45.2% 0.211 324.591)", label="fuchsia-800"), ColorSwatchItem(value="oklch(89.9% 0.061 343.231)", label="pink-200"), ColorSwatchItem(value="oklch(45.9% 0.187 3.815)", label="pink-800"), ColorSwatchItem(value="oklch(89.2% 0.058 10.001)", label="rose-200"), ColorSwatchItem(value="oklch(45.5% 0.188 13.697)", label="rose-800"), ColorSwatchItem(value="oklch(96.8% 0.007 247.896)", label="slate-100"), ColorSwatchItem(value="oklch(20.8% 0.042 265.755)", label="slate-900"), ColorSwatchItem(value="oklch(96.7% 0.003 264.542)", label="gray-100"), ColorSwatchItem(value="oklch(21% 0.034 264.665)", label="gray-900"), ColorSwatchItem(value="oklch(96.7% 0.001 286.375)", label="zinc-100"), ColorSwatchItem(value="oklch(21% 0.006 285.885)", label="zinc-900"), ColorSwatchItem(value="oklch(97% 0 none)", label="neutral-100"), ColorSwatchItem(value="oklch(20.5% 0 none)", label="neutral-900"), ColorSwatchItem(value="oklch(97% 0.001 106.424)", label="stone-100"), ColorSwatchItem(value="oklch(21.6% 0.006 56.043)", label="stone-900"), ColorSwatchItem(value="oklch(96% 0.003 325.6)", label="mauve-100"), ColorSwatchItem(value="oklch(21.2% 0.019 322.12)", label="mauve-900"), ColorSwatchItem(value="oklch(96.6% 0.005 106.5)", label="olive-100"), ColorSwatchItem(value="oklch(22.8% 0.013 107.4)", label="olive-900"), ColorSwatchItem(value="oklch(96.3% 0.002 197.1)", label="mist-100"), ColorSwatchItem(value="oklch(21.8% 0.008 223.9)", label="mist-900"), ColorSwatchItem(value="oklch(96% 0.002 17.2)", label="taupe-100"), ColorSwatchItem(value="oklch(21.4% 0.009 43.1)", label="taupe-900"), ColorSwatchItem(value="oklch(93.6% 0.032 17.717)", label="red-100"), ColorSwatchItem(value="oklch(39.6% 0.141 25.723)", label="red-900"), ColorSwatchItem(value="oklch(95.4% 0.038 75.164)", label="orange-100"), ColorSwatchItem(value="oklch(40.8% 0.123 38.172)", label="orange-900"), ColorSwatchItem(value="oklch(96.2% 0.059 95.617)", label="amber-100"), ColorSwatchItem(value="oklch(41.4% 0.112 45.904)", label="amber-900"), ColorSwatchItem(value="oklch(97.3% 0.071 103.193)", label="yellow-100"), ColorSwatchItem(value="oklch(42.1% 0.095 57.708)", label="yellow-900"), ColorSwatchItem(value="oklch(96.7% 0.067 122.328)", label="lime-100"), ColorSwatchItem(value="oklch(40.5% 0.101 131.063)", label="lime-900"), ColorSwatchItem(value="oklch(96.2% 0.044 156.743)", label="green-100"), ColorSwatchItem(value="oklch(39.3% 0.095 152.535)", label="green-900"), ColorSwatchItem(value="oklch(95% 0.052 163.051)", label="emerald-100"), ColorSwatchItem(value="oklch(37.8% 0.077 168.94)", label="emerald-900"), ColorSwatchItem(value="oklch(95.3% 0.051 180.801)", label="teal-100"), ColorSwatchItem(value="oklch(38.6% 0.063 188.416)", label="teal-900"), ColorSwatchItem(value="oklch(95.6% 0.045 203.388)", label="cyan-100"), ColorSwatchItem(value="oklch(39.8% 0.07 227.392)", label="cyan-900"), ColorSwatchItem(value="oklch(95.1% 0.026 236.824)", label="sky-100"), ColorSwatchItem(value="oklch(39.1% 0.09 240.876)", label="sky-900"), ColorSwatchItem(value="oklch(93.2% 0.032 255.585)", label="blue-100"), ColorSwatchItem(value="oklch(37.9% 0.146 265.522)", label="blue-900"), ColorSwatchItem(value="oklch(93% 0.034 272.788)", label="indigo-100"), ColorSwatchItem(value="oklch(35.9% 0.144 278.697)", label="indigo-900"), ColorSwatchItem(value="oklch(94.3% 0.029 294.588)", label="violet-100"), ColorSwatchItem(value="oklch(38% 0.189 293.745)", label="violet-900"), ColorSwatchItem(value="oklch(94.6% 0.033 307.174)", label="purple-100"), ColorSwatchItem(value="oklch(38.1% 0.176 304.987)", label="purple-900"), ColorSwatchItem(value="oklch(95.2% 0.037 318.852)", label="fuchsia-100"), ColorSwatchItem(value="oklch(40.1% 0.17 325.612)", label="fuchsia-900"), ColorSwatchItem(value="oklch(94.8% 0.028 342.258)", label="pink-100"), ColorSwatchItem(value="oklch(40.8% 0.153 2.432)", label="pink-900"), ColorSwatchItem(value="oklch(94.1% 0.03 12.58)", label="rose-100"), ColorSwatchItem(value="oklch(41% 0.159 10.272)", label="rose-900"), ColorSwatchItem(value="oklch(98.4% 0.003 247.858)", label="slate-50"), ColorSwatchItem(value="oklch(12.9% 0.042 264.695)", label="slate-950"), ColorSwatchItem(value="oklch(98.5% 0.002 247.839)", label="gray-50"), ColorSwatchItem(value="oklch(13% 0.028 261.692)", label="gray-950"), ColorSwatchItem(value="oklch(98.5% 0 none)", label="zinc-50"), ColorSwatchItem(value="oklch(14.1% 0.005 285.823)", label="zinc-950"), ColorSwatchItem(value="oklch(98.5% 0 none)", label="neutral-50"), ColorSwatchItem(value="oklch(14.5% 0 none)", label="neutral-950"), ColorSwatchItem(value="oklch(98.5% 0.001 106.423)", label="stone-50"), ColorSwatchItem(value="oklch(14.7% 0.004 49.25)", label="stone-950"), ColorSwatchItem(value="oklch(98.5% 0 none)", label="mauve-50"), ColorSwatchItem(value="oklch(14.5% 0.008 326)", label="mauve-950"), ColorSwatchItem(value="oklch(98.8% 0.003 106.5)", label="olive-50"), ColorSwatchItem(value="oklch(15.3% 0.006 107.1)", label="olive-950"), ColorSwatchItem(value="oklch(98.7% 0.002 197.1)", label="mist-50"), ColorSwatchItem(value="oklch(14.8% 0.004 228.8)", label="mist-950"), ColorSwatchItem(value="oklch(98.6% 0.002 67.8)", label="taupe-50"), ColorSwatchItem(value="oklch(14.7% 0.004 49.3)", label="taupe-950"), ColorSwatchItem(value="oklch(97.1% 0.013 17.38)", label="red-50"), ColorSwatchItem(value="oklch(25.8% 0.092 26.042)", label="red-950"), ColorSwatchItem(value="oklch(98% 0.016 73.684)", label="orange-50"), ColorSwatchItem(value="oklch(26.6% 0.079 36.259)", label="orange-950"), ColorSwatchItem(value="oklch(98.7% 0.022 95.277)", label="amber-50"), ColorSwatchItem(value="oklch(27.9% 0.077 45.635)", label="amber-950"), ColorSwatchItem(value="oklch(98.7% 0.026 102.212)", label="yellow-50"), ColorSwatchItem(value="oklch(28.6% 0.066 53.813)", label="yellow-950"), ColorSwatchItem(value="oklch(98.6% 0.031 120.757)", label="lime-50"), ColorSwatchItem(value="oklch(27.4% 0.072 132.109)", label="lime-950"), ColorSwatchItem(value="oklch(98.2% 0.018 155.826)", label="green-50"), ColorSwatchItem(value="oklch(26.6% 0.065 152.934)", label="green-950"), ColorSwatchItem(value="oklch(97.9% 0.021 166.113)", label="emerald-50"), ColorSwatchItem(value="oklch(26.2% 0.051 172.552)", label="emerald-950"), ColorSwatchItem(value="oklch(98.4% 0.014 180.72)", label="teal-50"), ColorSwatchItem(value="oklch(27.7% 0.046 192.524)", label="teal-950"), ColorSwatchItem(value="oklch(98.4% 0.019 200.873)", label="cyan-50"), ColorSwatchItem(value="oklch(30.2% 0.056 229.695)", label="cyan-950"), ColorSwatchItem(value="oklch(97.7% 0.013 236.62)", label="sky-50"), ColorSwatchItem(value="oklch(29.3% 0.066 243.157)", label="sky-950"), ColorSwatchItem(value="oklch(97% 0.014 254.604)", label="blue-50"), ColorSwatchItem(value="oklch(28.2% 0.091 267.935)", label="blue-950"), ColorSwatchItem(value="oklch(96.2% 0.018 272.314)", label="indigo-50"), ColorSwatchItem(value="oklch(25.7% 0.09 281.288)", label="indigo-950"), ColorSwatchItem(value="oklch(96.9% 0.016 293.756)", label="violet-50"), ColorSwatchItem(value="oklch(28.3% 0.141 291.089)", label="violet-950"), ColorSwatchItem(value="oklch(97.7% 0.014 308.299)", label="purple-50"), ColorSwatchItem(value="oklch(29.1% 0.149 302.717)", label="purple-950"), ColorSwatchItem(value="oklch(97.7% 0.017 320.058)", label="fuchsia-50"), ColorSwatchItem(value="oklch(29.3% 0.136 325.661)", label="fuchsia-950"), ColorSwatchItem(value="oklch(97.1% 0.014 343.198)", label="pink-50"), ColorSwatchItem(value="oklch(28.4% 0.109 3.907)", label="pink-950"), ColorSwatchItem(value="oklch(96.9% 0.015 12.422)", label="rose-50"), ColorSwatchItem(value="oklch(27.1% 0.105 12.094)", label="rose-950")]
+
+component Fixture
+  state page = "all"
+  action show(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "picker"
+        PickerPage(text="#3b82f6", space="hsv", format="", mode="", direction="ltr")
+      else if page == "picker-cancel"
+        PickerPage(text="#3b82f6", space="hsv", format="", mode="cancel", direction="ltr")
+      else if page == "picker-disabled"
+        PickerPage(text="#3b82f6", space="hsv", format="", mode="disabled", direction="ltr")
+      else if page == "picker-read-only"
+        PickerPage(text="#ff0000", space="hsv", format="", mode="read-only", direction="ltr")
+      else if page == "picker-lock"
+        PickerPage(text="hsl(0 100% 50%)", space="hsv", format="", mode="lock", direction="ltr")
+      else if page == "picker-pause"
+        PickerPage(text="hsl(0 100% 50%)", space="hsv", format="", mode="pause", direction="ltr")
+      else if page == "picker-presses"
+        PickerPage(text="hsl(0 100% 50%)", space="hsv", format="", mode="presses", direction="ltr")
+      else if page == "picker-refresh"
+        PickerPage(text="#3b82f6", space="hsv", format="", mode="refresh", direction="ltr")
+      else if page == "picker-alpha"
+        PickerPage(text="rgb(51 102 153 / 50.4%)", space="hsv", format="", mode="", direction="ltr")
+      else if page == "picker-gray"
+        PickerPage(text="hsl(200 50% 50%)", space="hsv", format="", mode="", direction="ltr")
+      else if page == "picker-controlled"
+        PickerPage(text="#bf8040", space="hsv", format="", mode="", direction="ltr")
+      else if page == "picker-hsl"
+        PickerPage(text="hsl(120 100% 50%)", space="hsl", format="", mode="", direction="ltr")
+      else if page == "picker-rtl"
+        column direction="ltr"
+          PickerPage(text="#3b82f6", space="hsv", format="", mode="", direction="rtl")
+      else if page == "picker-scaled"
+        column scale=0.5 transform-origin="0px 0px"
+          PickerPage(text="#3b82f6", space="hsv", format="", mode="", direction="ltr")
+      else if page == "picker-card"
+        CardPage()
+      else if page == "srgb"
+        ChannelPage()
+      else if page == "popover"
+        PopoverPage()
+      else if page == "corpus"
+        CorpusPage()
+      else if page == "oklch"
+        OklchPage(text="oklch(0.62 0.19 259)", gamut="", mode="")
+      else if page == "oklch-free"
+        OklchPage(text="oklch(0.7 0.1 150)", gamut="none", mode="")
+      else if page == "oklch-green"
+        OklchPage(text="oklch(0.7 0.1 150)", gamut="", mode="")
+      else if page == "oklch-fraction"
+        OklchPage(text="oklch(0.6204 0.19 259)", gamut="", mode="")
+      else if page == "oklch-pause"
+        OklchPage(text="oklch(0.62 0.19 259)", gamut="", mode="pause")
+      else if page == "oklch-presses"
+        OklchPage(text="oklch(0.62 0.19 259)", gamut="", mode="presses")
+      else if page == "oklch-refresh"
+        OklchPage(text="oklch(0.62 0.19 259)", gamut="", mode="refresh")
+      else if page == "oklch-palette"
+        PalettePage()
+      else if page == "named"
+        NamedPage()
+      else
+        button "Color picker page" testId="page-picker" press=show("picker")
+        button "Color picker page whose caller refuses every change" testId="page-picker-cancel" press=show("picker-cancel")
+        button "Disabled color picker page" testId="page-picker-disabled" press=show("picker-disabled")
+        button "Read-only color picker page" testId="page-picker-read-only" press=show("picker-read-only")
+        button "Color picker page whose caller turns it read-only after the first change" testId="page-picker-lock" press=show("picker-lock")
+        button "Color picker page whose caller turns it read-only at the first change and back 300 ms later" testId="page-picker-pause" press=show("picker-pause")
+        button "Color picker page whose caller keeps only presses" testId="page-picker-presses" press=show("picker-presses")
+        button "Color picker page whose caller refuses each change and sets the colour it asked for itself 200 ms later" testId="page-picker-refresh" press=show("picker-refresh")
+        button "Color picker page at a fractional alpha" testId="page-picker-alpha" press=show("picker-alpha")
+        button "Color picker page at hsl(200 50% 50%)" testId="page-picker-gray" press=show("picker-gray")
+        button "Color picker page at #bf8040" testId="page-picker-controlled" press=show("picker-controlled")
+        button "Color picker page in HSL" testId="page-picker-hsl" press=show("picker-hsl")
+        button "Right-to-left color picker page inside a left-to-right page" testId="page-picker-rtl" press=show("picker-rtl")
+        button "Color picker page under a half-scale ancestor" testId="page-picker-scaled" press=show("picker-scaled")
+        button "Color picker page inside a pressable card" testId="page-picker-card" press=show("picker-card")
+        button "Channel inputs page" testId="page-srgb" press=show("srgb")
+        button "Popover color picker page" testId="page-popover" press=show("popover")
+        button "Color picker corpus page" testId="page-corpus" press=show("corpus")
+        button "OKLCH color picker page" testId="page-oklch" press=show("oklch")
+        button "OKLCH color picker page with no gamut" testId="page-oklch-free" press=show("oklch-free")
+        button "OKLCH color picker page at a green inside sRGB" testId="page-oklch-green" press=show("oklch-green")
+        button "OKLCH color picker page at a fractional lightness" testId="page-oklch-fraction" press=show("oklch-fraction")
+        button "OKLCH color picker page whose caller turns it read-only at the first change and back 300 ms later" testId="page-oklch-pause" press=show("oklch-pause")
+        button "OKLCH color picker page whose caller keeps only presses" testId="page-oklch-presses" press=show("oklch-presses")
+        button "OKLCH color picker page whose caller refuses each change and sets the colour it asked for itself 200 ms later" testId="page-oklch-refresh" press=show("oklch-refresh")
+        button "OKLCH swatches page with the Tailwind palette" testId="page-oklch-palette" press=show("oklch-palette")
+        button "Named swatches page" testId="page-named" press=show("named")
+
+component PickerPage
+  props
+    text: string
+    space: string
+    format: string
+    mode: string
+    direction: string
+  state picker = colorPickerValue(text, space, format, mode == "disabled", mode == "read-only", direction)
+  state last = ""
+  state committed = ""
+  state changes = 0
+  state colors = 0
+  state black = colorPickerValue("", "hsv", "", false, false, "ltr")
+  state pending = ""
+  state paused = false
+  state pauses = 0
+  action changed(next: ColorPickerValue, reason: string)
+    changes = changes + 1
+    last = `${next.value}:${reason}`
+    if mode == "refresh"
+      pending = next.value
+    else if mode == "pause"
+      picker = pauses == 0 ? ColorPickerValue(next, readOnly=true) : next
+      paused = pauses == 0
+      pauses = pauses + 1
+    else if mode != "cancel" and (mode != "presses" or reason == "track-press")
+      picker = mode == "lock" ? ColorPickerValue(next, readOnly=true) : next
+  action moved(next: ColorPickerValue)
+    colors = colors + 1
+    if mode != "cancel" and mode != "refresh"
+      picker = next
+  action refreshed
+    picker = colorPickerSetValue(picker, pending)
+    pending = ""
+  action unlocked
+    picker = ColorPickerValue(picker, readOnly=false)
+    paused = false
+  task refreshing when pending != ""
+    after(200, refreshed)
+  task unlocking when paused
+    after(300, unlocked)
+  action done(next: ColorPickerValue, reason: string)
+    committed = `${committed}${committed == "" ? "" : " "}${next.value}:${reason}`
+  action purple
+    picker = colorPickerSetValue(picker, "#663399")
+  action hslFormat
+    picker = colorPickerSetFormat(picker, "hsl")
+  view
+    column gap=8 padding=16 width="100%" max-width="20rem" box-sizing="border-box"
+      ColorPicker(id="brand", picker=picker, label="Brand color")
+        ColorArea(id="brand-area", picker=picker, x="", y="", label="", onChange=changed, onColorChange=moved, onCommit=done)
+        ColorSlider(id="brand-hue", picker=picker, channel="hue", orientation="horizontal", label="", onChange=changed, onColorChange=moved, onCommit=done)
+        ColorSlider(id="brand-alpha", picker=picker, channel="alpha", orientation="horizontal", label="", onChange=changed, onColorChange=moved, onCommit=done)
+        row gap=8 align-items="center"
+          ColorSwatch(id="brand-swatch", picker=picker, label="")
+          ColorInput(id="brand-input", picker=picker, label="Color value", onChange=changed, onColorChange=moved, onCommit=done)
+          ColorChannelInput(id="brand-alpha-input", picker=picker, channel="alpha", label="", onChange=changed, onColorChange=moved, onCommit=done)
+        ColorSwatches(id="brand-presets", picker=picker, label="Presets", items=presets(), onChange=changed, onColorChange=moved, onCommit=done)
+        row gap=8
+          ColorSlider(id="brand-saturation", picker=picker, channel="saturation", orientation="vertical", label="", onChange=changed, onColorChange=moved, onCommit=done)
+      row gap=8
+        button "Use purple" testId="use-purple" press=purple
+        button "Write HSL" testId="write-hsl" press=hslFormat
+      button "Unlock" testId="unlock" press=unlocked
+      text last testId="last-action" role="status" aria-label="Last action" overflow-wrap="anywhere"
+      text committed testId="committed" role="status" aria-label="Committed" overflow-wrap="anywhere"
+      text `${changes}` testId="changes" role="status" aria-label="Changes"
+      text `${colors}` testId="colors" role="status" aria-label="Colour moves"
+      text picker.value testId="value" role="status" aria-label="Value"
+      text black.value testId="black-value"
+      text colorPickerCss(black) testId="black-css"
+
+component CardPage
+  state picker = colorPickerValue("#3b82f6", "hsv", "", false, false, "ltr")
+  state opens = 0
+  action changed(next: ColorPickerValue, reason: string)
+    picker = next
+  action moved(next: ColorPickerValue)
+    picker = next
+  action done(next: ColorPickerValue, reason: string)
+    picker = next
+  action open
+    opens = opens + 1
+  view
+    column gap=12 padding=8 width="100%" max-width="20rem" box-sizing="border-box"
+      column testId="card" press=open gap=12 padding=8
+        ColorArea(id="card-area", picker=picker, x="", y="", label="", onChange=changed, onColorChange=moved, onCommit=done)
+        ColorSlider(id="card-hue", picker=picker, channel="hue", orientation="horizontal", label="", onChange=changed, onColorChange=moved, onCommit=done)
+      text `${opens}` testId="opens" role="status" aria-label="Opens"
+
+component ChannelPage
+  state picker = colorPickerValue("rgb(10 20 30)", "srgb", "", false, false, "ltr")
+  state hue = colorPickerValue("#3b82f6", "hsv", "", false, false, "ltr")
+  state last = ""
+  state committed = ""
+  action changed(next: ColorPickerValue, reason: string)
+    picker = next
+    last = `${next.value}:${reason}`
+  action moved(next: ColorPickerValue)
+    picker = next
+  action done(next: ColorPickerValue, reason: string)
+    committed = `${next.value}:${reason}`
+  action hueChanged(next: ColorPickerValue, reason: string)
+    hue = next
+  action hueMoved(next: ColorPickerValue)
+    hue = next
+  view
+    column gap=8 padding=16
+      ColorPicker(id="label", picker=picker, label="Label color")
+        row gap=8
+          ColorChannelInput(id="label-red", picker=picker, channel="red", label="", onChange=changed, onColorChange=moved, onCommit=done)
+          ColorChannelInput(id="label-green", picker=picker, channel="green", label="", onChange=changed, onColorChange=moved, onCommit=done)
+          ColorChannelInput(id="label-blue", picker=picker, channel="blue", label="", onChange=changed, onColorChange=moved, onCommit=done)
+        ColorSwatches(id="label-presets", picker=picker, label="Presets", items=presets(), onChange=changed, onColorChange=moved, onCommit=done)
+      ColorChannelInput(id="hue-input", picker=hue, channel="hue", label="", onChange=hueChanged, onColorChange=hueMoved, onCommit=hueChanged)
+      text last testId="last-action" role="status" aria-label="Last action"
+      text picker.value testId="value" role="status" aria-label="Value"
+
+component PopoverPage
+  state picker = colorPickerValue("#22c55e", "hsv", "", false, false, "ltr")
+  action changed(next: ColorPickerValue, reason: string)
+    picker = next
+  action moved(next: ColorPickerValue)
+    picker = next
+  action done(next: ColorPickerValue, reason: string)
+    picker = next
+  action opened(open: bool)
+    picker = picker
+  view
+    row gap=8 padding=16 align-items="center"
+      ColorSwatch(id="background-swatch", picker=picker, label="Background color")
+      Popover(id="background-popover", label="Background", title="", description="", side="bottom", align="start", sideOffset=4, initialFocus="", disabled=false, onOpenChange=opened)
+        ColorPicker(id="background-popover-picker", picker=picker, label="Background")
+          ColorArea(id="background-popover-area", picker=picker, x="", y="", label="", onChange=changed, onColorChange=moved, onCommit=done)
+          ColorSlider(id="background-popover-hue", picker=picker, channel="hue", orientation="horizontal", label="", onChange=changed, onColorChange=moved, onCommit=done)
+          ColorInput(id="background-popover-input", picker=picker, label="Hex", onChange=changed, onColorChange=moved, onCommit=done)
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea testId="color-picker-corpus" aria-label="Color picker corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=i
+        text corpusAnswer(line.split("\u{1F}")) testId=`corpus-${i}`
+
+component OklchPage
+  props
+    text: string
+    gamut: string
+    mode: string
+  state picker = oklchColorPickerValue(text, "", gamut, false, false, "ltr")
+  state last = ""
+  state committed = ""
+  state changes = 0
+  state pending = ""
+  state paused = false
+  state pauses = 0
+  action changed(next: OklchColorPickerValue, reason: string)
+    last = `${next.value}:${reason}`
+    changes = changes + 1
+    if mode == "refresh"
+      pending = next.value
+    else if mode == "pause"
+      picker = pauses == 0 ? OklchColorPickerValue(next, readOnly=true) : next
+      paused = pauses == 0
+      pauses = pauses + 1
+    else if mode != "presses" or reason == "track-press"
+      picker = next
+  action moved(next: OklchColorPickerValue)
+    if mode != "refresh"
+      picker = next
+  action refreshed
+    picker = oklchColorPickerSetValue(picker, pending)
+    pending = ""
+  action unlocked
+    picker = OklchColorPickerValue(picker, readOnly=false)
+    paused = false
+  task refreshing when pending != ""
+    after(200, refreshed)
+  task unlocking when paused
+    after(300, unlocked)
+  action done(next: OklchColorPickerValue, reason: string)
+    committed = `${committed}${committed == "" ? "" : " "}${next.value}:${reason}`
+  view
+    column gap=8 padding=16 width="100%" max-width="20rem" box-sizing="border-box"
+      OklchColorPicker(id="accent", picker=picker, label="Accent")
+        OklchColorArea(id="accent-area", picker=picker, x="", y="", label="", onChange=changed, onColorChange=moved, onCommit=done)
+        OklchColorSlider(id="accent-hue", picker=picker, channel="hue", orientation="horizontal", label="", onChange=changed, onColorChange=moved, onCommit=done)
+        OklchColorSlider(id="accent-chroma", picker=picker, channel="chroma", orientation="horizontal", label="", onChange=changed, onColorChange=moved, onCommit=done)
+        OklchColorSlider(id="accent-alpha", picker=picker, channel="alpha", orientation="horizontal", label="", onChange=changed, onColorChange=moved, onCommit=done)
+        row gap=8 align-items="center"
+          OklchColorSwatch(id="accent-swatch", picker=picker, label="")
+          OklchColorInput(id="accent-input", picker=picker, label="OKLCH", onChange=changed, onColorChange=moved, onCommit=done)
+        row gap=8
+          OklchColorChannelInput(id="accent-lightness", picker=picker, channel="lightness", label="", onChange=changed, onColorChange=moved, onCommit=done)
+          OklchColorChannelInput(id="accent-chroma-input", picker=picker, channel="chroma", label="", onChange=changed, onColorChange=moved, onCommit=done)
+        OklchColorSwatches(id="accent-presets", picker=picker, label="Presets", items=[ColorSwatchItem(value="#ef4444", label=""), ColorSwatchItem(value="oklch(0.7 0.3 150)", label=""), ColorSwatchItem(value="#0ea5e9", label="Sky")], onChange=changed, onColorChange=moved, onCommit=done)
+      text last testId="last-action" role="status" aria-label="Last action" overflow-wrap="anywhere"
+      text committed testId="committed" role="status" aria-label="Committed" overflow-wrap="anywhere"
+      text picker.value testId="value" role="status" aria-label="Value"
+      text (picker.out ? "outside" : "inside") testId="gamut" role="status" aria-label="Gamut"
+      text `${changes}` testId="changes" role="status" aria-label="Changes"
+      text (picker.readOnly ? "locked" : "free") testId="lock-state" role="status" aria-label="Lock"
+
+component NamedPage
+  state picker = colorPickerValue("#3b82f6", "hsv", "", false, false, "ltr")
+  action changed(next: ColorPickerValue, reason: string)
+    picker = next
+  action moved(next: ColorPickerValue)
+    picker = next
+  view
+    column gap=8 padding=16
+      NamedColorSwatch(id="named-swatch", picker=picker, label="")
+      ColorSwatches(id="named-presets", picker=picker, label="Presets", items=[ColorSwatchItem(value="#ef4444", label=""), ColorSwatchItem(value="#22c55e", label=""), ColorSwatchItem(value="hsl(0 0% 100% / 0.5)", label=""), ColorSwatchItem(value="#3b82f7", label=""), ColorSwatchItem(value="#3b82f9", label="")], onChange=changed, onColorChange=moved, onCommit=changed)
+
+component PalettePage
+  state picker = oklchColorPickerValue("#ffffff", "", "srgb", false, false, "ltr")
+  state count = 22
+  action changed(next: OklchColorPickerValue, reason: string)
+    picker = next
+  action moved(next: OklchColorPickerValue)
+    picker = next
+  action grow
+    count = 286
+  action gamut(g: string)
+    picker = oklchColorPickerValue(picker.value, "", g, false, false, "ltr")
+  view
+    column gap=8 padding=16
+      row gap=8
+        button "Show all" testId="palette-grow" press=grow
+        button "sRGB" testId="palette-srgb" press=gamut("srgb")
+        button "P3" testId="palette-p3" press=gamut("p3")
+      OklchColorSwatches(id="palette", picker=picker, label="Tailwind", items=tailwind().slice(0, count), onChange=changed, onColorChange=moved, onCommit=changed)
+      text picker.value testId="value" role="status" aria-label="Value"

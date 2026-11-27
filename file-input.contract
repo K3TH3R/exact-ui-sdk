@@ -1,0 +1,278 @@
+shape FileInputFile
+  path: string
+  name: string
+  type: string
+  size: option<number>
+
+shape FileInputRules
+  accept: string[]
+  multiple: bool
+  maxFiles: option<number>
+  maxSize: option<number>
+  minSize: option<number>
+
+shape FileInputRejection
+  file: FileInputFile
+  reasons: string[]
+
+shape FileInputChange
+  reason: string
+  added: FileInputFile[]
+  removed: FileInputFile[]
+  rejected: FileInputRejection[]
+
+shape FileInputResult
+  value: FileInputFile[]
+  change: FileInputChange
+  changed: bool
+
+shape FileInputChecked
+  file: FileInputFile
+  index: number
+  reasons: string[]
+
+shape FileInputItem
+  index: number
+  file: FileInputFile
+  size: string
+
+fn fileInputAccept(accept: string): string[] = accept.split(",").map(t => t.trim().toLowerCase()).filter(t => t != "")
+fn fileInputRules(accept: string, multiple: bool, maxFiles: option<number>, maxSize: option<number>, minSize: option<number>): FileInputRules = FileInputRules(accept=fileInputAccept(accept), multiple=multiple, maxFiles=maxFiles, maxSize=maxSize, minSize=minSize)
+fn fileInputEssence(type: string): string = match type.split(";").at(0) { case some(t) => t.trim().toLowerCase(), case none => "" }
+fn fileInputMatchesType(type: string, token: string): bool = token == "*" or token == "*/*" ? true : type == "" ? false : token.endsWith("/*") ? type.startsWith(token.slice(0, token.length - 1)) : type == token
+fn fileInputAccepts(file: FileInputFile, tokens: string[]): bool = tokens.length == 0 or fileInputAcceptsWith(file.name.toLowerCase(), fileInputEssence(file.type), tokens)
+fn fileInputAcceptsWith(name: string, type: string, tokens: string[]): bool = tokens.filter(t => t.startsWith(".") ? name.endsWith(t) : fileInputMatchesType(type, t)).length > 0
+fn fileInputLimit(rules: FileInputRules, held: number): option<number> = not rules.multiple ? some(min(1, match rules.maxFiles { case some(m) => m, case none => 1 })) : match rules.maxFiles { case some(m) => some(max(0, m - held)), case none => none }
+fn fileInputBig(file: FileInputFile, rules: FileInputRules): bool = match rules.maxSize { case some(m) => (match file.size { case some(s) => s > m, case none => false }), case none => false }
+fn fileInputSmall(file: FileInputFile, rules: FileInputRules): bool = match rules.minSize { case some(m) => (match file.size { case some(s) => s < m, case none => false }), case none => false }
+fn fileInputReasons(file: FileInputFile, rules: FileInputRules): string[] = [fileInputAccepts(file, rules.accept) ? "" : "file-type", fileInputBig(file, rules) ? "file-too-large" : "", fileInputSmall(file, rules) ? "file-too-small" : ""].filter(r => r != "")
+fn fileInputChecks(files: FileInputFile[], rules: FileInputRules): FileInputChecked[] = files.map((f, i) => FileInputChecked(file=f, index=i, reasons=fileInputReasons(f, rules)))
+fn fileInputCut(checks: FileInputChecked[], limit: option<number>): number = match limit { case some(l) => (l <= 0 ? 0 - 1 : match checks.filter(c => c.reasons.length == 0).at(l - 1) { case some(c) => c.index, case none => checks.length }), case none => checks.length }
+fn fileInputValidate(files: FileInputFile[], rules: FileInputRules, held: number): FileInputChecked[] = fileInputValidateWith(fileInputChecks(files, rules), fileInputLimit(rules, held))
+fn fileInputValidateWith(checks: FileInputChecked[], limit: option<number>): FileInputChecked[] = fileInputValidated(checks, fileInputCut(checks, limit))
+fn fileInputValidated(checks: FileInputChecked[], cut: number): FileInputChecked[] = checks.map(c => c.reasons.length == 0 and c.index > cut ? FileInputChecked(file=c.file, index=c.index, reasons=["too-many-files"]) : c)
+fn fileInputPaths(files: FileInputFile[]): string[] = files.map(f => f.path)
+fn fileInputReceive(value: FileInputFile[], files: FileInputFile[], reason: string, rules: FileInputRules): FileInputResult = fileInputSorted(value, fileInputValidate(files, rules, value.length), reason, rules.multiple)
+fn fileInputSorted(value: FileInputFile[], checked: FileInputChecked[], reason: string, multiple: bool): FileInputResult = fileInputJoined(value, checked.filter(c => c.reasons.length == 0).map(c => c.file), checked.filter(c => c.reasons.length > 0).map(c => FileInputRejection(file=c.file, reasons=c.reasons)), reason, multiple)
+fn fileInputJoined(value: FileInputFile[], accepted: FileInputFile[], rejected: FileInputRejection[], reason: string, multiple: bool): FileInputResult = not multiple and accepted.length == 0 ? FileInputResult(value=value, change=FileInputChange(reason=reason, added=[], removed=[], rejected=rejected), changed=false) : fileInputAdded(value, multiple ? value : [], accepted.filter(f => not fileInputPaths(multiple ? value : []).includes(f.path)), rejected, reason, multiple)
+fn fileInputAdded(value: FileInputFile[], current: FileInputFile[], added: FileInputFile[], rejected: FileInputRejection[], reason: string, multiple: bool): FileInputResult = fileInputResult(value, current.concat(added), FileInputChange(reason=reason, added=added, removed=(multiple ? [] : value.filter(f => not fileInputPaths(added).includes(f.path))), rejected=rejected))
+fn fileInputResult(value: FileInputFile[], next: FileInputFile[], change: FileInputChange): FileInputResult = FileInputResult(value=next, change=change, changed=(fileInputPaths(next) != fileInputPaths(value)))
+fn fileInputRemove(value: FileInputFile[], path: string, reason: string): FileInputResult = fileInputResult(value, value.filter(f => f.path != path), FileInputChange(reason=reason, added=[], removed=value.filter(f => f.path == path), rejected=[]))
+fn fileInputReplace(value: FileInputFile[], files: FileInputFile[], reason: string): FileInputResult = fileInputResult(value, files, FileInputChange(reason=reason, added=files.filter(f => not fileInputPaths(value).includes(f.path)), removed=value.filter(f => not fileInputPaths(files).includes(f.path)), rejected=[]))
+fn fileInputPlural(count: number): string = `${count} ${count == 1 ? "file" : "files"}`
+fn fileInputAnnouncement(change: FileInputChange): string = change.reason == "reset" ? "" : [change.added.length > 0 ? `${fileInputPlural(change.added.length)} accepted.` : "", change.rejected.length > 0 ? `${fileInputPlural(change.rejected.length)} rejected.` : "", change.removed.length > 0 and change.added.length == 0 ? (change.removed.length == 1 ? `${match change.removed.at(0) { case some(f) => f.name, case none => "" }} removed.` : `${fileInputPlural(change.removed.length)} removed.`) : ""].filter(p => p != "").join(" ")
+fn fileInputUnits(): string[] = ["byte", "kB", "MB", "GB", "TB"]
+fn fileInputScale(bytes: number): number = round(bytes) < 1000 ? 0 : round(bytes / 1000) < 1000 ? 1 : round(bytes / 1000 / 1000) < 1000 ? 2 : round(bytes / 1000 / 1000 / 1000) < 1000 ? 3 : 4
+fn fileInputSize(bytes: number): string = fileInputSizeAt(bytes, fileInputScale(bytes))
+fn fileInputSizeAt(bytes: number, unit: number): string = fileInputSizeOf(unit == 0 ? bytes : unit == 1 ? bytes / 1000 : unit == 2 ? bytes / 1000 / 1000 : unit == 3 ? bytes / 1000 / 1000 / 1000 : bytes / 1000 / 1000 / 1000 / 1000, unit)
+fn fileInputSizeOf(value: number, unit: number): string = unit == 0 ? `${formatNumber(round(value), "decimal")} ${round(value) == 1 ? "byte" : "bytes"}` : `${formatNumber(value < 10 ? round(value * 10) / 10 : round(value), "decimal")} ${match fileInputUnits().at(unit) { case some(u) => u, case none => "TB" }}`
+fn fileInputTypes(): string = " jpg:image/jpeg jpeg:image/jpeg png:image/png gif:image/gif webp:image/webp heic:image/heic heif:image/heif avif:image/avif tif:image/tiff tiff:image/tiff svg:image/svg+xml bmp:image/bmp ico:image/vnd.microsoft.icon mp4:video/mp4 mov:video/quicktime m4v:video/x-m4v webm:video/webm mp3:audio/mpeg wav:audio/wav m4a:audio/mp4 ogg:audio/ogg xhtml:application/xhtml+xml pdf:application/pdf json:application/json md:text/markdown markdown:text/markdown txt:text/plain html:text/html htm:text/html xml:application/xml log:text/plain csv:text/csv tsv:text/tab-separated-values css:text/css yaml:application/yaml yml:application/yaml "
+fn fileInputExtension(name: string): string = name.includes(".") ? (match name.split(".").at(-1) { case some(e) => e.toLowerCase(), case none => "" }) : ""
+fn fileInputTypeOf(name: string): string = fileInputTypeAt(fileInputExtension(name))
+fn fileInputTypeAt(ext: string): string = ext != "" and fileInputTypes().includes(` ${ext}:`) ? (match fileInputTypes().split(` ${ext}:`).at(1) { case some(rest) => (match rest.split(" ").at(0) { case some(t) => t, case none => "" }), case none => "" }) : ""
+fn fileInputNameOf(path: string): string = path.split("/").slice(2).join("/")
+fn fileInputSized(value: FileInputFile[], paths: string[], sizes: number[]): FileInputFile[] = value.map(f => paths.includes(f.path) ? FileInputFile(f, size=sizes.at(paths.indexOf(f.path))) : f)
+fn fileInputCounted(change: FileInputChange): FileInputFile[] = change.rejected.filter(r => r.reasons == ["too-many-files"]).map(r => r.file)
+fn fileInputBatch(change: FileInputChange): FileInputFile[] = change.added.concat(fileInputCounted(change))
+fn fileInputResized(value: FileInputFile[], change: FileInputChange, paths: string[], sizes: number[], rules: FileInputRules): FileInputResult = fileInputResizedOf(value, fileInputPaths(fileInputCounted(change)), fileInputReceive(value.filter(f => not fileInputPaths(change.added).includes(f.path)).concat(change.removed), fileInputSized(fileInputBatch(change), paths, sizes), change.reason, rules))
+fn fileInputResizedOf(value: FileInputFile[], counted: string[], r: FileInputResult): FileInputResult = fileInputResult(value, r.value, FileInputChange(reason=r.change.reason, added=r.value.filter(f => not fileInputPaths(value).includes(f.path)), removed=value.filter(f => not fileInputPaths(r.value).includes(f.path)), rejected=r.change.rejected.filter(x => not (x.reasons == ["too-many-files"] and counted.includes(x.file.path)))))
+fn fileInputOwns(id: string, count: number, to: string): bool = range(count + 1).map(i => `${id}-item-${i}`).concat(range(count).map(i => `${id}-remove-${i}`)).includes(to)
+fn fileInputFromHandles(paths: string[]): FileInputFile[] = paths.map(p => FileInputFile(path=p, name=fileInputNameOf(p), type=fileInputTypeOf(fileInputNameOf(p)), size=none))
+fn fileInputFromPicked(files: Picked[]): FileInputFile[] = files.map(f => FileInputFile(path=f.path, name=f.name, type=f.type, size=some(f.size)))
+fn fileInputItems(value: FileInputFile[]): FileInputItem[] = value.map((f, i) => FileInputItem(index=i, file=f, size=(match f.size { case some(s) => fileInputSize(s), case none => "" })))
+fn fileInputActive(value: FileInputFile[], active: string): number = match range(value.length).filter(i => match value.at(i) { case some(f) => f.path == active, case none => false }).at(0) { case some(i) => i, case none => 0 }
+fn fileInputStep(k: string, rtl: bool, at: number, count: number): number = k == "Home" ? 0 : k == "End" ? count - 1 : k == "ArrowDown" or k == (rtl ? "ArrowLeft" : "ArrowRight") ? min(count - 1, at + 1) : k == "ArrowUp" or k == (rtl ? "ArrowRight" : "ArrowLeft") ? max(0, at - 1) : 0 - 1
+
+component FileInputTrigger
+  props
+    id: string
+    label: string
+    value: FileInputFile[]
+    rules: FileInputRules
+    disabled: bool
+    onChange: action
+    onReject: action
+  action fiOpen
+    if not disabled
+      showPicker(`${id}-input`)
+  action fiPicked(fiFiles: Picked[])
+    if not disabled
+      let fiResult = fileInputReceive(value, fileInputFromPicked(fiFiles), "picker", rules)
+      if fiResult.changed
+        onChange(fiResult.value, fiResult.change)
+      if fiResult.change.rejected.length > 0
+        onReject(fiResult.change.rejected, "picker", fiResult.changed)
+  view
+    row id=`${id}-root` testId=`${id}-root`
+      button id=id testId=id disabled=disabled press=fiOpen
+        text label
+      input type="file" id=`${id}-input` testId=`${id}-input` multiple=rules.multiple change=fiPicked display="none" aria-hidden=true tabindex=-1
+
+component ImageFileInputTrigger
+  props
+    id: string
+    label: string
+    value: FileInputFile[]
+    rules: FileInputRules
+    disabled: bool
+    onChange: action
+    onReject: action
+  action fiOpen
+    if not disabled
+      showPicker(`${id}-input`)
+  action fiPicked(fiFiles: Picked[])
+    if not disabled
+      let fiResult = fileInputReceive(value, fileInputFromPicked(fiFiles), "picker", rules)
+      if fiResult.changed
+        onChange(fiResult.value, fiResult.change)
+      if fiResult.change.rejected.length > 0
+        onReject(fiResult.change.rejected, "picker", fiResult.changed)
+  view
+    row id=`${id}-root` testId=`${id}-root`
+      button id=id testId=id disabled=disabled press=fiOpen
+        text label
+      input type="file" id=`${id}-input` testId=`${id}-input` accept="image/*" multiple=rules.multiple change=fiPicked display="none" aria-hidden=true tabindex=-1
+
+component FileInputDropzone
+  props
+    id: string
+    label: string
+    dragLabel: string
+    value: FileInputFile[]
+    rules: FileInputRules
+    disabled: bool
+    onChange: action
+    onReject: action
+  slot
+  state fiOver = false
+  action fiEntered(fiEvent: DragEvent)
+    fiOver = not disabled
+  action fiLeft(fiEvent: DragEvent)
+    fiOver = false
+  action fiMoved
+    if fiOver
+      fiOver = false
+  action fiTake(fiDropped: bool, fiHandles: string[])
+    if fiDropped
+      fiOver = false
+    if not disabled and fiHandles.length > 0
+      let fiResult = fileInputReceive(value, fileInputFromHandles(fiHandles), fiDropped ? "drop" : "paste", rules)
+      if not fiDropped
+        preventDefault()
+      if fiResult.changed
+        onChange(fiResult.value, fiResult.change)
+      if fiResult.change.rejected.length > 0
+        onReject(fiResult.change.rejected, fiDropped ? "drop" : "paste", fiResult.changed)
+  action fiDrop(fiEvent: DragEvent)
+    fiTake(true, fiEvent.files)
+  action fiPaste(fiEvent: ClipboardEvent)
+    fiTake(false, fiEvent.files)
+  view
+    column id=id testId=id role="group" aria-label=label tabindex=-1 dragenter=fiEntered dragleave=fiLeft drop=fiDrop paste=fiPaste pointermove=fiMoved pointerdown=fiMoved focusin=fiMoved gap=8 padding=16 align-items="center" border-width=2 border-style="dashed" border-color=(fiOver ? "AccentColor" : "-exact-separator") border-radius=8 opacity=(disabled ? 0.5 : 1)
+      children
+      if fiOver and dragLabel != ""
+        text dragLabel testId=`${id}-dragging` role="status"
+
+component FileInputPageDropzone
+  props
+    id: string
+    label: string
+    overlay: string
+    value: FileInputFile[]
+    rules: FileInputRules
+    disabled: bool
+    onChange: action
+    onReject: action
+  slot
+  state fiOver = false
+  action fiEntered(fiEvent: DragEvent)
+    fiOver = not disabled
+  action fiLeft(fiEvent: DragEvent)
+    fiOver = false
+  action fiMoved
+    if fiOver
+      fiOver = false
+  action fiDrop(fiEvent: DragEvent)
+    fiOver = false
+    if not disabled and fiEvent.files.length > 0
+      let fiResult = fileInputReceive(value, fileInputFromHandles(fiEvent.files), "drop", rules)
+      if fiResult.changed
+        onChange(fiResult.value, fiResult.change)
+      if fiResult.change.rejected.length > 0
+        onReject(fiResult.change.rejected, "drop", fiResult.changed)
+  view
+    column id=id testId=id position="relative" min-height="100%" dragenter=fiEntered dragleave=fiLeft drop=fiDrop pointermove=fiMoved pointerdown=fiMoved focusin=fiMoved
+      children
+      if fiOver
+        column id=`${id}-overlay` testId=`${id}-overlay` role="group" aria-label=label position="absolute" inset=0 pointer-events="none" align-items="center" justify-content="center" border-width=2 border-style="dashed" border-color="AccentColor" border-radius=8 background-color="-exact-background" opacity=0.9
+          text overlay
+
+component FileInputList
+  props
+    id: string
+    label: string
+    value: FileInputFile[]
+    trigger: string
+    disabled: bool
+    direction: enum<"ltr", "rtl">
+    onChange: action
+  state fiActive = ""
+  state fiInside = false
+  state fiGone = ""
+  state fiGoneAt = 0
+  action fiFocused(fiPath: string)
+    fiActive = fiPath
+    fiInside = true
+    fiGone = ""
+  action fiLeft(fiEvent: FocusEvent)
+    match fiEvent.relatedTarget
+      case some(fiTo)
+        fiInside = fileInputOwns(id, value.length, fiTo)
+        if not fileInputOwns(id, value.length, fiTo)
+          fiGone = ""
+      case none
+        fiInside = false
+  action fiRemove(fiAt: number, fiFocus: bool)
+    if not disabled and fiAt < value.length
+      let fiPath = match value.at(fiAt) { case some(f) => f.path, case none => "" }
+      let fiResult = fileInputRemove(value, fiPath, "remove-press")
+      onChange(fiResult.value, fiResult.change)
+      if fiFocus
+        focus(`${id}-item-${fiAt}`)
+  action fiPressed(fiAt: number)
+    if not disabled and fiAt < value.length and fiInside
+      fiGone = match value.at(fiAt) { case some(f) => f.path, case none => "" }
+      fiGoneAt = fiAt
+    fiRemove(fiAt, false)
+  action fiLanded(fiWide: number, fiTall: number)
+    if fiGone != ""
+      fiGone = ""
+      focus(`${id}-item-${fiGoneAt}`)
+  action fiKeyed(fiAt: number, fiKey: string, fiEvent: KeyboardEvent)
+    if not fiEvent.altKey and not fiEvent.ctrlKey and not fiEvent.metaKey
+      if fiKey == "Backspace" or fiKey == "Delete"
+        preventDefault()
+        fiRemove(fiAt, true)
+      else
+        let fiTo = fileInputStep(fiKey, direction == "rtl", fiAt, value.length)
+        if fiTo >= 0
+          preventDefault()
+          focus(`${id}-item-${fiTo}`)
+  action fiButtonKeyed(fiKey: string, fiEvent: KeyboardEvent)
+    stopPropagation()
+  action fiRedirect
+    fiInside = false
+    fiGone = ""
+    focus(value.length > 0 ? `${id}-item-${value.length - 1}` : trigger)
+  view
+    column id=id testId=id role="list" aria-label=label gap=4 direction=direction
+      for fiItem in fileInputItems(value) key=fiItem.index
+        row id=`${id}-item-${fiItem.index}` testId=`${id}-item-${fiItem.index}` role="listitem" tabindex=(fiItem.index == fileInputActive(value, fiActive) ? 0 : -1) focusin=fiFocused(fiItem.file.path) focusout=fiLeft key=fiKeyed(fiItem.index) gap=8 align-items="center" padding=4 border-radius=6
+          text fiItem.file.name id=`${id}-name-${fiItem.index}` testId=`${id}-name-${fiItem.index}` flex=1 min-width=0 overflow="hidden" text-overflow="ellipsis" white-space="nowrap"
+          if fiItem.size != ""
+            text fiItem.size id=`${id}-size-${fiItem.index}` testId=`${id}-size-${fiItem.index}` font="-exact-caption1"
+          button id=`${id}-remove-${fiItem.index}` testId=`${id}-remove-${fiItem.index}` aria-label=`Remove ${fiItem.file.name}` tabindex=-1 disabled=disabled press=fiPressed(fiItem.index) key=fiButtonKeyed
+            text "×" aria-hidden=true
+      box id=`${id}-item-${value.length}` testId=`${id}-end` tabindex=-1 aria-hidden=true focusin=fiRedirect width=0 height=0 overflow="hidden"
+      if fiGone != "" and not fileInputPaths(value).includes(fiGone)
+        box aria-hidden=true resize=fiLanded width=1 height=1 opacity=0 pointer-events="none"

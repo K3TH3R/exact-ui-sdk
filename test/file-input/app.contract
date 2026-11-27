@@ -1,0 +1,162 @@
+use FileInputChange, FileInputDropzone, FileInputResult, ImageFileInputTrigger, fileInputBatch, fileInputResized, FileInputFile, FileInputList, FileInputPageDropzone, FileInputRejection, FileInputRules, FileInputTrigger, fileInputAccepts, fileInputAnnouncement, fileInputFromHandles, fileInputReceive, fileInputRemove, fileInputRules, fileInputSize, fileInputTypeOf from "exact-ui-sdk/file-input"
+use Announcements, Announcer, announce, announcer from "exact-ui-sdk/announce"
+
+fn cell(c: string[], at: number): string = match c.at(at) { case some(x) => x, case none => "" }
+fn num(t: string): number = match parseNumber(t) { case some(n) => n, case none => 0 }
+fn maybe(t: string): option<number> = t == "" ? none : parseNumber(t)
+fn names(files: FileInputFile[]): string = files.map(f => f.name).join(",")
+fn rejected(list: FileInputRejection[]): string = list.map(r => `${r.file.name}(${r.reasons.join("+")})`).join(",")
+fn described(kind: string, c: FileInputChange): string = `${kind}:${c.reason}:${c.added.map(f => f.name).concat(c.removed.map(f => `-${f.name}`)).join(",")}|${rejected(c.rejected)}`
+fn corpusFiles(text: string): FileInputFile[] = text == "" ? [] : text.split("\u{1E}").map(f => corpusFile(f.split("\u{1D}")))
+fn corpusFile(p: string[]): FileInputFile = FileInputFile(path=cell(p, 0), name=cell(p, 1), type=cell(p, 2), size=some(num(cell(p, 3))))
+fn corpusRules(p: string[]): FileInputRules = fileInputRules(cell(p, 0), cell(p, 1) == "1", maybe(cell(p, 2)), maybe(cell(p, 3)), maybe(cell(p, 4)))
+fn corpusPaths(files: FileInputFile[]): string = files.map(f => f.path).join(",")
+fn corpusRejections(list: FileInputRejection[]): string = list.map(r => `${r.file.path}(${r.reasons.join("+")})`).join(",")
+fn corpusDetails(c: FileInputChange): string = `${c.reason}:${corpusPaths(c.added)}:${corpusPaths(c.removed)}:${corpusRejections(c.rejected)}`
+fn corpusEvents(changed: bool, value: FileInputFile[], c: FileInputChange): string = [changed ? `change:${corpusPaths(value)}:${corpusDetails(c)}` : "", c.rejected.length > 0 ? `reject:${c.reason}:${corpusRejections(c.rejected)}` : ""].filter(e => e != "").join(" ")
+fn corpusReceive(c: string[]): string = corpusReceived(fileInputReceive(corpusFiles(cell(c, 2)), corpusFiles(cell(c, 3)), cell(c, 4), corpusRules(cell(c, 1).split("\u{1D}"))))
+fn corpusReceived(r: FileInputResult): string = `${corpusPaths(r.value)}|${corpusEvents(r.changed, r.value, r.change)}`
+fn corpusAnswer(c: string[]): string = cell(c, 0) == "receive" ? corpusReceive(c) : cell(c, 0) == "remove" ? corpusRemoved(fileInputRemove(corpusFiles(cell(c, 1)), cell(c, 2), "remove-press")) : cell(c, 0) == "announce" ? fileInputAnnouncement(FileInputChange(reason=cell(c, 1), added=corpusFiles(cell(c, 2)), removed=corpusFiles(cell(c, 3)), rejected=corpusFiles(cell(c, 4)).map(f => FileInputRejection(file=f, reasons=["file-type"])))) : cell(c, 0) == "size" ? fileInputSize(num(cell(c, 1))) : cell(c, 0) == "accept" ? (fileInputAccepts(FileInputFile(path="", name=cell(c, 2), type=cell(c, 3), size=none), fileInputRules(cell(c, 1), false, none, none, none).accept) ? "1" : "0") : "?"
+fn corpusRemoved(r: FileInputResult): string = `${corpusPaths(r.value)}|${r.changed ? `change:${corpusPaths(r.value)}:${corpusDetails(r.change)}` : ""}`
+
+component Fixture
+  state page = "all"
+  state said = announcer()
+  action show(name: string)
+    page = name
+  action say(text: string)
+    said = announce(said, text, "polite", performanceNow())
+  action heard(next: Announcer)
+    said = next
+  view
+    column testId="page-root"
+      Announcements(id="said", announcer=said, onChange=heard)
+      if page == "attachments"
+        AttachmentsPage(multiple=true, maxFiles=some(3), mode="", onSay=say)
+      else if page == "attachments-single"
+        AttachmentsPage(multiple=false, maxFiles=some(3), mode="", onSay=say)
+      else if page == "attachments-two"
+        AttachmentsPage(multiple=true, maxFiles=some(2), mode="", onSay=say)
+      else if page == "attachments-one"
+        AttachmentsPage(multiple=true, maxFiles=some(1), mode="", onSay=say)
+      else if page == "attachments-cancel"
+        AttachmentsPage(multiple=true, maxFiles=some(3), mode="cancel", onSay=say)
+      else if page == "attachments-ignore"
+        AttachmentsPage(multiple=true, maxFiles=some(3), mode="ignore-removals", onSay=say)
+      else if page == "attachments-disabled"
+        AttachmentsPage(multiple=true, maxFiles=some(3), mode="disabled", onSay=say)
+      else if page == "attachments-rtl"
+        AttachmentsPage(multiple=true, maxFiles=some(3), mode="rtl", onSay=say)
+      else if page == "page-zone"
+        PageZonePage()
+      else if page == "corpus"
+        CorpusPage()
+      else
+        button "Attachments page" testId="page-attachments" press=show("attachments")
+        button "Attachments page with one file" testId="page-attachments-single" press=show("attachments-single")
+        button "Attachments page with at most two files" testId="page-attachments-two" press=show("attachments-two")
+        button "Attachments page with at most one file of several" testId="page-attachments-one" press=show("attachments-one")
+        button "Attachments page whose caller refuses every change" testId="page-attachments-cancel" press=show("attachments-cancel")
+        button "Attachments page whose caller ignores removals" testId="page-attachments-ignore" press=show("attachments-ignore")
+        button "Disabled attachments page" testId="page-attachments-disabled" press=show("attachments-disabled")
+        button "Right-to-left attachments page" testId="page-attachments-rtl" press=show("attachments-rtl")
+        button "Page-wide drop zone page" testId="page-page-zone" press=show("page-zone")
+        button "File input corpus page" testId="page-corpus" press=show("corpus")
+
+component AttachmentsPage
+  props
+    multiple: bool
+    maxFiles: option<number>
+    mode: string
+    onSay: action
+  state files: FileInputFile[] = []
+  state avatar: FileInputFile[] = []
+  state photo: FileInputFile[] = []
+  state last = ""
+  state actions = 0
+  state note = ""
+  state batch = FileInputChange(reason="drop", added=[], removed=[], rejected=[])
+  action changed(next: FileInputFile[], change: FileInputChange)
+    actions = actions + 1
+    if change.reason == "drop"
+      batch = change
+    last = described("attachments", change)
+    if mode != "cancel" and not (mode == "ignore-removals" and change.reason == "remove-press")
+      files = next
+      onSay(fileInputAnnouncement(change))
+  action refused(list: FileInputRejection[], reason: string, together: bool)
+    if not together
+      last = `attachments:${reason}:|${rejected(list)}`
+      onSay(fileInputAnnouncement(FileInputChange(reason=reason, added=[], removed=[], rejected=list)))
+  action avatarChanged(next: FileInputFile[], change: FileInputChange)
+    avatar = next
+    last = described("avatar", change)
+  action avatarRefused(list: FileInputRejection[], reason: string, together: bool)
+    if not together
+      last = `avatar:${reason}:|${rejected(list)}`
+  action typed(value: string)
+    note = value
+  action learnSizes
+    let r = fileInputResized(files, batch, fileInputBatch(batch).filter(f => f.name == "big.png").map(f => f.path), fileInputBatch(batch).filter(f => f.name == "big.png").map(f => 5000), fileInputRules("image/*,.pdf", multiple, maxFiles, some(1000), some(1)))
+    if r.changed
+      changed(r.value, r.change)
+  action photoChanged(next: FileInputFile[], change: FileInputChange)
+    photo = next
+    last = described("photo", change)
+  action notePasted(e: ClipboardEvent)
+    if e.files.length > 0 and mode != "disabled"
+      preventDefault()
+      let r = fileInputReceive(files, fileInputFromHandles(e.files), "paste", fileInputRules("image/*,.pdf", multiple, maxFiles, some(1000), some(1)))
+      if r.changed
+        changed(r.value, r.change)
+      else if r.change.rejected.length > 0
+        refused(r.change.rejected, "paste", false)
+  view
+    column gap=8 padding=16 width="100%" max-width="24rem" box-sizing="border-box" direction=(mode == "rtl" ? "rtl" : "ltr")
+      text "Attachments" role="heading" aria-level=2 overflow-wrap="anywhere"
+      FileInputDropzone(id="zone", label="Attachments drop zone", dragLabel="Release to add", value=files, rules=fileInputRules("image/*,.pdf", multiple, maxFiles, some(1000), some(1)), disabled=(mode == "disabled"), onChange=changed, onReject=refused)
+        text "Drop files here"
+        FileInputTrigger(id="browse", label="Browse files", value=files, rules=fileInputRules("image/*,.pdf", multiple, maxFiles, some(1000), some(1)), disabled=(mode == "disabled"), onChange=changed, onReject=refused)
+      FileInputList(id="attached", label="Attached files", value=files, trigger="browse", disabled=(mode == "disabled"), direction=(mode == "rtl" ? "rtl" : "ltr"), onChange=changed)
+      textarea testId="note" aria-label="Note" value=note input=typed paste=notePasted
+      textarea id="attached-note" testId="attached-note" aria-label="Attachment note" value="" input=typed
+      FileInputTrigger(id="avatar", label="Upload avatar", value=avatar, rules=fileInputRules("image/*", false, none, none, none), disabled=false, onChange=avatarChanged, onReject=avatarRefused)
+      text (match avatar.at(0) { case some(f) => f.name, case none => "No file chosen" }) testId="avatar-name"
+      ImageFileInputTrigger(id="photo", label="Upload photo", value=photo, rules=fileInputRules("image/*", false, none, none, none), disabled=false, onChange=photoChanged, onReject=avatarRefused)
+      button "Learn sizes" testId="learn-sizes" press=learnSizes
+      text last testId="last-action" role="status" aria-label="Last action" overflow-wrap="anywhere"
+      text `${actions}` testId="actions" role="status" aria-label="Actions"
+      text names(files) testId="value"
+
+component PageZonePage
+  state files: FileInputFile[] = []
+  state last = ""
+  action changed(next: FileInputFile[], change: FileInputChange)
+    files = next
+    last = described("page", change)
+  action zoneChanged(next: FileInputFile[], change: FileInputChange)
+    files = next
+    last = described("attachments", change)
+  action refused(list: FileInputRejection[], reason: string, together: bool)
+    if not together
+      last = `page:${reason}:|${rejected(list)}`
+  view
+    FileInputPageDropzone(id="anywhere", label="Drop anywhere", overlay="Drop to attach", value=files, rules=fileInputRules("", true, none, none, none), disabled=false, onChange=changed, onReject=refused)
+      column gap=8 padding=16 min-height="30rem"
+        button "Before" testId="before"
+        FileInputTrigger(id="upload", label="Upload files", value=files, rules=fileInputRules("", true, none, none, none), disabled=false, onChange=changed, onReject=refused)
+        FileInputDropzone(id="zone", label="Attachments drop zone", dragLabel="", value=files, rules=fileInputRules("", true, none, none, none), disabled=false, onChange=zoneChanged, onReject=refused)
+          text "Drop files here"
+        FileInputList(id="attached", label="Attachments", value=files, trigger="upload", disabled=false, direction="ltr", onChange=changed)
+        text last testId="last-action" role="status" aria-label="Last action"
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea testId="file-input-corpus" aria-label="File input corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=i
+        text corpusAnswer(line.split("\u{1F}")) testId=`corpus-${i}`
+      text fileInputTypeOf("photo.PNG") testId="type-png"

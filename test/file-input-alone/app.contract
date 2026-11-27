@@ -1,0 +1,15 @@
+use FileInputChange, FileInputFile, FileInputRejection, FileInputTrigger, fileInputRules from "exact-ui-sdk/file-input"
+
+component Fixture
+  state files: FileInputFile[] = []
+  state heard = ""
+  action key(fiGiven: FileInputFile[], change: FileInputChange)
+    files = fiGiven
+    heard = change.reason
+  action e(list: FileInputRejection[], reason: string, together: bool)
+    heard = `${reason}:${list.map(r => r.reasons.join("+")).join(",")}:${together}`
+  view
+    column testId="page-root" gap=8 padding=16
+      FileInputTrigger(id="resume", label="Upload resume", value=files, rules=fileInputRules(".pdf", false, none, some(5000000), none), disabled=false, onChange=key, onReject=e)
+      text (match files.at(0) { case some(f) => f.name, case none => "No file chosen" }) testId="resume-name"
+      text heard testId="heard"

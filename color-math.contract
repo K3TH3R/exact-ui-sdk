@@ -1,0 +1,283 @@
+use numberFixed from "./number.contract"
+
+shape CssColor
+  space: string
+  a: number
+  b: number
+  c: number
+  alpha: number
+  noneA: bool
+  noneB: bool
+  noneC: bool
+
+shape ColorTriple
+  a: number
+  b: number
+  c: number
+
+shape ColorScaled
+  x: number
+  f: number
+
+shape ColorSpan
+  lo: number
+  hi: number
+
+shape ColorGamutProbe
+  code: number
+  lin: ColorTriple
+  lab: ColorTriple
+
+shape ColorTexts
+  space: string
+  kinds: string
+  texts: string[]
+  ok: bool
+
+shape ColorGamutWalk
+  pos: number
+  inside: bool
+  last: number
+  done: bool
+
+shape ColorPickerRead
+  ok: bool
+  value: number
+  missing: bool
+
+fn colorNames(): string = " aliceblue:f0f8ff antiquewhite:faebd7 aqua:00ffff aquamarine:7fffd4 azure:f0ffff beige:f5f5dc bisque:ffe4c4 black:000000 blanchedalmond:ffebcd blue:0000ff blueviolet:8a2be2 brown:a52a2a burlywood:deb887 cadetblue:5f9ea0 chartreuse:7fff00 chocolate:d2691e coral:ff7f50 cornflowerblue:6495ed cornsilk:fff8dc crimson:dc143c cyan:00ffff darkblue:00008b darkcyan:008b8b darkgoldenrod:b8860b darkgray:a9a9a9 darkgreen:006400 darkgrey:a9a9a9 darkkhaki:bdb76b darkmagenta:8b008b darkolivegreen:556b2f darkorange:ff8c00 darkorchid:9932cc darkred:8b0000 darksalmon:e9967a darkseagreen:8fbc8f darkslateblue:483d8b darkslategray:2f4f4f darkslategrey:2f4f4f darkturquoise:00ced1 darkviolet:9400d3 deeppink:ff1493 deepskyblue:00bfff dimgray:696969 dimgrey:696969 dodgerblue:1e90ff firebrick:b22222 floralwhite:fffaf0 forestgreen:228b22 fuchsia:ff00ff gainsboro:dcdcdc ghostwhite:f8f8ff gold:ffd700 goldenrod:daa520 gray:808080 green:008000 greenyellow:adff2f grey:808080 honeydew:f0fff0 hotpink:ff69b4 indianred:cd5c5c indigo:4b0082 ivory:fffff0 khaki:f0e68c lavender:e6e6fa lavenderblush:fff0f5 lawngreen:7cfc00 lemonchiffon:fffacd lightblue:add8e6 lightcoral:f08080 lightcyan:e0ffff lightgoldenrodyellow:fafad2 lightgray:d3d3d3 lightgreen:90ee90 lightgrey:d3d3d3 lightpink:ffb6c1 lightsalmon:ffa07a lightseagreen:20b2aa lightskyblue:87cefa lightslategray:778899 lightslategrey:778899 lightsteelblue:b0c4de lightyellow:ffffe0 lime:00ff00 limegreen:32cd32 linen:faf0e6 magenta:ff00ff maroon:800000 mediumaquamarine:66cdaa mediumblue:0000cd mediumorchid:ba55d3 mediumpurple:9370db mediumseagreen:3cb371 mediumslateblue:7b68ee mediumspringgreen:00fa9a mediumturquoise:48d1cc mediumvioletred:c71585 midnightblue:191970 mintcream:f5fffa mistyrose:ffe4e1 moccasin:ffe4b5 navajowhite:ffdead navy:000080 oldlace:fdf5e6 olive:808000 olivedrab:6b8e23 orange:ffa500 orangered:ff4500 orchid:da70d6 palegoldenrod:eee8aa palegreen:98fb98 paleturquoise:afeeee palevioletred:db7093 papayawhip:ffefd5 peachpuff:ffdab9 peru:cd853f pink:ffc0cb plum:dda0dd powderblue:b0e0e6 purple:800080 rebeccapurple:663399 red:ff0000 rosybrown:bc8f8f royalblue:4169e1 saddlebrown:8b4513 salmon:fa8072 sandybrown:f4a460 seagreen:2e8b57 seashell:fff5ee sienna:a0522d silver:c0c0c0 skyblue:87ceeb slateblue:6a5acd slategray:708090 slategrey:708090 snow:fffafa springgreen:00ff7f steelblue:4682b4 tan:d2b48c teal:008080 thistle:d8bfd8 tomato:ff6347 turquoise:40e0d0 violet:ee82ee wheat:f5deb3 white:ffffff whitesmoke:f5f5f5 yellow:ffff00 yellowgreen:9acd32"
+fn colorHexDigits(): string = "0123456789abcdef"
+fn colorSpaces(): string = "\t\n\u{B}\u{C}\u{D} \u{A0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}"
+fn colorAt(xs: string[], at: number): string = match xs.at(at) { case some(x) => x, case none => "" }
+fn colorHue(h: number): number = ((h % 360) + 360) % 360
+fn colorClip(v: number, hi: number): number = min(hi, max(0, v))
+fn colorNum(xs: number[], at: number): number = match xs.at(at) { case some(x) => x, case none => 0 }
+fn colorRgbHue(r: number, g: number, b: number, mx: number, delta: number): number = mx == r ? 60 * ((g - b) / delta + (g < b ? 6 : 0)) : mx == g ? 60 * ((b - r) / delta + 2) : 60 * ((r - g) / delta + 4)
+fn colorHslPart(n: number, h: number, s: number, l: number): number = l - s * min(l, 1 - l) * max(0 - 1, min(min((n + h / 30) % 12 - 3, 9 - (n + h / 30) % 12), 1))
+fn colorHsvPart(n: number, h: number, s: number, v: number): number = v - v * s * max(0, min(min((n + h / 60) % 6, 4 - (n + h / 60) % 6), 1))
+fn colorDigit(ch: string): number = colorHexDigits().indexOf(ch)
+fn colorByte(pair: string): number = (colorDigit(pair.slice(0, 1)) * 16 + colorDigit(pair.slice(1, 2))) / 255
+fn colorIsHex(digits: string): bool = (digits.length == 3 or digits.length == 4 or digits.length == 6 or digits.length == 8) and digits.split("").filter(d => not colorHexDigits().includes(d)).length == 0
+fn colorLetters(text: string): bool = text != "" and text.split("").filter(ch => not "abcdefghijklmnopqrstuvwxyz".includes(ch)).length == 0
+fn colorWords(text: string): string[] = text.split("").map(ch => colorSpaces().includes(ch) ? " " : ch).join("").split(" ").filter(w => w != "")
+fn colorBroken(text: string): bool = text.includes("\n") or text.includes("\u{D}") or text.includes("\u{2028}") or text.includes("\u{2029}")
+fn colorNumeral(t: string): bool = t != "" and t.split("").filter(ch => not "0123456789+-.e".includes(ch)).length == 0 and colorNumeralParts(t.split("e"))
+fn colorNumeralParts(parts: string[]): bool = parts.length <= 2 and colorMantissa(colorAt(parts, 0)) and (parts.length == 1 or colorExponent(colorAt(parts, 1)))
+fn colorUnsigned(t: string): string = t.startsWith("+") or t.startsWith("-") ? t.slice(1) : t
+fn colorMantissa(t: string): bool = colorMantissaOf(colorUnsigned(t))
+fn colorMantissaOf(t: string): bool = t != "" and t != "." and not t.includes("+") and not t.includes("-") and t.split(".").length <= 2
+fn colorExponent(t: string): bool = colorUnsigned(t) != "" and colorUnsigned(t).split("").filter(ch => not "0123456789".includes(ch)).length == 0
+fn colorSuffix(t: string): string = t.endsWith("%") ? "%" : t.endsWith("deg") ? "deg" : t.endsWith("grad") ? "grad" : t.endsWith("rad") ? "rad" : t.endsWith("turn") ? "turn" : ""
+fn colorBad(): ColorPickerRead = ColorPickerRead(ok=false, value=0, missing=false)
+fn colorTrim(t: string): string = t.endsWith("0") ? colorTrim1(t.slice(0, t.length - 1)) : t
+fn colorTrim1(t: string): string = t.endsWith("0") ? colorTrim2(t.slice(0, t.length - 1)) : t
+fn colorTrim2(t: string): string = t.endsWith("0") ? colorTrim3(t.slice(0, t.length - 1)) : t
+fn colorTrim3(t: string): string = t.endsWith("0") ? t.slice(0, t.length - 1) : t
+fn colorDot(t: string): string = t.endsWith(".") ? t.slice(0, t.length - 1) : t
+fn colorZero(t: string): string = t == "-0" ? "0" : t
+fn colorNumber(v: number, wide: bool): string = colorZero(colorDot(colorTrim(wide ? v.toFixed(4) : v.toFixed(2))))
+fn colorHexByte(v: number): string = `${colorHexDigits().slice(floor(round(v * 255) / 16), floor(round(v * 255) / 16) + 1)}${colorHexDigits().slice(round(v * 255) % 16, round(v * 255) % 16 + 1)}`
+
+fn colorPi(): number = 3.141592653589793
+fn cmUp(s: ColorScaled, below: number, by: number, root: number): ColorScaled = s.x < below ? ColorScaled(x=s.x * by, f=s.f / root) : s
+fn cmDown(s: ColorScaled, atLeast: number, by: number, root: number): ColorScaled = s.x >= atLeast ? ColorScaled(x=s.x / by, f=s.f * root) : s
+fn cmN3(y: number, a: number): number = y - (y * y * y - a) / (3 * y * y)
+fn cmCbrtIn(s: ColorScaled): number = cmN3(cmN3(cmN3(cmN3(0.4 + 0.9 * s.x - 0.35 * s.x * s.x, s.x), s.x), s.x), s.x) * s.f
+fn cmCbrtPos(x: number): number = cmCbrtIn(cmUp(cmUp(cmUp(cmUp(cmUp(cmDown(cmDown(cmDown(cmDown(ColorScaled(x=x, f=1), 4096, 4096, 16), 64, 64, 4), 8, 8, 2), 1, 8, 2), 0.000000000000003552713678800501, 281474976710656, 65536), 0.00000005960464477539063, 16777216, 256), 0.000244140625, 4096, 16), 0.015625, 64, 4), 0.125, 8, 2))
+fn colorCbrt(x: number): number = x == 0 ? 0 : (x < 0 ? 0 - 1 : 1) * cmCbrtPos(max(x, 0 - x))
+fn cmN2(y: number, a: number): number = (y + a / y) / 2
+fn cmSqrtIn(s: ColorScaled): number = cmN2(cmN2(cmN2(cmN2(0.41731 + 0.59016 * s.x, s.x), s.x), s.x), s.x) * s.f
+fn colorSqrt(x: number): number = x <= 0 ? 0 : cmSqrtIn(cmUp(cmUp(cmUp(cmUp(cmUp(cmUp(cmDown(cmDown(cmDown(cmDown(cmDown(ColorScaled(x=x, f=1), 65536, 65536, 256), 256, 256, 16), 16, 16, 4), 4, 4, 2), 1, 4, 2), 0.0000000000000000000542101086242752217, 18446744073709551616, 4294967296), 0.00000000023283064365386963, 4294967296, 65536), 0.0000152587890625, 65536, 256), 0.00390625, 256, 16), 0.0625, 16, 4), 0.25, 4, 2))
+fn cmN5(y: number, a: number): number = y - (y * y * y * y * y - a) / (5 * (y * y * y * y))
+fn cmRoot5In(s: ColorScaled): number = cmN5(cmN5(cmN5(cmN5(cmN5(0.55 + 0.6 * s.x - 0.17 * s.x * s.x, s.x), s.x), s.x), s.x), s.x) * s.f
+fn colorRoot5(x: number): number = x <= 0 ? 0 : cmRoot5In(cmUp(cmUp(cmUp(cmUp(cmDown(cmDown(cmDown(ColorScaled(x=x, f=1), 1024, 1024, 4), 32, 32, 2), 1, 32, 2), 0.0000000000009094947017729282, 1099511627776, 256), 0.00000095367431640625, 1048576, 16), 0.0009765625, 1024, 4), 0.03125, 32, 2))
+fn cmNt(a: number, t: number): number = a - (sin(a) - t * cos(a)) / (cos(a) + t * sin(a))
+fn cmAtan01(t: number): number = cmNt(cmNt(cmNt((colorPi() / 4) * t - t * (t - 1) * (0.2447 + 0.0663 * t), t), t), t)
+fn colorAtan2(y: number, x: number): number = x == 0 and y == 0 ? 0 : cmAtanQ(y, x, max(x, 0 - x), max(y, 0 - y))
+fn cmAtanQ(y: number, x: number, ax: number, ay: number): number = cmAtanS(y, x, ay > ax, cmAtan01(ay > ax ? ax / ay : ay / ax))
+fn cmAtanS(y: number, x: number, swap: bool, base: number): number = cmAtanH(y, x < 0 ? colorPi() - (swap ? colorPi() / 2 - base : base) : (swap ? colorPi() / 2 - base : base))
+fn cmAtanH(y: number, half: number): number = y < 0 ? 0 - half : half
+fn colorToLinear(v: number): number = max(v, 0 - v) <= 0.04045 ? v / 12.92 : cmToLinearOf(v > 0 ? 1 : 0 - 1, (max(v, 0 - v) + 0.055) / 1.055)
+fn cmToLinearOf(sign: number, q: number): number = sign * (q * q * colorRoot5(q * q))
+fn colorFromLinear(v: number): number = max(v, 0 - v) > 0.0031308 ? (v > 0 ? 1 : 0 - 1) * (1.055 * colorPow512(max(v, 0 - v)) - 0.055) : 12.92 * v
+fn cmZ12(z: number, p: number): number = cmZ12Of(z, p, z * z)
+fn cmZ12Of(z: number, p: number, z2: number): number = (11 * z + p / (z2 * z2 * z2 * z2 * z2 * z)) / 12
+fn cmPow512In(s: ColorScaled): number = cmPow512Of(s, s.x * s.x * s.x * s.x * s.x)
+fn cmPow512Of(s: ColorScaled, p: number): number = cmZ12(cmZ12(cmZ12(cmZ12(cmZ12(0.3171 + 1.051 * s.x - 0.3788 * s.x * s.x, p), p), p), p), p) * s.f
+fn colorPow512(x: number): number = cmPow512In(cmUp(cmUp(cmDown(cmDown(cmDown(ColorScaled(x=x, f=1), 1, 4096, 32), 1, 4096, 32), 1, 4096, 32), 0.015625, 64, 5.656854249492381), 0.125, 8, 2.378414230005442))
+fn colorHypot(a: number, b: number, c: number): number = colorSqrt(a * a + b * b + c * c)
+
+fn cmLinearSrgbToXyz(v: ColorTriple): ColorTriple = ColorTriple(a=0.4123907992659595 * v.a + 0.35758433938387796 * v.b + 0.1804807884018343 * v.c, b=0.21263900587151036 * v.a + 0.7151686787677559 * v.b + 0.07219231536073371 * v.c, c=0.01933081871559185 * v.a + 0.11919477979462599 * v.b + 0.9505321522496606 * v.c)
+fn cmXyzToLinearSrgb(v: ColorTriple): ColorTriple = ColorTriple(a=3.2409699419045213 * v.a - 1.5373831775700935 * v.b - 0.4986107602930033 * v.c, b=-0.9692436362808798 * v.a + 1.8759675015077206 * v.b + 0.04155505740717561 * v.c, c=0.05563007969699361 * v.a - 0.20397695888897657 * v.b + 1.0569715142428786 * v.c)
+fn cmLinearP3ToXyz(v: ColorTriple): ColorTriple = ColorTriple(a=0.48657094864821626 * v.a + 0.26566769316909294 * v.b + 0.1982172852343625 * v.c, b=0.22897456406974884 * v.a + 0.6917385218365062 * v.b + 0.079286914093745 * v.c, c=0 * v.a + 0.045113381858902575 * v.b + 1.0439443689009757 * v.c)
+fn cmXyzToLinearP3(v: ColorTriple): ColorTriple = ColorTriple(a=2.4934969119414245 * v.a - 0.9313836179191236 * v.b - 0.40271078445071684 * v.c, b=-0.829488969561575 * v.a + 1.7626640603183468 * v.b + 0.02362468584194359 * v.c, c=0.035845830243784335 * v.a - 0.07617238926804171 * v.b + 0.9568845240076873 * v.c)
+fn cmD65ToD50(v: ColorTriple): ColorTriple = ColorTriple(a=1.0479297925449969 * v.a + 0.022946870601609652 * v.b - 0.05019226628920524 * v.c, b=0.02962780877005599 * v.a + 0.9904344267538799 * v.b - 0.017073799063418826 * v.c, c=-0.009243040646204504 * v.a + 0.015055191490298152 * v.b + 0.7518742814281371 * v.c)
+fn cmD50ToD65(v: ColorTriple): ColorTriple = ColorTriple(a=0.955473421488075 * v.a - 0.02309845494876471 * v.b + 0.06325924320057072 * v.c, b=-0.0283697093338637 * v.a + 1.0099953980813041 * v.b + 0.021041441191917323 * v.c, c=0.012314014864481998 * v.a - 0.020507649298898964 * v.b + 1.330365926242124 * v.c)
+fn cmXyzToLms(v: ColorTriple): ColorTriple = ColorTriple(a=0.819022437996703 * v.a + 0.3619062600528904 * v.b - 0.1288737815209879 * v.c, b=0.0329836539323885 * v.a + 0.9292868615863434 * v.b + 0.0361446663506424 * v.c, c=0.0481771893596242 * v.a + 0.2642395317527308 * v.b + 0.6335478284694309 * v.c)
+fn cmLmsToOklab(v: ColorTriple): ColorTriple = ColorTriple(a=0.210454268309314 * v.a + 0.7936177747023054 * v.b - 0.0040720430116193 * v.c, b=1.9779985324311684 * v.a - 2.42859224204858 * v.b + 0.450593709617411 * v.c, c=0.0259040424655478 * v.a + 0.7827717124575296 * v.b - 0.8086757548750474 * v.c)
+fn cmOklabToLms(v: ColorTriple): ColorTriple = ColorTriple(a=1 * v.a + 0.3963377773761749 * v.b + 0.2158037573099136 * v.c, b=1 * v.a - 0.1055613458156586 * v.b - 0.0638541728258133 * v.c, c=1 * v.a - 0.0894841775298119 * v.b - 1.2914855480194092 * v.c)
+fn cmLmsToXyz(v: ColorTriple): ColorTriple = ColorTriple(a=1.2268798758459243 * v.a - 0.5578149944602171 * v.b + 0.2813910456659647 * v.c, b=-0.0405757452148008 * v.a + 1.112286803280317 * v.b - 0.0717110580655164 * v.c, c=-0.0763729366746601 * v.a - 0.4214933324022432 * v.b + 1.5869240198367816 * v.c)
+fn cmWhite(): number[] = [0.9642956764295677, 1, 0.8251046025104602]
+fn cmKappa(): number = 903.2962962962963
+fn cmEpsilon(): number = 0.008856451679035631
+fn cmXyzToRgb(v: ColorTriple, gamut: string): ColorTriple = gamut == "p3" ? cmXyzToLinearP3(v) : cmXyzToLinearSrgb(v)
+fn cmRgbToXyz(v: ColorTriple, gamut: string): ColorTriple = gamut == "p3" ? cmLinearP3ToXyz(v) : cmLinearSrgbToXyz(v)
+fn cmTripleOf(xs: number[]): ColorTriple = ColorTriple(a=colorNum(xs, 0), b=colorNum(xs, 1), c=colorNum(xs, 2))
+fn cmList(t: ColorTriple): number[] = [t.a, t.b, t.c]
+fn cmTriple(c: CssColor): ColorTriple = ColorTriple(a=c.a, b=c.b, c=c.c)
+fn cmMade(space: string, t: ColorTriple, alpha: number): CssColor = CssColor(space=space, a=t.a, b=t.b, c=t.c, alpha=alpha, noneA=false, noneB=false, noneC=false)
+fn cmZero(c: CssColor): CssColor = CssColor(space=c.space, a=(c.noneA ? 0 : c.a), b=(c.noneB ? 0 : c.b), c=(c.noneC ? 0 : c.c), alpha=c.alpha, noneA=false, noneB=false, noneC=false)
+fn cmCubed(t: ColorTriple): ColorTriple = ColorTriple(a=t.a * t.a * t.a, b=t.b * t.b * t.b, c=t.c * t.c * t.c)
+fn cmLinearized(t: ColorTriple): ColorTriple = cmTripleOf(cmList(t).map(v => colorToLinear(v)))
+fn cmGammaed(t: ColorTriple): ColorTriple = cmTripleOf(cmList(t).map(v => colorFromLinear(v)))
+fn cmAt(xs: CssColor[], at: number): CssColor = match xs.at(at) { case some(x) => x, case none => cmMade("srgb", ColorTriple(a=0, b=0, c=0), 1) }
+fn cmMissingAt(c: CssColor, at: number): bool = at == 0 ? c.noneA : at == 1 ? c.noneB : c.noneC
+fn cmValueAt(c: CssColor, at: number): number = at == 0 ? c.a : at == 1 ? c.b : c.c
+
+fn cmLine(space: string): string = space == "srgb" ? " srgb srgb-linear xyz-d65 " : space == "srgb-linear" ? " srgb-linear xyz-d65 " : space == "display-p3" ? " display-p3 xyz-d65 " : space == "hsl" ? " hsl srgb srgb-linear xyz-d65 " : space == "hsv" ? " hsv srgb srgb-linear xyz-d65 " : space == "hwb" ? " hwb hsv srgb srgb-linear xyz-d65 " : space == "lab" ? " lab xyz-d50 xyz-d65 " : space == "lch" ? " lch lab xyz-d50 xyz-d65 " : space == "oklab" ? " oklab xyz-d65 " : space == "oklch" ? " oklch oklab xyz-d65 " : space == "xyz-d50" ? " xyz-d50 xyz-d65 " : " xyz-d65 "
+fn cmMeet(from: string, to: string): string = colorAt(from.split(" ").filter(s => s != "" and to.includes(` ${s} `)), 0)
+fn convertColor(c: CssColor, space: string): CssColor = c.space == space ? c : cmConvertOn(cmZero(c), space, cmLine(space))
+fn cmConvertOn(c: CssColor, space: string, line: string): CssColor = cmDownFrom(cmUpTo(c, cmMeet(cmLine(c.space), line)), line, space)
+fn cmUpTo(c: CssColor, meet: string): CssColor = cmUp5(cmUp4(cmUp3(cmUp2(cmUp1(c, meet), meet), meet), meet), meet)
+fn cmUp1(c: CssColor, meet: string): CssColor = c.space == meet or c.space != "hwb" ? c : cmHwbToHsv(c)
+fn cmUp2(c: CssColor, meet: string): CssColor = c.space == meet or (c.space != "hsl" and c.space != "hsv") ? c : cmMade("srgb", cmTripleOf([0, 1, 2].map(i => c.space == "hsl" ? colorHslPart(colorNum([0, 8, 4], i), c.a, c.b / 100, c.c / 100) : colorHsvPart(colorNum([5, 3, 1], i), c.a, c.b / 100, c.c / 100))), c.alpha)
+fn cmUp3(c: CssColor, meet: string): CssColor = c.space == meet ? c : c.space == "srgb" or c.space == "display-p3" ? cmMade(c.space == "srgb" ? "srgb-linear" : "p3-linear", cmLinearized(cmTriple(c)), c.alpha) : c.space == "lch" or c.space == "oklch" ? cmMade(c.space == "lch" ? "lab" : "oklab", cmPolarLab(c.a, c.b, (c.c * colorPi()) / 180), c.alpha) : c
+fn cmUp4(c: CssColor, meet: string): CssColor = c.space == meet ? c : c.space == "srgb-linear" or c.space == "p3-linear" ? cmMade("xyz-d65", (c.space == "srgb-linear" ? cmLinearSrgbToXyz(cmTriple(c)) : cmLinearP3ToXyz(cmTriple(c))), c.alpha) : c.space == "oklab" ? cmMade("xyz-d65", cmLmsToXyz(cmCubed(cmOklabToLms(cmTriple(c)))), c.alpha) : c.space == "lab" ? cmLabXyz(c, (c.a + 16) / 116) : c
+fn cmUp5(c: CssColor, meet: string): CssColor = c.space == meet or c.space != "xyz-d50" ? c : cmMade("xyz-d65", cmD50ToD65(cmTriple(c)), c.alpha)
+fn cmHwbToHsv(c: CssColor): CssColor = c.b + c.c >= 100 ? cmMade("hsv", ColorTriple(a=c.a, b=0, c=(c.b / (c.b + c.c)) * 100), c.alpha) : cmMade("hsv", ColorTriple(a=c.a, b=(100 - c.c == 0 ? 0 : (1 - c.b / (100 - c.c)) * 100), c=100 - c.c), c.alpha)
+fn cmPolarLab(l: number, chroma: number, angle: number): ColorTriple = ColorTriple(a=l, b=chroma * cos(angle), c=chroma * sin(angle))
+fn cmLabXyz(c: CssColor, y: number): CssColor = cmLabXyzOf(c.a, c.b / 500 + y, y, y - c.c / 200, c.alpha)
+fn cmLabXyzOf(l: number, x: number, y: number, z: number, alpha: number): CssColor = cmMade("xyz-d50", ColorTriple(a=(x * x * x > cmEpsilon() ? x * x * x : (116 * x - 16) / cmKappa()) * colorNum(cmWhite(), 0), b=(l > cmKappa() * cmEpsilon() ? y * y * y : l / cmKappa()) * colorNum(cmWhite(), 1), c=(z * z * z > cmEpsilon() ? z * z * z : (116 * z - 16) / cmKappa()) * colorNum(cmWhite(), 2)), alpha)
+fn cmDownFrom(c: CssColor, line: string, target: string): CssColor = cmDown4(cmDown3(cmDown2(cmDown1(c, line, target), line), line, target), target)
+fn cmDown1(c: CssColor, line: string, target: string): CssColor = c.space != "xyz-d65" or target == "xyz-d65" ? c : cmMade(line.includes(" xyz-d50 ") ? "xyz-d50" : line.includes(" srgb-linear ") ? "srgb-linear" : target == "display-p3" ? "p3-linear" : "lms", (line.includes(" xyz-d50 ") ? cmD65ToD50(cmTriple(c)) : line.includes(" srgb-linear ") ? cmXyzToLinearSrgb(cmTriple(c)) : target == "display-p3" ? cmXyzToLinearP3(cmTriple(c)) : cmXyzToLms(cmTriple(c))), c.alpha)
+fn cmDown2(c: CssColor, line: string): CssColor = c.space == "lms" or (c.space == "xyz-d50" and line.includes(" lab ")) ? cmMade(c.space == "lms" ? "lms-root" : "lab-f", cmTripleOf(cmList(cmTriple(c)).map((v, i) => cmRootOf(v, c.space == "lms", v / colorNum(cmWhite(), i)))), c.alpha) : c.space == "p3-linear" or (c.space == "srgb-linear" and line.includes(" srgb ")) ? cmMade(c.space == "p3-linear" ? "display-p3" : "srgb", cmGammaed(cmTriple(c)), c.alpha) : c
+fn cmRootOf(v: number, lms: bool, scaled: number): number = lms or scaled > cmEpsilon() ? colorCbrt(lms ? v : scaled) : (cmKappa() * scaled + 16) / 116
+fn cmDown3(c: CssColor, line: string, target: string): CssColor = c.space == "lab-f" ? cmMade("lab", ColorTriple(a=116 * c.b - 16, b=500 * (c.a - c.b), c=200 * (c.b - c.c)), c.alpha) : c.space == "lms-root" ? cmMade("oklab", cmLmsToOklab(cmTriple(c)), c.alpha) : c.space == "srgb" and target == "hsl" ? cmSrgbToHsl(c) : c.space == "srgb" and line.includes(" hsv ") ? cmSrgbToHsv(c) : c
+fn cmDown4(c: CssColor, target: string): CssColor = (c.space == "lab" and target == "lch") or (c.space == "oklab" and target == "oklch") ? cmToPolar(c, target, target == "lch" ? 0.0015 : 0.000004) : c.space == "hsv" and target == "hwb" ? cmHsvToHwb(c) : c
+fn cmToPolar(c: CssColor, space: string, threshold: number): CssColor = cmPolarOf(c, space, threshold, colorSqrt(c.b * c.b + c.c * c.c))
+fn cmPolarOf(c: CssColor, space: string, threshold: number, chroma: number): CssColor = CssColor(space=space, a=c.a, b=chroma, c=(chroma < threshold ? 0 : colorHue((colorAtan2(c.c, c.b) * 180) / colorPi())), alpha=c.alpha, noneA=false, noneB=false, noneC=(chroma < threshold))
+fn cmSrgbToHsl(c: CssColor): CssColor = cmHslFrom(c, max(max(c.a, c.b), c.c), min(min(c.a, c.b), c.c))
+fn cmHslFrom(c: CssColor, mx: number, mn: number): CssColor = cmHslSat(c, (mx + mn) / 2, mx, mx - mn < 0.0000001, mx - mn < 0.0000001 ? 0 : colorRgbHue(c.a, c.b, c.c, mx, mx - mn))
+fn cmHslSat(c: CssColor, l: number, mx: number, gray: bool, hue: number): CssColor = cmHslOf(c, l, gray or l == 0 or l == 1 ? 0 : (mx - l) / min(l, 1 - l), gray, hue)
+fn cmHslOf(c: CssColor, l: number, s: number, gray: bool, hue: number): CssColor = CssColor(space="hsl", a=(gray ? 0 : colorHue(s < 0 ? hue + 180 : hue)), b=(s < 0 ? 0 - s : s) * 100, c=l * 100, alpha=c.alpha, noneA=gray, noneB=false, noneC=false)
+fn cmSrgbToHsv(c: CssColor): CssColor = cmHsvFrom(c, max(max(c.a, c.b), c.c), max(max(c.a, c.b), c.c) - min(min(c.a, c.b), c.c))
+fn cmHsvFrom(c: CssColor, mx: number, delta: number): CssColor = CssColor(space="hsv", a=(delta < 0.0000001 ? 0 : colorHue(colorRgbHue(c.a, c.b, c.c, mx, delta))), b=(delta < 0.0000001 or mx == 0 ? 0 : (delta / mx) * 100), c=mx * 100, alpha=c.alpha, noneA=(delta < 0.0000001), noneB=false, noneC=false)
+fn cmHsvToHwb(c: CssColor): CssColor = CssColor(space="hwb", a=c.a, b=(100 - c.b) * (c.c / 100), c=100 - c.c, alpha=c.alpha, noneA=c.noneA, noneB=false, noneC=false)
+
+fn cmGamutSpace(gamut: string): string = gamut == "p3" ? "display-p3" : "srgb"
+fn cmWithin(v: number): bool = v >= 0 - 0.000075 and v <= 1 + 0.000075
+fn cmInsideT(t: ColorTriple): bool = cmWithin(t.a) and cmWithin(t.b) and cmWithin(t.c)
+fn cmClipT(t: ColorTriple): ColorTriple = ColorTriple(a=colorClip(t.a, 1), b=colorClip(t.b, 1), c=colorClip(t.c, 1))
+fn isInGamut(c: CssColor, gamut: string): bool = cmInsideT(cmTriple(cmZero(convertColor(c, cmGamutSpace(gamut)))))
+fn cmOklabToRgb(lab: ColorTriple, gamut: string): ColorTriple = cmGammaed(cmXyzToRgb(cmLmsToXyz(cmCubed(cmOklabToLms(lab))), gamut))
+fn cmRgbToOklab(rgb: ColorTriple, gamut: string): ColorTriple = cmLmsToOklab(cmTripleOf(cmList(cmXyzToLms(cmRgbToXyz(cmLinearized(rgb), gamut))).map(v => colorCbrt(v))))
+fn colorSrgbToOklab(rgb: ColorTriple): ColorTriple = cmRgbToOklab(rgb, "srgb")
+fn colorOklabApart(p: ColorTriple, q: ColorTriple): number = colorHypot(p.a - q.a, p.b - q.b, p.c - q.c)
+fn colorOklchOf(lab: ColorTriple, alpha: number): CssColor = cmToPolar(cmMade("oklab", lab, alpha), "oklch", 0.000004)
+fn cmOklchLab(c: CssColor): ColorTriple = cmPolarLab(c.noneA ? 0 : c.a, c.noneB ? 0 : c.b, ((c.noneC ? 0 : c.c) * colorPi()) / 180)
+fn cmOklabToLin(lab: ColorTriple, gamut: string): ColorTriple = cmXyzToRgb(cmLmsToXyz(cmCubed(cmOklabToLms(lab))), gamut)
+fn cmLinToOklab(lin: ColorTriple, gamut: string): ColorTriple = cmLmsToOklab(cmTripleOf(cmList(cmXyzToLms(cmRgbToXyz(lin, gamut))).map(v => colorCbrt(v))))
+fn cmWithinLin(v: number): bool = v >= -0.000005804953560371517 and v <= 1.0001706246042001
+fn cmInsideLin(t: ColorTriple): bool = cmWithinLin(t.a) and cmWithinLin(t.b) and cmWithinLin(t.c)
+fn colorOklchInside(c: CssColor, gamut: string): bool = gamut == "none" or cmInsideLin(cmOklabToLin(cmOklchLab(c), gamut))
+fn colorOklchShown(c: CssColor, gamut: string): CssColor = colorOklchInside(c, gamut) ? c : colorOklchOf(cmMapOut(c, gamut, c.noneA ? 0 : c.a).lab, c.alpha)
+fn cmProbe(l: number, angle: number, m: number, gamut: string): ColorGamutProbe = cmProbeLab(cmPolarLab(l, m, angle), gamut)
+fn cmProbeLab(lab: ColorTriple, gamut: string): ColorGamutProbe = cmProbeLin(lab, cmOklabToLin(lab, gamut), gamut)
+fn cmProbeLin(lab: ColorTriple, lin: ColorTriple, gamut: string): ColorGamutProbe = cmProbeClip(lab, cmInsideLin(lin), cmClipT(lin), gamut)
+fn cmProbeClip(lab: ColorTriple, inside: bool, cl: ColorTriple, gamut: string): ColorGamutProbe = cmProbeCode(inside, cl, cmLinToOklab(cl, gamut), lab)
+fn cmProbeCode(inside: bool, cl: ColorTriple, clLab: ColorTriple, lab: ColorTriple): ColorGamutProbe = cmProbeE(inside, cl, clLab, colorOklabApart(clLab, lab))
+fn cmProbeE(inside: bool, cl: ColorTriple, clLab: ColorTriple, e: number): ColorGamutProbe = ColorGamutProbe(code=(inside ? 4 : 0) + (e >= 0.02 ? 0 : 0.02 - e < 0.0001 ? 2 : 3), lin=cl, lab=clLab)
+fn cmProbeAt(xs: ColorGamutProbe[], at: number): ColorGamutProbe = match xs.at(at) { case some(p) => p, case none => ColorGamutProbe(code=0, lin=ColorTriple(a=0, b=0, c=0), lab=ColorTriple(a=0, b=0, c=0)) }
+fn cmSpanAt(xs: ColorSpan[], at: number): ColorSpan = match xs.at(at) { case some(s) => s, case none => ColorSpan(lo=0, hi=0) }
+fn cmKids(xs: ColorSpan[]): ColorSpan[] = xs.map(s => [ColorSpan(lo=s.lo, hi=(s.lo + s.hi) / 2), ColorSpan(lo=(s.lo + s.hi) / 2, hi=s.hi)]).flat()
+fn cmSpans(lo: number, hi: number, deep: bool): ColorSpan[] = cmSpans2([ColorSpan(lo=lo, hi=hi)], deep)
+fn cmSpans2(l1: ColorSpan[], deep: bool): ColorSpan[] = cmSpans3(l1, cmKids(l1), deep)
+fn cmSpans3(l1: ColorSpan[], l2: ColorSpan[], deep: bool): ColorSpan[] = cmSpans4(l1.concat(l2), cmKids(l2), deep)
+fn cmSpans4(up: ColorSpan[], l3: ColorSpan[], deep: bool): ColorSpan[] = cmSpans5(up.concat(l3), cmKids(l3), deep)
+fn cmSpans5(up: ColorSpan[], l4: ColorSpan[], deep: bool): ColorSpan[] = cmSpans6(up.concat(l4), cmKids(l4), deep)
+fn cmSpans6(up: ColorSpan[], l5: ColorSpan[], deep: bool): ColorSpan[] = cmSpans7(up.concat(l5), cmKids(l5), deep)
+fn cmSpans7(up: ColorSpan[], l6: ColorSpan[], deep: bool): ColorSpan[] = cmSpans8(up.concat(l6), cmKids(l6), deep)
+fn cmSpans8(up: ColorSpan[], l7: ColorSpan[], deep: bool): ColorSpan[] = up.concat(l7).concat(deep ? cmKids(l7) : [])
+fn cmStep(w: ColorGamutWalk, codes: number[], spans: ColorSpan[], base: number, skip: number): ColorGamutWalk = cmStepNode(w, codes, spans, base + w.pos, skip)
+fn cmStepNode(w: ColorGamutWalk, codes: number[], spans: ColorSpan[], node: number, skip: number): ColorGamutWalk = cmStepRead(w, node + skip, cmSpanAt(spans, node), colorNum(codes, node + skip))
+fn cmStepRead(w: ColorGamutWalk, at: number, span: ColorSpan, code: number): ColorGamutWalk = cmStepBy(w, at, w.done or span.hi - span.lo <= 0.0001 ? 4 : w.inside and code >= 4 ? 1 : code % 4)
+fn cmStepBy(w: ColorGamutWalk, at: number, k: number): ColorGamutWalk = ColorGamutWalk(pos=(k == 2 or k == 4 ? w.pos : w.pos * 2 + (k == 0 ? 0 : 1)), inside=(w.inside and k != 3), last=(k == 0 or k == 2 or k == 3 ? at : w.last), done=(w.done or k == 2 or k == 4))
+fn cmWalk(w: ColorGamutWalk, codes: number[], spans: ColorSpan[], skip: number): ColorGamutWalk = cmWalk4(cmStep(cmStep(cmStep(w, codes, spans, 0, skip), codes, spans, 1, skip), codes, spans, 3, skip), codes, spans, skip)
+fn cmWalk4(w: ColorGamutWalk, codes: number[], spans: ColorSpan[], skip: number): ColorGamutWalk = cmStep(cmStep(cmStep(cmStep(w, codes, spans, 7, skip), codes, spans, 15, skip), codes, spans, 31, skip), codes, spans, 63, skip)
+fn cmMapOut(c: CssColor, gamut: string, l: number): ColorGamutProbe = l >= 1 or l <= 0 ? cmLitProbe(l >= 1 ? 1 : 0, gamut) : cmSearch(l, ((c.noneC ? 0 : c.c) * colorPi()) / 180, c.noneB ? 0 : c.b, gamut)
+fn cmLitProbe(v: number, gamut: string): ColorGamutProbe = ColorGamutProbe(code=0, lin=ColorTriple(a=v, b=v, c=v), lab=(v == 1 ? ColorTriple(a=1.0000000000000002, b=-0.0000000000000004996003610813204, c=0.00000000004803002440212367) : ColorTriple(a=0, b=0, c=0)))
+fn cmSearch(l: number, angle: number, chroma: number, gamut: string): ColorGamutProbe = cmSearchFrom(l, angle, gamut, cmSpans(0, chroma, false), chroma)
+fn cmSearchFrom(l: number, angle: number, gamut: string, spans: ColorSpan[], chroma: number): ColorGamutProbe = cmSearchFirst(l, angle, gamut, spans, [chroma].concat(spans.map(s => (s.lo + s.hi) / 2)).map(m => cmProbe(l, angle, m, gamut)))
+fn cmSearchFirst(l: number, angle: number, gamut: string, spans: ColorSpan[], probes: ColorGamutProbe[]): ColorGamutProbe = cmProbeAt(probes, 0).code % 4 != 0 ? cmProbeAt(probes, 0) : cmSearchOn(l, angle, gamut, spans, probes, cmWalk(ColorGamutWalk(pos=0, inside=true, last=0, done=false), probes.map(p => p.code), spans, 1))
+fn cmSearchOn(l: number, angle: number, gamut: string, spans: ColorSpan[], probes: ColorGamutProbe[], w: ColorGamutWalk): ColorGamutProbe = w.done ? cmProbeAt(probes, w.last) : cmSearchDeep(l, angle, gamut, cmProbeAt(probes, w.last), w, cmSpanAt(spans, 63 + floor(w.pos / 2)))
+fn cmSearchDeep(l: number, angle: number, gamut: string, before: ColorGamutProbe, w: ColorGamutWalk, parent: ColorSpan): ColorGamutProbe = cmSearchTwo(l, angle, gamut, before, w, cmSpans(w.pos % 2 == 1 ? (parent.lo + parent.hi) / 2 : parent.lo, w.pos % 2 == 1 ? parent.hi : (parent.lo + parent.hi) / 2, true))
+fn cmSearchTwo(l: number, angle: number, gamut: string, before: ColorGamutProbe, w: ColorGamutWalk, spans: ColorSpan[]): ColorGamutProbe = cmSearchEnd(before, spans.map(s => cmProbe(l, angle, (s.lo + s.hi) / 2, gamut)), spans, ColorGamutWalk(w, pos=0, last=0 - 1))
+fn cmSearchEnd(before: ColorGamutProbe, probes: ColorGamutProbe[], spans: ColorSpan[], w: ColorGamutWalk): ColorGamutProbe = cmSearchCodes(before, probes, spans, w, probes.map(p => p.code))
+fn cmSearchCodes(before: ColorGamutProbe, probes: ColorGamutProbe[], spans: ColorSpan[], w: ColorGamutWalk, codes: number[]): ColorGamutProbe = cmSearchLast(before, probes, cmStep(cmWalk(w, codes, spans, 0), codes, spans, 127, 0))
+fn cmSearchLast(before: ColorGamutProbe, probes: ColorGamutProbe[], w: ColorGamutWalk): ColorGamutProbe = w.last < 0 ? before : cmProbeAt(probes, w.last)
+fn toGamut(c: CssColor, gamut: string): CssColor = cmGamutIn(c, gamut, convertColor(c, "oklch"))
+fn cmGamutIn(c: CssColor, gamut: string, origin: CssColor): CssColor = cmGamutLit(c, gamut, origin, origin.noneA ? 0 : origin.a)
+fn cmGamutLit(c: CssColor, gamut: string, origin: CssColor, l: number): CssColor = l > 0 and l < 1 and colorOklchInside(origin, gamut) ? c : convertColor(cmMade(cmGamutSpace(gamut), cmGammaed(cmMapOut(origin, gamut, l).lin), c.alpha), c.space)
+fn colorDistance(first: CssColor, second: CssColor): number = cmApart([first, second].map(x => cmTriple(cmZero(convertColor(x, "oklab")))))
+fn cmApart(xs: ColorTriple[]): number = colorOklabApart(match xs.at(0) { case some(t) => t, case none => ColorTriple(a=0, b=0, c=0) }, match xs.at(1) { case some(t) => t, case none => ColorTriple(a=0, b=0, c=0) })
+fn contrastRatio(first: CssColor, second: CssColor): number = cmContrast([first, second].map(x => max(0, cmZero(convertColor(x, "xyz-d65")).b)))
+fn cmContrast(ls: number[]): number = (max(colorNum(ls, 0), colorNum(ls, 1)) + 0.05) / (min(colorNum(ls, 0), colorNum(ls, 1)) + 0.05)
+
+fn mixColor(first: CssColor, second: CssColor, amount: number, space: string, hue: string): CssColor = cmMixIn([first, second].map(x => convertColor(x, space == "" ? "oklab" : space)), min(1, max(0, amount)), space == "" ? "oklab" : space, hue == "" ? "shorter" : hue)
+fn cmMixIn(xs: CssColor[], w: number, space: string, method: string): CssColor = cmMixOf(cmAt(xs, 0), cmAt(xs, 1), w, space, method, cmAt(xs, 0).alpha + (cmAt(xs, 1).alpha - cmAt(xs, 0).alpha) * w)
+fn cmMixOf(a: CssColor, b: CssColor, w: number, space: string, method: string, alpha: number): CssColor = cmMixed(space, [0, 1, 2].map(i => cmMixAt(a, b, i, w, alpha, space == "hsl" or space == "hsv" or space == "hwb" ? 0 : space == "lch" or space == "oklch" ? 2 : 0 - 1, method)), alpha)
+fn cmMixAt(a: CssColor, b: CssColor, i: number, w: number, alpha: number, hueAt: number, method: string): ColorPickerRead = cmMissingAt(a, i) and cmMissingAt(b, i) ? ColorPickerRead(ok=true, value=0, missing=true) : ColorPickerRead(ok=true, value=cmMixValue(cmMissingAt(a, i) ? cmValueAt(b, i) : cmValueAt(a, i), cmMissingAt(b, i) ? cmValueAt(a, i) : cmValueAt(b, i), i == hueAt, w, a.alpha, b.alpha, alpha, method), missing=false)
+fn cmMixValue(from: number, to: number, hue: bool, w: number, aa: number, ba: number, alpha: number, method: string): number = hue ? cmMixHue(colorHue(from), colorHue(to), w, method) : alpha == 0 ? from + (to - from) * w : (from * aa + (to * ba - from * aa) * w) / alpha
+fn cmMixHue(f: number, s: number, w: number, method: string): number = cmMixHueOf(f + (cmHueBump(s - f, method, true) ? 360 : 0), s + (cmHueBump(s - f, method, false) ? 360 : 0), w)
+fn cmMixHueOf(start: number, end: number, w: number): number = colorHue(start + (end - start) * w)
+fn cmHueBump(delta: number, method: string, first: bool): bool = method == "shorter" ? (first ? delta > 180 : delta < -180) : method == "longer" ? (first ? delta > 0 and delta < 180 : delta > -180 and delta <= 0) : method == "increasing" ? (not first and delta < 0) : (first and delta > 0)
+fn cmMixed(space: string, reads: ColorPickerRead[], alpha: number): CssColor = CssColor(space=space, a=cmReadOf(reads, 0).value, b=cmReadOf(reads, 1).value, c=cmReadOf(reads, 2).value, alpha=alpha, noneA=cmReadOf(reads, 0).missing, noneB=cmReadOf(reads, 1).missing, noneC=cmReadOf(reads, 2).missing)
+fn cmReadOf(reads: ColorPickerRead[], at: number): ColorPickerRead = match reads.at(at) { case some(r) => r, case none => colorBad() }
+
+fn parseColor(text: string): option<CssColor> = text.length > 1000 ? none : cmRead(text.trim().toLowerCase())
+fn cmRead(v: string): option<CssColor> = v == "transparent" ? some(cmMade("srgb", ColorTriple(a=0, b=0, c=0), 0)) : v.startsWith("#") ? cmHex(v.slice(1)) : v.includes("(") ? cmCall(v, v.indexOf("(")) : cmNamed(v, colorNames())
+fn cmHex(digits: string): option<CssColor> = colorIsHex(digits) ? some(cmHexFull(digits.length < 5 ? digits.split("").map(d => `${d}${d}`).join("") : digits)) : none
+fn cmHexFull(full: string): CssColor = cmMade("srgb", ColorTriple(a=colorByte(full.slice(0, 2)), b=colorByte(full.slice(2, 4)), c=colorByte(full.slice(4, 6))), full.length > 6 ? colorByte(full.slice(6, 8)) : 1)
+fn cmNamed(name: string, table: string): option<CssColor> = cmNamedAt(name, table, colorLetters(name) ? table.indexOf(` ${name}:`) : 0 - 1)
+fn cmNamedAt(name: string, table: string, at: number): option<CssColor> = at < 0 ? none : some(cmHexFull(table.slice(at + name.length + 2, at + name.length + 8)))
+fn cmCall(v: string, open: number): option<CssColor> = open < 1 or not v.endsWith(")") or colorBroken(v) or not colorLetters(v.slice(0, open)) ? none : cmFunction(v.slice(0, open), v.slice(open + 1, v.length - 1).trim())
+fn cmFunction(name: string, body: string): option<CssColor> = cmChannelsFrom(name != "color" and body.includes(",") ? cmLegacy(cmFnSpace(name), body.split(",").map(p => p.trim())) : cmSlashed(name, body.split("/").map(p => p.trim())))
+fn cmFnSpace(name: string): string = name == "rgb" or name == "rgba" ? "srgb" : name == "hsl" or name == "hsla" ? "hsl" : name == "hwb" or name == "lab" or name == "lch" or name == "oklab" or name == "oklch" ? name : ""
+fn cmChannelsFrom(t: ColorTexts): option<CssColor> = cmChannels(t.space, t.kinds, t.texts, t.ok)
+fn cmLegacy(space: string, parts: string[]): ColorTexts = ColorTexts(space=space, kinds=space, texts=parts, ok=((space == "srgb" or space == "hsl") and parts.length >= 3 and parts.length <= 4 and not parts.includes("none")))
+fn cmSlashed(name: string, slash: string[]): ColorTexts = cmSlashedOf(name, slash, colorWords(colorAt(slash, 0)))
+fn cmSlashedOf(name: string, slash: string[], words: string[]): ColorTexts = cmSlashedWords(name, slash, words, name == "color" ? cmPredefinedSpace(colorAt(words, 0)) : cmFnSpace(name))
+fn cmSlashedWords(name: string, slash: string[], words: string[], space: string): ColorTexts = ColorTexts(space=space, kinds=(name == "color" ? "unit" : space), texts=(name == "color" ? words.slice(1) : words).concat(slash.slice(1)), ok=(space != "" and slash.length <= 2 and words.length == (name == "color" ? 4 : 3)))
+fn cmPredefinedSpace(name: string): string = name == "srgb" or name == "srgb-linear" or name == "display-p3" or name == "xyz-d65" or name == "xyz-d50" ? name : name == "xyz" ? "xyz-d65" : ""
+fn cmChannels(space: string, kinds: string, texts: string[], ok: bool): option<CssColor> = not ok ? none : cmChannelsRead(space, texts.map((t, i) => cmReadChannel(t, cmKind(kinds, i))))
+fn cmChannelsRead(space: string, reads: ColorPickerRead[]): option<CssColor> = reads.filter(r => not r.ok).length > 0 ? none : some(CssColor(space=space, a=cmReadOf(reads, 0).value, b=cmReadOf(reads, 1).value, c=cmReadOf(reads, 2).value, alpha=(reads.length > 3 ? (cmReadOf(reads, 3).missing ? 0 : cmReadOf(reads, 3).value) : 1), noneA=cmReadOf(reads, 0).missing, noneB=cmReadOf(reads, 1).missing, noneC=cmReadOf(reads, 2).missing))
+fn cmKind(kinds: string, at: number): string = at == 3 ? "alpha" : kinds == "srgb" ? "rgb" : kinds == "unit" ? "unit" : kinds == "lab" or kinds == "lch" ? (at == 0 ? "labL" : kinds == "lab" ? "labAB" : at == 1 ? "lchC" : "hue") : kinds == "oklab" or kinds == "oklch" ? (at == 0 ? "okL" : kinds == "oklab" ? "okAB" : at == 1 ? "okC" : "hue") : at == 0 ? "hue" : kinds == "hsl" and at == 1 ? "sat" : "pct"
+fn cmReadChannel(t: string, kind: string): ColorPickerRead = t == "none" ? ColorPickerRead(ok=true, value=0, missing=true) : cmReadSuffixed(t, colorSuffix(t), kind)
+fn cmReadSuffixed(t: string, suffix: string, kind: string): ColorPickerRead = cmReadToken(t.slice(0, t.length - suffix.length), suffix, kind)
+fn cmReadToken(digits: string, suffix: string, kind: string): ColorPickerRead = not colorNumeral(digits) ? colorBad() : cmReadNumber(parseNumber(digits), suffix, kind)
+fn cmReadNumber(n: option<number>, suffix: string, kind: string): ColorPickerRead = cmReadValue(match n { case some(x) => x, case none => 0 }, suffix, kind, n != none)
+fn cmReadValue(v: number, suffix: string, kind: string, ok: bool): ColorPickerRead = not ok ? colorBad() : kind == "hue" ? (suffix == "%" ? colorBad() : ColorPickerRead(ok=true, value=colorHue(v * (suffix == "grad" ? 0.9 : suffix == "rad" ? 180 / 3.141592653589793 : suffix == "turn" ? 360 : 1)), missing=false)) : suffix != "" and suffix != "%" ? colorBad() : ColorPickerRead(ok=true, value=cmBoundBy(suffix == "%" ? (v / 100) * cmPercentOf(kind) : v * (kind == "rgb" ? 1 / 255 : 1), kind), missing=false)
+fn cmPercentOf(kind: string): number = kind == "rgb" or kind == "unit" or kind == "alpha" or kind == "okL" ? 1 : kind == "labAB" ? 125 : kind == "lchC" ? 150 : kind == "okAB" or kind == "okC" ? 0.4 : 100
+fn cmBoundBy(v: number, kind: string): number = kind == "rgb" or kind == "alpha" or kind == "okL" ? min(1, max(0, v)) : kind == "labL" ? min(100, max(0, v)) : kind == "sat" or kind == "lchC" or kind == "okC" ? max(0, v) : v
+
+fn formatColor(c: CssColor, format: string): string = cmWrite(cmFitTo(c, cmTarget(c, format)), cmTarget(c, format))
+fn formatColorWith(c: CssColor, format: string, precision: number): string = cmWriteWith(cmFitTo(c, cmTarget(c, format)), cmTarget(c, format), precision)
+fn cmTarget(c: CssColor, format: string): string = format == "" ? (c.space == "hsv" ? "hsl" : c.space) : format
+fn cmFitTo(c: CssColor, target: string): CssColor = cmFitIn(c, target == "hex" ? "srgb" : target, target == "hex" or target == "srgb" or target == "hsl" or target == "hwb")
+fn cmFitIn(c: CssColor, space: string, bound: bool): CssColor = c.space == space ? (bound ? CssColor(c, a=(space == "srgb" and not c.noneA ? colorClip(c.a, 1) : c.a), b=(c.noneB ? c.b : colorClip(c.b, space == "srgb" ? 1 : 100)), c=(c.noneC ? c.c : colorClip(c.c, space == "srgb" ? 1 : 100))) : c) : cmZero(cmFitted(convertColor(c, bound ? "srgb" : space), space, bound))
+fn cmFitted(x: CssColor, space: string, bound: bool): CssColor = not bound ? x : cmFromSrgb(cmMade("srgb", cmClipT(cmTriple(cmZero(x))), x.alpha), space)
+fn cmFromSrgb(x: CssColor, space: string): CssColor = space == "hsl" ? cmSrgbToHsl(x) : space == "hwb" ? cmHsvToHwb(cmSrgbToHsv(x)) : x
+fn cmHexText(f: CssColor): string = `#${[f.noneA ? 0 : f.a, f.noneB ? 0 : f.b, f.noneC ? 0 : f.c].concat(f.alpha < 1 ? [f.alpha] : []).map(v => colorHexByte(v)).join("")}`
+fn cmCallName(target: string): string = target == "srgb" ? "rgb(" : target == "srgb-linear" or target == "display-p3" or target == "xyz-d65" or target == "xyz-d50" ? `color(${target} ` : `${target}(`
+fn cmBig(target: string, at: number): bool = target == "srgb" or target == "hsl" or target == "hwb" or target == "lab" or target == "lch" or (target == "oklch" and at == 2)
+fn cmUnit(target: string, at: number): string = (target == "hsl" or target == "hwb") and at > 0 ? "%" : ""
+fn cmWrite(f: CssColor, target: string): string = target == "hex" ? cmHexText(f) : `${cmCallName(target)}${[0, 1, 2].map(i => cmMissingAt(f, i) ? "none" : `${colorNumber(cmValueAt(f, i) * (target == "srgb" ? 255 : 1), not cmBig(target, i))}${cmUnit(target, i)}`).join(" ")}${f.alpha < 1 ? ` / ${colorNumber(f.alpha, true)}` : ""})`
+fn cmWriteWith(f: CssColor, target: string, precision: number): string = target == "hex" ? cmHexText(f) : `${cmCallName(target)}${[0, 1, 2].map(i => cmMissingAt(f, i) ? "none" : `${cmNumberWith(cmValueAt(f, i) * (target == "srgb" ? 255 : 1), cmBig(target, i), precision)}${cmUnit(target, i)}`).join(" ")}${f.alpha < 1 ? ` / ${cmNumberWith(f.alpha, false, precision)}` : ""})`
+fn cmNumberWith(v: number, big: bool, precision: number): string = colorZero(cmTrimText(numberFixed(v, max(0, precision - (big ? 3 : 1)))))
+fn cmTrimText(t: string): string = not t.includes(".") ? t : colorDot(t.slice(0, match range(t.length).filter(i => t.slice(i, i + 1) != "0").at(-1) { case some(i) => i + 1, case none => 0 }))
+fn colorWriteOklch(c: CssColor): string = cmWrite(c, "oklch")
+fn colorFormatOklch(c: CssColor, format: string): string = cmWrite(format == "oklch" ? c : cmOklchFitted(cmOklchLab(c), c.alpha, format), format)
+fn cmOklchFitted(lab: ColorTriple, alpha: number, format: string): CssColor = format == "oklab" ? cmMade("oklab", lab, alpha) : cmRgbFitted(cmOklabToRgb(lab, format == "display-p3" ? "p3" : "srgb"), alpha, format)
+fn cmRgbFitted(rgb: ColorTriple, alpha: number, format: string): CssColor = format == "display-p3" ? cmMade("display-p3", rgb, alpha) : cmZero(cmFromSrgb(cmMade("srgb", cmClipT(rgb), alpha), format == "hex" ? "srgb" : format))
+fn colorOklchLab(c: CssColor): ColorTriple = cmOklchLab(c)
+fn colorToOklch(c: CssColor): CssColor = c.space == "oklch" ? c : c.space == "oklab" ? cmToPolar(cmZero(c), "oklch", 0.000004) : colorOklchOf(cmLmsToOklab(cmTripleOf(cmList(cmXyzToLms(cmTriple(cmUpTo(cmZero(c), "xyz-d65")))).map(v => colorCbrt(v)))), c.alpha)

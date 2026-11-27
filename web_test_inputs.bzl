@@ -67,6 +67,21 @@ WEB_TEST_CONTRACTS = {
         "input.contract",
         "label.contract",
     ],
+    "color-math": [
+        "color-math.contract",
+        "number.contract",
+    ],
+    "color-picker": [
+        "color-math.contract",
+        "color-picker.contract",
+        "number.contract",
+        "popover.contract",
+    ],
+    "color-picker-alone": [
+        "color-math.contract",
+        "color-picker.contract",
+        "number.contract",
+    ],
     "combobox": [
         "combobox.contract",
         "label.contract",
@@ -141,6 +156,13 @@ WEB_TEST_CONTRACTS = {
         "label.contract",
         "otp-input.contract",
         "radio.contract",
+    ],
+    "file-input": [
+        "announce.contract",
+        "file-input.contract",
+    ],
+    "file-input-alone": [
+        "file-input.contract",
     ],
     "focus": [
         "focus.contract",
@@ -316,6 +338,8 @@ WEB_TEST_CONTRACTS = {
         "calendar.contract",
         "checkbox.contract",
         "collapsible.contract",
+        "color-math.contract",
+        "color-picker.contract",
         "combobox.contract",
         "command.contract",
         "date-input.contract",
@@ -324,6 +348,7 @@ WEB_TEST_CONTRACTS = {
         "dialog.contract",
         "drawer.contract",
         "field.contract",
+        "file-input.contract",
         "focus.contract",
         "hover-card.contract",
         "index.contract",

@@ -1,0 +1,987 @@
+use numberFigure, numberPrecise from "./number.contract"
+use ColorPickerRead, ColorTriple, CssColor, colorPi, colorOklabApart, colorOklchLab, colorToOklch, colorOklchOf, colorSrgbToOklab, colorOklchShown, colorWriteOklch, colorFormatOklch, convertColor, parseColor, colorAt, colorBad, colorBroken, colorByte, colorClip, colorDigit, colorDot, colorExponent, colorHexByte, colorHexDigits, colorHslPart, colorHsvPart, colorHue, colorIsHex, colorLetters, colorMantissa, colorMantissaOf, colorNames, colorNum, colorNumber, colorNumeral, colorNumeralParts, colorRgbHue, colorSpaces, colorSuffix, colorTrim, colorTrim1, colorTrim2, colorTrim3, colorUnsigned, colorWords, colorZero from "./color-math.contract"
+
+shape ColorPickerColor
+  space: string
+  a: number
+  b: number
+  c: number
+  alpha: number
+  missing: bool
+
+fn colorOf(space: string, a: number, b: number, c: number, alpha: number, missing: bool): ColorPickerColor = ColorPickerColor(space=space, a=a, b=b, c=c, alpha=alpha, missing=missing)
+
+fn colorHsvToHwb(c: ColorPickerColor): ColorPickerColor = colorOf("hwb", c.a, (100 - c.b) * (c.c / 100), 100 - c.c, c.alpha, c.missing)
+fn colorHwbToHsv(c: ColorPickerColor): ColorPickerColor = c.b + c.c >= 100 ? colorOf("hsv", c.a, 0, (c.b / (c.b + c.c)) * 100, c.alpha, false) : colorOf("hsv", c.a, 100 - c.c == 0 ? 0 : (1 - c.b / (100 - c.c)) * 100, 100 - c.c, c.alpha, false)
+fn colorPlain(c: ColorPickerColor): ColorPickerColor = c.missing ? colorOf(c.space, 0, c.b, c.c, c.alpha, false) : c
+fn colorSrgbOf(c: ColorPickerColor): ColorPickerColor = c.space == "srgb" ? colorPlain(c) : colorSrgbFrom(c.space == "hwb" ? colorHwbToHsv(colorPlain(c)) : colorPlain(c))
+fn colorSrgbFrom(c: ColorPickerColor): ColorPickerColor = colorSrgbParts([0, 1, 2].map(i => c.space == "hsl" ? colorHslPart(colorNum([0, 8, 4], i), c.a, c.b / 100, c.c / 100) : colorHsvPart(colorNum([5, 3, 1], i), c.a, c.b / 100, c.c / 100)), c.alpha)
+fn colorSrgbParts(xs: number[], alpha: number): ColorPickerColor = colorOf("srgb", colorNum(xs, 0), colorNum(xs, 1), colorNum(xs, 2), alpha, false)
+fn colorFromSrgb(c: ColorPickerColor, space: string): ColorPickerColor = space == "srgb" ? c : colorFromRgb(c, space, max(max(c.a, c.b), c.c), min(min(c.a, c.b), c.c))
+fn colorFromRgb(c: ColorPickerColor, space: string, mx: number, mn: number): ColorPickerColor = colorFromHue(c, space, mx, mn, mx - mn < 0.0000001, mx - mn < 0.0000001 ? 0 : colorRgbHue(c.a, c.b, c.c, mx, mx - mn))
+fn colorFromHue(c: ColorPickerColor, space: string, mx: number, mn: number, gray: bool, hue: number): ColorPickerColor = space == "hsl" ? colorToHsl(hue, (mx + mn) / 2, mx, c.alpha, gray) : colorHwbOr(space, colorOf("hsv", gray ? 0 : colorHue(hue), gray or mx == 0 ? 0 : ((mx - mn) / mx) * 100, mx * 100, c.alpha, gray))
+fn colorToHsl(hue: number, l: number, mx: number, alpha: number, gray: bool): ColorPickerColor = colorToHslSat(hue, l, gray or l == 0 or l == 1 ? 0 : (mx - l) / min(l, 1 - l), alpha, gray)
+fn colorToHslSat(hue: number, l: number, s: number, alpha: number, missing: bool): ColorPickerColor = colorOf("hsl", missing ? 0 : colorHue(s < 0 ? hue + 180 : hue), (s < 0 ? 0 - s : s) * 100, l * 100, alpha, missing)
+fn colorHwbOr(space: string, c: ColorPickerColor): ColorPickerColor = space == "hwb" ? colorHsvToHwb(c) : c
+fn colorConvert(c: ColorPickerColor, space: string): ColorPickerColor = c.space == space ? c : c.space == "hwb" and space == "hsv" ? colorHwbToHsv(colorPlain(c)) : c.space == "hsv" and space == "hwb" ? colorHsvToHwb(colorPlain(c)) : colorFromSrgb(colorSrgbOf(c), space)
+
+fn colorWithin(v: number): bool = v >= 0 - 0.000075 and v <= 1.000075
+fn colorSpecial(rgb: ColorPickerColor): bool = (rgb.a >= 1 and rgb.b >= 1 and rgb.c >= 1) or (rgb.a <= 0 and rgb.b <= 0 and rgb.c <= 0) or not (colorWithin(rgb.a) and colorWithin(rgb.b) and colorWithin(rgb.c))
+fn colorReplaced(rgb: ColorPickerColor): ColorPickerColor = rgb.a >= 1 and rgb.b >= 1 and rgb.c >= 1 ? colorOf("srgb", 1, 1, 1, rgb.alpha, false) : rgb.a <= 0 and rgb.b <= 0 and rgb.c <= 0 ? colorOf("srgb", 0, 0, 0, rgb.alpha, false) : colorOf("srgb", colorClip(rgb.a, 1), colorClip(rgb.b, 1), colorClip(rgb.c, 1), rgb.alpha, false)
+fn colorIn(c: ColorPickerColor, space: string): ColorPickerColor = colorInFrom(c, space, colorSrgbOf(c))
+fn colorInFrom(c: ColorPickerColor, space: string, rgb: ColorPickerColor): ColorPickerColor = colorInPick(c, space, colorSpecial(rgb), c.space == "hwb" and space == "hsv", rgb)
+fn colorInPick(c: ColorPickerColor, space: string, special: bool, direct: bool, rgb: ColorPickerColor): ColorPickerColor = not special and c.space == space ? c : colorInDirect(direct, not special and direct ? c : colorFromSrgb(special ? colorReplaced(rgb) : rgb, direct ? "hwb" : space))
+fn colorInDirect(direct: bool, y: ColorPickerColor): ColorPickerColor = direct ? colorHwbToHsv(colorPlain(y)) : y
+
+fn colorHexOf(digits: string): ColorPickerColor = colorHexFull(digits.length < 5 ? digits.split("").map(d => `${d}${d}`).join("") : digits)
+fn colorHexFull(full: string): ColorPickerColor = colorOf("srgb", colorByte(full.slice(0, 2)), colorByte(full.slice(2, 4)), colorByte(full.slice(4, 6)), full.length > 6 ? colorByte(full.slice(6, 8)) : 1, false)
+fn colorNamed(name: string): option<ColorPickerColor> = colorLetters(name) and colorNames().indexOf(` ${name}:`) >= 0 ? some(colorHexFull(colorNames().slice(colorNames().indexOf(` ${name}:`) + name.length + 2, colorNames().indexOf(` ${name}:`) + name.length + 8))) : none
+
+fn colorReadChannel(t: string, kind: string): ColorPickerRead = t == "none" ? ColorPickerRead(ok=true, value=0, missing=true) : colorReadToken(t.slice(0, t.length - colorSuffix(t).length), colorSuffix(t), kind)
+fn colorReadToken(digits: string, suffix: string, kind: string): ColorPickerRead = not colorNumeral(digits) ? colorBad() : colorReadValue(match parseNumber(digits) { case some(n) => n, case none => 0 }, suffix, kind, parseNumber(digits) != none)
+fn colorReadValue(v: number, suffix: string, kind: string, ok: bool): ColorPickerRead = not ok ? colorBad() : kind == "hue" ? (suffix == "%" ? colorBad() : ColorPickerRead(ok=true, value=colorHue(v * (suffix == "grad" ? 0.9 : suffix == "rad" ? 180 / 3.141592653589793 : suffix == "turn" ? 360 : 1)), missing=false)) : suffix != "" and suffix != "%" ? colorBad() : ColorPickerRead(ok=true, value=colorBound(suffix == "%" ? (v / 100) * colorPercentOf(kind) : v * colorNumberOf(kind), kind), missing=false)
+fn colorNumberOf(kind: string): number = kind == "rgb" ? 1 / 255 : 1
+fn colorPercentOf(kind: string): number = kind == "rgb" or kind == "unit" or kind == "alpha" ? 1 : 100
+fn colorBound(v: number, kind: string): number = kind == "rgb" or kind == "alpha" ? min(1, max(0, v)) : kind == "sat" ? max(0, v) : v
+fn colorKind(space: string, at: number): string = at == 3 ? "alpha" : space == "srgb" ? "rgb" : space == "unit" ? "unit" : at == 0 ? "hue" : space == "hsl" and at == 1 ? "sat" : "pct"
+fn colorChannels(space: string, texts: string[]): option<ColorPickerColor> = colorChannelsRead(space, texts.map((t, i) => colorReadChannel(t, colorKind(space, i))))
+fn colorChannelsRead(space: string, reads: ColorPickerRead[]): option<ColorPickerColor> = reads.filter(r => not r.ok).length > 0 ? none : some(colorOf(space == "unit" ? "srgb" : space, colorReadAt(reads, 0), colorReadAt(reads, 1), colorReadAt(reads, 2), reads.length > 3 ? (match reads.at(3) { case some(r) => r.missing ? 0 : r.value, case none => 1 }) : 1, match reads.at(0) { case some(r) => r.missing, case none => false }))
+fn colorReadAt(reads: ColorPickerRead[], at: number): number = match reads.at(at) { case some(r) => r.value, case none => 0 }
+fn colorSpaceOf(name: string): string = name == "color" ? "unit" : name == "rgb" or name == "rgba" ? "srgb" : name == "hsl" or name == "hsla" ? "hsl" : name == "hwb" ? "hwb" : ""
+fn colorTexts(space: string, body: string): string[] = colorTextsOf(space, body.includes(","), body.split(",").map(p => p.trim()), body.split("/").map(p => p.trim()))
+fn colorTextsOf(space: string, legacy: bool, comma: string[], slash: string[]): string[] = legacy and space != "unit" ? (space == "hwb" or comma.length > 4 or comma.includes("none") or comma.length < 3 ? [] : comma) : colorSlashed(space, slash, colorWords(colorAt(slash, 0)))
+fn colorSlashed(space: string, slash: string[], words: string[]): string[] = slash.length > 2 ? [] : space == "unit" ? (colorAt(words, 0) != "srgb" or words.length != 4 ? [] : words.slice(1).concat(slash.slice(1))) : words.length != 3 ? [] : words.concat(slash.slice(1))
+fn colorFunction(name: string, body: string): option<ColorPickerColor> = colorFunctionOf(colorSpaceOf(name), colorTexts(colorSpaceOf(name), body))
+fn colorFunctionOf(space: string, texts: string[]): option<ColorPickerColor> = space == "" or texts.length < 3 ? none : colorChannels(space, texts)
+fn colorCall(v: string, open: number): option<ColorPickerColor> = open < 1 or not v.endsWith(")") or colorBroken(v) or not colorLetters(v.slice(0, open)) ? none : colorFunction(v.slice(0, open), v.slice(open + 1, v.length - 1).trim())
+fn colorRead(v: string): option<ColorPickerColor> = v == "transparent" ? some(colorOf("srgb", 0, 0, 0, 0, false)) : v.startsWith("#") ? (colorIsHex(v.slice(1)) ? some(colorHexOf(v.slice(1))) : none) : v.includes("(") ? colorCall(v, v.indexOf("(")) : colorNamed(v)
+fn colorParse(text: string): option<ColorPickerColor> = text.length > 1000 ? none : colorRead(text.trim().toLowerCase())
+
+fn colorClamped(c: ColorPickerColor, space: string): ColorPickerColor = space == "srgb" ? colorOf("srgb", colorClip(c.a, 1), colorClip(c.b, 1), colorClip(c.c, 1), c.alpha, c.missing) : colorOf(c.space, c.a, colorClip(c.b, 100), colorClip(c.c, 100), c.alpha, c.missing)
+fn colorFit(c: ColorPickerColor, space: string): ColorPickerColor = c.space == space ? colorClamped(c, space) : colorPlain(colorFromSrgb(colorClamped(colorSrgbOf(c), "srgb"), space))
+fn colorFormat(c: ColorPickerColor, format: string): string = colorWrite(colorFit(c, format == "hex" ? "srgb" : format), format)
+fn colorWrite(c: ColorPickerColor, format: string): string = format == "hex" ? `#${[c.missing ? 0 : c.a, c.b, c.c].concat(c.alpha < 1 ? [c.alpha] : []).map(v => colorHexByte(v)).join("")}` : `${format == "srgb" ? "rgb" : format}(${[c.a, c.b, c.c].concat(c.alpha < 1 ? [c.alpha] : []).map((v, i) => i == 0 and c.missing ? "none" : `${i == 3 ? " / " : i == 0 ? "" : " "}${colorNumber(format == "srgb" and i < 3 ? v * 255 : v, i == 3)}${format != "srgb" and i > 0 and i < 3 ? "%" : ""}`).join("")})`
+fn colorCss(c: ColorPickerColor): string = colorFormat(c, c.space == "hsv" ? "hsl" : c.space)
+fn colorNear(x: number, y: number, by: number): bool = x - y < by and y - x < by
+fn colorFigure(v: number): number = numberFigure(v.toFixed(4))
+
+shape ColorPickerChannel
+  name: string
+  label: string
+  index: number
+  max: number
+  step: number
+  scale: number
+  unit: string
+
+shape ColorPickerValue
+  value: string
+  request: string
+  space: string
+  format: string
+  color: ColorPickerColor
+  disabled: bool
+  readOnly: bool
+  direction: string
+
+shape ColorPickerPoint
+  x: number
+  y: number
+
+shape ColorPickerKeyMove
+  key: string
+  shift: bool
+  any: bool
+  next: ColorPickerValue
+
+shape ColorSwatchItem
+  value: string
+  label: string
+
+shape ColorSwatchRead
+  ok: bool
+  written: ColorPickerColor
+  color: ColorPickerColor
+
+shape ColorSwatchStage
+  views: ColorSwatchView[]
+  stop: number
+
+shape ColorSwatchView
+  index: number
+  value: string
+  label: string
+  selected: bool
+  css: string
+  next: ColorPickerValue
+
+shape OklchColorPickerValue
+  value: string
+  request: string
+  format: string
+  gamut: string
+  color: CssColor
+  shown: CssColor
+  out: bool
+  disabled: bool
+  readOnly: bool
+  direction: string
+
+shape OklchSwatchView
+  index: number
+  value: string
+  label: string
+  selected: bool
+  css: string
+  ok: bool
+  color: CssColor
+
+shape OklchSwatchStage
+  views: OklchSwatchView[]
+  stop: number
+
+fn colorPickerSpace(space: string): string = space == "hsl" or space == "srgb" ? space : "hsv"
+fn colorPickerFormatOf(space: string, format: string): string = format == "hex" or format == "srgb" or format == "hsl" or format == "hwb" ? format : space == "hsv" ? "hex" : space
+fn colorPickerSpec(name: string, label: string, index: number, max: number, scale: number, unit: string): ColorPickerChannel = ColorPickerChannel(name=name, label=label, index=index, max=max, step=1, scale=scale, unit=unit)
+fn colorPickerChannel(space: string, name: string): ColorPickerChannel = name == "alpha" ? colorPickerSpec("alpha", "Alpha", 3, 100, 100, "%") : space == "srgb" ? (name == "red" ? colorPickerSpec("red", "Red", 0, 255, 255, "") : name == "green" ? colorPickerSpec("green", "Green", 1, 255, 255, "") : colorPickerSpec("blue", "Blue", 2, 255, 255, "")) : name == "saturation" ? colorPickerSpec("saturation", "Saturation", 1, 100, 1, "%") : space == "hsl" and name == "lightness" ? colorPickerSpec("lightness", "Lightness", 2, 100, 1, "%") : space == "hsv" and name == "brightness" ? colorPickerSpec("brightness", "Brightness", 2, 100, 1, "%") : colorPickerSpec("hue", "Hue", 0, 360, 1, "°")
+fn colorPickerAxisX(space: string, name: string): ColorPickerChannel = colorPickerChannel(space, name == "" ? (space == "srgb" ? "red" : "saturation") : name)
+fn colorPickerAxisY(space: string, name: string): ColorPickerChannel = colorPickerChannel(space, name == "" ? (space == "srgb" ? "green" : space == "hsl" ? "lightness" : "brightness") : name)
+fn colorPickerCoord(c: ColorPickerColor, index: number): number = index == 3 ? c.alpha : index == 0 ? (c.missing ? 0 : c.a) : index == 1 ? c.b : c.c
+fn colorPickerRead(c: ColorPickerColor, spec: ColorPickerChannel): number = colorFigure(colorPickerCoord(c, spec.index) * spec.scale)
+fn colorPickerWith(c: ColorPickerColor, spec: ColorPickerChannel, value: number): ColorPickerColor = colorPickerWithCoord(c, spec.index, min(spec.max, max(0, value)) / spec.scale)
+fn colorPickerWithCoord(c: ColorPickerColor, index: number, coord: number): ColorPickerColor = index == 3 ? colorOf(c.space, c.a, c.b, c.c, coord, c.missing) : index == 0 ? colorOf(c.space, coord, c.b, c.c, c.alpha, false) : index == 1 ? colorOf(c.space, c.a, coord, c.c, c.alpha, c.missing) : colorOf(c.space, c.a, c.b, coord, c.alpha, c.missing)
+fn colorPickerBlack(space: string): ColorPickerColor = colorOf(space, 0, 0, 0, 1, space != "srgb")
+fn colorPickerBlackText(space: string, format: string): string = format == "hex" ? "#000000" : format == "srgb" ? "rgb(0 0 0)" : format == "hwb" ? "hwb(0 0% 100%)" : space == "hsl" ? "hsl(none 0% 0%)" : "hsl(0 0% 0%)"
+fn colorPickerValue(text: string, space: string, format: string, disabled: bool, readOnly: bool, direction: string): ColorPickerValue = colorPickerStart(text, colorPickerSpace(space), format, disabled, readOnly, direction)
+fn colorPickerStart(text: string, space: string, format: string, disabled: bool, readOnly: bool, direction: string): ColorPickerValue = colorPickerMade(text, space, colorPickerFormatOf(space, format), match colorParse(text) { case some(c) => colorIn(c, space), case none => colorPickerBlack(space) }, disabled, readOnly, direction)
+fn colorPickerMade(text: string, space: string, format: string, color: ColorPickerColor, disabled: bool, readOnly: bool, direction: string): ColorPickerValue = ColorPickerValue(value=(text == "" ? colorPickerBlackText(space, format) : text), request="", space=space, format=format, color=color, disabled=disabled, readOnly=readOnly, direction=direction)
+fn colorPickerSetValue(p: ColorPickerValue, text: string): ColorPickerValue = text == p.value ? p : text == colorFormat(p.color, p.format) ? ColorPickerValue(p, value=text) : ColorPickerValue(p, value=text, color=(match colorParse(text) { case some(c) => colorIn(c, p.space), case none => p.color }))
+fn colorPickerSetFormat(p: ColorPickerValue, format: string): ColorPickerValue = ColorPickerValue(p, format=colorPickerFormatOf(p.space, format), value=colorFormat(p.color, colorPickerFormatOf(p.space, format)))
+fn colorPickerSetSpace(p: ColorPickerValue, space: string): ColorPickerValue = colorPickerSpaced(p, colorPickerSpace(space), colorIn(p.color, colorPickerSpace(space)))
+fn colorPickerSpaced(p: ColorPickerValue, space: string, kept: ColorPickerColor): ColorPickerValue = ColorPickerValue(p, space=space, color=kept)
+fn colorPickerMove(p: ColorPickerValue, c: ColorPickerColor): ColorPickerValue = ColorPickerValue(p, color=c, value=colorFormat(c, p.format))
+fn colorPickerLocked(p: ColorPickerValue): bool = p.disabled or p.readOnly
+fn colorPickerCss(p: ColorPickerValue): string = colorCss(p.color)
+fn colorPickerChoose(p: ColorPickerValue, text: string): ColorPickerValue = match colorParse(text) { case some(c) => colorPickerMove(p, colorIn(c, p.space)), case none => p }
+fn colorPickerSelected(p: ColorPickerValue, text: string): bool = match colorParse(text) { case some(c) => colorPickerSame(colorPickerOklab(colorIn(c, p.space)), colorPickerOklab(p.color), colorIn(c, p.space).alpha, p.color.alpha), case none => false }
+fn colorPickerSnap(value: number, spec: ColorPickerChannel): number = min(spec.max, max(0, round(numberPrecise(value))))
+fn colorPickerSetChannel(p: ColorPickerValue, spec: ColorPickerChannel, value: number): ColorPickerValue = colorPickerSnap(value, spec) == colorPickerRead(p.color, spec) ? p : colorPickerMove(p, colorPickerWith(p.color, spec, colorPickerSnap(value, spec)))
+fn colorPickerSetPoint(p: ColorPickerValue, x: ColorPickerChannel, y: ColorPickerChannel, at: ColorPickerPoint): ColorPickerValue = colorPickerSnap(at.x, x) == colorPickerRead(p.color, x) and colorPickerSnap(at.y, y) == colorPickerRead(p.color, y) ? p : colorPickerMove(p, colorPickerWith(colorPickerWith(p.color, x, colorPickerSnap(at.x, x)), y, colorPickerSnap(at.y, y)))
+fn colorPickerKeyNames(): string[] = ["ArrowUp", "ArrowDown", "ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "ArrowRight", "ArrowLeft", "PageUp", "PageDown", "Home", "End"]
+fn colorPickerSliderTarget(k: string, shift: bool, rtl: bool, value: number, spec: ColorPickerChannel): number = k == "ArrowUp" ? value + spec.step * (shift ? 10 : 1) : k == "ArrowDown" ? value - spec.step * (shift ? 10 : 1) : k == "ArrowRight" ? value + (rtl ? 0 - 1 : 1) * spec.step * (shift ? 10 : 1) : k == "ArrowLeft" ? value - (rtl ? 0 - 1 : 1) * spec.step * (shift ? 10 : 1) : k == "PageUp" ? value + spec.max / 10 : k == "PageDown" ? value - spec.max / 10 : k == "Home" ? 0 : spec.max
+fn colorPickerSliderKeys(p: ColorPickerValue, spec: ColorPickerChannel, now: number): ColorPickerKeyMove[] = colorPickerKeyNames().map((k, i) => ColorPickerKeyMove(key=k, shift=(i >= 4 and i < 8), any=(i >= 8), next=colorPickerSetChannel(p, spec, colorPickerSliderTarget(k, i >= 4 and i < 8, p.direction == "rtl", now, spec))))
+fn colorPickerAreaTarget(k: string, shift: bool, rtl: bool, xv: number, yv: number, x: ColorPickerChannel, y: ColorPickerChannel): ColorPickerPoint = k == "ArrowLeft" or k == "ArrowRight" ? ColorPickerPoint(x=xv + (k == "ArrowRight" ? 1 : 0 - 1) * (rtl ? 0 - 1 : 1) * x.step * (shift ? 10 : 1), y=yv) : k == "ArrowUp" or k == "ArrowDown" ? ColorPickerPoint(x=xv, y=yv + (k == "ArrowUp" ? 1 : 0 - 1) * y.step * (shift ? 10 : 1)) : k == "PageUp" or k == "PageDown" ? ColorPickerPoint(x=xv, y=yv + ((k == "PageUp" ? 1 : 0 - 1) * y.max) / 10) : k == "Home" ? ColorPickerPoint(x=0, y=yv) : ColorPickerPoint(x=x.max, y=yv)
+fn colorPickerAreaKeys(p: ColorPickerValue, x: ColorPickerChannel, y: ColorPickerChannel, xv: number, yv: number): ColorPickerKeyMove[] = colorPickerKeyNames().map((k, i) => ColorPickerKeyMove(key=k, shift=(i >= 4 and i < 8), any=(i >= 8), next=colorPickerSetPoint(p, x, y, colorPickerAreaTarget(k, i >= 4 and i < 8, p.direction == "rtl", xv, yv, x, y))))
+fn colorPickerKeyFor(moves: ColorPickerKeyMove[], k: string, shift: bool): option<ColorPickerKeyMove> = moves.filter(m => m.key == k and (m.any or m.shift == shift)).at(0)
+fn colorPickerFraction(along: number, length: number): number = min(1, max(0, length != 0 ? along / length : 0))
+fn colorPickerUnit(f: number): number = min(1, max(0, f))
+fn colorPickerAreaAt(cx: number, cy: number, left: number, top: number, width: number, height: number, rtl: bool, x: ColorPickerChannel, y: ColorPickerChannel): ColorPickerPoint = ColorPickerPoint(x=colorPickerUnit(rtl ? 1 - (width != 0 ? (cx - left) / width : 0) : (width != 0 ? (cx - left) / width : 0)) * x.max, y=colorPickerUnit(height != 0 ? 1 - (cy - top) / height : 0) * y.max)
+fn colorPickerSliderAt(cx: number, cy: number, left: number, top: number, width: number, height: number, rtl: bool, vertical: bool, spec: ColorPickerChannel): number = (vertical ? colorPickerFraction(top + height - cy, height) : rtl ? min(1, max(0, 1 - (width != 0 ? (cx - left) / width : 0))) : colorPickerFraction(cx - left, width)) * spec.max
+fn colorPickerPercent(value: number, max: number): number = round((value / max) * 10000) / 100
+fn colorPickerValueText(value: number, spec: ColorPickerChannel): string = colorPickerWorded(numberFigure(value.toFixed(0)), spec.unit)
+fn colorPickerWorded(n: number, unit: string): string = unit == "°" ? `${n} ${n == 1 ? "degree" : "degrees"}` : `${n}${unit}`
+fn colorPickerAreaText(xv: number, yv: number, x: ColorPickerChannel, y: ColorPickerChannel): string = `${x.label} ${colorPickerValueText(xv, x)}, ${y.label} ${colorPickerValueText(yv, y)}`
+fn colorPickerAreaLabel(x: ColorPickerChannel, y: ColorPickerChannel): string = `${x.label} and ${y.label.toLowerCase()}`
+fn colorPickerGradient(c: ColorPickerColor, spec: ColorPickerChannel, direction: string): string = `linear-gradient(${direction}, ${range(spec.unit == "°" ? 13 : spec.index == 3 ? 2 : 5).map(at => colorCss(colorPickerStop(colorPickerWith(c, spec, (spec.max * at) / ((spec.unit == "°" ? 13 : spec.index == 3 ? 2 : 5) - 1)), spec.index == 3))).join(", ")})`
+fn colorPickerStop(c: ColorPickerColor, keepAlpha: bool): ColorPickerColor = keepAlpha ? c : colorOf(c.space, c.a, c.b, c.c, 1, c.missing)
+fn colorPickerAreaGradient(c: ColorPickerColor, x: string, y: string, rtl: bool): string = (c.space != "hsv" and c.space != "hsl") or x != "saturation" or (y != "brightness" and y != "lightness") ? "none" : c.space == "hsv" ? `linear-gradient(to top, #000, transparent), linear-gradient(${rtl ? "to left" : "to right"}, #fff, hsl(${round(colorPickerCoord(c, 0) * 100) / 100} 100% 50%))` : `linear-gradient(to top, #000, transparent, #fff), linear-gradient(${rtl ? "to left" : "to right"}, hsl(${round(colorPickerCoord(c, 0) * 100) / 100} 0% 50%), hsl(${round(colorPickerCoord(c, 0) * 100) / 100} 100% 50%))`
+fn colorPickerSliderGradient(p: ColorPickerValue, spec: ColorPickerChannel, vertical: bool): string = colorPickerGradient(p.color, spec, vertical ? "to top" : p.direction == "rtl" ? "to left" : "to right")
+fn colorPickerStep(value: number): string = `${numberFigure(value.toFixed(0))}`
+fn colorPickerOklab(c: ColorPickerColor): ColorTriple = colorPickerOklabOf(colorSrgbOf(c))
+fn colorPickerOklabOf(c: ColorPickerColor): ColorTriple = colorSrgbToOklab(ColorTriple(a=c.a, b=c.b, c=c.c))
+fn colorPickerSame(lab: ColorTriple, other: ColorTriple, alpha: number, otherAlpha: number): bool = colorOklabApart(lab, other) < 0.002 and colorNear(alpha, otherAlpha, 0.005)
+fn colorPickerLabAt(labs: ColorTriple[], at: number): ColorTriple = match labs.at(at) { case some(t) => t, case none => ColorTriple(a=0, b=0, c=0) }
+fn colorPickerSwatches(p: ColorPickerValue, items: ColorSwatchItem[]): ColorSwatchView[] = colorPickerSwatchesIn(p, items, items.map(s => colorPickerSwatchRead(p, colorParse(s.value))))
+fn colorPickerSwatchRead(p: ColorPickerValue, parsed: option<ColorPickerColor>): ColorSwatchRead = match parsed { case some(c) => ColorSwatchRead(ok=true, written=c, color=colorIn(c, p.space)), case none => ColorSwatchRead(ok=false, written=p.color, color=p.color) }
+fn colorPickerReadAt(reads: ColorSwatchRead[], at: number, p: ColorPickerValue): ColorSwatchRead = match reads.at(at) { case some(r) => r, case none => ColorSwatchRead(ok=false, written=p.color, color=p.color) }
+fn colorPickerSwatchesIn(p: ColorPickerValue, items: ColorSwatchItem[], reads: ColorSwatchRead[]): ColorSwatchView[] = colorPickerSwatchesLab(p, items, reads, [p.color].concat(reads.map(r => r.color)).concat(reads.map(r => r.written)).map(c => colorPickerOklab(c)))
+fn colorPickerSwatchesLab(p: ColorPickerValue, items: ColorSwatchItem[], reads: ColorSwatchRead[], labs: ColorTriple[]): ColorSwatchView[] = items.map((s, i) => colorPickerSwatchIn(p, s, i, colorPickerReadAt(reads, i, p), colorPickerLabAt(labs, i + 1), colorPickerLabAt(labs, 0), colorPickerLabAt(labs, items.length + 1 + i)))
+fn colorPickerSwatchIn(p: ColorPickerValue, s: ColorSwatchItem, i: number, r: ColorSwatchRead, lab: ColorTriple, picked: ColorTriple, written: ColorTriple): ColorSwatchView = ColorSwatchView(index=i, value=s.value, label=(s.label != "" ? s.label : r.ok ? describeOklch(colorOklchOf(written, r.written.alpha)) : s.value), selected=(r.ok and colorPickerSame(lab, picked, r.color.alpha, p.color.alpha)), css=(r.ok ? s.value : "transparent"), next=(r.ok ? colorPickerMove(p, r.color) : p))
+fn describeOklch(c: CssColor): string = c.alpha == 0 ? "transparent" : colorPickerNamed(c.noneA ? 0 : c.a, c.noneB ? 0 : c.b, c.noneC ? 0 : c.c, c.alpha < 1 ? `, ${round(c.alpha * 100)}% opaque` : "")
+fn describeColor(c: CssColor): string = describeOklch(convertColor(c, "oklch"))
+fn colorPickerNamed(l: number, chroma: number, hue: number, opacity: string): string = chroma < 0.02 and (l < 0.15 or l > 0.97) ? `${l < 0.15 ? "black" : "white"}${opacity}` : `${l < 0.45 ? "dark " : l > 0.82 ? "light " : ""}${chroma < 0.02 ? "" : chroma < 0.08 ? "grayish " : chroma > 0.2 ? "vivid " : ""}${chroma < 0.02 ? "gray" : colorPickerHueName(hue % 360)}${opacity}`
+fn colorPickerHueName(h: number): string = h < 20 ? "pink" : h < 45 ? "red" : h < 70 ? "orange" : h < 110 ? "yellow" : h < 135 ? "lime" : h < 170 ? "green" : h < 215 ? "cyan" : h < 270 ? "blue" : h < 320 ? "purple" : h < 350 ? "magenta" : "pink"
+fn colorPickerName(c: ColorPickerColor): string = describeOklch(colorOklchOf(colorPickerOklab(c), c.alpha))
+fn colorPickerStage(views: ColorSwatchView[]): ColorSwatchStage = ColorSwatchStage(views=views, stop=(match views.filter(v => v.selected).at(0) { case some(v) => v.index, case none => 0 }))
+fn colorPickerSwatchKey(k: string, rtl: bool, at: number, count: number): number = k == "Home" ? 0 : k == "End" ? count - 1 : k == "ArrowDown" or k == (rtl ? "ArrowLeft" : "ArrowRight") ? min(count - 1, at + 1) : k == "ArrowUp" or k == (rtl ? "ArrowRight" : "ArrowLeft") ? max(0, at - 1) : 0 - 1
+
+fn oklchColorPickerFormatOf(format: string): string = format == "hex" or format == "srgb" or format == "hsl" or format == "hwb" or format == "oklab" or format == "display-p3" ? format : "oklch"
+fn oklchColorPickerGamutOf(gamut: string): string = gamut == "p3" or gamut == "none" ? gamut : "srgb"
+fn oklchColorPickerBlack(): CssColor = CssColor(space="oklch", a=0, b=0, c=0, alpha=1, noneA=false, noneB=false, noneC=true)
+fn oklchColorPickerIn(text: string): option<CssColor> = match parseColor(text) { case some(c) => some(colorToOklch(c)), case none => none }
+fn oklchColorPickerValue(text: string, format: string, gamut: string, disabled: bool, readOnly: bool, direction: string): OklchColorPickerValue = oklchColorPickerStart(text, oklchColorPickerFormatOf(format), oklchColorPickerGamutOf(gamut), match oklchColorPickerIn(text) { case some(c) => c, case none => oklchColorPickerBlack() }, disabled, readOnly, direction)
+fn oklchColorPickerStart(text: string, format: string, gamut: string, color: CssColor, disabled: bool, readOnly: bool, direction: string): OklchColorPickerValue = oklchColorPickerMade(text, format, gamut, color, colorOklchShown(color, gamut), disabled, readOnly, direction)
+fn oklchColorPickerMade(text: string, format: string, gamut: string, color: CssColor, shown: CssColor, disabled: bool, readOnly: bool, direction: string): OklchColorPickerValue = OklchColorPickerValue(value=(text == "" ? colorFormatOklch(shown, format) : text), request="", format=format, gamut=gamut, color=color, shown=shown, out=(shown != color), disabled=disabled, readOnly=readOnly, direction=direction)
+fn oklchColorPickerMove(p: OklchColorPickerValue, c: CssColor, fit: bool): OklchColorPickerValue = oklchColorPickerMoved(p, c, colorOklchShown(c, p.gamut), fit)
+fn oklchColorPickerMoved(p: OklchColorPickerValue, c: CssColor, shown: CssColor, fit: bool): OklchColorPickerValue = OklchColorPickerValue(p, value=colorFormatOklch(shown, p.format), color=(fit ? shown : c), shown=shown, out=(not fit and shown != c))
+fn oklchColorPickerFit(p: OklchColorPickerValue): OklchColorPickerValue = p.out ? OklchColorPickerValue(p, color=p.shown, out=false) : p
+fn oklchColorPickerSetValue(p: OklchColorPickerValue, text: string): OklchColorPickerValue = text == p.value ? p : text == colorFormatOklch(p.shown, p.format) ? OklchColorPickerValue(p, value=text) : match oklchColorPickerIn(text) { case some(c) => oklchColorPickerTaken(p, text, c, colorOklchShown(c, p.gamut)), case none => OklchColorPickerValue(p, value=text) }
+fn oklchColorPickerTaken(p: OklchColorPickerValue, text: string, c: CssColor, shown: CssColor): OklchColorPickerValue = OklchColorPickerValue(p, value=text, color=c, shown=shown, out=(shown != c))
+fn oklchColorPickerSetFormat(p: OklchColorPickerValue, format: string): OklchColorPickerValue = OklchColorPickerValue(p, format=oklchColorPickerFormatOf(format), value=colorFormatOklch(p.shown, oklchColorPickerFormatOf(format)))
+fn oklchColorPickerCss(p: OklchColorPickerValue): string = colorWriteOklch(p.shown)
+fn oklchColorPickerLocked(p: OklchColorPickerValue): bool = p.disabled or p.readOnly
+fn oklchColorPickerChoose(p: OklchColorPickerValue, text: string): OklchColorPickerValue = match oklchColorPickerIn(text) { case some(c) => oklchColorPickerMove(p, c, true), case none => p }
+fn oklchColorPickerChannel(name: string): ColorPickerChannel = name == "lightness" ? ColorPickerChannel(name="lightness", label="Lightness", index=0, max=100, step=0.1, scale=100, unit="%") : name == "chroma" ? ColorPickerChannel(name="chroma", label="Chroma", index=1, max=0.4, step=0.001, scale=1, unit="") : name == "alpha" ? colorPickerSpec("alpha", "Alpha", 3, 100, 100, "%") : colorPickerSpec("hue", "Hue", 2, 360, 1, "°")
+fn oklchColorPickerAxisX(name: string): ColorPickerChannel = oklchColorPickerChannel(name == "" ? "chroma" : name)
+fn oklchColorPickerAxisY(name: string): ColorPickerChannel = oklchColorPickerChannel(name == "" ? "lightness" : name)
+fn oklchColorPickerCoord(c: CssColor, index: number): number = index == 3 ? c.alpha : index == 0 ? (c.noneA ? 0 : c.a) : index == 1 ? (c.noneB ? 0 : c.b) : (c.noneC ? 0 : c.c)
+fn oklchColorPickerRead(c: CssColor, spec: ColorPickerChannel): number = colorFigure(oklchColorPickerCoord(c, spec.index) * spec.scale)
+fn oklchColorPickerWith(c: CssColor, spec: ColorPickerChannel, value: number): CssColor = oklchColorPickerWithCoord(c, spec.index, min(spec.max, max(0, value)) / spec.scale)
+fn oklchColorPickerWithCoord(c: CssColor, index: number, coord: number): CssColor = index == 3 ? CssColor(c, alpha=coord) : index == 0 ? CssColor(c, a=coord, noneA=false) : index == 1 ? CssColor(c, b=coord, noneB=false) : CssColor(c, c=coord, noneC=false)
+fn oklchColorPickerSnap(value: number, spec: ColorPickerChannel): number = oklchColorPickerFixed(min(spec.max, max(0, oklchColorPickerFixed(round(numberPrecise(value / spec.step)) * spec.step, spec))), spec)
+fn oklchColorPickerSetChannel(p: OklchColorPickerValue, spec: ColorPickerChannel, value: number, fit: bool): OklchColorPickerValue = oklchColorPickerSetIn(p, spec, oklchColorPickerSnap(value, spec), fit)
+fn oklchColorPickerSetIn(p: OklchColorPickerValue, spec: ColorPickerChannel, snapped: number, fit: bool): OklchColorPickerValue = snapped == oklchColorPickerRead(p.color, spec) ? p : oklchColorPickerMove(p, oklchColorPickerWith(p.color, spec, snapped), fit)
+fn oklchColorPickerSetPoint(p: OklchColorPickerValue, x: ColorPickerChannel, y: ColorPickerChannel, at: ColorPickerPoint, fit: bool): OklchColorPickerValue = oklchColorPickerSetAt(p, x, y, oklchColorPickerSnap(at.x, x), oklchColorPickerSnap(at.y, y), fit)
+fn oklchColorPickerSetAt(p: OklchColorPickerValue, x: ColorPickerChannel, y: ColorPickerChannel, sx: number, sy: number, fit: bool): OklchColorPickerValue = sx == oklchColorPickerRead(p.color, x) and sy == oklchColorPickerRead(p.color, y) ? p : oklchColorPickerMove(p, oklchColorPickerWith(oklchColorPickerWith(p.color, x, sx), y, sy), fit)
+fn oklchColorPickerTyped(p: OklchColorPickerValue, spec: ColorPickerChannel, text: string, typed: bool): OklchColorPickerValue = not typed or oklchColorPickerLocked(p) ? p : match parseNumber(text) { case some(n) => oklchColorPickerFit(oklchColorPickerSetChannel(p, spec, n, true)), case none => p }
+fn oklchColorPickerKeyed(key: string): bool = ["ArrowUp", "ArrowDown", "ArrowRight", "ArrowLeft", "PageUp", "PageDown", "Home", "End"].includes(key)
+fn oklchColorPickerFixed(value: number, spec: ColorPickerChannel): number = numberFigure(spec.step == 0.1 ? value.toFixed(1) : spec.step == 0.001 ? value.toFixed(3) : value.toFixed(0))
+fn oklchColorPickerValueText(value: number, spec: ColorPickerChannel): string = colorPickerWorded(oklchColorPickerFixed(value, spec), spec.unit)
+fn oklchColorPickerAreaText(xv: number, yv: number, x: ColorPickerChannel, y: ColorPickerChannel): string = `${x.label} ${oklchColorPickerValueText(xv, x)}, ${y.label} ${oklchColorPickerValueText(yv, y)}`
+fn oklchColorPickerGradient(c: CssColor, spec: ColorPickerChannel, direction: string): string = `linear-gradient(${direction}, ${range(spec.unit == "°" ? 13 : spec.index == 3 ? 2 : 5).map(at => colorWriteOklch(oklchColorPickerStop(oklchColorPickerWith(c, spec, (spec.max * at) / ((spec.unit == "°" ? 13 : spec.index == 3 ? 2 : 5) - 1)), spec.index == 3))).join(", ")})`
+fn oklchColorPickerStop(c: CssColor, keepAlpha: bool): CssColor = keepAlpha ? c : CssColor(c, alpha=1)
+fn oklchColorPickerSame(a: CssColor, b: CssColor): bool = colorOklabApart(colorOklchLab(a), colorOklchLab(b)) < 0.002 and colorNear(a.alpha, b.alpha, 0.005)
+fn oklchColorPickerSwatches(p: OklchColorPickerValue, items: ColorSwatchItem[]): OklchSwatchView[] = oklchColorPickerSwatchesNear(p, colorOklchLab(p.shown), items)
+fn oklchColorPickerSwatchesNear(p: OklchColorPickerValue, lab: ColorTriple, items: ColorSwatchItem[]): OklchSwatchView[] = items.map((s, i) => oklchColorPickerSwatchOf(p, lab, s, i, oklchColorPickerIn(s.value)))
+fn oklchColorPickerSwatchOf(p: OklchColorPickerValue, lab: ColorTriple, s: ColorSwatchItem, i: number, parsed: option<CssColor>): OklchSwatchView = oklchColorPickerSwatchIn(p, lab, s, i, parsed != none, match parsed { case some(c) => c, case none => p.color })
+fn oklchColorPickerSwatchIn(p: OklchColorPickerValue, lab: ColorTriple, s: ColorSwatchItem, i: number, ok: bool, c: CssColor): OklchSwatchView = OklchSwatchView(index=i, value=s.value, label=(s.label != "" ? s.label : ok ? describeOklch(c) : s.value), selected=(ok ? oklchColorPickerHit(p, lab, c) : false), css=(ok ? s.value : "transparent"), ok=ok, color=c)
+fn oklchColorPickerHit(p: OklchColorPickerValue, lab: ColorTriple, c: CssColor): bool = oklchColorPickerFar(lab, c, p.shown.alpha) ? false : oklchColorPickerSame(colorOklchShown(c, p.gamut), p.shown)
+fn oklchColorPickerFar(lab: ColorTriple, c: CssColor, alpha: number): bool = not colorNear(c.alpha, alpha, 0.005) or oklchColorPickerApart(lab, oklchColorPickerCoord(c, 0), oklchColorPickerCoord(c, 1), (oklchColorPickerCoord(c, 2) * colorPi()) / 180)
+fn oklchColorPickerApart(lab: ColorTriple, l: number, chroma: number, angle: number): bool = l > 0 and l < 1 and (not colorNear(l, lab.a, 0.03) or oklchColorPickerOffRay(lab.b, lab.c, chroma, lab.b * cos(angle) + lab.c * sin(angle)))
+fn oklchColorPickerOffRay(x: number, y: number, chroma: number, along: number): bool = oklchColorPickerOffBy(x * x + y * y, along, min(chroma, max(0, along)))
+fn oklchColorPickerOffBy(square: number, along: number, t: number): bool = square - 2 * t * along + t * t >= 0.0009
+fn oklchColorPickerStage(views: OklchSwatchView[]): OklchSwatchStage = OklchSwatchStage(views=views, stop=(match views.filter(v => v.selected).at(0) { case some(v) => v.index, case none => 0 }))
+
+component ColorPicker
+  props
+    id: string
+    picker: ColorPickerValue
+    label: string
+  slot
+  view
+    column id=id testId=id role="group" aria-label=label --color-picker-color=colorPickerCss(picker) gap=8 opacity=(picker.disabled ? 0.5 : 1)
+      children
+
+component ColorArea
+  props
+    id: string
+    picker: ColorPickerValue
+    x: string
+    y: string
+    label: string
+    onChange: action
+    onColorChange: action
+    onCommit: action
+  state cpDragging = false
+  state cpLeft = 0
+  state cpTop = 0
+  state cpWidth = 0
+  state cpHeight = 0
+  state cpStart = ""
+  state cpReason = "track-press"
+  state cpStartX = 0
+  state cpStartY = 0
+  state cpSwallow = false
+  state cpAsked = ""
+  state cpHeld = ""
+  state cpCount = 0
+  derive cpX = colorPickerAxisX(picker.space, x)
+  derive cpY = colorPickerAxisY(picker.space, y)
+  derive cpXv = colorPickerRead(picker.color, cpX)
+  derive cpYv = colorPickerRead(picker.color, cpY)
+  derive cpPaint = colorPickerAreaGradient(picker.color, cpX.name, cpY.name, picker.direction == "rtl")
+  action cpPointer(cpDown: bool, cpEvent: PointerEvent)
+    let cpBox = frame(id)
+    let cpLocked = colorPickerLocked(picker)
+    let cpFresh = cpDown and cpEvent.button == 0 and not cpLocked and not cpBox.unavailable and not cpBox.provisional
+    let cpGo = cpFresh or (not cpDown and cpDragging and not cpLocked)
+    let cpFar = not cpDown and cpDragging and not cpSwallow and (cpEvent.clientX - cpStartX >= 3 or cpStartX - cpEvent.clientX >= 3 or cpEvent.clientY - cpStartY >= 3 or cpStartY - cpEvent.clientY >= 3)
+    let cpNext = cpGo ? colorPickerSetPoint(picker, cpX, cpY, colorPickerAreaAt(cpEvent.clientX, cpEvent.clientY, cpFresh ? cpBox.x : cpLeft, cpFresh ? cpBox.y : cpTop, cpFresh ? cpBox.width : cpWidth, cpFresh ? cpBox.height : cpHeight, picker.direction == "rtl", cpX, cpY)) : picker
+    if cpDown
+      cpSwallow = false
+      cpSettle()
+      if cpEvent.button == 0 and not cpLocked
+        preventDefault()
+    if cpFar
+      cpSwallow = true
+    if not cpDown and cpDragging and ((cpAsked != "" and picker.value == cpAsked) or (cpGo and cpNext != picker and cpNext.value == picker.value))
+      cpReason = "drag"
+    if cpFresh
+      cpDragging = true
+      cpLeft = cpBox.x
+      cpTop = cpBox.y
+      cpWidth = cpBox.width
+      cpHeight = cpBox.height
+      cpStart = picker.value
+      cpReason = "track-press"
+      cpStartX = cpEvent.clientX
+      cpStartY = cpEvent.clientY
+      focus(`${id}-thumb`)
+    cpAsked = cpGo and not cpDown and cpNext.value != picker.value ? cpNext.value : ""
+    if cpGo and cpNext != picker
+      if cpNext.value != picker.value
+        onChange(cpNext, cpDown ? "track-press" : "drag")
+      else
+        onColorChange(cpNext)
+  action cpEnded
+    let cpWhy = cpAsked != "" and picker.value == cpAsked ? "drag" : cpReason
+    if cpDragging
+      cpDragging = false
+      cpAsked = ""
+      if picker.value != cpStart
+        onCommit(picker, cpWhy)
+  action cpHalted(cpWide: number, cpTall: number)
+    cpEnded()
+  action cpKeyed(cpMoves: ColorPickerKeyMove[], cpKey: string, cpEvent: KeyboardEvent)
+    if not colorPickerLocked(picker) and not cpEvent.altKey and not cpEvent.ctrlKey and not cpEvent.metaKey
+      let cpMove = colorPickerKeyFor(cpMoves, cpKey, cpEvent.shiftKey)
+      if cpMove != none
+        preventDefault()
+        let cpNext = match cpMove { case some(m) => m.next, case none => picker }
+        let cpWas = cpHeld
+        let cpAsk = `${id}:${cpCount + 1}`
+        cpCount = cpCount + 1
+        cpHeld = cpNext.value != picker.value ? `${cpAsk}|${cpNext.value}` : ""
+        if cpWas != "" and `${picker.request}|${picker.value}` == cpWas
+          onCommit(picker, "step-key")
+        if cpNext.value != picker.value
+          onChange(ColorPickerValue(cpNext, request=cpAsk), "step-key")
+        else if cpNext != picker
+          onColorChange(cpNext)
+  action cpSettle
+    let cpWas = cpHeld
+    if cpWas != ""
+      cpHeld = ""
+      if `${picker.request}|${picker.value}` == cpWas
+        onCommit(picker, "step-key")
+  action cpLifted(cpKey: string)
+    cpSettle()
+  view
+    column id=`${id}-control` testId=`${id}-control` pointerdown=cpPointer(true) pointermove=cpPointer(false) pointerup=cpEnded touch-action="none" user-select="none" direction=(picker.direction == "rtl" ? "rtl" : "ltr")
+      column disabled=cpSwallow
+        box id=id testId=id position="relative" width="100%" height=160 border-radius=6 background-image=cpPaint --color-area-background=cpPaint
+          if cpDragging and colorPickerLocked(picker)
+            box aria-hidden=true resize=cpHalted position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
+          for cpMoves in [colorPickerAreaKeys(picker, cpX, cpY, cpXv, cpYv)] key="keys"
+            box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=(picker.disabled ? -1 : 0) aria-label=(label == "" ? colorPickerAreaLabel(cpX, cpY) : label) aria-valuemin=0 aria-valuemax=cpX.max aria-valuenow=cpXv aria-valuetext=colorPickerAreaText(cpXv, cpYv, cpX, cpY) aria-disabled=picker.disabled key=cpKeyed(cpMoves) keyup=cpLifted focusout=cpSettle position="absolute" left=`calc(${picker.direction == "rtl" ? 100 - colorPickerPercent(cpXv, cpX.max) : colorPickerPercent(cpXv, cpX.max)}% - 8px)` top=`calc(${round((1 - cpYv / cpY.max) * 10000) / 100}% - 8px)` --area-x=`${cpXv / cpX.max}` --area-y=`${cpYv / cpY.max}` width=16 height=16 border-radius=8 box-sizing="border-box" border-width=2 border-style="solid" border-color="Canvas" box-shadow="0px 0px 0px 1px CanvasText" background-color=picker.value
+
+component ColorSlider
+  props
+    id: string
+    picker: ColorPickerValue
+    channel: string
+    orientation: enum<"horizontal", "vertical">
+    label: string
+    onChange: action
+    onColorChange: action
+    onCommit: action
+  state cpDragging = false
+  state cpLeft = 0
+  state cpTop = 0
+  state cpWidth = 0
+  state cpHeight = 0
+  state cpStart = ""
+  state cpReason = "track-press"
+  state cpStartX = 0
+  state cpStartY = 0
+  state cpSwallow = false
+  state cpAsked = ""
+  state cpHeld = ""
+  state cpCount = 0
+  derive cpSpec = colorPickerChannel(picker.space, channel)
+  derive cpNow = colorPickerRead(picker.color, cpSpec)
+  derive cpPaint = colorPickerSliderGradient(picker, cpSpec, orientation == "vertical")
+  action cpPointer(cpDown: bool, cpEvent: PointerEvent)
+    let cpBox = frame(id)
+    let cpLocked = colorPickerLocked(picker)
+    let cpFresh = cpDown and cpEvent.button == 0 and not cpLocked and not cpBox.unavailable and not cpBox.provisional
+    let cpGo = cpFresh or (not cpDown and cpDragging and not cpLocked)
+    let cpFar = not cpDown and cpDragging and not cpSwallow and (cpEvent.clientX - cpStartX >= 3 or cpStartX - cpEvent.clientX >= 3 or cpEvent.clientY - cpStartY >= 3 or cpStartY - cpEvent.clientY >= 3)
+    let cpNext = cpGo ? colorPickerSetChannel(picker, cpSpec, colorPickerSliderAt(cpEvent.clientX, cpEvent.clientY, cpFresh ? cpBox.x : cpLeft, cpFresh ? cpBox.y : cpTop, cpFresh ? cpBox.width : cpWidth, cpFresh ? cpBox.height : cpHeight, picker.direction == "rtl", orientation == "vertical", cpSpec)) : picker
+    if cpDown
+      cpSwallow = false
+      cpSettle()
+      if cpEvent.button == 0 and not cpLocked
+        preventDefault()
+    if cpFar
+      cpSwallow = true
+    if not cpDown and cpDragging and ((cpAsked != "" and picker.value == cpAsked) or (cpGo and cpNext != picker and cpNext.value == picker.value))
+      cpReason = "drag"
+    if cpFresh
+      cpDragging = true
+      cpLeft = cpBox.x
+      cpTop = cpBox.y
+      cpWidth = cpBox.width
+      cpHeight = cpBox.height
+      cpStart = picker.value
+      cpReason = "track-press"
+      cpStartX = cpEvent.clientX
+      cpStartY = cpEvent.clientY
+      focus(`${id}-thumb`)
+    cpAsked = cpGo and not cpDown and cpNext.value != picker.value ? cpNext.value : ""
+    if cpGo and cpNext != picker
+      if cpNext.value != picker.value
+        onChange(cpNext, cpDown ? "track-press" : "drag")
+      else
+        onColorChange(cpNext)
+  action cpEnded
+    let cpWhy = cpAsked != "" and picker.value == cpAsked ? "drag" : cpReason
+    if cpDragging
+      cpDragging = false
+      cpAsked = ""
+      if picker.value != cpStart
+        onCommit(picker, cpWhy)
+  action cpHalted(cpWide: number, cpTall: number)
+    cpEnded()
+  action cpKeyed(cpMoves: ColorPickerKeyMove[], cpKey: string, cpEvent: KeyboardEvent)
+    if not colorPickerLocked(picker) and not cpEvent.altKey and not cpEvent.ctrlKey and not cpEvent.metaKey
+      let cpMove = colorPickerKeyFor(cpMoves, cpKey, cpEvent.shiftKey)
+      if cpMove != none
+        preventDefault()
+        let cpNext = match cpMove { case some(m) => m.next, case none => picker }
+        let cpWas = cpHeld
+        let cpAsk = `${id}:${cpCount + 1}`
+        cpCount = cpCount + 1
+        cpHeld = cpNext.value != picker.value ? `${cpAsk}|${cpNext.value}` : ""
+        if cpWas != "" and `${picker.request}|${picker.value}` == cpWas
+          onCommit(picker, "step-key")
+        if cpNext.value != picker.value
+          onChange(ColorPickerValue(cpNext, request=cpAsk), "step-key")
+        else if cpNext != picker
+          onColorChange(cpNext)
+  action cpSettle
+    let cpWas = cpHeld
+    if cpWas != ""
+      cpHeld = ""
+      if `${picker.request}|${picker.value}` == cpWas
+        onCommit(picker, "step-key")
+  action cpLifted(cpKey: string)
+    cpSettle()
+  view
+    column id=`${id}-control` testId=`${id}-control` pointerdown=cpPointer(true) pointermove=cpPointer(false) pointerup=cpEnded touch-action="none" user-select="none" direction=(picker.direction == "rtl" ? "rtl" : "ltr") width=(orientation == "vertical" ? "16px" : "100%") height=(orientation == "vertical" ? "160px" : "16px")
+      column disabled=cpSwallow flex=1
+        box id=id testId=id position="relative" flex=1 border-radius=8 background-image=cpPaint --color-slider-background=cpPaint
+          if cpDragging and colorPickerLocked(picker)
+            box aria-hidden=true resize=cpHalted position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
+          for cpMoves in [colorPickerSliderKeys(picker, cpSpec, cpNow)] key="keys"
+            box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=(picker.disabled ? -1 : 0) aria-label=(label == "" ? cpSpec.label : label) aria-valuemin=0 aria-valuemax=cpSpec.max aria-valuenow=cpNow aria-valuetext=colorPickerValueText(cpNow, cpSpec) aria-orientation=orientation aria-disabled=picker.disabled key=cpKeyed(cpMoves) keyup=cpLifted focusout=cpSettle position="absolute" left=(orientation == "vertical" ? "0px" : `calc(${picker.direction == "rtl" ? 100 - colorPickerPercent(cpNow, cpSpec.max) : colorPickerPercent(cpNow, cpSpec.max)}% - 8px)`) bottom=(orientation == "vertical" ? `calc(${colorPickerPercent(cpNow, cpSpec.max)}% - 8px)` : "auto") top=(orientation == "vertical" ? "auto" : "0px") --color-slider-thumb-position=`${colorPickerPercent(cpNow, cpSpec.max)}%` width=16 height=16 border-radius=8 box-sizing="border-box" border-width=2 border-style="solid" border-color="Canvas" box-shadow="0px 0px 0px 1px CanvasText" background-color="transparent"
+
+component ColorInput
+  props
+    id: string
+    picker: ColorPickerValue
+    label: string
+    onChange: action
+    onColorChange: action
+    onCommit: action
+  state cpText: option<string> = none
+  state cpHeld = ""
+  state cpCount = 0
+  action cpTyped(cpShownText: string, cpGiven: string)
+    if colorPickerLocked(picker)
+      if cpShownText != cpGiven
+        setRangeText(id, cpShownText, 0, 100000)
+    else
+      cpText = some(cpGiven)
+  action cpCommitted(cpBlur: bool)
+    let cpWas = cpHeld
+    let cpNext = colorPickerChoose(picker, match cpText { case some(t) => t, case none => "" })
+    let cpTyping = cpText != none and not colorPickerLocked(picker)
+    let cpAsks = cpTyping and cpNext.value != picker.value
+    let cpAsk = `${id}:${cpCount + 1}`
+    cpText = none
+    cpCount = cpCount + 1
+    cpHeld = cpAsks and not cpBlur ? `${cpAsk}|${cpNext.value}` : ""
+    if cpAsks
+      onChange(ColorPickerValue(cpNext, request=cpAsk), "input-commit")
+    else if cpTyping and cpNext != picker
+      onColorChange(cpNext)
+    if (cpAsks and cpBlur) or (cpWas != "" and `${picker.request}|${picker.value}` == cpWas)
+      onCommit(cpAsks and cpBlur ? ColorPickerValue(cpNext, request=cpAsk) : picker, "input-commit")
+  action cpSettle
+    let cpWas = cpHeld
+    if cpWas != ""
+      cpHeld = ""
+      if `${picker.request}|${picker.value}` == cpWas
+        onCommit(picker, "input-commit")
+  action cpLifted(cpKey: string)
+    cpSettle()
+  action cpKeyed(cpKey: string, cpEvent: KeyboardEvent)
+    if cpKey == "Escape" and cpText != none and not cpEvent.isComposing
+      preventDefault()
+      cpText = none
+    else if cpKey == "Enter" and not cpEvent.isComposing
+      cpCommitted(false)
+  view
+    input id=id testId=id type="text" value=(match cpText { case some(t) => t, case none => picker.value }) aria-label=label autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck=false disabled=picker.disabled readonly=picker.readOnly input=cpTyped(match cpText { case some(t) => t, case none => picker.value }) blur=cpCommitted(true) key=cpKeyed keyup=cpLifted min-width=0 width="9rem" max-width="100%" box-sizing="border-box" padding=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=6
+
+component ColorChannelInput
+  props
+    id: string
+    picker: ColorPickerValue
+    channel: string
+    label: string
+    onChange: action
+    onColorChange: action
+    onCommit: action
+  state cpDraft: option<string> = none
+  state cpHeld = ""
+  state cpCount = 0
+  derive cpSpec = colorPickerChannel(picker.space, channel)
+  derive cpPlain = colorPickerStep(colorPickerRead(picker.color, cpSpec))
+  derive cpShown = match cpDraft { case some(t) => t, case none => cpPlain }
+  action cpTyped(cpGiven: string)
+    if not colorPickerLocked(picker)
+      cpDraft = some(cpGiven)
+  action cpCommitted(cpBlur: bool, cpGiven: string)
+    let cpWas = cpHeld
+    let cpNumber = parseNumber(cpGiven)
+    let cpNext = cpGiven != cpPlain and cpNumber != none and not colorPickerLocked(picker) ? colorPickerSetChannel(picker, cpSpec, match cpNumber { case some(n) => n, case none => 0 }) : picker
+    cpDraft = none
+    let cpAsk = `${id}:${cpCount + 1}`
+    cpCount = cpCount + 1
+    cpHeld = cpNext.value != picker.value and not cpBlur ? `${cpAsk}|${cpNext.value}` : ""
+    if cpNext.value != picker.value
+      onChange(ColorPickerValue(cpNext, request=cpAsk), "input-commit")
+    else if cpNext != picker
+      onColorChange(cpNext)
+    if (cpNext.value != picker.value and cpBlur) or (cpWas != "" and `${picker.request}|${picker.value}` == cpWas)
+      onCommit(cpNext.value != picker.value and cpBlur ? ColorPickerValue(cpNext, request=cpAsk) : picker, "input-commit")
+  action cpSettle
+    let cpWas = cpHeld
+    if cpWas != ""
+      cpHeld = ""
+      if `${picker.request}|${picker.value}` == cpWas
+        onCommit(picker, "input-commit")
+  action cpLifted(cpKey: string)
+    cpSettle()
+  action cpKeyed(cpKey: string, cpEvent: KeyboardEvent)
+    if cpKey == "Enter" and not cpEvent.isComposing
+      cpCommitted(false, cpShown)
+  view
+    input id=id testId=id type="number" inputmode="decimal" min=0 max=cpSpec.max step=cpSpec.step value=cpShown aria-label=(label == "" ? cpSpec.label : label) disabled=picker.disabled readonly=picker.readOnly input=cpTyped change=cpCommitted(false) blur=cpCommitted(true, cpShown) key=cpKeyed keyup=cpLifted pointermove=cpSettle min-width=0 width="5rem" max-width="100%" box-sizing="border-box" padding=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=6
+
+component ColorSwatch
+  props
+    id: string
+    picker: ColorPickerValue
+    label: string
+  derive cpCss = colorPickerCss(picker)
+  view
+    box id=id testId=id role="img" aria-label=(label == "" ? picker.value : label) --color-picker-color=cpCss width=28 height=28 border-radius=6 border-width=1 border-style="solid" border-color="-exact-separator" background-color=cpCss
+
+component ColorSwatches
+  props
+    id: string
+    picker: ColorPickerValue
+    label: string
+    items: ColorSwatchItem[]
+    onChange: action
+    onColorChange: action
+    onCommit: action
+  state cpHeld = ""
+  state cpCount = 0
+  action cpPressed(cpNext: ColorPickerValue)
+    let cpWas = cpHeld
+    let cpAsks = not colorPickerLocked(picker) and cpNext.value != picker.value
+    let cpAsk = `${id}:${cpCount + 1}`
+    cpCount = cpCount + 1
+    cpHeld = cpAsks ? `${cpAsk}|${cpNext.value}` : ""
+    if cpWas != "" and `${picker.request}|${picker.value}` == cpWas
+      onCommit(picker, "item-press")
+    if cpAsks
+      onChange(ColorPickerValue(cpNext, request=cpAsk), "item-press")
+    else if not colorPickerLocked(picker) and cpNext != picker
+      onColorChange(cpNext)
+  action cpSettle
+    let cpWas = cpHeld
+    if cpWas != ""
+      cpHeld = ""
+      if `${picker.request}|${picker.value}` == cpWas
+        onCommit(picker, "item-press")
+  action cpLifted(cpKey: string)
+    cpSettle()
+  action cpKeyed(cpAt: number, cpKey: string, cpEvent: KeyboardEvent)
+    cpSettle()
+    if not cpEvent.shiftKey and not cpEvent.altKey
+      let cpTo = colorPickerSwatchKey(cpKey, picker.direction == "rtl", cpAt, items.length)
+      if cpTo >= 0
+        preventDefault()
+        focus(`${id}-${cpTo}`)
+  view
+    for cpStage in [colorPickerStage(colorPickerSwatches(picker, items))] key="swatches"
+      row id=id testId=id role="listbox" aria-label=label aria-orientation="horizontal" aria-disabled=picker.disabled direction=(picker.direction == "rtl" ? "rtl" : "ltr") keyup=cpLifted focusout=cpSettle pointermove=cpSettle gap=6 flex-wrap="wrap"
+        for cpSwatch in cpStage.views key=cpSwatch.index
+          button id=`${id}-${cpSwatch.index}` testId=`${id}-${cpSwatch.index}` role="option" aria-selected=cpSwatch.selected aria-label=cpSwatch.label aria-disabled=colorPickerLocked(picker) tabindex=(picker.disabled ? -1 : cpSwatch.index == cpStage.stop ? 0 : -1) press=cpPressed(cpSwatch.next) key=cpKeyed(cpSwatch.index) --color-picker-color=cpSwatch.css width=28 height=28 padding=0 border-radius=6 border-width=2 border-style="solid" border-color=(cpSwatch.selected ? "AccentColor" : "-exact-separator") background-color=cpSwatch.css
+
+component NamedColorSwatch
+  props
+    id: string
+    picker: ColorPickerValue
+    label: string
+  derive cpCss = colorPickerCss(picker)
+  view
+    box id=id testId=id role="img" aria-label=(label == "" ? colorPickerName(picker.color) : label) --color-picker-color=cpCss width=28 height=28 border-radius=6 border-width=1 border-style="solid" border-color="-exact-separator" background-color=cpCss
+
+component OklchColorPicker
+  props
+    id: string
+    picker: OklchColorPickerValue
+    label: string
+  slot
+  view
+    column id=id testId=id role="group" aria-label=label --color-picker-color=oklchColorPickerCss(picker) gap=8 opacity=(picker.disabled ? 0.5 : 1)
+      children
+
+component OklchColorArea
+  props
+    id: string
+    picker: OklchColorPickerValue
+    x: string
+    y: string
+    label: string
+    onChange: action
+    onColorChange: action
+    onCommit: action
+  state cpDragging = false
+  state cpLeft = 0
+  state cpTop = 0
+  state cpWidth = 0
+  state cpHeight = 0
+  state cpStart = ""
+  state cpReason = "track-press"
+  state cpStartX = 0
+  state cpStartY = 0
+  state cpSwallow = false
+  state cpAsked = ""
+  state cpHeld = ""
+  state cpCount = 0
+  derive cpX = oklchColorPickerAxisX(x)
+  derive cpY = oklchColorPickerAxisY(y)
+  derive cpXv = oklchColorPickerRead(picker.color, cpX)
+  derive cpYv = oklchColorPickerRead(picker.color, cpY)
+  action cpPointer(cpDown: bool, cpEvent: PointerEvent)
+    let cpBox = frame(id)
+    let cpLocked = oklchColorPickerLocked(picker)
+    let cpFresh = cpDown and cpEvent.button == 0 and not cpLocked and not cpBox.unavailable and not cpBox.provisional
+    let cpGo = cpFresh or (not cpDown and cpDragging and not cpLocked)
+    let cpFar = not cpDown and cpDragging and not cpSwallow and (cpEvent.clientX - cpStartX >= 3 or cpStartX - cpEvent.clientX >= 3 or cpEvent.clientY - cpStartY >= 3 or cpStartY - cpEvent.clientY >= 3)
+    let cpNext = cpGo ? oklchColorPickerSetPoint(picker, cpX, cpY, colorPickerAreaAt(cpEvent.clientX, cpEvent.clientY, cpFresh ? cpBox.x : cpLeft, cpFresh ? cpBox.y : cpTop, cpFresh ? cpBox.width : cpWidth, cpFresh ? cpBox.height : cpHeight, picker.direction == "rtl", cpX, cpY), false) : picker
+    if cpDown
+      cpSwallow = false
+      cpSettle()
+      if cpEvent.button == 0 and not cpLocked
+        preventDefault()
+    if cpFar
+      cpSwallow = true
+    if not cpDown and cpDragging and ((cpAsked != "" and picker.value == cpAsked) or (cpGo and cpNext != picker and cpNext.value == picker.value))
+      cpReason = "drag"
+    if cpFresh
+      cpDragging = true
+      cpLeft = cpBox.x
+      cpTop = cpBox.y
+      cpWidth = cpBox.width
+      cpHeight = cpBox.height
+      cpStart = picker.value
+      cpReason = "track-press"
+      cpStartX = cpEvent.clientX
+      cpStartY = cpEvent.clientY
+      focus(`${id}-thumb`)
+    cpAsked = cpGo and not cpDown and cpNext.value != picker.value ? cpNext.value : ""
+    if cpGo and cpNext != picker
+      if cpNext.value != picker.value
+        onChange(cpNext, cpDown ? "track-press" : "drag")
+      else
+        onColorChange(cpNext)
+  action cpEnded
+    let cpWhy = cpAsked != "" and picker.value == cpAsked ? "drag" : cpReason
+    if cpDragging
+      cpDragging = false
+      cpAsked = ""
+      let cpFitted = oklchColorPickerFit(picker)
+      if cpFitted != picker
+        onColorChange(cpFitted)
+      if picker.value != cpStart
+        onCommit(cpFitted, cpWhy)
+  action cpHalted(cpWide: number, cpTall: number)
+    cpEnded()
+  action cpKeyed(cpKey: string, cpEvent: KeyboardEvent)
+    if not oklchColorPickerLocked(picker) and not cpEvent.altKey and not cpEvent.ctrlKey and not cpEvent.metaKey and oklchColorPickerKeyed(cpKey)
+      preventDefault()
+      let cpNext = oklchColorPickerSetPoint(picker, cpX, cpY, colorPickerAreaTarget(cpKey, cpEvent.shiftKey, picker.direction == "rtl", cpXv, cpYv, cpX, cpY), true)
+      let cpWas = cpHeld
+      let cpAsk = `${id}:${cpCount + 1}`
+      cpCount = cpCount + 1
+      cpHeld = cpNext.value != picker.value ? `${cpAsk}|${cpNext.value}` : ""
+      if cpWas != "" and `${picker.request}|${picker.value}` == cpWas
+        onCommit(picker, "step-key")
+      if cpNext.value != picker.value
+        onChange(OklchColorPickerValue(cpNext, request=cpAsk), "step-key")
+      else if cpNext != picker
+        onColorChange(cpNext)
+  action cpSettle
+    let cpWas = cpHeld
+    if cpWas != ""
+      cpHeld = ""
+      if `${picker.request}|${picker.value}` == cpWas
+        onCommit(picker, "step-key")
+  action cpLifted(cpKey: string)
+    cpSettle()
+  view
+    column id=`${id}-control` testId=`${id}-control` pointerdown=cpPointer(true) pointermove=cpPointer(false) pointerup=cpEnded touch-action="none" user-select="none" direction=(picker.direction == "rtl" ? "rtl" : "ltr")
+      column disabled=cpSwallow
+        box id=id testId=id position="relative" width="100%" height=160 border-radius=6
+          if cpDragging and oklchColorPickerLocked(picker)
+            box aria-hidden=true resize=cpHalted position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
+          box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=(picker.disabled ? -1 : 0) aria-label=(label == "" ? colorPickerAreaLabel(cpX, cpY) : label) aria-valuemin=0 aria-valuemax=cpX.max aria-valuenow=cpXv aria-valuetext=oklchColorPickerAreaText(cpXv, cpYv, cpX, cpY) aria-disabled=picker.disabled key=cpKeyed keyup=cpLifted focusout=cpSettle position="absolute" left=`calc(${picker.direction == "rtl" ? 100 - colorPickerPercent(cpXv, cpX.max) : colorPickerPercent(cpXv, cpX.max)}% - 8px)` top=`calc(${round((1 - cpYv / cpY.max) * 10000) / 100}% - 8px)` --area-x=`${cpXv / cpX.max}` --area-y=`${cpYv / cpY.max}` width=16 height=16 border-radius=8 box-sizing="border-box" border-width=2 border-style="solid" border-color="Canvas" box-shadow="0px 0px 0px 1px CanvasText" background-color=oklchColorPickerCss(picker)
+
+component OklchColorSlider
+  props
+    id: string
+    picker: OklchColorPickerValue
+    channel: string
+    orientation: enum<"horizontal", "vertical">
+    label: string
+    onChange: action
+    onColorChange: action
+    onCommit: action
+  state cpDragging = false
+  state cpLeft = 0
+  state cpTop = 0
+  state cpWidth = 0
+  state cpHeight = 0
+  state cpStart = ""
+  state cpReason = "track-press"
+  state cpStartX = 0
+  state cpStartY = 0
+  state cpSwallow = false
+  state cpAsked = ""
+  state cpHeld = ""
+  state cpCount = 0
+  derive cpSpec = oklchColorPickerChannel(channel)
+  derive cpNow = oklchColorPickerRead(picker.color, cpSpec)
+  derive cpPaint = oklchColorPickerGradient(picker.color, cpSpec, orientation == "vertical" ? "to top" : picker.direction == "rtl" ? "to left" : "to right")
+  action cpPointer(cpDown: bool, cpEvent: PointerEvent)
+    let cpBox = frame(id)
+    let cpLocked = oklchColorPickerLocked(picker)
+    let cpFresh = cpDown and cpEvent.button == 0 and not cpLocked and not cpBox.unavailable and not cpBox.provisional
+    let cpGo = cpFresh or (not cpDown and cpDragging and not cpLocked)
+    let cpFar = not cpDown and cpDragging and not cpSwallow and (cpEvent.clientX - cpStartX >= 3 or cpStartX - cpEvent.clientX >= 3 or cpEvent.clientY - cpStartY >= 3 or cpStartY - cpEvent.clientY >= 3)
+    let cpNext = cpGo ? oklchColorPickerSetChannel(picker, cpSpec, colorPickerSliderAt(cpEvent.clientX, cpEvent.clientY, cpFresh ? cpBox.x : cpLeft, cpFresh ? cpBox.y : cpTop, cpFresh ? cpBox.width : cpWidth, cpFresh ? cpBox.height : cpHeight, picker.direction == "rtl", orientation == "vertical", cpSpec), false) : picker
+    if cpDown
+      cpSwallow = false
+      cpSettle()
+      if cpEvent.button == 0 and not cpLocked
+        preventDefault()
+    if cpFar
+      cpSwallow = true
+    if not cpDown and cpDragging and ((cpAsked != "" and picker.value == cpAsked) or (cpGo and cpNext != picker and cpNext.value == picker.value))
+      cpReason = "drag"
+    if cpFresh
+      cpDragging = true
+      cpLeft = cpBox.x
+      cpTop = cpBox.y
+      cpWidth = cpBox.width
+      cpHeight = cpBox.height
+      cpStart = picker.value
+      cpReason = "track-press"
+      cpStartX = cpEvent.clientX
+      cpStartY = cpEvent.clientY
+      focus(`${id}-thumb`)
+    cpAsked = cpGo and not cpDown and cpNext.value != picker.value ? cpNext.value : ""
+    if cpGo and cpNext != picker
+      if cpNext.value != picker.value
+        onChange(cpNext, cpDown ? "track-press" : "drag")
+      else
+        onColorChange(cpNext)
+  action cpEnded
+    let cpWhy = cpAsked != "" and picker.value == cpAsked ? "drag" : cpReason
+    if cpDragging
+      cpDragging = false
+      cpAsked = ""
+      let cpFitted = oklchColorPickerFit(picker)
+      if cpFitted != picker
+        onColorChange(cpFitted)
+      if picker.value != cpStart
+        onCommit(cpFitted, cpWhy)
+  action cpHalted(cpWide: number, cpTall: number)
+    cpEnded()
+  action cpKeyed(cpKey: string, cpEvent: KeyboardEvent)
+    if not oklchColorPickerLocked(picker) and not cpEvent.altKey and not cpEvent.ctrlKey and not cpEvent.metaKey and oklchColorPickerKeyed(cpKey)
+      preventDefault()
+      let cpNext = oklchColorPickerFit(oklchColorPickerSetChannel(picker, cpSpec, colorPickerSliderTarget(cpKey, cpEvent.shiftKey, picker.direction == "rtl", cpNow, cpSpec), true))
+      let cpWas = cpHeld
+      let cpAsk = `${id}:${cpCount + 1}`
+      cpCount = cpCount + 1
+      cpHeld = cpNext.value != picker.value ? `${cpAsk}|${cpNext.value}` : ""
+      if cpWas != "" and `${picker.request}|${picker.value}` == cpWas
+        onCommit(picker, "step-key")
+      if cpNext.value != picker.value
+        onChange(OklchColorPickerValue(cpNext, request=cpAsk), "step-key")
+      else if cpNext != picker
+        onColorChange(cpNext)
+  action cpSettle
+    let cpWas = cpHeld
+    if cpWas != ""
+      cpHeld = ""
+      if `${picker.request}|${picker.value}` == cpWas
+        onCommit(picker, "step-key")
+  action cpLifted(cpKey: string)
+    cpSettle()
+  view
+    column id=`${id}-control` testId=`${id}-control` pointerdown=cpPointer(true) pointermove=cpPointer(false) pointerup=cpEnded touch-action="none" user-select="none" direction=(picker.direction == "rtl" ? "rtl" : "ltr") width=(orientation == "vertical" ? "16px" : "100%") height=(orientation == "vertical" ? "160px" : "16px")
+      column disabled=cpSwallow flex=1
+        box id=id testId=id position="relative" flex=1 border-radius=8 background-image=cpPaint --color-slider-background=cpPaint
+          if cpDragging and oklchColorPickerLocked(picker)
+            box aria-hidden=true resize=cpHalted position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
+          box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=(picker.disabled ? -1 : 0) aria-label=(label == "" ? cpSpec.label : label) aria-valuemin=0 aria-valuemax=cpSpec.max aria-valuenow=cpNow aria-valuetext=oklchColorPickerValueText(cpNow, cpSpec) aria-orientation=orientation aria-disabled=picker.disabled key=cpKeyed keyup=cpLifted focusout=cpSettle position="absolute" left=(orientation == "vertical" ? "0px" : `calc(${picker.direction == "rtl" ? 100 - colorPickerPercent(cpNow, cpSpec.max) : colorPickerPercent(cpNow, cpSpec.max)}% - 8px)`) bottom=(orientation == "vertical" ? `calc(${colorPickerPercent(cpNow, cpSpec.max)}% - 8px)` : "auto") top=(orientation == "vertical" ? "auto" : "0px") --color-slider-thumb-position=`${colorPickerPercent(cpNow, cpSpec.max)}%` width=16 height=16 border-radius=8 box-sizing="border-box" border-width=2 border-style="solid" border-color="Canvas" box-shadow="0px 0px 0px 1px CanvasText" background-color="transparent"
+
+component OklchColorInput
+  props
+    id: string
+    picker: OklchColorPickerValue
+    label: string
+    onChange: action
+    onColorChange: action
+    onCommit: action
+  state cpText: option<string> = none
+  state cpHeld = ""
+  state cpCount = 0
+  action cpTyped(cpShownText: string, cpGiven: string)
+    if oklchColorPickerLocked(picker)
+      if cpShownText != cpGiven
+        setRangeText(id, cpShownText, 0, 100000)
+    else
+      cpText = some(cpGiven)
+  action cpCommitted(cpNext: OklchColorPickerValue, cpBlur: bool)
+    let cpWas = cpHeld
+    let cpTyping = cpText != none and not oklchColorPickerLocked(picker)
+    let cpAsks = cpTyping and cpNext.value != picker.value
+    let cpAsk = `${id}:${cpCount + 1}`
+    cpText = none
+    cpCount = cpCount + 1
+    cpHeld = cpAsks and not cpBlur ? `${cpAsk}|${cpNext.value}` : ""
+    if cpAsks
+      onChange(OklchColorPickerValue(cpNext, request=cpAsk), "input-commit")
+    else if cpTyping and cpNext != picker
+      onColorChange(cpNext)
+    if (cpAsks and cpBlur) or (cpWas != "" and `${picker.request}|${picker.value}` == cpWas)
+      onCommit(cpAsks and cpBlur ? OklchColorPickerValue(cpNext, request=cpAsk) : picker, "input-commit")
+  action cpSettle
+    let cpWas = cpHeld
+    if cpWas != ""
+      cpHeld = ""
+      if `${picker.request}|${picker.value}` == cpWas
+        onCommit(picker, "input-commit")
+  action cpLifted(cpKey: string)
+    cpSettle()
+  action cpKeyed(cpNext: OklchColorPickerValue, cpKey: string, cpEvent: KeyboardEvent)
+    if cpKey == "Escape" and cpText != none and not cpEvent.isComposing
+      preventDefault()
+      cpText = none
+    else if cpKey == "Enter" and not cpEvent.isComposing
+      cpCommitted(cpNext, false)
+  view
+    for cpNext in [oklchColorPickerChoose(picker, match cpText { case some(t) => t, case none => "" })] key="next"
+      input id=id testId=id type="text" value=(match cpText { case some(t) => t, case none => picker.value }) aria-label=label autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck=false disabled=picker.disabled readonly=picker.readOnly input=cpTyped(match cpText { case some(t) => t, case none => picker.value }) blur=cpCommitted(cpNext, true) key=cpKeyed(cpNext) keyup=cpLifted min-width=0 width="12rem" max-width="100%" box-sizing="border-box" padding=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=6
+
+component OklchColorChannelInput
+  props
+    id: string
+    picker: OklchColorPickerValue
+    channel: string
+    label: string
+    onChange: action
+    onColorChange: action
+    onCommit: action
+  state cpDraft: option<string> = none
+  state cpHeld = ""
+  state cpCount = 0
+  derive cpSpec = oklchColorPickerChannel(channel)
+  derive cpPlain = `${oklchColorPickerFixed(oklchColorPickerRead(picker.color, cpSpec), cpSpec)}`
+  derive cpShown = match cpDraft { case some(t) => t, case none => cpPlain }
+  action cpTyped(cpGiven: string)
+    if not oklchColorPickerLocked(picker)
+      cpDraft = some(cpGiven)
+  action cpCommitted(cpNext: OklchColorPickerValue, cpBlur: bool)
+    let cpWas = cpHeld
+    cpDraft = none
+    let cpAsk = `${id}:${cpCount + 1}`
+    cpCount = cpCount + 1
+    cpHeld = cpNext.value != picker.value and not cpBlur ? `${cpAsk}|${cpNext.value}` : ""
+    if cpNext.value != picker.value
+      onChange(OklchColorPickerValue(cpNext, request=cpAsk), "input-commit")
+    else if cpNext != picker
+      onColorChange(cpNext)
+    if (cpNext.value != picker.value and cpBlur) or (cpWas != "" and `${picker.request}|${picker.value}` == cpWas)
+      onCommit(cpNext.value != picker.value and cpBlur ? OklchColorPickerValue(cpNext, request=cpAsk) : picker, "input-commit")
+  action cpChanged(cpNext: OklchColorPickerValue, cpGiven: string)
+    cpCommitted(cpNext, false)
+  action cpSettle
+    let cpWas = cpHeld
+    if cpWas != ""
+      cpHeld = ""
+      if `${picker.request}|${picker.value}` == cpWas
+        onCommit(picker, "input-commit")
+  action cpLifted(cpKey: string)
+    cpSettle()
+  action cpKeyed(cpNext: OklchColorPickerValue, cpKey: string, cpEvent: KeyboardEvent)
+    if cpKey == "Enter" and not cpEvent.isComposing
+      cpCommitted(cpNext, false)
+  view
+    for cpNext in [oklchColorPickerTyped(picker, cpSpec, cpShown, cpShown != cpPlain)] key="next"
+      input id=id testId=id type="number" inputmode="decimal" min=0 max=cpSpec.max step=cpSpec.step value=cpShown aria-label=(label == "" ? cpSpec.label : label) disabled=picker.disabled readonly=picker.readOnly input=cpTyped change=cpChanged(cpNext) blur=cpCommitted(cpNext, true) key=cpKeyed(cpNext) keyup=cpLifted pointermove=cpSettle min-width=0 width="5rem" max-width="100%" box-sizing="border-box" padding=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=6
+
+component OklchColorSwatch
+  props
+    id: string
+    picker: OklchColorPickerValue
+    label: string
+  derive cpCss = oklchColorPickerCss(picker)
+  view
+    box id=id testId=id role="img" aria-label=(label == "" ? describeOklch(picker.shown) : label) --color-picker-color=cpCss width=28 height=28 border-radius=6 border-width=1 border-style="solid" border-color="-exact-separator" background-color=cpCss
+
+component OklchColorSwatches
+  props
+    id: string
+    picker: OklchColorPickerValue
+    label: string
+    items: ColorSwatchItem[]
+    onChange: action
+    onColorChange: action
+    onCommit: action
+  state cpHeld = ""
+  state cpCount = 0
+  action cpPressed(cpOk: bool, cpColor: CssColor)
+    let cpWas = cpHeld
+    let cpNext = cpOk ? oklchColorPickerMove(picker, cpColor, true) : picker
+    let cpAsks = not oklchColorPickerLocked(picker) and cpNext.value != picker.value
+    let cpAsk = `${id}:${cpCount + 1}`
+    cpCount = cpCount + 1
+    cpHeld = cpAsks ? `${cpAsk}|${cpNext.value}` : ""
+    if cpWas != "" and `${picker.request}|${picker.value}` == cpWas
+      onCommit(picker, "item-press")
+    if cpAsks
+      onChange(OklchColorPickerValue(cpNext, request=cpAsk), "item-press")
+    else if not oklchColorPickerLocked(picker) and cpNext != picker
+      onColorChange(cpNext)
+  action cpSettle
+    let cpWas = cpHeld
+    if cpWas != ""
+      cpHeld = ""
+      if `${picker.request}|${picker.value}` == cpWas
+        onCommit(picker, "item-press")
+  action cpLifted(cpKey: string)
+    cpSettle()
+  action cpKeyed(cpAt: number, cpKey: string, cpEvent: KeyboardEvent)
+    cpSettle()
+    if not cpEvent.shiftKey and not cpEvent.altKey
+      let cpTo = colorPickerSwatchKey(cpKey, picker.direction == "rtl", cpAt, items.length)
+      if cpTo >= 0
+        preventDefault()
+        focus(`${id}-${cpTo}`)
+  view
+    for cpStage in [oklchColorPickerStage(oklchColorPickerSwatches(picker, items))] key="swatches"
+      row id=id testId=id role="listbox" aria-label=label aria-orientation="horizontal" aria-disabled=picker.disabled direction=(picker.direction == "rtl" ? "rtl" : "ltr") keyup=cpLifted focusout=cpSettle pointermove=cpSettle gap=6 flex-wrap="wrap"
+        for cpSwatch in cpStage.views key=cpSwatch.index
+          button id=`${id}-${cpSwatch.index}` testId=`${id}-${cpSwatch.index}` role="option" aria-selected=cpSwatch.selected aria-label=cpSwatch.label aria-disabled=oklchColorPickerLocked(picker) tabindex=(picker.disabled ? -1 : cpSwatch.index == cpStage.stop ? 0 : -1) press=cpPressed(cpSwatch.ok, cpSwatch.color) key=cpKeyed(cpSwatch.index) --color-picker-color=cpSwatch.css width=28 height=28 padding=0 border-radius=6 border-width=2 border-style="solid" border-color=(cpSwatch.selected ? "AccentColor" : "-exact-separator") background-color=cpSwatch.css

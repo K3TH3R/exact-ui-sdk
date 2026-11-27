@@ -1,0 +1,20 @@
+use ColorArea, ColorPicker, ColorPickerValue, ColorSlider, ColorSwatch, colorPickerValue from "exact-ui-sdk/color-picker"
+
+component Fixture
+  state picker = colorPickerValue("#3b82f6", "hsv", "", false, false, "ltr")
+  state heard = ""
+  action e(cpGiven: ColorPickerValue)
+    picker = cpGiven
+  action next(cpGiven: ColorPickerValue, reason: string)
+    picker = cpGiven
+    heard = reason
+  action k(cpGiven: ColorPickerValue, reason: string)
+    picker = cpGiven
+    heard = `${heard} ${reason}`
+  view
+    column testId="page-root" gap=8 padding=16 width="100%" max-width="20rem" box-sizing="border-box"
+      ColorPicker(id="brand", picker=picker, label="Brand color")
+        ColorArea(id="brand-area", picker=picker, x="", y="", label="", onChange=next, onColorChange=e, onCommit=k)
+        ColorSlider(id="brand-hue", picker=picker, channel="hue", orientation="horizontal", label="", onChange=next, onColorChange=e, onCommit=k)
+        ColorSwatch(id="brand-swatch", picker=picker, label="Brand")
+      text heard testId="heard"

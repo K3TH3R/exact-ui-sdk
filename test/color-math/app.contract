@@ -1,0 +1,18 @@
+use CssColor, colorAtan2, colorCbrt, colorDistance, colorFromLinear, colorSqrt, colorToLinear, contrastRatio, convertColor, formatColor, formatColorWith, isInGamut, mixColor, parseColor, toGamut from "exact-ui-sdk/color-math"
+
+fn cell(c: string[], at: number): string = match c.at(at) { case some(x) => x, case none => "" }
+fn num(t: string): number = match parseNumber(t) { case some(n) => n, case none => 0 }
+fn colorAt(c: string[], at: number): CssColor = CssColor(space=cell(c, at), a=num(cell(c, at + 1)), b=num(cell(c, at + 2)), c=num(cell(c, at + 3)), alpha=num(cell(c, at + 4)), noneA=cell(c, at + 1) == "none", noneB=cell(c, at + 2) == "none", noneC=cell(c, at + 3) == "none")
+fn shown(c: CssColor): string = `${c.space}|${c.noneA ? "none" : `${c.a}`},${c.noneB ? "none" : `${c.b}`},${c.noneC ? "none" : `${c.c}`}|${c.alpha}`
+fn math(name: string, x: number, y: number): string = name == "cbrt" ? `${colorCbrt(x)}` : name == "sqrt" ? `${colorSqrt(x)}` : name == "atan2" ? `${colorAtan2(x, y)}` : name == "to-linear" ? `${colorToLinear(x)}` : `${colorFromLinear(x)}`
+fn corpusAnswer(c: string[]): string = cell(c, 0) == "math" ? math(cell(c, 1), num(cell(c, 2)), num(cell(c, 3))) : cell(c, 0) == "parse" ? (match parseColor(cell(c, 1)) { case some(p) => shown(p), case none => "none" }) : cell(c, 0) == "format" ? formatColor(colorAt(c, 1), cell(c, 6)) : cell(c, 0) == "precision" ? formatColorWith(colorAt(c, 1), cell(c, 6), num(cell(c, 7))) : cell(c, 0) == "convert" ? shown(convertColor(colorAt(c, 1), cell(c, 6))) : cell(c, 0) == "trip" ? shown(convertColor(convertColor(colorAt(c, 1), cell(c, 6)), cell(c, 7))) : cell(c, 0) == "shown" ? formatColor(cell(c, 6) == "convert" ? convertColor(colorAt(c, 1), cell(c, 7)) : toGamut(colorAt(c, 1), cell(c, 7)), cell(c, 8)) : cell(c, 0) == "gamut" ? `${isInGamut(colorAt(c, 1), cell(c, 6)) ? 1 : 0}|${shown(toGamut(colorAt(c, 1), cell(c, 6)))}` : cell(c, 0) == "distance" ? `${colorDistance(colorAt(c, 1), colorAt(c, 6))}` : cell(c, 0) == "contrast" ? `${contrastRatio(colorAt(c, 1), colorAt(c, 6))}` : cell(c, 0) == "mix" ? shown(mixColor(colorAt(c, 1), colorAt(c, 6), num(cell(c, 11)), cell(c, 12), cell(c, 13))) : cell(c, 0) == "mixed" ? formatColor(mixColor(colorAt(c, 1), colorAt(c, 6), num(cell(c, 11)), cell(c, 12), cell(c, 13)), cell(c, 14)) : "?"
+
+component Fixture
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column testId="page-root" gap=4
+      textarea testId="color-math-corpus" aria-label="Color math corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=i
+        text corpusAnswer(line.split("\u{1F}")) testId=`corpus-${i}`

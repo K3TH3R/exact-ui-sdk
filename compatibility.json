@@ -3091,6 +3091,303 @@
         "Collapsible Done closes the panel and focuses the trigger"
       ]
     },
+    "color-picker": {
+      "implementation": "color-picker.contract",
+      "tests": [
+        "Color picker parsing, formatting, conversions, keys, presses, gradients, swatch selection and colour names, in HSV, HSL, sRGB and OKLCH, follow upstream's colour functions and color picker over every case in the recorded corpus",
+        "ColorPicker starts black, written as hex in HSV, and is a group named by its label with its colour as --color-picker-color",
+        "ColorPicker parts show the starting value: the hue slider in degrees and the area thumb naming both channels",
+        "ColorPicker slider arrows step by one, Shift by ten, End and Home jump to the ends, and each key commits",
+        "ColorPicker area arrows move its thumb on both axes, Shift by ten, and right to left by the picker's own direction",
+        "ColorPicker right to left reverses the area, slider and swatch keys and presses by its direction prop inside a left-to-right page",
+        "ColorPicker a press on the area moves the colour there, focuses the thumb and commits as the pointer lifts",
+        "ColorPicker a drag along a slider follows the pointer, past the track too, and commits once as it lifts",
+        "ColorPicker vertical slider grows upward and a press near its bottom sets a low value",
+        "ColorPicker under a half-scale ancestor follows the pointer where it is on screen",
+        "ColorPicker a drag that ends over a pressable card around the area presses nothing, and a plain press does",
+        "ColorPicker text input reads any CSS colour on Enter, and text that is not one goes back as focus leaves",
+        "ColorPicker channel input sets its channel in its own units, and alpha writes an eight-digit hex",
+        "ColorPicker channel inputs edit red, green and blue in sRGB from 0 to 255, on Return and on a step of their arrows, and hue in degrees",
+        "ColorPicker swatches are one Tab stop, arrows move between them, a press picks one and the selected one takes the stop",
+        "ColorPicker swatch is selected by the colour it shows whatever it is written in, and one that is no colour selects nothing and paints no colour",
+        "ColorPicker a slider track draws its channel as a gradient, and the alpha track keeps the colour's transparency",
+        "ColorPicker keeps the hue while the colour turns gray and back",
+        "ColorPicker a value its caller hands back as the parts wrote it keeps their colour, and another value is read anew",
+        "ColorPicker commits a key, a swatch and typed text once its caller keeps each change, with the part's next event",
+        "ColorPicker caller that refuses every change keeps the value and the parts as they were, and a refused key, swatch, text or drag commits nothing",
+        "ColorPicker a controller value from the caller sets the parts without a change, and its format can change",
+        "ColorPicker disabled leaves the Tab order, says it is disabled and changes nothing on keys, presses or typing",
+        "ColorPicker read-only keeps the thumbs in the Tab order and changes nothing",
+        "ColorPicker a drag ends once its caller turns the picker read-only, committing what it had changed at once, and changes nothing more as the pointer moves and lifts",
+        "ColorPicker in a popover edits the colour its swatch beside the trigger shows",
+        "ColorPicker has no layout findings at the largest text size",
+        "WebKit: ColorPicker moves the colour on a press on its area, focuses its thumb, and steps the hue on an arrow key",
+        "ColorPicker bundle holds the text input and swatch list patterns the alone fixture checks are absent from a plain picker",
+        "A ColorPicker with an area, a slider and a swatch carries none of the text input, channel input or swatch list code",
+        "OklchColorPicker starts at its value: the area thumb names chroma and lightness, the sliders read the hue in degrees and chroma to three places, and the swatch names the colour",
+        "OklchColorSlider hue ArrowRight steps one degree, and the key commits as it comes up",
+        "OklchColorArea End maps the colour into sRGB by lowering its chroma as upstream's toGamut does, and the thumb moves to the mapped chroma once the key commits",
+        "OklchColorSlider drag past the sRGB edge holds the colour outside the gamut while the pointer is down, writes the mapped value, and fits the colour as the pointer lifts",
+        "OklchColorArea drag to the vivid edge holds the colour outside the gamut while the pointer is down, and fits its chroma as the pointer lifts",
+        "OklchColorInput reads lab() and the other wide formats on Return and writes the colour in OKLCH",
+        "OklchColorChannelInput sets chroma to a thousandth and lightness to a tenth of a percent",
+        "OklchColorSwatches names swatches with no label by their colour, and a swatch outside sRGB is selected once it is chosen",
+        "OklchColorPicker with no gamut writes any colour: the area's End reaches chroma 0.4",
+        "OklchColorPicker hue slider edits the hue, and at its end the swatch is named pink",
+        "ColorSwatches names a swatch with no label by its colour and selects one within 0.002 in Oklab of the picker, as upstream does, and NamedColorSwatch names the picker colour",
+        "A ColorPicker with an area, a slider and a swatch carries none of the OKLCH, wide-format, gamut-mapping or colour-name code",
+        "ColorPicker a drag its caller locks at the first change and unlocks while the pointer is still held stays ended, as upstream cancels it when the lock lands",
+        "ColorPicker a drag whose moves its caller refuses commits with the reason of the last change it kept",
+        "ColorPicker a refused swatch or key commits nothing when its caller later sets the colour it asked for itself",
+        "ColorChannelInput focus passing through without typing, or typing the number it shows, changes nothing at a fractional alpha",
+        "ColorSwatches leave Alt with an arrow to the browser, as upstream's roving focus does",
+        "OklchColorSlider a drag its caller locks at the first change and unlocks while the pointer is still held stays ended",
+        "OklchColorSlider a drag whose moves its caller refuses commits with the reason of the last change it kept",
+        "OklchColorSwatches and OklchColorSlider keys refused and then set to the colour they asked for by the caller itself commit nothing, and Alt with an arrow is left to the browser",
+        "OklchColorChannelInput focus passing through, or typing the number it shows, changes nothing at a fractional lightness",
+        "OklchColorSwatches renders the 286 colours of the Tailwind v4 palette, grows to them while mounted, and a press on each selects it and gives it the Tab stop, in sRGB and P3"
+      ],
+      "include": [
+        "tests/docs/color-picker.spec.ts: every color-picker example works in react",
+        "tests/docs/color-picker.spec.ts: every color-picker example works in vue",
+        "tests/docs/color-picker.spec.ts: every color-picker example works in web-components",
+        "tests/docs/color-picker.spec.ts: every color-picker example works in svelte",
+        "tests/docs/color-picker.spec.ts: every color-picker example works in solid"
+      ],
+      "upstream": {
+        "packages/core/test/color-picker.test.ts": {
+          "color picker › starts black, written as hex in HSV, and shows its color as a variable": [
+            "ColorPicker starts black, written as hex in HSV, and is a group named by its label with its colour as --color-picker-color"
+          ],
+          "color picker › reads any CSS color and writes the format, fitting sRGB first": {
+            "tests": [
+              "Color picker parsing, formatting, conversions, keys, presses, gradients, swatch selection and colour names, in HSV, HSL, sRGB and OKLCH, follow upstream's colour functions and color picker over every case in the recorded corpus",
+              "ColorPicker text input reads any CSS colour on Enter, and text that is not one goes back as focus leaves"
+            ],
+            "gap": "the lab(), lch(), oklab(), oklch() and color() formats beyond srgb in an HSV, HSL or sRGB picker, which reads them as no colour, where upstream fits them into sRGB; the OKLCH parts read them"
+          },
+          "color picker › the area's thumb names both channels, and a hue survives a trip to gray": [
+            "ColorPicker parts show the starting value: the hue slider in degrees and the area thumb naming both channels",
+            "ColorPicker keeps the hue while the colour turns gray and back",
+            "Color picker parsing, formatting, conversions, keys, presses, gradients, swatch selection and colour names, in HSV, HSL, sRGB and OKLCH, follow upstream's colour functions and color picker over every case in the recorded corpus"
+          ],
+          "color picker › a controlled value that comes back as the parts wrote it keeps their color": [
+            "ColorPicker a value its caller hands back as the parts wrote it keeps their colour, and another value is read anew",
+            "Color picker parsing, formatting, conversions, keys, presses, gradients, swatch selection and colour names, in HSV, HSL, sRGB and OKLCH, follow upstream's colour functions and color picker over every case in the recorded corpus"
+          ],
+          "color picker › a controlled picker commits a key, a swatch and typed text before its owner renders": {
+            "tests": [
+              "ColorPicker commits a key, a swatch and typed text once its caller keeps each change, with the part's next event",
+              "ColorPicker a refused swatch or key commits nothing when its caller later sets the colour it asked for itself",
+              "OklchColorSwatches and OklchColorSlider keys refused and then set to the colour they asked for by the caller itself commit nothing, and Alt with an arrow is left to the browser"
+            ],
+            "gap": "committing a key, a swatch, typed text or a channel number in its own event, where it commits with the part's next event once the caller kept the record it asked for"
+          },
+          "color picker › sliders step by one, by ten with Shift, and jump to their ends": [
+            "ColorPicker slider arrows step by one, Shift by ten, End and Home jump to the ends, and each key commits",
+            "Color picker parsing, formatting, conversions, keys, presses, gradients, swatch selection and colour names, in HSV, HSL, sRGB and OKLCH, follow upstream's colour functions and color picker over every case in the recorded corpus"
+          ],
+          "color picker › a slider's track draws its channel, and alpha keeps its transparency": [
+            "ColorPicker a slider track draws its channel as a gradient, and the alpha track keeps the colour's transparency",
+            "Color picker parsing, formatting, conversions, keys, presses, gradients, swatch selection and colour names, in HSV, HSL, sRGB and OKLCH, follow upstream's colour functions and color picker over every case in the recorded corpus"
+          ],
+          "color picker › in OKLCH, the value stays inside the gamut and the color moves there once a key commits": {
+            "tests": [
+              "OklchColorArea End maps the colour into sRGB by lowering its chroma as upstream's toGamut does, and the thumb moves to the mapped chroma once the key commits",
+              "Color picker parsing, formatting, conversions, keys, presses, gradients, swatch selection and colour names, in HSV, HSL, sRGB and OKLCH, follow upstream's colour functions and color picker over every case in the recorded corpus"
+            ],
+            "gap": "data attributes"
+          },
+          "color picker › in OKLCH, the hue slider edits the hue": [
+            "OklchColorPicker hue slider edits the hue, and at its end the swatch is named pink",
+            "Color picker parsing, formatting, conversions, keys, presses, gradients, swatch selection and colour names, in HSV, HSL, sRGB and OKLCH, follow upstream's colour functions and color picker over every case in the recorded corpus"
+          ],
+          "color picker › with no gamut, the value is any color": [
+            "OklchColorPicker with no gamut writes any colour: the area's End reaches chroma 0.4",
+            "Color picker parsing, formatting, conversions, keys, presses, gradients, swatch selection and colour names, in HSV, HSL, sRGB and OKLCH, follow upstream's colour functions and color picker over every case in the recorded corpus"
+          ],
+          "color picker › the input reads a color on commit, and text that isn't one goes back": [
+            "ColorPicker text input reads any CSS colour on Enter, and text that is not one goes back as focus leaves",
+            "Color picker parsing, formatting, conversions, keys, presses, gradients, swatch selection and colour names, in HSV, HSL, sRGB and OKLCH, follow upstream's colour functions and color picker over every case in the recorded corpus"
+          ],
+          "color picker › a channel input edits one channel in its own units": [
+            "ColorPicker channel inputs edit red, green and blue in sRGB from 0 to 255, on Return and on a step of their arrows, and hue in degrees",
+            "Color picker parsing, formatting, conversions, keys, presses, gradients, swatch selection and colour names, in HSV, HSL, sRGB and OKLCH, follow upstream's colour functions and color picker over every case in the recorded corpus",
+            "ColorChannelInput focus passing through without typing, or typing the number it shows, changes nothing at a fractional alpha",
+            "OklchColorChannelInput focus passing through, or typing the number it shows, changes nothing at a fractional lightness"
+          ],
+          "color picker › a swatch is selected by the color it shows, whatever it's written in": [
+            "ColorPicker swatch is selected by the colour it shows whatever it is written in, and one that is no colour selects nothing and paints no colour",
+            "ColorSwatches names a swatch with no label by its colour and selects one within 0.002 in Oklab of the picker, as upstream does, and NamedColorSwatch names the picker colour",
+            "Color picker parsing, formatting, conversions, keys, presses, gradients, swatch selection and colour names, in HSV, HSL, sRGB and OKLCH, follow upstream's colour functions and color picker over every case in the recorded corpus"
+          ],
+          "color picker › a swatch writes its color variable only when the value is a color": {
+            "tests": [
+              "ColorPicker swatch is selected by the colour it shows whatever it is written in, and one that is no colour selects nothing and paints no colour"
+            ],
+            "gap": "leaving a swatch's colour variable unset when its value is no colour, where it is transparent"
+          },
+          "color picker › a swatch outside the gamut is selected once chosen": {
+            "tests": [
+              "OklchColorSwatches names swatches with no label by their colour, and a swatch outside sRGB is selected once it is chosen",
+              "Color picker parsing, formatting, conversions, keys, presses, gradients, swatch selection and colour names, in HSV, HSL, sRGB and OKLCH, follow upstream's colour functions and color picker over every case in the recorded corpus",
+              "OklchColorSwatches renders the 286 colours of the Tailwind v4 palette, grows to them while mounted, and a press on each selects it and gives it the Tab stop, in sRGB and P3"
+            ],
+            "gap": "a gamut for an HSV, HSL or sRGB picker, whose colours stay inside sRGB, where upstream's P3 gamut lets them reach P3"
+          },
+          "color picker › a canceled change leaves the value and the parts as they were": [
+            "ColorPicker caller that refuses every change keeps the value and the parts as they were, and a refused key, swatch, text or drag commits nothing",
+            "ColorPicker a drag whose moves its caller refuses commits with the reason of the last change it kept",
+            "OklchColorSlider a drag whose moves its caller refuses commits with the reason of the last change it kept",
+            "ColorPicker a refused swatch or key commits nothing when its caller later sets the colour it asked for itself",
+            "OklchColorSwatches and OklchColorSlider keys refused and then set to the colour they asked for by the caller itself commit nothing, and Alt with an arrow is left to the browser"
+          ],
+          "color picker › disabled and read-only pickers don't change": {
+            "tests": [
+              "ColorPicker disabled leaves the Tab order, says it is disabled and changes nothing on keys, presses or typing",
+              "ColorPicker read-only keeps the thumbs in the Tab order and changes nothing"
+            ],
+            "gap": "aria-readonly, which Contract does not carry"
+          },
+          "color picker › a drag on the area or a slider stops once the picker turns read-only": [
+            "ColorPicker a drag ends once its caller turns the picker read-only, committing what it had changed at once, and changes nothing more as the pointer moves and lifts",
+            "ColorPicker a drag its caller locks at the first change and unlocks while the pointer is still held stays ended, as upstream cancels it when the lock lands",
+            "OklchColorSlider a drag its caller locks at the first change and unlocks while the pointer is still held stays ended"
+          ]
+        },
+        "tests/specs/color-picker.spec.ts": {
+          "value › the parts show the default value": [
+            "ColorPicker parts show the starting value: the hue slider in degrees and the area thumb naming both channels"
+          ],
+          "value › a press on the area moves the color there, and commits when it lifts": [
+            "ColorPicker a press on the area moves the colour there, focuses the thumb and commits as the pointer lifts",
+            "Color picker parsing, formatting, conversions, keys, presses, gradients, swatch selection and colour names, in HSV, HSL, sRGB and OKLCH, follow upstream's colour functions and color picker over every case in the recorded corpus"
+          ],
+          "value › a drag along a slider follows the pointer and commits once": [
+            "ColorPicker a drag along a slider follows the pointer, past the track too, and commits once as it lifts",
+            "Color picker parsing, formatting, conversions, keys, presses, gradients, swatch selection and colour names, in HSV, HSL, sRGB and OKLCH, follow upstream's colour functions and color picker over every case in the recorded corpus"
+          ],
+          "value › the text input reads any CSS color on Enter, and text that isn't one goes back": [
+            "ColorPicker text input reads any CSS colour on Enter, and text that is not one goes back as focus leaves"
+          ],
+          "value › a channel input sets its channel in its own units": [
+            "ColorPicker channel input sets its channel in its own units, and alpha writes an eight-digit hex"
+          ],
+          "value › a controller sets the value, and a canceled change keeps it": {
+            "tests": [
+              "ColorPicker a controller value from the caller sets the parts without a change, and its format can change",
+              "ColorPicker caller that refuses every change keeps the value and the parts as they were, and a refused key, swatch, text or drag commits nothing"
+            ],
+            "gap": "a value the picker keeps itself, where its caller keeps the picker record"
+          },
+          "keyboard › arrows step a slider, Shift ten steps, and each press commits": [
+            "ColorPicker slider arrows step by one, Shift by ten, End and Home jump to the ends, and each key commits"
+          ],
+          "keyboard › arrows move the area's thumb on both axes": [
+            "ColorPicker area arrows move its thumb on both axes, Shift by ten, and right to left by the picker's own direction"
+          ],
+          "keyboard › swatches are one tab stop, arrows move between them, and a press picks one": [
+            "ColorPicker swatches are one Tab stop, arrows move between them, a press picks one and the selected one takes the stop",
+            "ColorSwatches names a swatch with no label by its colour and selects one within 0.002 in Oklab of the picker, as upstream does, and NamedColorSwatch names the picker colour",
+            "ColorSwatches leave Alt with an arrow to the browser, as upstream's roving focus does",
+            "OklchColorSwatches and OklchColorSlider keys refused and then set to the colour they asked for by the caller itself commit nothing, and Alt with an arrow is left to the browser"
+          ],
+          "forms › the value submits under its name, and a reset returns to the default": {
+            "tests": [
+              "ColorPicker text input reads any CSS colour on Enter, and text that is not one goes back as focus leaves"
+            ],
+            "gap": "a form reset",
+            "inapplicable": "submits a form, which Contract has no element for"
+          },
+          "forms › a disabled picker can't be focused or changed, and submits nothing": {
+            "tests": [
+              "ColorPicker disabled leaves the Tab order, says it is disabled and changes nothing on keys, presses or typing"
+            ],
+            "inapplicable": "submits a form, which Contract has no element for"
+          },
+          "gamut › in OKLCH, a color past the sRGB edge writes the closest one inside, and the thumb moves there once it lifts": {
+            "tests": [
+              "OklchColorArea drag to the vivid edge holds the colour outside the gamut while the pointer is down, and fits its chroma as the pointer lifts",
+              "OklchColorSlider drag past the sRGB edge holds the colour outside the gamut while the pointer is down, writes the mapped value, and fits the colour as the pointer lifts",
+              "Color picker parsing, formatting, conversions, keys, presses, gradients, swatch selection and colour names, in HSV, HSL, sRGB and OKLCH, follow upstream's colour functions and color picker over every case in the recorded corpus"
+            ],
+            "gap": "data attributes"
+          },
+          "gamut › the canvas paints the area, with the colors outside the gamut left clear": "gap: the area canvas, which paints channels no gradient draws, such as sRGB red by green"
+        },
+        "tests/specs/color-picker.ssr.spec.ts": {
+          "a color picker hydrates without mismatches": "gap: server rendering",
+          "the server renders the parts at the default value": "gap: server rendering"
+        },
+        "tests/docs/color-picker.spec.ts": {
+          "every color-picker example works in react": {
+            "tests": [
+              "ColorPicker text input reads any CSS colour on Enter, and text that is not one goes back as focus leaves",
+              "ColorPicker swatches are one Tab stop, arrows move between them, a press picks one and the selected one takes the stop",
+              "ColorPicker a controller value from the caller sets the parts without a change, and its format can change",
+              "ColorPicker disabled leaves the Tab order, says it is disabled and changes nothing on keys, presses or typing",
+              "ColorPicker in a popover edits the colour its swatch beside the trigger shows",
+              "OklchColorPicker starts at its value: the area thumb names chroma and lightness, the sliders read the hue in degrees and chroma to three places, and the swatch names the colour",
+              "ColorSwatches names a swatch with no label by its colour and selects one within 0.002 in Oklab of the picker, as upstream does, and NamedColorSwatch names the picker colour"
+            ],
+            "gap": "the eye dropper, which needs the browser's EyeDropper API Exact does not offer",
+            "inapplicable": "its form example submits a form and resets it, which needs a form element Contract lacks"
+          },
+          "every color-picker example works in vue": {
+            "tests": [
+              "ColorPicker text input reads any CSS colour on Enter, and text that is not one goes back as focus leaves",
+              "ColorPicker swatches are one Tab stop, arrows move between them, a press picks one and the selected one takes the stop",
+              "ColorPicker a controller value from the caller sets the parts without a change, and its format can change",
+              "ColorPicker disabled leaves the Tab order, says it is disabled and changes nothing on keys, presses or typing",
+              "ColorPicker in a popover edits the colour its swatch beside the trigger shows",
+              "OklchColorPicker starts at its value: the area thumb names chroma and lightness, the sliders read the hue in degrees and chroma to three places, and the swatch names the colour",
+              "ColorSwatches names a swatch with no label by its colour and selects one within 0.002 in Oklab of the picker, as upstream does, and NamedColorSwatch names the picker colour"
+            ],
+            "gap": "the eye dropper, which needs the browser's EyeDropper API Exact does not offer",
+            "inapplicable": "its form example submits a form and resets it, which needs a form element Contract lacks"
+          },
+          "every color-picker example works in web-components": {
+            "tests": [
+              "ColorPicker text input reads any CSS colour on Enter, and text that is not one goes back as focus leaves",
+              "ColorPicker swatches are one Tab stop, arrows move between them, a press picks one and the selected one takes the stop",
+              "ColorPicker a controller value from the caller sets the parts without a change, and its format can change",
+              "ColorPicker disabled leaves the Tab order, says it is disabled and changes nothing on keys, presses or typing",
+              "ColorPicker in a popover edits the colour its swatch beside the trigger shows",
+              "OklchColorPicker starts at its value: the area thumb names chroma and lightness, the sliders read the hue in degrees and chroma to three places, and the swatch names the colour",
+              "ColorSwatches names a swatch with no label by its colour and selects one within 0.002 in Oklab of the picker, as upstream does, and NamedColorSwatch names the picker colour"
+            ],
+            "gap": "the eye dropper, which needs the browser's EyeDropper API Exact does not offer",
+            "inapplicable": "its form example submits a form and resets it, which needs a form element Contract lacks"
+          },
+          "every color-picker example works in svelte": {
+            "tests": [
+              "ColorPicker text input reads any CSS colour on Enter, and text that is not one goes back as focus leaves",
+              "ColorPicker swatches are one Tab stop, arrows move between them, a press picks one and the selected one takes the stop",
+              "ColorPicker a controller value from the caller sets the parts without a change, and its format can change",
+              "ColorPicker disabled leaves the Tab order, says it is disabled and changes nothing on keys, presses or typing",
+              "ColorPicker in a popover edits the colour its swatch beside the trigger shows",
+              "OklchColorPicker starts at its value: the area thumb names chroma and lightness, the sliders read the hue in degrees and chroma to three places, and the swatch names the colour",
+              "ColorSwatches names a swatch with no label by its colour and selects one within 0.002 in Oklab of the picker, as upstream does, and NamedColorSwatch names the picker colour"
+            ],
+            "gap": "the eye dropper, which needs the browser's EyeDropper API Exact does not offer",
+            "inapplicable": "its form example submits a form and resets it, which needs a form element Contract lacks"
+          },
+          "every color-picker example works in solid": {
+            "tests": [
+              "ColorPicker text input reads any CSS colour on Enter, and text that is not one goes back as focus leaves",
+              "ColorPicker swatches are one Tab stop, arrows move between them, a press picks one and the selected one takes the stop",
+              "ColorPicker a controller value from the caller sets the parts without a change, and its format can change",
+              "ColorPicker disabled leaves the Tab order, says it is disabled and changes nothing on keys, presses or typing",
+              "ColorPicker in a popover edits the colour its swatch beside the trigger shows",
+              "OklchColorPicker starts at its value: the area thumb names chroma and lightness, the sliders read the hue in degrees and chroma to three places, and the swatch names the colour",
+              "ColorSwatches names a swatch with no label by its colour and selects one within 0.002 in Oklab of the picker, as upstream does, and NamedColorSwatch names the picker colour"
+            ],
+            "gap": "the eye dropper, which needs the browser's EyeDropper API Exact does not offer",
+            "inapplicable": "its form example submits a form and resets it, which needs a form element Contract lacks"
+          }
+        }
+      }
+    },
     "combobox": {
       "implementation": "combobox.contract",
       "tests": [
@@ -7057,6 +7354,471 @@
         "tests/specs/input.spec.ts: clicking the label focuses the input",
         "tests/specs/input.spec.ts: enhancements › a required input marks its label required"
       ]
+    },
+    "file-input": {
+      "implementation": "file-input.contract",
+      "tests": [
+        "File input acceptance, limits, removals, announcements and sizes follow upstream's file rules and file input over every case in the recorded corpus",
+        "FileInput trigger opens the system file picker, and the chosen file joins the list with its name and size",
+        "FileInput rejects picked files the accept list or the size limit rules out, with every reason",
+        "FileInput picker cancelled changes nothing, and the next choice is reported",
+        "FileInput with multiple joins picked files to the ones dropped before",
+        "FileInput reports dropped files and their rejections, checking each type by its name",
+        "FileInput drop zone shows the drag while files are over it and drops the state when they leave",
+        "FileInput drop zone takes the first files up to maxFiles and rejects the rest",
+        "FileInput maxFiles counts the files the list already holds",
+        "FileInput without multiple accepts the first file and replaces it with the next one",
+        "FileInput disabled takes no drops, pastes or picks and shows no drag state",
+        "FileInput takes files pasted while focus is inside the drop zone and leaves text pastes alone",
+        "FileInput caller takes files pasted into its own field through fileInputReceive, and text still pastes there",
+        "FileInput drop zone is a named group and no Tab stop, and the trigger inside it is the one Tab stop",
+        "FileInput list is one Tab stop, and arrow keys, Home and End move between items",
+        "FileInput arrow keys in a right-to-left list follow its direction prop",
+        "FileInput Backspace or Delete on a focused item removes it and focuses the next, and the last one sends focus to the trigger",
+        "FileInput removing the last of several items focuses the one before it",
+        "FileInput remove button is named after its file, stays out of the Tab order and removes its file, and the items, names and buttons carry their IDs",
+        "FileInput caller that refuses a change keeps the list as it was, and nothing is announced",
+        "FileInput removal its caller ignores keeps the item and its focus",
+        "FileInput announces accepted, rejected and removed files politely through its caller",
+        "FileInput page-wide drop zone shows its overlay while files are over the page and takes files dropped anywhere",
+        "FileInput drop on a zone inside a page-wide zone goes to the inner zone alone, and the overlay hides as the pointer next moves",
+        "FileInput upload button alone shows the chosen file beside it, and a file accept rules out is rejected",
+        "FileInput has no accessibility findings at first, while files are dragged over it, with files in the list and when disabled",
+        "FileInput disabled page has no accessibility findings",
+        "WebKit: FileInput drop zone takes dropped files, rejecting what accept rules out, and shows the drag until the drop",
+        "FileInput picked files carry the size ID the README promises",
+        "FileInput page-wide zone hides its overlay after a drop on an inner zone as focus moves with Tab or a press lands, before any pointer move",
+        "FileInput page-wide zone overlay has no layout findings at the largest text size while files are over the page",
+        "FileInput a removal after focus went back to the trigger moves no focus once focus is elsewhere",
+        "FileInput sizes a caller learns for dropped files reject those past maxSize through fileInputResized, which checks the whole batch again so a file the count held back joins",
+        "ImageFileInputTrigger offers the system picker images alone, and a chosen image is reported",
+        "FileInput bundle holds the drop, paste and removal patterns the alone fixture checks are absent from a plain trigger",
+        "WebKit: FileInput a removal after focus went back to the trigger moves no focus once focus is elsewhere",
+        "A FileInputTrigger alone carries none of the drop zone, page-wide zone or file list code",
+        "FileInput Space on a remove button focuses the item now in its place once the file has gone, and focus in a field whose ID starts with the list's stays there"
+      ],
+      "include": [
+        "tests/docs/file-input.spec.ts: every file input example works in react",
+        "tests/docs/file-input.spec.ts: every file input example works in vue",
+        "tests/docs/file-input.spec.ts: every file input example works in svelte",
+        "tests/docs/file-input.spec.ts: every file input example works in web-components",
+        "tests/docs/file-input.spec.ts: every file input example works in solid"
+      ],
+      "upstream": {
+        "packages/core/test/after-mount.test.ts": {
+          "file input › names values for every option and prop it doesn't skip": "inapplicable: tests the option schema the JavaScript primitive exports"
+        },
+        "packages/core/test/agent-file-input.test.ts": {
+          "an agent removes one file by its name or its item's value": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "naming no file fails the step and lists the files": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/disabled-everywhere.test.ts": {
+          "a component disabled by its disabled option › file input › marks every part a person uses disabled": {
+            "tests": [
+              "FileInput disabled takes no drops, pastes or picks and shows no drag state",
+              "FileInput disabled page has no accessibility findings"
+            ],
+            "gap": "data attributes",
+            "inapplicable": "counts upstream's registry of usable parts, which belongs to its own test harness"
+          },
+          "a component disabled by a disabled fieldset › file input › marks every part a person uses disabled": "gap: disabling by a field set",
+          "a component disabled by its disabled option › file input › changes nothing when its parts are pressed": [
+            "FileInput disabled takes no drops, pastes or picks and shows no drag state"
+          ],
+          "a component disabled by a disabled fieldset › file input › changes nothing when its parts are pressed": "gap: disabling by a field set",
+          "a component disabled by its disabled option › file input › shows an agent it disabled, with no actions": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a component disabled by a disabled fieldset › file input › shows an agent it disabled, with no actions": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/file-input.test.ts": {
+          "value › starts empty, with no drag state": {
+            "tests": [
+              "FileInput drop zone shows the drag while files are over it and drops the state when they leave",
+              "File input acceptance, limits, removals, announcements and sizes follow upstream's file rules and file input over every case in the recorded corpus"
+            ],
+            "gap": [
+              "data attributes",
+              "a drag's accept and reject state, from the types and count of the files a drag carries"
+            ]
+          },
+          "value › addFiles checks files and reports what it added and rejected": [
+            "File input acceptance, limits, removals, announcements and sizes follow upstream's file rules and file input over every case in the recorded corpus",
+            "FileInput rejects picked files the accept list or the size limit rules out, with every reason"
+          ],
+          "value › with multiple, new files join the value": [
+            "File input acceptance, limits, removals, announcements and sizes follow upstream's file rules and file input over every case in the recorded corpus",
+            "FileInput with multiple joins picked files to the ones dropped before"
+          ],
+          "value › without multiple, a new file replaces the value": [
+            "File input acceptance, limits, removals, announcements and sizes follow upstream's file rules and file input over every case in the recorded corpus",
+            "FileInput without multiple accepts the first file and replaces it with the next one"
+          ],
+          "value › maxFiles counts the files it already holds": [
+            "File input acceptance, limits, removals, announcements and sizes follow upstream's file rules and file input over every case in the recorded corpus",
+            "FileInput maxFiles counts the files the list already holds"
+          ],
+          "value › without multiple, a rejected file keeps the one it has": [
+            "File input acceptance, limits, removals, announcements and sizes follow upstream's file rules and file input over every case in the recorded corpus",
+            "FileInput without multiple accepts the first file and replaces it with the next one"
+          ],
+          "value › a full list's rules leave no room, so its drags are rejected": {
+            "tests": [
+              "FileInput maxFiles counts the files the list already holds"
+            ],
+            "gap": "a drag's accept and reject state, from the types and count of the files a drag carries"
+          },
+          "value › a batch that's all rejected reaches onReject and changes nothing": [
+            "File input acceptance, limits, removals, announcements and sizes follow upstream's file rules and file input over every case in the recorded corpus",
+            "FileInput maxFiles counts the files the list already holds",
+            "FileInput without multiple accepts the first file and replaces it with the next one"
+          ],
+          "value › a canceled change keeps the value": [
+            "FileInput caller that refuses a change keeps the list as it was, and nothing is announced"
+          ],
+          "value › a controlled value follows its prop": [
+            "FileInput removal its caller ignores keeps the item and its focus",
+            "FileInput caller that refuses a change keeps the list as it was, and nothing is announced"
+          ],
+          "value › removeFile, clear and reset": {
+            "tests": [
+              "File input acceptance, limits, removals, announcements and sizes follow upstream's file rules and file input over every case in the recorded corpus",
+              "FileInput remove button is named after its file, stays out of the Tab order and removes its file, and the items, names and buttons carry their IDs"
+            ],
+            "inapplicable": "its reset is a form reset, which needs a form element Contract lacks"
+          },
+          "value › a disabled file input takes nothing and can't open": {
+            "tests": [
+              "FileInput disabled takes no drops, pastes or picks and shows no drag state"
+            ],
+            "gap": "data attributes"
+          },
+          "parts › the input carries the rules, and a folder picker allows several files": {
+            "tests": [
+              "FileInput upload button alone shows the chosen file beside it, and a file accept rules out is rejected"
+            ],
+            "gap": [
+              "filtering the system picker by accept, which Contract takes only as a literal on the picker input",
+              "capture, which opens the camera from the picker",
+              "picking or dropping a folder for the files inside it"
+            ],
+            "inapplicable": "reads the name a form submits the files under, which needs a form element Contract lacks"
+          },
+          "parts › one item takes Tab into the list: the first, until another is focused": [
+            "FileInput list is one Tab stop, and arrow keys, Home and End move between items"
+          ],
+          "parts › a remove button is named after its file": [
+            "FileInput remove button is named after its file, stays out of the Tab order and removes its file, and the items, names and buttons carry their IDs"
+          ],
+          "parts › file keys stay the same for a file and differ between files": "inapplicable: tests the keys upstream gives File objects through a WeakMap; a file here is a record keyed by the path the host gives each chosen, dropped or pasted file, which differs between files by construction",
+          "describes what changed": [
+            "File input acceptance, limits, removals, announcements and sizes follow upstream's file rules and file input over every case in the recorded corpus",
+            "FileInput announces accepted, rejected and removed files politely through its caller"
+          ],
+          "trigger › a disabled fieldset disables the trigger, wherever the trigger sits": "gap: disabling by a field set"
+        },
+        "packages/core/test/files.test.ts": {
+          "folders › reads every batch of a folder, not just the first": "gap: picking or dropping a folder for the files inside it",
+          "folders › walks nested folders and remembers each file's path": "gap: picking or dropping a folder for the files inside it",
+          "folders › stops at the limit and skips system files": "gap: picking or dropping a folder for the files inside it",
+          "folders › a folder that fails to read keeps what was read": "gap: picking or dropping a folder for the files inside it"
+        },
+        "packages/core/test/leaks.test.ts": {
+          "file input › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
+        },
+        "packages/core/test/unchanged-render.test.ts": {
+          "file input › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call"
+        },
+        "tests/specs/file-input.a11y.spec.ts": {
+          "no axe violations at first": {
+            "tests": [
+              "FileInput has no accessibility findings at first, while files are dragged over it, with files in the list and when disabled"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations while dragging": {
+            "tests": [
+              "FileInput has no accessibility findings at first, while files are dragged over it, with files in the list and when disabled"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations with files in the list": {
+            "tests": [
+              "FileInput has no accessibility findings at first, while files are dragged over it, with files in the list and when disabled"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "no axe violations with the field's error showing": "gap: a Field around the trigger: its label naming the trigger and opening the picker, its description and its error",
+          "no axe violations when disabled": {
+            "tests": [
+              "FileInput disabled page has no accessibility findings"
+            ],
+            "inapplicable": "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them"
+          },
+          "the zone isn't a control: the trigger inside it is the one tab stop": {
+            "tests": [
+              "FileInput drop zone is a named group and no Tab stop, and the trigger inside it is the one Tab stop"
+            ],
+            "gap": "a drop zone with no role of its own, where it is a group named by its label"
+          },
+          "the accessibility tree is the same everywhere": "inapplicable: compares the accessibility trees of upstream's framework adapters with one another",
+          "accepted and rejected counts are announced politely": {
+            "tests": [
+              "FileInput announces accepted, rejected and removed files politely through its caller"
+            ],
+            "gap": "announcing a change by itself, where its caller passes fileInputAnnouncement's text to announce"
+          },
+          "a choice from the picker is announced too": {
+            "tests": [
+              "FileInput announces accepted, rejected and removed files politely through its caller"
+            ],
+            "gap": "announcing a change by itself, where its caller passes fileInputAnnouncement's text to announce"
+          }
+        },
+        "tests/specs/file-input.kitchen-sink.spec.ts": {
+          "every file input kitchen sink variant works": {
+            "tests": [
+              "File input acceptance, limits, removals, announcements and sizes follow upstream's file rules and file input over every case in the recorded corpus",
+              "FileInput reports dropped files and their rejections, checking each type by its name",
+              "FileInput remove button is named after its file, stays out of the Tab order and removes its file, and the items, names and buttons carry their IDs",
+              "FileInput page-wide drop zone shows its overlay while files are over the page and takes files dropped anywhere",
+              "FileInput upload button alone shows the chosen file beside it, and a file accept rules out is rejected"
+            ],
+            "gap": [
+              "a check of the caller's own (validate)",
+              "picking or dropping a folder for the files inside it",
+              "a controller",
+              "a Field around the trigger: its label naming the trigger and opening the picker, its description and its error"
+            ],
+            "inapplicable": [
+              "submits a form, which Contract has no element for",
+              "its reset is a form reset, which needs a form element Contract lacks"
+            ]
+          }
+        },
+        "tests/specs/file-input.list.spec.ts": {
+          "each file shows as an item in the list, in order": [
+            "FileInput reports dropped files and their rejections, checking each type by its name"
+          ],
+          "a remove button is named after its file, and removes it": {
+            "tests": [
+              "FileInput remove button is named after its file, stays out of the Tab order and removes its file, and the items, names and buttons carry their IDs",
+              "FileInput Space on a remove button focuses the item now in its place once the file has gone, and focus in a field whose ID starts with the list's stays there"
+            ],
+            "inapplicable": "submits a form, which Contract has no element for"
+          },
+          "the list is one tab stop, and arrow keys, Home and End move between items": [
+            "FileInput list is one Tab stop, and arrow keys, Home and End move between items"
+          ],
+          "Backspace on a focused item removes it and focuses the next one": [
+            "FileInput Backspace or Delete on a focused item removes it and focuses the next, and the last one sends focus to the trigger",
+            "FileInput a removal after focus went back to the trigger moves no focus once focus is elsewhere",
+            "WebKit: FileInput a removal after focus went back to the trigger moves no focus once focus is elsewhere",
+            "FileInput Space on a remove button focuses the item now in its place once the file has gone, and focus in a field whose ID starts with the list's stays there"
+          ],
+          "a removal is announced politely": {
+            "tests": [
+              "FileInput announces accepted, rejected and removed files politely through its caller"
+            ],
+            "gap": "announcing a change by itself, where its caller passes fileInputAnnouncement's text to announce"
+          },
+          "a canceled change leaves the list as it was": [
+            "FileInput caller that refuses a change keeps the list as it was, and nothing is announced"
+          ],
+          "a form reset empties the list": "gap: a form reset",
+          "a controlled file input shows the value it's given": {
+            "tests": [
+              "FileInput remove button is named after its file, stays out of the Tab order and removes its file, and the items, names and buttons carry their IDs",
+              "FileInput removal its caller ignores keeps the item and its focus"
+            ],
+            "inapplicable": "submits a form, which Contract has no element for"
+          },
+          "a removal a controlled owner ignores keeps the item and its focus": [
+            "FileInput removal its caller ignores keeps the item and its focus"
+          ],
+          "the value property sets the files quietly on web components, and the api reports": "inapplicable: tests the custom elements of the web-components adapter",
+          "the remove buttons are out of the tab order": [
+            "FileInput remove button is named after its file, stays out of the Tab order and removes its file, and the items, names and buttons carry their IDs"
+          ]
+        },
+        "tests/specs/file-input.spec.ts": {
+          "drops and pastes › dropped files are reported, the rejected ones with every reason": {
+            "tests": [
+              "FileInput reports dropped files and their rejections, checking each type by its name",
+              "FileInput rejects picked files the accept list or the size limit rules out, with every reason",
+              "FileInput sizes a caller learns for dropped files reject those past maxSize through fileInputResized, which checks the whole batch again so a file the count held back joins"
+            ],
+            "gap": "size checks on dropped and pasted files, whose size a drop and a paste do not carry, which a caller adds with fileInputResized"
+          },
+          "drops and pastes › files over the zone show data-dragging and data-drag-accept until they leave": {
+            "tests": [
+              "FileInput drop zone shows the drag while files are over it and drops the state when they leave"
+            ],
+            "gap": [
+              "data attributes",
+              "a drag's accept and reject state, from the types and count of the files a drag carries"
+            ]
+          },
+          "drops and pastes › a type the file input doesn't accept shows data-drag-reject": "gap: a drag's accept and reject state, from the types and count of the files a drag carries",
+          "drops and pastes › more files than the file input takes show data-drag-reject": "gap: a drag's accept and reject state, from the types and count of the files a drag carries",
+          "drops and pastes › the drag state holds while the drag crosses the zone's children": "inapplicable: the driver brings a drag of files over one node and cannot move it between that node's children; Exact's dragenter and dragleave ignore moves between a node's descendants (contract-grammar.md, Pointer)",
+          "drops and pastes › text dragged over the zone is ignored": "inapplicable: the driver drags only files in from outside the app, and Exact's dragenter, dragleave and drop hear only drags of files from outside it",
+          "drops and pastes › a drag that started in the page is ignored, even with files": "inapplicable: the driver drags only files in from outside the app, and Exact's dragenter, dragleave and drop hear only drags of files from outside it",
+          "drops and pastes › the first files up to maxFiles are accepted and the rest rejected": [
+            "FileInput drop zone takes the first files up to maxFiles and rejects the rest"
+          ],
+          "drops and pastes › maxFiles counts the files the file input already holds": [
+            "FileInput maxFiles counts the files the list already holds"
+          ],
+          "drops and pastes › without multiple, the first file is accepted, and a new one replaces it": [
+            "FileInput without multiple accepts the first file and replaces it with the next one"
+          ],
+          "drops and pastes › a disabled file input takes no drops and shows no drag state": {
+            "tests": [
+              "FileInput disabled takes no drops, pastes or picks and shows no drag state"
+            ],
+            "gap": "data attributes"
+          },
+          "drops and pastes › files dropped outside the zone don't open in the browser": "gap: keeping a file dropped outside every drop zone from opening in the browser",
+          "drops and pastes › pasting files while focus is inside the zone reports them": [
+            "FileInput takes files pasted while focus is inside the drop zone and leaves text pastes alone"
+          ],
+          "drops and pastes › pasting text is left alone": [
+            "FileInput takes files pasted while focus is inside the drop zone and leaves text pastes alone",
+            "FileInput caller takes files pasted into its own field through fileInputReceive, and text still pastes there"
+          ],
+          "drops and pastes › pasting files into the paste target reports them": {
+            "tests": [
+              "FileInput caller takes files pasted into its own field through fileInputReceive, and text still pastes there"
+            ],
+            "gap": "a paste target the drop zone listens to itself, where its caller hands its own paste event to fileInputReceive"
+          },
+          "drops and pastes › a page-wide zone shows while files are over the window": {
+            "tests": [
+              "FileInput page-wide drop zone shows its overlay while files are over the page and takes files dropped anywhere"
+            ],
+            "gap": "data attributes"
+          },
+          "drops and pastes › a page-wide zone takes files dropped anywhere": [
+            "FileInput page-wide drop zone shows its overlay while files are over the page and takes files dropped anywhere"
+          ],
+          "drops and pastes › a drop on a zone doesn't reach a page-wide zone": {
+            "tests": [
+              "FileInput drop on a zone inside a page-wide zone goes to the inner zone alone, and the overlay hides as the pointer next moves",
+              "FileInput page-wide zone hides its overlay after a drop on an inner zone as focus moves with Tab or a press lands, before any pointer move"
+            ],
+            "gap": "a page-wide zone that ends its drag state at a drop on a zone inside it, where it ends as the pointer next moves, focus moves inside it or a press lands"
+          },
+          "drops and pastes › render functions get the drag state": "gap: custom rendering",
+          "the picker › a trigger alone opens the file picker, and the chosen file is reported": [
+            "FileInput trigger opens the system file picker, and the chosen file joins the list with its name and size",
+            "FileInput upload button alone shows the chosen file beside it, and a file accept rules out is rejected"
+          ],
+          "the picker › files the accept list rules out are rejected": {
+            "tests": [
+              "FileInput rejects picked files the accept list or the size limit rules out, with every reason",
+              "FileInput upload button alone shows the chosen file beside it, and a file accept rules out is rejected"
+            ],
+            "gap": "filtering the system picker by accept, which Contract takes only as a literal on the picker input"
+          },
+          "the picker › an unnamed file input empties its input after each choice, so the same file can be chosen again": [
+            "FileInput picker cancelled changes nothing, and the next choice is reported"
+          ],
+          "the picker › a folder picker reports every file inside the folder": "gap: picking or dropping a folder for the files inside it",
+          "the picker › the input carries accept, capture, multiple and directory": {
+            "tests": [
+              "FileInput upload button alone shows the chosen file beside it, and a file accept rules out is rejected",
+              "ImageFileInputTrigger offers the system picker images alone, and a chosen image is reported"
+            ],
+            "gap": [
+              "filtering the system picker by accept, which Contract takes only as a literal on the picker input",
+              "capture, which opens the camera from the picker",
+              "picking or dropping a folder for the files inside it"
+            ]
+          },
+          "the picker › the input stays out of the tab order and the accessibility tree": [
+            "FileInput drop zone is a named group and no Tab stop, and the trigger inside it is the one Tab stop"
+          ],
+          "the picker › with multiple, chosen files join the ones dropped before": [
+            "FileInput with multiple joins picked files to the ones dropped before"
+          ],
+          "forms › a named file input submits the chosen files with its form": "inapplicable: submits a form, which Contract has no element for",
+          "forms › rejected files are never submitted": "inapplicable: submits a form, which Contract has no element for",
+          "forms › a named file input with no files submits an empty file, like a native input": "inapplicable: submits a form, which Contract has no element for",
+          "forms › files dropped on the zone go in the form": "inapplicable: submits a form, which Contract has no element for",
+          "forms › canceling a change keeps its files out of the form": "inapplicable: submits a form, which Contract has no element for",
+          "forms › a form reset clears the files": "gap: a form reset",
+          "forms › a required file input blocks submission and shows the field's error": "inapplicable: submits a form, which Contract has no element for",
+          "forms › files set from script update the field even when the announcement throws": "inapplicable: throws from a JavaScript announcement callback and reads what a form would submit",
+          "forms › the field's label and the button's text name the trigger, and its description describes it": {
+            "tests": [
+              "FileInput drop zone is a named group and no Tab stop, and the trigger inside it is the one Tab stop"
+            ],
+            "gap": "a Field around the trigger: its label naming the trigger and opening the picker, its description and its error"
+          },
+          "forms › a press on the field's label opens the picker": "gap: a Field around the trigger: its label naming the trigger and opening the picker, its description and its error",
+          "forms › a disabled file input disables its trigger": [
+            "FileInput disabled takes no drops, pastes or picks and shows no drag state"
+          ]
+        },
+        "tests/specs/file-input.sr.spec.ts": {
+          "announcements while reaching a file input and dropping files": {
+            "tests": [
+              "FileInput drop zone is a named group and no Tab stop, and the trigger inside it is the one Tab stop",
+              "FileInput announces accepted, rejected and removed files politely through its caller"
+            ],
+            "inapplicable": "needs a screen reader or its spoken log, which the Exact driver lacks"
+          }
+        },
+        "tests/specs/file-input.ssr.spec.ts": {
+          "file inputs hydrate without mismatches": "gap: server rendering",
+          "the server markup has a named file input that submits before hydration": "gap: server rendering"
+        },
+        "tests/specs/web-lifecycle.spec.ts": {
+          "state set from script fires no input or change events, like a native control's, and the api still does": "inapplicable: tests the custom elements of the web-components adapter",
+          "a file input put back on the page renders from its state again": "inapplicable: tests the custom elements of the web-components adapter"
+        },
+        "tests/docs/file-input.spec.ts": {
+          "every file input example works in react": {
+            "tests": [
+              "FileInput reports dropped files and their rejections, checking each type by its name",
+              "FileInput remove button is named after its file, stays out of the Tab order and removes its file, and the items, names and buttons carry their IDs",
+              "FileInput page-wide drop zone shows its overlay while files are over the page and takes files dropped anywhere"
+            ],
+            "gap": "data attributes"
+          },
+          "every file input example works in vue": {
+            "tests": [
+              "FileInput reports dropped files and their rejections, checking each type by its name",
+              "FileInput remove button is named after its file, stays out of the Tab order and removes its file, and the items, names and buttons carry their IDs",
+              "FileInput page-wide drop zone shows its overlay while files are over the page and takes files dropped anywhere"
+            ],
+            "gap": "data attributes"
+          },
+          "every file input example works in svelte": {
+            "tests": [
+              "FileInput reports dropped files and their rejections, checking each type by its name",
+              "FileInput remove button is named after its file, stays out of the Tab order and removes its file, and the items, names and buttons carry their IDs",
+              "FileInput page-wide drop zone shows its overlay while files are over the page and takes files dropped anywhere"
+            ],
+            "gap": "data attributes"
+          },
+          "every file input example works in web-components": {
+            "tests": [
+              "FileInput reports dropped files and their rejections, checking each type by its name",
+              "FileInput remove button is named after its file, stays out of the Tab order and removes its file, and the items, names and buttons carry their IDs",
+              "FileInput page-wide drop zone shows its overlay while files are over the page and takes files dropped anywhere"
+            ],
+            "gap": "data attributes"
+          },
+          "every file input example works in solid": {
+            "tests": [
+              "FileInput reports dropped files and their rejections, checking each type by its name",
+              "FileInput remove button is named after its file, stays out of the Tab order and removes its file, and the items, names and buttons carry their IDs",
+              "FileInput page-wide drop zone shows its overlay while files are over the page and takes files dropped anywhere"
+            ],
+            "gap": "data attributes"
+          }
+        }
+      }
     },
     "hover-card": {
       "implementation": "hover-card.contract",
@@ -20969,6 +21731,132 @@
     }
   },
   "entries": {
+    "./color": {
+      "implementation": "color-math.contract",
+      "tests": [
+        "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus",
+        "Color math cube root, square root, arctangent and sRGB transfer curves stay within a few units in the last place of Math over every case in the recorded corpus",
+        "OklchColorArea End maps the colour into sRGB by lowering its chroma as upstream's toGamut does, and the thumb moves to the mapped chroma once the key commits",
+        "Color picker parsing, formatting, conversions, keys, presses, gradients, swatch selection and colour names, in HSV, HSL, sRGB and OKLCH, follow upstream's colour functions and color picker over every case in the recorded corpus"
+      ],
+      "upstream": {
+        "packages/core/test/color-picker.test.ts": {
+          "color picker › in OKLCH, the value stays inside the gamut and the color moves there once a key commits": {
+            "tests": [
+              "OklchColorArea End maps the colour into sRGB by lowering its chroma as upstream's toGamut does, and the thumb moves to the mapped chroma once the key commits",
+              "Color picker parsing, formatting, conversions, keys, presses, gradients, swatch selection and colour names, in HSV, HSL, sRGB and OKLCH, follow upstream's colour functions and color picker over every case in the recorded corpus"
+            ],
+            "gap": "the color picker's data-out-of-gamut attribute, for which the OKLCH picker record has its out field"
+          }
+        },
+        "packages/core/test/color.test.ts": {
+          "parsing › reads hex in every length": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ],
+          "parsing › reads named colors and transparent, in any case": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ],
+          "parsing › reads modern and legacy rgb() and hsl()": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ],
+          "parsing › keeps the space a color is written in": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ],
+          "parsing › reads none as a missing channel": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ],
+          "parsing › clamps where CSS clamps": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ],
+          "parsing › returns null for text that isn't a color": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ],
+          "parsing › rejects a long number with a bad suffix in linear time": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ],
+          "converting › matches CSS Color 4 for sRGB red": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus",
+            "Color math cube root, square root, arctangent and sRGB transfer curves stay within a few units in the last place of Math over every case in the recorded corpus"
+          ],
+          "converting › goes through HSL, HSV and HWB": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus",
+            "Color math cube root, square root, arctangent and sRGB transfer curves stay within a few units in the last place of Math over every case in the recorded corpus"
+          ],
+          "converting › round-trips through every space": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus",
+            "Color math cube root, square root, arctangent and sRGB transfer curves stay within a few units in the last place of Math over every case in the recorded corpus"
+          ],
+          "converting › keeps an out-of-gamut color through HSL": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus",
+            "Color math cube root, square root, arctangent and sRGB transfer curves stay within a few units in the last place of Math over every case in the recorded corpus"
+          ],
+          "converting › marks the hue of a grey as missing": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus",
+            "Color math cube root, square root, arctangent and sRGB transfer curves stay within a few units in the last place of Math over every case in the recorded corpus"
+          ],
+          "converting › counts a missing channel as 0": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus",
+            "Color math cube root, square root, arctangent and sRGB transfer curves stay within a few units in the last place of Math over every case in the recorded corpus"
+          ],
+          "converting › returns the color itself in its own space, and keeps its alpha": {
+            "tests": [
+              "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+            ],
+            "inapplicable": "the same object back, which Contract values, compared by value, do not have"
+          },
+          "formatting › writes each space in its CSS syntax": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ],
+          "formatting › writes alpha after a slash, and in hex as a fourth byte": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ],
+          "formatting › rounds to the precision": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ],
+          "formatting › writes HSV as HSL": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ],
+          "formatting › writes a hue lost in conversion as 0": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ],
+          "formatting › clips a wide color to fit an sRGB format": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ],
+          "gamut › says which screens can show a color": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ],
+          "gamut › maps a color into the gamut, keeping its lightness and hue": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus",
+            "Color math cube root, square root, arctangent and sRGB transfer curves stay within a few units in the last place of Math over every case in the recorded corpus"
+          ],
+          "gamut › leaves a color that fits as it is": {
+            "tests": [
+              "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+            ],
+            "inapplicable": "the same object back, which Contract values, compared by value, do not have"
+          },
+          "gamut › maps colors past white and black to them": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ],
+          "comparing › gives the WCAG 2 contrast ratio": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ],
+          "comparing › measures how different two colors look in Oklab": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus",
+            "Color math cube root, square root, arctangent and sRGB transfer curves stay within a few units in the last place of Math over every case in the recorded corpus"
+          ],
+          "mixing › mixes halfway in Oklab by default, like color-mix()": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ],
+          "mixing › takes the shorter way around the hue wheel, or the one asked for": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ],
+          "mixing › mixes premultiplied by alpha, and a missing channel takes the other's": [
+            "Color math parsing, formatting, conversions, gamut mapping, distances, contrast and mixing follow upstream's colour functions over every case in the recorded corpus"
+          ]
+        }
+      }
+    },
     "./date": {
       "implementation": "date.contract",
       "tests": [
