@@ -1,0 +1,536 @@
+use Carousel, CarouselChange, CarouselTrack, CarouselTurn, CarouselDrag, CarouselLayout, CarouselTimer, LoopCarouselViewport, carouselCanLoop, carouselDragAt, carouselDragTo, carouselFreeTarget, carouselGroups, carouselIndicatorTarget, carouselInView, carouselKeyStep, carouselLoopPages, carouselNearest, carouselPages, carouselPlacedAll, carouselRadioStep, carouselRelease, carouselRotation, carouselStep, carouselTimer, carouselTimerDue, carouselTimerPause, carouselTimerRestart, carouselTimerRun, carouselTimerTick, carouselTrack, carouselTrackOf, CarouselIndicator, CarouselIndicatorGroup, CarouselItem, CarouselNext, CarouselPlayToggle, CarouselPrevious, CarouselRotation, CarouselValue, CarouselViewport, RotatingCarousel, carouselActive, carouselCanStep, carouselNext, carouselPrevious, carouselSetPage, carouselValue from "exact-ui-sdk/carousel"
+
+shape Opts
+  perView: number
+  perPage: number
+  align: string
+  loop: bool
+  orientation: string
+  playing: bool
+  toggle: bool
+  interval: number
+  defaultPage: number
+  cancel: number
+  drag: bool
+  skipSnaps: bool
+  dragFree: bool
+  rtl: bool
+  controlled: bool
+  below: bool
+  roomy: bool
+
+fn opts(): Opts = Opts(perView=1, perPage=1, align="start", loop=false, orientation="horizontal", playing=false, toggle=false, interval=5000, defaultPage=1, cancel=0, drag=true, skipSnaps=false, dragFree=false, rtl=false, controlled=false, below=false, roomy=false)
+fn titleOf(n: number): string = match ["Desk lamp", "Armchair", "Bookshelf", "Rug", "Plant stand"].at(n) { case some(t) => t, case none => "" }
+fn linkOf(n: number): string = match ["View desk lamp", "View armchair", "View bookshelf", "View rug", "View plant stand"].at(n) { case some(t) => t, case none => "" }
+
+component Fixture
+  state page = "home"
+  state o: Opts = opts()
+  state named: CarouselValue = CarouselValue(carouselValue("named", 3), loop=true)
+  state plain: CarouselValue = carouselValue("plain", 3)
+  state heard = ""
+  action text(next: CarouselValue)
+    named = next
+  action key(next: CarouselValue, why: string)
+    named = next
+  action value(next: CarouselValue, why: string)
+    named = next
+    heard = why
+  action next(nextValue: CarouselValue)
+    named = nextValue
+  action item(nextValue: CarouselValue, change: CarouselChange)
+    named = nextValue
+    heard = `${change.reason} ${change.page}`
+  action index(nextValue: CarouselValue, why: string)
+    named = nextValue
+  action e(page2: number)
+    heard = `rested ${page2}`
+  action id(nextValue: CarouselValue)
+    named = nextValue
+  action open(nextValue: CarouselValue)
+    plain = nextValue
+  action query(nextValue: CarouselValue, change: CarouselChange)
+    plain = nextValue
+  action sizes(nextValue: CarouselValue, why: string)
+    plain = nextValue
+  action top(page2: number)
+    heard = `plain rested ${page2}`
+  action left(nextValue: CarouselValue)
+    plain = nextValue
+  action sizes2(at: number, nextValue: CarouselValue, change: CarouselChange)
+    named = nextValue
+  action show(name: string, next: Opts)
+    o = next
+    page = name
+  view
+    column testId="page-root" gap=12 padding=16
+      if page != "home"
+        button "Pages" testId="home" press=show("home", opts())
+      if page == "carousel"
+        FeaturedPage(o=o)
+      else if page == "kitchen"
+        KitchenPage()
+      else if page == "examples"
+        ExamplesPage()
+      else if page == "many"
+        ManyPage(count=o.perView, loop=o.loop, perPage=o.perPage)
+      else if page == "one"
+        OnePage()
+      else if page == "helpers"
+        HelpersPage()
+      else if page == "corpus"
+        CorpusPage()
+      else if page == "names"
+        column width=300 gap=8
+          RotatingCarousel(value=named, label="Named", onMeasure=text, onPlayingChange=key)
+            CarouselPlayToggle(id="named-toggle", label="", value=named, onPlayingChange=value)
+              text "Toggle"
+            LoopCarouselViewport(value=named, gap=0, height="120px", onMeasure=next, onPageChange=item, onPlayingChange=index, onPageChangeComplete=e)
+              for n in range(3) key=n
+                CarouselItem(value=named, index=n, label="", basis="100%", onMeasure=id)
+                  text `Named ${n + 1}` height=60
+            CarouselViewport(value=plain, gap=0, height="120px", onMeasure=open, onPageChange=query, onPlayingChange=sizes, onPageChangeComplete=top)
+              for n in range(3) key=n
+                CarouselItem(value=plain, index=n, label="", basis="100%", onMeasure=left)
+                  text `Plain ${n + 1}` height=60
+            CarouselPrevious(id="named-previous", label="", value=named, onPageChange=item, onPlayingChange=index)
+              text "Previous named"
+            CarouselNext(id="named-next", label="", value=named, onPageChange=item, onPlayingChange=index)
+              text "Next named"
+            CarouselIndicatorGroup(value=named, label="Named slides", onPageChange=item, onPlayingChange=index)
+              for n in range(3) key=n
+                CarouselIndicator(value=named, page=n + 1, label=`Named ${n + 1}`, onPageChange=item, onPlayingChange=index)
+                  text `${n + 1}`
+          CarouselRotation(carousels=[named], onRotate=sizes2)
+          text heard testId="heard"
+      else
+        row flex-wrap="wrap" gap=4
+          button "Carousel" testId="page-carousel" press=show("carousel", opts())
+          button "Carousel three to a view" testId="page-carousel-three" press=show("carousel", Opts(opts(), perView=3))
+          button "Roomy carousel" testId="page-carousel-roomy" press=show("carousel", Opts(opts(), roomy=true))
+          button "Carousel three to a page" testId="page-carousel-three-pages" press=show("carousel", Opts(opts(), perView=3, perPage=3))
+          button "Carousel auto pages" testId="page-carousel-auto" press=show("carousel", Opts(opts(), perView=2, perPage=0))
+          button "Carousel on page 3" testId="page-carousel-page-3" press=show("carousel", Opts(opts(), defaultPage=3))
+          button "Carousel on page 5" testId="page-carousel-page-5" press=show("carousel", Opts(opts(), defaultPage=5))
+          button "Vertical right-to-left carousel" testId="page-carousel-vertical-rtl" press=show("carousel", Opts(opts(), orientation="vertical", rtl=true))
+          button "Vertical carousel" testId="page-carousel-vertical" press=show("carousel", Opts(opts(), orientation="vertical"))
+          button "Carousel refusing page 2" testId="page-carousel-cancel" press=show("carousel", Opts(opts(), cancel=2))
+          button "Carousel without dragging" testId="page-carousel-no-drag" press=show("carousel", Opts(opts(), drag=false))
+          button "Right-to-left carousel" testId="page-carousel-rtl" press=show("carousel", Opts(opts(), rtl=true))
+          button "Right-to-left carousel three to a view" testId="page-carousel-rtl-three" press=show("carousel", Opts(opts(), rtl=true, perView=3))
+          button "Looping carousel" testId="page-carousel-loop" press=show("carousel", Opts(opts(), loop=true))
+          button "Looping carousel three to a view" testId="page-carousel-loop-three" press=show("carousel", Opts(opts(), loop=true, perView=3))
+          button "Looping vertical carousel" testId="page-carousel-loop-vertical" press=show("carousel", Opts(opts(), loop=true, orientation="vertical"))
+          button "Looping right-to-left carousel" testId="page-carousel-loop-rtl" press=show("carousel", Opts(opts(), loop=true, rtl=true))
+          button "Quickly rotating carousel" testId="page-carousel-playing-fast" press=show("carousel", Opts(opts(), playing=true, toggle=true, interval=300))
+          button "Rotating carousel below the fold" testId="page-carousel-playing-below" press=show("carousel", Opts(opts(), playing=true, toggle=true, interval=300, below=true))
+          button "Carousel with a stopped play toggle" testId="page-carousel-toggle" press=show("carousel", Opts(opts(), toggle=true, interval=300))
+          button "Carousel kitchen sink" testId="page-carousel-kitchen" press=show("kitchen", opts())
+          button "Carousel examples" testId="page-carousel-examples" press=show("examples", opts())
+          button "Carousel two slides to a page" testId="page-carousel-two-pages" press=show("carousel", Opts(opts(), perView=2, perPage=2))
+          button "Centered carousel" testId="page-carousel-center" press=show("carousel", Opts(opts(), align="center"))
+          button "Carousel passing over snaps" testId="page-carousel-skip" press=show("carousel", Opts(opts(), skipSnaps=true, perView=2, perPage=2))
+          button "Carousel with a misspelled orientation" testId="page-carousel-typo" press=show("carousel", Opts(opts(), orientation="vertcal"))
+          button "Carousel of 300 slides" testId="page-carousel-300" press=show("many", Opts(opts(), perView=300, perPage=1))
+          button "Carousel of 256 slides" testId="page-carousel-256" press=show("many", Opts(opts(), perView=256, perPage=0, loop=true))
+          button "Rotating carousel of one slide" testId="page-carousel-one" press=show("one", opts())
+          button "Looping carousel of 258 two to a page" testId="page-carousel-258-two" press=show("many", Opts(opts(), perView=258, perPage=2, loop=true))
+          button "Looping carousel of 513 four to a page" testId="page-carousel-513-four" press=show("many", Opts(opts(), perView=513, perPage=4, loop=true))
+          button "Looping carousel of 514 four to a page" testId="page-carousel-514-four" press=show("many", Opts(opts(), perView=514, perPage=4, loop=true))
+          button "Looping carousel of 185" testId="page-carousel-185-one" press=show("many", Opts(opts(), perView=185, perPage=1, loop=true))
+          button "Looping carousel of 170" testId="page-carousel-170-one" press=show("many", Opts(opts(), perView=170, perPage=1, loop=true))
+          button "Carousel helpers" testId="page-carousel-helpers" press=show("helpers", opts())
+          button "Carousel corpus" testId="page-carousel-corpus" press=show("corpus", opts())
+          button "Carousel holding a caller's actions" testId="page-carousel-names" press=show("names", opts())
+          button "Rotating carousel" testId="page-carousel-playing" press=show("carousel", Opts(opts(), playing=true, toggle=true, interval=800))
+
+component FeaturedPage
+  props
+    o: Opts
+  state c: CarouselValue = CarouselValue(carouselValue("featured", 5), page=o.defaultPage, perPage=o.perPage, align=o.align, loop=o.loop, orientation=o.orientation, playing=o.playing, interval=o.interval, drag=o.drag, skipSnaps=o.skipSnaps, dragFree=o.dragFree, direction=(o.rtl ? "rtl" : "ltr"))
+  state lastAction = ""
+  state lastReason = ""
+  state rested = ""
+  state note = ""
+  state wide = false
+  state turned = false
+  state asks = 0
+  state playedWhy = ""
+  state restLog = ""
+  action measured(next: CarouselValue)
+    c = next
+  action changed(next: CarouselValue, change: CarouselChange)
+    if change.page != o.cancel
+      c = next
+      lastAction = `${change.page}`
+      lastReason = change.reason
+    asks = asks + 1
+  action played(next: CarouselValue, reason: string)
+    c = next
+    playedWhy = `${next.playing} ${reason}`
+  action rotated(index: number, next: CarouselValue, change: CarouselChange)
+    if change.page != o.cancel
+      c = next
+      lastAction = `${change.page}`
+      lastReason = change.reason
+  action complete(p: number)
+    rested = `${p}`
+    restLog = `${restLog}${restLog == "" ? "" : ","}${p}`
+  action showFour
+    c = carouselSetPage(c, 4)
+    lastAction = "4"
+    lastReason = "imperative"
+  action edit(typed: string)
+    note = typed
+  action keep(k: string)
+    stopPropagation()
+  action widen
+    wide = true
+  action onePerPage
+    c = CarouselValue(c, perPage=1)
+  action turn
+    turned = not turned
+  view
+    column gap=8 direction=((o.rtl != turned) ? "rtl" : "ltr")
+      button "Before" testId="before"
+      if o.below
+        box height=1500 testId="spacer"
+      CarouselRotation(carousels=[c], onRotate=rotated)
+      column width=(o.roomy ? "100%" : "300px") gap=8
+        RotatingCarousel(value=c, label="Featured products", onMeasure=measured, onPlayingChange=played)
+          if o.toggle
+            CarouselPlayToggle(id="featured-toggle", label="", value=c, onPlayingChange=played)
+              text (c.playing ? "Stop slide rotation" : "Start slide rotation")
+          if o.loop
+            LoopCarouselViewport(value=c, gap=0, height=(o.roomy ? "16rem" : "120px"), onMeasure=measured, onPageChange=changed, onPlayingChange=played, onPageChangeComplete=complete)
+              for n in range(5) key=n
+                CarouselItem(value=c, index=n, label="", basis=(o.orientation == "vertical" ? `${120 / (wide ? 1 : o.perView)}px` : `calc(100% / ${(wide ? 1 : o.perView)})`), onMeasure=measured)
+                  SlideBody(n=n, vertical=(o.orientation == "vertical" or o.roomy), note=note, onEdit=edit, onKeep=keep)
+          else
+            CarouselViewport(value=c, gap=0, height=(o.roomy ? "16rem" : "120px"), onMeasure=measured, onPageChange=changed, onPlayingChange=played, onPageChangeComplete=complete)
+              for n in range(5) key=n
+                CarouselItem(value=c, index=n, label="", basis=(o.orientation == "vertical" ? `${120 / (wide ? 1 : o.perView)}px` : `calc(100% / ${(wide ? 1 : o.perView)})`), onMeasure=measured)
+                  SlideBody(n=n, vertical=(o.orientation == "vertical" or o.roomy), note=note, onEdit=edit, onKeep=keep)
+          row gap=4 flex-wrap="wrap"
+            CarouselPrevious(id="featured-previous", label="", value=c, onPageChange=changed, onPlayingChange=played)
+              text "Previous slide"
+            CarouselNext(id="featured-next", label="", value=c, onPageChange=changed, onPlayingChange=played)
+              text "Next slide"
+          CarouselIndicatorGroup(value=c, label="Choose a slide", onPageChange=changed, onPlayingChange=played)
+            for n in range(5) key=n
+              CarouselIndicator(value=c, page=n + 1, label=`Slide ${n + 1}`, onPageChange=changed, onPlayingChange=played)
+                text `${n + 1}`
+      button "After" testId="after"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text lastReason testId="last-reason" aria-label="Last reason"
+      text rested testId="rested" aria-label="Rested on"
+      text restLog testId="rest-log"
+      text `${asks}` testId="asks" aria-label="Asks"
+      text `${c.hovered} ${c.held} ${c.offscreen} ${c.playing}` testId="flags"
+      button "Widen slides" testId="widen" press=widen
+      button "One slide a page" testId="one-per-page" press=onePerPage
+      text playedWhy testId="played-why"
+      button "Turn the page" testId="turn" press=turn
+      button "Show page 4" testId="show-four" press=showFour
+      CarouselNext(id="outside-next", label="", value=c, onPageChange=changed, onPlayingChange=played)
+        text "Next from outside"
+
+component SlideBody
+  props
+    n: number
+    vertical: bool
+    note: string
+    onEdit: action
+    onKeep: action
+  view
+    column testId=`slide-body-${n + 1}` height=(vertical ? "100%" : "120px") padding=12 box-sizing="border-box" border="1px solid #e5e5e5" gap=4
+      text titleOf(n)
+      link testId=`slide-link-${n + 1}` href=`#product-${n + 1}`
+        text linkOf(n)
+      if n == 2
+        row gap=4
+          text "Gift note" id="gift-label"
+          input id="gift-note" testId="gift-note" aria-labelledby="gift-label" value=note input=onEdit key=onKeep min-width=0
+
+shape TimerTrace
+  t: CarouselTimer
+  now: number
+  log: string
+
+fn cell(p: string[], i: number): string = match p.at(i) { case some(c) => c, case none => "" }
+fn num(t: string): number = match parseNumber(t) { case some(n) => n, case none => 0 }
+fn nums(t: string): number[] = t == "" ? [] : t.split(",").map(x => num(x))
+fn yes(t: string): bool = t == "1"
+fn bit(b: bool): string = b ? "1" : "0"
+fn layoutText(l: CarouselLayout): string = `${l.pageOf.join(",")}|${l.positions.join(",")}|${l.snaps.join(",")}`
+fn dragShown(d: CarouselDrag): string = d.phase == "dragging" ? `${d.extent}` : d.phase == "ignored" ? "idle" : d.phase
+fn dragMove(d: CarouselDrag, move: string, start: number, positions: number[], dim: number): CarouselDrag = d.phase == "pending" ? carouselDragAt(num(cell(move.split(":"), 0)), num(cell(move.split(":"), 1)), 4, start, positions, dim) : d.phase == "dragging" ? carouselDragTo(d, num(cell(move.split(":"), 1)), positions, dim) : d
+fn dragOne(d: CarouselDrag, moves: string[], k: number, start: number, positions: number[], dim: number): CarouselDrag = k >= moves.length ? d : dragMove(d, cell(moves, k), start, positions, dim)
+fn dragRun(moves: string[], start: number, positions: number[], dim: number): CarouselDrag[] = dragRun1([CarouselDrag(phase="pending", anchorY=0, anchorExtent=start, extent=start, lastY=0)], moves, start, positions, dim)
+fn dragRun1(ds: CarouselDrag[], moves: string[], start: number, positions: number[], dim: number): CarouselDrag[] = ds.length > moves.length ? ds : dragRun2(ds.concat([dragOne(lastDrag(ds), moves, ds.length - 1, start, positions, dim)]), moves, start, positions, dim)
+fn dragRun2(ds: CarouselDrag[], moves: string[], start: number, positions: number[], dim: number): CarouselDrag[] = ds.length > moves.length ? ds : dragRun3(ds.concat([dragOne(lastDrag(ds), moves, ds.length - 1, start, positions, dim)]), moves, start, positions, dim)
+fn dragRun3(ds: CarouselDrag[], moves: string[], start: number, positions: number[], dim: number): CarouselDrag[] = ds.length > moves.length ? ds : dragRun4(ds.concat([dragOne(lastDrag(ds), moves, ds.length - 1, start, positions, dim)]), moves, start, positions, dim)
+fn dragRun4(ds: CarouselDrag[], moves: string[], start: number, positions: number[], dim: number): CarouselDrag[] = ds.length > moves.length ? ds : dragRun5(ds.concat([dragOne(lastDrag(ds), moves, ds.length - 1, start, positions, dim)]), moves, start, positions, dim)
+fn dragRun5(ds: CarouselDrag[], moves: string[], start: number, positions: number[], dim: number): CarouselDrag[] = ds.length > moves.length ? ds : dragRun6(ds.concat([dragOne(lastDrag(ds), moves, ds.length - 1, start, positions, dim)]), moves, start, positions, dim)
+fn dragRun6(ds: CarouselDrag[], moves: string[], start: number, positions: number[], dim: number): CarouselDrag[] = ds.length > moves.length ? ds : dragRun7(ds.concat([dragOne(lastDrag(ds), moves, ds.length - 1, start, positions, dim)]), moves, start, positions, dim)
+fn dragRun7(ds: CarouselDrag[], moves: string[], start: number, positions: number[], dim: number): CarouselDrag[] = ds.length > moves.length ? ds : dragRun8(ds.concat([dragOne(lastDrag(ds), moves, ds.length - 1, start, positions, dim)]), moves, start, positions, dim)
+fn dragRun8(ds: CarouselDrag[], moves: string[], start: number, positions: number[], dim: number): CarouselDrag[] = ds.length > moves.length ? ds : dragRun9(ds.concat([dragOne(lastDrag(ds), moves, ds.length - 1, start, positions, dim)]), moves, start, positions, dim)
+fn dragRun9(ds: CarouselDrag[], moves: string[], start: number, positions: number[], dim: number): CarouselDrag[] = ds.length > moves.length ? ds : dragRun10(ds.concat([dragOne(lastDrag(ds), moves, ds.length - 1, start, positions, dim)]), moves, start, positions, dim)
+fn dragRun10(ds: CarouselDrag[], moves: string[], start: number, positions: number[], dim: number): CarouselDrag[] = ds.length > moves.length ? ds : ds.concat([dragOne(lastDrag(ds), moves, ds.length - 1, start, positions, dim)])
+fn lastDrag(ds: CarouselDrag[]): CarouselDrag = match ds.at(-1) { case some(d) => d, case none => CarouselDrag(phase="idle", anchorY=0, anchorExtent=0, extent=0, lastY=0) }
+fn dragAnswer(ds: CarouselDrag[], velocity: number, positions: number[], dim: number, skip: bool): string = `${ds.slice(1).map(d => dragShown(d)).join(",")}|${lastDrag(ds).phase == "dragging" ? `${carouselRelease(lastDrag(ds), velocity, positions, dim, skip)}` : "none"}`
+fn timerTick(r: TimerTrace, interval: number, end: number): TimerTrace = r.t.armed and carouselTimerDue(r.t) <= end ? TimerTrace(t=carouselTimerTick(r.t, interval, carouselTimerDue(r.t)), now=carouselTimerDue(r.t), log=`${r.log}${r.log == "" ? "" : ","}${carouselTimerDue(r.t)}`) : r
+fn timerAdvance(r: TimerTrace, interval: number, ms: number): TimerTrace = TimerTrace(timerTick(timerTick(timerTick(timerTick(timerTick(r, interval, r.now + ms), interval, r.now + ms), interval, r.now + ms), interval, r.now + ms), interval, r.now + ms), now=r.now + ms)
+fn timerOp(r: TimerTrace, interval: number, op: string): TimerTrace = op == "" ? r : cell(op.split(":"), 0) == "run" ? TimerTrace(r, t=carouselTimerRun(r.t, yes(cell(op.split(":"), 1)), interval, r.now)) : cell(op.split(":"), 0) == "restart" ? TimerTrace(r, t=carouselTimerRestart(r.t, interval, r.now)) : cell(op.split(":"), 0) == "pause" ? TimerTrace(r, t=carouselTimerPause(r.t, num(cell(op.split(":"), 1)), yes(cell(op.split(":"), 2)), r.now)) : timerAdvance(r, interval, num(cell(op.split(":"), 1)))
+fn timerRun(interval: number, ops: string[]): string = timerOp(timerOp(timerOp(timerOp(timerOp(timerOp(timerOp(timerOp(timerOp(TimerTrace(t=carouselTimer(), now=0, log=""), interval, cell(ops, 0)), interval, cell(ops, 1)), interval, cell(ops, 2)), interval, cell(ops, 3)), interval, cell(ops, 4)), interval, cell(ops, 5)), interval, cell(ops, 6)), interval, cell(ops, 7)), interval, cell(ops, 8)).log
+fn ikeyAnswer(step: number, from: number, count: number): string = step == 0 ? "none" : `${carouselIndicatorTarget(step, from + 1, count) - 1}`
+fn corpusAnswer(p: string[]): string = cell(p, 0) == "pages" ? layoutText(carouselPages(nums(cell(p, 1)), nums(cell(p, 2)), num(cell(p, 3)), num(cell(p, 4)), num(cell(p, 5)), cell(p, 6), num(cell(p, 7)))) : cell(p, 0) == "groups" ? carouselGroups(nums(cell(p, 1)), nums(cell(p, 2)), num(cell(p, 3)), num(cell(p, 4))).join(",") : cell(p, 0) == "track" ? trackAnswer(carouselTrack(nums(cell(p, 1)), nums(cell(p, 2)), num(cell(p, 3)))) : cell(p, 0) == "place" ? carouselPlacedAll(carouselTrackOf(nums(cell(p, 1)), num(cell(p, 2)), num(cell(p, 3))), num(cell(p, 4))).join(",") : cell(p, 0) == "loop" ? loopAnswer(carouselTrackOf(nums(cell(p, 1)), num(cell(p, 2)), num(cell(p, 3))), p) : cell(p, 0) == "turn" ? turnAnswer(carouselTrackOf(nums(cell(p, 1)), num(cell(p, 2)), num(cell(p, 3))), p) : cell(p, 0) == "nearest" ? `${carouselNearest(nums(cell(p, 1)), num(cell(p, 2)))}` : cell(p, 0) == "inview" ? bit(carouselInView(num(cell(p, 1)), num(cell(p, 2)), num(cell(p, 3)), num(cell(p, 4)))) : cell(p, 0) == "step" ? `${carouselStep(num(cell(p, 1)), num(cell(p, 2)), num(cell(p, 3)), yes(cell(p, 4)))}` : cell(p, 0) == "drag" ? dragAnswer(dragRun(cell(p, 5).split(","), num(cell(p, 3)), nums(cell(p, 1)), num(cell(p, 2))), num(cell(p, 6)), nums(cell(p, 1)), num(cell(p, 2)), yes(cell(p, 4))) : cell(p, 0) == "free" ? freeAnswer(carouselFreeTarget(CarouselDrag(phase="dragging", anchorY=0, anchorExtent=0, extent=num(cell(p, 1)), lastY=0), num(cell(p, 2)), num(cell(p, 3))), nums(cell(p, 4))) : cell(p, 0) == "key" ? `${carouselKeyStep(cell(p, 1), cell(p, 2) == "vertical", yes(cell(p, 3)))}` : cell(p, 0) == "ikey" ? ikeyAnswer(carouselRadioStep(cell(p, 1), yes(cell(p, 2))), num(cell(p, 3)), num(cell(p, 4))) : cell(p, 0) == "timer" ? timerRun(num(cell(p, 1)), cell(p, 2).split(",")) : "?"
+fn trackAnswer(t: CarouselTrack): string = t.ok ? `${t.gap},${t.start}` : "null"
+fn loopAnswer(t: CarouselTrack, p: string[]): string = `${bit(carouselCanLoop(t, num(cell(p, 4)), num(cell(p, 6)), num(cell(p, 8))))}|${layoutText(carouselLoopPages(t, num(cell(p, 4)), num(cell(p, 5)), cell(p, 7), num(cell(p, 8)), num(cell(p, 9))))}`
+fn turnAnswer(t: CarouselTrack, p: string[]): string = turnText(carouselRotation(t, num(cell(p, 4)), num(cell(p, 5)), num(cell(p, 6)), cell(p, 7), num(cell(p, 8)), num(cell(p, 9)), num(cell(p, 10)), num(cell(p, 11)), num(cell(p, 12)), yes(cell(p, 13))))
+fn turnText(r: CarouselTurn): string = r.ok ? `${r.first},${r.delta}` : "null"
+fn freeAnswer(to: number, positions: number[]): string = `${to},${max(0, carouselNearest(positions, to))}`
+
+component CorpusPage
+  state corpus = ""
+  action edited(written: string)
+    corpus = written
+  view
+    column gap=4
+      textarea id="carousel-corpus" testId="carousel-corpus" aria-label="Carousel corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=i
+        text corpusAnswer(line.split(";")) testId=`corpus-${i}`
+
+shape Variant
+  id: string
+  title: string
+  perView: number
+  widths: number[]
+  peek: bool
+  toggle: bool
+  outside: bool
+  cancel: bool
+  controller: bool
+
+fn variant(id: string, title: string): Variant = Variant(id=id, title=title, perView=1, widths=[], peek=false, toggle=false, outside=false, cancel=false, controller=false)
+fn variants(): Variant[] = [variant("default", "Default"), Variant(variant("three", "Three to a view"), perView=3), Variant(variant("peek", "Peeking neighbors"), peek=true), Variant(variant("end", "align end"), perView=2.5), variant("vertical", "Vertical"), Variant(variant("rtl", "Right to left"), perView=2), Variant(variant("widths", "Slides of their own widths"), widths=[120, 200, 90, 160, 220, 140]), Variant(variant("per-page", "slidesPerPage 2"), perView=2), Variant(variant("auto", "slidesPerPage auto"), perView=2.5), variant("loop", "loop"), variant("default-page", "defaultPage 3"), Variant(variant("skip-snaps", "skipSnaps"), perView=2), Variant(variant("drag-free", "dragFree"), perView=2.5), variant("no-drag", "drag false"), Variant(variant("playing", "defaultPlaying"), toggle=true), Variant(variant("playing-loop", "Rotation with loop"), toggle=true, perView=2), Variant(variant("stopped", "Play toggle, stopped"), toggle=true), variant("controlled", "Controlled"), Variant(variant("controller", "Controller"), controller=true), Variant(variant("cancel", "Canceled changes"), cancel=true), Variant(variant("outside", "Parts outside the carousel"), outside=true), variant("links", "Indicators as links")]
+fn cardOf(v: Variant): CarouselValue = CarouselValue(carouselValue(v.id, 6), align=(v.peek ? "center" : v.id == "end" ? "end" : "start"), orientation=(v.id == "vertical" ? "vertical" : "horizontal"), direction=(v.id == "rtl" ? "rtl" : "ltr"), perPage=(v.id == "per-page" ? 2 : (v.id == "auto" or v.id == "widths") ? 0 : 1), loop=(v.id == "loop" or v.id == "playing-loop"), page=(v.id == "default-page" ? 3 : 1), skipSnaps=(v.id == "skip-snaps"), dragFree=(v.id == "drag-free"), drag=(v.id != "no-drag"), playing=(v.id == "playing" or v.id == "playing-loop"), interval=(v.id == "playing" ? 2000 : 1500))
+fn variantAt(i: number): Variant = match variants().at(i) { case some(v) => v, case none => variant("", "") }
+fn basisOf(v: Variant, n: number): string = v.id == "vertical" ? "60px" : v.widths.length > 0 ? `${match v.widths.at(n) { case some(w) => w, case none => 100 }}px` : v.peek ? "80%" : `calc((100% - ${v.perView - 1} * 8px) / ${v.perView})`
+
+component KitchenPage
+  state cards: CarouselValue[] = variants().map(v => cardOf(v))
+  state log = ""
+  action measuredAt(i: number, next: CarouselValue)
+    cards = cards.map((c, k) => k == i ? next : c)
+  action changedAt(i: number, next: CarouselValue, change: CarouselChange)
+    if not variantAt(i).cancel
+      cards = cards.map((c, k) => k == i ? next : c)
+    log = `${variantAt(i).id} ${change.reason} ${change.page}`
+  action playedAt(i: number, next: CarouselValue, why: string)
+    cards = cards.map((c, k) => k == i ? next : c)
+  action rotated(i: number, next: CarouselValue, change: CarouselChange)
+    cards = cards.map((c, k) => k == i ? next : c)
+  action restedAt(i: number, p: number)
+    log = `${variantAt(i).id} rested ${p}`
+  action control(i: number, to: CarouselValue)
+    cards = cards.map((c, k) => k == i ? to : c)
+  view
+    column gap=16
+      text log testId="kitchen-log"
+      CarouselRotation(carousels=cards, onRotate=rotated)
+      for card, i in cards key=card.id
+        column testId=`card-${card.id}` gap=6 width=300
+          text variantAt(i).title
+          RotatingCarousel(value=card, label=variantAt(i).title, onMeasure=measuredAt(i), onPlayingChange=playedAt(i))
+            if variantAt(i).toggle
+              CarouselPlayToggle(id=`${card.id}-toggle`, label="", value=card, onPlayingChange=playedAt(i))
+                text (card.playing ? "Pause" : "Play")
+            if card.loop
+              LoopCarouselViewport(value=card, gap=8, height="200px", onMeasure=measuredAt(i), onPageChange=changedAt(i), onPlayingChange=playedAt(i), onPageChangeComplete=restedAt(i))
+                for n in range(6) key=n
+                  CarouselItem(value=card, index=n, label="", basis=basisOf(variantAt(i), n), onMeasure=measuredAt(i))
+                    text `Slide ${n + 1}` testId=`${card.id}-tile-${n + 1}` height=60 padding=8
+            else
+              CarouselViewport(value=card, gap=8, height="200px", onMeasure=measuredAt(i), onPageChange=changedAt(i), onPlayingChange=playedAt(i), onPageChangeComplete=restedAt(i))
+                for n in range(6) key=n
+                  CarouselItem(value=card, index=n, label="", basis=basisOf(variantAt(i), n), onMeasure=measuredAt(i))
+                    text `Slide ${n + 1}` testId=`${card.id}-tile-${n + 1}` height=60 padding=8
+            if not variantAt(i).outside
+              row gap=4
+                CarouselPrevious(id=`${card.id}-previous`, label="Previous slide", value=card, onPageChange=changedAt(i), onPlayingChange=playedAt(i))
+                  text "‹"
+                CarouselNext(id=`${card.id}-next`, label="Next slide", value=card, onPageChange=changedAt(i), onPlayingChange=playedAt(i))
+                  text "›"
+              CarouselIndicatorGroup(value=card, label="Choose a slide", onPageChange=changedAt(i), onPlayingChange=playedAt(i))
+                for n in range(6) key=n
+                  CarouselIndicator(value=card, page=n + 1, label=`Slide ${n + 1}`, onPageChange=changedAt(i), onPlayingChange=playedAt(i))
+                    text `${n + 1}`
+          if variantAt(i).outside
+            row gap=4
+              CarouselPrevious(id=`${card.id}-previous`, label="Previous slide", value=card, onPageChange=changedAt(i), onPlayingChange=playedAt(i))
+                text "‹"
+              CarouselNext(id=`${card.id}-next`, label="Next slide", value=card, onPageChange=changedAt(i), onPlayingChange=playedAt(i))
+                text "›"
+            CarouselIndicatorGroup(value=card, label="Choose a slide", onPageChange=changedAt(i), onPlayingChange=playedAt(i))
+              for n in range(6) key=n
+                CarouselIndicator(value=card, page=n + 1, label=`Slide ${n + 1}`, onPageChange=changedAt(i), onPlayingChange=playedAt(i))
+                  text `${n + 1}`
+          if variantAt(i).controller
+            row gap=4 flex-wrap="wrap"
+              button "Previous" testId=`${card.id}-control-previous` press=control(i, carouselPrevious(card))
+              button "Next" testId=`${card.id}-control-next` press=control(i, carouselNext(card))
+              button "Show page 4" testId=`${card.id}-control-4` press=control(i, carouselSetPage(card, 4))
+
+component ExamplesPage
+  view
+    column gap=24
+      ThumbnailsExample()
+      RenderExample()
+      ProgressExample()
+
+component ThumbnailsExample
+  state gallery: CarouselValue = carouselValue("photos", 6)
+  state strip: CarouselValue = CarouselValue(carouselValue("thumbs", 6), dragFree=true, perPage=0)
+  action galleryMeasured(next: CarouselValue)
+    gallery = next
+  action galleryChanged(next: CarouselValue, change: CarouselChange)
+    gallery = next
+    scrollIntoView(`thumb-${next.page}`, block="nearest", inline="nearest")
+  action galleryPlayed(next: CarouselValue, why: string)
+    gallery = next
+  action stripMeasured(next: CarouselValue)
+    strip = next
+  action stripChanged(next: CarouselValue, change: CarouselChange)
+    strip = next
+  action rested(p: number)
+    gallery = gallery
+  action chose(p: number)
+    gallery = carouselSetPage(gallery, p)
+  view
+    column gap=8 width=300
+      Carousel(value=gallery, label="Photos")
+        CarouselViewport(value=gallery, gap=0, height="120px", onMeasure=galleryMeasured, onPageChange=galleryChanged, onPlayingChange=galleryPlayed, onPageChangeComplete=rested)
+          for n in range(6) key=n
+            CarouselItem(value=gallery, index=n, label="", basis="100%", onMeasure=galleryMeasured)
+              text photoOf(n) height=100 padding=8
+      Carousel(value=strip, label="Thumbnails")
+        CarouselViewport(value=strip, gap=4, height="60px", onMeasure=stripMeasured, onPageChange=stripChanged, onPlayingChange=galleryPlayed, onPageChangeComplete=rested)
+          for n in range(6) key=n
+            CarouselItem(value=strip, index=n, label=photoOf(n), basis="auto", onMeasure=stripMeasured)
+              button photoOf(n) id=`thumb-${n + 1}` testId=`thumb-${n + 1}` aria-pressed=(gallery.page == n + 1) press=chose(n + 1) width=96
+
+fn photoOf(n: number): string = match ["Dunes", "Forest", "Glacier", "Canyon", "Meadow", "Harbor"].at(n) { case some(t) => t, case none => "" }
+
+component RenderExample
+  state photos: CarouselValue = carouselValue("render", 6)
+  action measured(next: CarouselValue)
+    photos = next
+  action changed(next: CarouselValue, change: CarouselChange)
+    photos = next
+    if change.reason == "next-press" and not carouselCanStep(next, 1)
+      focus("render-gallery")
+  action played(next: CarouselValue, why: string)
+    photos = next
+  action rested(p: number)
+    photos = photos
+  view
+    column gap=8 width=300
+      Carousel(value=photos, label="Photos")
+        CarouselViewport(value=photos, gap=0, height="120px", onMeasure=measured, onPageChange=changed, onPlayingChange=played, onPageChangeComplete=rested)
+          for n in range(6) key=n
+            CarouselItem(value=photos, index=n, label="", basis="100%", onMeasure=measured)
+              column height=100 padding=8
+                text photoOf(n)
+                text `${n + 1} / 6${carouselActive(photos, n) ? " · showing" : ""}` testId=`render-hint-${n + 1}`
+        row gap=4
+          CarouselPrevious(id="render-previous", label="", value=photos, onPageChange=changed, onPlayingChange=played)
+            text "Previous"
+          if carouselCanStep(photos, 1)
+            CarouselNext(id="render-next", label="", value=photos, onPageChange=changed, onPlayingChange=played)
+              text "Next"
+          else
+            link id="render-gallery" testId="render-gallery" href="#gallery"
+              text "See all photos"
+
+component ProgressExample
+  state featured: CarouselValue = carouselValue("progress", 5)
+  state log = ""
+  action measured(next: CarouselValue)
+    featured = next
+  action changed(next: CarouselValue, change: CarouselChange)
+    featured = next
+  action played(next: CarouselValue, why: string)
+    featured = next
+  action rested(p: number)
+    log = `Rested on slide ${p}`
+  view
+    column gap=8 width=300
+      Carousel(value=featured, label="Featured")
+        CarouselViewport(value=featured, gap=0, height="120px", onMeasure=measured, onPageChange=changed, onPlayingChange=played, onPageChangeComplete=rested)
+          for n in range(5) key=n
+            CarouselItem(value=featured, index=n, label="", basis="100%", onMeasure=measured)
+              text `${n + 1}` height=100 padding=8
+        CarouselNext(id="progress-next", label="Next slide", value=featured, onPageChange=changed, onPlayingChange=played)
+          text "›"
+        box testId="progress-bar" height=4 width=`${featured.progress * 100}%` background-color="-exact-label"
+      text log testId="progress-log"
+
+component HelpersPage
+  state fresh: CarouselValue = carouselValue("fresh", 5)
+  view
+    column gap=4
+      text `${carouselNext(fresh).page} ${carouselPrevious(carouselNext(fresh)).page} ${carouselPrevious(fresh).page} ${carouselCanStep(fresh, 1)} ${carouselCanStep(fresh, 0 - 1)} ${fresh.progress} ${fresh.pageCount}` testId="helpers-fresh"
+      text `${carouselCanStep(CarouselValue(fresh, loop=true), 1)} ${carouselCanStep(CarouselValue(fresh, loop=true), 0 - 1)}` testId="helpers-loop"
+      text `${carouselNext(CarouselValue(fresh, playing=true)).playing} ${carouselSetPage(CarouselValue(fresh, pageCount=3), 9).page} ${carouselSetPage(fresh, 0).page}` testId="helpers-playing"
+
+component ManyPage
+  props
+    count: number
+    loop: bool
+    perPage: number
+  state many: CarouselValue = CarouselValue(carouselValue("many", count), loop=loop, perPage=perPage)
+  action measured(next: CarouselValue)
+    many = next
+  action changed(next: CarouselValue, change: CarouselChange)
+    many = next
+  action played(next: CarouselValue, why: string)
+    many = next
+  action rested(p: number)
+    many = many
+  view
+    column gap=8 width=300
+      text `${many.pageCount}` testId="many-pages"
+      Carousel(value=many, label="Many")
+        LoopCarouselViewport(value=many, gap=4, height="80px", onMeasure=measured, onPageChange=changed, onPlayingChange=played, onPageChangeComplete=rested)
+          for n in range(count) key=n
+            CarouselItem(value=many, index=n, label="", basis=`${60 + (n - floor(n / 5) * 5) * 10}px`, onMeasure=measured)
+              text `${n + 1}` height=60
+        CarouselNext(id="many-next", label="", value=many, onPageChange=changed, onPlayingChange=played)
+          text "Next"
+        CarouselPrevious(id="many-previous", label="", value=many, onPageChange=changed, onPlayingChange=played)
+          text "Previous"
+
+component OnePage
+  state solo: CarouselValue = CarouselValue(carouselValue("solo", 1), playing=true, interval=300)
+  state heard = 0
+  action measured(next: CarouselValue)
+    solo = next
+  action changed(next: CarouselValue, change: CarouselChange)
+    solo = next
+    heard = heard + 1
+  action played(next: CarouselValue, why: string)
+    solo = next
+  action rotated(index: number, next: CarouselValue, change: CarouselChange)
+    solo = next
+    heard = heard + 1
+  action rested(p: number)
+    heard = heard + 1
+  view
+    column gap=8 width=300
+      CarouselRotation(carousels=[solo], onRotate=rotated)
+      RotatingCarousel(value=solo, label="Solo", onMeasure=measured, onPlayingChange=played)
+        CarouselViewport(value=solo, gap=0, height="120px", onMeasure=measured, onPageChange=changed, onPlayingChange=played, onPageChangeComplete=rested)
+          CarouselItem(value=solo, index=0, label="", basis="100%", onMeasure=measured)
+            text "Only slide" height=80
+      text `${heard} ${solo.pageCount} ${solo.playing}` testId="solo-heard"

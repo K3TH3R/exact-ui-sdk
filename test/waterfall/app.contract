@@ -1,0 +1,542 @@
+use Waterfall, WaterfallAxis, WaterfallFormat, WaterfallHeaderRow, WaterfallItem, WaterfallMark, visibleWaterfallRows, waterfallAncestors, waterfallBranches, waterfallFormat, waterfallFormatTime, waterfallPercentAt, waterfallPlacement, waterfallRange, waterfallRowId, waterfallTickTimes, waterfallTicks, waterfallTimeText from "exact-ui-sdk/waterfall"
+
+shape Config
+  name: string
+  expanded: string[]
+  value: string
+  cancel: string
+  range: number[]
+  rtl: bool
+
+shape Variant
+  id: string
+  title: string
+  expanded: string[]
+  value: string
+  range: number[]
+  format: WaterfallFormat
+  barLabel: bool
+  columns: bool
+  controller: bool
+  rtl: bool
+  rows: number
+
+fn span(value: string, label: string, start: number, duration: number, level: number, status: string): WaterfallItem = WaterfallItem(value=value, label=label, start=start, duration=duration, level=level, branch=false, cells=[status], barLabel="")
+fn trace(): WaterfallItem[] = [span("document", "GET /", 0, 1000, 1, "200"), span("styles", "GET /app.css", 120, 340, 2, "200"), span("script", "GET /app.js", 120, 480, 2, "200"), span("user", "GET /api/user", 600, 300, 3, "200"), span("flags", "GET /api/flags", 620, 180, 3, "404"), span("font", "GET /font.woff2", 1000, 1000, 1, "200")]
+fn plain(items: WaterfallItem[]): WaterfallItem[] = items.map(i => WaterfallItem(i, cells=[]))
+fn shown(value: string[]): string = value.length == 0 ? "none" : value.join(",")
+fn config(name: string, expanded: string[], value: string, cancel: string, range: number[], rtl: bool): Config = Config(name=name, expanded=expanded, value=value, cancel=cancel, range=range, rtl=rtl)
+fn seconds(): WaterfallFormat = WaterfallFormat(unit="second", minDigits=2, maxDigits=2, ms=" ms", s=" s", min=" min")
+fn narrow(): WaterfallFormat = WaterfallFormat(unit="millisecond", minDigits=0, maxDigits=3, ms="ms", s="s", min="m")
+fn german(): WaterfallFormat = WaterfallFormat(waterfallFormat(), s=" Sek.", min=" Min.")
+fn french(): WaterfallFormat = WaterfallFormat(waterfallFormat(), s=" s")
+fn variant(id: string, title: string, expanded: string[], value: string, range: number[], format: WaterfallFormat, barLabel: bool, columns: bool, controller: bool, rtl: bool, rows: number): Variant = Variant(id=id, title=title, expanded=expanded, value=value, range=range, format=format, barLabel=barLabel, columns=columns, controller=controller, rtl=rtl, rows=rows)
+fn variants(): Variant[] = [variant("default-rows", "No children", [], "", [], waterfallFormat(), false, false, false, false, 2), variant("columns", "Columns, axis and mark", [], "", [], waterfallFormat(), false, true, false, false, 2), variant("expanded", "Expanded", ["document", "script"], "", [], waterfallFormat(), false, true, false, false, 6), variant("selected", "Selected", ["document", "script"], "user", [], waterfallFormat(), false, true, false, false, 6), variant("controller", "Controller", [], "", [], waterfallFormat(), false, true, true, false, 2), variant("range", "Range 500 to 1000", ["document", "script"], "", [500, 1000], waterfallFormat(), false, true, false, false, 6), variant("format-function", "Seconds to two places", [], "", [], seconds(), false, false, false, false, 2), variant("format-options", "Narrow milliseconds", [], "", [], narrow(), false, false, false, false, 2), variant("bar-label", "Bar labels of the caller's", [], "", [], waterfallFormat(), true, false, false, false, 2), variant("locale", "German units", [], "", [], german(), false, false, false, false, 2), variant("page-lang", "French units", [], "", [], french(), false, false, false, false, 2), variant("rtl", "Right to left", ["document"], "", [], waterfallFormat(), false, true, false, true, 4)]
+
+fn cell(cells: string[], at: number): string = match cells.at(at) { case some(c) => c, case none => "" }
+fn num(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn list(text: string): string[] = text == "" ? [] : text.split("+")
+fn nums(text: string): number[] = list(text).map(t => num(t))
+fn corpusItem(p: string[]): WaterfallItem = WaterfallItem(value=cell(p, 0), label=cell(p, 1), start=num(cell(p, 2)), duration=num(cell(p, 3)), level=num(cell(p, 4)), branch=(cell(p, 5) == "1"), cells=range(num(cell(p, 6))).map(k => `c${k}`), barLabel="")
+fn corpusItems(text: string): WaterfallItem[] = text == "" ? [] : text.split("|").map(part => corpusItem(part.split(":")))
+fn corpusFormat(text: string): WaterfallFormat = text == "auto" ? waterfallFormat() : WaterfallFormat(unit="millisecond", minDigits=num(cell(text.split("+"), 1)), maxDigits=num(cell(text.split("+"), 2)), ms=(cell(text.split("+"), 3) == "narrow" ? "ms" : " ms"), s=" sec", min=" min")
+fn corpusHelper(c: string[]): string = cell(c, 0) == "range" ? waterfallRange(corpusItems(cell(c, 1))).map(n => `${n}`).join("+") : cell(c, 0) == "percent" ? `${waterfallPercentAt(num(cell(c, 1)), nums(cell(c, 2)))}` : cell(c, 0) == "placement" ? corpusPlaced(num(cell(c, 1)), num(cell(c, 2)), nums(cell(c, 3))) : cell(c, 0) == "ticks" ? waterfallTickTimes(nums(cell(c, 1)), num(cell(c, 2))).map(n => `${n}`).join("+") : cell(c, 0) == "labels" ? waterfallTicks(nums(cell(c, 1)), num(cell(c, 2)), corpusFormat(cell(c, 3))).map(t => `${t.time}@${t.label}@${t.position}`).join("|") : cell(c, 0) == "time" ? waterfallFormatTime(num(cell(c, 1)), corpusFormat(cell(c, 4)), num(cell(c, 2)), num(cell(c, 3))) : visibleWaterfallRows(corpusItems(cell(c, 1)), list(cell(c, 2))).map(r => `${r.value}@${r.parent}@${r.level}@${r.index}`).join("+")
+fn corpusPlaced(start: number, duration: number, r: number[]): string = `${waterfallPlacement(start, duration, r).start}+${waterfallPlacement(start, duration, r).size}`
+component Fixture
+  state page = "home"
+  state configured = config("waterfall", [], "", "", [], false)
+  state heard = ""
+  action show(name: string, c: Config)
+    configured = c
+    page = name
+  action text(v: string)
+    heard = `text ${v}`
+  action key(next: string[])
+    heard = `key ${shown(next)}`
+  action value(v: string, n: number)
+    heard = `value ${v} ${n}`
+  action next(v: string)
+    heard = `next ${v}`
+  action item(next: string[])
+    heard = `item ${shown(next)}`
+  action index(v: string, n: number)
+    heard = `index ${v} ${n}`
+  action e(v: string)
+    heard = `e ${v}`
+  action id(next: string[])
+    heard = `id ${shown(next)}`
+  action open(v: string, n: number)
+    heard = `open ${v} ${n}`
+  action query(v: string)
+    heard = `query ${v}`
+  action sizes(next: string[])
+    heard = `sizes ${shown(next)}`
+  action top(v: string, n: number)
+    heard = `top ${v} ${n}`
+  action left(v: string)
+    heard = `left ${v}`
+  action items(next: string[])
+    heard = `items ${shown(next)}`
+  action expanded(v: string, n: number)
+    heard = `expanded ${v} ${n}`
+  action row(v: string)
+    heard = `row ${v}`
+  action cell(next: string[])
+    heard = `cell ${shown(next)}`
+  action stop(v: string, n: number)
+    heard = `stop ${v} ${n}`
+  action label(v: string)
+    heard = `label ${v}`
+  action format(next: string[])
+    heard = `format ${shown(next)}`
+  action direction(v: string, n: number)
+    heard = `direction ${v} ${n}`
+  action wfR(v: string)
+    heard = `wfR ${v}`
+  action wfFocus(next: string[])
+    heard = `wfFocus ${shown(next)}`
+  action wfRow(v: string, n: number)
+    heard = `wfRow ${v} ${n}`
+  action wfKey(v: string)
+    heard = `wfKey ${v}`
+  action wfSight(next: string[])
+    heard = `wfSight ${shown(next)}`
+  action wfEvent(v: string, n: number)
+    heard = `wfEvent ${v} ${n}`
+  action wfTo(v: string)
+    heard = `wfTo ${v}`
+  action wfName(next: string[])
+    heard = `wfName ${shown(next)}`
+  action wfPart(v: string, n: number)
+    heard = `wfPart ${v} ${n}`
+  action select(v: string)
+    heard = `select ${v}`
+  action change(next: string[])
+    heard = `change ${shown(next)}`
+  action highlight(v: string, n: number)
+    heard = `highlight ${v} ${n}`
+  action onSelect(v: string)
+    heard = `onSelect ${v}`
+  action onToggle(next: string[])
+    heard = `onToggle ${shown(next)}`
+  action onMove(v: string, n: number)
+    heard = `onMove ${v} ${n}`
+  action s(v: string)
+    heard = `s ${v}`
+  action x(next: string[])
+    heard = `x ${shown(next)}`
+  action n(v: string, n: number)
+    heard = `n ${v} ${n}`
+  action store(v: string)
+    heard = `store ${v}`
+  action toggle(next: string[])
+    heard = `toggle ${shown(next)}`
+  action move(v: string, n: number)
+    heard = `move ${v} ${n}`
+  action prefix(v: string)
+    heard = `prefix ${v}`
+  action template(next: string[])
+    heard = `template ${shown(next)}`
+  action rtl(v: string, n: number)
+    heard = `rtl ${v} ${n}`
+  action pressed(v: string)
+    heard = `pressed ${v}`
+  action keyed(next: string[])
+    heard = `keyed ${shown(next)}`
+  action focused(v: string, n: number)
+    heard = `focused ${v} ${n}`
+  action indicated(v: string)
+    heard = `indicated ${v}`
+  action cellRow(next: string[])
+    heard = `cellRow ${shown(next)}`
+  action cellCol(v: string, n: number)
+    heard = `cellCol ${v} ${n}`
+  action onValueChange(v: string)
+    heard = `onValueChange ${v}`
+  action onExpandedChange(next: string[])
+    heard = `onExpandedChange ${shown(next)}`
+  action onHighlight(v: string, n: number)
+    heard = `onHighlight ${v} ${n}`
+  action k(v: string)
+    heard = `k ${v}`
+  action ats(next: string[])
+    heard = `ats ${shown(next)}`
+  action t(v: string, n: number)
+    heard = `t ${v} ${n}`
+  view
+    column testId="page-root" gap=12 padding=16
+      if page != "home"
+        button "Home" testId="page-back" press=show("home", configured)
+      if page == "waterfall"
+        WaterfallPage(c=configured)
+      else if page == "kitchen"
+        KitchenPage()
+      else if page == "network"
+        NetworkPage()
+      else if page == "trace"
+        TracePage()
+      else if page == "zoom"
+        ZoomPage()
+      else if page == "long"
+        LongPage(n=configured.range.length == 1 ? (match configured.range.at(0) { case some(x) => x, case none => 10 }) : 10, open=configured.rtl)
+      else if page == "corpus"
+        CorpusPage()
+      else if page == "replay"
+        ReplayPage()
+      else if page == "probe-selc"
+        ProbePage(startValue="c", startExpanded=["b"], stealFocus=false, nested=false)
+      else if page == "probe-open"
+        ProbePage(startValue="", startExpanded=["b"], stealFocus=false, nested=false)
+      else if page == "probe-nested"
+        ProbePage(startValue="", startExpanded=["a", "b"], stealFocus=false, nested=true)
+      else if page == "probe-steal"
+        ProbePage(startValue="", startExpanded=["b"], stealFocus=true, nested=false)
+      else if page == "names"
+        column gap=8
+          Waterfall(id="n0", label="Names 0", items=trace(), range=[], value="", expanded=[], format=waterfallFormat(), template="10rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=text, onExpandedChange=key, onHighlight=value)
+          Waterfall(id="n1", label="Names 1", items=trace(), range=[], value="", expanded=[], format=waterfallFormat(), template="10rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=next, onExpandedChange=item, onHighlight=index)
+          Waterfall(id="n2", label="Names 2", items=trace(), range=[], value="", expanded=[], format=waterfallFormat(), template="10rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=e, onExpandedChange=id, onHighlight=open)
+          Waterfall(id="n3", label="Names 3", items=trace(), range=[], value="", expanded=[], format=waterfallFormat(), template="10rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=query, onExpandedChange=sizes, onHighlight=top)
+          Waterfall(id="n4", label="Names 4", items=trace(), range=[], value="", expanded=[], format=waterfallFormat(), template="10rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=left, onExpandedChange=items, onHighlight=expanded)
+          Waterfall(id="n5", label="Names 5", items=trace(), range=[], value="", expanded=[], format=waterfallFormat(), template="10rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=row, onExpandedChange=cell, onHighlight=stop)
+          Waterfall(id="n6", label="Names 6", items=trace(), range=[], value="", expanded=[], format=waterfallFormat(), template="10rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=label, onExpandedChange=format, onHighlight=direction)
+          Waterfall(id="n7", label="Names 7", items=trace(), range=[], value="", expanded=[], format=waterfallFormat(), template="10rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=wfR, onExpandedChange=wfFocus, onHighlight=wfRow)
+          Waterfall(id="n8", label="Names 8", items=trace(), range=[], value="", expanded=[], format=waterfallFormat(), template="10rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=wfKey, onExpandedChange=wfSight, onHighlight=wfEvent)
+          Waterfall(id="n9", label="Names 9", items=trace(), range=[], value="", expanded=[], format=waterfallFormat(), template="10rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=wfTo, onExpandedChange=wfName, onHighlight=wfPart)
+          Waterfall(id="n10", label="Names 10", items=trace(), range=[], value="", expanded=[], format=waterfallFormat(), template="10rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=select, onExpandedChange=change, onHighlight=highlight)
+          Waterfall(id="n11", label="Names 11", items=trace(), range=[], value="", expanded=[], format=waterfallFormat(), template="10rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=onSelect, onExpandedChange=onToggle, onHighlight=onMove)
+          Waterfall(id="n12", label="Names 12", items=trace(), range=[], value="", expanded=[], format=waterfallFormat(), template="10rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=s, onExpandedChange=x, onHighlight=n)
+          Waterfall(id="n13", label="Names 13", items=trace(), range=[], value="", expanded=[], format=waterfallFormat(), template="10rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=store, onExpandedChange=toggle, onHighlight=move)
+          Waterfall(id="n14", label="Names 14", items=trace(), range=[], value="", expanded=[], format=waterfallFormat(), template="10rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=prefix, onExpandedChange=template, onHighlight=rtl)
+          Waterfall(id="n15", label="Names 15", items=trace(), range=[], value="", expanded=[], format=waterfallFormat(), template="10rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=pressed, onExpandedChange=keyed, onHighlight=focused)
+          Waterfall(id="n16", label="Names 16", items=trace(), range=[], value="", expanded=[], format=waterfallFormat(), template="10rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=indicated, onExpandedChange=cellRow, onHighlight=cellCol)
+          Waterfall(id="n17", label="Names 17", items=trace(), range=[], value="", expanded=[], format=waterfallFormat(), template="10rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=onValueChange, onExpandedChange=onExpandedChange, onHighlight=onHighlight)
+          Waterfall(id="n18", label="Names 18", items=trace(), range=[], value="", expanded=[], format=waterfallFormat(), template="10rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=k, onExpandedChange=ats, onHighlight=t)
+          text heard testId="names-heard"
+      else
+        button "Waterfall" testId="page-waterfall" press=show("waterfall", config("waterfall", [], "", "", [], false))
+        button "Waterfall whose caller refuses expanding GET /" testId="page-waterfall-cancel" press=show("waterfall", config("cancel", [], "", "document", [], false))
+        button "Waterfall with GET / expanded" testId="page-waterfall-expanded" press=show("waterfall", config("expanded", ["document"], "", "", [], false))
+        button "Waterfall with GET / and GET /app.js expanded" testId="page-waterfall-nested" press=show("waterfall", config("nested", ["document", "script"], "", "", [], false))
+        button "Waterfall with GET /api/user selected" testId="page-waterfall-user" press=show("waterfall", config("user", ["document", "script"], "user", "", [], false))
+        button "Waterfall with GET /app.css selected" testId="page-waterfall-styles" press=show("waterfall", config("styles", ["document"], "styles", "", [], false))
+        button "Waterfall right to left" testId="page-waterfall-rtl" press=show("waterfall", config("rtl", [], "", "", [], true))
+        button "Waterfall kitchen sink" testId="page-kitchen" press=show("kitchen", configured)
+        button "Network requests" testId="page-network" press=show("network", configured)
+        button "Checkout trace" testId="page-trace" press=show("trace", configured)
+        button "Dashboard render" testId="page-zoom" press=show("zoom", configured)
+        button "Waterfalls holding a caller's actions" testId="page-names" press=show("names", configured)
+        button "Waterfall corpus" testId="page-corpus" press=show("corpus", configured)
+        button "Waterfall replay" testId="page-replay" press=show("replay", configured)
+        button "Waterfall with Gamma selected under Beta" testId="page-probe-selc" press=show("probe-selc", configured)
+        button "Waterfall with Beta expanded" testId="page-probe-open" press=show("probe-open", configured)
+        button "Waterfall of Alpha around Beta around Gamma" testId="page-probe-nested" press=show("probe-nested", configured)
+        button "Waterfall whose caller moves focus as it hears a highlight" testId="page-probe-steal" press=show("probe-steal", configured)
+        for n in [500, 2000] key=n
+          button `Long trace of ${n} requests` testId=`page-long-${n}` press=show("long", config("long", [], "", "", [n], false))
+          button `Long trace of ${n} requests, expanded` testId=`page-long-${n}-open` press=show("long", config("long", [], "", "", [n], true))
+
+component WaterfallPage
+  props
+    c: Config
+  state items = trace()
+  state value = c.value
+  state expanded = c.expanded
+  state range = c.range
+  state lastAction = ""
+  state highlights = ""
+  action chose(next: string)
+    value = next
+    lastAction = `selected ${next}`
+  action opened(next: string[])
+    if not (c.cancel != "" and next.includes(c.cancel) and not expanded.includes(c.cancel))
+      expanded = next
+      lastAction = `expanded ${shown(next)}`
+  action highlighted(key: string, index: number)
+    highlights = `${highlights}${highlights == "" ? "" : ","}${key}@${index}`
+  action expandAll
+    expanded = waterfallBranches(items)
+  action collapseAll
+    expanded = []
+  action reveal
+    expanded = expanded.concat(waterfallAncestors(items, "flags").filter(a => not expanded.includes(a)))
+    focus(waterfallRowId("requests", "flags"))
+  action zoom
+    range = [500, 1000]
+  view
+    column gap=8 align-items="stretch"
+      button "Before" testId="before"
+      Waterfall(id="requests", label="Requests", items=items, range=range, value=value, expanded=expanded, format=waterfallFormat(), template="minmax(0, 5fr) minmax(0, 2fr) minmax(0, 4fr)", pageSize=0, direction=(c.rtl ? "rtl" : "ltr"), onValueChange=chose, onExpandedChange=opened, onHighlight=highlighted)
+        WaterfallHeaderRow(template="minmax(0, 5fr) minmax(0, 2fr) minmax(0, 4fr)", columns=["Name", "Status"], timeline="Timeline")
+          WaterfallAxis(range=(range.length == 2 ? range : waterfallRange(items)), maxTicks=6, format=waterfallFormat(), direction=(c.rtl ? "rtl" : "ltr"))
+          WaterfallMark(time=820, range=(range.length == 2 ? range : waterfallRange(items)), label="DOMContentLoaded", direction=(c.rtl ? "rtl" : "ltr"))
+      button "After" testId="after"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+      text highlights testId="highlights"
+      row gap=8 flex-wrap="wrap"
+        button "Expand all" testId="expand-all" press=expandAll
+        button "Collapse all" testId="collapse-all" press=collapseAll
+        button "Reveal flags" testId="reveal-flags" press=reveal
+        button "Zoom" testId="zoom" press=zoom
+
+component KitchenPage
+  view
+    column gap=16
+      for v in variants() key=v.id
+        KitchenCard(v=v)
+
+component KitchenCard
+  props
+    v: Variant
+  state items = (v.barLabel ? trace().map(i => WaterfallItem(i, cells=[], barLabel=`${i.label} took ${waterfallTimeText(i.duration, v.format)}`)) : v.columns ? trace() : plain(trace()))
+  state value = v.value
+  state expanded = v.expanded
+  action chose(next: string)
+    value = next
+  action opened(next: string[])
+    expanded = next
+  action highlighted(key: string, index: number)
+    value = value
+  action expandAll
+    expanded = waterfallBranches(items)
+  action collapseAll
+    expanded = []
+  action reveal
+    expanded = expanded.concat(waterfallAncestors(items, "flags").filter(a => not expanded.includes(a)))
+    focus(waterfallRowId(`card-${v.id}`, "flags"))
+  view
+    column testId=`variant-${v.id}` gap=4 direction=(v.rtl ? "rtl" : "ltr")
+      text v.title
+      if v.columns
+        Waterfall(id=`card-${v.id}`, label=v.title, items=items, range=v.range, value=value, expanded=expanded, format=v.format, template="9rem 3rem 1fr", pageSize=0, direction=(v.rtl ? "rtl" : "ltr"), onValueChange=chose, onExpandedChange=opened, onHighlight=highlighted)
+          WaterfallHeaderRow(template="9rem 3rem 1fr", columns=["Name", "Status"], timeline="Timeline")
+            WaterfallAxis(range=(v.range.length == 2 ? v.range : waterfallRange(items)), maxTicks=6, format=v.format, direction=(v.rtl ? "rtl" : "ltr"))
+            WaterfallMark(time=820, range=(v.range.length == 2 ? v.range : waterfallRange(items)), label="DOMContentLoaded", direction=(v.rtl ? "rtl" : "ltr"))
+      else
+        Waterfall(id=`card-${v.id}`, label=v.title, items=items, range=v.range, value=value, expanded=expanded, format=v.format, template="9rem 1fr", pageSize=0, direction=(v.rtl ? "rtl" : "ltr"), onValueChange=chose, onExpandedChange=opened, onHighlight=highlighted)
+      if v.controller
+        row gap=8
+          button "expandAll()" testId=`card-${v.id}-expand` press=expandAll
+          button "collapseAll()" testId=`card-${v.id}-collapse` press=collapseAll
+          button "reveal('flags')" testId=`card-${v.id}-reveal` press=reveal
+
+fn requests(): WaterfallItem[] = [netRow("document", "/", 0, 182, "14 kB"), netRow("styles", "app.css", 190, 96, "8 kB"), netRow("script", "app.js", 192, 410, "212 kB"), netRow("font", "inter.woff2", 300, 220, "48 kB"), netRow("user", "api/user", 610, 240, "1 kB"), netRow("avatar", "avatar.png", 860, 150, "36 kB")]
+fn netRow(value: string, label: string, start: number, duration: number, size: string): WaterfallItem = WaterfallItem(value=value, label=label, start=start, duration=duration, level=1, branch=false, cells=[size], barLabel=`${size}, starts at ${waterfallTimeText(start, waterfallFormat())}, takes ${waterfallTimeText(duration, waterfallFormat())}`)
+
+component NetworkPage
+  state items = requests()
+  state value = ""
+  state expanded: string[] = []
+  action chose(next: string)
+    value = next
+  action opened(next: string[])
+    expanded = next
+  action highlighted(key: string, index: number)
+    value = value
+  view
+    Waterfall(id="network", label="Network requests", items=items, range=[], value=value, expanded=expanded, format=waterfallFormat(), template="7rem 4rem 1fr", pageSize=0, direction="ltr", onValueChange=chose, onExpandedChange=opened, onHighlight=highlighted)
+      WaterfallHeaderRow(template="7rem 4rem 1fr", columns=["Name", "Size"], timeline="Timeline")
+        WaterfallAxis(range=waterfallRange(items), maxTicks=5, format=waterfallFormat(), direction="ltr")
+        WaterfallMark(time=620, range=waterfallRange(items), label="DOMContentLoaded", direction="ltr")
+
+fn checkout(): WaterfallItem[] = [tr("checkout", "POST /checkout", 0, 920, 1), tr("auth", "auth.verify", 12, 64, 2), tr("cart", "cart.load", 80, 310, 2), tr("cart-db", "db.query carts", 96, 140, 3), tr("prices", "pricing.quote", 240, 136, 3), tr("payment", "payments.charge", 400, 470, 2), tr("fraud", "fraud.score", 410, 120, 3), tr("gateway", "gateway.capture", 540, 310, 3), tr("email", "email.enqueue", 880, 30, 2)]
+fn tr(value: string, label: string, start: number, duration: number, level: number): WaterfallItem = WaterfallItem(value=value, label=label, start=start, duration=duration, level=level, branch=false, cells=[], barLabel="")
+
+component TracePage
+  state items = checkout()
+  state value = ""
+  state expanded = ["checkout"]
+  state log = ""
+  action chose(next: string)
+    value = next
+    log = `Selected ${next}`
+  action opened(next: string[])
+    expanded = next
+  action highlighted(key: string, index: number)
+    value = value
+  action expandAll
+    expanded = waterfallBranches(items)
+  action collapseAll
+    expanded = []
+  view
+    column gap=8
+      row gap=8
+        button "Expand All" testId="trace-expand" press=expandAll
+        button "Collapse All" testId="trace-collapse" press=collapseAll
+      Waterfall(id="trace", label="Checkout trace", items=items, range=[], value=value, expanded=expanded, format=narrow(), template="10rem 1fr", pageSize=0, direction="ltr", onValueChange=chose, onExpandedChange=opened, onHighlight=highlighted)
+        WaterfallHeaderRow(template="10rem 1fr", columns=["Span"], timeline="Timeline")
+          WaterfallAxis(range=waterfallRange(items), maxTicks=6, format=narrow(), direction="ltr")
+      text log testId="trace-log" role="log" aria-label="Console"
+
+fn dashboard(): WaterfallItem[] = [tr("render", "render /dashboard", 0, 1200, 1), tr("session", "session", 20, 80, 2), tr("metrics", "metrics", 110, 640, 2), tr("alerts", "alerts", 110, 260, 2), tr("html", "stream html", 760, 420, 2)]
+fn bound(r: number[], i: number): number = match r.at(i) { case some(x) => x, case none => 0 }
+fn zoomedAt(r: number[], factor: number): number[] = zoomedFrom((bound(r, 0) + bound(r, 1)) / 2, min(((bound(r, 1) - bound(r, 0)) * factor) / 2, 600))
+fn zoomedFrom(center: number, half: number): number[] = [min(max(0, center - half), 1200 - half * 2), min(max(0, center - half), 1200 - half * 2) + half * 2]
+
+component ZoomPage
+  state items = dashboard()
+  state range = [0, 1200]
+  state value = "metrics"
+  state expanded = ["render"]
+  action chose(next: string)
+    value = next
+  action opened(next: string[])
+    expanded = next
+  action highlighted(key: string, index: number)
+    value = value
+  action zoomIn
+    range = zoomedAt(range, 0.5)
+  action zoomOut
+    range = zoomedAt(range, 2)
+  action reset
+    range = [0, 1200]
+  view
+    column gap=8
+      row gap=8
+        button "Zoom In" testId="zoom-in" press=zoomIn
+        button "Zoom Out" testId="zoom-out" press=zoomOut
+        button "Reset" testId="zoom-reset" press=reset
+      Waterfall(id="dashboard", label="Dashboard render", items=items, range=range, value=value, expanded=expanded, format=waterfallFormat(), template="10rem 1fr", pageSize=0, direction="ltr", onValueChange=chose, onExpandedChange=opened, onHighlight=highlighted)
+        WaterfallHeaderRow(template="10rem 1fr", columns=["Span"], timeline="Timeline")
+          box aria-hidden=true position="relative" height=20
+            for tick in waterfallTicks(range, 6, waterfallFormat()) key=tick.time
+              text tick.label testId=`dashboard-tick-${tick.time}` position="absolute" top=0 left=`${tick.position}%` white-space="nowrap" font-size="0.75rem"
+
+component CorpusPage
+  state helpers = ""
+  action feedHelpers(t: string)
+    helpers = t
+  view
+    column gap=4 align-items="stretch"
+      textarea id="waterfall-helpers-corpus" testId="waterfall-helpers-corpus" aria-label="Waterfall helpers corpus" value=helpers input=feedHelpers width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (helpers == "" ? [] : helpers.split("\n")) key=i
+        text corpusHelper(line.split(";")) testId=`waterfall-helpers-answer-${i}`
+
+fn replayCell(line: string, at: number): string = cell(line.split(";"), at)
+
+component ReplayPage
+  state line = ""
+  state gen = 0
+  state items: WaterfallItem[] = []
+  state value = ""
+  state expanded: string[] = []
+  state rtl = false
+  state refuse = false
+  state logV = ""
+  state logE = ""
+  state logH = ""
+  action fed(t: string)
+    line = t
+    gen = gen + 1
+    items = corpusItems(replayCell(t, 0))
+    rtl = cell(replayCell(t, 1).split(":"), 0) == "1"
+    refuse = cell(replayCell(t, 1).split(":"), 1) == "1"
+    value = cell(replayCell(t, 2).split(":"), 0)
+    expanded = list(cell(replayCell(t, 2).split(":"), 1))
+    logV = ""
+    logE = ""
+    logH = ""
+  action chose(next: string)
+    logV = `${logV}${next};`
+    if not refuse
+      value = next
+  action opened(next: string[])
+    logE = `${logE}${next.join("+")};`
+    if not refuse
+      expanded = next
+  action lit(key: string, index: number)
+    logH = `${logH}${key}@${index};`
+  action replayAll
+    expanded = waterfallBranches(items)
+  action replayNone
+    expanded = []
+  view
+    column gap=4 align-items="stretch"
+      textarea id="waterfall-replay" testId="waterfall-replay" aria-label="Waterfall replay" value=line input=fed width="100%" min-width=0 box-sizing="border-box"
+      button "Outside" testId="replay-outside"
+      button "Expand every branch" testId="replay-all" press=replayAll
+      button "Collapse every branch" testId="replay-none" press=replayNone
+      text logV testId="replay-log-v"
+      text logE testId="replay-log-e"
+      text logH testId="replay-log-h"
+      for g in [gen] key=g
+        Waterfall(id="r", label="Replay", items=items, range=[], value=value, expanded=expanded, format=waterfallFormat(), template="minmax(0, 2fr) repeat(2, minmax(0, 1fr)) minmax(0, 2fr)", pageSize=0, direction=(rtl ? "rtl" : "ltr"), onValueChange=chose, onExpandedChange=opened, onHighlight=lit)
+
+fn probeSpan(value: string, label: string, level: number): WaterfallItem = WaterfallItem(value=value, label=label, start=0, duration=10, level=level, branch=false, cells=["c"], barLabel="")
+fn probeItems(nested: bool): WaterfallItem[] = nested ? [probeSpan("a", "Alpha", 1), probeSpan("b", "Beta", 2), probeSpan("c", "Gamma", 3), probeSpan("d", "Delta", 1)] : [probeSpan("a", "Alpha", 1), probeSpan("b", "Beta", 1), probeSpan("c", "Gamma", 2), probeSpan("d", "Delta", 1)]
+
+component ProbePage
+  props
+    startValue: string
+    startExpanded: string[]
+    stealFocus: bool
+    nested: bool
+  state items = probeItems(nested)
+  state value = startValue
+  state expanded = startExpanded
+  state log = ""
+  action chose(next: string)
+    value = next
+    log = `${log}|v:${next}`
+  action opened(next: string[])
+    expanded = next
+    log = `${log}|e:${next.join(",")}`
+  action lit(key: string, index: number)
+    log = `${log}|h:${key}@${index}`
+    if stealFocus
+      focus("probe-after")
+  action collapse
+    expanded = []
+  action selectC
+    value = "c"
+  action onlyA
+    expanded = ["a"]
+  view
+    column gap=8
+      button "Before" testId="probe-before"
+      Waterfall(id="w", label="Probe", items=items, range=[], value=value, expanded=expanded, format=waterfallFormat(), template="6rem 2rem 1fr", pageSize=0, direction="ltr", onValueChange=chose, onExpandedChange=opened, onHighlight=lit)
+      button "After" id="probe-after" testId="probe-after"
+      button "Collapse" testId="probe-collapse" press=collapse
+      button "Select c" testId="probe-select-c" press=selectC
+      button "Only Alpha" testId="probe-only-a" press=onlyA
+      text log testId="probe-log"
+
+fn longTrace(n: number): WaterfallItem[] = range(n).map(i => [span(`request-${i + 1}`, `Request ${i + 1}`, i * 10, 40, 1, "200"), span(`request-${i + 1}-dns`, `DNS ${i + 1}`, i * 10, 5, 2, "200"), span(`request-${i + 1}-body`, `Body ${i + 1}`, i * 10 + 5, 35, 2, "200")]).flat()
+
+component LongPage
+  props
+    n: number
+    open: bool
+  state items = longTrace(n)
+  state value = ""
+  state expanded = (open ? range(n).map(i => `request-${i + 1}`) : [])
+  state lastAction = ""
+  action chose(next: string)
+    value = next
+    lastAction = `selected ${next}`
+  action opened(next: string[])
+    expanded = next
+    lastAction = `expanded ${next.length}`
+  action highlighted(key: string, index: number)
+    lastAction = `highlighted ${key} ${index}`
+  view
+    column gap=8 align-items="stretch"
+      button "Before" testId="before"
+      Waterfall(id="long", label="Long trace", items=items, range=[], value=value, expanded=expanded, format=waterfallFormat(), template="9rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=chose, onExpandedChange=opened, onHighlight=highlighted)
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component Requests
+  state spans = [WaterfallItem(value="document", label="GET /", start=0, duration=1000, level=1, branch=false, cells=["200"], barLabel=""), WaterfallItem(value="styles", label="GET /app.css", start=120, duration=340, level=2, branch=false, cells=["200"], barLabel=""), WaterfallItem(value="font", label="GET /font.woff2", start=1000, duration=1000, level=1, branch=false, cells=["200"], barLabel="")]
+  state chosen = ""
+  state open: string[] = []
+  action chose(next: string)
+    chosen = next
+  action opened(next: string[])
+    open = next
+  action highlighted(span: string, index: number)
+    chosen = chosen
+  view
+    Waterfall(id="requests", label="Requests", items=spans, range=[], value=chosen, expanded=open, format=waterfallFormat(), template="9rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=chose, onExpandedChange=opened, onHighlight=highlighted)
+      WaterfallHeaderRow(template="9rem 3rem 1fr", columns=["Name", "Status"], timeline="Timeline")
+        WaterfallAxis(range=waterfallRange(spans), maxTicks=6, format=waterfallFormat(), direction="ltr")
+        WaterfallMark(time=820, range=waterfallRange(spans), label="DOMContentLoaded", direction="ltr")

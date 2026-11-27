@@ -1,0 +1,324 @@
+use FrameImageCropper, FrameImageCropperClock, ImageCropper, ImageCropperFlip, ImageCropperGrid, ImageCropperLayout, ImageCropperLimits, ImageCropperPreview, ImageCropperRect, ImageCropperRotate, ImageCropperSize, ImageCropperValue, ImageCropperZoom, imageCropperFit, imageCropperFlip, imageCropperFlipped, imageCropperInitial, imageCropperKey, imageCropperKeyReason, imageCropperLayout, imageCropperLimits, imageCropperLocked, imageCropperResize, imageCropperRotate, imageCropperRotated, imageCropperSetAspectRatio, imageCropperSetCrop, imageCropperSetSrc, imageCropperShown, imageCropperSmallest, imageCropperValue, imageCropperValueText, imageCropperSizeText, imageCropperWheelZoom, imageCropperWithCrop, imageCropperZoom, imageCropperZoomAt, imageCropperZoomOf, imageCropperZoomed from "exact-ui-sdk/image-cropper"
+use CropImageEdit, ImageCrop, cropImageEdit, imageCrop from "exact-ui-sdk/image"
+
+fn squares(): string = "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22400%22%20height%3D%22300%22%20viewBox%3D%220%200%20400%20300%22%3E%3Crect%20width%3D%22200%22%20height%3D%22150%22%20fill%3D%22%23ef4444%22%2F%3E%3Crect%20x%3D%22200%22%20width%3D%22200%22%20height%3D%22150%22%20fill%3D%22%2322c55e%22%2F%3E%3Crect%20y%3D%22150%22%20width%3D%22200%22%20height%3D%22150%22%20fill%3D%22%233b82f6%22%2F%3E%3Crect%20x%3D%22200%22%20y%3D%22150%22%20width%3D%22200%22%20height%3D%22150%22%20fill%3D%22%23eab308%22%2F%3E%3C%2Fsvg%3E"
+fn wide(): string = "assets/wide.svg"
+fn blueSquares(): string = "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22400%22%20height%3D%22300%22%3E%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%233b82f6%22%2F%3E%3C%2Fsvg%3E"
+fn mountains(): string = "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22640%22%20height%3D%22420%22%3E%3Crect%20width%3D%22640%22%20height%3D%22420%22%20fill%3D%22%23e5e5e5%22%2F%3E%3Ccircle%20cx%3D%22460%22%20cy%3D%22150%22%20r%3D%2256%22%20fill%3D%22%23fafafa%22%2F%3E%3Cpath%20d%3D%22M0%20280%20120%20170l110%20100%20120-130%20130%20125%2090-60%2070%2040v175H0z%22%20fill%3D%22%23a3a3a3%22%2F%3E%3Cpath%20d%3D%22M0%20330l160-80%20120%2070%20150-80%20210%2085v95H0z%22%20fill%3D%22%23525252%22%2F%3E%3C%2Fsvg%3E"
+fn describeCrop(v: ImageCropperValue): string = `${v.crop.x},${v.crop.y},${v.crop.width},${v.crop.height} r${v.crop.rotation}${v.crop.flipX ? " fx" : ""}${v.crop.flipY ? " fy" : ""}`
+fn cropFrom(text: string): ImageCrop = imageCrop(num(cell(text.split(","), 0)), num(cell(text.split(","), 1)), num(cell(text.split(","), 2)), num(cell(text.split(","), 3)))
+fn fixtureValue(src: string, ratio: number, crop: string, minWidth: number, maxZoom: number, disabled: bool, shape: string): ImageCropperValue = crop == "" ? imageCropperValue(src, ratio, minWidth, 1, maxZoom, shape, disabled) : imageCropperWithCrop(imageCropperValue(src, ratio, minWidth, 1, maxZoom, shape, disabled), cropFrom(crop))
+
+fn cell(cells: string[], at: number): string = match cells.at(at) { case some(c) => c, case none => "" }
+fn num(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn flag(text: string): bool = text == "1"
+fn bit(b: bool): string = b ? "1" : "0"
+fn r6(n: number): string = `${round(n * 1000000) / 1000000}`
+fn cropAt(c: string[], i: number): ImageCrop = ImageCrop(x=num(cell(c, i)), y=num(cell(c, i + 1)), width=num(cell(c, i + 2)), height=num(cell(c, i + 3)), rotation=num(cell(c, i + 4)), flipX=flag(cell(c, i + 5)), flipY=flag(cell(c, i + 6)))
+fn cropText(c: ImageCrop): string = `${c.x},${c.y},${c.width},${c.height},${c.rotation},${bit(c.flipX)},${bit(c.flipY)}`
+fn limitsAt(c: string[], i: number): ImageCropperLimits = ImageCropperLimits(aspect=num(cell(c, i)), minWidth=num(cell(c, i + 1)), minHeight=num(cell(c, i + 2)), maxZoom=num(cell(c, i + 3)))
+fn sizeAt(c: string[], i: number): ImageCropperSize = ImageCropperSize(width=num(cell(c, i)), height=num(cell(c, i + 1)))
+fn setupValue(c: string[]): ImageCropperValue = ImageCropperValue(imageCropperWithCrop(imageCropperValue("data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", num(cell(c, 10)), num(cell(c, 11)), num(cell(c, 12)), num(cell(c, 13)), "rectangle", flag(cell(c, 18))), cropAt(c, 1)), status="loaded", naturalWidth=num(cell(c, 8)), naturalHeight=num(cell(c, 9)))
+fn corpusAnswer(c: string[]): string = cell(c, 0) == "initial" ? cropText(imageCropperInitial(sizeAt(c, 1), limitsAt(c, 3), cell(c, 7))) : cell(c, 0) == "resize" ? cropText(imageCropperResize(cropAt(c, 1), sizeAt(c, 8), cell(c, 10), num(cell(c, 11)), num(cell(c, 12)), limitsAt(c, 13), flag(cell(c, 17)))) : cell(c, 0) == "zoom" ? cropText(imageCropperZoom(cropAt(c, 1), sizeAt(c, 8), num(cell(c, 10)), limitsAt(c, 11), flag(cell(c, 15)), num(cell(c, 16)), num(cell(c, 17)))) : cell(c, 0) == "rotate" ? cropText(imageCropperRotate(cropAt(c, 1), sizeAt(c, 8), num(cell(c, 10)), limitsAt(c, 11))) : cell(c, 0) == "flip" ? cropText(imageCropperFlip(cropAt(c, 1), sizeAt(c, 8), cell(c, 10))) : cell(c, 0) == "fit" ? cropText(imageCropperFit(cropAt(c, 1), sizeAt(c, 8), limitsAt(c, 10))) : cell(c, 0) == "layout" ? layoutText(c) : cell(c, 0) == "zoomof" ? r6(imageCropperZoomAt(cropAt(c, 1), sizeAt(c, 8))) : cell(c, 0) == "smallest" ? `${r6(imageCropperSmallest(sizeAt(c, 1), limitsAt(c, 3)).width)},${r6(imageCropperSmallest(sizeAt(c, 1), limitsAt(c, 3)).height)}` : setupAnswer(c, setupValue(c))
+fn layoutText(c: string[]): string = layoutOf(imageCropperLayout(cropAt(c, 1), sizeAt(c, 8), ImageCropperRect(left=num(cell(c, 10)), top=num(cell(c, 11)), width=num(cell(c, 12)), height=num(cell(c, 13))), cell(c, 14), num(cell(c, 15))))
+fn layoutOf(l: ImageCropperLayout): string = [l.scale, l.image.left, l.image.top, l.image.width, l.image.height, l.selection.left, l.selection.top, l.selection.width, l.selection.height].map(n => r6(n)).join(",")
+fn setupAnswer(c: string[], v: ImageCropperValue): string = cell(c, 0) == "input" ? cropText(imageCropperLocked(v) ? v.crop : imageCropperZoom(v.crop, sizeAt(c, 8), num(cell(c, 19)), imageCropperLimits(v), false, 0, 0)) : cell(c, 0) == "api" ? cropText(apiAnswer(c, v).crop) : cell(c, 0) == "edit" ? editText(cropImageEdit(cropAt(c, 1), num(cell(c, 8)), num(cell(c, 9)))) : "?"
+fn editText(e: CropImageEdit): string = `${bit(e.ok)}|${e.rotate}|${e.flip}|${e.crop.x},${e.crop.y},${e.crop.width},${e.crop.height}|${e.resizeWidth},${e.resizeHeight}`
+fn componentRow(c: string[]): bool = cell(c, 0) == "key" or cell(c, 0) == "wheel" or cell(c, 0) == "text"
+fn apiAnswer(c: string[], v: ImageCropperValue): ImageCropperValue = cell(c, 19) == "setZoom" ? imageCropperZoomed(v, num(cell(c, 20))) : cell(c, 19) == "rotate" ? imageCropperRotated(v, 1) : cell(c, 19) == "rotate-back" ? imageCropperRotated(v, 0 - 1) : cell(c, 19) == "flip" ? imageCropperFlipped(v, "horizontal") : cell(c, 19) == "flip-vertical" ? imageCropperFlipped(v, "vertical") : imageCropperSetCrop(v, cropAt(c, 21))
+
+component Fixture
+  state page = "all"
+  state cropper = imageCropperValue(squares(), 0, 1, 1, 10, "rectangle", false)
+  state frame = false
+  state cancel = false
+  state lastAction = ""
+  state committed = ""
+  state asked = ""
+  state askedToken = ""
+  state loads = 0
+  state changes = 0
+  state commits = 0
+  state showParts = true
+  state scaled = false
+  state framed = imageCropperValue(squares(), 1, 1, 1, 10, "rectangle", false)
+  state heard = ""
+  action changed(icNext: ImageCropperValue, why: string)
+    asked = `${describeCrop(icNext)}:${why}`
+    askedToken = icNext.request
+    changes = changes + 1
+    if not cancel or why == "image-load"
+      cropper = icNext
+      lastAction = `${describeCrop(icNext)}:${why}`
+  action done(icNow: ImageCropperValue, why: string)
+    committed = `${describeCrop(icNow)}:${why}`
+    commits = commits + 1
+  action loaded(icNext: ImageCropperValue, why: string)
+    cropper = icNext
+    loads = loads + 1
+  action open(name: string, ratio: number, crop: string, framed: bool, disabled: bool, refuse: bool, minWidth: number, maxZoom: number)
+    cropper = fixtureValue(squares(), ratio, crop, minWidth, maxZoom, disabled, "rectangle")
+    frame = framed
+    scaled = name == "scaled"
+    showParts = true
+    cancel = refuse
+    lastAction = ""
+    committed = ""
+    asked = ""
+    loads = 0
+    changes = 0
+    commits = 0
+    page = name
+  action text(icNext: ImageCropperValue, why: string)
+    cropper = icNext
+    heard = `text ${why}`
+  action key(icNow: ImageCropperValue, why: string)
+    heard = `key ${why}`
+  action value(icNext: ImageCropperValue, why: string)
+    cropper = icNext
+  action next(icNext: ImageCropperValue, why: string)
+    framed = icNext
+    heard = `next ${why}`
+  action item(icNow: ImageCropperValue, why: string)
+    heard = `item ${why}`
+  action index(icNext: ImageCropperValue, why: string)
+    framed = icNext
+  action e(icNext: ImageCropperValue, why: string)
+    cropper = icNext
+    heard = `e ${why}`
+  action id(icNow: ImageCropperValue, why: string)
+    heard = `id ${why}`
+  action query(icNext: ImageCropperValue, why: string)
+    cropper = icNext
+    heard = `query ${why}`
+  action sizes(icNow: ImageCropperValue, why: string)
+    heard = `sizes ${why}`
+  action top(icNext: ImageCropperValue, why: string)
+    cropper = icNext
+    heard = `top ${why}`
+  action left(icNow: ImageCropperValue, why: string)
+    heard = `left ${why}`
+  action putBack
+    cropper = imageCropperSetCrop(cropper, imageCrop(40, 30, 320, 240))
+  action useCorner
+    cropper = imageCropperSetCrop(cropper, imageCrop(0, 0, 100, 100))
+  action zoomTo(z: number)
+    cropper = imageCropperZoomed(cropper, z)
+  action square
+    cropper = imageCropperSetAspectRatio(cropper, 1)
+  action otherImage
+    cropper = imageCropperSetSrc(cropper, wide())
+  action sameSize
+    cropper = imageCropperSetSrc(cropper, blueSquares())
+  action home
+    page = "all"
+  action accept
+    cancel = false
+  action refuseAll
+    cancel = true
+  action remount
+    showParts = false
+  action showAll
+    showParts = true
+  action wheelDone(at: number, icNow: ImageCropperValue, why: string)
+    done(icNow, why)
+  action toggleDisabled
+    cropper = ImageCropperValue(cropper, disabled=(not cropper.disabled))
+  view
+    column testId="page-root" gap=8 padding=16
+      if page == "cropper" or page == "scaled"
+        row gap=8 flex-wrap="wrap"
+          button "Before" testId="before"
+        if frame and showParts
+          FrameImageCropper(id="photo", label="Photo", cropLabel="", alt="Four colored squares", value=cropper, width="400px", height="300px", padding="0px", onChange=changed, onCommit=done, onLoad=loaded)
+            ImageCropperGrid(id="photo", shape="rectangle")
+          FrameImageCropperClock(croppers=[cropper], onCommit=wheelDone)
+        else if showParts and scaled
+          box scale=0.5 transform-origin="0 0" width="400px" height="150px"
+            ImageCropper(id="photo", label="Photo", cropLabel="", alt="Four colored squares", value=cropper, width="400px", height="300px", handles=["nw", "ne", "se", "sw", "e"], handleLabels=[], onChange=changed, onCommit=done, onLoad=loaded)
+              ImageCropperGrid(id="photo", shape="rectangle")
+        else if showParts
+          ImageCropper(id="photo", label="Photo", cropLabel="", alt="Four colored squares", value=cropper, width="400px", height="300px", handles=["nw", "ne", "se", "sw", "e"], handleLabels=[], onChange=changed, onCommit=done, onLoad=loaded)
+            ImageCropperGrid(id="photo", shape="rectangle")
+        if showParts
+          row gap=8 flex-wrap="wrap" align-items="center"
+            ImageCropperZoom(id="photo-zoom", value=cropper, label="", onChange=changed, onCommit=done)
+            ImageCropperRotate(id="photo-rotate", value=cropper, label="Rotate", onChange=changed, onCommit=done)
+            ImageCropperFlip(id="photo-flip", value=cropper, direction="horizontal", label="Flip", onChange=changed, onCommit=done)
+            ImageCropperFlip(id="photo-flip-vertical", value=cropper, direction="vertical", label="Flip vertically", onChange=changed, onCommit=done)
+        row gap=8 flex-wrap="wrap"
+          button "After" testId="after"
+          button "All pages" testId="home" press=home
+          button "Use corner" testId="use-corner" press=useCorner
+          button "Put back the first crop" testId="put-back" press=putBack
+          button "Zoom to 2" testId="zoom-2" press=zoomTo(2)
+          button "Zoom to 8" testId="zoom-8" press=zoomTo(8)
+          button "Zoom to 0.5" testId="zoom-half" press=zoomTo(0.5)
+          button "Square ratio" testId="square" press=square
+          button "Other image" testId="other-image" press=otherImage
+          button "Image of the same size" testId="same-size" press=sameSize
+          button "Toggle disabled" testId="toggle-disabled" press=toggleDisabled
+          button "Accept changes" testId="accept" press=accept
+          button "Refuse changes" testId="refuse" press=refuseAll
+          button "Remove and restore the parts" testId="remount" press=remount
+          button "Show the parts" testId="show-parts" press=showAll
+        text lastAction testId="last-action" role="status" aria-label="Last action"
+        text committed testId="committed" role="status" aria-label="Committed"
+        text asked testId="asked"
+        text askedToken testId="asked-token"
+        text `${changes} changes, ${commits} commits, ${loads} loads` testId="counts"
+        text `${cropper.status} ${cropper.naturalWidth}x${cropper.naturalHeight} zoom ${round(imageCropperZoomOf(cropper) * 1000) / 1000}` testId="facts"
+      else if page == "examples"
+        ExamplesPage()
+      else if page == "names"
+        ImageCropper(id="named", label="Named", cropLabel="", alt="Squares", value=cropper, width="400px", height="300px", handles=["se"], handleLabels=["Resize from the corner"], onChange=text, onCommit=key, onLoad=value)
+        ImageCropperZoom(id="named-zoom", value=cropper, label="", onChange=e, onCommit=id)
+        ImageCropperRotate(id="named-rotate", value=cropper, label="Rotate", onChange=query, onCommit=sizes)
+        ImageCropperFlip(id="named-flip", value=cropper, direction="horizontal", label="Flip", onChange=top, onCommit=left)
+        FrameImageCropper(id="named-frame", label="Named frame", cropLabel="", alt="Squares", value=framed, width="400px", height="300px", padding="0px", onChange=next, onCommit=item, onLoad=index)
+        text heard testId="heard"
+      else if page == "corpus"
+        CorpusPage()
+      else if page == "list"
+        ListPage()
+      else
+        button "Image cropper" testId="page-box" press=open("cropper", 0, "", false, false, false, 1, 10)
+        button "Image cropper at a square ratio" testId="page-square" press=open("cropper", 1, "", false, false, false, 1, 10)
+        button "Image cropper with a crop" testId="page-given" press=open("cropper", 0, "100,50,100,100", false, false, false, 1, 10)
+        button "Image cropper at a square ratio with a crop" testId="page-square-given" press=open("cropper", 1, "100,50,100,100", false, false, false, 1, 10)
+        button "Image cropper with a wide crop" testId="page-wide-given" press=open("cropper", 0, "0,0,100,50", false, false, false, 1, 10)
+        button "Image cropper that refuses changes" testId="page-refuse" press=open("cropper", 0, "100,50,100,100", false, false, true, 1, 10)
+        button "Disabled image cropper" testId="page-disabled" press=open("cropper", 0, "", false, true, false, 1, 10)
+        button "Image cropper at least 380 wide" testId="page-min" press=open("cropper", 0, "", false, false, false, 380, 10)
+        button "Image cropper zooming to 3" testId="page-zoom-3" press=open("cropper", 1, "", false, false, false, 1, 3)
+        button "Image cropper at four to three" testId="page-four-three" press=open("cropper", 1.3333333333333333, "", false, false, false, 1, 10)
+        button "Image cropper at four to three at least 100 wide" testId="page-four-three-min" press=open("cropper", 1.3333333333333333, "", false, false, false, 100, 10)
+        button "Image cropper inside a box scaled to half" testId="page-scaled" press=open("scaled", 0, "", false, false, false, 1, 10)
+        button "Framed image cropper" testId="page-frame" press=open("cropper", 1, "", true, false, false, 1, 10)
+        button "Framed image cropper with a crop" testId="page-frame-given" press=open("cropper", 0, "100,100,100,100", true, false, false, 1, 10)
+        button "Image cropper examples" testId="page-examples" press=open("examples", 0, "", false, false, false, 1, 10)
+        button "Image croppers holding a caller's actions" testId="page-names" press=open("names", 0, "", false, false, false, 1, 10)
+        button "Image croppers in a list" testId="page-list" press=open("list", 0, "", false, false, false, 1, 10)
+        button "Image cropper corpus" testId="page-corpus" press=open("corpus", 0, "", false, false, false, 1, 10)
+
+component ExamplesPage
+  state basic = imageCropperValue(mountains(), 0, 64, 64, 10, "rectangle", false)
+  state ratioName = "free"
+  state cropped = false
+  state pressed = imageCropperValue(mountains(), 0, 64, 64, 10, "rectangle", false)
+  state avatar = imageCropperValue(mountains(), 1, 1, 1, 4, "circle", false)
+  state saved = false
+  action basicChanged(icNext: ImageCropperValue, why: string)
+    basic = icNext
+  action basicDone(icNow: ImageCropperValue, why: string)
+    cropped = cropped
+  action ratioPicked(name: string)
+    ratioName = name
+    basic = imageCropperSetAspectRatio(basic, name == "square" ? 1 : name == "landscape" ? 4 / 3 : name == "wide" ? 16 / 9 : 0)
+  action crop
+    cropped = true
+  action pressedChanged(icNext: ImageCropperValue, why: string)
+    pressed = icNext
+  action pressedRatio(r: number)
+    pressed = imageCropperSetAspectRatio(pressed, r)
+  action avatarChanged(icNext: ImageCropperValue, why: string)
+    avatar = icNext
+  action save
+    saved = true
+  action avatarWheeled(at: number, icNow: ImageCropperValue, why: string)
+    saved = saved
+  view
+    column gap=16
+      column gap=8 testId="example-basic"
+        row gap=8 align-items="center" flex-wrap="wrap"
+          select testId="aspect-ratio" aria-label="Aspect ratio" value=ratioName change=ratioPicked
+            option "Free" value="free"
+            option "Square" value="square"
+            option "4:3" value="landscape"
+            option "16:9" value="wide"
+          button "Crop" testId="basic-crop" press=crop
+        ImageCropper(id="basic", label="Photo", cropLabel="", alt="Mountains at sunset", value=basic, width="24rem", height="", handles=["nw", "n", "ne", "e", "se", "s", "sw", "w"], handleLabels=[], onChange=basicChanged, onCommit=basicDone, onLoad=basicChanged)
+          ImageCropperGrid(id="basic", shape="rectangle")
+        if cropped
+          ImageCropperPreview(id="basic-result", value=basic, alt="Your crop", width=128)
+      column gap=8 testId="example-aspect-ratio"
+        row gap=8 flex-wrap="wrap"
+          button "Free" testId="ratio-free" aria-pressed=(pressed.aspectRatio == 0) press=pressedRatio(0)
+          button "Square" testId="ratio-square" aria-pressed=(pressed.aspectRatio == 1) press=pressedRatio(1)
+          button "Wide" testId="ratio-wide" aria-pressed=(pressed.aspectRatio == 16 / 9) press=pressedRatio(16 / 9)
+        ImageCropper(id="pressed", label="Photo", cropLabel="", alt="Mountains at sunset", value=pressed, width="24rem", height="", handles=["nw", "n", "ne", "e", "se", "s", "sw", "w"], handleLabels=[], onChange=pressedChanged, onCommit=pressedChanged, onLoad=pressedChanged)
+        row gap=8 flex-wrap="wrap"
+          ImageCropperFlip(id="pressed-flip", value=pressed, direction="horizontal", label="Flip", onChange=pressedChanged, onCommit=pressedChanged)
+          ImageCropperFlip(id="pressed-flip-vertical", value=pressed, direction="vertical", label="Flip Vertically", onChange=pressedChanged, onCommit=pressedChanged)
+      column gap=8 testId="example-avatar"
+        FrameImageCropper(id="avatar", label="Profile photo", cropLabel="", alt="Mountains at sunset", value=avatar, width="18rem", height="", padding="1.5rem", onChange=avatarChanged, onCommit=avatarChanged, onLoad=avatarChanged)
+        FrameImageCropperClock(croppers=[avatar], onCommit=avatarWheeled)
+        row gap=8 align-items="center" flex-wrap="wrap"
+          ImageCropperZoom(id="avatar-zoom", value=avatar, label="", onChange=avatarChanged, onCommit=avatarChanged)
+          ImageCropperRotate(id="avatar-rotate", value=avatar, label="Rotate", onChange=avatarChanged, onCommit=avatarChanged)
+        row gap=8 align-items="center" flex-wrap="wrap"
+          button "Save Avatar" testId="avatar-save" press=save
+          if saved
+            ImageCropperPreview(id="avatar-result", value=avatar, alt="Your new avatar", width=48)
+      text `${cropImageEdit(avatar.crop, 0, 0).rotate} ${cropImageEdit(avatar.crop, 0, 0).flip == "" ? "none" : cropImageEdit(avatar.crop, 0, 0).flip} ${cropImageEdit(avatar.crop, 0, 0).crop.x} ${cropImageEdit(avatar.crop, 0, 0).crop.y} ${cropImageEdit(avatar.crop, 0, 0).crop.width} ${cropImageEdit(avatar.crop, 0, 0).crop.height}` testId="avatar-edit"
+
+component ListPage
+  state croppers = [imageCropperValue(squares(), 0, 1, 1, 10, "rectangle", false), imageCropperValue(squares(), 1, 1, 1, 10, "rectangle", false), imageCropperValue(mountains(), 0, 1, 1, 10, "circle", false)]
+  state heard = ""
+  state frames = [imageCropperValue(squares(), 1, 1, 1, 10, "rectangle", false), imageCropperValue(mountains(), 1, 1, 1, 10, "circle", false)]
+  state framesHeard = ""
+  action changed(at: number, icNext: ImageCropperValue, why: string)
+    croppers = croppers.map((c, i) => i == at ? icNext : c)
+    heard = `${at}:${describeCrop(icNext)}:${why}`
+  action done(at: number, icNow: ImageCropperValue, why: string)
+    heard = `${heard} committed`
+  action framed(at: number, icNext: ImageCropperValue, why: string)
+    frames = frames.map((c, i) => i == at ? icNext : c)
+    framesHeard = `${at}:${describeCrop(icNext)}:${why}`
+  action removeFirst
+    frames = frames.filter((f, i) => i > 0)
+  action frameDone(at: number, icNow: ImageCropperValue, why: string)
+    framesHeard = `${framesHeard} committed ${at} ${why}`
+  view
+    column gap=8
+      for c, i in croppers key=i
+        ImageCropper(id=`list-${i}`, label=`Photo ${i + 1}`, cropLabel="", alt="Picture", value=c, width="200px", height="150px", handles=["se"], handleLabels=[], onChange=changed(i), onCommit=done(i), onLoad=changed(i))
+      text heard testId="list-heard"
+      button "Remove first" testId="remove-first" press=removeFirst
+      for f, i in frames key=f.src
+        FrameImageCropper(id=`frames-${i}`, label=`Frame ${i + 1}`, cropLabel="", alt="Picture", value=f, width="200px", height="200px", padding="0px", onChange=framed(i), onCommit=frameDone(i), onLoad=framed(i))
+          text ""
+      FrameImageCropperClock(croppers=frames, onCommit=frameDone)
+      text framesHeard testId="frames-heard"
+
+component CorpusPage
+  state corpus = ""
+  action edited(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea testId="image-cropper-corpus" aria-label="Image cropper corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=`${i} ${line}`
+        if componentRow(line.split(";"))
+          CorpusCropper(c=line.split(";"), i=i)
+        else
+          text corpusAnswer(line.split(";")) testId=`corpus-${i}`
+
+component CorpusCropper
+  props
+    c: string[]
+    i: number
+  state heard = ""
+  action changed(icNext: ImageCropperValue, why: string)
+    heard = cropText(icNext.crop)
+  action ignored(icNext: ImageCropperValue, why: string)
+    heard = heard
+  view
+    column gap=2
+      if cell(c, 0) == "wheel" or cell(c, 14) == "frame"
+        FrameImageCropper(id=`cc-${i}`, label="Corpus", cropLabel="", alt="", value=setupValue(c), width=`${num(cell(c, 15)) + 2 * num(cell(c, 17))}px`, height=`${num(cell(c, 16)) + 2 * num(cell(c, 17))}px`, padding=`${num(cell(c, 17))}px`, onChange=changed, onCommit=ignored, onLoad=ignored)
+          text ""
+      else
+        ImageCropper(id=`cc-${i}`, label="Corpus", cropLabel="", alt="", value=setupValue(c), width=`${num(cell(c, 15))}px`, height=`${num(cell(c, 16))}px`, handles=(cell(c, 0) == "text" ? [cell(c, 19)] : cell(c, 20) == "move" ? [] : [cell(c, 20)]), handleLabels=[], onChange=changed, onCommit=ignored, onLoad=ignored)
+          text ""
+      text (heard == "" ? cropText(setupValue(c).crop) : heard) testId=`corpus-${i}`

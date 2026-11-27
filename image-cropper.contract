@@ -1,0 +1,607 @@
+use ImageCrop, imageCrop from "./image.contract"
+
+shape ImageCropperSize
+  width: number
+  height: number
+
+shape ImageCropperRect
+  left: number
+  top: number
+  width: number
+  height: number
+
+shape ImageCropperLimits
+  aspect: number
+  minWidth: number
+  minHeight: number
+  maxZoom: number
+
+shape ImageCropperLayout
+  ok: bool
+  scale: number
+  image: ImageCropperRect
+  selection: ImageCropperRect
+
+shape ImageCropperValue
+  src: string
+  cropFor: string
+  crop: ImageCrop
+  status: string
+  naturalWidth: number
+  naturalHeight: number
+  request: string
+  shape: string
+  aspectRatio: number
+  minWidth: number
+  minHeight: number
+  maxZoom: number
+  disabled: bool
+  wheelDue: number
+  wheelRequest: string
+  wheelFrom: ImageCrop
+  asks: number
+  requestCrop: ImageCrop
+
+fn imageCropperValue(src: string, aspectRatio: number, minWidth: number, minHeight: number, maxZoom: number, shape: string, disabled: bool): ImageCropperValue = ImageCropperValue(src=src, cropFor="", crop=imageCrop(0, 0, 1, 1), status="loading", naturalWidth=0, naturalHeight=0, request="", shape=(shape == "circle" ? "circle" : "rectangle"), aspectRatio=(aspectRatio > 0 ? aspectRatio : 0), minWidth=max(1, minWidth), minHeight=max(1, minHeight), maxZoom=max(1, maxZoom), disabled=disabled, wheelDue=0 - 1, wheelRequest="", wheelFrom=imageCrop(0, 0, 1, 1), asks=0, requestCrop=imageCrop(0, 0, 1, 1))
+fn imageCropperWithCrop(value: ImageCropperValue, crop: ImageCrop): ImageCropperValue = ImageCropperValue(value, crop=crop, cropFor=value.src)
+fn imageCropperSetSrc(value: ImageCropperValue, src: string): ImageCropperValue = src == value.src ? value : ImageCropperValue(value, src=src, status="loading", naturalWidth=0, naturalHeight=0)
+fn imageCropperReady(value: ImageCropperValue): bool = value.status == "loaded" and value.cropFor == value.src and value.naturalWidth > 0 and value.naturalHeight > 0
+fn imageCropperLocked(value: ImageCropperValue): bool = value.disabled or not imageCropperReady(value)
+fn imageCropperLimits(value: ImageCropperValue): ImageCropperLimits = ImageCropperLimits(aspect=value.aspectRatio, minWidth=value.minWidth, minHeight=value.minHeight, maxZoom=value.maxZoom)
+fn imageCropperNatural(value: ImageCropperValue): ImageCropperSize = ImageCropperSize(width=value.naturalWidth, height=value.naturalHeight)
+fn imageCropperZoomOf(value: ImageCropperValue): number = imageCropperReady(value) ? imageCropperZoomAt(value.crop, imageCropperNatural(value)) : 1
+fn imageCropperSetAspectRatio(value: ImageCropperValue, aspectRatio: number): ImageCropperValue = icAspectFitted(ImageCropperValue(value, aspectRatio=(aspectRatio > 0 ? aspectRatio : 0)))
+fn icAspectFitted(value: ImageCropperValue): ImageCropperValue = imageCropperLocked(value) ? value : ImageCropperValue(value, crop=imageCropperFit(value.crop, imageCropperNatural(value), imageCropperLimits(value)))
+fn imageCropperSetCrop(value: ImageCropperValue, crop: ImageCrop): ImageCropperValue = imageCropperLocked(value) ? value : ImageCropperValue(value, crop=imageCropperRound(crop))
+fn imageCropperRotated(value: ImageCropperValue, direction: number): ImageCropperValue = imageCropperLocked(value) ? value : ImageCropperValue(value, crop=imageCropperRotate(value.crop, imageCropperNatural(value), direction, imageCropperLimits(value)))
+fn imageCropperFlipped(value: ImageCropperValue, direction: string): ImageCropperValue = imageCropperLocked(value) ? value : ImageCropperValue(value, crop=imageCropperFlip(value.crop, imageCropperNatural(value), direction))
+fn imageCropperZoomed(value: ImageCropperValue, zoom: number): ImageCropperValue = imageCropperLocked(value) ? value : ImageCropperValue(value, crop=imageCropperZoom(value.crop, imageCropperNatural(value), zoom, imageCropperLimits(value), false, 0, 0))
+
+fn icClamp(v: number, lo: number, hi: number): number = min(max(v, lo), hi)
+fn icAbs(v: number): number = v < 0 ? 0 - v : v
+fn icTurn(r: number): number = r - floor(r / 360) * 360
+fn icTurned(r: number): bool = r - floor(r / 180) * 180 != 0
+fn imageCropperShown(natural: ImageCropperSize, rotation: number): ImageCropperSize = icTurned(rotation) ? ImageCropperSize(width=natural.height, height=natural.width) : natural
+fn imageCropperRound(c: ImageCrop): ImageCrop = ImageCrop(c, x=round(c.x), y=round(c.y), width=max(1, round(c.width)), height=max(1, round(c.height)))
+fn imageCropperZoomAt(c: ImageCrop, natural: ImageCropperSize): number = icZoomIn(imageCropperShown(natural, c.rotation), c)
+fn icZoomIn(shown: ImageCropperSize, c: ImageCrop): number = min(shown.width / c.width, shown.height / c.height)
+fn icLargest(shown: ImageCropperSize, ratio: number): ImageCropperSize = ratio > 0 ? icLargestAt(min(shown.width, shown.height * ratio), ratio) : shown
+fn icLargestAt(w: number, ratio: number): ImageCropperSize = ImageCropperSize(width=w, height=w / ratio)
+fn imageCropperSmallest(shown: ImageCropperSize, l: ImageCropperLimits): ImageCropperSize = l.aspect > 0 ? icLargestAt(max(max(l.minWidth, l.minHeight * l.aspect), icLargest(shown, l.aspect).width / l.maxZoom), l.aspect) : ImageCropperSize(width=max(l.minWidth, shown.width / l.maxZoom), height=max(l.minHeight, shown.height / l.maxZoom))
+fn icAspect(l: ImageCropperLimits, aspect: number): ImageCropperLimits = ImageCropperLimits(l, aspect=aspect)
+fn icCentered(c: ImageCrop, w: number, h: number, cx: number, cy: number, shown: ImageCropperSize): ImageCrop = ImageCrop(c, x=icClamp(cx - w / 2, 0, max(0, shown.width - w)), y=icClamp(cy - h / 2, 0, max(0, shown.height - h)), width=w, height=h)
+
+fn imageCropperInitial(natural: ImageCropperSize, l: ImageCropperLimits, mode: string): ImageCrop = icInitialFrom(natural, icLargest(natural, l.aspect), imageCropperSmallest(natural, l), mode)
+fn icInitialFrom(natural: ImageCropperSize, full: ImageCropperSize, least: ImageCropperSize, mode: string): ImageCrop = icInitialAt(natural, full, mode == "frame" ? 1 : min(1, max(max(0.8, least.width / full.width), least.height / full.height)))
+fn icInitialAt(natural: ImageCropperSize, full: ImageCropperSize, inset: number): ImageCrop = imageCropperRound(icCentered(imageCrop(0, 0, 1, 1), full.width * inset, full.height * inset, natural.width / 2, natural.height / 2, natural))
+
+fn icHas(handle: string, side: string): bool = handle != "move" and handle.indexOf(side) >= 0
+fn imageCropperResizeBox(c: ImageCrop, handle: string, dx: number, dy: number, right: number, bottom: number, least: ImageCropperSize, ratio: number): ImageCrop = handle == "move" ? ImageCrop(c, x=icClamp(c.x + dx, 0, max(0, right - c.width)), y=icClamp(c.y + dy, 0, max(0, bottom - c.height))) : icSized(c, handle, icHas(handle, "w"), icHas(handle, "e"), icHas(handle, "n"), icHas(handle, "s"), dx, dy, right, bottom, least, ratio)
+fn icSized(c: ImageCrop, handle: string, west: bool, east: bool, north: bool, south: bool, dx: number, dy: number, right: number, bottom: number, least: ImageCropperSize, ratio: number): ImageCrop = icSizedAt(c, west, east, north, south, west ? c.x + c.width : c.x, north ? c.y + c.height : c.y, west ? c.width - dx : east ? c.width + dx : c.width, north ? c.height - dy : south ? c.height + dy : c.height, right, bottom, least, ratio)
+fn icSizedAt(c: ImageCrop, west: bool, east: bool, north: bool, south: bool, anchorX: number, anchorY: number, w: number, h: number, right: number, bottom: number, least: ImageCropperSize, ratio: number): ImageCrop = icPlaced(c, west, east, north, south, anchorX, anchorY, ratio > 0 ? icRatioWidth(c, west, east, north, south, anchorX, anchorY, w, h, right, bottom, least, ratio) : icClamp(w, least.width, max(least.width, west ? anchorX : right - anchorX)), ratio > 0 ? 0 - 1 : icClamp(h, least.height, max(least.height, north ? anchorY : bottom - anchorY)), ratio)
+fn icRatioWidth(c: ImageCrop, west: bool, east: bool, north: bool, south: bool, anchorX: number, anchorY: number, w: number, h: number, right: number, bottom: number, least: ImageCropperSize, ratio: number): number = icClamp(icFollow(c, west or east, north or south, w, h, ratio), max(least.width, least.height * ratio), min(west or east ? (west ? anchorX : right - anchorX) : 2 * min(c.x + c.width / 2, right - (c.x + c.width / 2)), (north or south ? (north ? anchorY : bottom - anchorY) : 2 * min(c.y + c.height / 2, bottom - (c.y + c.height / 2))) * ratio))
+fn icFollow(c: ImageCrop, across: bool, along: bool, w: number, h: number, ratio: number): number = across and along ? (icAbs(w / c.width - 1) >= icAbs(h / c.height - 1) ? w : h * ratio) : across ? w : h * ratio
+fn icPlaced(c: ImageCrop, west: bool, east: bool, north: bool, south: bool, anchorX: number, anchorY: number, w: number, givenH: number, ratio: number): ImageCrop = icPlacedAt(c, west, east, north, south, anchorX, anchorY, w, ratio > 0 ? w / ratio : givenH)
+fn icPlacedAt(c: ImageCrop, west: bool, east: bool, north: bool, south: bool, anchorX: number, anchorY: number, w: number, h: number): ImageCrop = ImageCrop(c, x=(west ? anchorX - w : east ? anchorX : c.x + (c.width - w) / 2), y=(north ? anchorY - h : south ? anchorY : c.y + (c.height - h) / 2), width=w, height=h)
+
+fn imageCropperResize(c: ImageCrop, natural: ImageCropperSize, handle: string, dx: number, dy: number, l: ImageCropperLimits, keepRatio: bool): ImageCrop = icResizeIn(c, imageCropperShown(natural, c.rotation), handle, dx, dy, l, l.aspect > 0 ? l.aspect : keepRatio ? c.width / c.height : 0)
+fn icResizeIn(c: ImageCrop, shown: ImageCropperSize, handle: string, dx: number, dy: number, l: ImageCropperLimits, ratio: number): ImageCrop = imageCropperRound(imageCropperResizeBox(c, handle, dx, dy, shown.width, shown.height, imageCropperSmallest(shown, icAspect(l, ratio)), ratio))
+
+fn imageCropperZoom(c: ImageCrop, natural: ImageCropperSize, zoom: number, l: ImageCropperLimits, hasAt: bool, atX: number, atY: number): ImageCrop = icZoomRatio(c, imageCropperShown(natural, c.rotation), zoom, l, l.aspect > 0 ? l.aspect : c.width / c.height, hasAt ? atX : c.x + c.width / 2, hasAt ? atY : c.y + c.height / 2)
+fn icZoomRatio(c: ImageCrop, shown: ImageCropperSize, zoom: number, l: ImageCropperLimits, ratio: number, px: number, py: number): ImageCrop = icZoomFull(c, shown, zoom, icLargest(shown, ratio), imageCropperSmallest(shown, icAspect(l, ratio)), px, py)
+fn icZoomFull(c: ImageCrop, shown: ImageCropperSize, zoom: number, full: ImageCropperSize, least: ImageCropperSize, px: number, py: number): ImageCrop = icZoomTo(c, shown, full.width / icClamp(zoom, 1, max(1, min(full.width / least.width, full.height / least.height))), full.height / icClamp(zoom, 1, max(1, min(full.width / least.width, full.height / least.height))), px, py)
+fn icZoomTo(c: ImageCrop, shown: ImageCropperSize, w: number, h: number, px: number, py: number): ImageCrop = imageCropperRound(ImageCrop(c, x=icClamp(px - (px - c.x) * (w / c.width), 0, shown.width - w), y=icClamp(py - (py - c.y) * (h / c.height), 0, shown.height - h), width=w, height=h))
+
+fn imageCropperRotate(c: ImageCrop, natural: ImageCropperSize, direction: number, l: ImageCropperLimits): ImageCrop = icRotateFrom(c, natural, imageCropperShown(natural, c.rotation), direction == 1 ? icTurn(c.rotation + 90) : icTurn(c.rotation + 270), direction == 1, l)
+fn icRotateFrom(c: ImageCrop, natural: ImageCropperSize, shown: ImageCropperSize, rotation: number, clockwise: bool, l: ImageCropperLimits): ImageCrop = icRotateBox(c, natural, ImageCrop(x=(clockwise ? shown.height - c.y - c.height : c.y), y=(clockwise ? c.x : shown.width - c.x - c.width), width=c.height, height=c.width, rotation=rotation, flipX=c.flipY, flipY=c.flipX), l)
+fn icRotateBox(c: ImageCrop, natural: ImageCropperSize, next: ImageCrop, l: ImageCropperLimits): ImageCrop = l.aspect > 0 ? icRotateFit(c, natural, next, imageCropperShown(natural, next.rotation), l) : imageCropperRound(next)
+fn icRotateFit(c: ImageCrop, natural: ImageCropperSize, next: ImageCrop, shown: ImageCropperSize, l: ImageCropperLimits): ImageCrop = icRotateZoom(next, shown, icLargest(shown, l.aspect), min(imageCropperZoomAt(c, natural), icLargest(shown, l.aspect).width / imageCropperSmallest(shown, l).width))
+fn icRotateZoom(next: ImageCrop, shown: ImageCropperSize, full: ImageCropperSize, zoom: number): ImageCrop = imageCropperRound(icCentered(next, full.width / zoom, full.height / zoom, next.x + next.width / 2, next.y + next.height / 2, shown))
+
+fn imageCropperFlip(c: ImageCrop, natural: ImageCropperSize, direction: string): ImageCrop = icFlipIn(c, imageCropperShown(natural, c.rotation), direction)
+fn icFlipIn(c: ImageCrop, shown: ImageCropperSize, direction: string): ImageCrop = direction == "vertical" ? ImageCrop(c, y=shown.height - c.y - c.height, flipY=(not c.flipY)) : ImageCrop(c, x=shown.width - c.x - c.width, flipX=(not c.flipX))
+
+fn imageCropperFit(c: ImageCrop, natural: ImageCropperSize, l: ImageCropperLimits): ImageCrop = l.aspect <= 0 or icAbs(c.width / l.aspect - c.height) <= 1 ? c : icFitIn(c, natural, imageCropperShown(natural, c.rotation), l)
+fn icFitIn(c: ImageCrop, natural: ImageCropperSize, shown: ImageCropperSize, l: ImageCropperLimits): ImageCrop = icFitZoom(c, shown, icLargest(shown, l.aspect), min(imageCropperZoomAt(c, natural), icLargest(shown, l.aspect).width / imageCropperSmallest(shown, l).width))
+fn icFitZoom(c: ImageCrop, shown: ImageCropperSize, full: ImageCropperSize, zoom: number): ImageCrop = imageCropperRound(icCentered(c, full.width / zoom, full.height / zoom, c.x + c.width / 2, c.y + c.height / 2, shown))
+
+fn imageCropperLayout(c: ImageCrop, natural: ImageCropperSize, box: ImageCropperRect, mode: string, aspect: number): ImageCropperLayout = box.width > 0 and box.height > 0 and natural.width > 0 and natural.height > 0 ? (mode == "frame" ? icFrameLayout(c, imageCropperShown(natural, c.rotation), box, min(box.width, box.height * (aspect > 0 ? aspect : c.width / c.height)), aspect > 0 ? aspect : c.width / c.height) : icBoxLayout(c, imageCropperShown(natural, c.rotation), box, min(box.width / imageCropperShown(natural, c.rotation).width, box.height / imageCropperShown(natural, c.rotation).height))) : ImageCropperLayout(ok=false, scale=1, image=box, selection=box)
+fn icFrameLayout(c: ImageCrop, shown: ImageCropperSize, box: ImageCropperRect, w: number, ratio: number): ImageCropperLayout = icFrameAt(c, shown, ImageCropperRect(left=box.left + (box.width - w) / 2, top=box.top + (box.height - w / ratio) / 2, width=w, height=w / ratio), w / c.width)
+fn icFrameAt(c: ImageCrop, shown: ImageCropperSize, sel: ImageCropperRect, scale: number): ImageCropperLayout = ImageCropperLayout(ok=true, scale=scale, image=ImageCropperRect(left=sel.left - c.x * scale, top=sel.top - c.y * scale, width=shown.width * scale, height=shown.height * scale), selection=sel)
+fn icBoxLayout(c: ImageCrop, shown: ImageCropperSize, box: ImageCropperRect, scale: number): ImageCropperLayout = icBoxAt(c, ImageCropperRect(left=box.left + (box.width - shown.width * scale) / 2, top=box.top + (box.height - shown.height * scale) / 2, width=shown.width * scale, height=shown.height * scale), scale)
+fn icBoxAt(c: ImageCrop, image: ImageCropperRect, scale: number): ImageCropperLayout = ImageCropperLayout(ok=true, scale=scale, image=image, selection=ImageCropperRect(left=image.left + c.x * scale, top=image.top + c.y * scale, width=c.width * scale, height=c.height * scale))
+
+fn imageCropperHandleName(position: string): string = position == "n" ? "Top edge" : position == "e" ? "Right edge" : position == "s" ? "Bottom edge" : position == "w" ? "Left edge" : position == "ne" ? "Top right corner" : position == "nw" ? "Top left corner" : position == "se" ? "Bottom right corner" : position == "sw" ? "Bottom left corner" : position
+fn imageCropperCursor(position: string): string = position == "n" or position == "s" ? "ns-resize" : position == "e" or position == "w" ? "ew-resize" : position == "ne" or position == "sw" ? "nesw-resize" : "nwse-resize"
+fn icBlank(): string = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+fn icCropperAt(croppers: ImageCropperValue[], i: number): ImageCropperValue = match croppers.at(i) { case some(v) => v, case none => imageCropperValue("", 0, 1, 1, 1, "rectangle", false) }
+fn icClockDue(croppers: ImageCropperValue[], done: string[], i: number, now: number): bool = icClockArmed(icCropperAt(croppers, i), done.includes(icCropperAt(croppers, i).wheelRequest), now)
+fn icClockArmed(v: ImageCropperValue, done: bool, now: number): bool = v.wheelDue >= 0 and v.wheelRequest != "" and v.request == v.wheelRequest and not done and (now < 0 or now >= v.wheelDue)
+fn icPx(v: number): string = `${round(v * 100) / 100}px`
+fn icKeyStep(k: string): number[] = k == "ArrowUp" ? [0, 0 - 1] : k == "ArrowDown" ? [0, 1] : k == "ArrowLeft" ? [0 - 1, 0] : k == "ArrowRight" ? [1, 0] : []
+fn icNum(xs: number[], i: number): number = match xs.at(i) { case some(n) => n, case none => 0 }
+fn icKeyAllowed(handle: string, step: number[]): bool = step.length == 2 and not (icNum(step, 0) != 0 and (handle == "n" or handle == "s")) and not (icNum(step, 1) != 0 and (handle == "e" or handle == "w"))
+fn icZoomKey(k: string): number = k == "+" or k == "=" ? 1.25 : k == "-" or k == "_" ? 0.8 : 0
+fn imageCropperKey(value: ImageCropperValue, handle: string, k: string, shift: bool, scale: number): ImageCrop = icKeyFrom(value.crop, imageCropperNatural(value), imageCropperLimits(value), handle, k, shift, max(1, round(1 / scale)) * (shift ? 10 : 1), icKeyStep(k))
+fn icKeyFrom(c: ImageCrop, natural: ImageCropperSize, l: ImageCropperLimits, handle: string, k: string, shift: bool, by: number, step: number[]): ImageCrop = step.length == 2 ? (icKeyAllowed(handle, step) ? imageCropperResize(c, natural, handle, icNum(step, 0) * by, icNum(step, 1) * by, l, false) : c) : icZoomKey(k) > 0 ? imageCropperZoom(c, natural, imageCropperZoomAt(c, natural) * icZoomKey(k), l, false, 0, 0) : k == "r" or k == "R" ? imageCropperRotate(c, natural, shift ? 0 - 1 : 1, l) : c
+fn imageCropperKeyReason(handle: string, k: string): string = icKeyStep(k).length == 2 ? (icKeyAllowed(handle, icKeyStep(k)) ? "step-key" : "") : icZoomKey(k) > 0 ? "zoom-key" : k == "r" or k == "R" ? "rotate-key" : ""
+fn icPixels(): string = " pixels"
+fn imageCropperValueText(c: ImageCrop): string = `${c.width} by ${c.height}${icPixels()}, at ${c.x}, ${c.y}`
+fn imageCropperSizeText(c: ImageCrop): string = `${c.width} by ${c.height}${icPixels()}`
+fn icAxisRotate(c: ImageCrop): string = c.flipX == c.flipY ? `${icTurn(c.rotation + (c.flipX ? 180 : 0))}deg` : c.flipX ? (icTurn(c.rotation) == 0 ? "0 1 0 180deg" : icTurn(c.rotation) == 90 ? "1 1 0 180deg" : icTurn(c.rotation) == 180 ? "1 0 0 180deg" : "1 -1 0 180deg") : (icTurn(c.rotation) == 0 ? "1 0 0 180deg" : icTurn(c.rotation) == 90 ? "1 -1 0 180deg" : icTurn(c.rotation) == 180 ? "0 1 0 180deg" : "1 1 0 180deg")
+fn icCropKey(c: ImageCrop): string = `${c.x},${c.y},${c.width},${c.height},${c.rotation},${c.flipX},${c.flipY}`
+fn icAsk(part: string, value: ImageCropperValue, n: number, next: ImageCrop): string = `${part}#${value.asks + 1}.${n}#${icCropKey(next)}`
+fn icAsked(base: ImageCropperValue, value: ImageCropperValue, next: ImageCrop, tok: string): ImageCropperValue = ImageCropperValue(base, crop=next, request=tok, requestCrop=next, asks=value.asks + 1)
+fn icKept(value: ImageCropperValue): ImageCropperValue = ImageCropperValue(value, crop=value.requestCrop)
+fn icOwn(request: string, part: string, after: number): bool = request.startsWith(`${part}#`) and (match parseNumber(icCountOf(request.slice(part.length + 1))) { case some(n) => n > after, case none => false })
+fn icCountOf(rest: string): string = match rest.split("#").at(0) { case some(c) => (match c.split(".").at(1) { case some(n) => n, case none => "" }), case none => "" }
+fn icScaleOf(screen: number, layout: number): number = screen > 0 and layout > 0 ? screen / layout : 1
+fn icUnscaled(n: number, ratio: number): number = round(n / ratio * 1000000) / 1000000
+fn icViewportBox(left: number, top: number, width: number, height: number): ImageCropperRect = ImageCropperRect(left=left, top=top, width=width, height=height)
+fn icExp(x: number): number = 1 + x * (1 + x / 2 * (1 + x / 3 * (1 + x / 4 * (1 + x / 5 * (1 + x / 6 * (1 + x / 7 * (1 + x / 8 * (1 + x / 9 * (1 + x / 10 * (1 + x / 11 * (1 + x / 12 * (1 + x / 13 * (1 + x / 14 * (1 + x / 15 * (1 + x / 16)))))))))))))))
+fn imageCropperWheelZoom(c: ImageCrop, natural: ImageCropperSize, l: ImageCropperLimits, deltaY: number, deltaMode: number, height: number, atX: number, atY: number): ImageCrop = imageCropperZoom(c, natural, imageCropperZoomAt(c, natural) * icExp(0 - icClamp(deltaY * (deltaMode == 1 ? 16 : deltaMode == 2 ? height : 1), 0 - 50, 50) * 0.01), l, true, atX, atY)
+
+
+component ImageCropper
+  props
+    id: string
+    label: string
+    cropLabel: string
+    alt: string
+    value: ImageCropperValue
+    width: string
+    height: string
+    handles: string[]
+    handleLabels: string[]
+    onChange: action
+    onCommit: action
+    onLoad: action
+  slot
+  state icBoxL = 0
+  state icBoxT = 0
+  state icBoxW = 0
+  state icBoxH = 0
+  state icMeasW = 0
+  state icMeasH = 0
+  state icMeasFor = ""
+  state icLoadedFor = ""
+  state icBegun = ""
+  state icDragging = false
+  state icDragged = false
+  state icKeep = false
+  state icHandle = "move"
+  state icFrom = imageCrop(0, 0, 1, 1)
+  state icStartX = 0
+  state icStartY = 0
+  state icScale = 1
+  state icFirst = 0
+  state icCount = 0
+  state icHeld = ""
+  state icHeldWhy = ""
+  state icSwallow = false
+  state icUnswallow = false
+  derive icNat = imageCropperNatural(value)
+  derive icReady = imageCropperReady(value)
+  derive icLocked = imageCropperLocked(value)
+  derive icLay = imageCropperLayout(value.crop, icNat, icViewportBox(icBoxL, icBoxT, icBoxW, icBoxH), "box", value.aspectRatio)
+  derive icShownNow = imageCropperShown(icNat, value.crop.rotation)
+  derive icLeast = imageCropperSmallest(icShownNow, imageCropperLimits(value))
+  action icViewport(icW: number, icH: number, icRect: DOMRectReadOnly)
+    icBoxL = icRect.x
+    icBoxT = icRect.y
+    icBoxW = icW
+    icBoxH = icH
+  action icMeasured(icW: number, icH: number)
+    icMeasW = icW
+    icMeasH = icH
+    icMeasFor = value.src
+  action icLoaded
+    let icBox = frame(`${id}-measure`)
+    let icRatio = icScaleOf(frame(`${id}-viewport`).width, icBoxW + 2 * icBoxL)
+    icLoadedFor = value.src
+    if icMeasFor != value.src and icBoxW > 0 and not icBox.unavailable and icBox.width > 0 and icBox.height > 0
+      icMeasW = icUnscaled(icBox.width, icRatio)
+      icMeasH = icUnscaled(icBox.height, icRatio)
+      icMeasFor = value.src
+  action icFailed(icMessage: string)
+    icBegun = value.src
+    if value.status != "error"
+      onLoad(ImageCropperValue(value, status="error", naturalWidth=0, naturalHeight=0), "image-error")
+  action icBegin
+    let icW = icMeasW
+    let icH = icMeasH
+    icBegun = value.src
+    if value.cropFor == value.src
+      if value.status != "loaded" or value.naturalWidth != icW or value.naturalHeight != icH
+        onLoad(ImageCropperValue(value, status="loaded", naturalWidth=icW, naturalHeight=icH), "image-load")
+    else
+      icStep(imageCropperInitial(ImageCropperSize(width=icW, height=icH), imageCropperLimits(value), "box"), "image-load", ImageCropperValue(value, status="loaded", naturalWidth=icW, naturalHeight=icH, cropFor=value.src))
+  action icSettle
+    let icWas = icHeld
+    if icWas != ""
+      icHeld = ""
+      if value.request == icWas
+        onCommit(icKept(value), icHeldWhy)
+  action icSettled
+    icSettle()
+  action icStep(icNext: ImageCrop, icWhy: string, icBase: ImageCropperValue)
+    icSettle()
+    if icNext != value.crop or icWhy == "image-load"
+      let icTok = icAsk(id, value, icCount + 1, icNext)
+      icCount = icCount + 1
+      icHeld = icTok
+      icHeldWhy = icWhy
+      icKeep = false
+      onChange(icAsked(icBase, value, icNext, icTok), icWhy)
+  action icKeyed(icPos: string, icKey: string, icEvent: KeyboardEvent)
+    let icWhy = imageCropperKeyReason(icPos, icKey)
+    if not icLocked and not icEvent.altKey and not icEvent.ctrlKey and not icEvent.metaKey and icWhy != ""
+      preventDefault()
+      icStep(imageCropperKey(value, icPos, icKey, icEvent.shiftKey, icLay.scale), icWhy, value)
+  action icDown(icPos: string, icEvent: PointerEvent)
+    if icEvent.button == 0 and not icDragging and not icLocked and icLay.ok
+      icSwallow = false
+      icSettle()
+      icDragging = true
+      icDragged = false
+      icKeep = true
+      icHandle = icPos
+      icFrom = value.crop
+      icStartX = icEvent.clientX
+      icStartY = icEvent.clientY
+      icScale = icLay.scale
+      icFirst = icCount
+  action icMoved(icEvent: PointerEvent)
+    let icDx = icEvent.clientX - icStartX
+    let icDy = icEvent.clientY - icStartY
+    if icDragging and not icLocked and (icDragged or icAbs(icDx) >= 3 or icAbs(icDy) >= 3)
+      icDragged = true
+      icSwallow = true
+      let icNext = imageCropperResize(icFrom, icNat, icHandle, icDx / icScale, icDy / icScale, imageCropperLimits(value), icEvent.shiftKey)
+      if icNext != value.crop
+        let icTok = icAsk(id, value, icCount + 1, icNext)
+        icCount = icCount + 1
+        onChange(icAsked(value, value, icNext, icTok), "drag")
+  action icUp
+    if icSwallow
+      icUnswallow = true
+    if icDragging
+      icDragging = false
+      if icDragged and icKeep and icOwn(value.request, id, icFirst) and value.requestCrop != icFrom
+        onCommit(icKept(value), "drag")
+  action icHalted
+    icUp()
+  action icUnswallowed
+    icSwallow = false
+    icUnswallow = false
+  action icEscaped
+    if icDragging
+      icDragging = false
+      if value.crop != icFrom and not icLocked
+        let icTok = icAsk(id, value, icCount + 1, icFrom)
+        icCount = icCount + 1
+        onChange(icAsked(value, value, icFrom, icTok), "drag")
+  view
+    column id=id testId=id role="group" aria-label=label aria-busy=(value.status == "loading") width=width max-width="100%"
+      column disabled=icSwallow
+        box id=`${id}-viewport` testId=`${id}-viewport` resize=icViewport position="relative" overflow="hidden" user-select="none" width="100%" height=(height == "" ? "auto" : height) aspect-ratio=(height == "" ? (icReady ? `${icShownNow.width} / ${icShownNow.height}` : "32 / 21") : "auto") background-color="light-dark(#111111, #111111)" opacity=(value.disabled ? 0.5 : 1)
+          box position="absolute" left=0 top=0 width=0 height=0 overflow="hidden" aria-hidden=true
+            image value.src id=`${id}-measure` testId=`${id}-measure` alt="" aria-hidden=true load=icLoaded error=icFailed resize=icMeasured max-width="none" max-height="none"
+          for icGo in (icLoadedFor == value.src and icMeasFor == value.src and icBegun != value.src and icMeasW > 0 and icMeasH > 0 ? [value.src] : []) key=icGo
+            image icBlank() alt="" aria-hidden=true load=icBegin position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
+          if icReady and icLay.ok
+            image value.src testId=`${id}-image` alt=alt pointer-events="none" user-select="none" position="absolute" left=icPx(icLay.image.left + icLay.image.width / 2) top=icPx(icLay.image.top + icLay.image.height / 2) width=icPx(icNat.width * icLay.scale) height=icPx(icNat.height * icLay.scale) max-width="none" max-height="none" translate="-50% -50%" rotate=icAxisRotate(value.crop)
+          else
+            image value.src testId=`${id}-image` alt=alt pointer-events="none" user-select="none" width="100%" height="100%" object-fit="contain"
+          box id=`${id}-selection` testId=`${id}-selection` role="slider" aria-label=(cropLabel == "" ? "Crop" : cropLabel) tabindex=(icLocked ? -1 : 0) aria-valuemin=0 aria-valuenow=value.crop.x aria-valuemax=(icShownNow.width - value.crop.width) aria-valuetext=imageCropperValueText(value.crop) aria-disabled=value.disabled key=icKeyed("move") pointerdown=icDown("move") pointermove=icMoved pointerup=icUp display=(icReady and icLay.ok ? "block" : "none") position="absolute" left=icPx(icLay.selection.left) top=icPx(icLay.selection.top) width=icPx(icLay.selection.width) height=icPx(icLay.selection.height) box-sizing="border-box" touch-action="none" cursor=(icLocked ? "auto" : "move") border-width=1 border-style="solid" border-color="light-dark(#ffffff, #ffffff)" box-shadow="0px 0px 0px 9999px rgba(0, 0, 0, 0.5)" border-radius=(value.shape == "circle" ? "50%" : "0px")
+          box testId=`${id}-parts` --image-cropper-dragging=`${icDragging and icDragged ? 1 : 0}px` display=(icReady and icLay.ok ? "block" : "none") position="absolute" left=icPx(icLay.selection.left) top=icPx(icLay.selection.top) width=icPx(icLay.selection.width) height=icPx(icLay.selection.height) pointer-events="none"
+            children
+            for icPos, icAt in handles key=icPos
+              box id=`${id}-handle-${icPos}` testId=`${id}-handle-${icPos}` role="slider" aria-label=(match handleLabels.at(icAt) { case some(icName) => (icName == "" ? imageCropperHandleName(icPos) : icName), case none => imageCropperHandleName(icPos) }) tabindex=(icLocked ? -1 : 0) aria-orientation=(icPos == "n" or icPos == "s" ? "vertical" : "horizontal") aria-valuenow=(icPos == "n" or icPos == "s" ? value.crop.height : value.crop.width) aria-valuemin=ceil(icPos == "n" or icPos == "s" ? icLeast.height : icLeast.width) aria-valuemax=(icPos == "n" or icPos == "s" ? icShownNow.height : icShownNow.width) aria-valuetext=imageCropperSizeText(value.crop) aria-disabled=value.disabled key=icKeyed(icPos) pointerdown=icDown(icPos) pointermove=icMoved pointerup=icUp position="absolute" left=(icPos.indexOf("w") >= 0 ? "0%" : icPos.indexOf("e") >= 0 ? "100%" : "50%") top=(icPos.indexOf("n") >= 0 ? "0%" : icPos.indexOf("s") >= 0 ? "100%" : "50%") translate="-50% -50%" width=12 height=12 border-radius=2 background-color="light-dark(#ffffff, #ffffff)" box-shadow="0px 0px 0px 1px rgba(0, 0, 0, 0.4)" pointer-events="auto" touch-action="none" -exact-hit-slop="12px" cursor=(icLocked ? "auto" : imageCropperCursor(icPos))
+          for icTok in (icHeld == "" ? [] : [icHeld]) key=icTok
+            image icBlank() alt="" aria-hidden=true load=icSettled position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
+          if icUnswallow
+            image icBlank() alt="" aria-hidden=true load=icUnswallowed position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
+          if icDragging and icLocked
+            image icBlank() alt="" aria-hidden=true load=icHalted position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
+          if icDragging and icDragged
+            button testId=`${id}-escape` aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=icEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+component FrameImageCropper
+  props
+    id: string
+    label: string
+    cropLabel: string
+    alt: string
+    value: ImageCropperValue
+    width: string
+    height: string
+    padding: string
+    onChange: action
+    onCommit: action
+    onLoad: action
+  slot
+  state icBoxL = 0
+  state icBoxT = 0
+  state icBoxW = 0
+  state icBoxH = 0
+  state icMeasW = 0
+  state icMeasH = 0
+  state icMeasFor = ""
+  state icLoadedFor = ""
+  state icBegun = ""
+  state icDragging = false
+  state icKeep = false
+  state icFrom = imageCrop(0, 0, 1, 1)
+  state icStartX = 0
+  state icStartY = 0
+  state icScale = 1
+  state icFirst = 0
+  state icCount = 0
+  state icHeld = ""
+  state icHeldWhy = ""
+  derive icNat = imageCropperNatural(value)
+  derive icReady = imageCropperReady(value)
+  derive icLocked = imageCropperLocked(value)
+  derive icLay = imageCropperLayout(value.crop, icNat, icViewportBox(icBoxL, icBoxT, icBoxW, icBoxH), "frame", value.aspectRatio)
+  derive icShownNow = imageCropperShown(icNat, value.crop.rotation)
+  action icViewport(icW: number, icH: number, icRect: DOMRectReadOnly)
+    icBoxL = icRect.x
+    icBoxT = icRect.y
+    icBoxW = icW
+    icBoxH = icH
+  action icMeasured(icW: number, icH: number)
+    icMeasW = icW
+    icMeasH = icH
+    icMeasFor = value.src
+  action icLoaded
+    let icBox = frame(`${id}-measure`)
+    let icRatio = icScaleOf(frame(`${id}-viewport`).width, icBoxW + 2 * icBoxL)
+    icLoadedFor = value.src
+    if icMeasFor != value.src and icBoxW > 0 and not icBox.unavailable and icBox.width > 0 and icBox.height > 0
+      icMeasW = icUnscaled(icBox.width, icRatio)
+      icMeasH = icUnscaled(icBox.height, icRatio)
+      icMeasFor = value.src
+  action icFailed(icMessage: string)
+    icBegun = value.src
+    if value.status != "error"
+      onLoad(ImageCropperValue(value, status="error", naturalWidth=0, naturalHeight=0), "image-error")
+  action icBegin
+    let icW = icMeasW
+    let icH = icMeasH
+    icBegun = value.src
+    if value.cropFor == value.src
+      if value.status != "loaded" or value.naturalWidth != icW or value.naturalHeight != icH
+        onLoad(ImageCropperValue(value, status="loaded", naturalWidth=icW, naturalHeight=icH), "image-load")
+    else
+      icStep(imageCropperInitial(ImageCropperSize(width=icW, height=icH), imageCropperLimits(value), "frame"), "image-load", ImageCropperValue(value, status="loaded", naturalWidth=icW, naturalHeight=icH, cropFor=value.src))
+  action icSettle
+    let icWas = icHeld
+    if icWas != ""
+      icHeld = ""
+      if value.request == icWas
+        onCommit(icKept(value), icHeldWhy)
+  action icSettled
+    icSettle()
+  action icStep(icNext: ImageCrop, icWhy: string, icBase: ImageCropperValue)
+    icSettle()
+    if icNext != value.crop or icWhy == "image-load"
+      let icTok = icAsk(id, value, icCount + 1, icNext)
+      icCount = icCount + 1
+      icHeld = icTok
+      icHeldWhy = icWhy
+      icKeep = false
+      onChange(icAsked(icBase, value, icNext, icTok), icWhy)
+  action icKeyed(icKey: string, icEvent: KeyboardEvent)
+    let icWhy = imageCropperKeyReason("move", icKey)
+    if not icLocked and not icEvent.altKey and not icEvent.ctrlKey and not icEvent.metaKey and icWhy != ""
+      preventDefault()
+      icStep(imageCropperKey(value, "move", icKey, icEvent.shiftKey, icLay.scale), icWhy, value)
+  action icDown(icEvent: PointerEvent)
+    if (icEvent.pointerType != "mouse" or icEvent.button == 0) and not icDragging and not icLocked and icLay.ok
+      preventDefault()
+      icSettle()
+      icDragging = true
+      icKeep = true
+      icFrom = value.crop
+      icStartX = icEvent.clientX
+      icStartY = icEvent.clientY
+      icScale = icLay.scale
+      icFirst = icCount
+  action icMoved(icEvent: PointerEvent)
+    if icDragging and not icLocked
+      let icNext = imageCropperResize(icFrom, icNat, "move", (icStartX - icEvent.clientX) / icScale, (icStartY - icEvent.clientY) / icScale, imageCropperLimits(value), false)
+      if icNext != value.crop
+        let icTok = icAsk(id, value, icCount + 1, icNext)
+        icCount = icCount + 1
+        onChange(icAsked(value, value, icNext, icTok), "drag")
+  action icUp
+    if icDragging
+      icDragging = false
+      if icKeep and icOwn(value.request, id, icFirst) and value.requestCrop != icFrom
+        onCommit(icKept(value), "drag")
+  action icHalted
+    icUp()
+  action icEscaped
+    if icDragging
+      icDragging = false
+      if value.crop != icFrom and not icLocked
+        let icTok = icAsk(id, value, icCount + 1, icFrom)
+        icCount = icCount + 1
+        onChange(icAsked(value, value, icFrom, icTok), "drag")
+  action icWheel(icEvent: WheelEvent)
+    if not icLocked and icLay.ok
+      preventDefault()
+      let icBox = frame(`${id}-viewport`)
+      let icNext = imageCropperWheelZoom(value.crop, icNat, imageCropperLimits(value), icEvent.deltaY, icEvent.deltaMode, icBox.unavailable ? icBoxH : icBox.height, (icEvent.offsetX + icBoxL - icLay.image.left) / icLay.scale, (icEvent.offsetY + icBoxT - icLay.image.top) / icLay.scale)
+      let icGoing = value.wheelDue >= 0 and performanceNow() < value.wheelDue and value.request == value.wheelRequest and value.request.startsWith(`${id}#`)
+      icSettle()
+      if icNext != value.crop
+        let icTok = icAsk(id, value, icCount + 1, icNext)
+        icCount = icCount + 1
+        onChange(ImageCropperValue(icAsked(value, value, icNext, icTok), wheelDue=performanceNow() + 300, wheelRequest=icTok, wheelFrom=(icGoing ? value.wheelFrom : value.crop)), "wheel")
+  view
+    column id=id testId=id role="group" aria-label=label aria-busy=(value.status == "loading") width=width max-width="100%"
+      box id=`${id}-viewport` testId=`${id}-viewport` resize=icViewport pointerdown=icDown pointermove=icMoved pointerup=icUp wheel=icWheel position="relative" overflow="hidden" user-select="none" touch-action="none" cursor=(icLocked ? "auto" : "move") width="100%" height=(height == "" ? "auto" : height) aspect-ratio=(height == "" ? "1 / 1" : "auto") padding=padding box-sizing="border-box" background-color="light-dark(#0a0a0a, #0a0a0a)" opacity=(value.disabled ? 0.5 : 1)
+        box position="absolute" left=0 top=0 width=0 height=0 overflow="hidden" aria-hidden=true
+          image value.src id=`${id}-measure` testId=`${id}-measure` alt="" aria-hidden=true load=icLoaded error=icFailed resize=icMeasured max-width="none" max-height="none"
+        for icGo in (icLoadedFor == value.src and icMeasFor == value.src and icBegun != value.src and icMeasW > 0 and icMeasH > 0 ? [value.src] : []) key=icGo
+          image icBlank() alt="" aria-hidden=true load=icBegin position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
+        if icReady and icLay.ok
+          image value.src testId=`${id}-image` alt=alt pointer-events="none" user-select="none" position="absolute" left=icPx(icLay.image.left + icLay.image.width / 2) top=icPx(icLay.image.top + icLay.image.height / 2) width=icPx(icNat.width * icLay.scale) height=icPx(icNat.height * icLay.scale) max-width="none" max-height="none" translate="-50% -50%" rotate=icAxisRotate(value.crop)
+        else
+          image value.src testId=`${id}-image` alt=alt pointer-events="none" user-select="none" width="100%" height="100%" object-fit="contain"
+        box id=`${id}-selection` testId=`${id}-selection` role="slider" aria-label=(cropLabel == "" ? "Crop" : cropLabel) tabindex=(icLocked ? -1 : 0) aria-valuemin=0 aria-valuenow=value.crop.x aria-valuemax=(icShownNow.width - value.crop.width) aria-valuetext=imageCropperValueText(value.crop) aria-disabled=value.disabled key=icKeyed display=(icReady and icLay.ok ? "block" : "none") position="absolute" left=icPx(icLay.selection.left) top=icPx(icLay.selection.top) width=icPx(icLay.selection.width) height=icPx(icLay.selection.height) box-sizing="border-box" pointer-events="none" border-width=1 border-style="solid" border-color="light-dark(#ffffff, #ffffff)" box-shadow="0px 0px 0px 9999px rgba(0, 0, 0, 0.5)" border-radius=(value.shape == "circle" ? "50%" : "0px")
+        box testId=`${id}-parts` --image-cropper-dragging=`${icDragging ? 1 : 0}px` display=(icReady and icLay.ok ? "block" : "none") position="absolute" left=icPx(icLay.selection.left) top=icPx(icLay.selection.top) width=icPx(icLay.selection.width) height=icPx(icLay.selection.height) pointer-events="none"
+          children
+        for icTok in (icHeld == "" ? [] : [icHeld]) key=icTok
+          image icBlank() alt="" aria-hidden=true load=icSettled position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
+        if icDragging and icLocked
+          image icBlank() alt="" aria-hidden=true load=icHalted position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
+        if icDragging
+          button testId=`${id}-escape` aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=icEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+component FrameImageCropperClock
+  props
+    croppers: ImageCropperValue[]
+    onCommit: action
+  state icDone: string[] = []
+  action icTick
+    let icNow = performanceNow()
+    let icAt = match range(croppers.length).filter(icK => icClockDue(croppers, icDone, icK, icNow)).at(0) { case some(icK) => icK, case none => 0 - 1 }
+    if icAt >= 0
+      let icV = icCropperAt(croppers, icAt)
+      icDone = croppers.map(icC => icC.wheelRequest != "" and (icC.wheelRequest == icV.wheelRequest or icDone.includes(icC.wheelRequest)) ? icC.wheelRequest : "")
+      if icV.requestCrop != icV.wheelFrom
+        onCommit(icAt, icKept(icV), "wheel")
+  task icClock when range(croppers.length).filter(icK => icClockDue(croppers, icDone, icK, 0 - 1)).length > 0
+    every(frame, icTick)
+  view
+    column display="none"
+
+component ImageCropperZoom
+  props
+    id: string
+    value: ImageCropperValue
+    label: string
+    onChange: action
+    onCommit: action
+  state icActive = false
+  state icFrom = imageCrop(0, 0, 1, 1)
+  state icFirst = 0
+  state icCount = 0
+  state icShownAt = 0 - 1
+  state icTick = 0
+  derive icZoom = imageCropperZoomOf(value)
+  action icInput(icAt: number)
+    icShownAt = icAt
+    icTick = icTick + 1
+    if not imageCropperLocked(value)
+      if not icActive
+        icActive = true
+        icFrom = value.crop
+        icFirst = icCount
+      let icNext = imageCropperZoom(value.crop, imageCropperNatural(value), icAt, imageCropperLimits(value), false, 0, 0)
+      if icNext != value.crop
+        let icTok = icAsk(id, value, icCount + 1, icNext)
+        icCount = icCount + 1
+        onChange(icAsked(value, value, icNext, icTok), "zoom-input")
+  action icShown
+    icShownAt = 0 - 1
+  action icChanged(icAt: number)
+    if icActive
+      icActive = false
+      if icOwn(value.request, id, icFirst) and value.requestCrop != icFrom
+        onCommit(icKept(value), "zoom-input")
+  view
+    box position="relative" flex-grow=1 min-width=0
+      input type="range" id=id testId=id aria-label=(label == "" ? "Zoom" : label) aria-valuetext=`${round(icZoom * 100)}%` min=1 max=value.maxZoom step="any" value=(icShownAt >= 0 ? icShownAt : icZoom) disabled=(value.disabled or value.status != "loaded") input=icInput change=icChanged width="100%"
+      for icT in (icShownAt >= 0 ? [icTick] : []) key=icT
+        image icBlank() alt="" aria-hidden=true load=icShown position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
+
+component ImageCropperRotate
+  props
+    id: string
+    value: ImageCropperValue
+    label: string
+    onChange: action
+    onCommit: action
+  state icCount = 0
+  state icHeld = ""
+  action icSettle
+    let icWas = icHeld
+    if icWas != ""
+      icHeld = ""
+      if value.request == icWas
+        onCommit(icKept(value), "rotate-press")
+  action icSettled
+    icSettle()
+  action icPressed
+    icSettle()
+    let icNext = imageCropperRotated(value, 1)
+    if icNext.crop != value.crop
+      let icTok = icAsk(id, value, icCount + 1, icNext.crop)
+      icCount = icCount + 1
+      icHeld = icTok
+      onChange(icAsked(icNext, value, icNext.crop, icTok), "rotate-press")
+  view
+    box position="relative"
+      button label id=id testId=id disabled=(value.disabled or value.status != "loaded") press=icPressed
+      for icTok in (icHeld == "" ? [] : [icHeld]) key=icTok
+        image icBlank() alt="" aria-hidden=true load=icSettled position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
+
+component ImageCropperFlip
+  props
+    id: string
+    value: ImageCropperValue
+    direction: enum<"horizontal", "vertical">
+    label: string
+    onChange: action
+    onCommit: action
+  state icCount = 0
+  state icHeld = ""
+  action icSettle
+    let icWas = icHeld
+    if icWas != ""
+      icHeld = ""
+      if value.request == icWas
+        onCommit(icKept(value), "flip-press")
+  action icSettled
+    icSettle()
+  action icPressed
+    icSettle()
+    let icNext = imageCropperFlipped(value, direction)
+    if icNext.crop != value.crop
+      let icTok = icAsk(id, value, icCount + 1, icNext.crop)
+      icCount = icCount + 1
+      icHeld = icTok
+      onChange(icAsked(icNext, value, icNext.crop, icTok), "flip-press")
+  view
+    box position="relative"
+      button label id=id testId=id disabled=(value.disabled or value.status != "loaded") press=icPressed
+      for icTok in (icHeld == "" ? [] : [icHeld]) key=icTok
+        image icBlank() alt="" aria-hidden=true load=icSettled position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
+
+component ImageCropperPreview
+  props
+    id: string
+    value: ImageCropperValue
+    alt: string
+    width: number
+  derive icShown = imageCropperReady(value)
+  derive icHeight = icShown ? round(width * value.crop.height / value.crop.width * 100) / 100 : 0
+  derive icLay = imageCropperLayout(value.crop, imageCropperNatural(value), icViewportBox(0, 0, width, icHeight), "frame", value.crop.width / value.crop.height)
+  view
+    if icShown and icLay.ok
+      box id=id testId=id role="img" aria-label=alt position="relative" overflow="hidden" width=width height=icHeight border-radius=(value.shape == "circle" ? "50%" : "0px") flex-shrink=0
+        image value.src testId=`${id}-picture` alt="" aria-hidden=true pointer-events="none" position="absolute" left=icPx(icLay.image.left + icLay.image.width / 2) top=icPx(icLay.image.top + icLay.image.height / 2) width=icPx(value.naturalWidth * icLay.scale) height=icPx(value.naturalHeight * icLay.scale) max-width="none" max-height="none" translate="-50% -50%" rotate=icAxisRotate(value.crop)
+
+component ImageCropperGrid
+  props
+    id: string
+    shape: string
+  view
+    box testId=`${id}-grid` aria-hidden=true position="absolute" left=0 top=0 right=0 bottom=0 pointer-events="none" overflow="hidden" border-radius=(shape == "circle" ? "50%" : "0px")
+      for icLine in [33.333, 66.667] key=icLine
+        box position="absolute" top=0 bottom=0 left=`${icLine}%` width="var(--image-cropper-dragging)" background-color="light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.6))"
+        box position="absolute" left=0 right=0 top=`${icLine}%` height="var(--image-cropper-dragging)" background-color="light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.6))"

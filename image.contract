@@ -1,0 +1,33 @@
+shape ImageCrop
+  x: number
+  y: number
+  width: number
+  height: number
+  rotation: number
+  flipX: bool
+  flipY: bool
+
+shape CropImageSize
+  width: number
+  height: number
+
+shape CropImageRegion
+  x: number
+  y: number
+  width: number
+  height: number
+
+shape CropImageEdit
+  ok: bool
+  rotate: number
+  flip: string
+  crop: CropImageRegion
+  resizeWidth: number
+  resizeHeight: number
+
+fn imageCrop(x: number, y: number, width: number, height: number): ImageCrop = ImageCrop(x=x, y=y, width=width, height=height, rotation=0, flipX=false, flipY=false)
+fn imageTurn(r: number): number = r - floor(r / 360) * 360
+fn cropImageSize(crop: ImageCrop, width: number, height: number): CropImageSize = cropImageSizeAt(crop.width / crop.height, width > 0 ? width : height > 0 ? height * (crop.width / crop.height) : crop.width, height)
+fn cropImageSizeAt(ratio: number, w: number, height: number): CropImageSize = CropImageSize(width=max(1, round(w)), height=max(1, round(height > 0 ? height : w / ratio)))
+fn cropImageEdit(crop: ImageCrop, width: number, height: number): CropImageEdit = cropImageEditSized(crop, crop.width > 0 and crop.height > 0 ? cropImageSize(crop, width, height) : CropImageSize(width=1, height=1))
+fn cropImageEditSized(crop: ImageCrop, size: CropImageSize): CropImageEdit = CropImageEdit(ok=(crop.width > 0 and crop.height > 0), rotate=(crop.flipX and crop.flipY ? imageTurn(crop.rotation + 180) : imageTurn(crop.rotation)), flip=(crop.flipX == crop.flipY ? "" : crop.flipX ? "horizontal" : "vertical"), crop=CropImageRegion(x=crop.x, y=crop.y, width=crop.width, height=crop.height), resizeWidth=size.width, resizeHeight=size.height)

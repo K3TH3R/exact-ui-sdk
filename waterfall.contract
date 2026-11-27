@@ -1,0 +1,348 @@
+use TreeItem, TreeSettings, TreeShape, TreeSight, TreeVisibleRow, treeAncestorsFound, treeBranches, treeFlagAt, treeLevelOf, treeNumAt, treeOffs, treeOpenOf, treeShape, treeShapeInverted, treeShownFrom, treeSight, treeSightOpen, treeStopMarked, treeUp, visibleTreeRows from "./tree.contract"
+use ListboxMemory, listboxAt, listboxFresh, listboxLive, listboxMatch, listboxTyped from "./listbox.contract"
+use clamp, numberDigitsText from "./number.contract"
+
+shape WaterfallItem
+  value: string
+  label: string
+  start: number
+  duration: number
+  level: number
+  branch: bool
+  cells: string[]
+  barLabel: string
+
+shape WaterfallFormat
+  unit: enum<"auto", "millisecond", "second", "minute">
+  minDigits: number
+  maxDigits: number
+  ms: string
+  s: string
+  min: string
+
+shape WaterfallPlacement
+  start: number
+  size: number
+
+shape WaterfallTick
+  time: number
+  label: string
+  position: number
+
+shape WaterfallCellView
+  text: string
+  n: number
+
+shape WaterfallSight
+  items: WaterfallItem[]
+  expanded: string[]
+  value: string
+  remembered: string
+  lastStop: string
+  shape: TreeShape
+  tree: TreeSight
+  order: string[]
+  labels: string[]
+  branch: bool[]
+  open: bool[]
+  parents: string[]
+  cells: number[]
+  stop: string
+  lostTo: string
+
+shape WaterfallRowView
+  value: string
+  part: string
+  label: string
+  level: number
+  branch: bool
+  expanded: bool
+  selected: bool
+  start: number
+  size: number
+  barLabel: string
+  cells: WaterfallCellView[]
+  last: number
+  index: number
+
+shape WaterfallFocus
+  remembered: string
+  cellRow: string
+  cellCol: number
+  focusRow: string
+  focusCol: number
+  lastStop: string
+  awayAt: number
+  memory: ListboxMemory
+
+shape WaterfallResult
+  memory: ListboxMemory
+  prevent: bool
+  focusKey: string
+  focusCol: number
+  highlight: bool
+  index: number
+  reportValue: bool
+  value: string
+  reportExpanded: bool
+  expanded: string[]
+
+fn waterfallItem(value: string, label: string, start: number, duration: number, level: number): WaterfallItem = WaterfallItem(value=value, label=label, start=start, duration=duration, level=level, branch=false, cells=[], barLabel="")
+fn waterfallFormat(): WaterfallFormat = WaterfallFormat(unit="auto", minDigits=0, maxDigits=-1, ms=" ms", s=" sec", min=" min")
+
+fn wfallAbs(x: number): number = x < 0 ? 0 - x : x
+fn wfallNum(xs: number[], at: number): number = match xs.at(at) { case some(x) => x, case none => 0 }
+fn wfallPowers(): number[] = [1e-20, 1e-19, 1e-18, 1e-17, 1e-16, 1e-15, 1e-14, 1e-13, 1e-12, 1e-11, 1e-10, 1e-9, 1e-8, 1e-7, 1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1, 1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20]
+fn wfallExponent(x: number): number = wfallPowers().filter(p => p <= x).length - 21
+fn wfallPower(k: number): number = wfallNum(wfallPowers(), clamp(k, -20, 20) + 20)
+fn waterfallTickStep(span: number, max: number): number = not (span / (max + 1) > 0) ? 0 : wfallStepFrom(span / (max + 1), wfallPower(wfallExponent(span / (max + 1))))
+fn wfallStepFrom(rough: number, power: number): number = 1 * power >= rough ? 1 * power : 2 * power >= rough ? 2 * power : 5 * power >= rough ? 5 * power : 10 * power
+fn wfallStepDigits(step: number): number = min(6, max(0, 0 - wfallExponent(step * 1.0000000023025851)))
+fn wfallFixed(time: number, digits: number): number = wfallSigned(round(time * wfallPower(digits)) / wfallPower(digits), time)
+fn wfallSigned(r: number, time: number): number = r != 0 ? r : time < 0 ? 0 * -1 : 0
+
+fn waterfallRange(items: WaterfallItem[]): number[] = items.length == 0 ? [0, 0] : [wfallNum(sortBy(items.map(i => i.start), t => t), 0), wfallNum(sortBy(items.map(i => i.start + max(0, i.duration)), t => t, "desc"), 0)]
+fn wfallRangeOf(items: WaterfallItem[], range: number[]): number[] = range.length == 2 ? range : waterfallRange(items)
+fn wfallRound(percent: number): number = round(percent * 10000) / 10000
+fn waterfallPercentAt(time: number, range: number[]): number = wfallNum(range, 1) > wfallNum(range, 0) ? wfallRound(((clamp(time, wfallNum(range, 0), wfallNum(range, 1)) - wfallNum(range, 0)) / (wfallNum(range, 1) - wfallNum(range, 0))) * 100) : 0
+fn waterfallPlacement(start: number, duration: number, range: number[]): WaterfallPlacement = wfallPlaced(waterfallPercentAt(start, range), waterfallPercentAt(start + max(0, duration), range))
+fn wfallPlaced(start: number, end: number): WaterfallPlacement = WaterfallPlacement(start=start, size=wfallRound(end - start))
+
+fn waterfallTickTimes(range: number[], max: number): number[] = not (wfallNum(range, 1) > wfallNum(range, 0)) or max < 1 ? [wfallNum(range, 0)] : wfallTimesFrom(range, max, waterfallTickStep(wfallNum(range, 1) - wfallNum(range, 0), max))
+fn wfallTimesFrom(range: number[], max: number, step: number): number[] = wfallTimesListed(range, step, ceil(wfallNum(range, 0) / step) * step, wfallRun(ceil(wfallNum(range, 0) / step) * step, step, max).filter(t => t <= wfallNum(range, 1) - step + step * 1e-9).slice(0, max).map(t => wfallFixed(t, max(0, 0 - wfallExponent(step)))))
+fn wfallAfter4(t: number, s: number): number = (((t + s) + s) + s) + s
+fn wfallRun4(t: number, s: number): number[] = [t, t + s, (t + s) + s, ((t + s) + s) + s]
+fn wfallRun16(t: number, s: number): number[] = wfallRun4(t, s).concat(wfallRun4(wfallAfter4(t, s), s)).concat(wfallRun4(wfallAfter4(wfallAfter4(t, s), s), s)).concat(wfallRun4(wfallAfter4(wfallAfter4(wfallAfter4(t, s), s), s), s))
+fn wfallAfter16(t: number, s: number): number = wfallAfter4(wfallAfter4(wfallAfter4(wfallAfter4(t, s), s), s), s)
+fn wfallRun64(t: number, s: number): number[] = wfallRun16(t, s).concat(wfallRun16(wfallAfter16(t, s), s)).concat(wfallRun16(wfallAfter16(wfallAfter16(t, s), s), s)).concat(wfallRun16(wfallAfter16(wfallAfter16(wfallAfter16(t, s), s), s), s))
+fn wfallRun(first: number, step: number, max: number): number[] = max <= 64 ? wfallRun64(first, step) : range(max).map(k => first + k * step)
+fn wfallTimesListed(range: number[], step: number, first: number, times: number[]): number[] = times.length == 0 and first <= wfallNum(range, 1) ? [first] : times
+
+fn wfallZero(): string = formatNumber(0, "decimal", 0)
+fn wfallPoint(): string = wfallPointIn(formatNumber(0.5, "decimal", 1), wfallZero(), formatNumber(5, "decimal", 0))
+fn wfallPointIn(half: string, zero: string, five: string): string = half.slice(zero.length, half.length - five.length)
+fn wfallZeros(t: string, z: string, n: number): number = n >= 10 and t.endsWith(`${z}${z}${z}${z}${z}${z}${z}${z}${z}${z}`) ? 10 : n >= 9 and t.endsWith(`${z}${z}${z}${z}${z}${z}${z}${z}${z}`) ? 9 : n >= 8 and t.endsWith(`${z}${z}${z}${z}${z}${z}${z}${z}`) ? 8 : n >= 7 and t.endsWith(`${z}${z}${z}${z}${z}${z}${z}`) ? 7 : n >= 6 and t.endsWith(`${z}${z}${z}${z}${z}${z}`) ? 6 : n >= 5 and t.endsWith(`${z}${z}${z}${z}${z}`) ? 5 : n >= 4 and t.endsWith(`${z}${z}${z}${z}`) ? 4 : n >= 3 and t.endsWith(`${z}${z}${z}`) ? 3 : n >= 2 and t.endsWith(`${z}${z}`) ? 2 : n >= 1 and t.endsWith(z) ? 1 : 0
+fn wfallCut(text: string, zeros: number, zero: string, most: number, least: number): string = zeros == most and least == 0 and most > 0 ? text.slice(0, text.length - zeros * zero.length - wfallPoint().length) : text.slice(0, text.length - zeros * zero.length)
+fn wfallTrimmed(text: string, zero: string, most: number, least: number): string = wfallCut(text, wfallZeros(text, zero, most - least), zero, most, least)
+fn wfallUnitMs(unit: string): number = unit == "second" ? 1000 : unit == "minute" ? 60000 : 1
+fn wfallWord(f: WaterfallFormat, unit: string): string = unit == "second" ? f.s : unit == "minute" ? f.min : f.ms
+fn wfallAutoUnit(size: number): string = size < 1000 ? "millisecond" : size < 60000 ? "second" : "minute"
+fn wfallAutoDigits(time: number, unit: string): number = unit == "second" ? 2 : unit == "minute" ? 1 : (wfallAbs(time) < 10 ? 1 : 0)
+fn wfallMost(time: number, f: WaterfallFormat, unit: string, step: number): number = f.unit == "auto" ? max(wfallAutoDigits(time, unit), step > 0 ? wfallStepDigits(step / wfallUnitMs(unit)) : 0) : (f.maxDigits < 0 ? max(3, f.minDigits) : f.maxDigits)
+fn waterfallFormatTime(time: number, f: WaterfallFormat, scale: number, step: number): string = wfallTimeIn(time, f, (f.unit == "auto" ? wfallAutoUnit(wfallAbs(scale)) : f.unit), step)
+fn wfallTimeIn(time: number, f: WaterfallFormat, unit: string, step: number): string = wfallTimeDigits(time / wfallUnitMs(unit), wfallMost(time, f, unit, step), (f.unit == "auto" ? 0 : min(f.minDigits, wfallMost(time, f, unit, step))), wfallWord(f, unit))
+fn wfallTimeDigits(value: number, most: number, least: number, word: string): string = `${wfallTrimmed(numberDigitsText(value, most), wfallZero(), most, least)}${word}`
+fn waterfallTimeText(time: number, f: WaterfallFormat): string = waterfallFormatTime(time, f, time, 0)
+fn waterfallTicks(range: number[], max: number, f: WaterfallFormat): WaterfallTick[] = waterfallTickTimes(range, max).map(t => WaterfallTick(time=t, label=waterfallFormatTime(t, f, max(wfallAbs(wfallNum(range, 0)), wfallAbs(wfallNum(range, 1))), waterfallTickStep(wfallNum(range, 1) - wfallNum(range, 0), max)), position=waterfallPercentAt(t, range)))
+fn wfallFirstAt(ticks: WaterfallTick[]): number = match ticks.at(0) { case some(t) => t.position, case none => 0 }
+fn wfallRoom(ticks: WaterfallTick[], at: number): number = (match ticks.at(at + 1) { case some(t) => t.position, case none => 100 }) - (match ticks.at(at) { case some(t) => t.position, case none => 0 })
+fn waterfallBarText(label: string, start: number, duration: number, f: WaterfallFormat): string = label != "" ? label : `Starts at ${waterfallTimeText(start, f)}, lasts ${waterfallTimeText(duration, f)}`
+
+fn wfallTree(items: WaterfallItem[]): TreeItem[] = items.map(i => TreeItem(value=i.value, label=i.label, level=i.level, branch=i.branch, disabled=false, href=""))
+fn wfallSettings(): TreeSettings = TreeSettings(mode="single", checkable=false, strategy="leaf", automatic=false, expandOnPress=false, current="", disabled=false, focusableWhenDisabled=true, rtl=false)
+fn visibleWaterfallRows(items: WaterfallItem[], expanded: string[]): TreeVisibleRow[] = visibleTreeRows(wfallTree(items), expanded)
+fn waterfallBranches(items: WaterfallItem[]): string[] = treeBranches(wfallTree(items))
+fn waterfallAncestors(items: WaterfallItem[], value: string): string[] = treeAncestorsFound(treeShape(wfallTree(items)), items.map(i => i.value).indexOf(value))
+fn waterfallRowId(id: string, value: string): string = `${id}-row-${encodeURIComponent(value)}`
+fn waterfallCellId(id: string, value: string, column: number): string = `${id}-cell-${encodeURIComponent(value)}-${column}`
+
+fn waterfallColumnOf(target: string, id: string, part: string, last: number): number = target == `${id}-row-${part}` ? 0 : target.startsWith(`${id}-cell-${part}-`) ? wfallColumnIn(target.slice(`${id}-cell-${part}-`.length), last) : -1
+fn wfallColumnIn(rest: string, last: number): number = match parseNumber(rest) { case some(n) => (`${n}` == rest and n >= 1 and n <= last ? n : -1), case none => -1 }
+fn waterfallLeaves(other: option<string>, id: string, part: string, last: number): bool = match other { case some(o) => o != `${id}-indicator-${part}` and waterfallColumnOf(o, id, part, last) < 0, case none => false }
+fn waterfallNowhere(other: option<string>): bool = match other { case some(o) => false, case none => true }
+fn wfallBranchAt(items: WaterfallItem[], s: TreeShape, at: number): bool = treeFlagAt(s.kids, at) or (match items.at(at) { case some(i) => i.branch, case none => false })
+fn wfallCellsAt(items: WaterfallItem[], at: number): number = match items.at(at) { case some(i) => i.cells.length + 2, case none => 2 }
+fn wfallSightOf(items: WaterfallItem[], expanded: string[], value: string, remembered: string, lastStop: string, s: TreeShape, v: TreeSight): WaterfallSight = wfallSightStopped(wfallSightBase(items, expanded, value, s, v), remembered, lastStop)
+fn wfallSightBase(items: WaterfallItem[], expanded: string[], value: string, s: TreeShape, v: TreeSight): WaterfallSight = WaterfallSight(items=items, expanded=expanded, value=value, remembered="", lastStop="", shape=s, tree=v, order=v.order, labels=v.orderIx.map(i => match items.at(i) { case some(it) => it.label, case none => "" }), branch=v.orderIx.map(i => wfallBranchAt(items, s, i)), open=v.orderIx.map(i => wfallBranchAt(items, s, i) and treeFlagAt(v.open, i)), parents=v.orderIx.map(i => listboxAt(s.keys, treeNumAt(s.parents, i))), cells=v.orderIx.map(i => wfallCellsAt(items, i)), stop="", lostTo="")
+fn wfallSightStopped(w: WaterfallSight, remembered: string, lastStop: string): WaterfallSight = WaterfallSight(w, remembered=remembered, lastStop=lastStop, stop=treeStopMarked(w.shape, w.tree.orderIx, w.tree.off, w.shape.keys.map(k => k == w.value), remembered), lostTo=wfallLostTo(w.shape, w.tree, (remembered != "" ? remembered : lastStop)))
+fn wfallShown(s: TreeShape, open: bool[]): bool[] = treeShownFrom(s, treeUp(open.map((o, i) => treeFlagAt(s.kids, i) and not o), s.parents, s.depth))
+fn wfallLostTo(s: TreeShape, v: TreeSight, candidate: string): string = candidate == "" or v.order.includes(candidate) ? "" : listboxAt(treeAncestorsFound(s, s.keys.indexOf(candidate)).filter(a => not treeFlagAt(v.open, s.keys.indexOf(a))), 0)
+fn waterfallSight(items: WaterfallItem[], expanded: string[], value: string, fs: WaterfallFocus): WaterfallSight = wfallSightShaped(items, expanded, value, fs, treeShape(wfallTree(items)))
+fn wfallSightShaped(items: WaterfallItem[], expanded: string[], value: string, fs: WaterfallFocus, s: TreeShape): WaterfallSight = wfallSightOf(items, expanded, value, fs.remembered, fs.lastStop, s, treeSight(wfallSettings(), s, expanded))
+
+fn wfallRowAt(w: WaterfallSight, at: number, range: number[], f: WaterfallFormat): WaterfallRowView = match w.items.at(treeNumAt(w.tree.orderIx, at)) { case some(i) => wfallRowFor(w, i, at, waterfallPlacement(i.start, i.duration, range), f), case none => WaterfallRowView(value="", part="", label="", level=1, branch=false, expanded=false, selected=false, start=0, size=0, barLabel="", cells=[], last=2, index=at) }
+fn wfallRowFor(w: WaterfallSight, i: WaterfallItem, at: number, p: WaterfallPlacement, f: WaterfallFormat): WaterfallRowView = WaterfallRowView(value=i.value, part=encodeURIComponent(i.value), label=i.label, level=treeNumAt(w.shape.levels, treeNumAt(w.tree.orderIx, at)), branch=treeFlagAt(w.branch, at), expanded=treeFlagAt(w.open, at), selected=(i.value == w.value), start=p.start, size=p.size, barLabel=waterfallBarText(i.barLabel, i.start, i.duration, f), cells=i.cells.map((c, n) => WaterfallCellView(text=c, n=n + 2)), last=i.cells.length + 2, index=at)
+fn waterfallRows(w: WaterfallSight, range: number[], f: WaterfallFormat): WaterfallRowView[] = range(w.order.length).map(at => wfallRowAt(w, at, range, f))
+
+fn wfallIdle(m: ListboxMemory, w: WaterfallSight): WaterfallResult = WaterfallResult(memory=m, prevent=false, focusKey="", focusCol=0, highlight=false, index=-1, reportValue=false, value=w.value, reportExpanded=false, expanded=w.expanded)
+fn wfallPrevented(r: WaterfallResult): WaterfallResult = WaterfallResult(r, prevent=true)
+fn wfallMoveTo(r: WaterfallResult, w: WaterfallSight, at: number, column: number): WaterfallResult = WaterfallResult(r, prevent=true, focusKey=listboxAt(w.order, at), focusCol=(column == 0 ? 0 : min(column, wfallNum(w.cells, at))), highlight=true, index=at)
+fn wfallCell(r: WaterfallResult, key: string, column: number): WaterfallResult = WaterfallResult(r, prevent=true, focusKey=key, focusCol=column)
+fn wfallOpen(r: WaterfallResult, w: WaterfallSight, key: string, opening: bool): WaterfallResult = WaterfallResult(r, prevent=true, reportExpanded=true, expanded=(opening ? w.expanded.filter(e => e != key).concat([key]) : w.expanded.filter(e => e != key)))
+fn wfallToRow(r: WaterfallResult, w: WaterfallSight, at: number, column: number): WaterfallResult = wfallMoveTo(r, w, clamp(at, 0, w.order.length - 1), column)
+fn wfallPage(size: number): number = size > 0 ? size : 10
+fn waterfallKey(w: WaterfallSight, key: string, column: number, k: string, shift: bool, mod: bool, alt: bool, rtl: bool, pageSize: number, m: ListboxMemory, now: number): WaterfallResult = alt or w.order.indexOf(key) < 0 ? wfallIdle(m, w) : wfallKeyAt(w, key, w.order.indexOf(key), min(column, wfallNum(w.cells, w.order.indexOf(key))), k, mod, rtl, pageSize, m, now, wfallIdle(m, w))
+fn wfallKeyAt(w: WaterfallSight, key: string, at: number, column: number, k: string, mod: bool, rtl: bool, pageSize: number, m: ListboxMemory, now: number, r: WaterfallResult): WaterfallResult = k == "ArrowDown" and not mod ? wfallToRow(r, w, at + 1, column) : k == "ArrowUp" and not mod ? wfallToRow(r, w, at - 1, column) : k == "PageDown" ? wfallToRow(r, w, at + wfallPage(pageSize), column) : k == "PageUp" ? wfallToRow(r, w, at - wfallPage(pageSize), column) : k == "Home" ? (column > 0 and not mod ? wfallCell(r, key, 1) : wfallToRow(r, w, 0, column)) : k == "End" ? (column > 0 and not mod ? wfallCell(r, key, wfallNum(w.cells, at)) : wfallToRow(r, w, w.order.length - 1, column)) : wfallKeySide(w, key, at, column, k, mod, rtl, m, now, r)
+fn wfallKeySide(w: WaterfallSight, key: string, at: number, column: number, k: string, mod: bool, rtl: bool, m: ListboxMemory, now: number, r: WaterfallResult): WaterfallResult = k == (rtl ? "ArrowLeft" : "ArrowRight") and not mod ? wfallForward(w, key, at, column, r) : k == (rtl ? "ArrowRight" : "ArrowLeft") and not mod ? wfallBackward(w, key, at, column, r) : (k == "Enter" or (k == " " and not listboxLive(m, now))) and not mod ? wfallSelect(r, w, key) : k.length == 1 and not mod ? wfallTyped(w, at, r, listboxTyped(m, k, now)) : r
+fn wfallForward(w: WaterfallSight, key: string, at: number, column: number, r: WaterfallResult): WaterfallResult = column == 0 and treeFlagAt(w.branch, at) and not treeFlagAt(w.open, at) ? wfallOpen(r, w, key, true) : column < wfallNum(w.cells, at) ? wfallCell(r, key, column + 1) : wfallPrevented(r)
+fn wfallBackward(w: WaterfallSight, key: string, at: number, column: number, r: WaterfallResult): WaterfallResult = column > 1 ? wfallCell(r, key, column - 1) : column == 1 ? wfallCell(r, key, 0) : treeFlagAt(w.open, at) ? wfallOpen(r, w, key, false) : listboxAt(w.parents, at) == "" ? r : wfallMoveTo(r, w, w.order.indexOf(listboxAt(w.parents, at)), 0)
+fn wfallSelect(r: WaterfallResult, w: WaterfallSight, key: string): WaterfallResult = WaterfallResult(r, prevent=true, reportValue=(w.value != key), value=key)
+fn wfallTyped(w: WaterfallSight, at: number, r: WaterfallResult, typed: ListboxMemory): WaterfallResult = wfallFound(w, WaterfallResult(r, memory=typed), listboxMatch(w.labels, typed, at))
+fn wfallFound(w: WaterfallSight, r: WaterfallResult, found: number): WaterfallResult = found < 0 ? r : wfallMoveTo(r, w, found, 0)
+fn waterfallFocusFresh(): WaterfallFocus = WaterfallFocus(remembered="", cellRow="", cellCol=0, focusRow="", focusCol=0, lastStop="", awayAt=-1, memory=listboxFresh())
+fn waterfallFocusIn(fs: WaterfallFocus, key: string, column: number): WaterfallFocus = WaterfallFocus(fs, remembered=key, focusRow=key, awayAt=-1, focusCol=max(0, column), cellRow=(column == 0 ? "" : column > 0 ? key : fs.cellRow), cellCol=(column == 0 ? 0 : column > 0 ? column : fs.cellCol))
+fn waterfallFocusOut(fs: WaterfallFocus, key: string): WaterfallFocus = fs.focusRow == key ? WaterfallFocus(fs, focusRow="") : fs
+fn waterfallFocusAway(fs: WaterfallFocus, key: string, now: number): WaterfallFocus = fs.focusRow == key ? WaterfallFocus(fs, awayAt=now) : fs
+fn waterfallStillHeld(fs: WaterfallFocus, now: number): bool = waterfallHeld(fs) and (fs.awayAt < 0 or now - fs.awayAt < 100)
+fn waterfallHeld(fs: WaterfallFocus): bool = fs.focusRow != "" and fs.focusRow == fs.remembered
+fn waterfallRecover(fs: WaterfallFocus, to: string, moved: bool): WaterfallFocus = moved ? WaterfallFocus(fs, remembered=to, cellRow="", cellCol=0, focusRow=to, focusCol=0, awayAt=-1) : WaterfallFocus(fs, remembered=to, cellRow="", cellCol=0, focusRow="", focusCol=0)
+fn waterfallKeyed(w: WaterfallSight, fs: WaterfallFocus, key: string, k: string, shift: bool, mod: bool, alt: bool, rtl: bool, pageSize: number, now: number): WaterfallResult = waterfallKey(w, key, (fs.focusRow == key ? fs.focusCol : 0), k, shift, mod, alt, rtl, pageSize, fs.memory, now)
+fn waterfallQuietKey(key: string, k: string, prevented: bool): string = (k == " " or k == "Enter") and not prevented ? key : ""
+fn waterfallFromQuietKey(quiet: string, key: string, x: number, y: number): bool = quiet == key and x == 0 and y == 0
+fn waterfallToggled(expanded: string[], key: string): string[] = expanded.includes(key) ? expanded.filter(e => e != key) : expanded.concat([key])
+
+component Waterfall
+  props
+    id: string
+    label: string
+    items: WaterfallItem[]
+    range: number[]
+    value: string
+    expanded: string[]
+    format: WaterfallFormat
+    template: string
+    pageSize: number
+    direction: enum<"ltr", "rtl">
+    onValueChange: action
+    onExpandedChange: action
+    onHighlight: action
+  slot
+  state wfallFocus = waterfallFocusFresh()
+  state wfallQuiet = ""
+  derive wfallRange = wfallRangeOf(items, range)
+  action wfallApplied(wfallR: WaterfallResult)
+    wfallFocus = WaterfallFocus(wfallFocus, memory=wfallR.memory)
+    if wfallR.prevent
+      preventDefault()
+    if wfallR.highlight
+      onHighlight(wfallR.focusKey, wfallR.index)
+    if wfallR.focusKey != ""
+      focus(wfallR.focusCol == 0 ? waterfallRowId(id, wfallR.focusKey) : waterfallCellId(id, wfallR.focusKey, wfallR.focusCol))
+    if wfallR.reportExpanded
+      onExpandedChange(wfallR.expanded)
+    if wfallR.reportValue
+      onValueChange(wfallR.value)
+  action wfallKeyed(wfallSight: WaterfallSight, wfallKey: string, wfallName: string, wfallEvent: KeyboardEvent)
+    let wfallFresh = wfallSight.items == items and wfallSight.expanded == expanded
+    let wfallR = waterfallKeyed(WaterfallSight(wfallSight, value=value), wfallFocus, wfallKey, wfallName, wfallEvent.shiftKey, wfallEvent.ctrlKey or wfallEvent.metaKey, wfallEvent.altKey, direction == "rtl", pageSize, performanceNow())
+    if wfallFresh
+      wfallApplied(wfallR)
+    wfallQuiet = waterfallQuietKey(wfallKey, wfallName, wfallFresh and wfallR.prevent)
+  action wfallPressed(wfallKey: string, wfallClick: MouseEvent)
+    if not waterfallFromQuietKey(wfallQuiet, wfallKey, wfallClick.clientX, wfallClick.clientY)
+      if wfallFocus.focusRow != wfallKey
+        focus(waterfallRowId(id, wfallKey))
+      if value != wfallKey
+        onValueChange(wfallKey)
+    wfallQuiet = ""
+  action wfallIndicated(wfallKey: string)
+    focus(waterfallRowId(id, wfallKey))
+    onExpandedChange(waterfallToggled(expanded, wfallKey))
+  action wfallFocused(wfallKey: string, wfallPart: string, wfallLast: number, wfallEvent: FocusEvent)
+    wfallFocus = waterfallFocusIn(wfallFocus, wfallKey, waterfallColumnOf(wfallEvent.target, id, wfallPart, wfallLast))
+  action wfallLeft(wfallKey: string, wfallPart: string, wfallLast: number, wfallEvent: FocusEvent)
+    if waterfallNowhere(wfallEvent.relatedTarget)
+      wfallFocus = waterfallFocusAway(wfallFocus, wfallKey, performanceNow())
+    else if waterfallLeaves(wfallEvent.relatedTarget, id, wfallPart, wfallLast)
+      wfallFocus = waterfallFocusOut(wfallFocus, wfallKey)
+  action wfallStopped(wfallStop: string, wfallEntry: IntersectionObserverEntry)
+    wfallFocus = WaterfallFocus(wfallFocus, lastStop=wfallStop)
+  action wfallRecovered(wfallTo: string, wfallEntry: IntersectionObserverEntry)
+    let wfallMoved = waterfallStillHeld(wfallFocus, performanceNow())
+    if wfallMoved
+      focus(waterfallRowId(id, wfallTo))
+    wfallFocus = waterfallRecover(wfallFocus, wfallTo, wfallMoved)
+  view
+    column id=id testId=id role="treegrid" aria-label=label direction=direction align-items="stretch"
+      children
+      for wfallTrees in [wfallTree(items)] key=id
+        for wfallLevels in [wfallTrees.map(i => treeLevelOf(i))] key=id
+          for wfallByLevel in [sortBy(range(wfallLevels.length), i => treeNumAt(wfallLevels, i))] key=id
+            for wfallInverse in [sortBy(range(wfallByLevel.length), k => treeNumAt(wfallByLevel, k))] key=id
+              for wfallShape in [treeShapeInverted(wfallTrees, wfallLevels, wfallByLevel, wfallInverse)] key=id
+                for wfallOpen in [treeOpenOf(wfallShape, expanded)] key=id
+                  for wfallShownRows in [wfallShown(wfallShape, wfallOpen)] key=id
+                    for wfallView in [treeSightOpen(wfallSettings(), wfallShape, expanded, wfallOpen, wfallShownRows, treeOffs(wfallShape.items, false))] key=id
+                      for wfallBase in [wfallSightBase(items, expanded, value, wfallShape, wfallView)] key=id
+                        for wfallRows in [waterfallRows(wfallBase, wfallRange, format)] key=id
+                          for wfallSight in [wfallSightStopped(wfallBase, wfallFocus.remembered, wfallFocus.lastStop)] key=id
+                            for wfallRow in wfallRows key=wfallRow.value
+                              WaterfallRowPart(row=wfallRow, stop=wfallSight.stop, prefix=id, template=template, rtl=(direction == "rtl"), cellRow=wfallFocus.cellRow, cellCol=wfallFocus.cellCol, pressed=wfallPressed(wfallRow.value), keyed=wfallKeyed(wfallSight, wfallRow.value), focused=wfallFocused(wfallRow.value, wfallRow.part, wfallRow.last), left=wfallLeft(wfallRow.value, wfallRow.part, wfallRow.last), indicated=wfallIndicated(wfallRow.value))
+                            if wfallSight.lostTo != ""
+                              box aria-hidden=true intersect=wfallRecovered(wfallSight.lostTo) width=1 height=1 opacity=0 pointer-events="none"
+                            if wfallFocus.remembered == "" and wfallSight.lostTo == "" and wfallSight.stop != wfallFocus.lastStop
+                              for wfallStop in [wfallSight.stop] key=wfallStop
+                                box aria-hidden=true intersect=wfallStopped(wfallStop) width=1 height=1 opacity=0 pointer-events="none"
+
+component WaterfallRowPart
+  props
+    row: WaterfallRowView
+    stop: string
+    prefix: string
+    template: string
+    rtl: bool
+    cellRow: string
+    cellCol: number
+    pressed: action
+    keyed: action
+    focused: action
+    left: action
+    indicated: action
+  view
+    if row.branch
+      row id=`${prefix}-row-${row.part}` testId=`${prefix}-row-${row.part}` role="row" aria-level=row.level aria-expanded=row.expanded aria-selected=row.selected tabindex=((row.value == stop and cellRow != row.value) ? 0 : -1) press=pressed key=keyed focusin=focused focusout=left display="grid" grid-template-columns=template align-items="center" min-height=28 background-color=(row.selected ? "-exact-separator" : "transparent") --waterfall-level=`${row.level}` --waterfall-start=`${row.start}%` --waterfall-size=`${row.size}%`
+        row id=`${prefix}-cell-${row.part}-1` testId=`${prefix}-cell-${row.part}-1` role="rowheader" tabindex=((row.value == stop and cellRow == row.value and cellCol == 1) ? 0 : -1) align-items="center" gap=4 min-width=0 padding-left=(rtl ? 4 : (row.level - 1) * 16 + 4) padding-right=(rtl ? (row.level - 1) * 16 + 4 : 4)
+          text (row.expanded ? "▾" : "▸") id=`${prefix}-indicator-${row.part}` testId=`${prefix}-indicator-${row.part}` aria-hidden=true tabindex=-1 press=indicated width="1rem" flex-shrink=0 text-align="center"
+          text row.label min-width=0 overflow-wrap="anywhere"
+        for cell in row.cells key=cell.n
+          box id=`${prefix}-cell-${row.part}-${cell.n}` testId=`${prefix}-cell-${row.part}-${cell.n}` role="gridcell" tabindex=((row.value == stop and cellRow == row.value and cellCol == cell.n) ? 0 : -1) min-width=0 padding-left=4 padding-right=4
+            text cell.text min-width=0 overflow-wrap="anywhere"
+        box id=`${prefix}-cell-${row.part}-${row.last}` testId=`${prefix}-cell-${row.part}-${row.last}` role="gridcell" aria-label=row.barLabel tabindex=((row.value == stop and cellRow == row.value and cellCol == row.last) ? 0 : -1) position="relative" height=20 min-width=0
+          box aria-hidden=true position="absolute" top=4 bottom=4 left=(rtl ? "auto" : `${row.start}%`) right=(rtl ? `${row.start}%` : "auto") width=`${row.size}%` min-width=1 background-color="AccentColor" border-radius=2
+    else
+      row id=`${prefix}-row-${row.part}` testId=`${prefix}-row-${row.part}` role="row" aria-level=row.level aria-selected=row.selected tabindex=((row.value == stop and cellRow != row.value) ? 0 : -1) press=pressed key=keyed focusin=focused focusout=left display="grid" grid-template-columns=template align-items="center" min-height=28 background-color=(row.selected ? "-exact-separator" : "transparent") --waterfall-level=`${row.level}` --waterfall-start=`${row.start}%` --waterfall-size=`${row.size}%`
+        row id=`${prefix}-cell-${row.part}-1` testId=`${prefix}-cell-${row.part}-1` role="rowheader" tabindex=((row.value == stop and cellRow == row.value and cellCol == 1) ? 0 : -1) align-items="center" gap=4 min-width=0 padding-left=(rtl ? 4 : (row.level - 1) * 16 + 4 + 20) padding-right=(rtl ? (row.level - 1) * 16 + 4 + 20 : 4)
+          text row.label min-width=0 overflow-wrap="anywhere"
+        for cell in row.cells key=cell.n
+          box id=`${prefix}-cell-${row.part}-${cell.n}` testId=`${prefix}-cell-${row.part}-${cell.n}` role="gridcell" tabindex=((row.value == stop and cellRow == row.value and cellCol == cell.n) ? 0 : -1) min-width=0 padding-left=4 padding-right=4
+            text cell.text min-width=0 overflow-wrap="anywhere"
+        box id=`${prefix}-cell-${row.part}-${row.last}` testId=`${prefix}-cell-${row.part}-${row.last}` role="gridcell" aria-label=row.barLabel tabindex=((row.value == stop and cellRow == row.value and cellCol == row.last) ? 0 : -1) position="relative" height=20 min-width=0
+          box aria-hidden=true position="absolute" top=4 bottom=4 left=(rtl ? "auto" : `${row.start}%`) right=(rtl ? `${row.start}%` : "auto") width=`${row.size}%` min-width=1 background-color="AccentColor" border-radius=2
+
+component WaterfallHeaderRow
+  props
+    template: string
+    columns: string[]
+    timeline: string
+  slot
+  view
+    row role="row" display="grid" grid-template-columns=template align-items="end" min-height=28
+      for c in columns key=c
+        box role="columnheader" min-width=0 padding-left=4 padding-right=4
+          text c min-width=0 overflow-wrap="anywhere"
+      column role="columnheader" aria-label=timeline position="relative" min-width=0
+        children
+
+component WaterfallAxis
+  props
+    range: number[]
+    maxTicks: number
+    format: WaterfallFormat
+    direction: enum<"ltr", "rtl">
+  view
+    row aria-hidden=true direction=direction align-items="flex-start" min-width=0 min-height=20
+      for wfallTicks in [waterfallTicks(range, maxTicks, format)] key="ticks"
+        box width=`${wfallFirstAt(wfallTicks)}%` flex-shrink=0
+        for wfallTick, wfallAt in wfallTicks key=wfallTick.time
+          text wfallTick.label width=`${wfallRoom(wfallTicks, wfallAt)}%` flex-shrink=0 min-width=0 overflow-wrap="anywhere" font-size="min(-exact-footnote, 13px)" --waterfall-tick=`${wfallTick.position}%`
+
+component WaterfallMark
+  props
+    time: number
+    range: number[]
+    label: string
+    direction: enum<"ltr", "rtl">
+  view
+    row direction=direction align-items="flex-start" min-width=0
+      box width=`${waterfallPercentAt(time, range)}%` flex-shrink=0
+      text label width=`${100 - waterfallPercentAt(time, range)}%` flex-shrink=0 min-width=0 overflow-wrap="anywhere" font-size="min(-exact-footnote, 13px)" --waterfall-mark=`${waterfallPercentAt(time, range)}%`

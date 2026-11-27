@@ -1,0 +1,27 @@
+use Carousel, CarouselChange, CarouselItem, CarouselNext, CarouselPrevious, CarouselValue, CarouselViewport, carouselValue from "exact-ui-sdk/carousel"
+
+component Fixture
+  state c: CarouselValue = carouselValue("plain", 4)
+  state heard = ""
+  action m(next: CarouselValue)
+    c = next
+  action g(next: CarouselValue, change: CarouselChange)
+    c = next
+    heard = `${change.reason} ${change.page}`
+  action p(next: CarouselValue, why: string)
+    c = next
+    heard = why
+  action r(page: number)
+    heard = `rested ${page}`
+  view
+    column testId="page-root" gap=8 padding=16 width=300
+      Carousel(value=c, label="Plain")
+        CarouselViewport(value=c, gap=0, height="120px", onMeasure=m, onPageChange=g, onPlayingChange=p, onPageChangeComplete=r)
+          for n in range(4) key=n
+            CarouselItem(value=c, index=n, label="", basis="100%", onMeasure=m)
+              text `Slide ${n + 1}` height=80
+        CarouselPrevious(id="plain-previous", label="", value=c, onPageChange=g, onPlayingChange=p)
+          text "Previous"
+        CarouselNext(id="plain-next", label="", value=c, onPageChange=g, onPlayingChange=p)
+          text "Next"
+      text heard testId="heard"

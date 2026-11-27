@@ -1,0 +1,905 @@
+shape CarouselValue
+  id: string
+  count: number
+  page: number
+  pageCount: number
+  pageOf: number[]
+  snaps: number[]
+  inView: bool[]
+  focused: number
+  first: number
+  heading: number
+  orientation: string
+  align: string
+  perPage: number
+  loop: bool
+  skipSnaps: bool
+  dragFree: bool
+  drag: bool
+  direction: string
+  playing: bool
+  interval: number
+  progress: number
+  hovered: bool
+  held: bool
+  offscreen: bool
+  sized: number
+
+shape CarouselChange
+  page: number
+  from: number
+  reason: string
+
+shape CarouselLayout
+  pageOf: number[]
+  positions: number[]
+  snaps: number[]
+
+shape CarouselTrack
+  sizes: number[]
+  prefix: number[]
+  gap: number
+  start: number
+  length: number
+  ok: bool
+
+shape CarouselTurn
+  first: number
+  delta: number
+  ok: bool
+
+shape CarouselDrag
+  phase: string
+  anchorY: number
+  anchorExtent: number
+  extent: number
+  lastY: number
+
+shape CarouselTimer
+  running: bool
+  pauses: bool[]
+  remaining: number
+  startedAt: number
+  armed: bool
+
+fn carouselValue(id: string, count: number): CarouselValue = CarouselValue(id=id, count=max(0, floor(count)), page=1, pageCount=0, pageOf=[], snaps=[], inView=[], focused=0 - 1, first=0, heading=0, orientation="horizontal", align="start", perPage=1, loop=false, skipSnaps=false, dragFree=false, drag=true, direction="ltr", playing=false, interval=5000, progress=0, hovered=false, held=false, offscreen=false, sized=0)
+fn carouselSlideId(id: string, index: number): string = `${id}-slide-${index}`
+fn carouselIndicatorId(id: string, page: number): string = `${id}-indicator-${page}`
+fn carouselAt(xs: number[], i: number): number = i < 0 ? 0 : match xs.at(i) { case some(x) => x, case none => 0 }
+fn carouselFlag(xs: bool[], i: number): bool = i < 0 ? false : match xs.at(i) { case some(x) => x, case none => false }
+fn carouselAbs(x: number): number = x < 0 ? 0 - x : x
+fn carouselSign(x: number): number = x > 0 ? 1 : x < 0 ? 0 - 1 : 0
+fn carouselClamp(x: number, lo: number, hi: number): number = min(max(x, lo), hi)
+fn carouselMod(x: number, m: number): number = m <= 0 ? 0 : x - floor(x / m) * m
+fn carouselMaxOf(xs: number[]): number = match sortBy(xs, x => 0 - x).at(0) { case some(x) => x, case none => 0 }
+fn carouselVertical(value: CarouselValue): bool = value.orientation == "vertical"
+fn carouselRtl(value: CarouselValue): bool = value.direction == "rtl" and not carouselVertical(value)
+
+fn carouselHopRound(j: number[]): number[] = j.map(x => carouselAt(j, x))
+fn carouselHop(j: number[], d: number): number[] = d <= 1 ? j : carouselHop2(carouselHopRound(j), d)
+fn carouselHop2(j: number[], d: number): number[] = d <= 2 ? j : carouselHop3(carouselHopRound(j), d)
+fn carouselHop3(j: number[], d: number): number[] = d <= 4 ? j : carouselHop4(carouselHopRound(j), d)
+fn carouselHop4(j: number[], d: number): number[] = d <= 8 ? j : carouselHop5(carouselHopRound(j), d)
+fn carouselHop5(j: number[], d: number): number[] = d <= 16 ? j : carouselHop6(carouselHopRound(j), d)
+fn carouselHop6(j: number[], d: number): number[] = d <= 32 ? j : carouselHop7(carouselHopRound(j), d)
+fn carouselHop7(j: number[], d: number): number[] = d <= 64 ? j : carouselHop8(carouselHopRound(j), d)
+fn carouselHop8(j: number[], d: number): number[] = d <= 128 ? j : carouselHopRound(j)
+fn carouselReach(a: number[], j: number[]): number[] = a.concat(a.map(x => carouselAt(j, x)))
+fn carouselChain(a: number[], j: number[], n: number): number[] = a.length >= n ? a : carouselChain2(carouselReach(a, j), carouselHopRound(j), n)
+fn carouselChain2(a: number[], j: number[], n: number): number[] = a.length >= n ? a : carouselChain3(carouselReach(a, j), carouselHopRound(j), n)
+fn carouselChain3(a: number[], j: number[], n: number): number[] = a.length >= n ? a : carouselChain4(carouselReach(a, j), carouselHopRound(j), n)
+fn carouselChain4(a: number[], j: number[], n: number): number[] = a.length >= n ? a : carouselChain5(carouselReach(a, j), carouselHopRound(j), n)
+fn carouselChain5(a: number[], j: number[], n: number): number[] = a.length >= n ? a : carouselChain6(carouselReach(a, j), carouselHopRound(j), n)
+fn carouselChain6(a: number[], j: number[], n: number): number[] = a.length >= n ? a : carouselChain7(carouselReach(a, j), carouselHopRound(j), n)
+fn carouselChain7(a: number[], j: number[], n: number): number[] = a.length >= n ? a : carouselChain8(carouselReach(a, j), carouselHopRound(j), n)
+fn carouselChain8(a: number[], j: number[], n: number): number[] = a.length >= n ? a : carouselReach(a, j)
+fn carouselChainStarts(next: number[]): number[] = carouselChain([0], next.concat([next.length]), next.length).filter(x => x < next.length)
+fn carouselSegments(starts: number[], n: number): number[] = starts.map((s, m) => range((m + 1 < starts.length ? carouselAt(starts, m + 1) : n) - s).map(k => m)).flat()
+
+fn carouselEnds(starts: number[], sizes: number[]): number[] = starts.map((s, i) => s + carouselAt(sizes, i))
+fn carouselAutoNext(starts: number[], ends: number[], snap: number): number[] = carouselAutoNextOf(starts, ends, snap, sortBy(range(2 * starts.length), k => k < starts.length ? carouselAt(ends, k) : carouselAt(starts, k - starts.length) + snap + 0.5))
+fn carouselAutoNextOf(starts: number[], ends: number[], snap: number, order: number[]): number[] = carouselAutoNextAt(starts, ends, snap, range(order.length).filter(m => carouselAt(order, m) >= starts.length))
+fn carouselAutoNextAt(starts: number[], ends: number[], snap: number, places: number[]): number[] = range(starts.length).map(i => i + 1 + max(0, carouselAt(places, i) - 2 * i - (carouselAt(ends, i) <= carouselAt(starts, i) + snap + 0.5 ? 1 : 0)))
+fn carouselPerPage(perPage: number): number = max(1, floor(perPage))
+fn carouselLeaders(starts: number[], sizes: number[], snap: number, perPage: number): number[] = perPage == 0 ? carouselChainStarts(carouselAutoNext(starts, carouselEnds(starts, sizes), snap)) : range(ceil(starts.length / carouselPerPage(perPage))).map(g => g * carouselPerPage(perPage))
+fn carouselGroups(starts: number[], sizes: number[], snap: number, perPage: number): number[] = carouselSegments(carouselLeaders(starts, sizes, snap, perPage), starts.length)
+fn carouselAlignOffset(align: string, snap: number, size: number): number = align == "start" ? 0 : align == "center" ? (snap - size) / 2 : snap - size
+fn carouselLastOf(leaders: number[], g: number, n: number): number = (g + 1 < leaders.length ? carouselAt(leaders, g + 1) : n) - 1
+fn carouselMargins(starts: number[], ends: number[], leaders: number[], snap: number, align: string): number[] = leaders.map((f, g) => carouselAlignOffset(align, snap, carouselAt(ends, carouselLastOf(leaders, g, starts.length)) - carouselAt(starts, f)))
+fn carouselPages(starts: number[], sizes: number[], snap: number, pad: number, maxScroll: number, align: string, perPage: number): CarouselLayout = carouselPagesOf(starts, carouselLeaders(starts, sizes, snap, perPage), carouselEnds(starts, sizes), snap, pad, maxScroll, align)
+fn carouselPagesOf(starts: number[], leaders: number[], ends: number[], snap: number, pad: number, maxScroll: number, align: string): CarouselLayout = carouselPagesAt(starts.length, leaders, carouselMargins(starts, ends, leaders, snap, align), starts, pad, maxScroll)
+fn carouselPagesAt(n: number, leaders: number[], margins: number[], starts: number[], pad: number, maxScroll: number): CarouselLayout = carouselPagesMerged(n, leaders, margins, leaders.map((f, g) => carouselClamp(carouselAt(starts, f) - carouselAt(margins, g) - pad, 0, maxScroll)))
+fn carouselPagesMerged(n: number, leaders: number[], margins: number[], pos: number[]): CarouselLayout = carouselPagesRun(n, leaders, margins, pos, range(pos.length).filter(g => g == 0 or carouselAbs(carouselAt(pos, g) - carouselAt(pos, g - 1)) >= 1))
+fn carouselPagesRun(n: number, leaders: number[], margins: number[], pos: number[], runs: number[]): CarouselLayout = carouselPagesBuilt(leaders, margins, pos, runs, carouselSegments(leaders, n), carouselSegments(runs, leaders.length))
+fn carouselPagesBuilt(leaders: number[], margins: number[], pos: number[], runs: number[], groupOf: number[], pageOfGroup: number[]): CarouselLayout = CarouselLayout(pageOf=groupOf.map(g => carouselAt(pageOfGroup, g)), positions=runs.map(g => carouselAt(pos, g)), snaps=groupOf.map((g, i) => i == carouselAt(leaders, carouselAt(runs, carouselAt(pageOfGroup, g))) ? carouselAt(margins, carouselAt(runs, carouselAt(pageOfGroup, g))) : 0 - 1))
+
+fn carouselTrack(starts: number[], sizes: number[], first: number): CarouselTrack = carouselTrackGap(starts, sizes, first, carouselAt(starts, carouselMod(first + 1, starts.length)) - carouselAt(starts, first) - carouselAt(sizes, first))
+fn carouselTrackGap(starts: number[], sizes: number[], first: number, gap: number): CarouselTrack = carouselTrackChecked(carouselTrackOf(sizes, gap, carouselAt(starts, first)), starts, first)
+fn carouselTrackOf(sizes: number[], gap: number, start: number): CarouselTrack = CarouselTrack(sizes=sizes, prefix=[0].concat(carouselScan(sizes.map(z => z + gap))).slice(0, sizes.length), gap=gap, start=start, length=sum(sizes) + sizes.length * gap, ok=true)
+fn carouselScanRound(xs: number[], d: number): number[] = xs.map((x, k) => k >= d ? x + carouselAt(xs, k - d) : x)
+fn carouselScan(xs: number[]): number[] = xs.length <= 1 ? xs : carouselScan2(carouselScanRound(xs, 1), xs.length)
+fn carouselScan2(xs: number[], n: number): number[] = n <= 2 ? xs : carouselScan3(carouselScanRound(xs, 2), n)
+fn carouselScan3(xs: number[], n: number): number[] = n <= 4 ? xs : carouselScan4(carouselScanRound(xs, 4), n)
+fn carouselScan4(xs: number[], n: number): number[] = n <= 8 ? xs : carouselScan5(carouselScanRound(xs, 8), n)
+fn carouselScan5(xs: number[], n: number): number[] = n <= 16 ? xs : carouselScan6(carouselScanRound(xs, 16), n)
+fn carouselScan6(xs: number[], n: number): number[] = n <= 32 ? xs : carouselScan7(carouselScanRound(xs, 32), n)
+fn carouselScan7(xs: number[], n: number): number[] = n <= 64 ? xs : carouselScan8(carouselScanRound(xs, 64), n)
+fn carouselScan8(xs: number[], n: number): number[] = n <= 128 ? xs : carouselScan9(carouselScanRound(xs, 128), n)
+fn carouselScan9(xs: number[], n: number): number[] = n <= 256 ? xs : carouselScanRound(xs, 256)
+fn carouselTrackChecked(t: CarouselTrack, starts: number[], first: number): CarouselTrack = CarouselTrack(t, ok=(starts.length >= 2 and first >= 0 and first < starts.length and range(starts.length).filter(i => carouselAbs(carouselPlaced(t, first, i) - carouselAt(starts, i)) >= 1).length == 0))
+fn carouselPlaced(t: CarouselTrack, first: number, i: number): number = t.start + (i >= first ? carouselAt(t.prefix, i) - carouselAt(t.prefix, first) : t.length - carouselAt(t.prefix, first) + carouselAt(t.prefix, i))
+fn carouselPlacedAll(t: CarouselTrack, first: number): number[] = range(t.sizes.length).map(i => carouselPlaced(t, first, i))
+fn carouselLoopStarts(t: CarouselTrack): number[] = t.prefix.map(p => t.start + p)
+fn carouselLoopLeaders(t: CarouselTrack, snap: number, perPage: number): number[] = carouselLeaders(carouselLoopStarts(t), t.sizes, snap, perPage)
+fn carouselLoopMargins(t: CarouselTrack, leaders: number[], snap: number, align: string): number[] = carouselMargins(carouselLoopStarts(t), carouselEnds(carouselLoopStarts(t), t.sizes), leaders, snap, align)
+fn carouselLoopPages(t: CarouselTrack, snap: number, pad: number, align: string, perPage: number, first: number): CarouselLayout = carouselLoopPagesOf(t, carouselLoopLeaders(t, snap, perPage), snap, pad, align, first)
+fn carouselLoopPagesOf(t: CarouselTrack, leaders: number[], snap: number, pad: number, align: string, first: number): CarouselLayout = carouselLoopPagesAt(t, leaders, carouselMargins(carouselPlacedAll(t, first), carouselEnds(carouselPlacedAll(t, first), t.sizes), leaders, snap, align), carouselSegments(leaders, t.sizes.length), pad, first)
+fn carouselLoopPagesAt(t: CarouselTrack, leaders: number[], margins: number[], groupOf: number[], pad: number, first: number): CarouselLayout = CarouselLayout(pageOf=groupOf, positions=leaders.map((f, g) => carouselPlaced(t, first, f) - carouselAt(margins, g) - pad), snaps=groupOf.map((g, i) => i == carouselAt(leaders, g) ? carouselAt(margins, g) : 0 - 1))
+fn carouselCanLoop(t: CarouselTrack, snap: number, maxScroll: number, perPage: number): bool = carouselCanLoopOf(t, carouselLoopLeaders(t, snap, perPage), maxScroll)
+fn carouselCanLoopOf(t: CarouselTrack, leaders: number[], maxScroll: number): bool = leaders.length >= 2 and maxScroll >= 2 * carouselMaxOf(leaders.map((f, g) => carouselMod(carouselAt(t.prefix, carouselAt(leaders, carouselMod(g + 1, leaders.length))) - carouselAt(t.prefix, f) + t.length, t.length))) - 1
+fn carouselRotation(t: CarouselTrack, snap: number, pad: number, maxScroll: number, align: string, perPage: number, position: number, first: number, toPage: number, heading: number, lazy: bool): CarouselTurn = carouselRotationOf(t, carouselLoopLeaders(t, snap, perPage), snap, pad, maxScroll, align, position, first, toPage, heading, lazy)
+fn carouselRotationOf(t: CarouselTrack, leaders: number[], snap: number, pad: number, maxScroll: number, align: string, position: number, first: number, toPage: number, heading: number, lazy: bool): CarouselTurn = carouselRotationAnchored(t, leaders, carouselLoopMargins(t, leaders, snap, align), pad, maxScroll, position, first, toPage, heading, lazy, carouselAnchor(carouselPlacedAll(t, first), position + pad, first))
+fn carouselAnchor(now: number[], edge: number, first: number): number = match sortBy(range(now.length).filter(i => carouselAt(now, i) <= edge + 0.5 and carouselAt(now, i) > carouselAt(now, first)), i => 0 - carouselAt(now, i)).at(0) { case some(i) => i, case none => first }
+fn carouselRotationAnchored(t: CarouselTrack, leaders: number[], margins: number[], pad: number, maxScroll: number, position: number, first: number, toPage: number, heading: number, lazy: bool, anchor: number): CarouselTurn = carouselRotationCands(t, leaders, margins, pad, maxScroll, position, first, toPage, heading, lazy, anchor, (leaders.includes(first) ? [first] : []).concat(leaders))
+fn carouselRotationCands(t: CarouselTrack, leaders: number[], margins: number[], pad: number, maxScroll: number, position: number, first: number, toPage: number, heading: number, lazy: bool, anchor: number, cands: number[]): CarouselTurn = carouselRotationDeltas(t, leaders, margins, pad, maxScroll, position, first, toPage, heading, lazy, cands, cands.map(c => carouselPlaced(t, c, anchor) - carouselPlaced(t, first, anchor)))
+fn carouselRotationDeltas(t: CarouselTrack, leaders: number[], margins: number[], pad: number, maxScroll: number, position: number, first: number, toPage: number, heading: number, lazy: bool, cands: number[], deltas: number[]): CarouselTurn = carouselRotationTargets(maxScroll, position, first, toPage, heading, lazy, leaders.includes(first), cands, deltas, cands.map(c => toPage < 0 ? 0 : carouselPlaced(t, c, carouselAt(leaders, toPage)) - carouselAt(margins, toPage) - pad))
+fn carouselRotationTargets(maxScroll: number, position: number, first: number, toPage: number, heading: number, lazy: bool, current: bool, cands: number[], deltas: number[], targets: number[]): CarouselTurn = carouselRotationRooms(first, lazy, current, cands, deltas, range(cands.length).map(k => toPage < 0 ? min(position + carouselAt(deltas, k), maxScroll - position - carouselAt(deltas, k)) : min(min(position + carouselAt(deltas, k), maxScroll - position - carouselAt(deltas, k)), min(carouselAt(targets, k), maxScroll - carouselAt(targets, k)))), range(cands.length).map(k => toPage < 0 or (carouselAt(targets, k) - position - carouselAt(deltas, k)) * heading >= 0 - 0.5))
+fn carouselRotationRooms(first: number, lazy: bool, current: bool, cands: number[], deltas: number[], rooms: number[], ways: bool[]): CarouselTurn = carouselRotationValid(first, lazy and current and carouselFlag(ways, 0) and carouselAt(rooms, 0) >= 0 - 0.5, cands, deltas, rooms, range(cands.length).filter(k => carouselFlag(ways, k) and carouselAt(rooms, k) >= 0 - 0.5))
+fn carouselRotationValid(first: number, stay: bool, cands: number[], deltas: number[], rooms: number[], valid: number[]): CarouselTurn = stay ? CarouselTurn(first=first, delta=0, ok=true) : valid.length == 0 ? CarouselTurn(first=first, delta=0, ok=false) : carouselRotationBest(cands, deltas, valid, carouselAt(carouselHop(range(valid.length).map(k => match range(valid.length).filter(m => m > k and carouselAt(rooms, carouselAt(valid, m)) > carouselAt(rooms, carouselAt(valid, k)) + 0.5).at(0) { case some(m) => m, case none => k }), valid.length), 0))
+fn carouselRotationBest(cands: number[], deltas: number[], valid: number[], best: number): CarouselTurn = CarouselTurn(first=carouselAt(cands, carouselAt(valid, best)), delta=carouselAt(deltas, carouselAt(valid, best)), ok=true)
+fn carouselToward(positions: number[], at: number, index: number, heading: number): number = carouselTowardOf(positions, at, index, heading, carouselMod(index - carouselNearest(positions, at) + positions.length, positions.length))
+fn carouselTowardOf(positions: number[], at: number, index: number, heading: number, ahead: number): number = (ahead == 0 ? carouselSign(carouselAt(positions, index) - at) : (heading != 0 ? heading : (ahead <= positions.length / 2 ? 1 : 0 - 1))) < 0 ? 0 - 1 : 1
+
+fn carouselTurnPositions(t: CarouselTrack, leaders: number[], margins: number[], first: number): number[] = leaders.map((f, g) => carouselPlaced(t, first, f) - carouselAt(margins, g))
+fn carouselTurnOf(t: CarouselTrack, leaders: number[], margins: number[], maxScroll: number, position: number, first: number, toPage: number, heading: number, lazy: bool): CarouselTurn = carouselRotationAnchored(t, leaders, margins, 0, maxScroll, position, first, toPage, heading, lazy, carouselAnchor(carouselPlacedAll(t, first), position, first))
+
+fn carouselNearest(positions: number[], at: number): number = match sortBy(range(positions.length), i => carouselAbs(carouselAt(positions, i) - at)).at(0) { case some(i) => i, case none => 0 - 1 }
+fn carouselInView(start: number, size: number, at: number, port: number): bool = min(start + size, at + port) - max(start, at) >= min(size, port) / 2 - 0.5
+fn carouselInViews(starts: number[], sizes: number[], at: number, port: number): bool[] = starts.map((s, i) => carouselInView(s, carouselAt(sizes, i), at, port))
+fn carouselStep(page: number, by: number, count: number, loop: bool): number = page + by >= 1 and page + by <= count ? page + by : (not loop or count < 2) ? page : (page + by < 1 ? count : 1)
+fn carouselVisual(positions: number[]): number[] = sortBy(range(positions.length), i => carouselAt(positions, i))
+fn carouselProgress(positions: number[], at: number, maxScroll: number, looping: bool): number = positions.length == 0 ? 0 : not looping ? (maxScroll > 0 ? carouselClamp(at / maxScroll, 0, 1) : 0) : carouselLoopProgress(positions, carouselVisual(positions), at)
+fn carouselLoopProgress(positions: number[], visual: number[], at: number): number = carouselLoopProgressAt(positions, visual, at, min(visual.length - 1, range(visual.length).filter(k => k >= 1 and carouselAt(positions, carouselAt(visual, k)) <= at + 0.5).length))
+fn carouselLoopProgressAt(positions: number[], visual: number[], at: number, step: number): number = carouselLoopProgressFrom(visual, at, step, carouselAt(positions, carouselAt(visual, step)), step < visual.length - 1 ? carouselAt(positions, carouselAt(visual, step + 1)) : carouselAt(positions, carouselAt(visual, step)))
+fn carouselLoopProgressFrom(visual: number[], at: number, step: number, from: number, to: number): number = carouselMod((carouselAt(visual, step) + (to > from ? carouselClamp((at - from) / (to - from), 0, 1) : 0)) / visual.length, 1)
+
+fn carouselBand(over: number, dim: number): number = over <= 0 or dim <= 0 ? 0 : (1 - 1 / ((over * 0.55) / dim + 1)) * dim
+fn carouselBandInverse(shown: number, dim: number): number = shown <= 0 or dim <= 0 ? 0 : ((1 / (1 - min(shown / dim, 0.999999)) - 1) * dim) / 0.55
+fn carouselBandSlope(over: number, dim: number): number = over <= 0 or dim <= 0 ? 1 : 0.55 / (((over * 0.55) / dim + 1) * ((over * 0.55) / dim + 1))
+fn carouselLast(xs: number[]): number = carouselAt(xs, xs.length - 1)
+fn carouselConstrain(finger: number, positions: number[], dim: number): number = finger > carouselLast(positions) ? carouselLast(positions) + carouselBand(finger - carouselLast(positions), dim) : finger < carouselAt(positions, 0) ? carouselAt(positions, 0) - carouselBand(carouselAt(positions, 0) - finger, dim) : finger
+fn carouselUnconstrain(extent: number, positions: number[], dim: number): number = extent > carouselLast(positions) ? carouselLast(positions) + carouselBandInverse(extent - carouselLast(positions), dim) : extent < carouselAt(positions, 0) ? carouselAt(positions, 0) - carouselBandInverse(carouselAt(positions, 0) - extent, dim) : extent
+fn carouselSlope(extent: number, positions: number[], dim: number): number = extent > carouselLast(positions) ? carouselBandSlope(carouselBandInverse(extent - carouselLast(positions), dim), dim) : extent < carouselAt(positions, 0) ? carouselBandSlope(carouselBandInverse(carouselAt(positions, 0) - extent, dim), dim) : 1
+fn carouselBeyond(candidates: number[], extent: number, direction: number): number = direction > 0 ? (match range(candidates.length).filter(i => carouselAt(candidates, i) > extent + 0.5).at(0) { case some(i) => i, case none => 0 - 1 }) : (match range(candidates.length).filter(i => carouselAt(candidates, i) < extent - 0.5).at(-1) { case some(i) => i, case none => 0 - 1 })
+fn carouselSnapTarget(extent: number, velocity: number, candidates: number[], skip: bool): number = carouselAbs(velocity) < 0.5 ? carouselNearest(candidates, extent) : carouselSnapAhead(extent, velocity, candidates, skip, carouselNearest(candidates, extent + (velocity * 0.99) / (1 - 0.99)), carouselBeyond(candidates, extent, carouselSign(velocity)))
+fn carouselSnapAhead(extent: number, velocity: number, candidates: number[], skip: bool, target: number, next: number): number = carouselSnapLimit(velocity, skip, next, ((velocity > 0 ? carouselAt(candidates, target) <= extent + 0.5 : carouselAt(candidates, target) >= extent - 0.5) and next != 0 - 1) ? next : target)
+fn carouselSnapLimit(velocity: number, skip: bool, next: number, target: number): number = (not skip and next != 0 - 1) ? (velocity > 0 ? min(target, next) : max(target, next)) : target
+fn carouselRelease(d: CarouselDrag, fingerVelocity: number, positions: number[], dim: number, skip: bool): number = carouselReleaseOf([[d.extent, (0 - fingerVelocity) * carouselSlope(d.extent, positions, dim)], [d.anchorExtent + (d.anchorY - d.lastY), 0 - fingerVelocity]].map(q => carouselSnapTarget(carouselAt(q, 0), carouselAt(q, 1), [0].concat(positions), skip)))
+fn carouselReleaseOf(targets: number[]): number = carouselAt(targets, 1) == 0 ? 0 : max(0, carouselAt(targets, 0) - 1)
+fn carouselFreeTarget(d: CarouselDrag, fingerVelocity: number, maxScroll: number): number = carouselClamp(d.extent + ((0 - fingerVelocity) * 0.998) / (1 - 0.998), 0, maxScroll)
+fn carouselIdle(): CarouselDrag = CarouselDrag(phase="idle", anchorY=0, anchorExtent=0, extent=0, lastY=0)
+fn carouselDragAt(x: number, y: number, slop: number, start: number, positions: number[], dim: number): CarouselDrag = max(carouselAbs(x), carouselAbs(y)) < slop ? CarouselDrag(phase="pending", anchorY=0, anchorExtent=start, extent=start, lastY=0) : carouselAbs(x) > carouselAbs(y) ? CarouselDrag(phase="ignored", anchorY=0, anchorExtent=start, extent=start, lastY=0) : CarouselDrag(phase="dragging", anchorY=carouselSign(y) * slop, anchorExtent=start, extent=carouselConstrain(start + (carouselSign(y) * slop - y), positions, dim), lastY=y)
+fn carouselDragTo(d: CarouselDrag, y: number, positions: number[], dim: number): CarouselDrag = CarouselDrag(d, extent=carouselConstrain(d.anchorExtent + (d.anchorY - y), positions, dim), lastY=y)
+fn carouselKeyStep(key: string, vertical: bool, rtl: bool): number = key == (vertical ? "ArrowDown" : rtl ? "ArrowLeft" : "ArrowRight") ? 1 : key == (vertical ? "ArrowUp" : rtl ? "ArrowRight" : "ArrowLeft") ? 0 - 1 : key == "Home" ? 2 : key == "End" ? 3 : 0
+fn carouselRadioStep(key: string, rtl: bool): number = key == "ArrowDown" or key == (rtl ? "ArrowLeft" : "ArrowRight") ? 1 : key == "ArrowUp" or key == (rtl ? "ArrowRight" : "ArrowLeft") ? 0 - 1 : key == "Home" ? 2 : key == "End" ? 3 : 0
+fn carouselKeyTarget(step: number, page: number, count: number, loop: bool): number = step == 2 ? 1 : step == 3 ? count : carouselStep(page, step, count, loop)
+fn carouselIndicatorTarget(step: number, page: number, count: number): number = step == 2 ? 1 : step == 3 ? count : carouselMod(page - 1 + step + count, count) + 1
+
+fn carouselCanStep(value: CarouselValue, by: number): bool = value.pageCount == 0 ? (by == 1 or value.page > 1) : carouselStep(value.page, by, value.pageCount, value.loop) != value.page
+fn carouselStepTarget(value: CarouselValue, by: number): number = value.pageCount == 0 ? value.page + by : carouselStep(value.page, by, value.pageCount, value.loop)
+fn carouselClampPage(value: CarouselValue, page: number): number = value.pageCount == 0 ? max(1, page) : min(max(1, page), value.pageCount)
+fn carouselSetPage(value: CarouselValue, page: number): CarouselValue = CarouselValue(value, page=carouselClampPage(value, page), heading=0)
+fn carouselNext(value: CarouselValue): CarouselValue = carouselCanStep(value, 1) ? CarouselValue(value, page=carouselStepTarget(value, 1), heading=1) : value
+fn carouselPrevious(value: CarouselValue): CarouselValue = carouselCanStep(value, 0 - 1) and carouselStepTarget(value, 0 - 1) >= 1 ? CarouselValue(value, page=carouselStepTarget(value, 0 - 1), heading=0 - 1) : value
+fn carouselSetPlaying(value: CarouselValue, playing: bool): CarouselValue = CarouselValue(value, playing=playing)
+fn carouselStopped(value: CarouselValue): CarouselValue = CarouselValue(value, playing=false)
+fn carouselLabel(value: CarouselValue, index: number, label: string): string = label != "" ? label : `${index + 1} of ${value.count}`
+fn carouselHidden(value: CarouselValue, index: number): bool = value.pageCount > 0 and not carouselFlag(value.inView, index) and value.focused != index
+fn carouselActive(value: CarouselValue, index: number): bool = carouselAt(value.pageOf, index) == value.page - 1 and value.pageCount > 0
+fn carouselSnapAlign(value: CarouselValue, index: number): string = value.perPage == 1 ? value.align : value.pageCount > 0 and carouselAt(value.snaps, index) >= 0 ? "start" : "none"
+fn carouselSnapMargin(value: CarouselValue, index: number): string = value.perPage != 1 and value.pageCount > 0 and carouselAt(value.snaps, index) >= 0 ? `${round(carouselAt(value.snaps, index) * 100) / 100}px` : "0px"
+fn carouselSlidesOf(value: CarouselValue, page: number): string = range(value.count).filter(i => carouselAt(value.pageOf, i) == page - 1).map(i => carouselSlideId(value.id, i)).join(" ")
+fn carouselLeaderOf(value: CarouselValue, pageOf: number[], page: number): number = match range(value.count).filter(i => carouselAt(pageOf, i) == page - 1).at(0) { case some(i) => i, case none => 0 - 1 }
+fn carouselSignature(value: CarouselValue): string = `${value.count}|${value.perPage}|${value.align}|${value.orientation}|${value.direction}|${value.loop}|${value.sized}`
+
+fn carouselCauses(value: CarouselValue, hidden: bool): bool[] = [value.hovered, hidden, value.offscreen, value.held]
+fn carouselTimer(): CarouselTimer = CarouselTimer(running=false, pauses=[false, false, false, false], remaining=0, startedAt=0, armed=false)
+fn carouselTimerPaused(t: CarouselTimer): bool = t.pauses.filter(p => p).length > 0
+fn carouselTimerArm(t: CarouselTimer, now: number): CarouselTimer = (not t.running or carouselTimerPaused(t)) ? CarouselTimer(t, armed=false) : CarouselTimer(t, armed=true, startedAt=now)
+fn carouselTimerRun(t: CarouselTimer, running: bool, interval: number, now: number): CarouselTimer = running == t.running ? t : carouselTimerArm(CarouselTimer(t, running=running, remaining=interval), now)
+fn carouselTimerRestart(t: CarouselTimer, interval: number, now: number): CarouselTimer = carouselTimerArm(CarouselTimer(t, remaining=interval), now)
+fn carouselTimerPause(t: CarouselTimer, cause: number, paused: bool, now: number): CarouselTimer = paused == carouselFlag(t.pauses, cause) ? t : paused ? CarouselTimer(t, remaining=(not carouselTimerPaused(t) and t.running and t.armed ? max(0, t.remaining - (now - t.startedAt)) : t.remaining), pauses=t.pauses.map((p, k) => k == cause ? true : p), armed=false) : carouselTimerArm(CarouselTimer(t, pauses=t.pauses.map((p, k) => k == cause ? false : p)), now)
+fn carouselTimerPauses(t: CarouselTimer, causes: bool[], now: number): CarouselTimer = carouselTimerPause(carouselTimerPause(carouselTimerPause(carouselTimerPause(t, 0, carouselFlag(causes, 0), now), 1, carouselFlag(causes, 1), now), 2, carouselFlag(causes, 2), now), 3, carouselFlag(causes, 3), now)
+fn carouselTimerDue(t: CarouselTimer): number = t.armed ? t.startedAt + t.remaining : 0 - 1
+fn carouselTimerTick(t: CarouselTimer, interval: number, now: number): CarouselTimer = carouselTimerArm(CarouselTimer(t, remaining=interval), now)
+fn carouselTimerSync(t: CarouselTimer, value: CarouselValue, hidden: bool, pageChanged: bool, now: number): CarouselTimer = carouselTimerSyncPage(carouselTimerRun(carouselTimerPauses(t, carouselCauses(value, hidden), now), value.playing, value.interval, now), pageChanged and value.playing == t.running, value.interval, now)
+fn carouselTimerSyncPage(t: CarouselTimer, restart: bool, interval: number, now: number): CarouselTimer = restart ? carouselTimerRestart(t, interval, now) : t
+fn carouselRotated(value: CarouselValue): CarouselValue = value.pageCount > 0 ? CarouselValue(value, page=carouselStep(value.page, 1, value.pageCount, true), heading=1) : value
+
+component Carousel
+  props
+    value: CarouselValue
+    label: string
+  slot
+  view
+    column id=value.id testId=value.id role="region" aria-label=label direction=(value.direction == "rtl" ? "rtl" : "ltr") min-width=0 --carousel-progress=value.progress.toFixed(4) --carousel-interval=`${value.interval}ms`
+      children
+
+component RotatingCarousel
+  props
+    value: CarouselValue
+    label: string
+    onMeasure: action
+    onPlayingChange: action
+  slot
+  state czPressing = false
+  state czTouchPress = false
+  state czInside = false
+  state czLeaving = false
+  action czHover(czOn: bool)
+    if czOn != value.hovered
+      onMeasure(CarouselValue(value, hovered=czOn))
+    if not czOn and not czTouchPress
+      czPressing = false
+  action czDown(czEvent: PointerEvent)
+    czPressing = true
+    czTouchPress = czEvent.pointerType == "touch"
+  action czIn(czEvent: FocusEvent)
+    let czWithin = czInside and czLeaving
+    czInside = true
+    czLeaving = false
+    if value.playing and not czPressing and not czWithin
+      onPlayingChange(carouselStopped(value), "focus-in")
+    czPressing = false
+  action czOut(czEvent: FocusEvent)
+    czLeaving = true
+  action czGone(czEntry: IntersectionObserverEntry)
+    czInside = false
+    czLeaving = false
+  action czSeen(czEntry: IntersectionObserverEntry)
+    if czEntry.isIntersecting == value.offscreen
+      onMeasure(CarouselValue(value, offscreen=not czEntry.isIntersecting))
+  view
+    column id=value.id testId=value.id role="region" aria-label=label direction=(value.direction == "rtl" ? "rtl" : "ltr") position="relative" min-width=0 --carousel-progress=value.progress.toFixed(4) --carousel-interval=`${value.interval}ms` hover=czHover pointerdown=czDown focusin=czIn focusout=czOut intersect=czSeen
+      children
+      if czLeaving
+        box aria-hidden=true position="absolute" left=0 top=0 width=1 height=1 visibility="hidden" pointer-events="none" intersect=czGone
+
+component CarouselViewport
+  props
+    value: CarouselValue
+    gap: number
+    height: string
+    onMeasure: action
+    onPageChange: action
+    onPlayingChange: action
+    onPageChangeComplete: action
+  slot
+  state czLeft = 0
+  state czShown = 0
+  state czPortW = 0
+  state czPortH = 0
+  state czMeasured = false
+  state czKey = ""
+  state czTries = 0
+  state czPos: number[] = []
+  state czStarts: number[] = []
+  state czSizes: number[] = []
+  state czMax = 0
+  state czDrag: CarouselDrag = carouselIdle()
+  state czSumX = 0
+  state czSumY = 0
+  state czOver = 0
+  state czSnapping = true
+  state czInstant = true
+  state czTouch = false
+  state czCheck = 0 - 1
+  state czChecks = 0
+  state czFocusTo = 0 - 1
+  state czSeen = 0
+  state czDue = false
+  state czReturning = false
+  state czPorts = 0
+  state czMeasuredPorts = 0
+  state czVisual: number[] = []
+  state czSorted: number[] = []
+  derive czVertical = carouselVertical(value)
+  derive czRtl = carouselRtl(value)
+  derive czPort = czVertical ? czPortH : czPortW
+  action czAim(czIndex: number, czSmooth: bool, czKeepDue: bool, czMayComplete: bool)
+    let czTo = carouselClamp(carouselAt(czPos, czIndex), 0, czMax)
+    let czMoves = carouselAbs(czTo - czLeft) >= 1
+    let czHere = carouselAbs(czTo - czSeen) < 1
+    czInstant = not czSmooth
+    czSnapping = not czMoves
+    czLeft = czTo
+    czShown = czIndex + 1
+    czDue = czKeepDue and not (czMayComplete and czHere)
+    if czKeepDue and czMayComplete and czHere
+      onPageChangeComplete(czIndex + 1)
+  action czPortSized(czW: number, czH: number)
+    czPortW = czW
+    czPortH = czH
+    czPorts = czPorts + 1
+  action czSized(czEntry: IntersectionObserverEntry)
+    let czPw = czPortW
+    let czPh = czPortH
+    let czPortLen = czVertical ? czPh : czPw
+    let czFrame = frame(`${value.id}-viewport`)
+    let czBoxes = range(value.count).map(czI => frame(carouselSlideId(value.id, czI)))
+    if czFrame.unavailable or czFrame.provisional or czBoxes.filter(czB => czB.unavailable or czB.provisional).length > 0
+      czTries = czTries + 1
+    else if czPortLen > 0 and czDrag.phase == "idle"
+      let czScale = czVertical ? (czFrame.height > 0 ? czFrame.height / czPh : 1) : (czFrame.width > 0 ? czFrame.width / czPw : 1)
+      let czS = czBoxes.map(czB => (czVertical ? czB.y - czFrame.y : czRtl ? czFrame.x + czFrame.width - czB.x - czB.width : czB.x - czFrame.x) / czScale + czLeft)
+      let czZ = czBoxes.map(czB => (czVertical ? czB.height : czB.width) / czScale)
+      let czM = max(0, carouselMaxOf(carouselEnds(czS, czZ)) - czPortLen)
+      let czLay = carouselPages(czS, czZ, czPortLen, 0, czM, value.align, value.perPage)
+      let czCount = czLay.positions.length
+      let czPage = czCount > 0 and value.page > czCount ? czCount : value.page
+      let czAt = carouselClamp(carouselAt(czLay.positions, czPage - 1), 0, czM)
+      let czHere = czS
+      let czNext = CarouselValue(value, pageCount=czCount, pageOf=czLay.pageOf, snaps=czLay.snaps, page=(czMeasured ? value.page : czPage), inView=carouselInViews(czHere, czZ, czAt, czPortLen), progress=carouselProgress(czLay.positions, czAt, czM, false))
+      czPos = czLay.positions
+      czVisual = carouselVisual(czLay.positions.map(czP => carouselClamp(czP, 0, czM)))
+      czSorted = sortBy(czLay.positions.map(czP => carouselClamp(czP, 0, czM)), czP => czP)
+      czStarts = czHere
+      czSizes = czZ
+      czMax = czM
+      czMeasuredPorts = czPorts
+      czKey = carouselSignature(value)
+      onMeasure(czNext)
+      if czMeasured and czPage != value.page
+        onPageChange(CarouselValue(czNext, page=czPage, heading=0), CarouselChange(page=czPage, from=value.page, reason="content-resize"))
+      czMeasured = czCount > 0
+      czInstant = true
+      czLeft = czAt
+      czShown = czPage
+  action czFollow(czEntry: IntersectionObserverEntry)
+    if czMeasured and czDrag.phase == "idle" and czCheck < 0 and value.page != czShown
+      let czWasReturning = czReturning
+      czReturning = false
+      czAim(value.page - 1, true, czDue or not czWasReturning, true)
+  action czChecked(czEntry: IntersectionObserverEntry)
+    let czAsked = czCheck
+    czCheck = 0 - 1
+    if czAsked > 0
+      if value.page == czAsked
+        if czFocusTo >= 0
+          onMeasure(CarouselValue(value, focused=czFocusTo))
+          focus(carouselSlideId(value.id, czFocusTo))
+        if carouselAbs(carouselClamp(carouselAt(czPos, czAsked - 1), 0, czMax) - czSeen) < 1
+          czSnapping = true
+          czDue = false
+          onPageChangeComplete(czAsked)
+        else
+          czDue = true
+      else
+        czReturning = true
+    czFocusTo = 0 - 1
+  action czAsk(czTarget: number, czReason: string, czHeading: number, czBase: CarouselValue)
+    if czBase.playing
+      onPlayingChange(carouselStopped(czBase), czReason)
+    if czTarget != czBase.page
+      onPageChange(CarouselValue(czBase, playing=false, page=czTarget, heading=czHeading), CarouselChange(page=czTarget, from=czBase.page, reason=czReason))
+      czCheck = czTarget
+      czChecks = czChecks + 1
+  action czScrolled(czX: number, czY: number, czEvent: ScrollEvent)
+    let czAt = czVertical ? czEvent.scrollTop : czRtl ? 0 - czEvent.scrollLeft : czEvent.scrollLeft
+    czLeft = czAt
+    czSeen = czAt
+    if czMeasured
+      let czViews = carouselInViews(czStarts, czSizes, czAt, czPort)
+      let czProgress = round(carouselProgress(czPos, czAt, czMax, false) * 10000) / 10000
+      if czViews != value.inView or czProgress != value.progress
+        onMeasure(CarouselValue(value, inView=czViews, progress=czProgress))
+  action czSettled
+    if czMeasured and czDrag.phase == "idle"
+      let czIndex = carouselNearest(czPos, czSeen)
+      let czReason = czTouch ? "swipe" : "scroll"
+      czTouch = false
+      if czIndex >= 0 and czCheck < 0
+        if czIndex + 1 != value.page
+          czAsk(czIndex + 1, czReason, 0, value)
+          if not value.dragFree
+            czAim(czIndex, true, czDue, false)
+        else if not value.dragFree and carouselAbs(carouselClamp(carouselAt(czPos, value.page - 1), 0, czMax) - czSeen) >= 1
+          czAim(value.page - 1, true, czDue, false)
+        else
+          czSnapping = true
+          if czDue
+            czDue = false
+            onPageChangeComplete(value.page)
+  action czKeyed(czK: string, czEvent: KeyboardEvent)
+    let czStep = carouselKeyStep(czK, czVertical, czRtl)
+    if not czEvent.altKey and not czEvent.ctrlKey and not czEvent.metaKey and not czEvent.shiftKey and czStep != 0 and value.pageCount > 0
+      preventDefault()
+      let czTarget = carouselKeyTarget(czStep, value.page, value.pageCount, value.loop)
+      let czLead = carouselLeaderOf(value, value.pageOf, czTarget)
+      let czMoves = value.focused >= 0 and czLead >= 0 and czLead != value.focused and czTarget != value.page
+      czAsk(czTarget, "list-navigation", (czStep == 1 or czStep == 0 - 1) ? czStep : 0, value)
+      if czTarget != value.page
+        czFocusTo = czMoves ? czLead : 0 - 1
+        if czMeasured
+          czAim(czTarget - 1, true, czDue, false)
+  action czPointer(czEvent: PointerEvent)
+    czTouch = czEvent.pointerType == "touch"
+    if czEvent.pointerType == "touch"
+      if not value.held
+        onMeasure(CarouselValue(value, held=true))
+  action czLifted(czEvent: PointerEvent)
+    if czEvent.pointerType == "touch" and value.held and czDrag.phase == "idle"
+      onMeasure(CarouselValue(value, held=false))
+  action czPanned(czDx: number, czDy: number)
+    let czX = czSumX + czDx
+    let czY = czSumY + czDy
+    czSumX = czX
+    czSumY = czY
+    let czAlong = czVertical ? czY : czRtl ? 0 - czX : czX
+    let czAcross = czVertical ? czX : czY
+    let czNext = czDrag.phase == "dragging" ? carouselDragTo(czDrag, czAlong, czSorted, czPort) : carouselDragAt(czAcross, czAlong, 4, czLeft, czSorted, czPort)
+    if czDrag.phase == "dragging" or (czDrag.phase == "idle" and czMeasured and value.drag and not czTouch and czNext.phase != "pending")
+      czDrag = czNext
+      if czNext.phase == "dragging"
+        czSnapping = false
+        czInstant = true
+        czLeft = carouselClamp(czNext.extent, 0, czMax)
+        czOver = czNext.extent - carouselClamp(czNext.extent, 0, czMax)
+        if not value.held
+          onMeasure(CarouselValue(value, held=true))
+  action czReleased(czVx: number, czVy: number)
+    let czWas = czDrag
+    czDrag = carouselIdle()
+    czSumX = 0
+    czSumY = 0
+    czOver = 0
+    if czWas.phase == "dragging"
+      let czBase = value.held ? CarouselValue(value, held=false) : value
+      if value.held
+        onMeasure(czBase)
+      let czFinger = (czVertical ? czVy : czRtl ? 0 - czVx : czVx) / 1000
+      if value.dragFree
+        let czTo = carouselFreeTarget(czWas, czFinger, czMax)
+        let czIndex = carouselNearest(czPos, czTo)
+        czInstant = false
+        czLeft = czTo
+        czShown = czIndex + 1
+        czAsk(czIndex + 1, "swipe", 0, czBase)
+      else
+        let czIndex = carouselAt(czVisual, carouselRelease(czWas, czFinger, czSorted, czPort, value.skipSnaps))
+        czAsk(czIndex + 1, "swipe", 0, czBase)
+        czAim(czIndex, true, czDue, false)
+  view
+    column id=`${value.id}-viewport` testId=`${value.id}-viewport` tabindex=-1 position="relative" direction=(czRtl ? "rtl" : "ltr") width="100%" height=(czVertical ? height : "auto") min-width=0 overflow-x=(czVertical or not value.drag ? "hidden" : "auto") overflow-y=(czVertical and value.drag ? "auto" : "hidden") scroll-snap-type=(czSnapping and not value.dragFree ? (czVertical ? "y mandatory" : "x mandatory") : "none") scroll-behavior=(czInstant ? "auto" : "smooth") overscroll-behavior=(czVertical ? "auto contain" : "contain auto") user-select=(czDrag.phase == "dragging" ? "none" : "auto") scrollLeft=(czVertical ? 0 : czRtl ? 0 - czLeft : czLeft) scrollTop=(czVertical ? czLeft : 0) resize=czPortSized scroll=czScrolled scrollend=czSettled key=czKeyed pointerdown=czPointer pointerup=czLifted pan=czPanned panrelease=czReleased
+      row id=`${value.id}-content` testId=`${value.id}-content` aria-live=(value.playing ? "off" : "polite") flex-direction=(czVertical ? "column" : "row") gap=gap width="100%" height=(czVertical ? "100%" : "auto") translate=(czVertical ? `0px ${0 - round(czOver * 100) / 100}px` : `${(czRtl ? czOver : 0 - czOver)}px 0px`)
+        children
+      if czPort > 0 and (carouselSignature(value) != czKey or czPorts != czMeasuredPorts)
+        for czTry in [`${czTries}-${czPorts}`] key=czTry
+          box aria-hidden=true position="absolute" left=0 top=0 width=1 height=1 visibility="hidden" pointer-events="none" intersect=czSized
+      if czMeasured and czDrag.phase == "idle" and czCheck < 0 and value.page != czShown
+        box aria-hidden=true position="absolute" left=0 top=0 width=1 height=1 visibility="hidden" pointer-events="none" intersect=czFollow
+      if czCheck > 0
+        for czTurn in [czChecks] key=czTurn
+          box aria-hidden=true position="absolute" left=0 top=0 width=1 height=1 visibility="hidden" pointer-events="none" intersect=czChecked
+
+component LoopCarouselViewport
+  props
+    value: CarouselValue
+    gap: number
+    height: string
+    onMeasure: action
+    onPageChange: action
+    onPlayingChange: action
+    onPageChangeComplete: action
+  slot
+  state czLeft = 0
+  state czShown = 0
+  state czPortW = 0
+  state czPortH = 0
+  state czMeasured = false
+  state czKey = ""
+  state czTries = 0
+  state czPos: number[] = []
+  state czStarts: number[] = []
+  state czSizes: number[] = []
+  state czMax = 0
+  state czDrag: CarouselDrag = carouselIdle()
+  state czSumX = 0
+  state czSumY = 0
+  state czOver = 0
+  state czSnapping = true
+  state czInstant = true
+  state czTouch = false
+  state czCheck = 0 - 1
+  state czChecks = 0
+  state czFocusTo = 0 - 1
+  state czSeen = 0
+  state czDue = false
+  state czReturning = false
+  state czPorts = 0
+  state czMeasuredPorts = 0
+  state czVisual: number[] = []
+  state czSorted: number[] = []
+  state czTrack: CarouselTrack = CarouselTrack(sizes=[], prefix=[], gap=0, start=0, length=0, ok=false)
+  state czLeaders: number[] = []
+  state czMargins: number[] = []
+  state czLooping = false
+  state czCentering = false
+  state czPending = 0 - 1
+  state czPendings = 0
+  derive czVertical = carouselVertical(value)
+  derive czRtl = carouselRtl(value)
+  derive czPort = czVertical ? czPortH : czPortW
+  action czAim(czIndex: number, czSmooth: bool, czKeepDue: bool, czMayComplete: bool)
+    let czTo = carouselClamp(carouselAt(czPos, czIndex), 0, czMax)
+    let czMoves = carouselAbs(czTo - czLeft) >= 1
+    let czHere = carouselAbs(czTo - czSeen) < 1
+    czInstant = not czSmooth
+    czSnapping = not czMoves
+    czLeft = czTo
+    czShown = czIndex + 1
+    czDue = czKeepDue and not (czMayComplete and czHere)
+    if czKeepDue and czMayComplete and czHere
+      onPageChangeComplete(czIndex + 1)
+  action czPortSized(czW: number, czH: number)
+    czPortW = czW
+    czPortH = czH
+    czPorts = czPorts + 1
+  action czSized(czEntry: IntersectionObserverEntry)
+    let czPw = czPortW
+    let czPh = czPortH
+    let czPortLen = czVertical ? czPh : czPw
+    let czFrame = frame(`${value.id}-viewport`)
+    let czBoxes = range(value.count).map(czI => frame(carouselSlideId(value.id, czI)))
+    if czFrame.unavailable or czFrame.provisional or czBoxes.filter(czB => czB.unavailable or czB.provisional).length > 0
+      czTries = czTries + 1
+    else if czPortLen > 0 and czDrag.phase == "idle"
+      let czScale = czVertical ? (czFrame.height > 0 ? czFrame.height / czPh : 1) : (czFrame.width > 0 ? czFrame.width / czPw : 1)
+      let czS = czBoxes.map(czB => (czVertical ? czB.y - czFrame.y : czRtl ? czFrame.x + czFrame.width - czB.x - czB.width : czB.x - czFrame.x) / czScale + czLeft)
+      let czZ = czBoxes.map(czB => (czVertical ? czB.height : czB.width) / czScale)
+      let czM = max(0, carouselMaxOf(carouselEnds(czS, czZ)) - czPortLen)
+      let czT = carouselTrack(czS, czZ, value.first)
+      let czLead = carouselLoopLeaders(czT, czPortLen, value.perPage)
+      let czLoops = value.loop and value.count > 1 and czLead.length <= 170 and czT.ok and carouselCanLoopOf(czT, czLead, czM)
+      let czMarg = carouselLoopMargins(czT, czLead, czPortLen, value.align)
+      let czLay = czLoops ? carouselLoopPagesAt(czT, czLead, czMarg, carouselSegments(czLead, value.count), 0, value.first) : carouselPages(czS, czZ, czPortLen, 0, czM, value.align, value.perPage)
+      let czCount = czLay.positions.length
+      let czPage = czCount > 0 and value.page > czCount ? czCount : value.page
+      let czAt = carouselClamp(carouselAt(czLay.positions, czPage - 1), 0, czM)
+      let czHere = czS
+      let czNext = CarouselValue(value, first=(czLoops ? value.first : 0), pageCount=czCount, pageOf=czLay.pageOf, snaps=czLay.snaps, page=(czMeasured ? value.page : czPage), inView=carouselInViews(czHere, czZ, czAt, czPortLen), progress=carouselProgress(czLay.positions, czAt, czM, czLoops))
+      czPos = czLay.positions
+      czVisual = carouselVisual(czLay.positions.map(czP => carouselClamp(czP, 0, czM)))
+      czSorted = sortBy(czLay.positions.map(czP => carouselClamp(czP, 0, czM)), czP => czP)
+      czStarts = czHere
+      czSizes = czZ
+      czMax = czM
+      czTrack = czT
+      czLeaders = czLead
+      czMargins = czMarg
+      czLooping = czLoops
+      czMeasuredPorts = czPorts
+      czKey = (not czLoops and value.first != 0) ? "" : carouselSignature(value)
+      czCentering = czLoops
+      onMeasure(czNext)
+      if czMeasured and czPage != value.page
+        onPageChange(CarouselValue(czNext, page=czPage, heading=0), CarouselChange(page=czPage, from=value.page, reason="content-resize"))
+      czMeasured = czCount > 0
+      czInstant = true
+      czLeft = czAt
+      czShown = czPage
+  action czRotate(czFollowing: bool, czEntry: IntersectionObserverEntry)
+    let czIndex = czFollowing ? value.page - 1 : 0 - 1
+    let czGo = czMeasured and czDrag.phase == "idle" and czCheck < 0 and czPending < 0 and (czFollowing ? value.page != czShown : czCentering)
+    let czWasReturning = czReturning
+    if not czFollowing
+      czCentering = false
+    if czFollowing and czGo
+      czReturning = false
+    let czTurn = czLooping and czGo ? carouselTurnOf(czTrack, czLeaders, czMargins, czMax, czLeft, value.first, czIndex, czFollowing ? carouselToward(czPos, czLeft, czIndex, value.heading) : 0, czFollowing) : CarouselTurn(first=value.first, delta=0, ok=false)
+    if czTurn.ok and czTurn.first != value.first
+      let czRaw = carouselTurnPositions(czTrack, czLeaders, czMargins, czTurn.first)
+      let czNewPos = czRaw.map(czP => carouselClamp(czP, 0, czMax))
+      onMeasure(CarouselValue(value, first=czTurn.first))
+      czPos = czRaw
+      czVisual = carouselVisual(czNewPos)
+      czSorted = sortBy(czNewPos, czP => czP)
+      czStarts = carouselPlacedAll(czTrack, czTurn.first)
+      let czShifted = czSeen + czTurn.delta
+      czInstant = true
+      czSeen = czShifted
+      czLeft = czLeft + czTurn.delta
+      if czFollowing
+        czDue = czDue or not czWasReturning
+        czPending = czIndex
+        czPendings = czPendings + 1
+    else if czFollowing and czGo
+      czAim(czIndex, true, czDue or not czWasReturning, true)
+  action czPended(czEntry: IntersectionObserverEntry)
+    if czPending >= 0
+      czAim(czPending, true, czDue, true)
+    czPending = 0 - 1
+  action czChecked(czEntry: IntersectionObserverEntry)
+    let czAsked = czCheck
+    czCheck = 0 - 1
+    if czAsked > 0
+      if value.page == czAsked
+        if czFocusTo >= 0
+          onMeasure(CarouselValue(value, focused=czFocusTo))
+          focus(carouselSlideId(value.id, czFocusTo))
+        if carouselAbs(carouselClamp(carouselAt(czPos, czAsked - 1), 0, czMax) - czSeen) < 1
+          czSnapping = true
+          czShown = czAsked
+          czDue = false
+          czCentering = czLooping
+          onPageChangeComplete(czAsked)
+        else
+          czDue = true
+          czReturning = true
+      else
+        czShown = 0
+        czReturning = true
+    czFocusTo = 0 - 1
+  action czAsk(czTarget: number, czReason: string, czHeading: number, czBase: CarouselValue)
+    if czBase.playing
+      onPlayingChange(carouselStopped(czBase), czReason)
+    if czTarget != czBase.page
+      onPageChange(CarouselValue(czBase, playing=false, page=czTarget, heading=czHeading), CarouselChange(page=czTarget, from=czBase.page, reason=czReason))
+      czCheck = czTarget
+      czChecks = czChecks + 1
+  action czScrolled(czX: number, czY: number, czEvent: ScrollEvent)
+    let czAt = czVertical ? czEvent.scrollTop : czRtl ? 0 - czEvent.scrollLeft : czEvent.scrollLeft
+    czLeft = czAt
+    czSeen = czAt
+    if czMeasured
+      let czViews = carouselInViews(czStarts, czSizes, czAt, czPort)
+      let czProgress = round(carouselProgress(czPos, czAt, czMax, czLooping) * 10000) / 10000
+      if czViews != value.inView or czProgress != value.progress
+        onMeasure(CarouselValue(value, inView=czViews, progress=czProgress))
+  action czSettled
+    if czMeasured and czDrag.phase == "idle"
+      let czIndex = carouselNearest(czPos, czSeen)
+      let czReason = czTouch ? "swipe" : "scroll"
+      czTouch = false
+      if czIndex >= 0 and czCheck < 0
+        if czIndex + 1 != value.page
+          czAsk(czIndex + 1, czReason, 0, value)
+        else if not value.dragFree and carouselAbs(carouselClamp(carouselAt(czPos, value.page - 1), 0, czMax) - czSeen) >= 1
+          czShown = 0
+          czReturning = true
+        else
+          czSnapping = true
+          czCentering = czLooping
+          if czDue
+            czDue = false
+            onPageChangeComplete(value.page)
+  action czKeyed(czK: string, czEvent: KeyboardEvent)
+    let czStep = carouselKeyStep(czK, czVertical, czRtl)
+    if not czEvent.altKey and not czEvent.ctrlKey and not czEvent.metaKey and not czEvent.shiftKey and czStep != 0 and value.pageCount > 0
+      preventDefault()
+      let czTarget = carouselKeyTarget(czStep, value.page, value.pageCount, value.loop)
+      let czLead = carouselLeaderOf(value, value.pageOf, czTarget)
+      let czMoves = value.focused >= 0 and czLead >= 0 and czLead != value.focused and czTarget != value.page
+      czAsk(czTarget, "list-navigation", (czStep == 1 or czStep == 0 - 1) ? czStep : 0, value)
+      if czTarget != value.page
+        czFocusTo = czMoves ? czLead : 0 - 1
+  action czPointer(czEvent: PointerEvent)
+    czTouch = czEvent.pointerType == "touch"
+    if czEvent.pointerType == "touch"
+      if not value.held
+        onMeasure(CarouselValue(value, held=true))
+  action czLifted(czEvent: PointerEvent)
+    if czEvent.pointerType == "touch" and value.held and czDrag.phase == "idle"
+      onMeasure(CarouselValue(value, held=false))
+  action czPanned(czDx: number, czDy: number)
+    let czX = czSumX + czDx
+    let czY = czSumY + czDy
+    czSumX = czX
+    czSumY = czY
+    let czAlong = czVertical ? czY : czRtl ? 0 - czX : czX
+    let czAcross = czVertical ? czX : czY
+    let czNext = czDrag.phase == "dragging" ? carouselDragTo(czDrag, czAlong, czSorted, czPort) : carouselDragAt(czAcross, czAlong, 4, czLeft, czSorted, czPort)
+    if czDrag.phase == "dragging" or (czDrag.phase == "idle" and czMeasured and value.drag and not czTouch and czNext.phase != "pending")
+      czDrag = czNext
+      if czNext.phase == "dragging"
+        czSnapping = false
+        czInstant = true
+        czLeft = carouselClamp(czNext.extent, 0, czMax)
+        czOver = czNext.extent - carouselClamp(czNext.extent, 0, czMax)
+        if not value.held
+          onMeasure(CarouselValue(value, held=true))
+  action czReleased(czVx: number, czVy: number)
+    let czWas = czDrag
+    czDrag = carouselIdle()
+    czSumX = 0
+    czSumY = 0
+    czOver = 0
+    if czWas.phase == "dragging"
+      let czBase = value.held ? CarouselValue(value, held=false) : value
+      if value.held
+        onMeasure(czBase)
+      let czFinger = (czVertical ? czVy : czRtl ? 0 - czVx : czVx) / 1000
+      if value.dragFree
+        let czTo = carouselFreeTarget(czWas, czFinger, czMax)
+        let czIndex = carouselNearest(czPos, czTo)
+        czInstant = false
+        czLeft = czTo
+        czShown = czIndex + 1
+        czAsk(czIndex + 1, "swipe", 0, czBase)
+      else
+        let czIndex = carouselAt(czVisual, carouselRelease(czWas, czFinger, czSorted, czPort, value.skipSnaps))
+        czAsk(czIndex + 1, "swipe", 0, czBase)
+        if czIndex + 1 == czBase.page
+          czShown = 0
+  view
+    column id=`${value.id}-viewport` testId=`${value.id}-viewport` tabindex=-1 position="relative" direction=(czRtl ? "rtl" : "ltr") width="100%" height=(czVertical ? height : "auto") min-width=0 overflow-x=(czVertical or not value.drag ? "hidden" : "auto") overflow-y=(czVertical and value.drag ? "auto" : "hidden") scroll-snap-type=(czSnapping and not value.dragFree ? (czVertical ? "y mandatory" : "x mandatory") : "none") scroll-behavior=(czInstant ? "auto" : "smooth") overscroll-behavior=(czVertical ? "auto contain" : "contain auto") user-select=(czDrag.phase == "dragging" ? "none" : "auto") scrollLeft=(czVertical ? 0 : czRtl ? 0 - czLeft : czLeft) scrollTop=(czVertical ? czLeft : 0) resize=czPortSized scroll=czScrolled scrollend=czSettled key=czKeyed pointerdown=czPointer pointerup=czLifted pan=czPanned panrelease=czReleased
+      row id=`${value.id}-content` testId=`${value.id}-content` aria-live=(value.playing ? "off" : "polite") flex-direction=(czVertical ? "column" : "row") gap=gap width="100%" height=(czVertical ? "100%" : "auto") translate=(czVertical ? `0px ${0 - round(czOver * 100) / 100}px` : `${(czRtl ? czOver : 0 - czOver)}px 0px`)
+        children
+      if czPort > 0 and (carouselSignature(value) != czKey or czPorts != czMeasuredPorts)
+        for czTry in [`${czTries}-${czPorts}`] key=czTry
+          box aria-hidden=true position="absolute" left=0 top=0 width=1 height=1 visibility="hidden" pointer-events="none" intersect=czSized
+      if czMeasured and czDrag.phase == "idle" and czCheck < 0 and czPending < 0 and value.page != czShown
+        box aria-hidden=true position="absolute" left=0 top=0 width=1 height=1 visibility="hidden" pointer-events="none" intersect=czRotate(true)
+      if czPending >= 0
+        for czTurn in [czPendings] key=czTurn
+          box testId=`${value.id}-turning` aria-hidden=true position="absolute" left=0 top=0 width=1 height=1 visibility="hidden" pointer-events="none" intersect=czPended
+      if czCentering
+        box testId=`${value.id}-recentering` aria-hidden=true position="absolute" left=0 top=0 width=1 height=1 visibility="hidden" pointer-events="none" intersect=czRotate(false)
+      if czCheck > 0
+        for czTurn in [czChecks] key=czTurn
+          box aria-hidden=true position="absolute" left=0 top=0 width=1 height=1 visibility="hidden" pointer-events="none" intersect=czChecked
+
+component CarouselItem
+  props
+    value: CarouselValue
+    index: number
+    label: string
+    basis: string
+    onMeasure: action
+  slot
+  state czLeaving = false
+  action czFocused(czEvent: FocusEvent)
+    czLeaving = false
+    if value.focused != index
+      onMeasure(CarouselValue(value, focused=index))
+  action czBlurred(czEvent: FocusEvent)
+    czLeaving = true
+  action czLeft(czEntry: IntersectionObserverEntry)
+    czLeaving = false
+    if value.focused == index
+      onMeasure(CarouselValue(value, focused=0 - 1))
+  action czSized(czW: number, czH: number)
+    onMeasure(CarouselValue(value, sized=value.sized + 1))
+  view
+    column id=carouselSlideId(value.id, index) testId=carouselSlideId(value.id, index) role="group" aria-label=carouselLabel(value, index, label) tabindex=-1 position="relative" flex-shrink=0 flex-grow=0 flex-basis=basis min-width=0 min-height=0 order=carouselMod(index - value.first + value.count, value.count) scroll-snap-align=carouselSnapAlign(value, index) scroll-snap-stop=(value.skipSnaps ? "normal" : "always") scroll-margin-left=(carouselVertical(value) or carouselRtl(value) ? "0px" : carouselSnapMargin(value, index)) scroll-margin-right=(carouselRtl(value) ? carouselSnapMargin(value, index) : "0px") scroll-margin-top=(carouselVertical(value) ? carouselSnapMargin(value, index) : "0px") inert=carouselHidden(value, index) aria-hidden=carouselHidden(value, index) focusin=czFocused focusout=czBlurred resize=czSized
+      children
+      if czLeaving
+        box aria-hidden=true position="absolute" left=0 top=0 width=1 height=1 visibility="hidden" pointer-events="none" intersect=czLeft
+
+component CarouselPrevious
+  props
+    id: string
+    label: string
+    value: CarouselValue
+    onPageChange: action
+    onPlayingChange: action
+  slot
+  action czPressed
+    if carouselCanStep(value, 0 - 1) and carouselStepTarget(value, 0 - 1) >= 1
+      if value.playing
+        onPlayingChange(carouselStopped(value), "previous-press")
+      onPageChange(CarouselValue(value, playing=false, page=carouselStepTarget(value, 0 - 1), heading=0 - 1), CarouselChange(page=carouselStepTarget(value, 0 - 1), from=value.page, reason="previous-press"))
+  view
+    button id=id testId=id aria-label=label aria-controls=`${value.id}-content` aria-disabled=(not carouselCanStep(value, 0 - 1)) press=czPressed
+      children
+
+component CarouselNext
+  props
+    id: string
+    label: string
+    value: CarouselValue
+    onPageChange: action
+    onPlayingChange: action
+  slot
+  action czPressed
+    if carouselCanStep(value, 1)
+      if value.playing
+        onPlayingChange(carouselStopped(value), "next-press")
+      onPageChange(CarouselValue(value, playing=false, page=carouselStepTarget(value, 1), heading=1), CarouselChange(page=carouselStepTarget(value, 1), from=value.page, reason="next-press"))
+  view
+    button id=id testId=id aria-label=label aria-controls=`${value.id}-content` aria-disabled=(not carouselCanStep(value, 1)) press=czPressed
+      children
+
+component CarouselIndicatorGroup
+  props
+    value: CarouselValue
+    label: string
+    onPageChange: action
+    onPlayingChange: action
+  slot
+  state czAt = 0
+  action czFocused(czEvent: FocusEvent)
+    czAt = match range(value.count + 1).filter(czP => czP >= 1 and czEvent.target == carouselIndicatorId(value.id, czP)).at(0) { case some(czP) => czP, case none => 0 }
+  action czKeyed(czK: string, czEvent: KeyboardEvent)
+    let czStep = carouselRadioStep(czK, value.direction == "rtl")
+    let czCount = value.pageCount > 0 ? min(value.pageCount, value.count) : value.count
+    if czStep != 0 and czEvent.shiftKey and not czEvent.altKey and not czEvent.ctrlKey and not czEvent.metaKey
+      preventDefault()
+    if czAt >= 1 and czStep != 0 and czCount > 0 and not czEvent.altKey and not czEvent.ctrlKey and not czEvent.metaKey and not czEvent.shiftKey
+      preventDefault()
+      let czTarget = carouselIndicatorTarget(czStep, min(czAt, czCount), czCount)
+      if czTarget != czAt
+        focus(carouselIndicatorId(value.id, czTarget))
+        czAt = czTarget
+        if value.playing
+          onPlayingChange(carouselStopped(value), "list-navigation")
+        if czTarget != value.page
+          onPageChange(CarouselValue(value, playing=false, page=czTarget, heading=0), CarouselChange(page=czTarget, from=value.page, reason="list-navigation"))
+  view
+    row id=`${value.id}-indicators` testId=`${value.id}-indicators` role="tablist" aria-label=label tabindex=-1 focusin=czFocused key=czKeyed flex-wrap="wrap"
+      children
+
+component CarouselIndicator
+  props
+    value: CarouselValue
+    page: number
+    label: string
+    onPageChange: action
+    onPlayingChange: action
+  slot
+  action czPressed
+    if page > 0
+      focus(carouselIndicatorId(value.id, page))
+      if value.playing
+        onPlayingChange(carouselStopped(value), "item-press")
+      if page != value.page
+        onPageChange(CarouselValue(value, playing=false, page=carouselClampPage(value, page), heading=0), CarouselChange(page=carouselClampPage(value, page), from=value.page, reason="item-press"))
+  view
+    button id=carouselIndicatorId(value.id, page) testId=carouselIndicatorId(value.id, page) role="tab" aria-label=label aria-selected=(page == value.page) aria-controls=carouselSlidesOf(value, page) tabindex=(page == value.page ? 0 : -1) display=(value.pageCount > 0 and page > value.pageCount ? "none" : "flex") press=czPressed
+      children
+
+component CarouselPlayToggle
+  props
+    id: string
+    label: string
+    value: CarouselValue
+    onPlayingChange: action
+  slot
+  action czPressed
+    onPlayingChange(CarouselValue(value, playing=not value.playing), "toggle-press")
+  view
+    button id=id testId=id aria-label=label aria-controls=`${value.id}-content` press=czPressed
+      children
+
+component CarouselRotation
+  props
+    carousels: CarouselValue[]
+    onRotate: action
+  resource czPage = exactPage() as shape CarouselPageState
+  state czTimers: CarouselTimer[] = []
+  state czPages: number[] = []
+  action czSync
+    let czNow = performanceNow()
+    let czHidden = czPage.visibilityState == "hidden"
+    czTimers = range(carousels.length).map(czI => carouselTimerSync(match czTimers.at(czI) { case some(czT) => czT, case none => carouselTimer() }, match carousels.at(czI) { case some(czV) => czV, case none => carouselValue("", 0) }, czHidden, carouselAt(czPages, czI) != (match carousels.at(czI) { case some(czV) => czV.page, case none => 0 }), czNow))
+    czPages = carousels.map(czV => czV.page)
+  action czTick
+    let czNow = performanceNow()
+    let czI = match range(carousels.length).filter(czK => match czTimers.at(czK) { case some(czT) => czT.armed and czNow >= carouselTimerDue(czT), case none => false }).at(0) { case some(czK) => czK, case none => 0 - 1 }
+    let czV = match carousels.at(czI) { case some(czC) => czC, case none => carouselValue("", 0) }
+    if czI >= 0
+      czTimers = czTimers.map((czT, czK) => czK == czI ? carouselTimerTick(czT, czV.interval, czNow) : czT)
+      if czV.pageCount > 0 and carouselRotated(czV).page != czV.page
+        onRotate(czI, carouselRotated(czV), CarouselChange(page=carouselRotated(czV).page, from=czV.page, reason="timeout"))
+  action czKick(czW: number, czH: number)
+    czTick()
+  task czClock when czTimers.filter(czT => czT.armed).length > 0
+    every(frame, czTick)
+  task czWatch key=carousels.map(czV => `${czV.page}|${czV.playing}|${czV.interval}|${czV.hovered}|${czV.held}|${czV.offscreen}|${czPage.visibilityState}`).join(",")
+    change(czSync)
+  view
+    column display="none" resize=czKick
+
+shape CarouselPageState
+  hasFocus: bool
+  visibilityState: string

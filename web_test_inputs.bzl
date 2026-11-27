@@ -56,6 +56,15 @@ WEB_TEST_CONTRACTS = {
         "roving.contract",
         "select.contract",
     ],
+    "carousel": [
+        "carousel.contract",
+    ],
+    "carousel-alone": [
+        "carousel.contract",
+    ],
+    "carousel-names": [
+        "carousel.contract",
+    ],
     "checkbox": [
         "checkbox.contract",
         "field.contract",
@@ -171,6 +180,21 @@ WEB_TEST_CONTRACTS = {
         "hover-card.contract",
         "popover.contract",
         "tooltip.contract",
+    ],
+    "image-cropper": [
+        "image-cropper.contract",
+        "image.contract",
+    ],
+    "image-cropper-alone": [
+        "image-cropper.contract",
+        "image.contract",
+    ],
+    "image-cropper-names": [
+        "image-cropper.contract",
+        "image.contract",
+    ],
+    "image-cropper-save": [
+        "image.contract",
     ],
     "input": [
         "alert-dialog.contract",
@@ -336,6 +360,7 @@ WEB_TEST_CONTRACTS = {
         "avatar.contract",
         "button.contract",
         "calendar.contract",
+        "carousel.contract",
         "checkbox.contract",
         "collapsible.contract",
         "color-math.contract",
@@ -351,6 +376,8 @@ WEB_TEST_CONTRACTS = {
         "file-input.contract",
         "focus.contract",
         "hover-card.contract",
+        "image-cropper.contract",
+        "image.contract",
         "index.contract",
         "input.contract",
         "label.contract",
@@ -388,6 +415,7 @@ WEB_TEST_CONTRACTS = {
         "tooltip.contract",
         "tree.contract",
         "trigger-menu.contract",
+        "waterfall.contract",
     ],
     "toggle": [
         "listbox.contract",
@@ -436,5 +464,19 @@ WEB_TEST_CONTRACTS = {
         "listbox.contract",
         "popover.contract",
         "trigger-menu.contract",
+    ],
+    "waterfall": [
+        "listbox.contract",
+        "number.contract",
+        "roving.contract",
+        "tree.contract",
+        "waterfall.contract",
+    ],
+    "waterfall-alone": [
+        "listbox.contract",
+        "number.contract",
+        "roving.contract",
+        "tree.contract",
+        "waterfall.contract",
     ],
 }

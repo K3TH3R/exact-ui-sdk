@@ -1,0 +1,19 @@
+use Waterfall, WaterfallItem, waterfallFormat from "exact-ui-sdk/waterfall"
+
+component Fixture
+  state items = [WaterfallItem(value="document", label="GET /", start=0, duration=1000, level=1, branch=false, cells=["200"], barLabel=""), WaterfallItem(value="styles", label="GET /app.css", start=120, duration=340, level=2, branch=false, cells=["200"], barLabel="")]
+  state value = ""
+  state expanded: string[] = []
+  state heard = ""
+  action key(next: string)
+    value = next
+    heard = `selected ${next}`
+  action e(next: string[])
+    expanded = next
+    heard = `expanded ${next.join(",")}`
+  action next(v: string, n: number)
+    heard = `highlighted ${v} ${n}`
+  view
+    column testId="page-root" gap=8 padding=16
+      Waterfall(id="requests", label="Requests", items=items, range=[], value=value, expanded=expanded, format=waterfallFormat(), template="9rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=key, onExpandedChange=e, onHighlight=next)
+      text heard testId="heard"
