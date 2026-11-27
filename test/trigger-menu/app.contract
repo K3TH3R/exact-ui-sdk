@@ -13,7 +13,7 @@ fn fixtureTriggers(): TriggerRule[] = [TriggerRule(char="@", boundary="word", sp
 
 component Fixture
   state page = ""
-  derive pages = ["message", "message input", "message empty", "message noauto", "message noloop", "message twice", "message grouped", "message disabled", "message bottom", "message tall"]
+  derive pages = ["message", "message input", "message empty", "message noauto", "message noloop", "message twice", "message grouped", "message disabled", "message bottom", "message tall", "message caret", "message nobody"]
   action showPage(name: string)
     page = name
   view
@@ -36,18 +36,25 @@ component MessagePage
   state second = ""
   state lastAction = ""
   state openText = ""
+  state openCount = 0
   state queryText = ""
   state secondAction = ""
   action edited(next: string)
     text = next
+    setRangeText("order-log", `change:${next};`, 100000, 100000, "end")
   action secondEdited(next: string)
     second = next
   action selected(value: string)
     lastAction = `select:${value}:`
+    setRangeText("order-log", `select:${value};`, 100000, 100000, "end")
+    if flagOn(config, "caret")
+      setSelectionRange("message", 0, 0)
   action secondSelected(value: string)
     secondAction = `select:${value}:`
   action opened(open: bool)
     openText = open ? "true" : "false"
+    setRangeText("order-log", `open:${open ? "true" : "false"};`, 100000, 100000, "end")
+    openCount = openCount + 1
   action queried(query: string)
     queryText = query
   state secondQuery = ""
@@ -65,7 +72,7 @@ component MessagePage
       if flagOn(config, "bottom")
         box testId="spacer" height="calc(100vh - 230px)"
       button "Before" testId="before"
-      TriggerMenu(id="message", label="Message", placeholder="Type @ to mention someone…", value=text, multiline=(not flagOn(config, "input")), triggers=fixtureTriggers(), items=(flagOn(config, "grouped") ? groupedItems() : fixtureItems()), groups=fixtureGroups(), autoHighlight=(not flagOn(config, "noauto")), loop=(not flagOn(config, "noloop")), empty=(flagOn(config, "empty") ? "No matches" : ""), disabled=flagOn(config, "disabled"), onChange=edited, onSelect=selected, onQueryChange=queried, onOpenChange=opened)
+      TriggerMenu(id="message", label="Message", placeholder="Type @ to mention someone…", value=text, multiline=(not flagOn(config, "input")), triggers=fixtureTriggers(), items=(flagOn(config, "grouped") ? groupedItems() : flagOn(config, "nobody") ? fixtureItems().concat([person("", "Nobody", false)]) : fixtureItems()), groups=fixtureGroups(), autoHighlight=(not flagOn(config, "noauto")), loop=(not flagOn(config, "noloop")), empty=(flagOn(config, "empty") ? "No matches" : ""), disabled=flagOn(config, "disabled"), onChange=edited, onSelect=selected, onQueryChange=queried, onOpenChange=opened)
       if flagOn(config, "twice")
         TriggerMenu(id="second", label="Second", placeholder="", value=second, multiline=true, triggers=fixtureTriggers(), items=fixtureItems(), groups=[], autoHighlight=true, loop=true, empty="", disabled=false, onChange=secondEdited, onSelect=secondSelected, onQueryChange=secondIgnored, onOpenChange=secondOpened)
       input id="message-subject" testId="message-subject" aria-label="Subject" value=""
@@ -79,8 +86,10 @@ component MessagePage
         button "Write @al" testId="write-mention" press=setMention
       text lastAction testId="last-action" role="status" aria-label="Last action"
       text openText testId="open" role="status" aria-label="Open"
+      text `${openCount}` testId="open-count"
       text queryText testId="query" role="status" aria-label="Query"
       text text testId="value" role="status" aria-label="Value"
+      input id="order-log" testId="order-log" aria-label="Callback order" tabindex=-1 value=""
 
 shape CorpusRules
   rules: TriggerRule[]

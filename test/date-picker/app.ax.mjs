@@ -32,6 +32,18 @@ const corpusCheck = (kinds, what) => async ({ tap, evaluate, equal }) => {
 };
 
 export default [
+  ...['single', 'range'].map((mode) => ({
+    name: `DatePicker ${mode === 'range' ? 'range ' : ''}plain picker keeps its dialog open as focus moves to a control its caller puts in it with an ID starting with <id>-preset-`,
+    async run(s) {
+      await open(s, `mode=${mode};extra`);
+      await s.tap('dp-trigger');
+      s.equal([(await popup(s)).shown, await s.evaluate(`document.getElementById('dp-content').contains(document.getElementById('dp-preset-extra'))`)], [true, true], 'the dialog open, holding the caller\'s control');
+      const log = await s.text('picker-open-log');
+      await s.focus('dp-preset-extra');
+      await s.wait(80);
+      s.equal([(await popup(s)).shown, await s.focusedId(), await s.text('picker-open-log')], [true, 'dp-preset-extra', log], 'the dialog, focus and the open changes after focus moves to the caller\'s control');
+    },
+  })),
   {
     name: 'DatePicker reads typed text as upstream\'s parseDate does over every text in the recorded corpus, and writes dates and its format hint as upstream does',
     run: corpusCheck(['parse', 'text', 'hint'], 'readings, dates written and hints'),

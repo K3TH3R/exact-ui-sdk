@@ -180,78 +180,85 @@ component TriggerMenu
   state memory = triggerFresh(value)
   derive optionPrefix = `${id}-option-`
   derive contentId = `${id}-content`
-  action commit(r: TriggerResult)
-    if r.place and multiline
-      let placed = triggerPlaced(r.memory, rangeFrame(id, r.memory.at, r.memory.at), frame(`${id}-field`))
-      memory = placed
-      if placed.open and not r.start.open
-        showPopover(contentId, source=(placed.placed ? `${id}-anchor` : `${id}-field`))
+  action commit(tmResult: TriggerResult)
+    if tmResult.place and multiline
+      let tmPlaced = triggerPlaced(tmResult.memory, rangeFrame(id, tmResult.memory.at, tmResult.memory.at), frame(`${id}-field`))
+      memory = tmPlaced
+      if tmPlaced.open and not tmResult.start.open
+        showPopover(contentId, source=(tmPlaced.placed ? `${id}-anchor` : `${id}-field`))
     else
-      memory = r.memory
-      if r.memory.open and not r.start.open
-        showPopover(contentId, source=(multiline and r.memory.placed ? `${id}-anchor` : `${id}-field`))
-    if r.prevent
+      memory = tmResult.memory
+      if tmResult.memory.open and not tmResult.start.open
+        showPopover(contentId, source=(multiline and tmResult.memory.placed ? `${id}-anchor` : `${id}-field`))
+    if tmResult.prevent
       preventDefault()
-    if r.start.open and not r.memory.open
+    if tmResult.start.open and not tmResult.memory.open
       hidePopover(contentId)
-    if r.changed
-      onChange(r.memory.text)
-    if r.memory.active and r.memory.query != r.start.query
-      onQueryChange(r.memory.query)
-    if r.memory.open != r.start.open
-      onOpenChange(r.memory.open)
-    if r.insert != ""
-      setRangeText(id, r.insert, r.from, r.to, "end")
-    if r.chosen != ""
-      onSelect(r.chosen)
-    if r.memory.open and r.memory.highlighted != "" and r.memory.highlighted != r.start.highlighted
-      scrollIntoView(`${optionPrefix}${listboxPart(r.memory.highlighted)}`, block="nearest", behavior="instant")
-  action typed(text: string, e: InputEvent)
-    commit(triggerInput(items, triggers, memory, text, e.selectionStart, e.selectionEnd, e.inputType, e.isComposing, autoHighlight, empty != ""))
-  action moved(e: InputEvent)
-    commit(triggerSelected(items, memory, triggers, e.value, e.selectionStart, e.selectionEnd, autoHighlight, empty != ""))
-  action keyed(v: TriggerView, k: string, e: KeyboardEvent)
-    commit(triggerKey(items, triggers, v, memory, k, TriggerKeys(shift=e.shiftKey, ctrl=e.ctrlKey, alt=e.altKey, meta=e.metaKey, composing=e.isComposing), autoHighlight, loop, empty != ""))
-  action pressed(v: TriggerView, key: string)
-    commit(triggerPress(v, memory, key))
-  action hovered(v: TriggerView, key: string, disabled: bool, e: PointerEvent)
-    if e.pointerType != "touch"
-      commit(triggerHover(v, memory, key, disabled))
-  action reposition(width: number, height: number)
+    if tmResult.changed
+      onChange(tmResult.memory.text)
+    if tmResult.memory.active and tmResult.memory.query != tmResult.start.query
+      onQueryChange(tmResult.memory.query)
+    if tmResult.memory.open != tmResult.start.open
+      onOpenChange(tmResult.memory.open)
+    if tmResult.insert != ""
+      setRangeText(id, tmResult.insert, tmResult.from, tmResult.to, "end")
+    if tmResult.chosen != ""
+      onSelect(tmResult.chosen)
+    if tmResult.memory.open and tmResult.memory.highlighted != "" and tmResult.memory.highlighted != tmResult.start.highlighted
+      scrollIntoView(`${optionPrefix}${listboxPart(tmResult.memory.highlighted)}`, block="nearest", behavior="instant")
+  action typed(tmText: string, tmEvent: InputEvent)
+    commit(triggerInput(items, triggers, memory, tmText, tmEvent.selectionStart, tmEvent.selectionEnd, tmEvent.inputType, tmEvent.isComposing, autoHighlight, empty != ""))
+  action moved(tmEvent: InputEvent)
+    commit(triggerSelected(items, memory, triggers, tmEvent.value, tmEvent.selectionStart, tmEvent.selectionEnd, autoHighlight, empty != ""))
+  action keyed(tmView: TriggerView, tmKey: string, tmEvent: KeyboardEvent)
+    commit(triggerKey(items, triggers, tmView, memory, tmKey, TriggerKeys(shift=tmEvent.shiftKey, ctrl=tmEvent.ctrlKey, alt=tmEvent.altKey, meta=tmEvent.metaKey, composing=tmEvent.isComposing), autoHighlight, loop, empty != ""))
+  action pressed(tmView: TriggerView, tmChoice: string)
+    let tmPressed = triggerPress(tmView, memory, tmChoice)
+    if tmPressed.insert != ""
+      memory = tmPressed.memory
+      if tmPressed.start.open
+        hidePopover(contentId)
+        onOpenChange(false)
+      setRangeText(id, tmPressed.insert, tmPressed.from, tmPressed.to, "end")
+      if tmPressed.chosen != ""
+        onSelect(tmPressed.chosen)
+  action hovered(tmView: TriggerView, tmChoice: string, tmOff: bool, tmEvent: PointerEvent)
+    if tmEvent.pointerType != "touch"
+      commit(triggerHover(tmView, memory, tmChoice, tmOff))
+  action reposition(tmWidth: number, tmHeight: number)
     if memory.active and memory.open and memory.placed
       memory = triggerPlaced(memory, rangeFrame(id, memory.at, memory.at), frame(`${id}-field`))
-  action left(v: TriggerView, e: FocusEvent)
-    match e.relatedTarget
-      case some(other)
-        if memory.active and not triggerOwnPart(id, v, other)
-          commit(triggerLeave(memory))
-      case none
-        if memory.active
-          commit(triggerLeave(memory))
+  action left(tmView: TriggerView, tmEvent: FocusEvent)
+    if memory.active and match tmEvent.relatedTarget { case some(tmOther) => not triggerOwnPart(id, tmView, tmOther), case none => true }
+      let tmLeft = triggerLeave(memory)
+      memory = tmLeft.memory
+      if tmLeft.start.open
+        hidePopover(contentId)
+        onOpenChange(false)
   view
-    for v in [TriggerView(entries=triggerEntries(items, triggers, memory), memory=memory)] key="view"
-      for u in [listboxRunsOf(triggerRowsOf(v.entries, memory.highlighted), groups)] key="runs"
-        column id=`${id}-root` testId=`${id}-root` gap=4 min-width=0 focusout=left(v)
+    for tmView in [TriggerView(entries=triggerEntries(items, triggers, memory), memory=memory)] key="view"
+      for tmRuns in [listboxRunsOf(triggerRowsOf(tmView.entries, memory.highlighted), groups)] key="runs"
+        column id=`${id}-root` testId=`${id}-root` gap=4 min-width=0 focusout=left(tmView)
           Label(id=`${id}-label`, control=id, label=label, disabled=disabled)
           column id=`${id}-field` testId=`${id}-field` min-width=0 position="relative"
             row id=`${id}-anchor` testId=`${id}-anchor` aria-hidden=true position="absolute" left=`${memory.x}px` top=`${memory.y}px` width=1 height=`${memory.h}px` pointer-events="none"
             if multiline
-              textarea id=id testId=id resize=reposition scroll=reposition value=value placeholder=placeholder aria-labelledby=`${id}-label` aria-haspopup="listbox" aria-controls=(memory.open ? `${id}-list` : "") aria-activedescendant=(memory.open and memory.navigated and memory.highlighted != "" ? `${optionPrefix}${listboxPart(memory.highlighted)}` : "") disabled=disabled input=typed selectionchange=moved key=keyed(v) min-height="4rem" min-width=0 padding=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8
+              textarea id=id testId=id resize=reposition scroll=reposition value=value placeholder=placeholder aria-labelledby=`${id}-label` aria-haspopup="listbox" aria-controls=(memory.open ? `${id}-list` : "") aria-activedescendant=(memory.open and memory.navigated and memory.highlighted != "" ? `${optionPrefix}${listboxPart(memory.highlighted)}` : "") disabled=disabled input=typed selectionchange=moved key=keyed(tmView) min-height="4rem" min-width=0 padding=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8
             else
-              input id=id testId=id role="combobox" value=value placeholder=placeholder autocomplete="off" autocapitalize="none" spellcheck=false aria-labelledby=`${id}-label` aria-expanded=memory.open aria-controls=(memory.open ? `${id}-list` : "") aria-activedescendant=(memory.open and memory.navigated and memory.highlighted != "" ? `${optionPrefix}${listboxPart(memory.highlighted)}` : "") disabled=disabled input=typed selectionchange=moved key=keyed(v) min-width=0 padding=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8
+              input id=id testId=id role="combobox" value=value placeholder=placeholder autocomplete="off" autocapitalize="none" spellcheck=false aria-labelledby=`${id}-label` aria-expanded=memory.open aria-controls=(memory.open ? `${id}-list` : "") aria-activedescendant=(memory.open and memory.navigated and memory.highlighted != "" ? `${optionPrefix}${listboxPart(memory.highlighted)}` : "") disabled=disabled input=typed selectionchange=moved key=keyed(tmView) min-width=0 padding=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8
           column id=contentId testId=contentId popover="manual" retainFocus=true position-area=popoverArea("bottom", "start") position-try-fallbacks=popoverFlips("bottom", "start") margin=0 margin-top=popoverMarginTop("bottom", "start", 4) margin-bottom=popoverMarginBottom("bottom", "start", 4) margin-left=popoverMarginLeft("bottom", "start", 4) margin-right=popoverMarginRight("bottom", "start", 4) padding=4 gap=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(12rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))"
-            text (memory.open and v.entries.length == 0 ? empty : "") id=`${id}-empty` testId=`${id}-empty`
+            text (memory.open and tmView.entries.length == 0 ? empty : "") id=`${id}-empty` testId=`${id}-empty`
             column id=`${id}-list` testId=`${id}-list` role="listbox" aria-labelledby=`${id}-label` gap=2 overflow-y="auto" max-height="240px"
-              for run in u key=run.key
-                if not run.first
+              for tmRun in tmRuns key=tmRun.key
+                if not tmRun.first
                   row role="none" aria-hidden=true height=1 margin-top=2 margin-bottom=2 background-color="-exact-separator"
-                if run.group == ""
-                  for item in run.rows key=item.value
-                    row id=`${optionPrefix}${item.part}` testId=`${optionPrefix}${item.part}` role="option" aria-selected=item.selected aria-disabled=item.disabled tabindex=-1 retainFocus=true press=pressed(v, item.value) pointermove=hovered(v, item.value, item.disabled) padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=(item.disabled ? 0.5 : 1) background-color=(item.selected ? "-exact-separator" : "transparent")
-                      text item.label
+                if tmRun.group == ""
+                  for tmItem in tmRun.rows key=tmItem.value
+                    row id=`${optionPrefix}${tmItem.part}` testId=`${optionPrefix}${tmItem.part}` role="option" aria-selected=tmItem.selected aria-disabled=tmItem.disabled tabindex=-1 retainFocus=true press=pressed(tmView, tmItem.value) pointermove=hovered(tmView, tmItem.value, tmItem.disabled) padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=(tmItem.disabled ? 0.5 : 1) background-color=(tmItem.selected ? "-exact-separator" : "transparent")
+                      text tmItem.label
                 else
-                  column id=`${id}-group-${run.part}` testId=`${id}-group-${run.part}` role="group" aria-labelledby=`${id}-grouplabel-${run.part}` gap=2
-                    text run.label id=`${id}-grouplabel-${run.part}` testId=`${id}-grouplabel-${run.part}` font="-exact-footnote" padding-left=8
-                    for item in run.rows key=item.value
-                      row id=`${optionPrefix}${item.part}` testId=`${optionPrefix}${item.part}` role="option" aria-selected=item.selected aria-disabled=item.disabled tabindex=-1 retainFocus=true press=pressed(v, item.value) pointermove=hovered(v, item.value, item.disabled) padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=(item.disabled ? 0.5 : 1) background-color=(item.selected ? "-exact-separator" : "transparent")
-                        text item.label
+                  column id=`${id}-group-${tmRun.part}` testId=`${id}-group-${tmRun.part}` role="group" aria-labelledby=`${id}-grouplabel-${tmRun.part}` gap=2
+                    text tmRun.label id=`${id}-grouplabel-${tmRun.part}` testId=`${id}-grouplabel-${tmRun.part}` font="-exact-footnote" padding-left=8
+                    for tmItem in tmRun.rows key=tmItem.value
+                      row id=`${optionPrefix}${tmItem.part}` testId=`${optionPrefix}${tmItem.part}` role="option" aria-selected=tmItem.selected aria-disabled=tmItem.disabled tabindex=-1 retainFocus=true press=pressed(tmView, tmItem.value) pointermove=hovered(tmView, tmItem.value, tmItem.disabled) padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=(tmItem.disabled ? 0.5 : 1) background-color=(tmItem.selected ? "-exact-separator" : "transparent")
+                        text tmItem.label

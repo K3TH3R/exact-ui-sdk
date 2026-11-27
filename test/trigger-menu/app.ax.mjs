@@ -199,6 +199,60 @@ export default [
     },
   },
   {
+    name: 'Trigger Menu a click on a person reports the list closing, then the inserted text, then the choice, closes the list and ends the match, so the next trigger starts a new query',
+    async run(t) {
+      await open(t);
+      await t.focus(FIELD);
+      await type(t, 'hi @b');
+      t.equal([await shown(t), await t.statusText('Open'), await t.statusText('Query'), await t.text('open-count')], [true, 'true', 'b', '1'], 'the list, the reported opening, the query and the open changes before the click');
+      await t.evaluate(`document.getElementById('order-log').value = ''`);
+      await t.mouseClickOn('message-option-bob');
+      t.equal(await t.value('order-log'), 'open:false;change:hi @Bob Jones ;select:bob;', 'the callbacks the caller heard, in the order their commands ran');
+      t.equal([await t.value(FIELD), await shown(t), await t.statusText('Open'), await t.text('open-count'), await optionNames(t), await t.attribute(FIELD, 'aria-controls')], ['hi @Bob Jones ', false, 'false', '2', [], ''], 'the text, the list, the reported closing, reported once, the options and the field\'s list reference after the click');
+      await type(t, '@ca');
+      t.equal([await shown(t), await t.statusText('Open'), await t.statusText('Query'), await optionNames(t)], [true, 'true', 'ca', ['Carol White']], 'the list, the reported opening, the query and the options of the next trigger');
+    },
+  },
+  {
+    name: 'Trigger Menu a click on a person inserts it before the caller hears the choice, so a selection the caller sets then stays',
+    async run(t) {
+      await open(t, 'message caret');
+      await t.focus(FIELD);
+      await type(t, 'hi @');
+      await t.mouseClickOn('message-option-bob');
+      t.equal([await t.value(FIELD), await t.evaluate(`[document.getElementById('message').selectionStart, document.getElementById('message').selectionEnd]`)], ['hi @Bob Jones ', [0, 0]], 'the text and the selection the caller set after the click');
+    },
+  },
+  {
+    name: 'Trigger Menu a click on an enabled option whose value is empty inserts it and closes the list, as upstream does',
+    async run(t) {
+      await open(t, 'message nobody');
+      await t.focus(FIELD);
+      await type(t, '@Nob');
+      t.equal([await shown(t), await optionNames(t)], [true, ['Nobody']], 'the list and its options after @Nob');
+      const option = await t.evaluate(`[...document.querySelectorAll('#message-list [role="option"]')].find((el) => el.textContent === 'Nobody').dataset.testid`);
+      await t.mouseClickOn(option);
+      t.equal([await t.value(FIELD), await shown(t), await t.statusText('Open'), await t.statusText('Last action'), await t.focusedId()], ['@Nobody ', false, 'false', '', FIELD], 'the text, the list, the reported closing, the choice reported and focus after the click');
+    },
+  },
+  {
+    name: 'Trigger Menu a click on a disabled person, or on the message of an empty list, chooses nothing and leaves the list open',
+    async run(t) {
+      await open(t);
+      await t.focus(FIELD);
+      await type(t, '@da');
+      await t.mouseClickOn('message-option-dan');
+      t.equal([await t.value(FIELD), await shown(t), await t.statusText('Open'), await t.statusText('Last action'), await optionNames(t), await t.focusedId()], ['@da', true, 'true', '', ['Dan Brown'], FIELD], 'the text, the list, the reported opening, the choice, the options and focus after a click on the disabled Dan Brown');
+      await scriptClick(t, 'back');
+      await open(t, 'message empty');
+      await t.focus(FIELD);
+      await type(t, '@zz');
+      t.equal([await shown(t), await optionNames(t)], [true, []], 'the empty list open after @zz');
+      await t.mouseClickOn('message-empty');
+      t.equal([await t.value(FIELD), await shown(t), await t.statusText('Open'), await t.statusText('Last action')], ['@zz', true, 'true', ''], 'the text, the list, the reported opening and the choice after a click on the empty message');
+    },
+  },
+  {
     name: 'Trigger Menu Escape closes the list and keeps the text and focus, and the dismissed match stays closed through caret moves, typing and clicks',
     async run(t) {
       await open(t);

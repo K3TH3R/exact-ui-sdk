@@ -380,6 +380,16 @@ export default [
     },
   },
   {
+    name: 'Popover asked for the top side opens above its trigger, its bottom edge at or above the trigger\'s top',
+    async run({ tap, mouseClickOn, boxOf, equal }) {
+      await tap('page-popover-top');
+      await mouseClickOn('profile-trigger');
+      const popup = await boxOf('profile-content');
+      const anchor = await boxOf('profile-trigger');
+      equal([anchor.y > popup.height + 8, popup.height > 0, popup.y + popup.height <= anchor.y + 0.5], [true, true, true], `the popover from ${popup.y} to ${popup.y + popup.height} above the trigger whose top is ${anchor.y}`);
+    },
+  },
+  {
     name: 'Popover asked for the left side of a trigger near the bottom-left corner, aligned to its start, opens on the right side rather than over the trigger, in a window as wide as upstream\'s',
     async run({ tap, mouseClickOn, boxOf, evaluate, carrierCall, wait, equal }) {
       await carrierCall('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });

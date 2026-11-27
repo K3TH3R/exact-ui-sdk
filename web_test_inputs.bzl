@@ -11,6 +11,7 @@ WEB_TEST_CONTRACTS = {
     "alert-dialog": [
         "alert-dialog.contract",
         "button.contract",
+        "dialog.contract",
         "field.contract",
         "input.contract",
         "label.contract",
@@ -460,6 +461,12 @@ WEB_TEST_CONTRACTS = {
         "tree.contract",
     ],
     "trigger-menu": [
+        "label.contract",
+        "listbox.contract",
+        "popover.contract",
+        "trigger-menu.contract",
+    ],
+    "trigger-menu-names": [
         "label.contract",
         "listbox.contract",
         "popover.contract",

@@ -14,7 +14,7 @@ shape EditorConfig
   largeStep: number
   width: string
 
-fn editorConfig(name: string, saved: number[]): EditorConfig = EditorConfig(orientation=(name == "resizable-vertical" or name == "resizable-vertical-disabled" ? "vertical" : name == "resizable-typo" ? "sideways" : "horizontal"), direction=(name == "resizable-rtl" ? "rtl" : "ltr"), disabled=(name == "resizable-disabled" or name == "resizable-vertical-disabled"), mode=(name == "resizable-lock" ? "lock" : name == "resizable-remove" ? "remove" : name == "resizable-ignore" ? "ignore" : name == "resizable-cancel" ? "cancel" : name == "resizable-locked" ? "locked" : name == "resizable-saved" ? "save" : ""), start=(name == "resizable-15-60-25" ? [15, 60, 25] : name == "resizable-20-50-30" ? [20, 50, 30] : name == "resizable-saved" ? saved : []), step=(name == "resizable-steps" ? 5 : 1), largeStep=(name == "resizable-steps" ? 12 : 10), width=(name == "resizable-narrow" ? "600px" : "800px"))
+fn editorConfig(name: string, saved: number[]): EditorConfig = EditorConfig(orientation=(name == "resizable-vertical" or name == "resizable-vertical-disabled" ? "vertical" : name == "resizable-typo" ? "sideways" : "horizontal"), direction=(name == "resizable-rtl" ? "rtl" : "ltr"), disabled=(name == "resizable-disabled" or name == "resizable-vertical-disabled"), mode=(name == "resizable-lock" ? "lock" : name == "resizable-lock-handle" ? "lock-handle" : name == "resizable-remove" ? "remove" : name == "resizable-ignore" ? "ignore" : name == "resizable-cancel" ? "cancel" : name == "resizable-locked" ? "locked" : name == "resizable-saved" ? "save" : ""), start=(name == "resizable-15-60-25" ? [15, 60, 25] : name == "resizable-20-50-30" ? [20, 50, 30] : name == "resizable-saved" ? saved : []), step=(name == "resizable-steps" ? 5 : 1), largeStep=(name == "resizable-steps" ? 12 : 10), width=(name == "resizable-narrow" ? "600px" : "800px"))
 
 component Fixture
   state page = "all"
@@ -217,6 +217,7 @@ component Fixture
         button "Right-to-left resizable page" testId="page-resizable-rtl" press=showPage("resizable-rtl")
         button "Resizable page that saves its layout" testId="page-resizable-saved" press=showPage("resizable-saved")
         button "Resizable page whose caller disables the editor at 35" testId="page-resizable-lock" press=showPage("resizable-lock")
+        button "Resizable page whose caller disables Resize preview at 35" testId="page-resizable-lock-handle" press=showPage("resizable-lock-handle")
         button "Resizable page whose caller removes the editor at 35" testId="page-resizable-remove" press=showPage("resizable-remove")
         button "Resizable page filling the window width" testId="page-resizable-fluid" press=showPage("resizable-fluid")
         button "Resizable page of 56 panels" testId="page-resizable-many-56" press=showPage("resizable-many-56")
@@ -240,6 +241,8 @@ component EditorPage
     last = `editor:${layoutText(next)}:${reason}`
     if config.mode == "lock" and round(match next.sizes.at(0) { case some(v) => v, case none => 0 }) >= 35
       editor = ResizableGroup(next, disabled=true)
+    else if config.mode == "lock-handle" and round(match next.sizes.at(2) { case some(v) => v, case none => 0 }) >= 35
+      editor = ResizableGroup(next, locked=[false, true])
     else if config.mode == "remove" and (match next.sizes.at(0) { case some(v) => v, case none => 0 }) >= 35
       editor = next
       shown = false

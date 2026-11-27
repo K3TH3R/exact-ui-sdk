@@ -43,6 +43,8 @@ component Fixture
         GuardPage(mode="leave")
       else if page == "slider-lock"
         GuardPage(mode="lock")
+      else if page == "slider-disable"
+        GuardPage(mode="disable")
       else if page == "slider-corpus"
         CorpusPage()
       else if page == "slider-kitchen-sink"
@@ -55,6 +57,7 @@ component Fixture
         button "Slider page inside a pressable card" testId="page-slider-card" press=showPage("slider-card")
         button "Slider page whose caller removes Volume at 70" testId="page-slider-leave" press=showPage("slider-leave")
         button "Slider page whose caller makes Volume read-only at 60" testId="page-slider-lock" press=showPage("slider-lock")
+        button "Slider page whose caller disables Volume at 60" testId="page-slider-disable" press=showPage("slider-disable")
         button "Slider page" testId="page-slider" press=showPage("slider")
         button "Slider page at 99" testId="page-slider-volume-99" press=showPage("slider-volume-99")
         button "Slider page priced 49 to 51" testId="page-slider-price-49-51" press=showPage("slider-price-49-51")
@@ -222,19 +225,29 @@ component GuardPage
   state loud = 50
   state shown = true
   state locked = false
+  state price = [20, 50]
+  state priceLocked = false
   state commits: string[] = []
   action changed(next: number)
     loud = next
     if mode == "leave" and next >= 70
       shown = false
-    if mode == "lock" and next >= 60
+    if (mode == "lock" or mode == "disable") and next >= 60
       locked = true
   action committed(next: number)
     commits = commits.concat([`volume:${next}`])
+  action priced(next: number[])
+    price = next
+    if (mode == "lock" or mode == "disable") and (match next.at(1) { case some(v) => v, case none => 0 }) >= 60
+      priceLocked = true
+  action pricedDone(next: number[])
+    commits = commits.concat([`price:${next.join(",")}`])
   view
     column gap=12 padding=8 width="200px"
       if shown
-        Slider(id="volume", label="Volume", hint="", value=loud, min=0, max=100, step=1, largeStep=0, format="decimal", orientation="horizontal", direction="ltr", disabled=false, readOnly=locked, onChange=changed, onCommit=committed)
+        Slider(id="volume", label="Volume", hint="", value=loud, min=0, max=100, step=1, largeStep=0, format="decimal", orientation="horizontal", direction="ltr", disabled=(mode == "disable" and locked), readOnly=(mode == "lock" and locked), onChange=changed, onCommit=committed)
+      if mode == "lock" or mode == "disable"
+        RangeSlider(id="price", label="Price", hint="", value=price, thumbs=["Minimum price", "Maximum price"], min=0, max=100, step=1, largeStep=0, minStepsBetweenThumbs=0, format="decimal", orientation="horizontal", direction="ltr", disabled=(mode == "disable" and priceLocked), readOnly=(mode == "lock" and priceLocked), onChange=priced, onCommit=pricedDone)
       text `${loud}` testId="guard-value"
       text commits.join(" ") testId="committed" role="status" aria-label="Committed"
 

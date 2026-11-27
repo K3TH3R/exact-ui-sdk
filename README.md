@@ -413,7 +413,7 @@ Not implemented in `NumberInput`:
 
 ## Choose a value on a track
 
-`Slider` is a drawn `slider` on a track, named by its visible `label` and described by its `hint`, with the value it shows beside the label, inside a `group`, as upstream's fixture lays out a field around its parts. `RangeSlider` is the same slider with one thumb for each number in `value`, such as a price from 20 to 80, each named by its entry in `thumbs`, inside a `group` named by the label; its value part joins the thumbs' values with an en dash. The caller owns the value: `onChange` receives each new value, on every step of a drag or a key, and `onCommit` receives it once the interaction that changed it ends, as upstream's `onValueCommit` does: the pointer lifting, or cancelled, after a drag or a press on the track, or the key coming up, or focus leaving while it is held. A press on a thumb that does not move commits nothing. A caller that keeps its value refuses the change.
+`Slider` is a drawn `slider` on a track, named by its visible `label` and described by its `hint`, with the value it shows beside the label, inside a `group`, as upstream's fixture lays out a field around its parts. `RangeSlider` is the same slider with one thumb for each number in `value`, such as a price from 20 to 80, each named by its entry in `thumbs`, inside a `group` named by the label; its value part joins the thumbs' values with an en dash. The caller owns the value: `onChange` receives each new value, on every step of a drag or a key, and `onCommit` receives it once the interaction that changed it ends, as upstream's `onValueCommit` does: the pointer lifting, or cancelled, after a drag or a press on the track, or the key coming up, or focus leaving while it is held. A drag its caller makes read-only or disabled ends while the pointer is still down and commits where it got to, as upstream's does: a component hears no change of its props, so the slider shows a 1 px blank image while a locked slider is still held, and the image's `load`, which the browser sends a task after the render that shows it, ends the drag; moves after it change nothing, and the lift commits nothing more. A lock its caller lifts again before that `load` arrives, which takes the image away, leaves the drag going on. A press on a thumb that does not move commits nothing. A caller that keeps its value refuses the change.
 
 ```contract
 use RangeSlider, Slider from "exact-ui-sdk/slider"
@@ -451,7 +451,7 @@ Not implemented in `Slider`:
 - a locale of its own or of the page around it, apart from the app's
 - the text direction read from the page, where the caller passes it
 - marking it read-only to assistive technology, which needs aria-readonly
-- a drag ended at once when the slider is made read-only or disabled, rather than as the pointer lifts
+- ending a drag at a lock its caller lifts again before the next task
 - a value text that follows a change between 0 and -0
 - a thumb focused by a press without scrolling the page to it
 - a mouse or pen drag that goes on after the pointer leaves the window
@@ -555,7 +555,7 @@ component ConfirmationExample
       text answer
 ```
 
-Give each instance a unique dialog ID. It opens with focus on Cancel, and Tab and Shift+Tab move between its two actions, also after a press beside it has put focus on the dialog itself. Cancel and Escape dismiss it and call `onCancel` once it has closed, and a press beside it does nothing. It can open over another modal dialog. Confirm closes it and then calls `onConfirm`, never `onCancel`. Both run after the dialog has closed and focus has returned, so either can change the question and call `showModal(id)` to ask the next one at once; a caller that asks several questions keeps its own queue that way. Focus returns to what opened it, whether a press, a key or an action's `showModal(id)`. If a confirmation removes the opener, the caller chooses a surviving focus target. An AlertDialog left open on a route that another route covers stays over the new route, so close it before navigating. Native hosts remain unverified.
+Give each instance a unique dialog ID. A `DialogTrigger` whose `dialog` is that ID opens it too and says it opens a dialog, with `aria-haspopup`. It opens with focus on Cancel, and Tab and Shift+Tab move between its two actions, also after a press beside it has put focus on the dialog itself. Cancel and Escape dismiss it and call `onCancel` once it has closed, and a press beside it does nothing. It can open over another modal dialog. Confirm closes it and then calls `onConfirm`, never `onCancel`. Both run after the dialog has closed and focus has returned, so either can change the question and call `showModal(id)` to ask the next one at once; a caller that asks several questions keeps its own queue that way. Focus returns to what opened it, whether a press, a key or an action's `showModal(id)`. If a confirmation removes the opener, the caller chooses a surviving focus target. An AlertDialog left open on a route that another route covers stays over the new route, so close it before navigating. Native hosts remain unverified.
 
 Not implemented in `AlertDialog`:
 
@@ -757,6 +757,8 @@ Not implemented in `Popover`:
 - data attributes
 - server rendering
 - a `debug` option that logs each change
+- anchoring to an element other than the trigger
+- open-change reasons and return values
 
 ## Choose an action from a menu
 
@@ -966,6 +968,7 @@ Not implemented in `RadioGroup`:
 - data attributes
 - server rendering
 - a `debug` option that logs each change
+- checking an option by a press on its description, which upstream's choice cards do
 
 ## Choose one of a few views
 
@@ -1455,6 +1458,7 @@ Not implemented in `Combobox`:
 - data attributes
 - server rendering
 - a `debug` option that logs each change
+- an input inside the popup, opened by a button that shows the chosen label
 
 ## Suggest text as someone types
 
@@ -1522,6 +1526,8 @@ Not implemented in `Autocomplete`:
 - data attributes
 - server rendering
 - a `debug` option that logs each change
+- a callback once the list has finished opening or closing
+- the highlighted suggestion reported to the caller
 
 ## Search and run commands
 
@@ -1642,7 +1648,7 @@ Enter or Tab inserts the highlighted item, and a press inserts the pressed one, 
 
 In a textarea the list opens at the trigger: as the match starts, the menu measures the trigger's line with `rangeFrame` and the field with `frame`, places a hidden anchor box over that line inside the field, and anchors the list to it, below the line and lined up with the trigger, flipping above the line where the window has no room below and to the trigger's other side where it has none beside, and kept 8 px from the window's edges, as `Combobox`'s list is placed; it stays there as the query grows and follows the field as the page scrolls. Where that geometry is `unavailable` or `provisional`, as in an `input`, which `rangeFrame` does not measure, the list is anchored to the field instead, below it and lined up with its start. The menu measures the line again as the textarea is resized or scrolls inside itself, so the list moves with the trigger; text before the trigger that wraps differently without a resize, such as after a font loads, leaves the anchor where it was until the next resize or scroll. Exact places a popover only by physical areas (`lower-css-position-area`) and the menu takes no `direction`, so in right-to-left text the list's left edge sits at the caret before the trigger and the list runs to the right of it, where upstream's lines up its start edge, the right one, with the trigger. The parts take IDs that start with `id` and a hyphen: the field `id`, `<id>-root`, `<id>-label`, `<id>-field`, `<id>-anchor`, `<id>-content`, `<id>-list`, `<id>-empty`, each option `<id>-option-<value>`, the value percent-encoded as `Listbox` encodes it, and each group as `Listbox`'s are; focus moving to the field, its label, the list, its empty message or an option counts as staying in the menu, and focus moving anywhere else, a field beside it whose ID starts with `id` included, closes it. TriggerMenu keeps no task, so it renders under a `for` over data.
 
-The supported input is items and queries whose letters lowercase to what upstream's folding gives, as for `Combobox`: `@JOS` finds `José García` here and `@jose` does not. Contract has no regular expressions, so a query's letters are told apart from what ends it by a list rather than by Unicode's categories: whitespace, ASCII punctuation but `_`, `-` and `.`, U+FFFC, the replacement character a surrogate half reads as, and the common punctuation and symbols of Latin and CJK text (quotes, dashes, the ellipsis, the bullet, `、`, `。`, `「`, `」` and full-width punctuation among them) end a query, and every other character counts as a letter, where upstream ends a query at any character outside its letters, digits and marks. Text with emoji or other astral characters before the caret ends the query there, as upstream's does. Contract has no composition events, and a `selectionchange` carries no composing flag, so the menu matches text an input method composes once a selection change follows its last composing edit, which is how a commit arrives; in Chromium a selection change can also come mid-composition, so the list can filter on text still being composed. Measured in the driver's Chromium, a menu of up to 20,000 items opened, filtered and inserted; at 22,000 the opening refused the edit that typed the trigger. A second use adds about 124 KB to the built app, about 113 KB for a single-line menu (`TriggerMenuParts` in the [Exact knowledge](../knowledge/exact.md)).
+The supported input is items and queries whose letters lowercase to what upstream's folding gives, as for `Combobox`: `@JOS` finds `José García` here and `@jose` does not. Contract has no regular expressions, so a query's letters are told apart from what ends it by a list rather than by Unicode's categories: whitespace, ASCII punctuation but `_`, `-` and `.`, U+FFFC, the replacement character a surrogate half reads as, and the common punctuation and symbols of Latin and CJK text (quotes, dashes, the ellipsis, the bullet, `、`, `。`, `「`, `」` and full-width punctuation among them) end a query, and every other character counts as a letter, where upstream ends a query at any character outside its letters, digits and marks. Text with emoji or other astral characters before the caret ends the query there, as upstream's does. Contract has no composition events, and a `selectionchange` carries no composing flag, so the menu matches text an input method composes once a selection change follows its last composing edit, which is how a commit arrives; in Chromium a selection change can also come mid-composition, so the list can filter on text still being composed. Measured in the driver's Chromium, a menu of up to 20,000 items opened, filtered and inserted; at 22,000 the opening refused the edit that typed the trigger. A further use adds about 118 KB to the built app, a single-line menu as much (`TriggerMenuParts` in the [Exact knowledge](../knowledge/exact.md)).
 
 Contract does not carry `aria-autocomplete`, and it writes `aria-controls` and `aria-activedescendant` empty while the list is closed or nothing was moved to, where upstream leaves them out. Upstream writes a choice as one step of the field's undo history, so Control+Z brings the query back; Exact's `setRangeText` on a plain field leaves the history alone, so undo after a choice in the driver's Chromium changed nothing, while it took back typed text (`TriggerMenuParts` in the [Exact knowledge](../knowledge/exact.md)). Native hosts remain unverified.
 
@@ -1650,6 +1656,7 @@ The menu's matching and its edits are folded through the same events upstream's 
 
 Not implemented in `TriggerMenu`:
 
+- reporting the choice of an option whose value is empty to onSelect, as upstream's onSelect("") does
 - change and open-change reasons
 - a controlled open state
 - a controller
@@ -1683,6 +1690,7 @@ Not implemented in `TriggerMenu`:
 - data attributes
 - server rendering
 - a `debug` option that logs each change
+- a callback once the list has finished opening or closing
 
 ## Mix text and tokens in a field
 
@@ -1843,6 +1851,7 @@ Not implemented in `Switch`:
 - data attributes
 - server rendering
 - a `debug` option that logs each change
+- aria-busy while the caller saves a change
 
 ## Keep a button pressed
 
@@ -1934,6 +1943,7 @@ Not implemented in `Toolbar`:
 - data attributes
 - server rendering
 - a `debug` option that logs each change
+- a link press its caller handles in place of following the link
 
 ## Switch between panels
 
@@ -2275,7 +2285,7 @@ component Editor
           text "Outline"
 ```
 
-`resizableGroup(id, panels, layout, orientation, direction, step, largeStep)` makes the record. Each `ResizablePanelSpec` has the panel's `id`, which its element takes, and its sizes as text: `"30"` or `"30%"` is a percentage of the space the panels share, `"240px"` pixels and `"16rem"` root font sizes, which hold as the group changes size, and `""` says none. `defaultSize` is where the panel starts, and panels without one share what is left evenly; `minSize` is the smallest it gets while open, 0 unsaid, and `maxSize` the largest, 100% unsaid; `collapsible` lets it collapse below its minimum to `collapsedSize`, 0 unsaid. `layout` is the starting layout, one percentage per panel, such as upstream's `defaultLayout` or a saved layout, fitted to the panels' bounds as upstream fits it, or `[]` for the panels' defaults. `orientation` is `"horizontal"` or `"vertical"`, and any other value lays the group out horizontally, as upstream does with a typo; `direction` is `"rtl"` in right-to-left text, which the caller passes, as for `Slider`, and the group writes it as the CSS `direction` of its own element, so its panels lie in that order and the keys and drags follow it whatever the page around it says, also after the page turns direction, while the content of its panels inherits it; `step` and `largeStep` are how far an arrow key and Shift with one move a handle, in percent: upstream's defaults are 1 and 10. `ResizableGroup(group, disabled=true)` disables every handle, and `locked`, a list of flags by handle index, disables single handles, as upstream's handle `disabled` does: a move from another handle stops at a disabled one, so the panels past it keep their sizes.
+`resizableGroup(id, panels, layout, orientation, direction, step, largeStep)` makes the record. Each `ResizablePanelSpec` has the panel's `id`, which its element takes, and its sizes as text: `"30"` or `"30%"` is a percentage of the space the panels share, `"240px"` pixels and `"16rem"` root font sizes, which hold as the group changes size, and `""` says none. `defaultSize` is where the panel starts, and panels without one share what is left evenly; `minSize` is the smallest it gets while open, 0 unsaid, and `maxSize` the largest, 100% unsaid; `collapsible` lets it collapse below its minimum to `collapsedSize`, 0 unsaid. `layout` is the starting layout, one percentage per panel, such as upstream's `defaultLayout` or a saved layout, fitted to the panels' bounds as upstream fits it, or `[]` for the panels' defaults. `orientation` is `"horizontal"` or `"vertical"`, and any other value lays the group out horizontally, as upstream does with a typo; `direction` is `"rtl"` in right-to-left text, which the caller passes, as for `Slider`, and the group writes it as the CSS `direction` of its own element, so its panels lie in that order and the keys and drags follow it whatever the page around it says, also after the page turns direction, while the content of its panels inherits it; `step` and `largeStep` are how far an arrow key and Shift with one move a handle, in percent: upstream's defaults are 1 and 10. `ResizableGroup(group, disabled=true)` disables every handle, and `locked`, a list of flags by handle index, disables single handles, as upstream's handle `disabled` does: a move from another handle stops at a disabled one, so the panels past it keep their sizes. A drag whose group or handle its caller disables ends while the pointer is still down and completes where it got to, as upstream's does, by a 1 px blank image the handle shows while it is held disabled, whose `load`, a task after the render that shows it, ends the drag, so the moves after it change nothing; a disabling its caller lifts again before that `load` arrives leaves the drag going on.
 
 Each change reaches the caller as the next record and a reason, in the order upstream's `onLayoutChange` and `onLayoutCommit` give them: a handle's `onChange(next, reason)` on every move of a drag (`"drag"`), on every key (`"step-key"`) and, from a `CollapsibleResizableHandle`, on Enter or a double-click that collapses or restores a panel (`"collapse"`); then its `onCommit(next, reason)` once, as the interaction ends: the pointer lifting, or the browser cancelling it, after a drag, the key coming up, or focus leaving while it is held, after arrow keys, Home and End, and for Enter or a double-click with the handle's next event: the key coming up, a held Enter's repeat, another key, a press, the pointer moving over the handle or leaving it, or focus leaving. A caller that keeps the record accepts the change; one that keeps its old record refuses it, as upstream's `details.cancel()` does, and a refused change completes nothing, because the handle compares the record it holds as the interaction ends with the one it started from: a drag the caller refused throughout, or a key, commits nothing. A drag works out each move from where it began, so a refused move never blocks the next one. Upstream's complete Enter and a double-click at once; since a component hears no change of its props, these complete with the handle's next event instead. The handle keeps the record the collapse asked for and, at that next event, completes that record if the panel it toggled still has the size the collapse gave it, so a collapse the caller refused completes nothing, even after a change of the caller's own, such as `resizableResize`, has moved the panels in between, and one the caller kept completes as it was asked, even after such a change, which is a change of its own; a held Enter whose repeat restores the panel completes the collapse as the repeat comes and the restore as the key comes up.
 
@@ -2297,7 +2307,7 @@ Not implemented in `Resizable`:
 - a saved layout for each set of panels
 - a change to a panel's bounds reported as a resize change, where the caller applies resizablePanels
 - fitting the layout to bounds that change during a drag as the drag ends
-- a drag ended at once when the group or a handle is disabled, rather than as the pointer lifts
+- ending a drag at a disabling its caller lifts again before the next task
 - the drag cursor over the whole page, with text selection and iframes held off
 - a drag that goes on over an iframe
 - a mouse or pen drag that goes on after the pointer leaves the window
@@ -3104,7 +3114,7 @@ Two kinds of test run: the web tests in each app's `app.test.contract`, and the 
 
 A case maps to tests alone only when each assertion it makes, every `expect`, snapshot line or count, has a step in those tests that fails when the assertion regresses. Otherwise it is a partial whose gaps and inapplicable reasons account for every assertion no step catches, and a case none of whose assertions a step catches maps to its main reason. A driving action the package cannot reproduce, such as an awaitable `confirm()`, counts as an assertion for this rule.
 
-[upstream-inventory.json](upstream-inventory.json) holds every test case in upstream's `tests/specs` and `packages/core/test`, nested folders included, grouped by file. Each case is named by its title, with describe titles joined by ` › `; `.each` tables and `for … of` loops are expanded with their values, and the ` @enhancement` runner tag is dropped. A loop key `" "` reads as `Space`. Upstream's docs read titles the same way. It also holds the cases of each `tests/docs/<component>.spec.ts` named after an upstream component, the tests of upstream's documentation site, with the cases its `testExamples` helper declares, `every <component> example works in <framework>` for each framework that helper lists; no rule below selects them, so a component maps its docs cases by naming them in its `include`, as Hover Card and Drawer do, and the components ported before docs tests joined the inventory do not yet. The other docs tests in `tests/docs/` and the framework adapter tests in `packages/react`, `packages/svelte` and the other adapters are excluded. The reader parses files with the TypeScript compiler API and evaluates only literals, constants and simple helpers; it never runs upstream code. An unresolvable title or table, a duplicate title or a file with no cases fails the refresh.
+[upstream-inventory.json](upstream-inventory.json) holds every test case in upstream's `tests/specs` and `packages/core/test`, nested folders included, grouped by file. Each case is named by its title, with describe titles joined by ` › `; `.each` tables and `for … of` loops are expanded with their values, and the ` @enhancement` runner tag is dropped. A loop key `" "` reads as `Space`. Upstream's docs read titles the same way. It also holds the cases of each `tests/docs/<component>.spec.ts` named after an upstream component, the tests of upstream's documentation site, with the cases its `testExamples` helper declares, `every <component> example works in <framework>` for each framework that helper lists; no rule below selects them, so every implemented component that has such a file maps its docs cases by naming them in its `include`; the mappings of the components ported before docs tests joined the inventory were made by an agent's review on 2026-11-27, an inference awaiting the author's review, each naming as a gap only a difference that one of the case's upstream assertions checks. The other docs tests in `tests/docs/` and the framework adapter tests in `packages/react`, `packages/svelte` and the other adapters are excluded. The reader parses files with the TypeScript compiler API and evaluates only literals, constants and simple helpers; it never runs upstream code. An unresolvable title or table, a duplicate title or a file with no cases fails the refresh.
 
 The inventory also records what each case uses. A core case is a list of components: those whose imports from `src/components/` its body, the local helpers it calls and its `.each` or loop rows reach, where a `find` or `filter` on a table with a literal predicate reaches only the entries it picks. A spec case is `{ "fixtures": [...], "names": [...] }`. `fixtures` lists the playground fixtures it opens through `open("<fixture>")` or a `?fixture=` URL in the test or the helpers it calls, else those the file opens; a URL template is read up to its first span the reader cannot resolve. `names` lists components its code names in string literals: a `ui-<name>` tag, or a multi-word name written whole or without hyphens, such as `alertdialog`. An `open()` or `fixture=` the reader cannot resolve fails the refresh. For each fixture the inventory records `components`, those its files import from `@ui-sdk/<adapter>/<name>`, and `variants`, those its variant objects (objects with a string `id`) name: an `id` equal to the name, starting with `<name>-` or ending with `-<name>`; a property named after the component in camelCase set to `true`, such as `field: true`; or a `section` that reads as the name or starts with it as a whole word, so "Toggle Group" names Toggle.
 

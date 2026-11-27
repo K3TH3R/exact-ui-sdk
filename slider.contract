@@ -32,6 +32,7 @@ shape SliderGrab
   offset: number
   values: number[]
 
+fn sliderBlank(): string = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
 fn sliderStepOf(step: number): number = step > 0 ? step : 1
 fn sliderRange(lo: number, hi: number, step: number, largeStep: number, minSteps: number): SliderRange = SliderRange(min=lo, max=hi, step=sliderStepOf(step), largeStep=(largeStep > 0 ? largeStep : sliderStepOf(step) * 10), gap=minSteps, top=(match maxOnGrid(some(lo), some(hi), sliderStepOf(step)) { case some(t) => t, case none => hi }), places=numberPrecision(some(lo), sliderStepOf(step)))
 fn sliderEnd(r: SliderRange): number = r.top
@@ -171,6 +172,8 @@ component SliderOne
         text text id=`${id}-value` testId=`${id}-value` role="status" aria-live="off" font-variant-numeric="tabular-nums"
       SliderControl(id=id, vertical=(orientation == "vertical"), swallow=swallow, onPress=pressed, onMove=moved, onEnd=ended)
         SliderIndicator(id=id, start=0, end=sliderPercent(value, r), rtl=(direction == "rtl"), vertical=(orientation == "vertical"))
+        if dragging and (disabled or readOnly)
+          image sliderBlank() alt="" aria-hidden=true load=ended position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
         box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=(disabled ? -1 : 0) aria-valuenow=value aria-valuemin=r.min aria-valuemax=sliderEnd(r) aria-valuetext=text aria-orientation=orientation aria-labelledby=`${id}-label` aria-describedby=(hint == "" ? "" : `${id}-hint`) aria-disabled=disabled key=keyed keyup=lifted focusout=released position="absolute" left=sliderThumbLeft(sliderPercent(value, r), direction == "rtl", orientation == "vertical") top=(orientation == "vertical" ? "auto" : "-8px") bottom=sliderThumbBottom(sliderPercent(value, r), orientation == "vertical") --slider-thumb-position=`${sliderPercent(value, r)}%` width=20 height=20 border-radius=10 box-sizing="border-box" border-width=2 border-style="solid" border-color="AccentColor" background-color="Canvas" z-index=(dragging ? 2 : 1)
       if hint != ""
         text hint id=`${id}-hint` testId=`${id}-hint`
@@ -353,6 +356,8 @@ component RangeSliderBody
         text texts.join(" – ") id=`${id}-value` testId=`${id}-value` role="status" aria-live="off" font-variant-numeric="tabular-nums"
       SliderControl(id=id, vertical=(orientation == "vertical"), swallow=swallow, onPress=pressed, onMove=moved, onEnd=ended)
         SliderIndicator(id=id, start=(values.length > 1 ? sliderPercent(sliderAt(values, 0), r) : 0), end=sliderPercent(sliderAt(values, values.length - 1), r), rtl=(direction == "rtl"), vertical=(orientation == "vertical"))
+        if dragging and (disabled or readOnly)
+          image sliderBlank() alt="" aria-hidden=true load=ended position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
         for t in values.map((v, i) => SliderThumb(index=i, value=v)) key=t.index
           box id=`${id}-thumb-${t.index}` testId=`${id}-thumb-${t.index}` role="slider" tabindex=(disabled ? -1 : 0) aria-label=(match thumbs.at(t.index) { case some(name) => name, case none => "" }) aria-valuenow=t.value aria-valuemin=sliderThumbBounds(values, t.index, r).lower aria-valuemax=sliderThumbBounds(values, t.index, r).upper aria-valuetext=(match texts.at(t.index) { case some(shown) => shown, case none => "" }) aria-orientation=orientation aria-disabled=disabled key=keyed(t.index) keyup=lifted focusout=released position="absolute" left=sliderThumbLeft(sliderPercent(t.value, r), direction == "rtl", orientation == "vertical") top=(orientation == "vertical" ? "auto" : "-8px") bottom=sliderThumbBottom(sliderPercent(t.value, r), orientation == "vertical") --slider-thumb-position=`${sliderPercent(t.value, r)}%` width=20 height=20 border-radius=10 box-sizing="border-box" border-width=2 border-style="solid" border-color="AccentColor" background-color="Canvas" z-index=(dragging and index == t.index ? 3 : last == t.index ? 2 : 1)
       if hint != ""

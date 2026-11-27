@@ -584,17 +584,34 @@ export default [
     },
   },
   {
-    name: 'Resizable caller that disables the group mid-drag stops the drag following the pointer, and the release completes where it got to',
+    name: 'Resizable caller that disables the group mid-drag ends the drag at once, completing where it got to before the pointer lifts, and the drag follows no more moves',
     async run(s) {
       await s.tap('page-resizable-lock');
       const start = await center(s, SIDEBAR);
       await down(s, start);
       let at = await moveTo(s, start, [start[0] + 12 * (SPACE / 100), start[1]], 6);
       s.equal([await now(s, SIDEBAR), await s.attribute(SIDEBAR, 'aria-disabled')], ['35', 'true'], 'the value and aria-disabled once the caller disabled the group');
+      s.equal(await committed(s), 'editor:35,40,25:drag', 'the change completed while the pointer is still down');
       at = await moveTo(s, at, [start[0] + 40, start[1]], 4);
       s.equal(await now(s, SIDEBAR), '35', 'the value after more moves');
       await up(s, at);
-      s.equal(await committed(s), 'editor:35,40,25:drag', 'the completed change');
+      s.equal(await committed(s), 'editor:35,40,25:drag', 'the completed changes after the release');
+    },
+  },
+  {
+    name: 'Resizable caller that disables a plain handle mid-drag ends the drag at once, completing where it got to before the pointer lifts, and the drag follows no more moves',
+    async run(s) {
+      await s.tap('page-resizable-lock-handle');
+      await s.evaluate(`document.querySelector('[data-testid="${PREVIEW}"]').scrollIntoView({ block: 'center', inline: 'center' })`);
+      const start = await center(s, PREVIEW);
+      await down(s, start);
+      let at = await moveTo(s, start, [start[0] - 12 * (SPACE / 100), start[1]], 6);
+      s.equal([await now(s, PREVIEW), await s.attribute(PREVIEW, 'aria-disabled')], ['40', 'true'], 'the value and aria-disabled once the caller disabled Resize preview');
+      s.equal(await committed(s), 'editor:25,40,35:drag', 'the change completed while the pointer is still down');
+      at = await moveTo(s, at, [start[0] - 200, start[1]], 4);
+      s.equal(await now(s, PREVIEW), '40', 'the value after more moves');
+      await up(s, at);
+      s.equal(await committed(s), 'editor:25,40,35:drag', 'the completed changes after the release');
     },
   },
   {
@@ -704,6 +721,34 @@ export default [
       await drag(s, await center(s, 'many-handle-0'), [300, 0]);
       seen.push(await now(s, 'many-handle-0'), await s.text('many-commits'));
       s.equal(seen, ['1', '19', '1', '2', '11', '4'], 'the middle handle at the start and after End, Home and ArrowRight, then the first handle after a drag of 300 px, and the completed changes');
+    },
+  },
+  {
+    name: 'Resizable group disabled mid-drag ends the drag with the pointer down while the intersection observer code has not loaded',
+    engine: 'webkit',
+    async run({ pageAt, equal }) {
+      const first = await pageAt(null);
+      const context = await first.context().browser().newContext({ viewport: { width: 1000, height: 900 } });
+      try {
+        await context.route(/intersect-glue/, () => {});
+        const page = await context.newPage();
+        await page.goto(first.url(), { waitUntil: 'commit' });
+        await page.locator('[data-testid="page-root"]').waitFor();
+        await page.locator('[data-testid="page-resizable-lock"]').click();
+        await page.waitForTimeout(400);
+        const width = 798;
+        const box = await page.locator('[data-testid="editor-handle-0"]').boundingBox();
+        const x = box.x + box.width / 2, y = box.y + box.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        for (let step = 1; step <= 6; step += 1) { await page.mouse.move(x + (width * 0.12 * step) / 6, y); await page.waitForTimeout(16); }
+        await page.waitForTimeout(300);
+        const during = await page.locator('[data-testid="committed"]').textContent();
+        await page.mouse.up();
+        equal(during, 'editor:35,40,25:drag', 'the completed change while the pointer is still down, with the intersection observer code held');
+      } finally {
+        await context.close();
+      }
     },
   },
 ];

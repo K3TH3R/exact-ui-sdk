@@ -313,16 +313,50 @@ export default [
     },
   },
   {
-    name: 'Slider made read-only by its caller in the middle of a drag stops following the pointer and commits where it was as the pointer lifts',
+    name: 'Slider made read-only by its caller in the middle of a drag ends the drag at once, committing where it was before the pointer lifts, and follows no more moves',
     async run(s) {
       await s.tap('page-slider-lock');
       const from = await center(s, VOLUME);
       const width = await trackSize(s, 'volume-track');
       await down(s, from);
-      const to = await moveBy(s, from, [width * 0.3, 0], 6);
+      let to = await moveBy(s, from, [width * 0.3, 0], 6);
       s.equal(await now(s, VOLUME), '60', 'Volume after moving three tenths of the track, made read-only at 60');
+      s.equal(await s.statusText('Committed'), 'volume:60', 'the commits while the pointer is still down');
+      to = await moveBy(s, to, [-width * 0.4, 0], 4);
+      s.equal(await now(s, VOLUME), '60', 'Volume after moving back');
       await up(s, to);
       s.equal(await s.statusText('Committed'), 'volume:60', 'the commits after the pointer lifts');
+    },
+  },
+  {
+    name: 'Slider disabled by its caller in the middle of a drag ends the drag at once, committing where it was before the pointer lifts',
+    async run(s) {
+      await s.tap('page-slider-disable');
+      const from = await center(s, VOLUME);
+      const width = await trackSize(s, 'volume-track');
+      await down(s, from);
+      let to = await moveBy(s, from, [width * 0.3, 0], 6);
+      s.equal([await now(s, VOLUME), await s.attribute(VOLUME, 'aria-disabled')], ['60', 'true'], 'Volume and aria-disabled after moving three tenths of the track, disabled at 60');
+      s.equal(await s.statusText('Committed'), 'volume:60', 'the commits while the pointer is still down');
+      to = await moveBy(s, to, [-width * 0.4, 0], 4);
+      await up(s, to);
+      s.equal([await now(s, VOLUME), await s.statusText('Committed')], ['60', 'volume:60'], 'Volume and the commits after the pointer lifts');
+    },
+  },
+  {
+    name: 'RangeSlider made read-only by its caller in the middle of a drag ends the drag at once, committing where it was before the pointer lifts, and follows no more moves',
+    async run(s) {
+      await s.tap('page-slider-lock');
+      const from = await center(s, HIGH);
+      const width = await trackSize(s, 'price-track');
+      await down(s, from);
+      let to = await moveBy(s, from, [width * 0.3, 0], 6);
+      s.equal([await now(s, LOW), await now(s, HIGH)], ['20', '60'], 'Minimum and Maximum price after moving the maximum by three tenths of the track, made read-only at 60');
+      s.equal(await s.statusText('Committed'), 'price:20,60', 'the commits while the pointer is still down');
+      to = await moveBy(s, to, [width * 0.2, 0], 4);
+      s.equal(await now(s, HIGH), '60', 'Maximum price after more moves');
+      await up(s, to);
+      s.equal(await s.statusText('Committed'), 'price:20,60', 'the commits after the pointer lifts');
     },
   },
   {
@@ -812,6 +846,34 @@ export default [
       await s.tap('page-slider');
       const ids = ['volume', 'volume-label', 'volume-value', 'volume-control', 'volume-track', 'volume-indicator', 'volume-hint', 'volume-thumb', 'price', 'price-label', 'price-value', 'price-control', 'price-track', 'price-indicator', 'price-thumb-0', 'price-thumb-1'];
       s.equal(await s.evaluate(`${JSON.stringify(ids)}.filter((id) => !document.getElementById(id))`), [], 'documented IDs with no element');
+    },
+  },
+  {
+    name: 'Slider made read-only mid-drag ends the drag with the pointer down while the intersection observer code has not loaded',
+    engine: 'webkit',
+    async run({ pageAt, equal }) {
+      const first = await pageAt(null);
+      const context = await first.context().browser().newContext({ viewport: { width: 1000, height: 900 } });
+      try {
+        await context.route(/intersect-glue/, () => {});
+        const page = await context.newPage();
+        await page.goto(first.url(), { waitUntil: 'commit' });
+        await page.locator('[data-testid="page-root"]').waitFor();
+        await page.locator('[data-testid="page-slider-lock"]').click();
+        await page.waitForTimeout(400);
+        const width = (await page.locator('[data-testid="volume-track"]').boundingBox()).width;
+        const box = await page.locator('[data-testid="volume-thumb"]').boundingBox();
+        const x = box.x + box.width / 2, y = box.y + box.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        for (let step = 1; step <= 6; step += 1) { await page.mouse.move(x + (width * 0.3 * step) / 6, y); await page.waitForTimeout(16); }
+        await page.waitForTimeout(300);
+        const during = await page.locator('[data-testid="committed"]').textContent();
+        await page.mouse.up();
+        equal(during, 'volume:60', 'the completed change while the pointer is still down, with the intersection observer code held');
+      } finally {
+        await context.close();
+      }
     },
   },
 ];

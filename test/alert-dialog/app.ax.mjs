@@ -105,6 +105,16 @@ export default [
     },
   },
   {
+    name: 'Alert Dialog opened by a DialogTrigger, which says it opens a dialog, opens on its least destructive action',
+    async run({ one, attribute, press, visible, focusedId, equal }) {
+      const trigger = await one('button', 'Open with a dialog trigger');
+      equal([trigger, await attribute(trigger, 'aria-haspopup'), await attribute(trigger, 'aria-expanded')], ['project-trigger', 'dialog', null], 'the trigger, its popup kind and its expanded state');
+      await press('button', 'Open with a dialog trigger');
+      const alert = await one('alertdialog', 'Delete project?');
+      equal([alert, await visible(alert), await focusedId()], ['project', true, 'project-cancel'], 'the alert dialog, visible, with focus on Cancel');
+    },
+  },
+  {
     name: 'Alert Dialog named Delete project? is described by its message',
     async run({ press, one, ax, equal }) {
       await press('button', 'Delete project');

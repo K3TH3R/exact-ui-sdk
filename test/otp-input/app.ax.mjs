@@ -20,8 +20,8 @@ export default [
     },
   },
   {
-    name: 'OTP Input marks a refused code invalid and joins the error to its description, and keeps a complete wrong code while marking it invalid',
-    async run({ ax, tap, key, attribute, equal }) {
+    name: 'OTP Input marks a refused code invalid and joins the error to its description, and keeps a complete wrong code while marking it invalid until Backspace edits it',
+    async run({ ax, tap, key, attribute, evaluate, equal }) {
       equal(await attribute('otp', 'aria-invalid'), 'false', 'aria-invalid at rest');
       equal(await attribute('otp', 'aria-describedby'), 'otp-hint', 'aria-describedby at rest');
       await tap('refuse-otp');
@@ -34,6 +34,10 @@ export default [
       for (let digit = 0; digit < 6; digit += 1) await key('ks-verify', '1');
       equal(await attribute('ks-verify', 'aria-invalid'), 'true', 'aria-invalid on a complete wrong code');
       equal(pick(await ax('ks-verify'), ['name', 'value']), { name: 'ks-verify', value: '111111' }, 'the wrong code kept in the field');
+      equal((await ax('ks-verify')).description, 'Wrong code.', 'the error as the description of the wrong code');
+      await key('ks-verify', 'Backspace');
+      equal([await attribute('ks-verify', 'aria-invalid'), (await ax('ks-verify')).description ?? '', pick(await ax('ks-verify'), ['value'])], ['false', '', { value: '11111' }], 'aria-invalid, the description and the code after Backspace');
+      equal(await evaluate(`(() => { const el = document.getElementById('ks-verify-error'); return el ? el.textContent.trim() !== '' && el.getClientRects().length > 0 : false; })()`), false, 'the error text shown after Backspace');
     },
   },
   {
