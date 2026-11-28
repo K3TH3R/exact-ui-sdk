@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -574,78 +574,109 @@ function webkitSession(browser, url) {
   };
 }
 
-async function runChecks(run, appDir, checks, webkitChecks) {
-  pageErrors.length = 0;
-  const dir = fixture(appDir);
-  if (await run({ dir, name: 'controls', exact2: exact, args: ['web-build'] })) throw new Error('the accessibility checks could not build the fixture');
-  process.env.EXACT_APP_DIR = dir;
-  const { open } = await import(pathToFileURL(join(exact, 'scripts/agent.mjs')).href);
+async function runIsolated(run, dir, args) {
+  const environment = { ...process.env };
+  try {
+    return await run({ dir, name: 'controls', exact2: exact, args });
+  } finally {
+    for (const key of Object.keys(process.env)) if (!(key in environment)) delete process.env[key];
+    Object.assign(process.env, environment);
+  }
+}
+
+function runWebTests(authoredTests, dir, webDist) {
+  const files = authoredTests(dir);
   let failed = 0;
-  for (const check of checks) {
-    const s = await open({ host: 'web', app: 'controls', webDist: join(dir, 'target/web-dist') });
-    let passed = false;
-    try {
-      await s.clock('settle');
-      await check.run(session(s));
-      passed = true;
-    } catch (error) {
-      failed += 1;
-      console.log(`check "${check.name}": FAIL\n  ${error.message}`);
-    } finally {
-      const errors = await hostErrors(s);
-      pageErrors.push(...errors.map((line) => `${check.name}: ${line}`));
-      if (passed && errors.length) {
-        failed += 1;
-        console.log(`check "${check.name}": FAIL\n  console errors and page errors in its session: ${JSON.stringify(errors)}`);
-      } else if (passed) console.log(`check "${check.name}": ok`);
-      await s.close();
-    }
+  for (const file of files.length ? files : [join(dir, 'app.test.contract')]) {
+    if (files.length > 1) console.log(`# ${relative(process.cwd(), file)}`);
+    const result = spawnSync(process.execPath, [join(exact, 'scripts/agent.mjs'), 'web', '--app', 'controls', '--test', file], {
+      cwd: dir,
+      stdio: 'inherit',
+      env: { ...process.env, HERMES_LEAN_SYS_OFFLINE: '1', EXACT_APP_DIR: dir, EXACT: exact, EXACT2: exact, EXACT_WEB_DIST: webDist },
+    });
+    if (result.error) throw result.error;
+    failed = (result.status ?? 1) || failed;
   }
-  let webkitRuns = 0;
-  if (webkitChecks.length) {
-    const server = await open({ host: 'web', app: 'controls', webDist: join(dir, 'target/web-dist') });
-    const url = await server.carrier.evaluate('location.href');
-    const clients = [join(exact, 'node_modules/playwright-core'), ...(process.env.EXACT_UI_SDK_WEBKIT_CLIENTS ?? '').split(':').filter(Boolean)];
-    try {
-      for (const client of clients) {
-        const { webkit } = await import(pathToFileURL(join(client, 'index.mjs')).href);
-        let browser;
-        try {
-          browser = await webkit.launch();
-        } catch (error) {
-          throw new Error(`the WebKit checks need Playwright's WebKit: node ${join(client, 'cli.js')} install webkit\n  ${error.message.split('\n')[0]}`);
-        }
-        const build = JSON.parse(readFileSync(join(client, 'browsers.json'), 'utf8')).browsers.find((entry) => entry.name === 'webkit').revision;
-        try {
-          for (const check of webkitChecks) {
-            const w = webkitSession(browser, url);
-            webkitRuns += 1;
-            try {
-              await check.run(w);
-              w.equal(w.errors(), [], 'console errors and page errors in WebKit');
-              console.log(`check "${check.name}" (WebKit ${build}): ok`);
-            } catch (error) {
-              failed += 1;
-              console.log(`check "${check.name}" (WebKit ${build}): FAIL\n  ${error.message}`);
-            } finally {
-              await w.close();
-            }
-          }
-        } finally {
-          await browser.close();
-        }
-      }
-    } finally {
-      await server.close();
-    }
-  }
-  console.log(`${checks.length + webkitRuns - failed} passed, ${failed} failed`);
   return failed;
+}
+
+async function runChecks(dir, webDist, checks, webkitChecks) {
+  pageErrors.length = 0;
+  const previousAppDir = process.env.EXACT_APP_DIR;
+  process.env.EXACT_APP_DIR = dir;
+  try {
+    const { open } = await import(pathToFileURL(join(exact, 'scripts/agent.mjs')).href);
+    let failed = 0;
+    for (const check of checks) {
+      const s = await open({ host: 'web', app: 'controls', webDist });
+      let passed = false;
+      try {
+        await s.clock('settle');
+        await check.run(session(s));
+        passed = true;
+      } catch (error) {
+        failed += 1;
+        console.log(`check "${check.name}": FAIL\n  ${error.message}`);
+      } finally {
+        const errors = await hostErrors(s);
+        pageErrors.push(...errors.map((line) => `${check.name}: ${line}`));
+        if (passed && errors.length) {
+          failed += 1;
+          console.log(`check "${check.name}": FAIL\n  console errors and page errors in its session: ${JSON.stringify(errors)}`);
+        } else if (passed) console.log(`check "${check.name}": ok`);
+        await s.close();
+      }
+    }
+    let webkitRuns = 0;
+    if (webkitChecks.length) {
+      const server = await open({ host: 'web', app: 'controls', webDist });
+      const url = await server.carrier.evaluate('location.href');
+      const clients = [join(exact, 'node_modules/playwright-core'), ...(process.env.EXACT_UI_SDK_WEBKIT_CLIENTS ?? '').split(':').filter(Boolean)];
+      try {
+        for (const client of clients) {
+          const { webkit } = await import(pathToFileURL(join(client, 'index.mjs')).href);
+          let browser;
+          try {
+            browser = await webkit.launch();
+          } catch (error) {
+            throw new Error(`the WebKit checks need Playwright's WebKit: node ${join(client, 'cli.js')} install webkit\n  ${error.message.split('\n')[0]}`);
+          }
+          const build = JSON.parse(readFileSync(join(client, 'browsers.json'), 'utf8')).browsers.find((entry) => entry.name === 'webkit').revision;
+          try {
+            for (const check of webkitChecks) {
+              const w = webkitSession(browser, url);
+              webkitRuns += 1;
+              try {
+                await check.run(w);
+                w.equal(w.errors(), [], 'console errors and page errors in WebKit');
+                console.log(`check "${check.name}" (WebKit ${build}): ok`);
+              } catch (error) {
+                failed += 1;
+                console.log(`check "${check.name}" (WebKit ${build}): FAIL\n  ${error.message}`);
+              } finally {
+                await w.close();
+              }
+            }
+          } finally {
+            await browser.close();
+          }
+        }
+      } finally {
+        await server.close();
+      }
+    }
+    console.log(`${checks.length + webkitRuns - failed} passed, ${failed} failed`);
+    return failed;
+  } finally {
+    if (previousAppDir === undefined) delete process.env.EXACT_APP_DIR;
+    else process.env.EXACT_APP_DIR = previousAppDir;
+  }
 }
 
 try {
   process.env.EXACT_FEEDBACK = '0';
   const { run } = await import(pathToFileURL(join(exact, 'scripts/app-cli.mjs')).href);
+  const { authoredTests } = await import(pathToFileURL(join(exact, 'scripts/app.mjs')).href);
   const partial = grep !== null || shards > 1;
   let failed = false;
   let matched = false;
@@ -661,19 +692,23 @@ try {
     const chosen = select(app, { tests: blocks, checks: all.filter((check) => !check.engine), webkitChecks: all.filter((check) => check.engine === 'webkit') });
     if (!chosen) continue;
     matched = true;
-    let tests = 0;
-    if (testFiles.length && (!partial || chosen.tests.length)) {
-      const dir = fixture(appDir);
-      if (partial && chosen.tests.length < blocks.length) {
-        if (shared.length) throw new Error(`${app}/app.test.contract can be run in part only while no top-level line other than a test follows its first test; found ${shared.map((line) => `line ${line}`).join(', ')}.`);
-        writeFileSync(join(dir, 'app.test.contract'), [...head, ...chosen.tests.flatMap((block) => block.lines), ''].join('\n'));
-      }
-      const environment = { ...process.env };
-      tests = await run({ dir, name: 'controls', exact2: exact, args: ['test', 'web'] });
-      for (const key of Object.keys(process.env)) if (!(key in environment)) delete process.env[key];
-      Object.assign(process.env, environment);
+    const hasTests = Boolean(testFiles.length && (!partial || chosen.tests.length));
+    const hasChecks = Boolean(chosen.checks.length || chosen.webkitChecks.length);
+    if (!hasTests && !hasChecks) continue;
+    const dir = fixture(appDir);
+    if (hasTests && partial && chosen.tests.length < blocks.length) {
+      if (shared.length) throw new Error(`${app}/app.test.contract can be run in part only while no top-level line other than a test follows its first test; found ${shared.map((line) => `line ${line}`).join(', ')}.`);
+      writeFileSync(join(dir, 'app.test.contract'), [...head, ...chosen.tests.flatMap((block) => block.lines), ''].join('\n'));
     }
-    const checks = chosen.checks.length || chosen.webkitChecks.length ? await runChecks(run, appDir, chosen.checks, chosen.webkitChecks) : 0;
+    const built = await runIsolated(run, dir, ['web-build']);
+    if (built) {
+      if (hasChecks) throw new Error('the accessibility checks could not build the fixture');
+      failed = true;
+      continue;
+    }
+    const webDist = join(dir, 'target/web-dist');
+    const tests = hasTests ? runWebTests(authoredTests, dir, webDist) : 0;
+    const checks = hasChecks ? await runChecks(dir, webDist, chosen.checks, chosen.webkitChecks) : 0;
     if (tests || checks) failed = true;
   }
   if (grep !== null && !matched) {
