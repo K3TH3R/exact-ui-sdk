@@ -299,6 +299,24 @@ export default [
     },
   },
   {
+    name: 'Password input a mouse press on the toggle that the window losing focus cancels leaves a later Enter on it keeping focus there',
+    async run(s) {
+      await s.tap('page-password-input');
+      const [x, y] = await s.evaluate(`(({ left, top, width, height }) => [left + width / 2, top + height / 2])(document.querySelector('[data-testid="password-toggle"]').getBoundingClientRect())`);
+      await s.carrierCall('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
+      await s.carrierCall('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
+      await s.wait(32);
+      await s.evaluate("void window.dispatchEvent(new Event('blur'))");
+      await s.wait(32);
+      await s.carrierCall('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 });
+      await s.wait(32);
+      s.equal(await s.attribute('password', 'type'), 'password', 'the field after the cancelled press');
+      await s.focus('password-toggle');
+      await press(s, 'Enter', 'Enter', 13, '\r');
+      s.equal([await s.attribute('password', 'type'), await s.focusedId()], ['text', 'password-toggle'], 'the field type and the focus after Enter on the toggle');
+    },
+  },
+  {
     name: 'Password input a mouse press dragged off the toggle leaves a later key press on it keeping focus there',
     async run(s) {
       await s.tap('page-password-input');

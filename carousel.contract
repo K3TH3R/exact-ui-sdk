@@ -299,6 +299,7 @@ component CarouselViewport
   state czSeen = 0
   state czDue = false
   state czReturning = false
+  state czCancelled = false
   state czPorts = 0
   state czMeasuredPorts = 0
   state czVisual: number[] = []
@@ -430,6 +431,10 @@ component CarouselViewport
   action czLifted(czEvent: PointerEvent)
     if czEvent.pointerType == "touch" and value.held and czDrag.phase == "idle"
       onMeasure(CarouselValue(value, held=false))
+  action czEnded(czEvent: PointerEvent)
+    czLifted(czEvent)
+    if czEvent.pointerType != "touch" and czDrag.phase == "dragging"
+      czCancelled = true
   action czPanned(czDx: number, czDy: number)
     let czX = czSumX + czDx
     let czY = czSumY + czDy
@@ -449,7 +454,9 @@ component CarouselViewport
           onMeasure(CarouselValue(value, held=true))
   action czReleased(czVx: number, czVy: number)
     let czWas = czDrag
+    let czDropped = czCancelled
     czDrag = carouselIdle()
+    czCancelled = false
     czSumX = 0
     czSumY = 0
     czOver = 0
@@ -457,20 +464,23 @@ component CarouselViewport
       let czBase = value.held ? CarouselValue(value, held=false) : value
       if value.held
         onMeasure(czBase)
-      let czFinger = (czVertical ? czVy : czRtl ? 0 - czVx : czVx) / 1000
-      if value.dragFree
-        let czTo = carouselFreeTarget(czWas, czFinger, czMax)
-        let czIndex = carouselNearest(czPos, czTo)
-        czInstant = false
-        czLeft = czTo
-        czShown = czIndex + 1
-        czAsk(czIndex + 1, "swipe", 0, czBase)
+      if czDropped
+        czAim(czBase.page - 1, true, czDue, false)
       else
-        let czIndex = carouselAt(czVisual, carouselRelease(czWas, czFinger, czSorted, czPort, value.skipSnaps))
-        czAsk(czIndex + 1, "swipe", 0, czBase)
-        czAim(czIndex, true, czDue, false)
+        let czFinger = (czVertical ? czVy : czRtl ? 0 - czVx : czVx) / 1000
+        if value.dragFree
+          let czTo = carouselFreeTarget(czWas, czFinger, czMax)
+          let czIndex = carouselNearest(czPos, czTo)
+          czInstant = false
+          czLeft = czTo
+          czShown = czIndex + 1
+          czAsk(czIndex + 1, "swipe", 0, czBase)
+        else
+          let czIndex = carouselAt(czVisual, carouselRelease(czWas, czFinger, czSorted, czPort, value.skipSnaps))
+          czAsk(czIndex + 1, "swipe", 0, czBase)
+          czAim(czIndex, true, czDue, false)
   view
-    column id=`${value.id}-viewport` testId=`${value.id}-viewport` tabindex=-1 position="relative" direction=(czRtl ? "rtl" : "ltr") width="100%" height=(czVertical ? height : "auto") min-width=0 overflow-x=(czVertical or not value.drag ? "hidden" : "auto") overflow-y=(czVertical and value.drag ? "auto" : "hidden") scroll-snap-type=(czSnapping and not value.dragFree ? (czVertical ? "y mandatory" : "x mandatory") : "none") scroll-behavior=(czInstant ? "auto" : "smooth") overscroll-behavior=(czVertical ? "auto contain" : "contain auto") user-select=(czDrag.phase == "dragging" ? "none" : "auto") scrollLeft=(czVertical ? 0 : czRtl ? 0 - czLeft : czLeft) scrollTop=(czVertical ? czLeft : 0) resize=czPortSized scroll=czScrolled scrollend=czSettled key=czKeyed pointerdown=czPointer pointerup=czLifted pan=czPanned panrelease=czReleased
+    column id=`${value.id}-viewport` testId=`${value.id}-viewport` tabindex=-1 position="relative" direction=(czRtl ? "rtl" : "ltr") width="100%" height=(czVertical ? height : "auto") min-width=0 overflow-x=(czVertical or not value.drag ? "hidden" : "auto") overflow-y=(czVertical and value.drag ? "auto" : "hidden") scroll-snap-type=(czSnapping and not value.dragFree ? (czVertical ? "y mandatory" : "x mandatory") : "none") scroll-behavior=(czInstant ? "auto" : "smooth") overscroll-behavior=(czVertical ? "auto contain" : "contain auto") user-select=(czDrag.phase == "dragging" ? "none" : "auto") scrollLeft=(czVertical ? 0 : czRtl ? 0 - czLeft : czLeft) scrollTop=(czVertical ? czLeft : 0) resize=czPortSized scroll=czScrolled scrollend=czSettled key=czKeyed pointerdown=czPointer pointerup=czLifted pointercancel=czEnded pan=czPanned panrelease=czReleased
       row id=`${value.id}-content` testId=`${value.id}-content` aria-live=(value.playing ? "off" : "polite") flex-direction=(czVertical ? "column" : "row") gap=gap width="100%" height=(czVertical ? "100%" : "auto") translate=(czVertical ? `0px ${0 - round(czOver * 100) / 100}px` : `${(czRtl ? czOver : 0 - czOver)}px 0px`)
         children
       if czPort > 0 and (carouselSignature(value) != czKey or czPorts != czMeasuredPorts)
@@ -516,6 +526,7 @@ component LoopCarouselViewport
   state czSeen = 0
   state czDue = false
   state czReturning = false
+  state czCancelled = false
   state czPorts = 0
   state czMeasuredPorts = 0
   state czVisual: number[] = []
@@ -691,6 +702,10 @@ component LoopCarouselViewport
   action czLifted(czEvent: PointerEvent)
     if czEvent.pointerType == "touch" and value.held and czDrag.phase == "idle"
       onMeasure(CarouselValue(value, held=false))
+  action czEnded(czEvent: PointerEvent)
+    czLifted(czEvent)
+    if czEvent.pointerType != "touch" and czDrag.phase == "dragging"
+      czCancelled = true
   action czPanned(czDx: number, czDy: number)
     let czX = czSumX + czDx
     let czY = czSumY + czDy
@@ -710,7 +725,9 @@ component LoopCarouselViewport
           onMeasure(CarouselValue(value, held=true))
   action czReleased(czVx: number, czVy: number)
     let czWas = czDrag
+    let czDropped = czCancelled
     czDrag = carouselIdle()
+    czCancelled = false
     czSumX = 0
     czSumY = 0
     czOver = 0
@@ -718,21 +735,24 @@ component LoopCarouselViewport
       let czBase = value.held ? CarouselValue(value, held=false) : value
       if value.held
         onMeasure(czBase)
-      let czFinger = (czVertical ? czVy : czRtl ? 0 - czVx : czVx) / 1000
-      if value.dragFree
-        let czTo = carouselFreeTarget(czWas, czFinger, czMax)
-        let czIndex = carouselNearest(czPos, czTo)
-        czInstant = false
-        czLeft = czTo
-        czShown = czIndex + 1
-        czAsk(czIndex + 1, "swipe", 0, czBase)
+      if czDropped
+        czShown = 0
       else
-        let czIndex = carouselAt(czVisual, carouselRelease(czWas, czFinger, czSorted, czPort, value.skipSnaps))
-        czAsk(czIndex + 1, "swipe", 0, czBase)
-        if czIndex + 1 == czBase.page
-          czShown = 0
+        let czFinger = (czVertical ? czVy : czRtl ? 0 - czVx : czVx) / 1000
+        if value.dragFree
+          let czTo = carouselFreeTarget(czWas, czFinger, czMax)
+          let czIndex = carouselNearest(czPos, czTo)
+          czInstant = false
+          czLeft = czTo
+          czShown = czIndex + 1
+          czAsk(czIndex + 1, "swipe", 0, czBase)
+        else
+          let czIndex = carouselAt(czVisual, carouselRelease(czWas, czFinger, czSorted, czPort, value.skipSnaps))
+          czAsk(czIndex + 1, "swipe", 0, czBase)
+          if czIndex + 1 == czBase.page
+            czShown = 0
   view
-    column id=`${value.id}-viewport` testId=`${value.id}-viewport` tabindex=-1 position="relative" direction=(czRtl ? "rtl" : "ltr") width="100%" height=(czVertical ? height : "auto") min-width=0 overflow-x=(czVertical or not value.drag ? "hidden" : "auto") overflow-y=(czVertical and value.drag ? "auto" : "hidden") scroll-snap-type=(czSnapping and not value.dragFree ? (czVertical ? "y mandatory" : "x mandatory") : "none") scroll-behavior=(czInstant ? "auto" : "smooth") overscroll-behavior=(czVertical ? "auto contain" : "contain auto") user-select=(czDrag.phase == "dragging" ? "none" : "auto") scrollLeft=(czVertical ? 0 : czRtl ? 0 - czLeft : czLeft) scrollTop=(czVertical ? czLeft : 0) resize=czPortSized scroll=czScrolled scrollend=czSettled key=czKeyed pointerdown=czPointer pointerup=czLifted pan=czPanned panrelease=czReleased
+    column id=`${value.id}-viewport` testId=`${value.id}-viewport` tabindex=-1 position="relative" direction=(czRtl ? "rtl" : "ltr") width="100%" height=(czVertical ? height : "auto") min-width=0 overflow-x=(czVertical or not value.drag ? "hidden" : "auto") overflow-y=(czVertical and value.drag ? "auto" : "hidden") scroll-snap-type=(czSnapping and not value.dragFree ? (czVertical ? "y mandatory" : "x mandatory") : "none") scroll-behavior=(czInstant ? "auto" : "smooth") overscroll-behavior=(czVertical ? "auto contain" : "contain auto") user-select=(czDrag.phase == "dragging" ? "none" : "auto") scrollLeft=(czVertical ? 0 : czRtl ? 0 - czLeft : czLeft) scrollTop=(czVertical ? czLeft : 0) resize=czPortSized scroll=czScrolled scrollend=czSettled key=czKeyed pointerdown=czPointer pointerup=czLifted pointercancel=czEnded pan=czPanned panrelease=czReleased
       row id=`${value.id}-content` testId=`${value.id}-content` aria-live=(value.playing ? "off" : "polite") flex-direction=(czVertical ? "column" : "row") gap=gap width="100%" height=(czVertical ? "100%" : "auto") translate=(czVertical ? `0px ${0 - round(czOver * 100) / 100}px` : `${(czRtl ? czOver : 0 - czOver)}px 0px`)
         children
       if czPort > 0 and (carouselSignature(value) != czKey or czPorts != czMeasuredPorts)

@@ -353,6 +353,28 @@ export default [
     },
   },
   {
+    name: 'Carousel a mouse drag that the window losing focus or the pointer leaving the window cancels settles back to its page with no change',
+    async run(s) {
+      for (const end of ['blur', 'leave']) {
+        await open(s, 'page-carousel');
+        const box = await s.boxOf('slide-body-1');
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        await s.carrierCall('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
+        await s.carrierCall('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
+        for (const part of [0.25, 0.5, 0.75, 1]) { await s.carrierCall('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x - 180 * part, y, button: 'left', buttons: 1 }); await s.wait(32); }
+        if (end === 'blur') await s.evaluate("void window.dispatchEvent(new Event('blur'))");
+        else await s.evaluate(`void document.querySelector('[data-testid="slide-body-1"]').dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerId: 1, pointerType: 'mouse', relatedTarget: null, button: -1, buttons: 1, clientX: ${x - 180}, clientY: ${y} }))`);
+        await settled(s);
+        s.equal([await last(s), await reason(s)], ['', ''], `no change once the ${end} ends the drag`);
+        await s.carrierCall('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x - 180, y, button: 'left', buttons: 0, clickCount: 1 });
+        await settled(s);
+        await expectShown(s, [0], `after the ${end} and the lift`);
+        s.equal([await last(s), await reason(s)], ['', ''], `no change after the ${end} and the lift`);
+      }
+    },
+  },
+  {
     name: 'Carousel a fast flick moves one page, not more',
     async run(s) {
       await open(s, 'page-carousel');

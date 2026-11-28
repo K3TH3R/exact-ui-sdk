@@ -471,14 +471,16 @@ export default [
     },
   },
   {
-    name: 'Drawer opened on a page scrolled down shows on the screen, the page scrolling to its top',
+    name: 'Drawer opened on a page scrolled down shows on the screen and leaves the page where it was',
     async run(s) {
       await s.tap('page-drawer-tall');
       await s.evaluate('scrollTo(0, 800)');
-      await s.tap('goal-trigger');
+      await s.wait(16);
+      s.equal(await s.evaluate('scrollY'), 800, 'the page\'s scroll before the drawer opens');
+      await s.evaluate(`void document.querySelector('[data-testid="goal-trigger"]').click()`);
       await s.wait(900);
       const r = await rect(s);
-      s.equal([r.top, await s.evaluate('scrollY')], [HEIGHT / 2, 0], 'the drawer\'s top and the page\'s scroll, which moved to the page\'s top as the drawer opened');
+      s.equal([r.top, await s.evaluate('scrollY')], [HEIGHT / 2, 800], 'the drawer\'s top and the page\'s scroll once the drawer opened');
     },
   },
   {

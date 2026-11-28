@@ -1111,6 +1111,20 @@ export default [
       t.equal(await t.lastAction(), '', 'no selection change from typing with manual activation');
     },
   },
+  ...['12px', '24px'].map((size) => ({
+    name: `VirtualizedListbox End and then typing z show the option each reaches whole with the root font at ${size}, where its options are ${size === '12px' ? 'shorter' : 'taller'} than at the default size`,
+    async run(t) {
+      await t.evaluate(`void (document.documentElement.style.fontSize = '${size}')`);
+      await t.tap(virtualPage('virtual single'));
+      await tabIn(t);
+      for (const [key, value, at, what] of [['End', 'item-10000', 9999, `End at ${size}`], ['z', 'item-7001', 7000, `typing z at ${size}`]]) {
+        await t.keyAtFocus(key);
+        await focused(t, option(value), `focus after ${what}`);
+        t.equal(await t.statusText('Highlighted'), `${value}@${at}`, `the highlight reported after ${what}`);
+        await shown(t, option(value), `after ${what}`);
+      }
+    },
+  })),
   {
     name: 'VirtualizedListbox single: End, Home and typing select options that were not in the page',
     async run(t) {

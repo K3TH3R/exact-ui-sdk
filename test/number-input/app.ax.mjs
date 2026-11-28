@@ -547,6 +547,38 @@ export default [
     },
   },
   {
+    name: 'Number input a touch on a scrub area that the browser cancels before it moves focuses Width with its text selected and commits nothing',
+    async run(s) {
+      await s.tap('page-number-input-scrub');
+      await s.focus('scrub-before');
+      const [x, y] = await center(s, 'width-letter');
+      await s.carrierCall('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+      await s.carrierCall('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await s.wait(16);
+      await s.carrierCall('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+      await s.wait(16);
+      s.equal([await s.focusedId(), await s.range('width'), await s.statusText('Committed')], ['width', [0, 3, 'forward'], ''], 'the focus, the selection of Width and the committed values after the cancel');
+    },
+  },
+  {
+    name: 'Number input a mouse press on Increase quantity that the window losing focus cancels leaves a later click without a pointer stepping once',
+    async run(s) {
+      await s.tap('page-number-input');
+      const [x, y] = await center(s, 'quantity-increment');
+      await s.carrierCall('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
+      await s.carrierCall('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
+      await s.wait(32);
+      await s.evaluate("void window.dispatchEvent(new Event('blur'))");
+      await s.wait(32);
+      await s.carrierCall('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 });
+      await s.wait(32);
+      const before = await s.value('quantity');
+      await s.evaluate(`void document.querySelector('[data-testid="quantity-increment"]').click()`);
+      await s.wait(32);
+      s.equal([before, await s.value('quantity'), await s.statusText('Committed')], ['2', '3', 'quantity:2 quantity:3'], 'Quantity before and after the click, and the commits');
+    },
+  },
+  {
     name: 'Number input a scrub selects no text and leaves focus where it was',
     async run(s) {
       await s.tap('page-number-input-scrub');

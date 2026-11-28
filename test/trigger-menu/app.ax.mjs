@@ -522,8 +522,8 @@ export default [
     name: `Trigger Menu in a textarea whose caret geometry is ${which} opens its list below the field, lined up with its start`,
     async run(t) {
       await open(t);
-      if (which === 'unavailable') await t.evaluate(`Object.defineProperty(document.getElementById('message'), 'createValueRange', { value: undefined })`);
-      else await t.evaluate(`Object.defineProperty(document.fonts, 'status', { get() { return 'loading'; } })`);
+      if (which === 'unavailable') await t.evaluate(`void Object.defineProperty(document.getElementById('message'), 'createValueRange', { value: undefined })`);
+      else await t.evaluate(`void Object.defineProperty(document.fonts, 'status', { get() { return 'loading'; } })`);
       await t.focus(FIELD);
       await type(t, 'hi @');
       const field = await t.boxOf('message-field');

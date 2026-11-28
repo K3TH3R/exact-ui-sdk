@@ -242,6 +242,8 @@ component Listbox
     commit(r)
   action pointed(e: PointerEvent)
     pointer = e.pointerType
+  action unpointed(e: PointerEvent)
+    pointer = ""
   action pressed(key: string, e: MouseEvent)
     let from = pointer
     pointer = ""
@@ -269,7 +271,7 @@ component Listbox
           row role="none" aria-hidden=true height=1 margin-top=2 margin-bottom=2 background-color="-exact-separator"
         if run.group == ""
           for item in run.rows key=item.value
-            row id=`${id}-option-${item.part}` testId=`${id}-option-${item.part}` role="option" aria-selected=item.selected aria-disabled=(disabled or item.disabled) tabindex=((not virtualFocus and not disabled and item.stop) ? 0 : -1) retainFocus=(virtualFocus or disabled) press=pressed(item.value) pointerdown=pointed pointermove=hovered(item.value) gap=8 align-items="center" justify-content="space-between" padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=((disabled or item.disabled) ? 0.5 : 1) background-color=(virtualFocus and memory.highlighted == item.value ? "-exact-separator" : "transparent")
+            row id=`${id}-option-${item.part}` testId=`${id}-option-${item.part}` role="option" aria-selected=item.selected aria-disabled=(disabled or item.disabled) tabindex=((not virtualFocus and not disabled and item.stop) ? 0 : -1) retainFocus=(virtualFocus or disabled) press=pressed(item.value) pointerdown=pointed pointercancel=unpointed pointermove=hovered(item.value) gap=8 align-items="center" justify-content="space-between" padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=((disabled or item.disabled) ? 0.5 : 1) background-color=(virtualFocus and memory.highlighted == item.value ? "-exact-separator" : "transparent")
               text item.label
               if indicator != "" and item.selected
                 text indicator aria-hidden=true testId=`${id}-check-${item.part}`
@@ -277,7 +279,7 @@ component Listbox
           column id=`${id}-group-${run.part}` testId=`${id}-group-${run.part}` role="group" aria-labelledby=`${id}-grouplabel-${run.part}` gap=2
             text run.label id=`${id}-grouplabel-${run.part}` testId=`${id}-grouplabel-${run.part}` font="-exact-footnote" padding-left=8
             for item in run.rows key=item.value
-              row id=`${id}-option-${item.part}` testId=`${id}-option-${item.part}` role="option" aria-selected=item.selected aria-disabled=(disabled or item.disabled) tabindex=((not virtualFocus and not disabled and item.stop) ? 0 : -1) retainFocus=(virtualFocus or disabled) press=pressed(item.value) pointerdown=pointed pointermove=hovered(item.value) gap=8 align-items="center" justify-content="space-between" padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=((disabled or item.disabled) ? 0.5 : 1) background-color=(virtualFocus and memory.highlighted == item.value ? "-exact-separator" : "transparent")
+              row id=`${id}-option-${item.part}` testId=`${id}-option-${item.part}` role="option" aria-selected=item.selected aria-disabled=(disabled or item.disabled) tabindex=((not virtualFocus and not disabled and item.stop) ? 0 : -1) retainFocus=(virtualFocus or disabled) press=pressed(item.value) pointerdown=pointed pointercancel=unpointed pointermove=hovered(item.value) gap=8 align-items="center" justify-content="space-between" padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=((disabled or item.disabled) ? 0.5 : 1) background-color=(virtualFocus and memory.highlighted == item.value ? "-exact-separator" : "transparent")
                 text item.label
                 if indicator != "" and item.selected
                   text indicator aria-hidden=true testId=`${id}-check-${item.part}`
@@ -430,6 +432,7 @@ component VirtualizedListbox
     onHighlight: action
   state memory = listboxFresh()
   state pointer = ""
+  state rowHeight = 0
   derive settings = ListboxSettings(multiple=multiple, manual=(activation == "manual"), horizontal=false, rtl=false, loop=loop, deselectable=deselectable, disabled=disabled, virtual=virtualFocus)
   derive optionPrefix = `${id}-option-`
   derive listId = `${id}-list`
@@ -441,6 +444,7 @@ component VirtualizedListbox
       onChange(r.value)
     if r.focus != ""
       focus(`${optionPrefix}${listboxPart(r.focus)}`)
+      scrollIntoView(`${optionPrefix}${listboxPart(r.focus)}`, block="nearest", behavior="instant")
     else if r.list
       focus(id)
     if r.reveal != "" and r.focus == ""
@@ -450,8 +454,13 @@ component VirtualizedListbox
     if r.prevent
       preventDefault()
     commit(r)
+  action sampled(w: number, h: number)
+    if h > 0 and h != rowHeight
+      rowHeight = h
   action pointed(e: PointerEvent)
     pointer = e.pointerType
+  action unpointed(e: PointerEvent)
+    pointer = ""
   action pressed(ix: VirtualListboxIndex, key: string, e: MouseEvent)
     let from = pointer
     pointer = ""
@@ -487,9 +496,11 @@ component VirtualizedListbox
                       for d in [virtualListboxMarked(t.value, u)] key="base"
                         for ix in [virtualListboxIndexOf(a, c, d, p.value, memory)] key="index"
                           column id=id testId=id role="listbox" aria-label=label aria-orientation="vertical" min-height=0 aria-disabled=disabled aria-activedescendant=(virtualFocus and ix.settled.highlighted != "" ? `${optionPrefix}${listboxPart(ix.settled.highlighted)}` : "") tabindex=(virtualFocus and not disabled ? 0 : -1) padding=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 key=keyed(ix) focusin=entered(ix) focusout=left(ix)
-                            list id=listId testId=listId role="none" tabindex=-1 virtualized=true height=height keep-mounted=[ix.stop, ix.settled.highlighted]
+                            row aria-hidden=true resize=sampled position="absolute" left=0 top=0 opacity=0 pointer-events="none"
+                              text "M"
+                            list id=listId testId=listId role="none" tabindex=-1 virtualized=true height=height estimated-item-height=(rowHeight > 0 ? rowHeight + 8 : 32) keep-mounted=[ix.stop, ix.settled.highlighted]
                               for o, i in p.options key=o.value
-                                row id=`${optionPrefix}${listboxPart(o.value)}` testId=`${optionPrefix}${listboxPart(o.value)}` role="option" aria-selected=listboxMarkAt(ix.marks, i) aria-disabled=(disabled or o.disabled) tabindex=((not virtualFocus and not disabled and o.value == ix.stop) ? 0 : -1) retainFocus=(virtualFocus or disabled) press=pressed(ix, o.value) pointerdown=pointed pointermove=hovered(ix, o.value) gap=8 align-items="center" justify-content="space-between" padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=((disabled or o.disabled) ? 0.5 : 1) background-color=(virtualFocus and ix.settled.highlighted == o.value ? "-exact-separator" : "transparent")
+                                row id=`${optionPrefix}${listboxPart(o.value)}` testId=`${optionPrefix}${listboxPart(o.value)}` role="option" aria-selected=listboxMarkAt(ix.marks, i) aria-disabled=(disabled or o.disabled) tabindex=((not virtualFocus and not disabled and o.value == ix.stop) ? 0 : -1) retainFocus=(virtualFocus or disabled) press=pressed(ix, o.value) pointerdown=pointed pointercancel=unpointed pointermove=hovered(ix, o.value) gap=8 align-items="center" justify-content="space-between" padding-left=8 padding-right=8 padding-top=4 padding-bottom=4 border-radius=4 opacity=((disabled or o.disabled) ? 0.5 : 1) background-color=(virtualFocus and ix.settled.highlighted == o.value ? "-exact-separator" : "transparent")
                                   text o.label
                                   if indicator != "" and listboxMarkAt(ix.marks, i)
                                     text indicator aria-hidden=true testId=`${id}-check-${listboxPart(o.value)}`

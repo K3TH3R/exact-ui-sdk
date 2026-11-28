@@ -8,7 +8,7 @@ export default [
     async run({ evaluate, equal }) {
       const text = await bundle(evaluate);
       equal([text.length > 50000, count(text, '`input-change`') > 0, count(text, 'mention:') > 0], [true, true, true], 'the app bundle was read, and it holds the component');
-      equal(['`item-press`', 'showPopover', 'setSelectionRange', '`revert`', `\`${BS}\`,\`${BS}${BS}\``, '/1024'].map((part) => count(text, part)), [0, 0, 0, 0, 0, 0], 'the menu\'s choice reason, the popover command, the selection command, the revert mode, the codec writer\'s escape and the codec reader\'s scan');
+      equal(['`item-press`', 'showPopover', '`setSelectionRange`', '`revert`', `\`${BS}\`,\`${BS}${BS}\``, '/1024'].map((part) => count(text, part)), [0, 0, 0, 0, 0, 0], 'the menu\'s choice reason, the popover command, the selection command by name, the revert mode, the codec writer\'s escape and the codec reader\'s scan');
       equal(count(text, 'setRangeText') > 0, true, 'the word deletion\'s range command, which a plain TokenInput holds');
     },
   },

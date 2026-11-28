@@ -174,9 +174,11 @@ fn corpusShow(s: ComboboxSettings, options: ComboboxOption[], refuse: bool, r: C
 fn corpusApply(s: ComboboxSettings, options: ComboboxOption[], refuse: bool, run: CorpusRun, r: ComboboxResult): CorpusRun = CorpusRun(memory=r.memory, value=corpusAfter(refuse, run.value, r), out=run.out.concat([corpusShow(s, options, refuse, r, corpusAfter(refuse, run.value, r))]))
 fn corpusStep(s: ComboboxSettings, options: ComboboxOption[], refuse: bool, run: CorpusRun, event: string): CorpusRun = event == "" ? run : corpusApply(s, options, refuse, run, corpusResult(s, options, run.value, run.memory, event.split("/")))
 fn corpusAt(s: ComboboxSettings, options: ComboboxOption[], refuse: bool, run: CorpusRun, events: string[], at: number): CorpusRun = corpusStep(s, options, refuse, run, corpusCell(events, at))
-fn corpusFold(s: ComboboxSettings, options: ComboboxOption[], refuse: bool, run: CorpusRun, events: string[]): CorpusRun = corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, run, events, 0), events, 1), events, 2), events, 3), events, 4), events, 5), events, 6), events, 7), events, 8), events, 9)
-fn corpusRow(cells: string[]): string = corpusCell(corpusCell(cells, 3).split(","), 10) != "" ? "too long" : corpusFold(corpusSettings(corpusCell(cells, 1)), corpusOptions(corpusCell(cells, 0)), corpusBit(corpusCell(cells, 1), 4), CorpusRun(memory=comboboxFresh(), value=corpusList(corpusCell(cells, 2)), out=[]), corpusCell(cells, 3).split(",")).out.join(",")
-fn corpusAnswer(line: string): string = corpusRow(line.split(";"))
+fn corpusStartOf(cells: string[]): CorpusRun = CorpusRun(memory=comboboxFresh(), value=corpusList(corpusCell(cells, 2)), out=[])
+fn corpusStart(line: string): CorpusRun = corpusStartOf(line.split(";"))
+fn corpusStepOf(cells: string[], run: CorpusRun, at: number): CorpusRun = corpusAt(corpusSettings(corpusCell(cells, 1)), corpusOptions(corpusCell(cells, 0)), corpusBit(corpusCell(cells, 1), 4), run, corpusCell(cells, 3).split(","), at)
+fn corpusNext(line: string, run: CorpusRun, at: number): CorpusRun = corpusStepOf(line.split(";"), run, at)
+fn corpusEnd(line: string, run: CorpusRun): string = corpusCell(corpusCell(line.split(";"), 3).split(","), 10) != "" ? "too long" : run.out.join(",")
 
 component CorpusPage
   props
@@ -188,5 +190,5 @@ component CorpusPage
     column gap=4
       textarea id="combobox-corpus" testId="combobox-corpus" aria-label="Combobox corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
       for line, i in (corpus == "" ? [] : corpus.split("\n")) key=i
-        text corpusAnswer(line) testId=`combobox-corpus-${i}`
+        text corpusEnd(line, corpusNext(line, corpusNext(line, corpusNext(line, corpusNext(line, corpusNext(line, corpusNext(line, corpusNext(line, corpusNext(line, corpusNext(line, corpusNext(line, corpusStart(line), 0), 1), 2), 3), 4), 5), 6), 7), 8), 9)) testId=`combobox-corpus-${i}`
       button "Back to all pages" testId="corpus-back" press=onBack

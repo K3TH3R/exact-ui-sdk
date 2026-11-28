@@ -313,6 +313,9 @@ component NumberInputField
       if value != start
         onCommit(value)
       pending = false
+  action cancelled(m: NumberInputMoves, e: PointerEvent)
+    released(m, e)
+    pointed = 0
   action clicked(direction: number, m: NumberInputMoves, e: MouseEvent)
     let fromPointer = pointed == direction
     pointed = 0
@@ -321,7 +324,7 @@ component NumberInputField
   view
     column gap=4 min-width=0
       Label(id=`${id}-label`, control=id, label=label, disabled=disabled)
-      NumberInputControl(id=id, error=error, shown=numberInputShown(numberInputLive(draft, seen, value, typed, confirmed), displayed), mode=mode, disabled=disabled, readOnly=readOnly, decrementLabel=decrementLabel, incrementLabel=incrementLabel, decrementDisabled=decrementDisabled, incrementDisabled=incrementDisabled, lowered=(decrementDisabled or disabled or readOnly or numberInputBelow(value, min)), raised=(incrementDisabled or disabled or readOnly or numberInputAbove(value, grid.top)), moves=numberInputMoves(numberInputLive(draft, seen, value, typed, confirmed), value, min, max, grid, symbols), onRefuse=refused, onEdit=edited, onKey=keyedDown, onKeyUp=keyedUp, onFocus=gained, onBlur=lost, onWheel=wheeled, onHeld=held, onHover=hovered, onReleased=released, onClicked=clicked)
+      NumberInputControl(id=id, error=error, shown=numberInputShown(numberInputLive(draft, seen, value, typed, confirmed), displayed), mode=mode, disabled=disabled, readOnly=readOnly, decrementLabel=decrementLabel, incrementLabel=incrementLabel, decrementDisabled=decrementDisabled, incrementDisabled=incrementDisabled, lowered=(decrementDisabled or disabled or readOnly or numberInputBelow(value, min)), raised=(incrementDisabled or disabled or readOnly or numberInputAbove(value, grid.top)), moves=numberInputMoves(numberInputLive(draft, seen, value, typed, confirmed), value, min, max, grid, symbols), onRefuse=refused, onEdit=edited, onKey=keyedDown, onKeyUp=keyedUp, onFocus=gained, onBlur=lost, onWheel=wheeled, onHeld=held, onHover=hovered, onReleased=released, onCancelled=cancelled, onClicked=clicked)
       FieldMessages(id=id, hint=hint, error=error)
 
 component NumberInputControl
@@ -349,12 +352,13 @@ component NumberInputControl
     onHeld: action
     onHover: action
     onReleased: action
+    onCancelled: action
     onClicked: action
   view
     row id=`${id}-group` testId=`${id}-group` role="group" align-items="stretch" gap=4 min-width=0
-      NumberInputButton(id=`${id}-decrement`, control=id, text="\u{2212}", label=decrementLabel, blocked=lowered, native=decrementDisabled, readOnly=readOnly, held=onHeld(0 - 1, moves), hovered=onHover, released=onReleased(moves), clicked=onClicked(0 - 1, moves))
+      NumberInputButton(id=`${id}-decrement`, control=id, text="\u{2212}", label=decrementLabel, blocked=lowered, native=decrementDisabled, readOnly=readOnly, held=onHeld(0 - 1, moves), hovered=onHover, released=onReleased(moves), cancelled=onCancelled(moves), clicked=onClicked(0 - 1, moves))
       input id=id testId=id type="text" value=shown inputmode=mode autocomplete="off" autocorrect="off" spellcheck=false disabled=disabled readonly=readOnly aria-labelledby=`${id}-label` aria-describedby=fieldDescription(id, error) aria-invalid=(error != "") beforeinput=onRefuse input=onEdit key=onKey(moves) keyup=onKeyUp focus=onFocus blur=onBlur(moves) wheel=onWheel(moves) min-width=0 flex-grow=1 flex-shrink=1 width="6rem" box-sizing="border-box"
-      NumberInputButton(id=`${id}-increment`, control=id, text="+", label=incrementLabel, blocked=raised, native=incrementDisabled, readOnly=readOnly, held=onHeld(1, moves), hovered=onHover, released=onReleased(moves), clicked=onClicked(1, moves))
+      NumberInputButton(id=`${id}-increment`, control=id, text="+", label=incrementLabel, blocked=raised, native=incrementDisabled, readOnly=readOnly, held=onHeld(1, moves), hovered=onHover, released=onReleased(moves), cancelled=onCancelled(moves), clicked=onClicked(1, moves))
 
 component NumberInputButton
   props
@@ -368,9 +372,10 @@ component NumberInputButton
     held: action
     hovered: action
     released: action
+    cancelled: action
     clicked: action
   view
-    button text id=id testId=id aria-label=label tabindex=-1 aria-controls=control disabled=(native or (blocked and not readOnly)) aria-disabled=blocked pointerdown=held pointerup=released press=clicked hover=hovered user-select="none" touch-action="manipulation"
+    button text id=id testId=id aria-label=label tabindex=-1 aria-controls=control disabled=(native or (blocked and not readOnly)) aria-disabled=blocked pointerdown=held pointerup=released pointercancel=cancelled press=clicked hover=hovered user-select="none" touch-action="manipulation"
 
 component NumberScrubArea
   props
@@ -452,5 +457,5 @@ component NumberScrubField
         focus(control)
         setSelectionRange(control, 0, 1000000)
   view
-    row id=id testId=id pointerdown=began pointermove=moved pointerup=ended user-select="none" touch-action="none" cursor=(orientation == "vertical" ? "ns-resize" : "ew-resize") align-items="center" min-height=24 opacity=(disabled ? 0.5 : 1)
+    row id=id testId=id pointerdown=began pointermove=moved pointerup=ended pointercancel=ended user-select="none" touch-action="none" cursor=(orientation == "vertical" ? "ns-resize" : "ew-resize") align-items="center" min-height=24 opacity=(disabled ? 0.5 : 1)
       text label

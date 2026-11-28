@@ -224,9 +224,11 @@ fn corpusShow(s: ListboxSettings, options: ListboxOption[], r: ListboxResult, ne
 fn corpusApply(s: ListboxSettings, options: ListboxOption[], refuse: bool, run: CorpusRun, r: ListboxResult): CorpusRun = CorpusRun(memory=r.memory, value=corpusAfter(refuse, run.value, r), out=run.out.concat([corpusShow(s, options, r, corpusAfter(refuse, run.value, r))]))
 fn corpusStep(s: ListboxSettings, options: ListboxOption[], refuse: bool, run: CorpusRun, event: string): CorpusRun = event == "" ? run : corpusApply(s, options, refuse, run, corpusResult(s, options, run.value, run.memory, event.split("/")))
 fn corpusAt(s: ListboxSettings, options: ListboxOption[], refuse: bool, run: CorpusRun, events: string[], at: number): CorpusRun = corpusStep(s, options, refuse, run, corpusCell(events, at))
-fn corpusFold(s: ListboxSettings, options: ListboxOption[], refuse: bool, run: CorpusRun, events: string[]): CorpusRun = corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, corpusAt(s, options, refuse, run, events, 0), events, 1), events, 2), events, 3), events, 4), events, 5), events, 6), events, 7), events, 8), events, 9)
-fn corpusRow(cells: string[]): string = corpusCell(corpusCell(cells, 3).split(","), 10) != "" ? "too long" : corpusFold(corpusSettings(corpusCell(cells, 1)), corpusOptions(corpusCell(cells, 0)), corpusBit(corpusCell(cells, 1), 8), CorpusRun(memory=listboxFresh(), value=corpusList(corpusCell(cells, 2)), out=[]), corpusCell(cells, 3).split(",")).out.join(",")
-fn corpusAnswer(line: string): string = corpusRow(line.split(";"))
+fn corpusStartOf(cells: string[]): CorpusRun = CorpusRun(memory=listboxFresh(), value=corpusList(corpusCell(cells, 2)), out=[])
+fn corpusStart(line: string): CorpusRun = corpusStartOf(line.split(";"))
+fn corpusStepOf(cells: string[], run: CorpusRun, at: number): CorpusRun = corpusAt(corpusSettings(corpusCell(cells, 1)), corpusOptions(corpusCell(cells, 0)), corpusBit(corpusCell(cells, 1), 8), run, corpusCell(cells, 3).split(","), at)
+fn corpusNext(line: string, run: CorpusRun, at: number): CorpusRun = corpusStepOf(line.split(";"), run, at)
+fn corpusEnd(line: string, run: CorpusRun): string = corpusCell(corpusCell(line.split(";"), 3).split(","), 10) != "" ? "too long" : run.out.join(",")
 fn virtualCorpusFollow(s: ListboxSettings, options: ListboxOption[], value: string[], r: VirtualListboxResult): VirtualListboxResult = (not s.virtual and r.focus != "") ? VirtualListboxResult(r, memory=virtualListboxFocusOption(s, options, value, r.memory, r.focus).memory) : r
 fn virtualCorpusTabTo(s: ListboxSettings, options: ListboxOption[], value: string[], m: ListboxMemory, stop: string): VirtualListboxResult = stop == "" ? virtualListboxIdle(virtualListboxReconcile(m, value)) : virtualListboxFocusOption(s, options, value, m, stop)
 fn virtualCorpusTab(s: ListboxSettings, options: ListboxOption[], value: string[], m: ListboxMemory): VirtualListboxResult = s.virtual ? virtualListboxEnter(s, options, value, m) : virtualCorpusTabTo(s, options, value, m, virtualListboxStop(options, value, virtualListboxReconcile(m, value).remembered))
@@ -238,9 +240,11 @@ fn virtualCorpusShow(s: ListboxSettings, options: ListboxOption[], r: VirtualLis
 fn virtualCorpusApply(s: ListboxSettings, options: ListboxOption[], refuse: bool, run: CorpusRun, r: VirtualListboxResult): CorpusRun = CorpusRun(memory=r.memory, value=virtualCorpusAfter(refuse, run.value, r), out=run.out.concat([virtualCorpusShow(s, options, r, virtualCorpusAfter(refuse, run.value, r))]))
 fn virtualCorpusStep(s: ListboxSettings, options: ListboxOption[], refuse: bool, run: CorpusRun, event: string): CorpusRun = event == "" ? run : virtualCorpusApply(s, options, refuse, run, virtualCorpusResult(s, options, run.value, run.memory, event.split("/")))
 fn virtualCorpusAt(s: ListboxSettings, options: ListboxOption[], refuse: bool, run: CorpusRun, events: string[], at: number): CorpusRun = virtualCorpusStep(s, options, refuse, run, corpusCell(events, at))
-fn virtualCorpusFold(s: ListboxSettings, options: ListboxOption[], refuse: bool, run: CorpusRun, events: string[]): CorpusRun = virtualCorpusAt(s, options, refuse, virtualCorpusAt(s, options, refuse, virtualCorpusAt(s, options, refuse, virtualCorpusAt(s, options, refuse, virtualCorpusAt(s, options, refuse, virtualCorpusAt(s, options, refuse, virtualCorpusAt(s, options, refuse, virtualCorpusAt(s, options, refuse, virtualCorpusAt(s, options, refuse, virtualCorpusAt(s, options, refuse, run, events, 0), events, 1), events, 2), events, 3), events, 4), events, 5), events, 6), events, 7), events, 8), events, 9)
-fn virtualCorpusRow(cells: string[]): string = corpusCell(corpusCell(cells, 3).split(","), 10) != "" ? "too long" : virtualCorpusFold(corpusSettings(corpusCell(cells, 1)), corpusOptions(corpusCell(cells, 0)), corpusBit(corpusCell(cells, 1), 8), CorpusRun(memory=listboxFresh(), value=corpusList(corpusCell(cells, 2)), out=[]), corpusCell(cells, 3).split(",")).out.join(",")
-fn virtualCorpusAnswer(line: string): string = virtualCorpusRow(line.split(";"))
+fn virtualCorpusStartOf(cells: string[]): CorpusRun = CorpusRun(memory=listboxFresh(), value=corpusList(corpusCell(cells, 2)), out=[])
+fn virtualCorpusStart(line: string): CorpusRun = virtualCorpusStartOf(line.split(";"))
+fn virtualCorpusStepOf(cells: string[], run: CorpusRun, at: number): CorpusRun = virtualCorpusAt(corpusSettings(corpusCell(cells, 1)), corpusOptions(corpusCell(cells, 0)), corpusBit(corpusCell(cells, 1), 8), run, corpusCell(cells, 3).split(","), at)
+fn virtualCorpusNext(line: string, run: CorpusRun, at: number): CorpusRun = virtualCorpusStepOf(line.split(";"), run, at)
+fn virtualCorpusEnd(line: string, run: CorpusRun): string = corpusCell(corpusCell(line.split(";"), 3).split(","), 10) != "" ? "too long" : run.out.join(",")
 
 component CorpusPage
   props
@@ -252,6 +256,6 @@ component CorpusPage
     column gap=4
       textarea id="listbox-corpus" testId="listbox-corpus" aria-label="Listbox corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
       for line, i in (corpus == "" ? [] : corpus.split("\n")) key=i
-        text corpusAnswer(line) testId=`listbox-corpus-${i}`
-        text virtualCorpusAnswer(line) testId=`listbox-vcorpus-${i}`
+        text corpusEnd(line, corpusNext(line, corpusNext(line, corpusNext(line, corpusNext(line, corpusNext(line, corpusNext(line, corpusNext(line, corpusNext(line, corpusNext(line, corpusNext(line, corpusStart(line), 0), 1), 2), 3), 4), 5), 6), 7), 8), 9)) testId=`listbox-corpus-${i}`
+        text virtualCorpusEnd(line, virtualCorpusNext(line, virtualCorpusNext(line, virtualCorpusNext(line, virtualCorpusNext(line, virtualCorpusNext(line, virtualCorpusNext(line, virtualCorpusNext(line, virtualCorpusNext(line, virtualCorpusNext(line, virtualCorpusNext(line, virtualCorpusStart(line), 0), 1), 2), 3), 4), 5), 6), 7), 8), 9)) testId=`listbox-vcorpus-${i}`
       button "Back to all pages" testId="corpus-back" press=onBack

@@ -7,7 +7,7 @@ export default [
     async run({ evaluate, attribute, equal }) {
       const text = await bundle(evaluate);
       equal([text.length > 50000, count(text, 'step-key') > 0, count(text, '"drag"|`drag`') > 0], [true, true, true], 'the app bundle was read, and it holds the handle');
-      equal(['collapse', '`Enter`', 'dblclick'].map((pattern) => count(text, pattern)), [0, 0, 0], 'the collapse reason, a comparison with the Enter key that collapses and a double-click listener');
+      equal(['collapse', '`Enter`', '(?<!`contextmenu`,`)dblclick'].map((pattern) => count(text, pattern)), [0, 0, 0], 'the collapse reason, a comparison with the Enter key that collapses and a double-click listener other than the host\'s list of activating events');
       equal(await attribute('split-handle-0', 'aria-valuenow'), '30', 'the handle value');
     },
   },

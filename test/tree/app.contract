@@ -52,13 +52,15 @@ fn corpusReport(on: bool, list: string[]): string = on ? list.join("+") : "-"
 fn corpusApplied(t: TreeSettings, items: TreeItem[], refuse: bool, run: TreeCorpusRun, r: TreeResult, keyed: bool, value: string[], expanded: string[], checked: string[]): TreeCorpusRun = TreeCorpusRun(memory=r.memory, remembered=(r.focus != "" ? r.focus : r.remembered), focused=(r.focus != "" ? r.focus : run.focused), value=value, expanded=expanded, checked=checked, out=run.out.concat([`${corpusReport(r.reportValue, r.value)}/${corpusReport(r.reportExpanded, r.expanded)}/${corpusReport(r.reportChecked, r.checked)}/${r.action != "" ? r.action : "-"}/${r.focus != "" ? r.focus : run.focused}/${treeStopIn(t, treeCtx(t, items, value, expanded, checked, r.memory, r.focus != "" ? r.focus : r.remembered))}/${keyed ? (r.prevent ? "1" : "0") : "-"}/${corpusShown(items, expanded).join("+")}`]))
 fn corpusApply(t: TreeSettings, items: TreeItem[], refuse: bool, run: TreeCorpusRun, r: TreeResult, keyed: bool): TreeCorpusRun = corpusApplied(t, items, refuse, run, r, keyed, r.reportValue and not refuse ? r.value : run.value, r.reportExpanded and not refuse ? r.expanded : run.expanded, r.reportChecked and not refuse ? r.checked : run.checked)
 fn corpusSkip(run: TreeCorpusRun): TreeCorpusRun = TreeCorpusRun(run, out=run.out.concat(["x"]))
-fn corpusTabTo(t: TreeSettings, items: TreeItem[], run: TreeCorpusRun, stop: string): TreeCorpusRun = TreeCorpusRun(run, memory=corpusCtx(t, items, run).m, focused=(stop != "" ? stop : run.focused), remembered=(stop != "" ? stop : run.remembered), out=run.out.concat([`-/-/-/-/${stop != "" ? stop : run.focused}/${stop}/-/${corpusShown(items, run.expanded).join("+")}`]))
+fn corpusTabTo(items: TreeItem[], run: TreeCorpusRun, ctx: TreeCtx, stop: string): TreeCorpusRun = TreeCorpusRun(run, memory=ctx.m, focused=(stop != "" ? stop : run.focused), remembered=(stop != "" ? stop : run.remembered), out=run.out.concat([`-/-/-/-/${stop != "" ? stop : run.focused}/${stop}/-/${corpusShown(items, run.expanded).join("+")}`]))
 fn corpusKeyName(name: string): string = name == "Space" ? " " : name
-fn corpusEvent(t: TreeSettings, items: TreeItem[], refuse: bool, run: TreeCorpusRun, parts: string[]): TreeCorpusRun = corpusCell(parts, 1) == "tab" ? corpusTabTo(t, items, run, treeStopIn(t, corpusCtx(t, items, run))) : corpusCell(parts, 1) == "k" ? (run.focused == "" ? corpusSkip(run) : corpusApply(t, items, refuse, run, treeKey(t, corpusCtx(t, items, run), run.focused, corpusKeyName(corpusCell(parts, 2)), corpusCell(parts, 3).includes("S"), corpusCell(parts, 3).includes("C"), corpusCell(parts, 3).includes("A"), corpusNumber(corpusCell(parts, 0))), true)) : not corpusShown(items, run.expanded).includes(corpusCell(parts, 2)) ? corpusSkip(run) : corpusCell(parts, 1) == "p" ? corpusApply(t, items, refuse, run, treeActivate(t, corpusCtx(t, items, run), corpusCell(parts, 2), corpusCell(parts, 3).includes("S"), corpusCell(parts, 3).includes("C")), false) : corpusCell(parts, 1) == "i" ? corpusApply(t, items, refuse, run, treeIndicate(t, corpusCtx(t, items, run), corpusCell(parts, 2), corpusCell(parts, 3).includes("A")), false) : corpusApply(t, items, refuse, run, treeTick(t, corpusCtx(t, items, run), corpusCell(parts, 2)), false)
-fn corpusAt(t: TreeSettings, items: TreeItem[], refuse: bool, run: TreeCorpusRun, events: string[], at: number): TreeCorpusRun = corpusCell(events, at) == "" ? run : corpusEvent(t, items, refuse, run, corpusCell(events, at).split("/"))
+fn corpusResult(t: TreeSettings, ctx: TreeCtx, run: TreeCorpusRun, parts: string[]): TreeResult = corpusCell(parts, 1) == "k" ? treeKey(t, ctx, run.focused, corpusKeyName(corpusCell(parts, 2)), corpusCell(parts, 3).includes("S"), corpusCell(parts, 3).includes("C"), corpusCell(parts, 3).includes("A"), corpusNumber(corpusCell(parts, 0))) : corpusCell(parts, 1) == "p" ? treeActivate(t, ctx, corpusCell(parts, 2), corpusCell(parts, 3).includes("S"), corpusCell(parts, 3).includes("C")) : corpusCell(parts, 1) == "i" ? treeIndicate(t, ctx, corpusCell(parts, 2), corpusCell(parts, 3).includes("A")) : treeTick(t, ctx, corpusCell(parts, 2))
+fn corpusEvent(t: TreeSettings, items: TreeItem[], refuse: bool, run: TreeCorpusRun, ctx: TreeCtx, parts: string[]): TreeCorpusRun = corpusCell(parts, 1) == "tab" ? corpusTabTo(items, run, ctx, treeStopIn(t, ctx)) : (corpusCell(parts, 1) == "k" ? run.focused == "" : not corpusShown(items, run.expanded).includes(corpusCell(parts, 2))) ? corpusSkip(run) : corpusApply(t, items, refuse, run, corpusResult(t, ctx, run, parts), corpusCell(parts, 1) == "k")
+fn corpusAt(t: TreeSettings, items: TreeItem[], refuse: bool, run: TreeCorpusRun, ctx: TreeCtx, events: string[], at: number): TreeCorpusRun = corpusCell(events, at) == "" ? run : corpusEvent(t, items, refuse, run, ctx, corpusCell(events, at).split("/"))
 fn corpusSetupOf(cells: string[]): TreeCorpusSetup = TreeCorpusSetup(settings=corpusSettings(corpusCell(cells, 1).split(":"), corpusCell(cells, 2)), items=corpusItems(corpusCell(cells, 0)), refuse=(corpusCell(corpusCell(cells, 1).split(":"), 8) == "1"), events=corpusCell(cells, 4).split(","), long=(corpusCell(corpusCell(cells, 4).split(","), 10) != ""))
 fn corpusSetup(line: string): TreeCorpusSetup = corpusSetupOf(line.split(";"))
-fn corpusStep(c: TreeCorpusSetup, run: TreeCorpusRun, at: number): TreeCorpusRun = corpusAt(c.settings, c.items, c.refuse, run, c.events, at)
+fn corpusRunCtx(c: TreeCorpusSetup, run: TreeCorpusRun): TreeCtx = corpusCtx(c.settings, c.items, run)
+fn corpusStep(c: TreeCorpusSetup, run: TreeCorpusRun, ctx: TreeCtx, at: number): TreeCorpusRun = corpusAt(c.settings, c.items, c.refuse, run, ctx, c.events, at)
 fn corpusFirst(line: string): TreeCorpusRun = corpusStart(corpusCell(line.split(";"), 3).split(":"))
 fn corpusStart(cells: string[]): TreeCorpusRun = TreeCorpusRun(memory=listboxFresh(), remembered="", focused="", value=corpusList(corpusCell(cells, 0)), expanded=corpusList(corpusCell(cells, 1)), checked=corpusList(corpusCell(cells, 2)), out=[])
 
@@ -178,16 +180,16 @@ component CorpusPage
       textarea id="tree-corpus" testId="tree-corpus" aria-label="Tree corpus" value=events input=feedEvents width="100%" min-width=0 box-sizing="border-box"
       for line, i in (events == "" ? [] : events.split("\n")) key=i
         for c in [corpusSetup(line)] key=i
-          for r0 in [corpusStep(c, corpusFirst(line), 0)] key=i
-            for r1 in [corpusStep(c, r0, 1)] key=i
-              for r2 in [corpusStep(c, r1, 2)] key=i
-                for r3 in [corpusStep(c, r2, 3)] key=i
-                  for r4 in [corpusStep(c, r3, 4)] key=i
-                    for r5 in [corpusStep(c, r4, 5)] key=i
-                      for r6 in [corpusStep(c, r5, 6)] key=i
-                        for r7 in [corpusStep(c, r6, 7)] key=i
-                          for r8 in [corpusStep(c, r7, 8)] key=i
-                            for r9 in [corpusStep(c, r8, 9)] key=i
+          for r0 in [corpusStep(c, corpusFirst(line), corpusRunCtx(c, corpusFirst(line)), 0)] key=i
+            for r1 in [corpusStep(c, r0, corpusRunCtx(c, r0), 1)] key=i
+              for r2 in [corpusStep(c, r1, corpusRunCtx(c, r1), 2)] key=i
+                for r3 in [corpusStep(c, r2, corpusRunCtx(c, r2), 3)] key=i
+                  for r4 in [corpusStep(c, r3, corpusRunCtx(c, r3), 4)] key=i
+                    for r5 in [corpusStep(c, r4, corpusRunCtx(c, r4), 5)] key=i
+                      for r6 in [corpusStep(c, r5, corpusRunCtx(c, r5), 6)] key=i
+                        for r7 in [corpusStep(c, r6, corpusRunCtx(c, r6), 7)] key=i
+                          for r8 in [corpusStep(c, r7, corpusRunCtx(c, r7), 8)] key=i
+                            for r9 in [corpusStep(c, r8, corpusRunCtx(c, r8), 9)] key=i
                               text (c.long ? "too long" : r9.out.join(",")) testId=`tree-corpus-${i}`
 
 component HelpersPage
