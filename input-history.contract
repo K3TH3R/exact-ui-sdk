@@ -1,0 +1,51 @@
+shape InputHistoryEdit
+  at: number
+  value: string
+
+shape InputHistory
+  seen: string[]
+  keys: string[]
+  at: number
+  edits: InputHistoryEdit[]
+
+shape InputHistoryStep
+  history: InputHistory
+  synced: InputHistory
+  value: string
+  moved: bool
+
+shape InputHistoryKeyed
+  key: string
+  at: number
+  edit: bool
+  value: string
+
+fn createInputHistory(): InputHistory = InputHistory(seen=[], keys=[], at=0, edits=[])
+fn inputHistoryReset(entries: string[], keys: string[]): InputHistory = InputHistory(seen=entries, keys=keys, at=entries.length, edits=[])
+fn inputHistoryText(xs: string[], at: number): string = match xs.at(at) { case some(x) => x, case none => "" }
+fn inputHistoryEditAt(edits: InputHistoryEdit[], at: number): option<string> = match edits.filter(x => x.at == at).at(-1) { case some(x) => some(x.value), case none => none }
+fn inputHistorySet(edits: InputHistoryEdit[], at: number, value: string): InputHistoryEdit[] = edits.filter(x => x.at != at).concat([InputHistoryEdit(at=at, value=value)])
+
+fn inputHistoryOldEdits(h: InputHistory): InputHistoryKeyed[] = h.edits.filter(x => x.at < h.seen.length).map(x => InputHistoryKeyed(key=inputHistoryText(h.keys, x.at), at=-1, edit=true, value=x.value))
+fn inputHistoryJoined(h: InputHistory, keys: string[]): InputHistoryKeyed[] = sortBy(keys.map((k, i) => InputHistoryKeyed(key=k, at=i, edit=false, value="")).concat(inputHistoryOldEdits(h)), r => r.key)
+fn inputHistoryPaired(r: InputHistoryKeyed, next: option<InputHistoryKeyed>): InputHistoryEdit[] = r.edit ? [] : match next { case some(n) => (n.edit and n.key == r.key ? [InputHistoryEdit(at=r.at, value=n.value)] : []), case none => [] }
+fn inputHistoryCarried(rows: InputHistoryKeyed[]): InputHistoryEdit[] = rows.map((r, p) => inputHistoryPaired(r, rows.at(p + 1))).flat()
+fn inputHistoryDraft(h: InputHistory, count: number): InputHistoryEdit[] = match inputHistoryEditAt(h.edits, h.seen.length) { case some(v) => [InputHistoryEdit(at=count, value=v)], case none => [] }
+fn inputHistoryFound(found: number, count: number): number = found != -1 ? found : count
+fn inputHistoryShown(h: InputHistory, keys: string[]): number = inputHistoryFound(h.at < h.seen.length ? keys.indexOf(inputHistoryText(h.keys, h.at)) : -1, keys.length)
+fn inputHistoryFollow(h: InputHistory, entries: string[], keys: string[]): InputHistory = InputHistory(seen=entries, keys=keys, at=inputHistoryShown(h, keys), edits=inputHistoryCarried(inputHistoryJoined(h, keys)).concat(inputHistoryDraft(h, entries.length)))
+fn inputHistorySynced(h: InputHistory, entries: string[], keys: string[]): InputHistory = entries == h.seen and keys == h.keys ? h : keys.length > 0 ? inputHistoryFollow(h, entries, keys) : inputHistoryReset(entries, keys)
+
+fn inputHistoryNone(h: InputHistory, current: string): InputHistoryStep = InputHistoryStep(history=h, synced=h, value=current, moved=false)
+fn inputHistoryValueAt(edits: InputHistoryEdit[], seen: string[], at: number): string = match inputHistoryEditAt(edits, at) { case some(v) => v, case none => inputHistoryText(seen, at) }
+fn inputHistoryLanded(h: InputHistory, edits: InputHistoryEdit[], next: number): InputHistoryStep = InputHistoryStep(history=InputHistory(h, at=next, edits=edits), synced=h, value=inputHistoryValueAt(edits, h.seen, next), moved=true)
+fn inputHistoryStepped(h: InputHistory, next: number, current: string): InputHistoryStep = inputHistoryLanded(h, inputHistorySet(h.edits, h.at, current), next)
+fn inputHistoryStep(h: InputHistory, by: number, current: string): InputHistoryStep = h.at + by < 0 or h.at + by > h.seen.length ? inputHistoryNone(h, current) : inputHistoryStepped(h, h.at + by, current)
+fn inputHistoryDirection(k: string): number = k == "ArrowUp" ? -1 : k == "ArrowDown" ? 1 : 0
+fn inputHistoryKeyWith(h: InputHistory, entries: string[], keys: string[], current: string, k: string, modified: bool, composing: bool, blocked: bool, atEdge: bool): InputHistoryStep = inputHistoryDirection(k) == 0 or modified or composing or blocked or not atEdge ? inputHistoryNone(h, current) : inputHistoryStep(inputHistorySynced(h, entries, keys), inputHistoryDirection(k), current)
+fn inputHistoryKey(h: InputHistory, entries: string[], keys: string[], current: string, k: string, e: KeyboardEvent, blocked: bool, atEdge: bool): InputHistoryStep = inputHistoryKeyWith(h, entries, keys, current, k, e.altKey or e.ctrlKey or e.metaKey or e.shiftKey, e.isComposing, blocked, atEdge)
+
+fn inputHistoryRecallable(inputType: string): bool = ["text", "search", "url", "tel"].includes(inputType)
+fn inputHistoryEnd(up: bool, value: string): number = up ? 0 : value.length
+fn inputHistoryBetween(up: bool, value: string, caret: number): string = up ? value.slice(0, caret) : value.slice(caret)
+fn inputHistoryTextareaEdge(up: bool, value: string, start: number, end: number, sameRow: bool): bool = start != end ? false : start == inputHistoryEnd(up, value) ? true : inputHistoryBetween(up, value, start).includes("\n") ? false : sameRow

@@ -1,0 +1,104 @@
+use SpatialItem, SpatialRect, nearestInDirection, spatialMove, spatialMoveWith, spatialRect, spatialRectOf from "exact-ui-sdk/spatial"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "spatial"
+        SpatialPage()
+      else if page == "spatial-corpus"
+        CorpusPage()
+      else
+        button "Spatial page" testId="page-spatial" press=showPage("spatial")
+        button "Spatial corpus page" testId="page-spatial-corpus" press=showPage("spatial-corpus")
+
+shape Card
+  key: string
+  x: number
+  y: number
+
+shape City
+  key: string
+  name: string
+  x: number
+  y: number
+
+fn cityAt(cities: City[], key: string): string = match cities.filter(c => c.key == key).at(0) { case some(c) => c.name, case none => "" }
+fn cityRects(cities: City[]): SpatialItem[] = cities.map(c => SpatialItem(key=c.key, rect=spatialRect(c.x, c.y, c.x, c.y)))
+fn cityRect(cities: City[], key: string): SpatialRect = match cities.filter(c => c.key == key).at(0) { case some(c) => spatialRect(c.x, c.y, c.x, c.y), case none => spatialRect(0, 0, 0, 0) }
+
+component Board
+  props
+    cards: Card[]
+  state spFocused = ""
+  state spRemembered = "a"
+  action spKey(key: string, k: string, e: KeyboardEvent)
+    let spItems = cards.map(c => SpatialItem(key=c.key, rect=spatialRectOf(frame(`card-${c.key}`))))
+    let spTo = match spatialMove(k, e, key, spItems) { case some(t) => t, case none => "" }
+    if spTo != ""
+      preventDefault()
+      spRemembered = spTo
+      focus(`card-${spTo}`)
+  action spFocus(key: string)
+    spFocused = key
+    spRemembered = key
+  view
+    column max-width="100%" overflow="auto" testId="board-scroller"
+      column position="relative" width="20rem" height="16.25rem" flex-shrink=0 testId="board" role="group" aria-label="Board"
+        for c in cards key=c.key
+          button c.key.toUpperCase() id=`card-${c.key}` testId=`card-${c.key}` tabindex=(spRemembered == c.key ? 0 : -1) key=spKey(c.key) focus=spFocus(c.key) position="absolute" left=`${c.x / 16}rem` top=`${c.y / 16}rem` width="3.125rem" height="3.125rem"
+
+component CityMap
+  props
+    cities: City[]
+  state cmChosen = "berlin"
+  action cmKey(k: string, e: KeyboardEvent)
+    if not (e.altKey or e.ctrlKey or e.metaKey)
+      let cmDx = k == "ArrowLeft" ? -1 : k == "ArrowRight" ? 1 : 0
+      let cmDy = k == "ArrowUp" ? -1 : k == "ArrowDown" ? 1 : 0
+      if cmDx != 0 or cmDy != 0
+        preventDefault()
+        let cmTo = match nearestInDirection(cityRect(cities, cmChosen), cityRects(cities).filter(c => c.key != cmChosen), cmDx, cmDy) { case some(t) => t, case none => "" }
+        if cmTo != ""
+          cmChosen = cmTo
+  view
+    column gap=4
+      column tabindex=0 key=cmKey testId="city-map" role="application" aria-label="Map" aria-describedby="city-chosen" width="100%" max-width="15rem" min-height="7.5rem" box-sizing="border-box" border="1px solid -exact-separator"
+        text "Use the arrow keys to choose a city"
+      text cityAt(cities, cmChosen) id="city-chosen" testId="city-chosen"
+
+component SpatialPage
+  view
+    column gap=8 testId="spatial-page"
+      button "Before" testId="spatial-before"
+      Board(cards=[Card(key="a", x=0, y=0), Card(key="b", x=200, y=0), Card(key="c", x=20, y=150)])
+      CityMap(cities=[City(key="berlin", name="Berlin", x=130, y=40), City(key="paris", name="Paris", x=60, y=70), City(key="rome", name="Rome", x=140, y=110), City(key="warsaw", name="Warsaw", x=190, y=40), City(key="oslo", name="Oslo", x=120, y=0)])
+      text [nearestInDirection(spatialRect(0, 0, 10, 10), [SpatialItem(key="right", rect=spatialRect(100, 0, 110, 10)), SpatialItem(key="far-right-aligned", rect=spatialRect(300, 0, 310, 10)), SpatialItem(key="down-right", rect=spatialRect(60, 80, 70, 90)), SpatialItem(key="left", rect=spatialRect(-100, 0, -90, 10))], 1, 0), nearestInDirection(spatialRect(0, 0, 10, 10), [SpatialItem(key="right", rect=spatialRect(100, 0, 110, 10)), SpatialItem(key="left", rect=spatialRect(-100, 0, -90, 10))], -1, 0), nearestInDirection(spatialRect(0, 0, 10, 10), [SpatialItem(key="right", rect=spatialRect(100, 0, 110, 10)), SpatialItem(key="down-right", rect=spatialRect(60, 80, 70, 90))], 0, 1), nearestInDirection(spatialRect(0, 0, 10, 10), [SpatialItem(key="a", rect=spatialRect(40, 60, 50, 70)), SpatialItem(key="b", rect=spatialRect(5, 120, 15, 130))], 0, 1), nearestInDirection(spatialRect(0, 0, 10, 10), [SpatialItem(key="right", rect=spatialRect(100, 0, 110, 10)), SpatialItem(key="down-right", rect=spatialRect(60, 80, 70, 90)), SpatialItem(key="left", rect=spatialRect(-100, 0, -90, 10))], 0, -1)].map(k => match k { case some(v) => v, case none => "none" }).join(" ") testId="spatial-examples"
+
+fn corpusField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn corpusNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn corpusAt(parts: string[], k: number): number = corpusNumber(match parts.at(k) { case some(p) => p, case none => "" })
+fn corpusRect(text: string): SpatialRect = spatialRect(corpusAt(text.split(" "), 0), corpusAt(text.split(" "), 1), corpusAt(text.split(" "), 2), corpusAt(text.split(" "), 3))
+fn corpusItem(text: string): SpatialItem = SpatialItem(key=text.slice(0, text.indexOf("=")), rect=corpusRect(text.slice(text.indexOf("=") + 1)))
+fn corpusItems(text: string): SpatialItem[] = text == "" ? [] : text.split(",").map(t => corpusItem(t))
+fn corpusAnswer(k: option<string>): string = match k { case some(v) => v, case none => "-" }
+fn corpusNearest(line: string): string = corpusAnswer(nearestInDirection(corpusRect(corpusField(line, 0)), corpusItems(corpusField(line, 1)), corpusNumber(corpusField(line, 2)), corpusNumber(corpusField(line, 3))))
+fn corpusMove(line: string): string = corpusAnswer(spatialMoveWith(corpusField(line, 2), corpusField(line, 3) == "1", corpusField(line, 1), corpusItems(corpusField(line, 0))))
+
+component CorpusPage
+  state nearest = ""
+  state moves = ""
+  action feedNearest(text: string)
+    nearest = text
+  action feedMoves(text: string)
+    moves = text
+  view
+    column gap=4
+      textarea id="nearest-corpus" testId="nearest-corpus" aria-label="Nearest corpus" value=nearest input=feedNearest width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (nearest == "" ? [] : nearest.split("\u{1c}")) key=i
+        text corpusNearest(line) testId=`nearest-corpus-${i}`
+      textarea id="move-corpus" testId="move-corpus" aria-label="Move corpus" value=moves input=feedMoves width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (moves == "" ? [] : moves.split("\u{1c}")) key=i
+        text corpusMove(line) testId=`move-corpus-${i}`

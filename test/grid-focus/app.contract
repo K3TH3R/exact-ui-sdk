@@ -1,0 +1,203 @@
+use GridCell, GridMove, gridCell, gridCellName, gridFirst, gridIsActive, gridKey, gridKeyWith, gridTabIndex from "exact-ui-sdk/grid-focus"
+
+component Fixture
+  state page = "all"
+  state size = 10
+  action showPage(name: string)
+    page = name
+  action showFanout(n: number)
+    size = n
+    page = "grid-fanout"
+  view
+    column testId="page-root"
+      if page == "grid-focus"
+        GridPage()
+      else if page == "grid-focus-rtl"
+        column direction="rtl"
+          SeatGrid(id="seats", rows=3, cols=6, taken=[gridCell(0, 1), gridCell(1, 3)], rtl=true, page=10)
+      else if page == "grid-fanout"
+        FanoutPage(n=size)
+      else if page == "grid-focus-corpus"
+        CorpusPage()
+      else
+        button "Grid focus page" testId="page-grid-focus" press=showPage("grid-focus")
+        button "Right-to-left grid focus page" testId="page-grid-focus-rtl" press=showPage("grid-focus-rtl")
+        button "Grid of 10 cells" testId="page-grid-fanout-10" press=showFanout(10)
+        button "Grid of 500 cells" testId="page-grid-fanout-500" press=showFanout(500)
+        button "Grid of 2000 cells" testId="page-grid-fanout-2000" press=showFanout(2000)
+        button "Grid focus corpus page" testId="page-grid-focus-corpus" press=showPage("grid-focus-corpus")
+
+fn seatName(cell: GridCell): string = `${"ABCDEFGHIJKLMNOPQRSTUVWXYZ".slice(cell.row, cell.row + 1)}${cell.col + 1}`
+fn seatTaken(taken: GridCell[], cell: GridCell): bool = taken.filter(t => t.row == cell.row and t.col == cell.col).length > 0
+fn rangeHas(anchor: option<GridCell>, active: option<GridCell>, cell: GridCell): bool = match anchor { case some(a) => match active { case some(b) => cell.row >= min(a.row, b.row) and cell.row <= max(a.row, b.row) and cell.col >= min(a.col, b.col) and cell.col <= max(a.col, b.col), case none => false }, case none => false }
+
+component SeatGrid
+  props
+    id: string
+    rows: number
+    cols: number
+    taken: GridCell[]
+    rtl: bool
+    page: number
+  state sgActive: option<GridCell> = none
+  state sgAnchor: option<GridCell> = none
+  state sgMoves = ""
+  action sgMoved(sgTo: GridCell, sgShift: bool)
+    let sgFrom = sgActive
+    if not gridIsActive(sgFrom, sgTo)
+      sgAnchor = sgShift and sgAnchor != none ? sgAnchor : some(sgTo)
+      sgMoves = `${match sgFrom { case some(f) => gridCellName(f), case none => "-" }}>${gridCellName(sgTo)}${sgShift ? "+" : ""}`
+    sgActive = some(sgTo)
+    focus(`${id}-${sgTo.row}-${sgTo.col}`)
+  action sgKey(sgRow: number, sgCol: number, k: string, e: KeyboardEvent)
+    let sgMove = gridKey(sgActive, k, e, rtl, rows, cols, page, taken)
+    if sgMove.handled
+      preventDefault()
+    if sgMove.moves
+      sgMoved(sgMove.to, sgMove.shift)
+  action sgPress(sgRow: number, sgCol: number, e: MouseEvent)
+    if not seatTaken(taken, gridCell(sgRow, sgCol))
+      sgMoved(gridCell(sgRow, sgCol), e.shiftKey)
+  view
+    column gap=4
+      text "Seats" id=`${id}-label`
+      for sgFirst in [gridFirst(rows, cols, taken)] key=0
+        column max-width="100%" overflow="auto"
+          column role="grid" aria-labelledby=`${id}-label` testId=id gap=2 min-width="max-content"
+            for r in range(rows) key=r
+              row role="row" gap=2
+                for c in range(cols) key=c
+                  text seatName(gridCell(r, c)) role="gridcell" id=`${id}-${r}-${c}` testId=`${id}-${r}-${c}` tabindex=gridTabIndex(sgActive, sgFirst, gridCell(r, c)) aria-disabled=seatTaken(taken, gridCell(r, c)) aria-selected=rangeHas(sgAnchor, sgActive, gridCell(r, c)) key=sgKey(r, c) press=sgPress(r, c) padding=4 min-width="2rem" text-align="center" border=(gridIsActive(sgActive, gridCell(r, c)) ? "2px solid AccentColor" : "2px solid -exact-separator") opacity=(seatTaken(taken, gridCell(r, c)) ? 0.4 : 1)
+      text sgMoves testId=`${id}-moves`
+
+component Timetable
+  props
+    id: string
+  state ttActive: option<GridCell> = none
+  state ttFirst = 0
+  action ttKey(ttRow: number, ttCol: number, k: string, e: KeyboardEvent)
+    let ttMove = gridKey(ttActive, k, e, false, 24, 3, 6, [])
+    if ttMove.handled
+      preventDefault()
+    if ttMove.moves
+      ttActive = some(ttMove.to)
+      if ttMove.to.row < ttFirst
+        ttFirst = ttMove.to.row
+      else if ttMove.to.row >= ttFirst + 6
+        ttFirst = ttMove.to.row - 5
+      focus(`${id}-${ttMove.to.row}-${ttMove.to.col}`)
+  action ttPress(ttRow: number, ttCol: number)
+    ttActive = some(gridCell(ttRow, ttCol))
+  view
+    column gap=4
+      text "Timetable" id=`${id}-label`
+      column max-width="100%" overflow="auto"
+        column role="grid" aria-labelledby=`${id}-label` aria-describedby=`${id}-shown` testId=id min-width="max-content"
+          for r in range(6).map(k => k + ttFirst) key=r
+            row role="row" gap=2
+              for c in range(3) key=c
+                text `${r + 8}:${c == 0 ? "00" : c == 1 ? "20" : "40"}` role="gridcell" id=`${id}-${r}-${c}` testId=`${id}-${r}-${c}` tabindex=gridTabIndex(ttActive, some(gridCell(0, 0)), gridCell(r, c)) key=ttKey(r, c) press=ttPress(r, c) padding=4
+      text `Rows ${ttFirst + 1} to ${ttFirst + 6} of 24` id=`${id}-shown` testId=`${id}-shown`
+
+shape ExampleGrid
+  active: option<GridCell>
+  out: string[]
+
+fn exGo(g: ExampleGrid, k: string, ctrl: bool, shift: bool, disabled: GridCell[]): ExampleGrid = exAfter(g, gridKeyWith(g.active, k, ctrl, false, shift, false, 100, 4, 10, disabled))
+fn exAfter(g: ExampleGrid, m: GridMove): ExampleGrid = ExampleGrid(active=(m.moves ? some(m.to) : g.active), out=g.out.concat([`${m.handled ? 1 : 0}:${corpusName(m.moves ? some(m.to) : g.active)}${m.shift ? "+" : ""}`]))
+fn exStart(active: option<GridCell>): ExampleGrid = ExampleGrid(active=active, out=[])
+fn exRows(rows: number, cols: number, upTo: number): GridCell[] = range(rows * cols).map(i => gridCell(floor(i / cols), i % cols)).filter(c => c.row < upTo)
+fn exFirstFour(): string = exGo(exGo(exGo(exGo(exGo(exGo(exStart(none), "ArrowRight", false, false, []), "End", false, false, []), "PageDown", false, false, []), "End", true, false, []), "Home", true, false, []), "ArrowUp", false, false, []).out.join(" ")
+fn exMeta(): string = exGo(exGo(exStart(some(gridCell(5, 2))), "End", true, false, []), "Home", true, false, []).out.join(" ")
+fn exCorner(): string = `${corpusName(gridFirst(100, 4, [gridCell(0, 0)]))} ${exGo(exStart(none), "ArrowLeft", false, false, [gridCell(0, 0)]).out.join(" ")} ${exGo(exStart(none), "ArrowRight", false, false, [gridCell(0, 0)]).out.join(" ")}`
+fn exFirstRow(): string = `${corpusName(gridFirst(100, 4, exRows(1, 4, 1)))} ${corpusName(gridFirst(100, 4, exRows(2, 3, 2)))} ${exGo(exStart(none), "ArrowDown", false, false, exRows(2, 3, 2)).out.join(" ")}`
+fn exHalfFrom(first: option<GridCell>): string = range(400).map(i => gridCell(floor(i / 4), i % 4)).filter(c => gridTabIndex(none, first, c) == 0).map(c => gridCellName(c)).join(",")
+fn exHalf(): string = exHalfFrom(gridFirst(100, 4, exRows(100, 4, 50)))
+fn exSkip(): string = exGo(exStart(some(gridCell(0, 2))), "ArrowDown", false, true, range(4).map(c => gridCell(1, c))).out.join(" ")
+
+component SortedGrid
+  state sortedOrder = ["a", "b", "c"]
+  state sortedActive: option<GridCell> = none
+  action sortedSort()
+    sortedOrder = ["c", "b", "a"]
+  action sortedKey(sgRow: number, k: string, e: KeyboardEvent)
+    let sortedMove = gridKey(sortedActive, k, e, false, 3, 1, 10, [])
+    if sortedMove.handled
+      preventDefault()
+    if sortedMove.moves
+      sortedActive = some(sortedMove.to)
+      focus(`sorted-${match sortedOrder.at(sortedMove.to.row) { case some(id) => id, case none => "" }}`)
+  action sortedPress(sgRow: number)
+    sortedActive = some(gridCell(sgRow, 0))
+  view
+    column gap=4
+      text "Sorted" id="sorted-label"
+      column role="grid" aria-labelledby="sorted-label" testId="sorted"
+        for id, r in sortedOrder key=id
+          row role="row"
+            text id.toUpperCase() role="gridcell" id=`sorted-${id}` testId=`sorted-${id}` tabindex=gridTabIndex(sortedActive, some(gridCell(0, 0)), gridCell(r, 0)) key=sortedKey(r) press=sortedPress(r) padding=4
+      button "Sort descending" testId="sorted-sort" press=sortedSort
+
+component ChangingGrid
+  state cgTaken = range(4).map(c => gridCell(0, c))
+  action cgChange()
+    cgTaken = range(6).map(i => gridCell(floor(i / 3), i % 3))
+  view
+    column gap=4
+      SeatGrid(id="options", rows=3, cols=4, taken=cgTaken, rtl=false, page=10)
+      button "Take the first three seats of two rows" testId="options-change" press=cgChange
+
+component GridPage
+  view
+    column gap=8 testId="grid-focus-page"
+      button "Before" testId="grid-before"
+      SeatGrid(id="seats", rows=3, cols=6, taken=[gridCell(0, 1), gridCell(1, 3)], rtl=false, page=10)
+      SeatGrid(id="front", rows=3, cols=3, taken=[gridCell(0, 0), gridCell(0, 1), gridCell(0, 2), gridCell(1, 0)], rtl=false, page=10)
+      Timetable(id="times")
+      SortedGrid()
+      ChangingGrid()
+      button "After" testId="grid-after"
+      text [exFirstFour(), exMeta(), exCorner(), exFirstRow(), exHalf(), exSkip()].join(" | ") testId="grid-examples"
+
+component FanoutPage
+  props
+    n: number
+  view
+    column gap=4
+      SeatGrid(id="fan", rows=n / 10, cols=10, taken=[], rtl=false, page=10)
+
+fn corpusField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn corpusNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn corpusCell(text: string): GridCell = gridCell(corpusNumber(text.slice(0, text.indexOf(":"))), corpusNumber(text.slice(text.indexOf(":") + 1)))
+fn corpusCellOf(text: string): option<GridCell> = text == "-" ? none : some(corpusCell(text))
+fn corpusCells(text: string): GridCell[] = text == "" ? [] : text.split(",").map(t => corpusCell(t))
+fn corpusName(cell: option<GridCell>): string = match cell { case some(c) => gridCellName(c), case none => "-" }
+
+shape CorpusGrid
+  active: option<GridCell>
+  out: string[]
+
+fn corpusFirst(line: string): CorpusGrid = CorpusGrid(active=corpusCellOf(corpusField(line, 5)), out=[corpusName(gridFirst(corpusNumber(corpusField(line, 0)), corpusNumber(corpusField(line, 1)), corpusCells(corpusField(line, 2))))])
+fn corpusMoveText(g: CorpusGrid, m: GridMove): string = m.moves and not gridIsActive(g.active, m.to) ? `${corpusName(g.active)}>${gridCellName(m.to)}${m.shift ? "+" : ""}` : ""
+fn corpusAfter(g: CorpusGrid, m: GridMove): CorpusGrid = CorpusGrid(active=(m.moves ? some(m.to) : g.active), out=g.out.concat([`${m.handled ? 1 : 0}:${corpusName(m.moves ? some(m.to) : g.active)}:${corpusMoveText(g, m)}`]))
+fn corpusKeyed(line: string, g: CorpusGrid, step: string): CorpusGrid = corpusAfter(g, gridKeyWith(g.active, step.slice(0, step.indexOf(".")), step.slice(step.indexOf(".") + 1).includes("c"), step.slice(step.indexOf(".") + 1).includes("a"), step.slice(step.indexOf(".") + 1).includes("s"), corpusField(line, 4) == "1", corpusNumber(corpusField(line, 0)), corpusNumber(corpusField(line, 1)), corpusNumber(corpusField(line, 3)), corpusCells(corpusField(line, 2))))
+fn corpusStep(line: string, g: CorpusGrid, k: number): CorpusGrid = match corpusField(line, 6).split(",").at(k) { case some(step) => corpusKeyed(line, g, step), case none => g }
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="grid-focus-corpus" testId="grid-focus-corpus" aria-label="Grid focus corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        for g0 in [corpusFirst(line)] key=i
+          for g1 in [corpusStep(line, g0, 0)] key=i
+            for g2 in [corpusStep(line, g1, 1)] key=i
+              for g3 in [corpusStep(line, g2, 2)] key=i
+                for g4 in [corpusStep(line, g3, 3)] key=i
+                  for g5 in [corpusStep(line, g4, 4)] key=i
+                    for g6 in [corpusStep(line, g5, 5)] key=i
+                      for g7 in [corpusStep(line, g6, 6)] key=i
+                        for g8 in [corpusStep(line, g7, 7)] key=i
+                          text g8.out.join(",") testId=`grid-focus-corpus-${i}`

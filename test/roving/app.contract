@@ -1,0 +1,193 @@
+use RovingItem, rovingAt, rovingKey, rovingLands, rovingStop from "exact-ui-sdk/roving"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "roving"
+        RovingPage()
+      else if page == "roving-rtl"
+        column direction="rtl" gap=8
+          RovingList(id="rtl", label="Right to left", items=abc(), later=[], value=[], orientation="horizontal", rtl=true, multiple=false, columns=0, turn=false)
+          RovingList(id="both", label="Both right to left", items=abc(), later=[], value=[], orientation="both", rtl=true, multiple=false, columns=0, turn=false)
+      else if page == "roving-corpus"
+        CorpusPage()
+      else
+        button "Roving page" testId="page-roving" press=showPage("roving")
+        button "Right-to-left roving page" testId="page-roving-rtl" press=showPage("roving-rtl")
+        button "Roving corpus page" testId="page-roving-corpus" press=showPage("roving-corpus")
+
+shape ListItem
+  key: string
+  disabled: bool
+  hidden: bool
+
+fn item(key: string): ListItem = ListItem(key=key, disabled=false, hidden=false)
+fn abc(): ListItem[] = [item("a"), item("b"), item("c")]
+fn rvItems(items: ListItem[], value: string[], loaded: bool): RovingItem[] = items.map(i => RovingItem(key=i.key, disabled=i.disabled, focusable=(not i.hidden or loaded), preferred=value.includes(i.key)))
+fn rvKeys(items: RovingItem[]): string[] = items.filter(i => i.focusable).map(i => i.key)
+fn rvGrid(items: RovingItem[], from: string, k: string, columns: number): string = rovingAt(rvKeys(items), rvKeys(items).indexOf(from) + (k == "ArrowRight" ? 1 : k == "ArrowLeft" ? -1 : k == "ArrowDown" ? columns : k == "ArrowUp" ? 0 - columns : 99999))
+fn rvSpan(keys: string[], a: string, b: string): string[] = keys.filter((k, i) => i >= min(keys.indexOf(a), keys.indexOf(b)) and i <= max(keys.indexOf(a), keys.indexOf(b)))
+fn rvOrdered(items: ListItem[], moved: string[]): ListItem[] = items.filter(i => not moved.includes(i.key)).concat(items.filter(i => moved.includes(i.key)))
+
+component RovingList
+  props
+    id: string
+    label: string
+    items: ListItem[]
+    later: ListItem[]
+    value: string[]
+    orientation: string
+    rtl: bool
+    multiple: bool
+    columns: number
+    turn: bool
+  state rvValue: string[] = []
+  state rvRemembered = ""
+  state rvBefore = ""
+  state rvFocused = ""
+  state rvPending = ""
+  state rvFrom = ""
+  state rvLoaded = false
+  state rvLoading = false
+  state rvTurned = false
+  state rvMoved: string[] = []
+  state rvRerender = ""
+  state rvReport = ""
+  task rvWait when rvPending != ""
+    after(1, rvSettle)
+  task rvLoad when rvLoading
+    after(100, rvLoadNow)
+  task rvLater when rvRerender != ""
+    after(100, rvRerendered)
+  action rvSettle()
+    let rvNow = rvItems(rvOrdered(rvTurned ? later : items, rvMoved), value.concat(rvValue), rvLoaded)
+    if rovingLands(rvNow, rvPending, rvFrom, rvFocused)
+      rvRemembered = rvPending
+      focus(`${id}-${rvPending}`)
+    else
+      rvRemembered = rvBefore
+    rvPending = ""
+  action rvLoadNow()
+    rvLoaded = true
+    rvLoading = false
+  action rvRerendered()
+    rvMoved = rvMoved.includes(rvRerender) ? rvMoved.filter(k => k != rvRerender) : rvMoved.concat([rvRerender])
+    rvRerender = ""
+  action rvMoveTo(rvTo: string, rvNow: RovingItem[])
+    rvBefore = rvRemembered
+    rvRemembered = rvTo
+    if rvKeys(rvNow).includes(rvTo)
+      focus(`${id}-${rvTo}`)
+    else
+      rvPending = rvTo
+      rvFrom = rvFocused
+      rvLoading = true
+  action rvKey(rvAt: string, k: string, e: KeyboardEvent)
+    let rvNow = rvItems(rvOrdered(rvTurned ? later : items, rvMoved), value.concat(rvValue), rvLoaded)
+    let rvTo = k == "PageDown" and turn ? (rvTurned ? "" : "d") : k == "PageUp" and turn ? "z" : columns > 0 ? rvGrid(rvNow, rvAt, k, columns) : rovingKey(rvNow, rvAt, k, orientation, rtl, false, e.altKey, e.ctrlKey or e.metaKey)
+    if k == "u" and (e.ctrlKey or e.metaKey)
+      preventDefault()
+      rvRemembered = "c"
+    else if k == "m"
+      rvMoved = rvMoved.includes(rvAt) ? rvMoved.filter(x => x != rvAt) : rvMoved.concat([rvAt])
+      focus(`${id}-${rvAt}`)
+    else if k == "r"
+      let rvNext = rovingAt(rvKeys(rvNow), rvKeys(rvNow).indexOf(rvAt) + 1)
+      rvMoved = rvMoved.includes(rvNext) ? rvMoved.filter(x => x != rvNext) : rvMoved.concat([rvNext])
+    else if k == "t"
+      rvRerender = rvAt
+    else if k == "l" and turn
+      rvLoaded = true
+      rvMoveTo("d", rvNow)
+    else if rvTo != ""
+      preventDefault()
+      if multiple and e.shiftKey
+        rvValue = rvSpan(rvKeys(rvNow), rvAt, rvTo)
+        rvReport = `list-navigation ${rvSpan(rvKeys(rvNow), rvAt, rvTo).join(",")}`
+      if k == "PageDown" and turn and not rvTurned and later.filter(i => i.key == rvTo and not i.hidden).length > 0
+        rvTurned = true
+        rvRemembered = rvTo
+        focus(`${id}-${rvTo}`)
+      else
+        rvMoveTo(rvTo, rvNow)
+  action rvFocus(rvAt: string)
+    rvFocused = rvAt
+    rvRemembered = rvAt
+  action rvBlur(e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        rvFocused = "!"
+      case none
+        rvFocused = ""
+  view
+    column gap=4
+      text label id=`${id}-label`
+      for rvNow in [rvItems(rvOrdered(rvTurned ? later : items, rvMoved), value.concat(rvValue), rvLoaded)] key=0
+        for rvStop in [rvPending != "" ? rvPending : rovingStop(rvNow, rvRemembered)] key=0
+          column role="listbox" aria-labelledby=`${id}-label` testId=id gap=2 focusout=rvBlur
+            for i in rvOrdered(rvTurned ? later : items, rvMoved).filter(x => not rvMoved.includes(x.key)) key=i.key
+              if not i.hidden or rvLoaded
+                text i.key.toUpperCase() role="option" id=`${id}-${i.key}` testId=`${id}-${i.key}` aria-disabled=i.disabled aria-selected=value.concat(rvValue).includes(i.key) tabindex=(rvStop == i.key ? 0 : -1) key=rvKey(i.key) focus=rvFocus(i.key) padding=4
+            for i in rvOrdered(rvTurned ? later : items, rvMoved).filter(x => rvMoved.includes(x.key)) key=i.key
+              if not i.hidden or rvLoaded
+                text i.key.toUpperCase() role="option" id=`${id}-${i.key}` testId=`${id}-${i.key}` aria-disabled=i.disabled aria-selected=value.concat(rvValue).includes(i.key) tabindex=(rvStop == i.key ? 0 : -1) key=rvKey(i.key) focus=rvFocus(i.key) padding=4
+      text rvReport testId=`${id}-report`
+
+component RovingPage
+  view
+    column gap=8 testId="roving-page"
+      button "Before" testId="roving-before"
+      row gap=12 flex-wrap="wrap"
+        RovingList(id="claim", label="Claim", items=[ListItem(key="a", disabled=true, hidden=false), item("b"), item("c")], later=[], value=[], orientation="vertical", rtl=false, multiple=false, columns=0, turn=false)
+        RovingList(id="chosen", label="Chosen", items=abc(), later=[], value=["c"], orientation="vertical", rtl=false, multiple=false, columns=0, turn=false)
+        RovingList(id="preferred", label="Preferred", items=abc(), later=[], value=["b"], orientation="vertical", rtl=false, multiple=false, columns=0, turn=false)
+        RovingList(id="hidden", label="Hidden", items=[item("a"), ListItem(key="b", disabled=false, hidden=true), item("c")], later=[], value=[], orientation="vertical", rtl=false, multiple=false, columns=0, turn=false)
+        RovingList(id="grid", label="Grid", items=[item("a"), item("b"), item("c"), item("d")], later=[], value=[], orientation="vertical", rtl=false, multiple=false, columns=2, turn=false)
+        RovingList(id="pages", label="Pages", items=abc(), later=[item("d"), item("e")], value=[], orientation="vertical", rtl=false, multiple=false, columns=0, turn=true)
+        RovingList(id="waits", label="Waits", items=[item("a"), item("b"), item("c"), ListItem(key="d", disabled=false, hidden=true)], later=[], value=[], orientation="vertical", rtl=false, multiple=false, columns=0, turn=true)
+        RovingList(id="shift", label="Shift", items=abc(), later=[], value=[], orientation="vertical", rtl=false, multiple=true, columns=0, turn=false)
+        RenamedList()
+      button "Outside" testId="roving-outside"
+
+shape Named
+  id: string
+  name: string
+
+component RenamedList
+  state rnItems = [Named(id="1", name="a"), Named(id="2", name="b")]
+  state rnRemembered = ""
+  action rnFocus(rnAt: string)
+    rnRemembered = rnAt
+  action rnKey(rnAt: string, k: string, e: KeyboardEvent)
+    let rnTo = rovingKey(rnItems.map(i => RovingItem(key=i.name, disabled=false, focusable=true, preferred=false)), rnAt, k, "vertical", false, false, e.altKey, e.ctrlKey or e.metaKey)
+    if k == "r"
+      rnItems = rnItems.map(i => i.name == rnAt ? Named(id=i.id, name=`${rnAt}${rnAt}`) : i)
+      rnRemembered = rnRemembered == rnAt ? `${rnAt}${rnAt}` : rnRemembered
+    else if rnTo != ""
+      preventDefault()
+      focus(`renamed-${match rnItems.filter(i => i.name == rnTo).at(0) { case some(i) => i.id, case none => "" }}`)
+  view
+    column gap=4
+      text "Renamed" id="renamed-label"
+      for rnStop in [rovingStop(rnItems.map(i => RovingItem(key=i.name, disabled=false, focusable=true, preferred=false)), rnRemembered)] key=0
+        column role="listbox" aria-labelledby="renamed-label" testId="renamed" gap=2
+          for i in rnItems key=i.id
+            text i.name.toUpperCase() role="option" id=`renamed-${i.id}` testId=`renamed-${i.id}` tabindex=(rnStop == i.name ? 0 : -1) key=rnKey(i.name) focus=rnFocus(i.name) padding=4
+
+fn corpusField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn corpusItem(text: string): RovingItem = RovingItem(key=text.slice(0, text.indexOf(".")), disabled=text.slice(text.indexOf(".") + 1).includes("d"), focusable=not text.slice(text.indexOf(".") + 1).includes("h"), preferred=text.slice(text.indexOf(".") + 1).includes("p"))
+fn corpusItems(text: string): RovingItem[] = text == "" ? [] : text.split(",").map(t => corpusItem(t))
+fn corpusRow(line: string): string = `${rovingStop(corpusItems(corpusField(line, 0)), corpusField(line, 1))}|${rovingKey(corpusItems(corpusField(line, 0)), corpusField(line, 2), corpusField(line, 3), corpusField(line, 4), corpusField(line, 5) == "1", corpusField(line, 6) == "1", corpusField(line, 7) == "1", corpusField(line, 8) == "1")}`
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="roving-corpus" testId="roving-corpus" aria-label="Roving corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        text corpusRow(line) testId=`roving-corpus-${i}`

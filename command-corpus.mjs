@@ -98,6 +98,14 @@ function matchRows() {
     const ranges = matchRanges(text, query, modeName);
     rows.push([text, query, modeName, fuzzyScore(text, query), ranges.map(({ start, end }) => [start, end]), matchSegments(text, ranges).map(({ text: piece, match }) => [piece, match])]);
   }
+  const leading = ['\u00a0', '\u2003', '\u3000', '\ufeff', '\u200b', '\u000b', '\u000c', '\u0001', '\u0008', ' \u00a0', '\u00a0 ', '   '].map((space) => `${space}Archive`);
+  const greek = ['ΩΣ', 'ΟΔΟΣ ΚΑΛΗ', 'Οδος', 'ΣΑΣ'];
+  for (const [text, query] of [...leading.flatMap((text) => [[text, 'arc'], [text, 'archive']]), ['ΩΣ', 'ωσ'], ['ΩΣ', 'ΩΣ'], ['ΟΔΟΣ ΚΑΛΗ', 'οσ κ'], ['ΟΔΟΣ ΚΑΛΗ', 'οδοσ'], ['Οδος', 'οδοσ'], ['ΣΑΣ', 'σασ'], ...greek.map((text) => [text, 'ς'])]) {
+    for (const modeName of ['fuzzy', 'contains', 'startsWith']) {
+      const ranges = matchRanges(text, query, modeName);
+      rows.push([text, query, modeName, fuzzyScore(text, query), ranges.map(({ start, end }) => [start, end]), matchSegments(text, ranges).map(({ text: piece, match }) => [piece, match])]);
+    }
+  }
   return rows;
 }
 

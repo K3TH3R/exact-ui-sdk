@@ -102,6 +102,7 @@ WEB_TEST_CONTRACTS = {
         "command.contract",
         "dialog.contract",
         "listbox.contract",
+        "text-match.contract",
     ],
     "date": [
         "date.contract",
@@ -177,6 +178,9 @@ WEB_TEST_CONTRACTS = {
     "focus": [
         "focus.contract",
     ],
+    "grid-focus": [
+        "grid-focus.contract",
+    ],
     "hover-card": [
         "hover-card.contract",
         "popover.contract",
@@ -205,6 +209,12 @@ WEB_TEST_CONTRACTS = {
         "label.contract",
         "otp-input.contract",
     ],
+    "input-hints": [
+        "input-hints.contract",
+    ],
+    "input-history": [
+        "input-history.contract",
+    ],
     "label": [
         "alert-dialog.contract",
         "button.contract",
@@ -215,6 +225,9 @@ WEB_TEST_CONTRACTS = {
     ],
     "listbox": [
         "listbox.contract",
+    ],
+    "locale": [
+        "locale.contract",
     ],
     "menu": [
         "menu.contract",
@@ -289,6 +302,9 @@ WEB_TEST_CONTRACTS = {
         "number.contract",
         "resizable.contract",
     ],
+    "roving": [
+        "roving.contract",
+    ],
     "scroll-area": [
         "scroll-area.contract",
     ],
@@ -316,6 +332,9 @@ WEB_TEST_CONTRACTS = {
         "number.contract",
         "slider.contract",
     ],
+    "spatial": [
+        "spatial.contract",
+    ],
     "switch": [
         "field.contract",
         "input.contract",
@@ -326,6 +345,9 @@ WEB_TEST_CONTRACTS = {
         "input.contract",
         "label.contract",
         "tabs.contract",
+    ],
+    "text-match": [
+        "text-match.contract",
     ],
     "textarea": [
         "field.contract",
@@ -376,13 +398,17 @@ WEB_TEST_CONTRACTS = {
         "field.contract",
         "file-input.contract",
         "focus.contract",
+        "grid-focus.contract",
         "hover-card.contract",
         "image-cropper.contract",
         "image.contract",
         "index.contract",
+        "input-hints.contract",
+        "input-history.contract",
         "input.contract",
         "label.contract",
         "listbox.contract",
+        "locale.contract",
         "menu.contract",
         "menubar.contract",
         "meter.contract",
@@ -404,8 +430,10 @@ WEB_TEST_CONTRACTS = {
         "select.contract",
         "separator.contract",
         "slider.contract",
+        "spatial.contract",
         "switch.contract",
         "tabs.contract",
+        "text-match.contract",
         "textarea.contract",
         "time-input.contract",
         "timeline.contract",
@@ -416,6 +444,7 @@ WEB_TEST_CONTRACTS = {
         "tooltip.contract",
         "tree.contract",
         "trigger-menu.contract",
+        "typeahead.contract",
         "waterfall.contract",
     ],
     "toggle": [
@@ -471,6 +500,10 @@ WEB_TEST_CONTRACTS = {
         "listbox.contract",
         "popover.contract",
         "trigger-menu.contract",
+    ],
+    "typeahead": [
+        "roving.contract",
+        "typeahead.contract",
     ],
     "waterfall": [
         "listbox.contract",

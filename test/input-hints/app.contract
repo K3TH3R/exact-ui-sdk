@@ -1,0 +1,58 @@
+use InputHints, inputHints from "exact-ui-sdk/input-hints"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "input-hints"
+        HintsPage()
+      else if page == "input-hints-corpus"
+        CorpusPage()
+      else
+        button "Input hints page" testId="page-input-hints" press=showPage("input-hints")
+        button "Input hints corpus page" testId="page-input-hints-corpus" press=showPage("input-hints-corpus")
+
+shape HintedField
+  kind: string
+  label: string
+  enter: string
+
+component HintedInput
+  props
+    field: HintedField
+  state hiValue = ""
+  action hiEdit(next: string)
+    hiValue = next
+  view
+    column gap=2
+      text field.label id=`hint-${field.kind}-label`
+      for h in [inputHints(field.kind, field.enter)] key=0
+        input id=`hint-${field.kind}` testId=`hint-${field.kind}` aria-labelledby=`hint-${field.kind}-label` value=hiValue input=hiEdit inputmode=h.inputMode enterkeyhint=h.enterKeyHint autocomplete=h.autoComplete autocapitalize=h.autoCapitalize autocorrect=h.autoCorrect spellcheck=h.spellCheck width="100%" min-width=0 box-sizing="border-box"
+
+component HintsPage
+  state message = ""
+  action write(next: string)
+    message = next
+  view
+    column gap=8 testId="input-hints-page"
+      for f in [HintedField(kind="email", label="Email", enter="next"), HintedField(kind="one-time-code", label="Code", enter=""), HintedField(kind="search", label="Search", enter=""), HintedField(kind="name", label="Name", enter="next"), HintedField(kind="postal-code", label="Postal code", enter="done"), HintedField(kind="tel", label="Phone", enter="")] key=f.kind
+        HintedInput(field=f)
+      text "Message" id="hint-message-label"
+      for h in [inputHints("message", "")] key=0
+        textarea id="hint-message" testId="hint-message" aria-labelledby="hint-message-label" value=message input=write inputmode=h.inputMode enterkeyhint=h.enterKeyHint autocomplete=h.autoComplete autocapitalize=h.autoCapitalize autocorrect=h.autoCorrect spellcheck=h.spellCheck width="100%" min-width=0 box-sizing="border-box"
+      text `${inputHints("email", "next").enterKeyHint}|${inputHints("email", "").enterKeyHint}` testId="hint-enter"
+
+fn corpusField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn corpusRow(line: string): string = [inputHints(corpusField(line, 0), corpusField(line, 1))].map(h => [h.inputMode, h.enterKeyHint, h.autoComplete, h.autoCapitalize, h.autoCorrect, h.spellCheck].join("\u{1f}")).join("")
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="input-hints-corpus" testId="input-hints-corpus" aria-label="Input hints corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        text corpusRow(line) testId=`input-hints-corpus-${i}`

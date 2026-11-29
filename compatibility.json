@@ -28128,7 +28128,7 @@
       }
     },
     "fuzzyScore": {
-      "implementation": "command.contract",
+      "implementation": "text-match.contract",
       "tests": [
         "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
         "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
@@ -28167,7 +28167,7 @@
       }
     },
     "matchRanges": {
-      "implementation": "command.contract",
+      "implementation": "text-match.contract",
       "tests": [
         "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
         "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
@@ -28205,7 +28205,7 @@
       }
     },
     "matchSegments": {
-      "implementation": "command.contract",
+      "implementation": "text-match.contract",
       "tests": [
         "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
         "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
@@ -28324,6 +28324,669 @@
             ],
             "gap": "placeOf, the parent and place of a reorder row, which upstream's tree reorder keeps to itself and which comes with the drag-and-drop batch, `createReorder` among it"
           }
+        }
+      }
+    },
+    "createRovingFocus": {
+      "implementation": "roving.contract",
+      "tests": [
+        "Roving focus gives exactly one item the tab stop from the first render: the first enabled one, or the chosen one",
+        "Roving focus puts the stop on the preferred item, and moves it with focus",
+        "Roving focus moves to the next item with ArrowDown, stays at the end, and reaches either end with Home and End",
+        "Roving focus skips an item that can't take focus",
+        "Roving focus in a horizontal group swaps Left and Right right to left and ignores Up and Down",
+        "Roving focus in both orientations uses every arrow, with Left and Right swapped right to left",
+        "Roving focus with the caller's own move serves a grid of two columns",
+        "Roving focus moves to an item the same key renders, as a page turn does",
+        "Roving focus page turn moves focus and the stop to the item it renders",
+        "Roving focus follows an item the caller moves to another place in the same action, and back",
+        "Roving focus leaves focus where it is when another item renders again",
+        "Roving focus that went to the page stays there when its item renders again",
+        "Roving focus waits for an item that isn't rendered yet and focuses it once it renders",
+        "Roving focus waits for an item only until the next task, as upstream's does, and leaves focus where it was when the item renders later",
+        "Roving focus does not take focus that went elsewhere while its move waited",
+        "Roving focus gives the stop back to the group's rules when the item a move waits for never renders",
+        "Roving focus holds the stop on the item a move waits for, so no rendered item has it until the move lands or gives up",
+        "Roving focus gives the stop back to the item focus left once the item a move waits for misses the next task, and keeps it there when that item renders later",
+        "Roving focus remember moves the stop to an item without moving focus, and the group keeps it there",
+        "Roving focus keeps focus and the stop on a row whose key changes while it has focus, when the caller moves the remembered key with it",
+        "Roving focus reports Shift with a move, so a list can extend its selection",
+        "Roving focus tab stops and arrow moves follow upstream's createRovingFocus over every group and key in the recorded corpus",
+        "Roving page exposes each group as a listbox of options with no findings",
+        "Roving page has no layout finding at the largest text size",
+        "WebKit: roving focus moves with the arrows, waits for an item that renders by the next task and focuses it",
+        "Spatial focus moves Down from A to C, the nearest card below, and Right from C to B",
+        "WebKit: spatial focus moves Down from A to C and Right from C to B by where the cards are drawn"
+      ],
+      "upstream": {
+        "packages/core/test/building-blocks.test.ts": {
+          "createRovingFocus › before items bind, one item claims the stop, so server markup has one": [
+            "Roving focus gives exactly one item the tab stop from the first render: the first enabled one, or the chosen one"
+          ],
+          "createRovingFocus › once items bind, the stop goes to the preferred item, and follows focus": [
+            "Roving focus puts the stop on the preferred item, and moves it with focus",
+            "Roving focus moves to the next item with ArrowDown, stays at the end, and reaches either end with Home and End",
+            "Roving focus tab stops and arrow moves follow upstream's createRovingFocus over every group and key in the recorded corpus"
+          ],
+          "createRovingFocus › items that can't take focus are skipped, and joining or leaving is reported": {
+            "tests": [
+              "Roving focus skips an item that can't take focus",
+              "Roving focus tab stops and arrow moves follow upstream's createRovingFocus over every group and key in the recorded corpus"
+            ],
+            "inapplicable": "onItemsChange reports items that join or leave as elements bind; a Contract group takes its items as its caller's data, so the caller knows when they change"
+          },
+          "createRovingFocus › horizontal groups swap Left and Right right to left": [
+            "Roving focus in a horizontal group swaps Left and Right right to left and ignores Up and Down",
+            "Roving focus tab stops and arrow moves follow upstream's createRovingFocus over every group and key in the recorded corpus"
+          ],
+          "createRovingFocus › both orientations use every arrow, with Left and Right swapped right to left": [
+            "Roving focus in both orientations uses every arrow, with Left and Right swapped right to left",
+            "Roving focus tab stops and arrow moves follow upstream's createRovingFocus over every group and key in the recorded corpus"
+          ],
+          "createRovingFocus › a custom move serves any shape, like a grid": [
+            "Roving focus with the caller's own move serves a grid of two columns"
+          ],
+          "createRovingFocus › a move to an item that isn't rendered yet focuses it once it binds": [
+            "Roving focus moves to an item the same key renders, as a page turn does",
+            "Roving focus page turn moves focus and the stop to the item it renders"
+          ],
+          "createRovingFocus › focus follows an item to its new element, like a card an undo moves to another list": [
+            "Roving focus follows an item the caller moves to another place in the same action, and back"
+          ],
+          "createRovingFocus › an item that renders again doesn't take focus it didn't have": [
+            "Roving focus leaves focus where it is when another item renders again",
+            "Roving focus that went to the page stays there when its item renders again"
+          ],
+          "createRovingFocus › a move to an item that can't take focus yet focuses it once it can": [
+            "Roving focus waits for an item that isn't rendered yet and focuses it once it renders",
+            "WebKit: roving focus moves with the arrows, waits for an item that renders by the next task and focuses it"
+          ],
+          "createRovingFocus › a pending move doesn't take focus that went elsewhere meanwhile": [
+            "Roving focus does not take focus that went elsewhere while its move waited"
+          ],
+          "createRovingFocus › a move to an item that never renders gives the stop back to the group's rules": [
+            "Roving focus gives the stop back to the group's rules when the item a move waits for never renders",
+            "Roving focus holds the stop on the item a move waits for, so no rendered item has it until the move lands or gives up",
+            "Roving focus waits for an item only until the next task, as upstream's does, and leaves focus where it was when the item renders later",
+            "Roving focus gives the stop back to the item focus left once the item a move waits for misses the next task, and keeps it there when that item renders later"
+          ],
+          "createRovingFocus › focus on an item that isn't rendered yet waits for it": [
+            "Roving focus waits for an item that isn't rendered yet and focuses it once it renders"
+          ],
+          "createRovingFocus › remember moves the stop to an item whose focus went elsewhere": [
+            "Roving focus remember moves the stop to an item without moving focus, and the group keeps it there"
+          ],
+          "createRovingFocus › Shift is reported, so a list can extend its selection": [
+            "Roving focus reports Shift with a move, so a list can extend its selection"
+          ],
+          "createSelection › choose, toggle and select all": "unrelated: a createSelection case; the list primitive it renders also binds createRovingFocus",
+          "createSelection › ranges start at the anchor, keep its base, skip disabled items and can shrink": "unrelated: a createSelection case; the list primitive it renders also binds createRovingFocus",
+          "createSelection › a controlled value that comes back in another order keeps the anchor": "unrelated: a createSelection case; the list primitive it renders also binds createRovingFocus",
+          "createSelection › a value from outside starts ranges over, and a refused change moves no anchor": "unrelated: a createSelection case; the list primitive it renders also binds createRovingFocus",
+          "createSelection › single mode chooses, and toggling the selected item clears it": "unrelated: a createSelection case; the list primitive it renders also binds createRovingFocus",
+          "createFocusRecovery › focus that leaves with its part goes to the fallback": "unrelated: a createFocusRecovery case; the list primitive it renders also binds createRovingFocus",
+          "createFocusRecovery › focus that moved elsewhere first stays there": "unrelated: a createFocusRecovery case; the list primitive it renders also binds createRovingFocus",
+          "reading parts › attributes, state and presence, the way adapters read them": "unrelated: tests how adapters read parts; the list primitive it renders also binds createRovingFocus"
+        },
+        "packages/core/test/experiment-blocks.test.ts": {
+          "spatialMove and createMove › arrows go to the nearest card on screen": [
+            "Spatial focus moves Down from A to C, the nearest card below, and Right from C to B",
+            "WebKit: spatial focus moves Down from A to C and Right from C to B by where the cards are drawn"
+          ],
+          "spatialMove and createMove › Alt with an arrow nudges the card a step, Shift a large step, in one change each": "unrelated: a createMove case; the board moves focus between its cards with createRovingFocus and spatialMove",
+          "spatialMove and createMove › moveBy moves a group and reports imperative": "unrelated: a createMove case; the board moves focus between its cards with createRovingFocus and spatialMove",
+          "spatialMove and createMove › a drag follows the pointer from the press, threshold included, and commits once": "unrelated: a createMove case; the board moves focus between its cards with createRovingFocus and spatialMove",
+          "spatialMove and createMove › a second finger pressing another card mid-drag leaves the first card following the first finger": "unrelated: a createMove case; the board moves focus between its cards with createRovingFocus and spatialMove",
+          "spatialMove and createMove › a second finger landing before the first has moved past the threshold leaves the card to the first finger": "unrelated: a createMove case; the board moves focus between its cards with createRovingFocus and spatialMove",
+          "spatialMove and createMove › style gives dragged items their offset": "unrelated: a createMove case; the board moves focus between its cards with createRovingFocus and spatialMove"
+        },
+        "packages/core/test/reorder.test.ts": {
+          "createReorder with the keyboard › Space picks an item up, arrows move it, and Space drops it in one change": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with the keyboard › the moved item keeps focus when the list moves its element": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with the keyboard › Home and End move the item to either end, and arrows stop there": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with the keyboard › Escape puts the item back and changes nothing": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with the keyboard › arrows move focus between items until one is picked up": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with the keyboard › other keys are swallowed while an item is up, so focus stays on it": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with the keyboard › horizontal lists move with Left and Right, swapped right to left": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with the keyboard › a disabled item can't be picked up, but others move past it": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with the keyboard › a canceled change puts the item back": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with the keyboard › a controlled list shows the dropped order until its new value arrives, without the old one between": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with the keyboard › a controlled list whose parent keeps the old value shows it again": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with the keyboard › a controlled list whose new value also drops an item lets go of the dropped one": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with the keyboard › move() commits at once, for a menu item like Move to top": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with a pointer › a drag past the threshold picks the item up, reorders by the items' middles, and drops in one change": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with a pointer › the dragged element gets --drag-x and --drag-y that keep it under the pointer, cleared on drop": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with a pointer › a press that doesn't move is a click, and changes nothing": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with a pointer › a press something else already handled, like a toggle inside the item, doesn't start a drag": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with a pointer › Escape during a drag puts the item back": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with a pointer › pointercancel, like the browser taking over for a scroll, puts the item back": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with a pointer › destroying the list mid-drag stops following the pointer": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with groups › picking up a grouped item gathers the group where it is and moves it as one block": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with groups › Escape puts the whole group back where each item was": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with groups › announcements count the items that move together": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder in a grid › Left and Right move by one, Up and Down by a row, and a row past either end stays put": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder in a grid › a drag finds its place by rows, then by the middles on the pointer's row": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder with a preview › a copy follows the pointer above the page with the group's count, and goes on drop": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "createReorder after a missed release › a new pen press ends the drag that missed its release, without committing it, and picks up the pressed item": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "an item the owner removes mid-drag stays removed when the drag drops": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "an item the owner removes mid-drag stays removed when the value renders before it lands": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "an order the owner changes mid-move stays when the item drops where it was": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "an order the owner changes mid-move keeps the moved item where the user put it": "unrelated: a createReorder case; the list moves focus with createRovingFocus",
+          "a group the owner reverses mid-move stays where the user put it": "unrelated: a createReorder case; the list moves focus with createRovingFocus"
+        },
+        "packages/core/test/roving-rebind.test.ts": {
+          "a move waiting for its item ignores the element it left rebinding under another key": "inapplicable: binds one element again under another key, as a framework that reuses elements does; a keyed `for` renders a new element for a new key",
+          "a focused item removed and rebound under a new key in the same task takes focus back": {
+            "tests": [
+              "Roving focus keeps focus and the stop on a row whose key changes while it has focus, when the caller moves the remembered key with it"
+            ],
+            "inapplicable": "removes the element from the document and binds it again in one task, as a framework that reuses elements does; a keyed `for` keeps a row's element while its key stays, and the caller moves the remembered stop with the item's new key"
+          }
+        }
+      }
+    },
+    "createGridFocus": {
+      "implementation": "grid-focus.contract",
+      "tests": [
+        "Grid focus gives the first free seat the tab stop and moves with the arrows, skipping taken seats",
+        "Grid focus Home and End reach the row's ends, and with Control or Command the grid's corners",
+        "Grid focus Tab leaves the grid and the active seat keeps the tab stop and its mark",
+        "Grid focus passes the tab stop past a first row of taken seats to the first free one, row by row, and arrows stop at taken seats on the edge",
+        "Grid focus Shift with an arrow extends the range from the anchor, and a move or a press without Shift starts again",
+        "Grid focus Shift with a press extends the range from the anchor to the pressed seat",
+        "Grid focus in right-to-left text swaps Left and Right",
+        "Grid focus reveals a row that is not rendered before focus moves to it, by a step or a page",
+        "Grid focus reaches a cell the caller moved to another row there, by the arrow keys",
+        "Grid focus helpers answer upstream's examples: the first cell's stop, arrows, Home, End and pages, Command as Control, a disabled first cell or row, one stop over half a grid disabled, and Shift reported",
+        "Grid focus tab stops, handled keys, active cells and moves follow upstream's createGridFocus over every key sequence in the recorded corpus",
+        "Grid focus range from the anchor marks every cell between it and the active cell selected, and none outside it",
+        "Grid focus keeps every cell's tab stop and mark current through moves in and out of the grid, so no cell misses a change",
+        "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 10 cells",
+        "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 500 cells",
+        "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 2000 cells",
+        "Grid focus page exposes each grid, its rows and named cells, the taken seats disabled, with no findings",
+        "Grid focus page has no layout finding at the largest text size",
+        "WebKit: grid focus moves by row and column, skips a taken seat and reaches the grid's corner with Control+End",
+        "Grid focus moves the tab stop when the disabled cells of a mounted grid change, and the arrows start from the new stop",
+        "Grid focus arrows start from the seat a press made active"
+      ],
+      "upstream": {
+        "packages/core/test/editor-blocks.test.ts": {
+          "createCellRange › Shift with the arrows grows the range from the active cell, which keeps focus": "unrelated: a createCellRange case; its sheet moves with createGridFocus",
+          "createCellRange › an arrow alone moves the active cell and drops the range, and Escape drops it too": "unrelated: a createCellRange case; its sheet moves with createGridFocus",
+          "createCellRange › Space with Shift takes rows, with Control columns, and Control+A every cell": "unrelated: a createCellRange case; its sheet moves with createGridFocus",
+          "createCellRange › Control+A announces every cell when the range is controlled": "unrelated: a createCellRange case; its sheet moves with createGridFocus",
+          "createCellRange › cells say whether they're selected and which sides of the range they sit on": "unrelated: a createCellRange case; its sheet moves with createGridFocus",
+          "createCellRange › a drag paints the range to the cell under the pointer, and Shift with a press stretches it": "unrelated: a createCellRange case; its sheet moves with createGridFocus",
+          "createCellRange › a drag paints from a press inside a cell, when the event's currentTarget is the document": "unrelated: a createCellRange case; its sheet moves with createGridFocus",
+          "createCellRange › a range reads as tab-separated text, which reads back as cells": "unrelated: a createCellRange case; its sheet moves with createGridFocus"
+        },
+        "packages/core/test/grid-cell-moved.test.ts": {
+          "a cell moved to another row is reached there by the arrow keys": [
+            "Grid focus reaches a cell the caller moved to another row there, by the arrow keys"
+          ],
+          "when two elements claim one cell, the newest bind wins": "inapplicable: binds two elements to one cell, an adapter's race; a Contract grid renders one element for each cell of its data"
+        },
+        "packages/core/test/rebuilt-blocks.test.ts": {
+          "createGridFocus › the first cell has the tab stop, then arrows, Home, End and pages move it": [
+            "Grid focus helpers answer upstream's examples: the first cell's stop, arrows, Home, End and pages, Command as Control, a disabled first cell or row, one stop over half a grid disabled, and Shift reported",
+            "Grid focus tab stops, handled keys, active cells and moves follow upstream's createGridFocus over every key sequence in the recorded corpus",
+            "Grid focus gives the first free seat the tab stop and moves with the arrows, skipping taken seats",
+            "Grid focus Home and End reach the row's ends, and with Control or Command the grid's corners"
+          ],
+          "createGridFocus › Command on a Mac is Control, for Home and End": [
+            "Grid focus helpers answer upstream's examples: the first cell's stop, arrows, Home, End and pages, Command as Control, a disabled first cell or row, one stop over half a grid disabled, and Shift reported",
+            "Grid focus Home and End reach the row's ends, and with Control or Command the grid's corners"
+          ],
+          "createGridFocus › before the grid is entered, the first cell that isn't disabled has the tab stop and keys start there": [
+            "Grid focus helpers answer upstream's examples: the first cell's stop, arrows, Home, End and pages, Command as Control, a disabled first cell or row, one stop over half a grid disabled, and Shift reported",
+            "Grid focus tab stops, handled keys, active cells and moves follow upstream's createGridFocus over every key sequence in the recorded corpus",
+            "Grid focus gives the first free seat the tab stop and moves with the arrows, skipping taken seats"
+          ],
+          "createGridFocus › a first row of disabled cells passes the tab stop to the next row, and follows new options": [
+            "Grid focus helpers answer upstream's examples: the first cell's stop, arrows, Home, End and pages, Command as Control, a disabled first cell or row, one stop over half a grid disabled, and Shift reported",
+            "Grid focus passes the tab stop past a first row of taken seats to the first free one, row by row, and arrows stop at taken seats on the edge",
+            "Grid focus moves the tab stop when the disabled cells of a mounted grid change, and the arrows start from the new stop"
+          ],
+          "createGridFocus › the tab stop is found once for all the cells, not once per cell": {
+            "tests": [
+              "Grid focus helpers answer upstream's examples: the first cell's stop, arrows, Home, End and pages, Command as Control, a disabled first cell or row, one stop over half a grid disabled, and Shift reported"
+            ],
+            "inapplicable": "counts calls of the JavaScript disabled callback; a Contract grid takes its disabled cells as data, and its page works the first stop out once, in the expression its cells render from"
+          },
+          "createGridFocus › skips disabled cells, reveals the target and reports Shift": [
+            "Grid focus helpers answer upstream's examples: the first cell's stop, arrows, Home, End and pages, Command as Control, a disabled first cell or row, one stop over half a grid disabled, and Shift reported",
+            "Grid focus Shift with an arrow extends the range from the anchor, and a move or a press without Shift starts again",
+            "Grid focus Shift with a press extends the range from the anchor to the pressed seat",
+            "Grid focus reveals a row that is not rendered before focus moves to it, by a step or a page",
+            "WebKit: grid focus moves by row and column, skips a taken seat and reaches the grid's corner with Control+End"
+          ],
+          "createGridFocus › focus lands on a cell that binds after it was moved to": [
+            "Grid focus reveals a row that is not rendered before focus moves to it, by a step or a page"
+          ]
+        },
+        "packages/core/test/selects.test.ts": {
+          "grid cells read the active cell and the range by name › no cell misses a change": {
+            "tests": [
+              "Grid focus keeps every cell's tab stop and mark current through moves in and out of the grid, so no cell misses a change",
+              "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 10 cells"
+            ],
+            "gap": "ranges of cells, which upstream's createCellRange selects on a grid",
+            "inapplicable": "counts the cells a JavaScript store notifies; Exact evaluates every cell's bindings again, so the checks count the cells whose elements change"
+          }
+        },
+        "packages/core/test/store-fanout.test.ts": {
+          "a move in a grid notifies the cell it leaves and the one it lands on (n=10)": {
+            "tests": [
+              "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 10 cells"
+            ],
+            "inapplicable": "counts the parts a JavaScript store notifies; Exact evaluates every cell's bindings again on a change, so the check counts the cells whose elements change"
+          },
+          "a move in a grid notifies the cell it leaves and the one it lands on (n=500)": {
+            "tests": [
+              "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 500 cells"
+            ],
+            "inapplicable": "counts the parts a JavaScript store notifies; Exact evaluates every cell's bindings again on a change, so the check counts the cells whose elements change"
+          },
+          "a move in a grid notifies the cell it leaves and the one it lands on (n=2000)": {
+            "tests": [
+              "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 2000 cells"
+            ],
+            "inapplicable": "counts the parts a JavaScript store notifies; Exact evaluates every cell's bindings again on a change, so the check counts the cells whose elements change"
+          },
+          "a range growing by a row notifies that row and the one that was its bottom edge (n=10)": "unrelated: a createCellRange case; its range grows on a grid that moves with createGridFocus",
+          "a range growing by a row notifies that row and the one that was its bottom edge (n=500)": "unrelated: a createCellRange case; its range grows on a grid that moves with createGridFocus",
+          "a range growing by a row notifies that row and the one that was its bottom edge (n=2000)": "unrelated: a createCellRange case; its range grows on a grid that moves with createGridFocus"
+        }
+      }
+    },
+    "byCell": {
+      "recipe": "update-only-the-cells-a-move-reaches",
+      "tests": [
+        "Grid focus keeps every cell's tab stop and mark current through moves in and out of the grid, so no cell misses a change",
+        "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 10 cells",
+        "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 500 cells",
+        "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 2000 cells"
+      ],
+      "upstream": {
+        "packages/core/test/selects.test.ts": {
+          "grid cells read the active cell and the range by name › no cell misses a change": {
+            "tests": [
+              "Grid focus keeps every cell's tab stop and mark current through moves in and out of the grid, so no cell misses a change",
+              "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 10 cells"
+            ],
+            "gap": "ranges of cells, which upstream's createCellRange selects on a grid",
+            "inapplicable": "counts the cells a JavaScript store notifies; Exact evaluates every cell's bindings again, so the checks count the cells whose elements change"
+          }
+        },
+        "packages/core/test/store-fanout.test.ts": {
+          "a move in a grid notifies the cell it leaves and the one it lands on (n=10)": {
+            "tests": [
+              "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 10 cells"
+            ],
+            "inapplicable": "counts the parts a JavaScript store notifies; Exact evaluates every cell's bindings again on a change, so the check counts the cells whose elements change"
+          },
+          "a move in a grid notifies the cell it leaves and the one it lands on (n=500)": {
+            "tests": [
+              "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 500 cells"
+            ],
+            "inapplicable": "counts the parts a JavaScript store notifies; Exact evaluates every cell's bindings again on a change, so the check counts the cells whose elements change"
+          },
+          "a move in a grid notifies the cell it leaves and the one it lands on (n=2000)": {
+            "tests": [
+              "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 2000 cells"
+            ],
+            "inapplicable": "counts the parts a JavaScript store notifies; Exact evaluates every cell's bindings again on a change, so the check counts the cells whose elements change"
+          },
+          "a range growing by a row notifies that row and the one that was its bottom edge (n=10)": "unrelated: a createCellRange case; its range grows on a grid that moves with createGridFocus",
+          "a range growing by a row notifies that row and the one that was its bottom edge (n=500)": "unrelated: a createCellRange case; its range grows on a grid that moves with createGridFocus",
+          "a range growing by a row notifies that row and the one that was its bottom edge (n=2000)": "unrelated: a createCellRange case; its range grows on a grid that moves with createGridFocus"
+        }
+      }
+    },
+    "spatialMove": {
+      "implementation": "spatial.contract",
+      "tests": [
+        "Spatial focus moves Down from A to C, the nearest card below, and Right from C to B",
+        "Spatial focus goes to the first and last card with Home and End, and leaves Alt and Control with an arrow alone",
+        "Spatial board keeps one tab stop, on the card focused last",
+        "Spatial nearestInDirection and spatialMove answer as upstream's over every search and key press in the recorded corpus",
+        "Spatial page exposes the board's cards as buttons with one tab stop, and the map with the city it chose, with no findings",
+        "Spatial page has no layout finding at the largest text size",
+        "WebKit: spatial focus moves Down from A to C and Right from C to B by where the cards are drawn"
+      ],
+      "upstream": {
+        "packages/core/test/experiment-blocks.test.ts": {
+          "spatialMove and createMove › arrows go to the nearest card on screen": [
+            "Spatial focus moves Down from A to C, the nearest card below, and Right from C to B",
+            "Spatial nearestInDirection and spatialMove answer as upstream's over every search and key press in the recorded corpus",
+            "WebKit: spatial focus moves Down from A to C and Right from C to B by where the cards are drawn"
+          ],
+          "spatialMove and createMove › Alt with an arrow nudges the card a step, Shift a large step, in one change each": "unrelated: a createMove case; the board moves focus between its cards with spatialMove",
+          "spatialMove and createMove › moveBy moves a group and reports imperative": "unrelated: a createMove case; the board moves focus between its cards with spatialMove",
+          "spatialMove and createMove › a drag follows the pointer from the press, threshold included, and commits once": "unrelated: a createMove case; the board moves focus between its cards with spatialMove",
+          "spatialMove and createMove › a second finger pressing another card mid-drag leaves the first card following the first finger": "unrelated: a createMove case; the board moves focus between its cards with spatialMove",
+          "spatialMove and createMove › a second finger landing before the first has moved past the threshold leaves the card to the first finger": "unrelated: a createMove case; the board moves focus between its cards with spatialMove",
+          "spatialMove and createMove › style gives dragged items their offset": "unrelated: a createMove case; the board moves focus between its cards with spatialMove"
+        }
+      }
+    },
+    "nearestInDirection": {
+      "implementation": "spatial.contract",
+      "tests": [
+        "Spatial map chooses the nearest city with the arrows while focus stays on the map",
+        "Spatial nearestInDirection answers upstream's examples: the nearest box straight ahead, the cone ahead over a closer box aside, and none when nothing lies that way",
+        "Spatial nearestInDirection and spatialMove answer as upstream's over every search and key press in the recorded corpus"
+      ],
+      "upstream": {
+        "packages/core/test/experiment-blocks.test.ts": {
+          "nearestInDirection › goes to the nearest box straight ahead": [
+            "Spatial nearestInDirection answers upstream's examples: the nearest box straight ahead, the cone ahead over a closer box aside, and none when nothing lies that way",
+            "Spatial nearestInDirection and spatialMove answer as upstream's over every search and key press in the recorded corpus"
+          ],
+          "nearestInDirection › prefers the cone ahead over a closer box off to the side": [
+            "Spatial nearestInDirection answers upstream's examples: the nearest box straight ahead, the cone ahead over a closer box aside, and none when nothing lies that way",
+            "Spatial nearestInDirection and spatialMove answer as upstream's over every search and key press in the recorded corpus"
+          ],
+          "nearestInDirection › returns undefined when nothing lies that way": [
+            "Spatial nearestInDirection answers upstream's examples: the nearest box straight ahead, the cone ahead over a closer box aside, and none when nothing lies that way",
+            "Spatial nearestInDirection and spatialMove answer as upstream's over every search and key press in the recorded corpus"
+          ]
+        }
+      }
+    },
+    "createTypeahead": {
+      "implementation": "typeahead.contract",
+      "tests": [
+        "Typeahead P focuses Pear after Apple, P again Plum, and P L typed quickly Plum",
+        "Typeahead query clears 500 ms after the last key, so the next letter starts a new search",
+        "Typeahead leaves a letter typed with Control or Command to its shortcut, and a key that types nothing to the list",
+        "Typeahead finds an item by its text without the shortcut hint marked hidden, and an icon item by its aria-label",
+        "Typeahead Space continues a search, so N E W Space Y finds New York, and Enter picks it",
+        "Typeahead Space picks the item when no search is active, and Escape ends a search at once",
+        "Typeahead with a longer timeout keeps a slow search going",
+        "Typeahead helpers answer upstream's examples: case, other scripts, repeated letters, the start after the current item, a longer prefix, no highlight, a third press and Space",
+        "Typeahead matches, current items and active searches follow upstream's createTypeahead over every key sequence in the recorded corpus",
+        "Typeahead isTypeaheadKey and labelOf answer as upstream's over every key and label in the recorded corpus",
+        "Typeahead page exposes each list as a listbox of named options with one tab stop, and has no findings",
+        "Typeahead page has no layout finding at the largest text size",
+        "WebKit: typeahead steps through matches with a repeated letter and starts over after the timeout"
+      ],
+      "upstream": {
+        "packages/core/test/typeahead.test.ts": {
+          "typeahead › matches ignoring case and accents": {
+            "tests": [
+              "Typeahead helpers answer upstream's examples: case, other scripts, repeated letters, the start after the current item, a longer prefix, no highlight, a third press and Space",
+              "Typeahead matches, current items and active searches follow upstream's createTypeahead over every key sequence in the recorded corpus"
+            ],
+            "gap": "folding accents as the user's language does"
+          },
+          "typeahead › matches non-Latin scripts": [
+            "Typeahead helpers answer upstream's examples: case, other scripts, repeated letters, the start after the current item, a longer prefix, no highlight, a third press and Space",
+            "Typeahead matches, current items and active searches follow upstream's createTypeahead over every key sequence in the recorded corpus"
+          ],
+          "typeahead › a repeated letter cycles through matches": [
+            "Typeahead helpers answer upstream's examples: case, other scripts, repeated letters, the start after the current item, a longer prefix, no highlight, a third press and Space",
+            "Typeahead matches, current items and active searches follow upstream's createTypeahead over every key sequence in the recorded corpus",
+            "Typeahead P focuses Pear after Apple, P again Plum, and P L typed quickly Plum",
+            "WebKit: typeahead steps through matches with a repeated letter and starts over after the timeout"
+          ],
+          "typeahead › a label that starts with the doubled letter still wins": [
+            "Typeahead helpers answer upstream's examples: case, other scripts, repeated letters, the start after the current item, a longer prefix, no highlight, a third press and Space",
+            "Typeahead matches, current items and active searches follow upstream's createTypeahead over every key sequence in the recorded corpus"
+          ],
+          "typeahead › a single letter starts after the current item": [
+            "Typeahead helpers answer upstream's examples: case, other scripts, repeated letters, the start after the current item, a longer prefix, no highlight, a third press and Space",
+            "Typeahead matches, current items and active searches follow upstream's createTypeahead over every key sequence in the recorded corpus"
+          ],
+          "typeahead › a longer prefix can stay on the current item": [
+            "Typeahead helpers answer upstream's examples: case, other scripts, repeated letters, the start after the current item, a longer prefix, no highlight, a third press and Space",
+            "Typeahead matches, current items and active searches follow upstream's createTypeahead over every key sequence in the recorded corpus"
+          ],
+          "typeahead › with nothing highlighted, a longer query starts from the first item, not the last": [
+            "Typeahead helpers answer upstream's examples: case, other scripts, repeated letters, the start after the current item, a longer prefix, no highlight, a third press and Space",
+            "Typeahead matches, current items and active searches follow upstream's createTypeahead over every key sequence in the recorded corpus"
+          ],
+          "typeahead › a third press of the same letter keeps stepping": [
+            "Typeahead helpers answer upstream's examples: case, other scripts, repeated letters, the start after the current item, a longer prefix, no highlight, a third press and Space",
+            "Typeahead matches, current items and active searches follow upstream's createTypeahead over every key sequence in the recorded corpus"
+          ],
+          "typeahead › space only continues a search": [
+            "Typeahead helpers answer upstream's examples: case, other scripts, repeated letters, the start after the current item, a longer prefix, no highlight, a third press and Space",
+            "Typeahead matches, current items and active searches follow upstream's createTypeahead over every key sequence in the recorded corpus",
+            "Typeahead Space picks the item when no search is active, and Escape ends a search at once"
+          ]
+        }
+      }
+    },
+    "isTypeaheadKey": {
+      "implementation": "typeahead.contract",
+      "tests": [
+        "Typeahead leaves a letter typed with Control or Command to its shortcut, and a key that types nothing to the list",
+        "Typeahead labelOf collapses spaces and falls back to the aria-label, and isTypeaheadKey takes one character without Control",
+        "Typeahead isTypeaheadKey and labelOf answer as upstream's over every key and label in the recorded corpus"
+      ]
+    },
+    "labelOf": {
+      "implementation": "typeahead.contract",
+      "tests": [
+        "Typeahead finds an item by its text without the shortcut hint marked hidden, and an icon item by its aria-label",
+        "Typeahead labelOf collapses spaces and falls back to the aria-label, and isTypeaheadKey takes one character without Control",
+        "Typeahead isTypeaheadKey and labelOf answer as upstream's over every key and label in the recorded corpus"
+      ]
+    },
+    "inputHints": {
+      "implementation": "input-hints.contract",
+      "tests": [
+        "Input hints give an email field the email keys, its autofill, no capitals, corrections or spelling marks, and the Return key it is given",
+        "Input hints give a code field a number pad and the code from a message, a search field a search Return key and a message field send with corrections on",
+        "Input hints of every kind with every Return key answer as upstream's inputHints over the recorded corpus",
+        "Input hints page names every field and has no findings",
+        "Input hints page has no layout finding at the largest text size"
+      ],
+      "upstream": {
+        "packages/core/test/input-hints.test.ts": {
+          "inputHints › gives each kind its keyboard, autofill and corrections": {
+            "tests": [
+              "Input hints give an email field the email keys, its autofill, no capitals, corrections or spelling marks, and the Return key it is given",
+              "Input hints give a code field a number pad and the code from a message, a search field a search Return key and a message field send with corrections on",
+              "Input hints of every kind with every Return key answer as upstream's inputHints over the recorded corpus"
+            ],
+            "gap": "leaving out the attributes a kind doesn't set, which Exact writes as empty ones"
+          },
+          "inputHints › takes the Return key's label, without changing the kind's own": [
+            "Input hints give an email field the email keys, its autofill, no capitals, corrections or spelling marks, and the Return key it is given",
+            "Input hints of every kind with every Return key answer as upstream's inputHints over the recorded corpus"
+          ]
+        }
+      }
+    },
+    "createInputHistory": {
+      "implementation": "input-history.contract",
+      "tests": [
+        "Input history ArrowUp brings back the newest message, again the one before, and ArrowDown past the newest the draft",
+        "Input history keeps edits to a recalled value while browsing the others",
+        "Input history leaves the arrows alone with a modifier, while read-only, with a popup open, and on a number or email field, where a number steps as the browser steps it",
+        "Input history in a textarea reaches the messages only from the first line going up and the last going down",
+        "Input history in a textarea leaves the arrows alone while text is selected",
+        "Input history sends with Enter, and the message sent is the first one ArrowUp brings back",
+        "Input history keeps the message it brought back in place when messages made again by key change around it",
+        "Input history refused by its caller keeps the value and leaves the key to the field",
+        "Input history starts over from the newest when Start over is pressed, and the value shown becomes the draft",
+        "Input history puts the caret at the end of the value it brings back",
+        "Input history in a textarea reaches the messages from a long line only on its first visual row going up",
+        "Input history helpers tell a textarea's edges and the field types that recall, as upstream's keydown does",
+        "Input history edge helpers answer as upstream's keydown decides whether an arrow leaves an input or a textarea, over every field in the recorded corpus",
+        "Input history recalls, edits kept, refused writes, entries made again by key and resets follow upstream's createInputHistory over every sequence in the recorded corpus",
+        "Input history page names its fields and switches, and has no findings",
+        "Input history page has no layout finding at the largest text size",
+        "WebKit: input history brings back the newest command with ArrowUp and the draft with ArrowDown",
+        "Input history follows a message removed while the arrow could not move, and brings it back again once it returns",
+        "Input history leaves the keys to a menu open on the textarea",
+        "Input history keyed by 10,000 entries follows a new entry with edits kept"
+      ],
+      "upstream": {
+        "packages/core/test/input-history.test.ts": {
+          "createInputHistory in an input › ArrowUp steps back, ArrowDown forward, and past the newest brings back the draft": [
+            "Input history ArrowUp brings back the newest message, again the one before, and ArrowDown past the newest the draft",
+            "Input history recalls, edits kept, refused writes, entries made again by key and resets follow upstream's createInputHistory over every sequence in the recorded corpus"
+          ],
+          "createInputHistory in an input › puts the caret at the end of the recalled value": [
+            "Input history puts the caret at the end of the value it brings back"
+          ],
+          "createInputHistory in an input › keeps edits to a recalled value while browsing": [
+            "Input history keeps edits to a recalled value while browsing the others",
+            "Input history recalls, edits kept, refused writes, entries made again by key and resets follow upstream's createInputHistory over every sequence in the recorded corpus"
+          ],
+          "createInputHistory in an input › starts over from the newest when the entries change": [
+            "Input history sends with Enter, and the message sent is the first one ArrowUp brings back",
+            "Input history recalls, edits kept, refused writes, entries made again by key and resets follow upstream's createInputHistory over every sequence in the recorded corpus"
+          ],
+          "createInputHistory in an input › notices entries added to the same array": {
+            "tests": [
+              "Input history sends with Enter, and the message sent is the first one ArrowUp brings back",
+              "Input history recalls, edits kept, refused writes, entries made again by key and resets follow upstream's createInputHistory over every sequence in the recorded corpus"
+            ],
+            "inapplicable": "pushes to the array the history reads, which Contract cannot do: a list is a value, so a caller that adds an entry makes a new list, which the history compares by its items"
+          },
+          "createInputHistory in an input › a canceled change keeps the value and the key": [
+            "Input history refused by its caller keeps the value and leaves the key to the field",
+            "Input history recalls, edits kept, refused writes, entries made again by key and resets follow upstream's createInputHistory over every sequence in the recorded corpus"
+          ],
+          "createInputHistory in an input › leaves the keys alone with a modifier, while read-only, with a popup open, or on a number or email field": [
+            "Input history leaves the arrows alone with a modifier, while read-only, with a popup open, and on a number or email field, where a number steps as the browser steps it",
+            "Input history edge helpers answer as upstream's keydown decides whether an arrow leaves an input or a textarea, over every field in the recorded corpus",
+            "Input history recalls, edits kept, refused writes, entries made again by key and resets follow upstream's createInputHistory over every sequence in the recorded corpus"
+          ],
+          "createInputHistory in an input › does nothing without entries": [
+            "Input history recalls, edits kept, refused writes, entries made again by key and resets follow upstream's createInputHistory over every sequence in the recorded corpus"
+          ],
+          "createInputHistory in a textarea › reaches the entries only from the first line going up and the last going down": [
+            "Input history in a textarea reaches the messages only from the first line going up and the last going down",
+            "Input history in a textarea reaches the messages from a long line only on its first visual row going up",
+            "Input history helpers tell a textarea's edges and the field types that recall, as upstream's keydown does",
+            "Input history edge helpers answer as upstream's keydown decides whether an arrow leaves an input or a textarea, over every field in the recorded corpus"
+          ],
+          "createInputHistory in a textarea › leaves the keys alone while text is selected": [
+            "Input history in a textarea leaves the arrows alone while text is selected",
+            "Input history helpers tell a textarea's edges and the field types that recall, as upstream's keydown does",
+            "Input history edge helpers answer as upstream's keydown decides whether an arrow leaves an input or a textarea, over every field in the recorded corpus"
+          ],
+          "createInputHistory in a textarea › leaves the keys to a menu open on the textarea, which marks it with data-open": [
+            "Input history leaves the keys to a menu open on the textarea"
+          ],
+          "createInputHistory with any value › steps through lists of tokens where its own edge says so": {
+            "tests": [
+              "Input history recalls, edits kept, refused writes, entries made again by key and resets follow upstream's createInputHistory over every sequence in the recorded corpus"
+            ],
+            "gap": "entries that are not text, such as lists of tokens"
+          },
+          "entries with keys › values made again from the same messages keep their place, and a new one doesn't move it": [
+            "Input history keeps the message it brought back in place when messages made again by key change around it",
+            "Input history recalls, edits kept, refused writes, entries made again by key and resets follow upstream's createInputHistory over every sequence in the recorded corpus",
+            "Input history follows a message removed while the arrow could not move, and brings it back again once it returns"
+          ]
+        }
+      }
+    },
+    "isComposing": {
+      "recipe": "wait-for-an-input-method",
+      "tests": [
+        "isComposing recipe: Enter while an input method composes, and Safari's Enter with key code 229 after it, do not send",
+        "isComposing recipe: a search as someone types skips the steps of a composition and the commit Exact marks as composing, and searches at the next edit"
+      ],
+      "upstream": {
+        "packages/core/test/is-composing.test.ts": {
+          "isComposing › an Enter during composition, and Safari's last one, belong to the input method": [
+            "isComposing recipe: Enter while an input method composes, and Safari's Enter with key code 229 after it, do not send"
+          ],
+          "isComposing › reads React's events through nativeEvent": "inapplicable: reads React's event wrapper, which Contract has no counterpart of",
+          "isComposing › reads an input event for a half-typed word, from the DOM or React's onChange": {
+            "tests": [
+              "isComposing recipe: a search as someone types skips the steps of a composition and the commit Exact marks as composing, and searches at the next edit"
+            ],
+            "inapplicable": "React's onChange, whose event Contract has no counterpart of"
+          }
+        }
+      }
+    },
+    "pageLocale": {
+      "recipe": "read-the-pages-and-the-users-language",
+      "tests": [
+        "Locale recipes read the user's language as Intl takes it, and the page's from the strings table the app shows",
+        "Locale recipes follow setLocale: the page's language and its formats move with the table, the user's stays",
+        "Locale recipes read a French user as fr-FR, and the page's language from the table that language picks",
+        "Locale recipes read a German user's page in German, the table their language picks",
+        "Locale page language falls back to the user's when the app has no table to show",
+        "Locale page language falls back to the user's when toLocale rejects the page's tag",
+        "Locale toLocale answers upstream's examples: a tag Intl accepts canonicalized, POSIX tags without their encoding and modifier, and none for a tag Intl rejects",
+        "Locale page writes the language the app shows on the document, and has no findings"
+      ],
+      "upstream": {
+        "packages/core/test/locale.test.ts": {
+          "locale tags › a page with a POSIX lang formats numbers without throwing": {
+            "tests": [
+              "Locale recipes read the user's language as Intl takes it, and the page's from the strings table the app shows",
+              "Locale toLocale answers upstream's examples: a tag Intl accepts canonicalized, POSIX tags without their encoding and modifier, and none for a tag Intl rejects"
+            ],
+            "inapplicable": "a page whose lang is a POSIX tag; Exact writes the page's lang from its strings tables' names"
+          },
+          "locale tags › falls back to the user's language when the page's is unusable": [
+            "Locale page language falls back to the user's when the app has no table to show",
+            "Locale page language falls back to the user's when toLocale rejects the page's tag",
+            "Locale recipes read a French user as fr-FR, and the page's language from the table that language picks"
+          ],
+          "locale tags › is undefined on the server": "inapplicable: runs with no document or navigator, which no Exact host lacks"
+        }
+      }
+    },
+    "userLocale": {
+      "recipe": "read-the-pages-and-the-users-language",
+      "tests": [
+        "Locale recipes read the user's language as Intl takes it, and the page's from the strings table the app shows",
+        "Locale recipes follow setLocale: the page's language and its formats move with the table, the user's stays",
+        "Locale recipes read a French user as fr-FR, and the page's language from the table that language picks",
+        "Locale recipes read a German user's page in German, the table their language picks",
+        "Locale recipes read a user's POSIX tag fr_FR as fr-FR, as Intl takes it"
+      ],
+      "upstream": {
+        "packages/core/test/locale.test.ts": {
+          "locale tags › falls back to the user's language when the page's is unusable": [
+            "Locale recipes read a French user as fr-FR, and the page's language from the table that language picks",
+            "Locale recipes read the user's language as Intl takes it, and the page's from the strings table the app shows",
+            "Locale recipes read a user's POSIX tag fr_FR as fr-FR, as Intl takes it"
+          ],
+          "locale tags › is undefined on the server": "inapplicable: runs with no document or navigator, which no Exact host lacks"
+        }
+      }
+    },
+    "toLocale": {
+      "implementation": "locale.contract",
+      "tests": [
+        "Locale toLocale answers upstream's examples: a tag Intl accepts canonicalized, POSIX tags without their encoding and modifier, and none for a tag Intl rejects",
+        "Locale toLocale answers as upstream's over every language tag in the recorded corpus",
+        "Locale page has no layout finding at the largest text size"
+      ],
+      "upstream": {
+        "packages/core/test/building-blocks.test.ts": {
+          "locales › tags Intl rejects become ones it accepts": [
+            "Locale toLocale answers upstream's examples: a tag Intl accepts canonicalized, POSIX tags without their encoding and modifier, and none for a tag Intl rejects",
+            "Locale toLocale answers as upstream's over every language tag in the recorded corpus"
+          ]
+        },
+        "packages/core/test/locale.test.ts": {
+          "locale tags › keeps a tag Intl accepts, canonicalized": [
+            "Locale toLocale answers upstream's examples: a tag Intl accepts canonicalized, POSIX tags without their encoding and modifier, and none for a tag Intl rejects",
+            "Locale toLocale answers as upstream's over every language tag in the recorded corpus"
+          ],
+          "locale tags › reads POSIX tags, with their encoding and modifier dropped": [
+            "Locale toLocale answers upstream's examples: a tag Intl accepts canonicalized, POSIX tags without their encoding and modifier, and none for a tag Intl rejects",
+            "Locale toLocale answers as upstream's over every language tag in the recorded corpus"
+          ],
+          "locale tags › gives undefined for a tag Intl rejects, or none": [
+            "Locale toLocale answers upstream's examples: a tag Intl accepts canonicalized, POSIX tags without their encoding and modifier, and none for a tag Intl rejects",
+            "Locale toLocale answers as upstream's over every language tag in the recorded corpus"
+          ]
         }
       }
     }
@@ -28778,6 +29441,93 @@
           "scrubbing › scrubTo lands on the nearest point within the threshold, or else on the step grid": "gap: snap points, scrubTo and easing",
           "scrubbing › eases toward a point: unchanged at the threshold, faster as it closes in, and onto the point": "gap: snap points, scrubTo and easing",
           "scrubbing › a step stops at the first point it reaches ahead, and leaves the point it's on": "gap: snap points, scrubTo and easing"
+        }
+      }
+    },
+    "./text-match": {
+      "implementation": "text-match.contract",
+      "tests": [
+        "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+        "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus",
+        "Text match ranks Settings first for set, then the shorter text where set starts a word, and finds Git push from its initials",
+        "Text match startsWith skips only the leading characters up to a space, as upstream does, and folds a final capital sigma as sigma",
+        "Text match entry ranks and marks upstream's examples: Settings before Open settings, the start of Settings, the letters of Git push and the first contained match",
+        "Text match marks what each mode matched in the results, keeping the original text",
+        "Text match page names its field and results and has no findings",
+        "Text match page has no layout finding at the largest text size"
+      ],
+      "upstream": {
+        "packages/core/test/command.test.ts": {
+          "fuzzy scores › the whole text beats a prefix, which beats a word, a substring and scattered letters": [
+            "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+            "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus",
+            "Text match entry ranks and marks upstream's examples: Settings before Open settings, the start of Settings, the letters of Git push and the first contained match",
+            "Text match marks what each mode matched in the results, keeping the original text",
+            "Text match ranks Settings first for set, then the shorter text where set starts a word, and finds Git push from its initials"
+          ],
+          "fuzzy scores › letters in order match across words, and word starts count most": [
+            "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+            "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus",
+            "Text match entry ranks and marks upstream's examples: Settings before Open settings, the start of Settings, the letters of Git push and the first contained match",
+            "Text match marks what each mode matched in the results, keeping the original text",
+            "Text match ranks Settings first for set, then the shorter text where set starts a word, and finds Git push from its initials"
+          ],
+          "fuzzy scores › case and accents are ignored": {
+            "tests": [
+              "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+              "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus",
+              "Text match entry ranks and marks upstream's examples: Settings before Open settings, the start of Settings, the letters of Git push and the first contained match",
+              "Text match marks what each mode matched in the results, keeping the original text"
+            ],
+            "gap": "folding accents as the user's language does"
+          }
+        },
+        "packages/core/test/filter-rank.test.ts": {
+          "Combobox sorts items by a filter function's score, best first": "unrelated: tests Combobox's filter function, which this package's Combobox does not take, with fuzzyScore as its scorer",
+          "Select sorts searched items by a filter function's score": "unrelated: tests Select's searched items, which this package's native Select does not have, with fuzzyScore as its scorer"
+        },
+        "packages/core/test/match.test.ts": {
+          "match ranges › contains marks where the text appears, in the original text": {
+            "tests": [
+              "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+              "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus",
+              "Text match entry ranks and marks upstream's examples: Settings before Open settings, the start of Settings, the letters of Git push and the first contained match",
+              "Text match marks what each mode matched in the results, keeping the original text"
+            ],
+            "gap": "folding accents as the user's language does"
+          },
+          "match ranges › startsWith marks the start, past a label's leading space": [
+            "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+            "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus",
+            "Text match entry ranks and marks upstream's examples: Settings before Open settings, the start of Settings, the letters of Git push and the first contained match",
+            "Text match marks what each mode matched in the results, keeping the original text",
+            "Text match ranks Settings first for set, then the shorter text where set starts a word, and finds Git push from its initials",
+            "Text match startsWith skips only the leading characters up to a space, as upstream does, and folds a final capital sigma as sigma"
+          ],
+          "match ranges › fuzzy prefers a word start, then marks each letter, joining neighbours": [
+            "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+            "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus",
+            "Text match entry ranks and marks upstream's examples: Settings before Open settings, the start of Settings, the letters of Git push and the first contained match",
+            "Text match marks what each mode matched in the results, keeping the original text",
+            "Text match ranks Settings first for set, then the shorter text where set starts a word, and finds Git push from its initials"
+          ],
+          "match ranges › no query and no match leave the text whole": [
+            "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+            "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus",
+            "Text match entry ranks and marks upstream's examples: Settings before Open settings, the start of Settings, the letters of Git push and the first contained match",
+            "Text match marks what each mode matched in the results, keeping the original text",
+            "Text match ranks Settings first for set, then the shorter text where set starts a word, and finds Git push from its initials"
+          ],
+          "match ranges › the fuzzy scorer and its ranges agree": {
+            "tests": [
+              "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
+              "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus",
+              "Text match entry ranks and marks upstream's examples: Settings before Open settings, the start of Settings, the letters of Git push and the first contained match",
+              "Text match marks what each mode matched in the results, keeping the original text"
+            ],
+            "gap": "folding accents as the user's language does"
+          },
+          "10,000 items › filtering and marking every match stay well under a frame": "inapplicable: times the JavaScript functions in Node against a frame; Exact's list-step budget, not time, bounds what this package's helpers take in one evaluation"
         }
       }
     }

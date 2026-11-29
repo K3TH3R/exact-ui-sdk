@@ -1,0 +1,53 @@
+use toLocale from "exact-ui-sdk/locale"
+
+shape Time
+  locale: string
+  resolvedLocale: string
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "locale"
+        LocalePage()
+      else if page == "locale-corpus"
+        CorpusPage()
+      else
+        button "Locale page" testId="page-locale" press=showPage("locale")
+        button "Locale corpus page" testId="page-locale-corpus" press=showPage("locale-corpus")
+
+fn userLocaleOf(time: Time): string = toLocale(time.locale)
+fn localeOr(page: string, user: string): string = page != "" ? page : user
+fn pageLocaleOf(time: Time): string = localeOr(toLocale(time.resolvedLocale), toLocale(time.locale))
+
+component LocalePage
+  resource time = exactTime() as shape Time
+  action choose(tag: string)
+    setLocale(tag)
+  view
+    column gap=8 testId="locale-page"
+      row gap=8 flex-wrap="wrap"
+        button "German" testId="locale-de" press=choose("de")
+        button "Swedish" testId="locale-sv" press=choose("sv")
+        button "System" testId="locale-system" press=choose("")
+      text userLocaleOf(time) testId="user-locale"
+      text pageLocaleOf(time) testId="page-locale"
+      text formatNumber(1234.5, "currency", "EUR") testId="locale-price"
+      text userLocaleOf(Time(locale="fr_FR", resolvedLocale="")) testId="user-locale-posix"
+      text pageLocaleOf(Time(locale="fr_FR", resolvedLocale="")) testId="page-locale-fallback"
+      text pageLocaleOf(Time(locale="fr_FR", resolvedLocale="not a locale!")) testId="page-locale-rejected"
+      text [toLocale("en-US"), toLocale("de"), toLocale("EN-us"), toLocale("en_US"), toLocale("en-US@posix"), toLocale("de_DE.UTF-8@euro"), `[${toLocale("not a locale!")}]`, `[${toLocale("")}]`, `[${toLocale("??")}]`].join(" ") testId="locale-examples"
+
+fn corpusRow(line: string): string = `[${toLocale(line)}]`
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="locale-corpus" testId="locale-corpus" aria-label="Locale corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        text corpusRow(line) testId=`locale-corpus-${i}`

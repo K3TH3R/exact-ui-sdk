@@ -1,0 +1,21 @@
+fn localeLetters(): string = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+fn localeDigits(): string = "0123456789"
+fn localeAt(parts: string[], at: number): string = match parts.at(at) { case some(p) => p, case none => "" }
+fn localeAlpha(part: string): bool = part.split("").filter(c => not localeLetters().includes(c)).length == 0
+fn localeNumeric(part: string): bool = part.split("").filter(c => not localeDigits().includes(c)).length == 0
+fn localeAlnum(part: string): bool = part.split("").filter(c => not localeLetters().includes(c) and not localeDigits().includes(c)).length == 0
+fn localeLanguage(part: string): bool = localeAlpha(part) and (part.length == 2 or part.length == 3 or (part.length >= 5 and part.length <= 8))
+fn localeScript(part: string): bool = part.length == 4 and localeAlpha(part)
+fn localeRegion(part: string): bool = (part.length == 2 and localeAlpha(part)) or (part.length == 3 and localeNumeric(part))
+fn localeVariant(part: string): bool = localeAlnum(part) and ((part.length >= 5 and part.length <= 8) or (part.length == 4 and localeDigits().includes(part.slice(0, 1))))
+fn localeTitle(part: string): string = `${part.slice(0, 1).toUpperCase()}${part.slice(1).toLowerCase()}`
+fn localeScriptEnd(parts: string[]): number = localeScript(localeAt(parts, 1)) ? 2 : 1
+fn localeRegionEnd(parts: string[], at: number): number = localeRegion(localeAt(parts, at)) ? at + 1 : at
+fn localeVariants(parts: string[], at: number): string[] = sortBy(parts.slice(at).map(p => p.toLowerCase()), p => p)
+fn localeUnique(variants: string[]): bool = variants.filter((v, i) => i > 0 and v == localeAt(variants, i - 1)).length == 0
+fn localeWellFormed(parts: string[], at: number): bool = localeLanguage(localeAt(parts, 0)) and parts.slice(at).filter(p => not localeVariant(p)).length == 0 and localeUnique(localeVariants(parts, at))
+fn localeJoined(parts: string[], scriptEnd: number, at: number): string = [localeAt(parts, 0).toLowerCase()].concat(scriptEnd == 2 ? [localeTitle(localeAt(parts, 1))] : []).concat(at > scriptEnd ? [localeAt(parts, scriptEnd).toUpperCase()] : []).concat(localeVariants(parts, at)).join("-")
+fn localeFrom(parts: string[], scriptEnd: number, at: number): string = localeWellFormed(parts, at) ? localeJoined(parts, scriptEnd, at) : ""
+fn localeParts(parts: string[]): string = localeFrom(parts, localeScriptEnd(parts), localeRegionEnd(parts, localeScriptEnd(parts)))
+fn localeBase(tag: string): string = localeAt(localeAt(tag.split("."), 0).split("@"), 0)
+fn toLocale(tag: string): string = localeParts(localeBase(tag).replaceAll("_", "-").split("-"))

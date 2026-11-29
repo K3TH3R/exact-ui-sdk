@@ -1,0 +1,33 @@
+shape Typeahead
+  query: string
+  last: string
+  stepping: bool
+  typedAt: number
+  timeout: number
+
+shape TypeaheadMatch
+  typeahead: Typeahead
+  index: number
+
+fn createTypeahead(timeout: number): Typeahead = Typeahead(query="", last="", stepping=false, typedAt=0, timeout=timeout)
+fn typeaheadReset(t: Typeahead): Typeahead = Typeahead(t, query="", last="", stepping=false)
+fn typeaheadActive(t: Typeahead, now: number): bool = t.query != "" and now - t.typedAt < t.timeout
+fn isTypeaheadKeyWith(k: string, ctrl: bool, meta: bool, alt: bool): bool = k.length == 1 and not ctrl and not meta and not alt
+fn isTypeaheadKey(k: string, e: KeyboardEvent): bool = isTypeaheadKeyWith(k, e.ctrlKey, e.metaKey, e.altKey)
+
+fn typeaheadNormal(text: string): string = text.replaceAll("Σ", "σ").toLowerCase().trim()
+fn typeaheadChar(k: string): string = typeaheadNormal(k) == "" ? k : typeaheadNormal(k)
+fn typeaheadLabelAt(labels: string[], at: number): string = match labels.at(at) { case some(l) => l, case none => "" }
+fn typeaheadWrapped(at: number, count: number): number = (at % count + count) % count
+fn typeaheadScan(labels: string[], prefix: string, start: number): number = labels.length == 0 ? -1 : match range(labels.length).filter(s => typeaheadNormal(typeaheadLabelAt(labels, typeaheadWrapped(start + s, labels.length))).startsWith(prefix)).at(0) { case some(s) => typeaheadWrapped(start + s, labels.length), case none => -1 }
+fn typeaheadStart(current: number, query: string): number = query.length == 1 ? current + 1 : max(current, 0)
+fn typeaheadLive(t: Typeahead, now: number): Typeahead = typeaheadActive(t, now) ? t : typeaheadReset(t)
+fn typeaheadTyped(t: Typeahead, c: string, now: number): Typeahead = Typeahead(t, query=`${t.query}${c}`, last=c, stepping=(c == t.last and (t.stepping or t.query.length == 1)), typedAt=now)
+fn typeaheadWhole(labels: string[], t: Typeahead, current: number, whole: number): number = whole != -1 ? whole : typeaheadScan(labels, t.last, typeaheadStart(current, t.last))
+fn typeaheadFind(t: Typeahead, labels: string[], current: number): number = t.stepping ? typeaheadWhole(labels, t, current, typeaheadScan(labels, t.query, max(current, 0))) : typeaheadScan(labels, t.query, typeaheadStart(current, t.query))
+fn typeaheadMatched(t: Typeahead, labels: string[], current: number): TypeaheadMatch = TypeaheadMatch(typeahead=t, index=typeaheadFind(t, labels, current))
+fn typeaheadSearch(t: Typeahead, k: string, labels: string[], current: number, now: number): TypeaheadMatch = k.length != 1 or (k == " " and not typeaheadActive(t, now)) ? TypeaheadMatch(typeahead=t, index=-1) : typeaheadMatched(typeaheadTyped(typeaheadLive(t, now), typeaheadChar(k), now), labels, current)
+
+fn labelSpaced(text: string): string = text.replaceAll("\t", " ").replaceAll("\n", " ").replaceAll("\u{d}", " ").replaceAll("\u{c}", " ").replaceAll("\u{a0}", " ")
+fn labelOr(collapsed: string, ariaLabel: string): string = collapsed != "" ? collapsed : ariaLabel
+fn labelOf(text: string, ariaLabel: string): string = labelOr(labelSpaced(text).split(" ").filter(w => w.trim() != "").join(" "), ariaLabel)

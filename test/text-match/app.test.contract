@@ -1,0 +1,13 @@
+test "Text match ranks Settings first for set, then the shorter text where set starts a word, and finds Git push from its initials"
+  tap "page-text-match"
+  type "text-match-query" "set"
+  expect text "text-match-result-0" == "Settings"
+  expect text "text-match-result-1" == "Quick setup"
+  expect text "text-match-result-2" == "Open settings"
+  type "text-match-query" "gp"
+  expect text "text-match-result-0" == "Git push"
+  expect tree missing "text-match-result-1"
+
+test "Text match startsWith skips only the leading characters up to a space, as upstream does, and folds a final capital sigma as sigma"
+  tap "page-text-match"
+  expect text "text-match-leading" == "[] [] [1-4] [] [3-6] [2-6] [0-2]"

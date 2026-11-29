@@ -1,0 +1,149 @@
+use Typeahead, TypeaheadMatch, createTypeahead, isTypeaheadKey, isTypeaheadKeyWith, labelOf, typeaheadActive, typeaheadReset, typeaheadSearch from "exact-ui-sdk/typeahead"
+use RovingItem, rovingKey, rovingStop from "exact-ui-sdk/roving"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "typeahead"
+        TypeaheadPage()
+      else if page == "typeahead-corpus"
+        CorpusPage()
+      else
+        button "Typeahead page" testId="page-typeahead" press=showPage("typeahead")
+        button "Typeahead corpus page" testId="page-typeahead-corpus" press=showPage("typeahead-corpus")
+
+shape Fruit
+  key: string
+  text: string
+  hint: string
+  aria: string
+
+fn fruitItems(fruits: Fruit[]): RovingItem[] = fruits.map(f => RovingItem(key=f.key, disabled=false, focusable=true, preferred=false))
+fn fruitLabels(fruits: Fruit[]): string[] = fruits.map(f => labelOf(f.text, f.aria))
+fn fruitAt(fruits: Fruit[], at: number): string = match fruits.at(at) { case some(f) => f.key, case none => "" }
+fn exampleType(labels: string[], keys: string, current: number): string = match labels.at(exampleTyped(labels, keys.split(""), current)) { case some(l) => l, case none => "-" }
+fn exampleFound(m: TypeaheadMatch, index: number): number = m.index != -1 ? m.index : index
+fn exampleTyped(labels: string[], keys: string[], current: number): number = exampleStep(labels, keys, 3, exampleStep(labels, keys, 2, exampleStep(labels, keys, 1, exampleStep(labels, keys, 0, ExampleRun(t=createTypeahead(500), index=current))))).index
+fn exampleStep(labels: string[], keys: string[], k: number, r: ExampleRun): ExampleRun = k >= keys.length ? r : exampleNext(r, typeaheadSearch(r.t, match keys.at(k) { case some(c) => c, case none => "" }, labels, r.index, 0))
+fn exampleNext(r: ExampleRun, m: TypeaheadMatch): ExampleRun = ExampleRun(t=m.typeahead, index=exampleFound(m, r.index))
+
+shape ExampleRun
+  t: Typeahead
+  index: number
+
+component TypeaheadList
+  props
+    id: string
+    label: string
+    fruits: Fruit[]
+    timeout: number
+    onPick: action
+  state taFocused = ""
+  state taRemembered = ""
+  state taSearch = createTypeahead(500)
+  state taReport = ""
+  action taKey(key: string, k: string, e: KeyboardEvent)
+    let taItems = fruitItems(fruits)
+    let taTo = rovingKey(taItems, key, k, "vertical", false, false, e.altKey, e.ctrlKey or e.metaKey)
+    let taIndex = fruits.map(f => f.key).indexOf(key)
+    if taTo != ""
+      preventDefault()
+      focus(`${id}-${taTo}`)
+    else if k == "Escape"
+      taSearch = typeaheadReset(taSearch)
+      taReport = "reset"
+    else if (k == "Enter" or (k == " " and not typeaheadActive(taSearch, performanceNow()))) and taIndex >= 0
+      preventDefault()
+      onPick(key)
+    else if isTypeaheadKey(k, e)
+      if k == " "
+        preventDefault()
+      let taMatch = typeaheadSearch(Typeahead(taSearch, timeout=timeout), k, fruitLabels(fruits), taIndex, performanceNow())
+      taSearch = taMatch.typeahead
+      taReport = `${k}:${taMatch.index}`
+      if taMatch.index != -1
+        focus(`${id}-${fruitAt(fruits, taMatch.index)}`)
+  action taFocus(key: string)
+    taFocused = key
+    taRemembered = key
+  view
+    column gap=4
+      text label testId=`${id}-label` id=`${id}-label`
+      column role="listbox" aria-labelledby=`${id}-label` testId=id
+        for f in fruits key=f.key
+          row role="option" id=`${id}-${f.key}` testId=`${id}-${f.key}` aria-label=(f.aria == "" ? f.text : f.aria) tabindex=(rovingStop(fruitItems(fruits), taRemembered) == f.key ? 0 : -1) aria-selected=(taFocused == f.key) key=taKey(f.key) focus=taFocus(f.key) gap=8
+            text f.text
+            if f.hint != ""
+              text f.hint aria-hidden=true
+      text taReport testId=`${id}-report`
+
+component TypeaheadPage
+  state picked = ""
+  state slow = false
+  action pick(key: string)
+    picked = key
+  action toggleSlow(on: bool)
+    slow = on
+  view
+    column gap=8 testId="typeahead-page"
+      button "Before" testId="typeahead-before"
+      TypeaheadList(id="fruits", label="Fruit", fruits=[Fruit(key="apple", text="Apple", hint="", aria=""), Fruit(key="pear", text="Pear", hint="", aria=""), Fruit(key="plum", text="Plum", hint="", aria="")], timeout=500, onPick=pick)
+      TypeaheadList(id="commands", label="Commands", fruits=[Fruit(key="copy", text="Copy", hint="⌘C", aria=""), Fruit(key="cut", text="Cut", hint="⌘X", aria=""), Fruit(key="delete", text="", hint="🗑", aria="Delete")], timeout=500, onPick=pick)
+      TypeaheadList(id="cities", label="City", fruits=[Fruit(key="new-delhi", text="New Delhi", hint="", aria=""), Fruit(key="new-york", text="New York", hint="", aria=""), Fruit(key="newark", text="Newark", hint="", aria="")], timeout=(slow ? 1500 : 500), onPick=pick)
+      input type="checkbox" id="typeahead-slow" testId="typeahead-slow" checked=slow change=toggleSlow aria-label="More time between keys"
+      text picked testId="typeahead-picked" role="status" aria-label="Picked"
+      text [exampleType(["Fichier", "Éditer"], "é", -1), exampleType(["Fichier", "ÉDITER"], "É", -1), exampleType(["Файл", "Журнал"], "ж", -1), exampleType(["Lamp", "Lock", "Note"], "ll", -1), exampleType(["Lamp", "llama", "Lock"], "ll", -1), exampleType(["Date", "Delete"], "d", 0), exampleType(["Share", "Show sidebar"], "sha", 0), exampleType(["Lamp", "Lock", "Loop", "Note"], "lll", -1)].join(" | ") testId="typeahead-examples"
+      text `${typeaheadSearch(createTypeahead(500), "b", ["Bar", "Car", "Bat"], -1, 0).index} ${typeaheadSearch(typeaheadSearch(createTypeahead(500), "b", ["Bar", "Car", "Bat"], -1, 0).typeahead, "a", ["Bar", "Car", "Bat"], -1, 0).index} ${typeaheadSearch(createTypeahead(500), " ", ["Open file"], -1, 0).index}` testId="typeahead-start"
+      text [labelOf("Copy ", ""), labelOf("", "Delete"), labelOf("  New \n  York ", "x"), labelOf("", ""), `${isTypeaheadKeyWith("a", false, false, false)}`, `${isTypeaheadKeyWith("a", true, false, false)}`, `${isTypeaheadKeyWith("Enter", false, false, false)}`].join(" | ") testId="typeahead-labels"
+
+fn corpusField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn corpusList(text: string, sep: string): string[] = text == "" ? [] : text.split(sep)
+fn corpusPart(text: string, sep: string, k: number): string = match text.split(sep).at(k) { case some(f) => f, case none => "" }
+fn corpusNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn corpusLabels(line: string): string[] = corpusField(line, 1) == "0" ? [] : corpusField(line, 0).split("|")
+
+shape CorpusRun
+  t: Typeahead
+  index: number
+  out: string[]
+
+fn corpusFirst(line: string): CorpusRun = CorpusRun(t=createTypeahead(corpusNumber(corpusField(line, 2))), index=corpusNumber(corpusField(line, 3)), out=[])
+fn corpusAnswered(r: CorpusRun, m: TypeaheadMatch, now: number): CorpusRun = CorpusRun(t=m.typeahead, index=exampleFound(m, r.index), out=r.out.concat([`${m.index}/${exampleFound(m, r.index)}/${typeaheadActive(m.typeahead, now) ? 1 : 0}`]))
+fn corpusStepAt(line: string, r: CorpusRun, step: string): CorpusRun = corpusAnswered(r, typeaheadSearch(r.t, corpusPart(step, "\u{1d}", 0), corpusLabels(line), r.index, corpusNumber(corpusPart(step, "\u{1d}", 1))), corpusNumber(corpusPart(step, "\u{1d}", 1)))
+fn corpusStep(line: string, r: CorpusRun, k: number): CorpusRun = match corpusList(corpusField(line, 4), "\u{1e}").at(k) { case some(step) => corpusStepAt(line, r, step), case none => r }
+fn corpusKeyRow(line: string): string = `${isTypeaheadKeyWith(corpusField(line, 0), corpusField(line, 1) == "1", corpusField(line, 2) == "1", corpusField(line, 3) == "1") ? 1 : 0}`
+fn corpusLabelRow(line: string): string = labelOf(corpusField(line, 0).replaceAll("\u{1b}", "\u{d}"), corpusField(line, 1))
+
+component CorpusPage
+  state corpus = ""
+  state keys = ""
+  state labels = ""
+  action feed(text: string)
+    corpus = text
+  action feedKeys(text: string)
+    keys = text
+  action feedLabels(text: string)
+    labels = text
+  view
+    column gap=4
+      textarea id="typeahead-corpus" testId="typeahead-corpus" aria-label="Typeahead corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpusList(corpus, "\u{1c}") key=i
+        for r0 in [corpusFirst(line)] key=i
+          for r1 in [corpusStep(line, r0, 0)] key=i
+            for r2 in [corpusStep(line, r1, 1)] key=i
+              for r3 in [corpusStep(line, r2, 2)] key=i
+                for r4 in [corpusStep(line, r3, 3)] key=i
+                  for r5 in [corpusStep(line, r4, 4)] key=i
+                    for r6 in [corpusStep(line, r5, 5)] key=i
+                      for r7 in [corpusStep(line, r6, 6)] key=i
+                        for r8 in [corpusStep(line, r7, 7)] key=i
+                          text r8.out.join(",") testId=`typeahead-corpus-${i}`
+      textarea id="typeahead-keys" testId="typeahead-keys" aria-label="Typeahead keys" value=keys input=feedKeys width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpusList(keys, "\u{1c}") key=i
+        text corpusKeyRow(line) testId=`typeahead-keys-${i}`
+      textarea id="typeahead-label-corpus" testId="typeahead-label-corpus" aria-label="Label corpus" value=labels input=feedLabels width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpusList(labels, "\u{1c}") key=i
+        text corpusLabelRow(line) testId=`typeahead-labels-${i}` white-space="pre"

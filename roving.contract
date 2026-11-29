@@ -19,3 +19,4 @@ fn rovingTarget(keys: string[], from: string, step: string, loop: bool): string 
 fn rovingKey(items: RovingItem[], from: string, k: string, orientation: string, rtl: bool, loop: bool, alt: bool, mod: bool): string = alt or mod ? "" : rovingTarget(items.filter(i => i.focusable).map(i => i.key), from, rovingStep(k, orientation, rtl), loop)
 
 fn rovingFieldKeeps(k: string, start: number, end: number, length: number, rtl: bool, usesUpDown: bool): bool = (k == "Home" or k == "End") ? true : (k == "ArrowUp" or k == "ArrowDown") ? usesUpDown : (k != "ArrowLeft" and k != "ArrowRight") ? false : start < 0 or end < 0 ? false : start != end ? true : k == (rtl ? "ArrowRight" : "ArrowLeft") ? start > 0 : end < length
+fn rovingLands(items: RovingItem[], pending: string, from: string, focused: string): bool = pending != "" and items.filter(i => i.key == pending and i.focusable).length > 0 and (focused == from or focused == "")

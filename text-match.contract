@@ -1,0 +1,63 @@
+shape MatchRange
+  start: number
+  end: number
+
+shape MatchSegment
+  text: string
+  match: bool
+
+shape FuzzyWalk
+  at: number
+  prev: number
+  bonus: number
+  letters: number
+  ok: bool
+
+shape MatchWalk
+  at: number
+  ok: bool
+  found: number[]
+
+fn matchLetterAt(xs: string[], at: number): string = at < 0 ? "" : match xs.at(at) { case some(v) => v, case none => "" }
+fn matchFold(text: string): string = text.replaceAll("Σ", "σ").toLowerCase()
+fn matchNormal(text: string): string = matchFold(text).trim()
+fn matchSeparatorText(): string = " -_/.:,()[]@#"
+fn matchSeparators(): string[] = matchSeparatorText().split("")
+fn matchStartsWord(text: string, at: number): bool = at == 0 or matchSeparatorText().includes(text.slice(at - 1, at))
+fn matchLetters(needle: string): string[] = needle.split("").filter(c => c != " ")
+fn matchLeadingScan(text: string): number = match range(text.length).filter(i => text.slice(i, i + 1) > " ").at(0) { case some(i) => i, case none => text.length }
+fn matchLeading(text: string): number = text == "" ? 0 : text.slice(0, 1) > " " ? 0 : matchLeadingScan(text)
+fn matchShift(found: number, from: number): number = found < 0 ? -1 : found + from
+fn matchAt(h: string, c: string, from: number): number = matchShift(h.slice(from).indexOf(c), from)
+
+fn fuzzyFound(h: string, w: FuzzyWalk, found: number): FuzzyWalk = found < 0 ? FuzzyWalk(w, ok=false) : FuzzyWalk(at=found + 1, prev=found, bonus=(w.bonus + (matchStartsWord(h, found) ? 1 : 0) + (found == w.prev + 1 ? 1 : 0)), letters=w.letters + 1, ok=true)
+fn fuzzyStep(h: string, w: FuzzyWalk, letters: string[], k: number): FuzzyWalk = not w.ok or k >= letters.length ? w : fuzzyFound(h, w, matchAt(h, matchLetterAt(letters, k), w.at))
+fn fuzzyFour(h: string, w: FuzzyWalk, letters: string[], k: number): FuzzyWalk = fuzzyStep(h, fuzzyStep(h, fuzzyStep(h, fuzzyStep(h, w, letters, k), letters, k + 1), letters, k + 2), letters, k + 3)
+fn fuzzySixteen(h: string, w: FuzzyWalk, letters: string[], k: number): FuzzyWalk = fuzzyFour(h, fuzzyFour(h, fuzzyFour(h, fuzzyFour(h, w, letters, k), letters, k + 4), letters, k + 8), letters, k + 12)
+fn fuzzyWalk(h: string, letters: string[]): FuzzyWalk = fuzzySixteen(h, fuzzySixteen(h, FuzzyWalk(at=0, prev=-2, bonus=0, letters=0, ok=true), letters, 0), letters, 16)
+fn fuzzySubsequence(w: FuzzyWalk): number = not w.ok or w.letters == 0 ? 0 : 0.1 + (0.4 * w.bonus) / (2 * w.letters)
+fn fuzzyCoverage(needle: string, h: string): number = (0.09 * needle.length) / h.length
+fn fuzzyAfter(h: string, n: string, k: number): bool = h.includes(`${matchSeparatorText().slice(k, k + 1)}${n}`)
+fn fuzzyWordStart(h: string, n: string): bool = fuzzyAfter(h, n, 0) or fuzzyAfter(h, n, 1) or fuzzyAfter(h, n, 2) or fuzzyAfter(h, n, 3) or fuzzyAfter(h, n, 4) or fuzzyAfter(h, n, 5) or fuzzyAfter(h, n, 6) or fuzzyAfter(h, n, 7) or fuzzyAfter(h, n, 8) or fuzzyAfter(h, n, 9) or fuzzyAfter(h, n, 10) or fuzzyAfter(h, n, 11) or fuzzyAfter(h, n, 12)
+fn fuzzyIndexed(h: string, needle: string, letters: string[], index: number): number = index == 0 ? 0.9 + fuzzyCoverage(needle, h) : index > 0 ? (fuzzyWordStart(h, needle) ? 0.75 : 0.6) + fuzzyCoverage(needle, h) : letters.length > 32 ? 0 : fuzzySubsequence(fuzzyWalk(h, letters))
+fn fuzzyScoreIn(h: string, needle: string, letters: string[]): number = needle == "" or h == needle ? 1 : fuzzyIndexed(h, needle, letters, h.indexOf(needle))
+fn fuzzyScore(text: string, query: string): number = fuzzyScoreIn(matchNormal(text), matchNormal(query), matchLetters(matchNormal(query)))
+
+fn matchFoundAt(w: MatchWalk, found: number): MatchWalk = found < 0 ? MatchWalk(w, ok=false) : MatchWalk(at=found + 1, ok=true, found=w.found.concat([found]))
+fn matchStep(h: string, w: MatchWalk, letters: string[], k: number): MatchWalk = not w.ok or k >= letters.length ? w : matchFoundAt(w, matchAt(h, matchLetterAt(letters, k), w.at))
+fn matchFour(h: string, w: MatchWalk, letters: string[], k: number): MatchWalk = matchStep(h, matchStep(h, matchStep(h, matchStep(h, w, letters, k), letters, k + 1), letters, k + 2), letters, k + 3)
+fn matchSixteen(h: string, w: MatchWalk, letters: string[], k: number): MatchWalk = matchFour(h, matchFour(h, matchFour(h, matchFour(h, w, letters, k), letters, k + 4), letters, k + 8), letters, k + 12)
+fn matchWalk(h: string, letters: string[]): MatchWalk = matchSixteen(h, matchSixteen(h, MatchWalk(at=0, ok=true, found=[]), letters, 0), letters, 16)
+fn matchWordStart(h: string, needle: string, first: number): number = first == 0 ? 0 : match sortBy(matchSeparators().map(s => h.indexOf(`${s}${needle}`)).filter(i => i >= 0), i => i).at(0) { case some(i) => i + 1, case none => first }
+fn matchNumberAt(xs: number[], at: number): number = at < 0 ? -1 : match xs.at(at) { case some(v) => v, case none => -1 }
+fn matchRunEnd(found: number[], at: number): number = matchNumberAt(found, at) + 1 + range(found.length).slice(at + 1).filter(j => matchNumberAt(found, j) == matchNumberAt(found, at) + j - at).length
+fn matchJoined(found: number[]): MatchRange[] = range(found.length).filter(i => i == 0 or matchNumberAt(found, i) != matchNumberAt(found, i - 1) + 1).map(i => MatchRange(start=matchNumberAt(found, i), end=matchRunEnd(found, i)))
+fn matchWalked(w: MatchWalk): MatchRange[] = not w.ok ? [] : matchJoined(w.found)
+fn matchLetterRanges(h: string, letters: string[]): MatchRange[] = letters.length > 32 ? [] : matchWalked(matchWalk(h, letters))
+fn matchWhole(start: number, needle: string): MatchRange[] = [MatchRange(start=start, end=start + needle.length)]
+fn matchFound(h: string, needle: string, mode: string, index: number): MatchRange[] = mode == "startsWith" ? (h.slice(matchLeading(h)).startsWith(needle) ? matchWhole(matchLeading(h), needle) : []) : index != -1 ? matchWhole(mode == "fuzzy" ? matchWordStart(h, needle, index) : index, needle) : mode == "fuzzy" ? matchLetterRanges(h, matchLetters(needle)) : []
+fn matchRangesIn(h: string, needle: string, mode: string): MatchRange[] = needle == "" ? [] : matchFound(h, needle, mode, h.indexOf(needle))
+fn matchRanges(text: string, query: string, mode: string): MatchRange[] = matchRangesIn(matchFold(text), matchFold(query.trim()), mode)
+fn matchPrevEnd(ranges: MatchRange[], at: number): number = at <= 0 ? 0 : match ranges.at(at - 1) { case some(r) => r.end, case none => 0 }
+fn matchLastEnd(ranges: MatchRange[]): number = match ranges.at(ranges.length - 1) { case some(r) => r.end, case none => 0 }
+fn matchSegments(text: string, ranges: MatchRange[]): MatchSegment[] = ranges.length == 0 ? [MatchSegment(text=text, match=false)] : ranges.map((r, k) => (r.start > matchPrevEnd(ranges, k) ? [MatchSegment(text=text.slice(matchPrevEnd(ranges, k), r.start), match=false)] : []).concat([MatchSegment(text=text.slice(r.start, r.end), match=true)])).flat().concat(matchLastEnd(ranges) < text.length ? [MatchSegment(text=text.slice(matchLastEnd(ranges)), match=false)] : [])

@@ -1,0 +1,12 @@
+shape InputHints
+  inputMode: string
+  enterKeyHint: string
+  autoComplete: string
+  autoCapitalize: string
+  autoCorrect: string
+  spellCheck: string
+
+fn inputHintsNone(): InputHints = InputHints(inputMode="", enterKeyHint="", autoComplete="", autoCapitalize="", autoCorrect="", spellCheck="")
+fn inputHintsExact(mode: string, complete: string): InputHints = InputHints(inputMode=mode, enterKeyHint="", autoComplete=complete, autoCapitalize="none", autoCorrect="off", spellCheck="false")
+fn inputHintsOf(kind: string): InputHints = kind == "search" ? InputHints(inputMode="search", enterKeyHint="search", autoComplete="off", autoCapitalize="none", autoCorrect="", spellCheck="false") : kind == "email" ? inputHintsExact("email", "email") : kind == "tel" ? InputHints(inputHintsNone(), inputMode="tel", autoComplete="tel") : kind == "url" ? inputHintsExact("url", "url") : kind == "one-time-code" ? inputHintsExact("numeric", "one-time-code") : kind == "numeric" ? InputHints(inputHintsNone(), inputMode="numeric", autoComplete="off") : kind == "decimal" ? InputHints(inputHintsNone(), inputMode="decimal", autoComplete="off") : kind == "name" ? InputHints(inputHintsNone(), autoComplete="name", autoCapitalize="words", autoCorrect="off", spellCheck="false") : kind == "username" ? inputHintsExact("", "username") : kind == "current-password" ? inputHintsExact("", "current-password") : kind == "new-password" ? inputHintsExact("", "new-password") : kind == "postal-code" ? InputHints(inputHintsNone(), autoComplete="postal-code", autoCapitalize="characters", autoCorrect="off", spellCheck="false") : kind == "message" ? InputHints(inputHintsNone(), enterKeyHint="send", autoComplete="off", autoCapitalize="sentences", autoCorrect="on", spellCheck="true") : inputHintsNone()
+fn inputHints(kind: string, enter: string): InputHints = enter == "" ? inputHintsOf(kind) : InputHints(inputHintsOf(kind), enterKeyHint=enter)

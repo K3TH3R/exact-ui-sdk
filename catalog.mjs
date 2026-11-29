@@ -310,10 +310,16 @@ function mappedCases(component, entry, listName = null) {
 
 const coverage = [];
 const unitCoverage = [];
+const readmeAnchors = new Set(readme.split('\n').filter((line) => /^#{1,6} /.test(line)).map((line) => line.replace(/^#+ /, '').trim().toLowerCase().replace(/[^\p{L}\p{N} -]/gu, '').replaceAll(' ', '-')));
 function evidenceCells(entry, component, unit = null) {
   if (!entry) return '— | —';
-  if (!existsSync(join(dir, entry.implementation)) || !entry.tests?.length) {
-    throw new Error(`Missing implementation or named tests for ${entry.implementation}`);
+  if ('recipe' in entry && (!unit || 'implementation' in entry)) {
+    throw new Error(`${component}: a recipe stands for a helper or an entry point without an implementation`);
+  }
+  const home = entry.recipe === undefined ? entry.implementation : `README.md#${entry.recipe}`;
+  const found = entry.recipe === undefined ? existsSync(join(dir, entry.implementation ?? '')) : readmeAnchors.has(entry.recipe);
+  if (!found || !entry.tests?.length) {
+    throw new Error(`Missing implementation, recipe section or named tests for ${home}`);
   }
   for (const name of entry.tests) {
     if (!testFile(name)) throw new Error(`Missing named test ${name}`);
@@ -321,7 +327,7 @@ function evidenceCells(entry, component, unit = null) {
   if (component && unit) unitCoverage.push([unit, mappedCases(component, entry, unit)]);
   else if (component) coverage.push([component, mappedCases(component, entry)]);
   const links = entry.tests.map((name) => `[${name}](${testFile(name)})`).join('<br>');
-  return `[Contract](${entry.implementation}) | ${links}`;
+  return `[${entry.recipe === undefined ? 'Contract' : 'Recipe'}](${home}) | ${links}`;
 }
 for (const name of Object.keys(pins.components)) {
   if (!components.includes(name)) throw new Error(`Upstream component missing: ${name}`);

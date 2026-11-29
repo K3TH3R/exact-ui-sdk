@@ -1,0 +1,43 @@
+shape GridCell
+  row: number
+  col: number
+
+shape GridMove
+  handled: bool
+  moves: bool
+  to: GridCell
+  shift: bool
+
+fn gridCell(row: number, col: number): GridCell = GridCell(row=row, col=col)
+fn gridCellName(cell: GridCell): string = `${cell.row}:${cell.col}`
+fn gridSame(a: option<GridCell>, cell: GridCell): bool = match a { case some(c) => c.row == cell.row and c.col == cell.col, case none => false }
+fn gridInside(cell: GridCell, rows: number, cols: number): bool = cell.row >= 0 and cell.col >= 0 and cell.row < rows and cell.col < cols
+fn gridAllowed(cell: GridCell, rows: number, cols: number, disabled: GridCell[]): bool = gridInside(cell, rows, cols) and disabled.filter(d => d.row == cell.row and d.col == cell.col).length == 0
+fn gridIndexAt(ixs: number[], at: number): number = match ixs.at(at) { case some(i) => i, case none => -1 }
+fn gridGap(ixs: number[], base: number): number = match range(ixs.length).filter(i => gridIndexAt(ixs, i) != base + i).at(0) { case some(i) => base + i, case none => base + ixs.length }
+fn gridFirstAt(rows: number, cols: number, at: number): option<GridCell> = at < rows * cols ? some(GridCell(row=floor(at / cols), col=at % cols)) : none
+fn gridFirstIn(rows: number, cols: number, ixs: number[]): option<GridCell> = gridFirstAt(rows, cols, gridGap(gridUnique(ixs), 0))
+fn gridFirst(rows: number, cols: number, disabled: GridCell[]): option<GridCell> = rows <= 0 or cols <= 0 ? none : gridFirstIn(rows, cols, sortBy(disabled.filter(d => gridInside(d, rows, cols)).map(d => d.row * cols + d.col), i => i))
+fn gridTabIndex(active: option<GridCell>, first: option<GridCell>, cell: GridCell): number = match active { case some(a) => (a.row == cell.row and a.col == cell.col ? 0 : -1), case none => (gridSame(first, cell) ? 0 : -1) }
+fn gridIsActive(active: option<GridCell>, cell: GridCell): bool = gridSame(active, cell)
+
+fn gridLineAt(cell: GridCell, dr: number, dc: number, d: GridCell): number = dr != 0 ? (d.col == cell.col ? (d.row - cell.row) * dr : -1) : (d.row == cell.row ? (d.col - cell.col) * dc : -1)
+fn gridAhead(cell: GridCell, dr: number, dc: number, disabled: GridCell[]): number[] = sortBy(disabled.map(d => gridLineAt(cell, dr, dc, d)).filter(k => k >= 1), k => k)
+fn gridUnique(ks: number[]): number[] = ks.filter((k, i) => i == 0 or k != gridIndexAt(ks, i - 1))
+fn gridStepTo(cell: GridCell, dr: number, dc: number, k: number): GridCell = GridCell(row=cell.row + dr * k, col=cell.col + dc * k)
+fn gridLanded(cell: GridCell, to: GridCell, rows: number, cols: number): GridCell = gridInside(to, rows, cols) ? to : cell
+fn gridStep(cell: GridCell, dr: number, dc: number, rows: number, cols: number, disabled: GridCell[]): GridCell = gridInside(gridStepTo(cell, dr, dc, 1), rows, cols) ? gridLanded(cell, gridStepTo(cell, dr, dc, gridGap(gridUnique(gridAhead(cell, dr, dc, disabled)), 1)), rows, cols) : cell
+
+shape GridPlan
+  start: GridCell
+  dr: number
+  dc: number
+
+fn gridPlanOf(from: GridCell, k: string, ctrl: bool, rtl: bool, rows: number, cols: number, page: number): option<GridPlan> = k == "ArrowUp" and not ctrl ? some(GridPlan(start=from, dr=-1, dc=0)) : k == "ArrowDown" and not ctrl ? some(GridPlan(start=from, dr=1, dc=0)) : k == "ArrowLeft" and not ctrl ? some(GridPlan(start=from, dr=0, dc=(rtl ? 1 : -1))) : k == "ArrowRight" and not ctrl ? some(GridPlan(start=from, dr=0, dc=(rtl ? -1 : 1))) : k == "Home" ? some(ctrl ? GridPlan(start=GridCell(row=-1, col=0), dr=1, dc=0) : GridPlan(start=GridCell(row=from.row, col=-1), dr=0, dc=1)) : k == "End" ? some(ctrl ? GridPlan(start=GridCell(row=rows, col=cols - 1), dr=-1, dc=0) : GridPlan(start=GridCell(row=from.row, col=cols), dr=0, dc=-1)) : k == "PageUp" ? some(GridPlan(start=GridCell(row=max(0, from.row - page) + 1, col=from.col), dr=-1, dc=0)) : k == "PageDown" ? some(GridPlan(start=GridCell(row=min(rows - 1, from.row + page) - 1, col=from.col), dr=1, dc=0)) : none
+fn gridTarget(from: GridCell, k: string, ctrl: bool, rtl: bool, rows: number, cols: number, page: number, disabled: GridCell[]): option<GridCell> = match gridPlanOf(from, k, ctrl, rtl, rows, cols, page) { case some(p) => some(gridStep(p.start, p.dr, p.dc, rows, cols, disabled)), case none => none }
+fn gridNoMove(from: GridCell): GridMove = GridMove(handled=false, moves=false, to=from, shift=false)
+fn gridMoveTo(from: GridCell, to: option<GridCell>, shift: bool, rows: number, cols: number, disabled: GridCell[]): GridMove = match to { case some(t) => GridMove(handled=true, moves=gridAllowed(t, rows, cols, disabled), to=t, shift=shift), case none => gridNoMove(from) }
+fn gridKeyFrom(from: GridCell, k: string, ctrl: bool, shift: bool, rtl: bool, rows: number, cols: number, page: number, disabled: GridCell[]): GridMove = gridMoveTo(from, gridTarget(from, k, ctrl, rtl, rows, cols, page, disabled), shift, rows, cols, disabled)
+fn gridFrom(active: option<GridCell>, rows: number, cols: number, disabled: GridCell[]): option<GridCell> = match active { case some(a) => some(a), case none => gridFirst(rows, cols, disabled) }
+fn gridKeyWith(active: option<GridCell>, k: string, ctrl: bool, alt: bool, shift: bool, rtl: bool, rows: number, cols: number, page: number, disabled: GridCell[]): GridMove = alt ? gridNoMove(GridCell(row=-1, col=-1)) : match gridFrom(active, rows, cols, disabled) { case some(f) => gridKeyFrom(f, k, ctrl, shift, rtl, rows, cols, page, disabled), case none => gridNoMove(GridCell(row=-1, col=-1)) }
+fn gridKey(active: option<GridCell>, k: string, e: KeyboardEvent, rtl: bool, rows: number, cols: number, page: number, disabled: GridCell[]): GridMove = gridKeyWith(active, k, e.ctrlKey or e.metaKey, e.altKey, e.shiftKey, rtl, rows, cols, page, disabled)

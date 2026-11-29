@@ -1,0 +1,47 @@
+use MatchRange, MatchSegment, fuzzyScore, matchRanges, matchSegments from "exact-ui-sdk/text-match"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "text-match"
+        SearchPage()
+      else
+        button "Text match page" testId="page-text-match" press=showPage("text-match")
+
+shape Ranked
+  text: string
+  score: number
+
+fn ranked(items: string[], query: string): string[] = sortBy(items.map(t => Ranked(text=t, score=fuzzyScore(t, query))).filter(r => r.score > 0), r => r.score, "desc").map(r => r.text)
+fn spans(text: string, query: string, mode: string): string = `[${matchRanges(text, query, mode).map(r => `${r.start}-${r.end}`).join(",")}]`
+fn marked(text: string, query: string, mode: string): string = matchSegments(text, matchRanges(text, query, mode)).map(s => s.match ? `[${s.text}]` : s.text).join("")
+
+component SearchPage
+  state query = ""
+  state mode = "fuzzy"
+  action edit(next: string)
+    query = next
+  action choose(next: string)
+    mode = next
+  view
+    column gap=8 testId="text-match-page"
+      text "Search commands" id="text-match-label"
+      input id="text-match-query" testId="text-match-query" type="search" aria-labelledby="text-match-label" value=query input=edit
+      row gap=8 flex-wrap="wrap"
+        button "Contains" testId="mode-contains" press=choose("contains") aria-pressed=(mode == "contains")
+        button "Starts with" testId="mode-startsWith" press=choose("startsWith") aria-pressed=(mode == "startsWith")
+        button "Fuzzy" testId="mode-fuzzy" press=choose("fuzzy") aria-pressed=(mode == "fuzzy")
+      column role="list" aria-label="Results" testId="text-match-results"
+        for t, i in ranked(["Open settings", "Settings", "Git push", "Résumé", "Quick setup"], query) key=t
+          row role="listitem" testId=`text-match-result-${i}`
+            for s, k in matchSegments(t, matchRanges(t, query, mode)) key=k
+              if s.match
+                text s.text font-weight=700 text-decoration-line="underline"
+              else
+                text s.text
+      text ranked(["Open settings", "Settings", "Git push"], "set").join(" / ") testId="text-match-ranked"
+      text [marked("Settings", "set", "startsWith"), marked("Git push", "gp", "fuzzy"), marked("Pineapple", "ap", "contains"), marked("  Apple", "ap", "startsWith"), marked("Apple", "", "fuzzy")].join(" / ") testId="text-match-marked"
+      text [spans("\u{a0}Archive", "arc", "startsWith"), spans("\u{3000}Archive", "arc", "startsWith"), spans("\u{b}Archive", "arc", "startsWith"), spans(" \u{a0}Archive", "arc", "startsWith"), spans("   Archive", "arc", "startsWith"), spans("ΟΔΟΣ ΚΑΛΗ", "οσ κ", "contains"), spans("ΩΣ", "ωσ", "startsWith")].join(" ") testId="text-match-leading"

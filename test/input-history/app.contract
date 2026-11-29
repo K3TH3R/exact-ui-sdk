@@ -1,0 +1,251 @@
+use InputHistory, InputHistoryStep, createInputHistory, inputHistoryKey, inputHistoryKeyWith, inputHistoryRecallable, inputHistoryReset, inputHistoryTextareaEdge from "exact-ui-sdk/input-history"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "input-history"
+        HistoryPage()
+      else if page == "input-history-corpus"
+        CorpusPage()
+      else if page == "input-history-edges"
+        EdgePage()
+      else if page == "input-history-scale"
+        ScalePage()
+      else
+        button "Input history page" testId="page-input-history" press=showPage("input-history")
+        button "Input history corpus page" testId="page-input-history-corpus" press=showPage("input-history-corpus")
+        button "Input history edge corpus page" testId="page-input-history-edges" press=showPage("input-history-edges")
+        button "Input history scale page" testId="page-input-history-scale" press=showPage("input-history-scale")
+
+shape Message
+  id: string
+  text: string
+
+component Composer
+  props
+    id: string
+    messages: Message[]
+    refuse: bool
+    menuOpen: bool
+    onSend: action
+  state cmValue = ""
+  state cmHistory = createInputHistory()
+  state cmStart = 0
+  state cmEnd = 0
+  state cmReport = ""
+  action cmEdit(cmNext: string, e: InputEvent)
+    cmValue = cmNext
+    cmStart = e.selectionStart
+    cmEnd = e.selectionEnd
+  action cmSelect(e: InputEvent)
+    cmStart = e.selectionStart
+    cmEnd = e.selectionEnd
+  action cmKey(k: string, e: KeyboardEvent)
+    let cmUp = k == "ArrowUp"
+    let cmEdgeAt = cmUp ? 0 : cmValue.length
+    let cmSameRow = rangeFrame(id, cmStart, cmStart).y == rangeFrame(id, cmEdgeAt, cmEdgeAt).y
+    let cmStep = inputHistoryKey(cmHistory, messages.map(m => m.text), messages.map(m => m.id), cmValue, k, e, menuOpen, inputHistoryTextareaEdge(cmUp, cmValue, cmStart, cmEnd, cmSameRow))
+    if cmStep.moved and refuse
+      cmHistory = cmStep.synced
+      cmReport = `refused ${cmStep.value}`
+    else if cmStep.moved
+      preventDefault()
+      cmHistory = cmStep.history
+      cmValue = cmStep.value
+      cmStart = cmStep.value.length
+      cmEnd = cmStep.value.length
+      setSelectionRange(id, cmStep.value.length, cmStep.value.length)
+      cmReport = `history-key ${cmStep.value}`
+    else
+      cmHistory = cmStep.history
+      if k == "Enter" and not e.shiftKey and not e.isComposing
+        preventDefault()
+        if cmValue.trim() != ""
+          onSend(cmValue)
+          cmValue = ""
+          cmStart = 0
+          cmEnd = 0
+          cmReport = "sent"
+  action cmReset()
+    cmHistory = inputHistoryReset(messages.map(m => m.text), messages.map(m => m.id))
+  view
+    column gap=4
+      text "Message" id=`${id}-label`
+      textarea id=id testId=id aria-labelledby=`${id}-label` value=cmValue input=cmEdit selectionchange=cmSelect key=cmKey width="12rem" max-width="100%" min-height="4rem" box-sizing="border-box"
+      row gap=8 flex-wrap="wrap"
+        button "Start over" testId=`${id}-reset` press=cmReset
+      text cmReport testId=`${id}-report`
+
+component CommandLine
+  props
+    id: string
+    entries: string[]
+    inputType: string
+    readOnly: bool
+    expanded: bool
+  state clValue = ""
+  state clHistory = createInputHistory()
+  action clEdit(clNext: string)
+    clValue = clNext
+  action clKey(k: string, e: KeyboardEvent)
+    let clStep = inputHistoryKey(clHistory, entries, [], clValue, k, e, readOnly or expanded, inputHistoryRecallable(inputType))
+    clHistory = clStep.history
+    if clStep.moved
+      preventDefault()
+      clValue = clStep.value
+      setSelectionRange(id, clStep.value.length, clStep.value.length)
+  view
+    column gap=4
+      text "Command" id=`${id}-label`
+      if inputType == "number"
+        input id=id testId=id type="number" aria-labelledby=`${id}-label` aria-expanded=expanded readonly=readOnly value=clValue input=clEdit key=clKey
+      else
+        input id=id testId=id type=(inputType == "email" ? "email" : "text") aria-labelledby=`${id}-label` aria-expanded=expanded readonly=readOnly value=clValue input=clEdit key=clKey
+
+component SearchAsYouType
+  state stValue = ""
+  state stSearches: string[] = []
+  state stWait = true
+  action stEdit(stNext: string, e: InputEvent)
+    stValue = stNext
+    if not (stWait and e.isComposing)
+      stSearches = stSearches.concat([stNext])
+  action stWaiting(on: bool)
+    stWait = on
+  view
+    column gap=4
+      text "Search" id="search-label"
+      input id="search" testId="search" type="search" aria-labelledby="search-label" value=stValue input=stEdit
+      input type="checkbox" id="search-wait" testId="search-wait" checked=stWait change=stWaiting aria-label="Wait for the text the input method commits"
+      text stSearches.join(" / ") testId="search-searches"
+
+component HistoryPage
+  state messages: Message[] = [Message(id="m1", text="one"), Message(id="m2", text="two")]
+  state sent = 0
+  state refuse = false
+  state menuOpen = false
+  state readOnly = false
+  state expanded = false
+  state inputType = "text"
+  action send(text: string)
+    let sentNext = sent + 1
+    sent = sentNext
+    messages = messages.concat([Message(id=`n${sentNext}`, text=text)])
+  action rename()
+    messages = messages.map(m => m.id == "m1" ? Message(id="m1", text="one again") : m)
+  action removeNewest()
+    messages = messages.filter(m => m.id != "m2")
+  action restoreNewest()
+    messages = messages.filter(m => m.id != "m2").concat([Message(id="m2", text="two")])
+  action refusing(on: bool)
+    refuse = on
+  action opening(on: bool)
+    menuOpen = on
+  action reading(on: bool)
+    readOnly = on
+  action expanding(on: bool)
+    expanded = on
+  action typed(next: string)
+    inputType = next
+  view
+    column gap=8 testId="input-history-page"
+      button "Before" testId="history-before"
+      Composer(id="composer", messages=messages, refuse=refuse, menuOpen=menuOpen, onSend=send)
+      row gap=8 flex-wrap="wrap"
+        input type="checkbox" id="history-refuse" testId="history-refuse" checked=refuse change=refusing aria-label="Refuse recalled values"
+        input type="checkbox" id="history-menu" testId="history-menu" checked=menuOpen change=opening aria-label="Menu open on the message"
+        button "Rename the first message" testId="history-rename" press=rename
+        button "Remove the second message" testId="history-remove" press=removeNewest
+        button "Bring the second message back" testId="history-restore" press=restoreNewest
+      text messages.map(m => m.text).join(" / ") testId="history-messages"
+      CommandLine(id="command", entries=["ls", "git push"], inputType=inputType, readOnly=readOnly, expanded=expanded)
+      row gap=8 flex-wrap="wrap"
+        input type="checkbox" id="command-readonly" testId="command-readonly" checked=readOnly change=reading aria-label="Read only"
+        input type="checkbox" id="command-expanded" testId="command-expanded" checked=expanded change=expanding aria-label="Popup open"
+        button "Number field" testId="command-number" press=typed("number")
+        button "Email field" testId="command-email" press=typed("email")
+        button "Text field" testId="command-text" press=typed("text")
+      SearchAsYouType()
+      text `${inputHistoryTextareaEdge(true, "first\nsecond", 9, 9, true)} ${inputHistoryTextareaEdge(false, "first\nsecond", 2, 2, true)} ${inputHistoryTextareaEdge(true, "first\nsecond", 2, 2, true)} ${inputHistoryTextareaEdge(true, "draft", 0, 3, true)} ${inputHistoryTextareaEdge(true, "a long line", 4, 4, false)} ${inputHistoryRecallable("search")} ${inputHistoryRecallable("number")}` testId="history-edges"
+
+fn corpusField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn corpusPart(text: string, k: number): string = match text.split(".").at(k) { case some(f) => f, case none => "" }
+fn corpusRest(text: string, from: number): string = text.split(".").slice(from).join(".")
+fn corpusEntry(text: string): Message = Message(id=text.slice(0, text.indexOf("=")), text=text.slice(text.indexOf("=") + 1))
+
+shape CorpusRun
+  keyed: bool
+  messages: Message[]
+  next: number
+  value: string
+  history: InputHistory
+  removed: Message[]
+  removedAt: number[]
+  out: string[]
+
+fn corpusFirst(line: string): CorpusRun = CorpusRun(keyed=corpusField(line, 0) == "1", messages=(corpusField(line, 1) == "" ? [] : corpusField(line, 1).split("|").map(t => corpusEntry(t))), next=(corpusField(line, 1) == "" ? 0 : corpusField(line, 1).split("|").length), value="", history=createInputHistory(), removed=[], removedAt=[], out=[])
+fn corpusKeys(r: CorpusRun): string[] = r.keyed ? r.messages.map(m => m.id) : []
+fn corpusOut(r: CorpusRun, moved: string): CorpusRun = CorpusRun(r, out=r.out.concat([`${moved}:${r.value}`]))
+fn corpusKeyed(r: CorpusRun, s: InputHistoryStep, refused: bool): CorpusRun = s.moved and not refused ? corpusOut(CorpusRun(r, history=s.history, value=s.value), "11") : corpusOut(CorpusRun(r, history=s.synced), "00")
+fn corpusKey(r: CorpusRun, step: string): CorpusRun = corpusKeyed(r, inputHistoryKeyWith(r.history, r.messages.map(m => m.text), corpusKeys(r), r.value, corpusPart(step, 1), corpusPart(step, 2) == "1", corpusPart(step, 3) == "1", false, corpusPart(step, 4) == "1"), corpusPart(step, 5) == "1")
+fn corpusEdited(r: CorpusRun, at: number, text: string): CorpusRun = CorpusRun(r, messages=r.messages.map((m, i) => i == at ? Message(id=m.id, text=text) : m))
+fn corpusNumberAt(xs: number[], at: number): number = match xs.at(at) { case some(n) => n, case none => 0 }
+fn corpusRemoved(r: CorpusRun, at: number): CorpusRun = CorpusRun(r, messages=r.messages.filter((m, i) => i != at), removed=r.removed.concat(r.messages.slice(at, at + 1)), removedAt=r.removedAt.concat([at]))
+fn corpusRestoredAt(r: CorpusRun, back: Message[], at: number): CorpusRun = CorpusRun(r, messages=r.messages.slice(0, at).concat(back).concat(r.messages.slice(at)), removed=r.removed.slice(0, r.removed.length - 1), removedAt=r.removedAt.slice(0, r.removedAt.length - 1))
+fn corpusRestored(r: CorpusRun): CorpusRun = corpusRestoredAt(r, r.removed.slice(r.removed.length - 1), corpusNumberAt(r.removedAt, -1))
+fn corpusApply(r: CorpusRun, step: string): CorpusRun = step.startsWith("k.") ? corpusKey(r, step) : step.startsWith("t.") ? corpusOut(CorpusRun(r, value=corpusRest(step, 1)), "00") : step.startsWith("a.") ? corpusOut(CorpusRun(r, messages=r.messages.concat([Message(id=`m${r.next}`, text=corpusRest(step, 1))]), next=r.next + 1), "00") : step == "r" ? corpusOut(r, "00") : step.startsWith("x.") ? corpusOut(corpusEdited(r, match parseNumber(corpusPart(step, 1)) { case some(n) => n, case none => -1 }, corpusRest(step, 2)), "00") : step.startsWith("d.") ? corpusOut(corpusRemoved(r, match parseNumber(corpusPart(step, 1)) { case some(n) => n, case none => -1 }), "00") : step == "u" ? corpusOut(corpusRestored(r), "00") : corpusOut(CorpusRun(r, history=inputHistoryReset(r.messages.map(m => m.text), corpusKeys(r))), "00")
+fn corpusStep(line: string, r: CorpusRun, k: number): CorpusRun = match corpusField(line, 2).split("~").at(k) { case some(step) => corpusApply(r, step), case none => r }
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="input-history-corpus" testId="input-history-corpus" aria-label="Input history corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        for r0 in [corpusFirst(line)] key=i
+          for r1 in [corpusStep(line, r0, 0)] key=i
+            for r2 in [corpusStep(line, r1, 1)] key=i
+              for r3 in [corpusStep(line, r2, 2)] key=i
+                for r4 in [corpusStep(line, r3, 3)] key=i
+                  for r5 in [corpusStep(line, r4, 4)] key=i
+                    for r6 in [corpusStep(line, r5, 5)] key=i
+                      for r7 in [corpusStep(line, r6, 6)] key=i
+                        for r8 in [corpusStep(line, r7, 7)] key=i
+                          for r9 in [corpusStep(line, r8, 8)] key=i
+                            for r10 in [corpusStep(line, r9, 9)] key=i
+                              text r10.out.join("~") testId=`input-history-corpus-${i}`
+
+fn edgeNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => -1 }
+fn edgeRow(line: string): bool = corpusField(line, 0) == "input" ? inputHistoryRecallable(corpusField(line, 1)) : inputHistoryTextareaEdge(corpusField(line, 2) == "up", corpusField(line, 3), edgeNumber(corpusField(line, 4)), edgeNumber(corpusField(line, 5)), corpusField(line, 6) == "1")
+
+component EdgePage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="input-history-edges" testId="input-history-edges" aria-label="Input history edge corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        text (edgeRow(line) ? "1" : "0") testId=`input-history-edges-${i}`
+
+component ScalePage
+  state scKeys = range(10000).map(i => `m${i}`)
+  state scHistory = createInputHistory()
+  state scValue = "draft"
+  action scRecall()
+    let scStep = inputHistoryKeyWith(scHistory, scKeys, scKeys, scValue, "ArrowUp", false, false, false, true)
+    scHistory = scStep.history
+    if scStep.moved
+      scValue = scStep.value
+  action scAppend()
+    scKeys = scKeys.concat(["extra"])
+  view
+    column gap=4
+      button "Recall" testId="scale-recall" press=scRecall
+      button "Add an entry" testId="scale-append" press=scAppend
+      text scValue testId="scale-value"
