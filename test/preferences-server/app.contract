@@ -1,0 +1,32 @@
+routes nav
+  home "/" render=request
+
+shape Viewport
+  prefersColorScheme: string
+
+fn schemeChoice(saved: string): string = saved == "light" or saved == "dark" ? saved : "system"
+fn schemeResolved(choice: string, system: string): string = choice == "system" ? system : choice
+
+component App
+  state scheme = "system" persist
+  state lightScheme = "light" persist
+  resource viewport = exactViewport() as shape Viewport
+  action follow
+    setScheme(schemeChoice(scheme))
+  task followScheme key=scheme
+    change(follow)
+  view
+    column gap=8 testId="page-root"
+      SchemeLine(name="system-default", choice=schemeChoice(scheme), system=viewport.prefersColorScheme)
+      SchemeLine(name="light-default", choice=schemeChoice(lightScheme), system=viewport.prefersColorScheme)
+
+component SchemeLine
+  props
+    name: string
+    choice: string
+    system: string
+  view
+    row gap=8
+      text choice testId=`${name}-choice`
+      text system testId=`${name}-system`
+      text schemeResolved(choice, system) testId=`${name}-resolved`

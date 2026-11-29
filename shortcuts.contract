@@ -1,0 +1,29 @@
+fn shortcutGlyphKeys(): string[] = ["Meta", "Control", "Alt", "Shift", "Backspace", "Delete", "Enter", "Escape", "Tab", "Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"]
+fn shortcutGlyphs(): string[] = ["⌘", "⌃", "⌥", "⇧", "⌫", "⌦", "↩", "⎋", "⇥", "␣", "↑", "↓", "←", "→", "⇞", "⇟", "↖", "↘"]
+fn shortcutWordKeys(): string[] = ["Control", "Delete", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]
+fn shortcutWords(): string[] = ["Ctrl", "Del", "Esc", "Up", "Down", "Left", "Right"]
+fn shortcutLookup(values: string[], at: number, fallback: string): string = at < 0 ? fallback : match values.at(at) { case some(shortcutValue) => shortcutValue, case none => fallback }
+fn shortcutCased(key: string): string = key.length == 1 ? key.toUpperCase() : `${key.slice(0, 1).toUpperCase()}${key.slice(1, key.length)}`
+fn shortcutTable(): string = "|alt=Alt|option=Alt|opt=Alt|shift=Shift|ctrl=Control|control=Control|cmd=Meta|command=Meta|meta=Meta|backspace=Backspace|delete=Delete|del=Delete|enter=Enter|return=Enter|escape=Escape|esc=Escape|tab=Tab|space=Space|up=ArrowUp|down=ArrowDown|left=ArrowLeft|right=ArrowRight|arrowup=ArrowUp|arrowdown=ArrowDown|arrowleft=ArrowLeft|arrowright=ArrowRight|home=Home|end=End|pageup=PageUp|pagedown=PageDown|"
+fn shortcutNameIn(rest: string): string = rest.slice(0, rest.indexOf("|"))
+fn shortcutAliasAt(lower: string, at: number, fallback: string): string = at < 0 ? fallback : shortcutNameIn(shortcutTable().slice(at + lower.length + 2, shortcutTable().length))
+fn shortcutPartWith(key: string, lower: string, mod: string): string = lower == "mod" ? mod : shortcutAliasAt(lower, shortcutTable().indexOf(`|${lower}=`), shortcutCased(key))
+fn shortcutPart(key: string, mod: string): string = shortcutPartWith(key, key.toLowerCase(), mod)
+fn shortcutKeysAs(shortcut: string, mod: string): string[] = shortcut.split("+").map(shortcutWritten => shortcutPart(shortcutWritten, mod))
+fn shortcutMod(apple: bool): string = apple ? "Meta" : "Control"
+fn shortcutApple(): bool = formatShortcut("Mod+A").startsWith("⌘")
+fn ariaKeyshortcuts(shortcut: string, apple: bool): string = shortcutKeysAs(shortcut, shortcutMod(apple)).join("+")
+fn exactShortcut(shortcut: string): string = shortcutKeysAs(shortcut, "Mod").join("+")
+fn shortcutGlyph(key: string): string = shortcutLookup(shortcutGlyphs(), shortcutGlyphKeys().indexOf(key), key)
+fn shortcutWord(key: string): string = shortcutLookup(shortcutWords(), shortcutWordKeys().indexOf(key), key)
+fn shortcutLabelOf(keys: string[], apple: bool): string = apple ? keys.map(shortcutKey => shortcutGlyph(shortcutKey)).join("") : keys.map(shortcutKey => shortcutWord(shortcutKey)).join("+")
+fn shortcutLabel(shortcut: string, apple: bool): string = `\u{2066}${shortcutLabelOf(shortcutKeysAs(shortcut, shortcutMod(apple)), apple)}\u{2069}`
+fn shortcutUpperKeys(): string = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+fn shortcutLowerKeys(): string = "abcdefghijklmnopqrstuvwxyz0123456789"
+fn shortcutLatin(text: string, letters: string): bool = text.length == 1 and letters.includes(text)
+fn shortcutPhysical(key: string): string = "0123456789".includes(key) ? `Digit${key}` : `Key${key}`
+fn shortcutTypedMatches(typed: string, code: string, key: string): bool = key == "Space" ? typed == " " : not shortcutLatin(key, shortcutUpperKeys()) ? typed.toLowerCase() == key.toLowerCase() : typed == key.toLowerCase() or (not shortcutLatin(typed, shortcutLowerKeys()) and code == shortcutPhysical(key))
+fn shortcutLast(keys: string[]): string = match keys.at(-1) { case some(shortcutKey) => shortcutKey, case none => "" }
+fn shortcutKeysMatch(keys: string[], key: string, code: string, meta: bool, ctrl: bool, alt: bool, shift: bool): bool = shortcutTypedMatches(key.length == 1 ? key.toLowerCase() : key, code, shortcutLast(keys)) and meta == keys.includes("Meta") and ctrl == keys.includes("Control") and alt == keys.includes("Alt") and shift == keys.includes("Shift")
+fn matchesShortcutWith(key: string, code: string, meta: bool, ctrl: bool, alt: bool, shift: bool, shortcut: string, apple: bool): bool = shortcutKeysMatch(shortcutKeysAs(shortcut, shortcutMod(apple)), key, code, meta, ctrl, alt, shift)
+fn matchesShortcut(e: KeyboardEvent, shortcut: string, apple: bool): bool = matchesShortcutWith(e.key, e.code, e.metaKey, e.ctrlKey, e.altKey, e.shiftKey, shortcut, apple)

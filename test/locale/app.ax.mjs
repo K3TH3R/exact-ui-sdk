@@ -38,6 +38,18 @@ export default [
     },
   },
   {
+    name: 'Direction recipe passes the page\'s direction down from the strings table Exact shows, right to left for Arabic',
+    async run({ tap, text, evaluate, equal }) {
+      await tap('page-locale');
+      const seen = async () => [await evaluate('document.documentElement.dir'), await text('page-direction')];
+      equal(await seen(), ['ltr', 'ArrowRight goes on'], 'the document\'s dir and the direction a component was given, with the base table');
+      await tap('locale-ar');
+      equal(await seen(), ['rtl', 'ArrowLeft goes on'], 'the same after choosing Arabic');
+      await tap('locale-de');
+      equal(await seen(), ['ltr', 'ArrowRight goes on'], 'the same after choosing German');
+    },
+  },
+  {
     name: 'Locale page has no layout finding at the largest text size',
     async run({ tap, largestText, equal }) {
       await tap('page-locale');

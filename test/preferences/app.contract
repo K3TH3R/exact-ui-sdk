@@ -1,0 +1,150 @@
+use PointerGuess, colorSchemeOf, pointerKindOf from "exact-ui-sdk/preferences"
+
+shape Viewport
+  pointer: string
+  hover: string
+  prefersColorScheme: string
+  keyboardHeight: number
+  safeAreaTop: number
+  safeAreaRight: number
+  safeAreaBottom: number
+  safeAreaLeft: number
+
+fn tones(): string[] = ["default", "light", "medium", "dark"]
+fn toneShown(saved: string): string = tones().includes(saved) ? saved : "default"
+fn schemeChoice(saved: string): string = saved == "light" or saved == "dark" ? saved : "system"
+fn schemeResolved(choice: string, system: string): string = choice == "system" ? system : choice
+
+component Fixture
+  state page = "all"
+  state scheme = "system" persist
+  state skinTone = "default" persist
+  state draft = "" persist window
+  state schemeLocked = false
+  state toneAsks = 0
+  action showPage(name: string)
+    page = name
+  action chooseScheme(next: string)
+    if not schemeLocked and next != schemeChoice(scheme)
+      scheme = next
+  action lockScheme
+    schemeLocked = not schemeLocked
+  action applyScheme
+    setScheme(schemeChoice(scheme))
+  action chooseTone(next: string)
+    toneAsks = toneAsks + 1
+    if tones().includes(next)
+      skinTone = next
+  action forgetTone
+    skinTone = "default"
+  action writeDraft(text: string)
+    draft = text
+  task followScheme key=scheme
+    change(applyScheme)
+  view
+    column testId="page-root" gap=8
+      if page == "preferences"
+        HintsPage()
+      else if page == "preferences-corpus"
+        CorpusPage()
+      else if page == "scheme"
+        SchemePage(choice=schemeChoice(scheme), locked=schemeLocked, onChoose=chooseScheme, onLock=lockScheme)
+      else if page == "tone"
+        TonePage(tone=toneShown(skinTone), saved=skinTone, asks=toneAsks, onChoose=chooseTone, onForget=forgetTone)
+      else if page == "draft"
+        DraftPage(draft=draft, onDraft=writeDraft)
+      else if page == "viewport"
+        ViewportPage()
+      else
+        button "Hints page" testId="page-preferences" press=showPage("preferences")
+        button "Hints corpus page" testId="page-preferences-corpus" press=showPage("preferences-corpus")
+        button "Colour scheme page" testId="page-scheme" press=showPage("scheme")
+        button "Skin tone page" testId="page-tone" press=showPage("tone")
+        button "Draft page" testId="page-draft" press=showPage("draft")
+        button "Viewport page" testId="page-viewport" press=showPage("viewport")
+
+fn guessText(guess: PointerGuess): string = `[${guess.pointer}/${guess.hover}]`
+
+component HintsPage
+  view
+    column gap=8 testId="hints-page"
+      text [colorSchemeOf("\"dark\""), colorSchemeOf("light"), colorSchemeOf(" \"dark\" ")].join(" ") testId="scheme-hints"
+      text [colorSchemeOf(""), colorSchemeOf("\"no-preference\"")].join(" ") testId="scheme-unknown"
+      text [guessText(pointerKindOf("?1")), guessText(pointerKindOf("?0")), guessText(pointerKindOf(""))].join(" ") testId="pointer-hints"
+
+component SchemePage
+  props
+    choice: string
+    locked: bool
+    onChoose: action
+    onLock: action
+  resource viewport = exactViewport() as shape Viewport
+  view
+    column gap=8 testId="scheme-page"
+      row role="radiogroup" aria-label="Colour scheme" gap=8 flex-wrap="wrap"
+        button role="radio" aria-checked=(choice == "light") testId="scheme-light" press=onChoose("light")
+          text "Light"
+        button role="radio" aria-checked=(choice == "dark") testId="scheme-dark" press=onChoose("dark")
+          text "Dark"
+        button role="radio" aria-checked=(choice == "system") testId="scheme-system" press=onChoose("system")
+          text "System"
+      button (locked ? "Unlock the scheme" : "Lock the scheme") testId="scheme-lock" press=onLock
+      text choice testId="scheme-choice"
+      text viewport.prefersColorScheme testId="scheme-system-preference"
+      text schemeResolved(choice, viewport.prefersColorScheme) testId="scheme-resolved"
+
+component TonePage
+  props
+    tone: string
+    saved: string
+    asks: number
+    onChoose: action
+    onForget: action
+  view
+    column gap=8 testId="tone-page"
+      row role="radiogroup" aria-label="Skin tone" gap=8 flex-wrap="wrap"
+        for t in tones() key=t
+          button role="radio" aria-checked=(tone == t) testId=`tone-${t}` press=onChoose(t)
+            text t
+      button "Ask for purple" testId="tone-purple" press=onChoose("purple")
+      button "Forget the tone" testId="tone-forget" press=onForget
+      text tone testId="tone-shown"
+      text saved testId="tone-saved"
+      text `${asks}` testId="tone-asks"
+
+component DraftPage
+  props
+    draft: string
+    onDraft: action
+  view
+    column gap=8 testId="draft-page"
+      input testId="draft-field" aria-label="Draft" value=draft input=onDraft
+      text draft testId="draft-kept"
+
+component ViewportPage
+  resource viewport = exactViewport() as shape Viewport
+  view
+    column height="100dvh" testId="viewport-page"
+      column flex=1 min-height=0 overflow="auto" gap=8 testId="viewport-conversation"
+        text `${viewport.pointer} ${viewport.hover}` testId="viewport-pointer"
+        text `${viewport.safeAreaTop} ${viewport.safeAreaRight} ${viewport.safeAreaBottom} ${viewport.safeAreaLeft}` testId="viewport-safe-area"
+        text `${viewport.keyboardHeight}` testId="viewport-keyboard"
+        if viewport.pointer == "coarse"
+          text "Larger targets for a finger" testId="viewport-coarse"
+      column gap=8 flex-shrink=0 padding-bottom=(viewport.keyboardHeight + viewport.safeAreaBottom) testId="viewport-composer"
+        input testId="viewport-message" aria-label="Message" value=""
+        row role="toolbar" aria-label="Formatting" toolbarPlacement="keyboard" gap=8 testId="viewport-toolbar"
+          button "Bold" testId="viewport-bold"
+          button "Italic" testId="viewport-italic"
+
+fn corpusRow(line: string): string = `${colorSchemeOf(line)} ${guessText(pointerKindOf(line))}`
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="preferences-corpus" testId="preferences-corpus" aria-label="Preferences corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        text corpusRow(line) testId=`preferences-corpus-${i}`

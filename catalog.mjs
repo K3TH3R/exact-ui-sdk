@@ -249,7 +249,7 @@ function mappedCases(component, entry, listName = null) {
   const counts = { covered: 0, partial: 0, gap: 0, inapplicable: 0, unrelated: 0 };
   const checkTests = (id, names) => {
     for (const name of names) {
-      if (!entry.tests.includes(name)) problems.push(`${id} names ${name}, which tests does not list`);
+      if (!(entry.tests ?? []).includes(name)) problems.push(`${id} names ${name}, which tests does not list`);
     }
   };
   const checkReason = (id, reason) => {
@@ -311,11 +311,23 @@ function mappedCases(component, entry, listName = null) {
 const coverage = [];
 const unitCoverage = [];
 const readmeAnchors = new Set(readme.split('\n').filter((line) => /^#{1,6} /.test(line)).map((line) => line.replace(/^#+ /, '').trim().toLowerCase().replace(/[^\p{L}\p{N} -]/gu, '').replaceAll(' ', '-')));
+function gapCells(entry, component, unit) {
+  if (!unit || 'implementation' in entry || 'recipe' in entry) throw new Error(`${component}: a gap stands for a helper or an entry point without an implementation or a recipe`);
+  if (!readmeAnchors.has(entry.gap)) throw new Error(`${component}: its gap names ${entry.gap}, which is no section of the README`);
+  const tests = entry.tests ?? [];
+  for (const name of tests) {
+    if (!testFile(name)) throw new Error(`Missing named test ${name}`);
+  }
+  unitCoverage.push([unit, mappedCases(component, entry, unit)]);
+  const named = tests.map((name) => `[${name}](${testFile(name)})`).join('<br>');
+  return `[Gap](README.md#${entry.gap}) | ${named || '—'}`;
+}
 function evidenceCells(entry, component, unit = null) {
   if (!entry) return '— | —';
   if ('recipe' in entry && (!unit || 'implementation' in entry)) {
     throw new Error(`${component}: a recipe stands for a helper or an entry point without an implementation`);
   }
+  if ('gap' in entry) return gapCells(entry, component, unit);
   const home = entry.recipe === undefined ? entry.implementation : `README.md#${entry.recipe}`;
   const found = entry.recipe === undefined ? existsSync(join(dir, entry.implementation ?? '')) : readmeAnchors.has(entry.recipe);
   if (!found || !entry.tests?.length) {

@@ -22832,14 +22832,14 @@
             "tests": [
               "Textarea with the mod+enter shortcut starts a new line on Enter and submits on Control+Enter or Meta+Enter"
             ],
-            "gap": "telling Apple platforms apart, so that the mod+enter shortcut takes Command there and Control elsewhere",
+            "gap": "mod+enter taking Command alone on Apple platforms and Control alone elsewhere: it takes either on every platform",
             "inapplicable": "submitting a form needs a form element, which Contract does not have, so the shortcut calls onSubmit"
           },
           "textarea › submitShortcut › with mod+enter on Apple platforms, Command+Enter submits": {
             "tests": [
               "Textarea with the mod+enter shortcut starts a new line on Enter and submits on Control+Enter or Meta+Enter"
             ],
-            "gap": "telling Apple platforms apart, so that the mod+enter shortcut takes Command there and Control elsewhere",
+            "gap": "mod+enter taking Command alone on Apple platforms and Control alone elsewhere: it takes either on every platform",
             "inapplicable": "submitting a form needs a form element, which Contract does not have, so the shortcut calls onSubmit"
           },
           "textarea › submitShortcut › onSubmit gets the value and the key press instead of the form submitting": {
@@ -28989,6 +28989,721 @@
           ]
         }
       }
+    },
+    "ariaKeyshortcuts": {
+      "implementation": "shortcuts.contract",
+      "tests": [
+        "Shortcuts ariaKeyshortcuts writes standard key names, and exactShortcut keeps mod for Exact to resolve",
+        "Shortcuts shortcutApple reads this Linux Chromium as another platform, through Exact's own formatShortcut",
+        "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus",
+        "Shortcuts trigger takes its chord once a render gives it, the new one once a render changes it, and none once a render drops it",
+        "Shortcuts Exact's formatShortcut shows an exactShortcut chord in this platform's notation",
+        "Shortcuts pages have no findings, and no layout finding at the largest text size",
+        "Shortcuts functions called with a platform that reads the caller's own k keep their own key names apart from it"
+      ],
+      "upstream": {
+        "packages/core/test/shortcuts.test.ts": {
+          "formatting shortcuts › aria-keyshortcuts uses standard key names": [
+            "Shortcuts ariaKeyshortcuts writes standard key names, and exactShortcut keeps mod for Exact to resolve",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ]
+        }
+      }
+    },
+    "formatShortcut": {
+      "implementation": "shortcuts.contract",
+      "tests": [
+        "Shortcuts formatShortcut shows glyphs on Apple platforms, in the order the shortcut is written",
+        "Shortcuts formatShortcut shows readable names joined by + on other platforms",
+        "Shortcuts formatShortcut wraps its text in a left-to-right isolate",
+        "Shortcuts shortcutApple reads this Linux Chromium as another platform, through Exact's own formatShortcut",
+        "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus",
+        "Shortcuts Exact's formatShortcut shows an exactShortcut chord in this platform's notation",
+        "Shortcuts pages have no findings, and no layout finding at the largest text size",
+        "Shortcuts functions called with a platform that reads the caller's own k keep their own key names apart from it"
+      ],
+      "upstream": {
+        "packages/core/test/shortcuts.test.ts": {
+          "formatting shortcuts › Apple platforms show glyphs": [
+            "Shortcuts formatShortcut shows glyphs on Apple platforms, in the order the shortcut is written",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "formatting shortcuts › other platforms show readable names": [
+            "Shortcuts formatShortcut shows readable names joined by + on other platforms",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "formatting shortcuts › the text is isolated left to right, so right-to-left layouts don't reorder it": [
+            "Shortcuts formatShortcut wraps its text in a left-to-right isolate",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ]
+        }
+      }
+    },
+    "matchesShortcut": {
+      "implementation": "shortcuts.contract",
+      "tests": [
+        "Shortcuts matchesShortcut matches a letter by the key it types, whatever its case",
+        "Shortcuts matchesShortcut takes mod as Command on Apple platforms and as Control elsewhere, not both",
+        "Shortcuts matchesShortcut matches Option shortcuts on a Mac by the physical key",
+        "Shortcuts matchesShortcut matches another alphabet's letter by the physical key",
+        "Shortcuts matchesShortcut matches a Latin letter by what it types, so another layout keeps its letters",
+        "Shortcuts matchesShortcut matches a shifted digit by the physical key",
+        "Shortcuts matchesShortcut matches other keys by name, with their aliases",
+        "Shortcuts matchesShortcut needs exactly the shortcut's modifiers and key",
+        "Shortcuts matchesShortcut matches mod+z per platform, and not with Shift held",
+        "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus",
+        "WebKit: shortcuts match Control+K in a field, and an exactShortcut trigger takes it",
+        "Shortcuts functions called with a platform that reads the caller's own k keep their own key names apart from it"
+      ],
+      "upstream": {
+        "packages/core/test/rebuilt-blocks.test.ts": {
+          "createUndoStack › undo and redo walk the recorded states, and mod+z matches per platform": {
+            "tests": [
+              "Shortcuts matchesShortcut matches mod+z per platform, and not with Shift held"
+            ],
+            "gap": "an undo stack to match mod+z against: the case's undo and redo assertions belong to upstream's createUndoStack, which this package doesn't port"
+          }
+        },
+        "packages/core/test/shortcuts.test.ts": {
+          "matching shortcuts › letters match the typed key, case-insensitively": [
+            "Shortcuts matchesShortcut matches a letter by the key it types, whatever its case",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "matching shortcuts › the same keys parsed for one platform still match the other's": [
+            "Shortcuts matchesShortcut takes mod as Command on Apple platforms and as Control elsewhere, not both",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "matching shortcuts › Option shortcuts on a Mac match by physical key": [
+            "Shortcuts matchesShortcut matches Option shortcuts on a Mac by the physical key",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "matching shortcuts › other alphabets match by physical key": [
+            "Shortcuts matchesShortcut matches another alphabet's letter by the physical key",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "matching shortcuts › a Latin letter matches by what it types, so other layouts keep their letters": [
+            "Shortcuts matchesShortcut matches a Latin letter by what it types, so another layout keeps its letters",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "matching shortcuts › shifted digits match by physical key": [
+            "Shortcuts matchesShortcut matches a shifted digit by the physical key",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "matching shortcuts › other keys match by name, with aliases": [
+            "Shortcuts matchesShortcut matches other keys by name, with their aliases",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "matching shortcuts › modifiers must match exactly": [
+            "Shortcuts matchesShortcut needs exactly the shortcut's modifiers and key",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ]
+        }
+      }
+    },
+    "isRTL": {
+      "recipe": "read-the-writing-direction",
+      "tests": [
+        "Direction recipe passes the page's direction down from the strings table Exact shows, right to left for Arabic"
+      ],
+      "upstream": {}
+    },
+    "bindViewport": {
+      "recipe": "fit-the-keyboard-the-screen-and-the-pointer",
+      "tests": [
+        "Viewport recipe reads how much the software keyboard covers, and lifts the composer by it",
+        "Viewport recipe reads the safe areas the device sets",
+        "Preferences pages have no findings, and no layout finding at the largest text size"
+      ],
+      "upstream": {
+        "packages/core/test/viewport.test.ts": {
+          "bindViewport › writes the keyboard and the visual viewport, and reports each change once": {
+            "tests": [
+              "Viewport recipe reads how much the software keyboard covers, and lifts the composer by it"
+            ],
+            "gap": "the visual viewport's size and offset as CSS variables, and a callback for each change"
+          },
+          "bindViewport › finds the keyboard when iOS zooms into a small field, or shrinks the layout viewport with it": "gap: the keyboard under iOS Safari's page zoom and panned visual viewport, not verified on iOS Safari: the driver's Chromium and WebKit on Linux show neither",
+          "bindViewport › keeps the keyboard while focus goes from one field to the next, and measures again once it closes": "gap: the keyboard under iOS Safari's page zoom and panned visual viewport, not verified on iOS Safari: the driver's Chromium and WebKit on Linux show neither",
+          "bindViewport › keeps the keyboard for everything following it when another binding mounts between two fields": "gap: the keyboard under iOS Safari's page zoom and panned visual viewport, not verified on iOS Safari: the driver's Chromium and WebKit on Linux show neither",
+          "bindViewport › reports the inset at Safari's page zoom without a focused field, and sees fields inside shadow roots": "gap: the keyboard under iOS Safari's page zoom and panned visual viewport, not verified on iOS Safari: the driver's Chromium and WebKit on Linux show neither",
+          "bindViewport › reads the safe areas from env() through a hidden element": [
+            "Viewport recipe reads the safe areas the device sets"
+          ],
+          "bindViewport › reads the safe areas again on a resize, not on a focus change": {
+            "tests": [
+              "Viewport recipe reads the safe areas the device sets"
+            ],
+            "inapplicable": "counts media queries, listeners, measurements or style writes, which Exact's host keeps to itself"
+          },
+          "bindViewport › writes nothing on a focus change that changes nothing": "inapplicable: counts media queries, listeners, measurements or style writes, which Exact's host keeps to itself",
+          "the shared viewport › measures the visual viewport once per event for everything following it": "inapplicable: counts media queries, listeners, measurements or style writes, which Exact's host keeps to itself",
+          "the shared viewport › stops listening once the last element stops following it": "inapplicable: counts media queries, listeners, measurements or style writes, which Exact's host keeps to itself"
+        }
+      }
+    },
+    "bindAvoidKeyboard": {
+      "recipe": "fit-the-keyboard-the-screen-and-the-pointer",
+      "tests": [
+        "Viewport recipe reads how much the software keyboard covers, and lifts the composer by it",
+        "Preferences pages have no findings, and no layout finding at the largest text size"
+      ],
+      "upstream": {
+        "packages/core/test/viewport.test.ts": {
+          "bindViewport › keeps the keyboard for everything following it when another binding mounts between two fields": "gap: the keyboard under iOS Safari's page zoom and panned visual viewport, not verified on iOS Safari: the driver's Chromium and WebKit on Linux show neither",
+          "bindAvoidKeyboard › lifts a bar at the bottom by the whole keyboard, and an inline composer only by what's covered": {
+            "tests": [
+              "Viewport recipe reads how much the software keyboard covers, and lifts the composer by it"
+            ],
+            "gap": "lifting an inline composer by only the part of it the keyboard covers, measured from its own box"
+          },
+          "bindAvoidKeyboard › measures iOS's boxes, which start at the panned visual viewport, from the layout viewport": "gap: the keyboard under iOS Safari's page zoom and panned visual viewport, not verified on iOS Safari: the driver's Chromium and WebKit on Linux show neither",
+          "bindAvoidKeyboard › keeps a toolbar's own percentages, like -50% to center it, and lifts its y around them": "gap: a lift by translate that keeps the element's own percentages, such as -50% to center it",
+          "bindAvoidKeyboard › measures again when a container around it scrolls, whose scroll doesn't bubble": "gap: measuring again when a container around the element scrolls",
+          "bindAvoidKeyboard › doesn't measure on scroll while the keyboard is closed": "inapplicable: counts media queries, listeners, measurements or style writes, which Exact's host keeps to itself",
+          "bindAvoidKeyboard › doesn't measure itself on a focus change while the keyboard is closed": "inapplicable: counts media queries, listeners, measurements or style writes, which Exact's host keeps to itself",
+          "bindAvoidKeyboard › does nothing without a visual viewport": "inapplicable: a browser without visualViewport, which every browser Exact's web host runs in has"
+        }
+      }
+    },
+    "createPointerKind": {
+      "recipe": "fit-the-keyboard-the-screen-and-the-pointer",
+      "tests": [
+        "Pointer kind recipe reads a finger without hover, then a mouse with it",
+        "Preferences pages have no findings, and no layout finding at the largest text size"
+      ],
+      "upstream": {
+        "packages/core/test/pointer-kind.test.ts": {
+          "createPointerKind › starts unknown, or at the server's guess, then reads the device": {
+            "tests": [
+              "Pointer kind recipe reads a finger without hover, then a mouse with it"
+            ],
+            "gap": "an unknown pointer and hover before the device is read, or the server's guess in their place: Exact reads the device from the first frame",
+            "inapplicable": "compares snapshots by object identity, which Contract values don't have"
+          },
+          "createPointerKind › hears a trackpad attached to a tablet, sharing one set of listeners between kinds": {
+            "tests": [
+              "Pointer kind recipe reads a finger without hover, then a mouse with it"
+            ],
+            "gap": "anyPointer and anyHover, the device's other pointers",
+            "inapplicable": "counts media queries, listeners, measurements or style writes, which Exact's host keeps to itself"
+          },
+          "createPointerKind › reads unknown where the browser doesn't know the features": "gap: unknown for a browser that knows neither media feature, where Exact reads fine and hover"
+        }
+      }
+    },
+    "pointerKindOf": {
+      "implementation": "preferences.contract",
+      "tests": [
+        "Preferences pointerKindOf guesses a finger from ?1, a mouse from ?0, and nothing without the hint",
+        "Preferences colorSchemeOf and pointerKindOf answer as upstream's over every hint in the recorded corpus"
+      ],
+      "upstream": {
+        "packages/core/test/pointer-kind.test.ts": {
+          "createPointerKind › starts unknown, or at the server's guess, then reads the device": {
+            "tests": [
+              "Preferences pointerKindOf guesses a finger from ?1, a mouse from ?0, and nothing without the hint"
+            ],
+            "gap": "a pointer kind that starts at the guess, as createPointerKind's initial takes it: Exact reads the device from the first frame"
+          },
+          "createPointerKind › guesses from Sec-CH-UA-Mobile only when it's sent": [
+            "Preferences pointerKindOf guesses a finger from ?1, a mouse from ?0, and nothing without the hint",
+            "Preferences colorSchemeOf and pointerKindOf answer as upstream's over every hint in the recorded corpus"
+          ]
+        }
+      }
+    },
+    "createLocalStorage": {
+      "recipe": "keep-a-setting-between-visits",
+      "tests": [
+        "Preference recipe keeps a chosen value across a reload, and a fresh visit starts from the default",
+        "Preference recipe refuses a value outside its list, and its caller still heard the ask",
+        "Preference recipe shows the default for a saved value it doesn't allow, and nothing saved",
+        "Preference recipe shows a value saved by an earlier visit from the first frame",
+        "Preference recipe keeps its value in localStorage, and hears another tab write and remove it, but not another key or sessionStorage",
+        "Preference recipe shows a chosen value when the browser refuses to save it",
+        "Colour scheme recipe keeps a choice across a reload, and goes back to system once the choice is system",
+        "Colour scheme recipe ignores a saved value that isn't a scheme",
+        "Colour scheme recipe puts the chosen scheme on the page and keeps it, and follows a choice another tab makes",
+        "Colour scheme recipe keeps a chosen scheme the browser refuses to save",
+        "Colour scheme recipe starts a new page of the app in the kept scheme, from Exact's script in the head",
+        "Session recipe keeps a tab's value in sessionStorage, apart from localStorage",
+        "WebKit: a preference kept in persisted state comes back after a reload"
+      ],
+      "upstream": {
+        "packages/core/test/color-scheme.test.ts": {
+          "reads a saved choice back once something subscribes, with the reason restore": {
+            "tests": [
+              "Colour scheme recipe keeps a choice across a reload, and goes back to system once the choice is system"
+            ],
+            "gap": "the reason a change gives, such as restore or storage-sync",
+            "inapplicable": "subscribes and unsubscribes, which a Contract component has no counterpart of: persisted state is read before the first frame and then follows every other tab's write"
+          },
+          "saves each choice, and hears another storage with the same ID": {
+            "tests": [
+              "Colour scheme recipe puts the chosen scheme on the page and keeps it, and follows a choice another tab makes"
+            ],
+            "gap": "the reason a change gives, such as restore or storage-sync"
+          },
+          "ignores a saved value that isn't a scheme": [
+            "Colour scheme recipe ignores a saved value that isn't a scheme"
+          ],
+          "a choice removed while nothing subscribes goes back to the default on the next subscribe": {
+            "tests": [
+              "Preference recipe keeps its value in localStorage, and hears another tab write and remove it, but not another key or sessionStorage"
+            ],
+            "gap": "the reason a change gives, such as restore or storage-sync",
+            "inapplicable": "subscribes and unsubscribes, which a Contract component has no counterpart of: persisted state is read before the first frame and then follows every other tab's write"
+          },
+          "a choice saved elsewhere while nothing subscribes comes back on the next subscribe": {
+            "tests": [
+              "Colour scheme recipe puts the chosen scheme on the page and keeps it, and follows a choice another tab makes"
+            ],
+            "inapplicable": "subscribes and unsubscribes, which a Contract component has no counterpart of: persisted state is read before the first frame and then follows every other tab's write"
+          },
+          "a choice that couldn't be saved survives subscribing again": {
+            "tests": [
+              "Colour scheme recipe keeps a chosen scheme the browser refuses to save"
+            ],
+            "inapplicable": "subscribes and unsubscribes, which a Contract component has no counterpart of: persisted state is read before the first frame and then follows every other tab's write"
+          }
+        },
+        "packages/core/test/preference.test.ts": {
+          "keeps a value, saves it, and refuses values outside its list": {
+            "tests": [
+              "Preference recipe keeps a chosen value across a reload, and a fresh visit starts from the default",
+              "Preference recipe refuses a value outside its list, and its caller still heard the ask",
+              "Preference recipe keeps its value in localStorage, and hears another tab write and remove it, but not another key or sessionStorage"
+            ],
+            "gap": "the reason a change gives, such as restore or storage-sync",
+            "inapplicable": "compares snapshots by object identity, which Contract values don't have"
+          },
+          "reads a saved value back once something subscribes, and goes back to the default once it's removed": {
+            "tests": [
+              "Preference recipe shows a value saved by an earlier visit from the first frame",
+              "Preference recipe keeps its value in localStorage, and hears another tab write and remove it, but not another key or sessionStorage"
+            ],
+            "gap": "the reason a change gives, such as restore or storage-sync",
+            "inapplicable": "subscribes and unsubscribes, which a Contract component has no counterpart of: persisted state is read before the first frame and then follows every other tab's write"
+          },
+          "the script puts global preferences on <html> and the rest on its own element": {
+            "tests": [
+              "Preference recipe shows a value saved by an earlier visit from the first frame",
+              "Colour scheme recipe starts a new page of the app in the kept scheme, from Exact's script in the head"
+            ],
+            "gap": [
+              "the kept value on a page Exact renders ahead (`render=build`, `render=request` or `render=cached`), whose markup shows the initial value until the app starts in the browser",
+              "a kept value other than the scheme put on the markup of a page Exact renders ahead before it paints: Exact's head script sets only the scheme, and an app's own script in app.json's `host.web.head` can set `<html>`'s attributes from the store before the body, but no element's, and no Contract style reads them"
+            ]
+          },
+          "the script shows the default for nothing saved, a value it doesn't allow, or no storage": {
+            "tests": [
+              "Preference recipe shows the default for a saved value it doesn't allow, and nothing saved"
+            ],
+            "gap": [
+              "the kept value on a page Exact renders ahead (`render=build`, `render=request` or `render=cached`), whose markup shows the initial value until the app starts in the browser",
+              "a kept value other than the scheme put on the markup of a page Exact renders ahead before it paints: Exact's head script sets only the scheme, and an app's own script in app.json's `host.web.head` can set `<html>`'s attributes from the store before the body, but no element's, and no Contract style reads them"
+            ]
+          },
+          "follow keeps a primitive's key in step after a microtask": "inapplicable: keeps a primitive's store in step through follow, where a Contract component reads the root's state directly",
+          "a value set before anything subscribes shows, even when saving it failed": [
+            "Preference recipe shows a chosen value when the browser refuses to save it"
+          ],
+          "setting the default before anything subscribes goes through when a different value is saved": [
+            "Preference recipe keeps a chosen value across a reload, and a fresh visit starts from the default"
+          ]
+        },
+        "packages/core/test/storage-script.test.ts": {
+          "puts the saved value on the root right before it": {
+            "tests": [
+              "Preference recipe shows a value saved by an earlier visit from the first frame"
+            ],
+            "gap": [
+              "the kept value on a page Exact renders ahead (`render=build`, `render=request` or `render=cached`), whose markup shows the initial value until the app starts in the browser",
+              "a kept value other than the scheme put on the markup of a page Exact renders ahead before it paints: Exact's head script sets only the scheme, and an app's own script in app.json's `host.web.head` can set `<html>`'s attributes from the store before the body, but no element's, and no Contract style reads them"
+            ]
+          },
+          "scripts with the same ID read the storage once and patch their own roots": "gap: the kept value on a page Exact renders ahead (`render=build`, `render=request` or `render=cached`), whose markup shows the initial value until the app starts in the browser",
+          "leaves the root alone for a value it doesn't allow, or nothing saved": {
+            "tests": [
+              "Preference recipe shows the default for a saved value it doesn't allow, and nothing saved"
+            ],
+            "gap": [
+              "the kept value on a page Exact renders ahead (`render=build`, `render=request` or `render=cached`), whose markup shows the initial value until the app starts in the browser",
+              "a kept value other than the scheme put on the markup of a page Exact renders ahead before it paints: Exact's head script sets only the scheme, and an app's own script in app.json's `host.web.head` can set `<html>`'s attributes from the store before the body, but no element's, and no Contract style reads them"
+            ]
+          },
+          "keeps going when storage is blocked": "gap: the kept value on a page Exact renders ahead (`render=build`, `render=request` or `render=cached`), whose markup shows the initial value until the app starts in the browser",
+          "only sets data attributes, and can't be closed by its own text": {
+            "tests": [
+              "Preference recipe shows the default for a saved value it doesn't allow, and nothing saved"
+            ],
+            "gap": [
+              "the kept value on a page Exact renders ahead (`render=build`, `render=request` or `render=cached`), whose markup shows the initial value until the app starts in the browser",
+              "a kept value other than the scheme put on the markup of a page Exact renders ahead before it paints: Exact's head script sets only the scheme, and an app's own script in app.json's `host.web.head` can set `<html>`'s attributes from the store before the body, but no element's, and no Contract style reads them"
+            ]
+          }
+        },
+        "packages/core/test/storage-server.test.ts": {
+          "localStorage and sessionStorage are unavailable on the server": "inapplicable: calls the helper with no window, as on a server; a Contract app's code runs only in the running app"
+        },
+        "packages/core/test/storage.test.ts": {
+          "needs an ID": "inapplicable: an empty ID, which persist has no counterpart of: the state's name is the key",
+          "keeps, reads and removes a value in localStorage": {
+            "tests": [
+              "Preference recipe keeps a chosen value across a reload, and a fresh visit starts from the default",
+              "Preference recipe keeps its value in localStorage, and hears another tab write and remove it, but not another key or sessionStorage"
+            ],
+            "gap": [
+              "a value kept under a key of the caller's choosing: a persisted state is kept as JSON under `exact.state.` and its own name, which a release build shares with every Exact app on the origin",
+              "a write that reports whether it went through, or whether storage is available: Exact keeps the state and logs a failed write",
+              "removing the kept value, so that a read finds nothing: a persisted state keeps its initial value in the store in place of a removed one"
+            ]
+          },
+          "localStorage and sessionStorage keep separate values": [
+            "Session recipe keeps a tab's value in sessionStorage, apart from localStorage",
+            "Preference recipe keeps its value in localStorage, and hears another tab write and remove it, but not another key or sessionStorage"
+          ],
+          "storages with the same ID hear each other's writes, and others don't": {
+            "tests": [
+              "Preference recipe keeps its value in localStorage, and hears another tab write and remove it, but not another key or sessionStorage"
+            ],
+            "inapplicable": "two storages on one page, where a Contract app keeps one root state that every component reads"
+          },
+          "hears another tab's write through the storage event": {
+            "tests": [
+              "Preference recipe keeps its value in localStorage, and hears another tab write and remove it, but not another key or sessionStorage"
+            ],
+            "gap": "reading the store again when another tab writes it: Exact takes the value the storage event carries, so two tabs that write before either hears the other each keep the other's value, and an event that carries none reads as a removal"
+          },
+          "a blocked storage reads null and writes nothing": {
+            "tests": [
+              "Preference recipe shows a chosen value when the browser refuses to save it",
+              "Colour scheme recipe keeps a chosen scheme the browser refuses to save"
+            ],
+            "gap": "a write that reports whether it went through, or whether storage is available: Exact keeps the state and logs a failed write"
+          }
+        }
+      }
+    },
+    "createSessionStorage": {
+      "recipe": "keep-a-setting-between-visits",
+      "tests": [
+        "Session recipe keeps a tab's value across a reload",
+        "Session recipe keeps a tab's value in sessionStorage, apart from localStorage"
+      ],
+      "upstream": {
+        "packages/core/test/preference.test.ts": {
+          "the script puts global preferences on <html> and the rest on its own element": {
+            "tests": [
+              "Session recipe keeps a tab's value across a reload"
+            ],
+            "gap": [
+              "the kept value on a page Exact renders ahead (`render=build`, `render=request` or `render=cached`), whose markup shows the initial value until the app starts in the browser",
+              "a kept value other than the scheme put on the markup of a page Exact renders ahead before it paints: Exact's head script sets only the scheme, and an app's own script in app.json's `host.web.head` can set `<html>`'s attributes from the store before the body, but no element's, and no Contract style reads them"
+            ]
+          }
+        },
+        "packages/core/test/storage-script.test.ts": {
+          "reads sessionStorage for a session storage": {
+            "tests": [
+              "Session recipe keeps a tab's value across a reload",
+              "Session recipe keeps a tab's value in sessionStorage, apart from localStorage"
+            ],
+            "gap": [
+              "the kept value on a page Exact renders ahead (`render=build`, `render=request` or `render=cached`), whose markup shows the initial value until the app starts in the browser",
+              "a kept value other than the scheme put on the markup of a page Exact renders ahead before it paints: Exact's head script sets only the scheme, and an app's own script in app.json's `host.web.head` can set `<html>`'s attributes from the store before the body, but no element's, and no Contract style reads them"
+            ]
+          }
+        },
+        "packages/core/test/storage-server.test.ts": {
+          "localStorage and sessionStorage are unavailable on the server": "inapplicable: calls the helper with no window, as on a server; a Contract app's code runs only in the running app"
+        },
+        "packages/core/test/storage.test.ts": {
+          "localStorage and sessionStorage keep separate values": [
+            "Session recipe keeps a tab's value in sessionStorage, apart from localStorage"
+          ],
+          "storages with the same ID hear each other's writes, and others don't": {
+            "tests": [
+              "Session recipe keeps a tab's value in sessionStorage, apart from localStorage"
+            ],
+            "inapplicable": "two storages on one page, where a Contract app keeps one root state that every component reads"
+          },
+          "a full storage reports the write failed": "gap: a write that reports whether it went through, or whether storage is available: Exact keeps the state, logs a failed write and writes it again after the next change",
+          "a storage that was full takes writes again once space frees up, and reads while full": "gap: a write that reports whether it went through, or whether storage is available: Exact keeps the state, logs a failed write and writes it again after the next change"
+        }
+      }
+    },
+    "createCookieStorage": {
+      "gap": "keep-a-setting-between-visits",
+      "upstream": {
+        "packages/core/test/color-scheme-server.test.ts": {
+          "renders the choice a cookie keeps, from the request's header": "gap: reading the request's Cookie header on the server, so the first render shows the value"
+        },
+        "packages/core/test/color-scheme.test.ts": {
+          "a cookie starts the choice right away, since the server reads it too": "gap: keeping a value in a cookie, which Contract can neither read nor write"
+        },
+        "packages/core/test/preference.test.ts": {
+          "a cookie starts the value right away, as the server's does": "gap: keeping a value in a cookie, which Contract can neither read nor write",
+          "the script reads a cookie, for a global preference the server can't put on <html>": "gap: keeping a value in a cookie, which Contract can neither read nor write",
+          "the script and the storage read the same cookie when two share a name": "gap: keeping a value in a cookie, which Contract can neither read nor write"
+        },
+        "packages/core/test/storage-script.test.ts": {
+          "a cookie needs no script, since the server renders its value": "gap: reading the request's Cookie header on the server, so the first render shows the value"
+        },
+        "packages/core/test/storage-server.test.ts": {
+          "a cookie reads the request's Cookie header on the server": "gap: reading the request's Cookie header on the server, so the first render shows the value",
+          "a cookie without the request's header reads nothing": "gap: reading the request's Cookie header on the server, so the first render shows the value"
+        },
+        "packages/core/test/storage.test.ts": {
+          "keeps a value in a cookie, encoded, and removes it": "gap: keeping a value in a cookie, which Contract can neither read nor write"
+        }
+      }
+    },
+    "createPreference": {
+      "recipe": "keep-a-setting-between-visits",
+      "tests": [
+        "Preference recipe keeps a chosen value across a reload, and a fresh visit starts from the default",
+        "Preference recipe refuses a value outside its list, and its caller still heard the ask",
+        "Preference recipe shows the default for a saved value it doesn't allow, and nothing saved",
+        "Preference recipe shows a value saved by an earlier visit from the first frame",
+        "Preference recipe keeps its value in localStorage, and hears another tab write and remove it, but not another key or sessionStorage",
+        "Preference recipe shows a chosen value when the browser refuses to save it",
+        "Colour scheme recipe starts a new page of the app in the kept scheme, from Exact's script in the head",
+        "WebKit: a preference kept in persisted state comes back after a reload"
+      ],
+      "upstream": {
+        "packages/core/test/preference.test.ts": {
+          "needs a data attribute and a default among its values": "inapplicable: throws on options a Contract app doesn't pass: a persisted state has no attribute, and its view says which values it allows",
+          "keeps a value, saves it, and refuses values outside its list": {
+            "tests": [
+              "Preference recipe keeps a chosen value across a reload, and a fresh visit starts from the default",
+              "Preference recipe refuses a value outside its list, and its caller still heard the ask",
+              "Preference recipe keeps its value in localStorage, and hears another tab write and remove it, but not another key or sessionStorage"
+            ],
+            "gap": "the reason a change gives, such as restore or storage-sync",
+            "inapplicable": "compares snapshots by object identity, which Contract values don't have"
+          },
+          "reads a saved value back once something subscribes, and goes back to the default once it's removed": {
+            "tests": [
+              "Preference recipe shows a value saved by an earlier visit from the first frame",
+              "Preference recipe keeps its value in localStorage, and hears another tab write and remove it, but not another key or sessionStorage"
+            ],
+            "gap": "the reason a change gives, such as restore or storage-sync",
+            "inapplicable": "subscribes and unsubscribes, which a Contract component has no counterpart of: persisted state is read before the first frame and then follows every other tab's write"
+          },
+          "a cookie starts the value right away, as the server's does": "gap: a preference kept in a cookie, which Contract can neither read nor write",
+          "the script puts global preferences on <html> and the rest on its own element": {
+            "tests": [
+              "Preference recipe shows a value saved by an earlier visit from the first frame",
+              "Colour scheme recipe starts a new page of the app in the kept scheme, from Exact's script in the head"
+            ],
+            "gap": [
+              "the kept value on a page Exact renders ahead (`render=build`, `render=request` or `render=cached`), whose markup shows the initial value until the app starts in the browser",
+              "a kept value other than the scheme put on the markup of a page Exact renders ahead before it paints: Exact's head script sets only the scheme, and an app's own script in app.json's `host.web.head` can set `<html>`'s attributes from the store before the body, but no element's, and no Contract style reads them"
+            ]
+          },
+          "the script shows the default for nothing saved, a value it doesn't allow, or no storage": {
+            "tests": [
+              "Preference recipe shows the default for a saved value it doesn't allow, and nothing saved"
+            ],
+            "gap": [
+              "the kept value on a page Exact renders ahead (`render=build`, `render=request` or `render=cached`), whose markup shows the initial value until the app starts in the browser",
+              "a kept value other than the scheme put on the markup of a page Exact renders ahead before it paints: Exact's head script sets only the scheme, and an app's own script in app.json's `host.web.head` can set `<html>`'s attributes from the store before the body, but no element's, and no Contract style reads them"
+            ]
+          },
+          "the script reads a cookie, for a global preference the server can't put on <html>": "gap: a preference kept in a cookie, which Contract can neither read nor write",
+          "the script and the storage read the same cookie when two share a name": "gap: a preference kept in a cookie, which Contract can neither read nor write",
+          "follow keeps a primitive's key in step after a microtask": "inapplicable: keeps a primitive's store in step through follow, where a Contract component reads the root's state directly",
+          "a value set before anything subscribes shows, even when saving it failed": [
+            "Preference recipe shows a chosen value when the browser refuses to save it"
+          ],
+          "setting the default before anything subscribes goes through when a different value is saved": [
+            "Preference recipe keeps a chosen value across a reload, and a fresh visit starts from the default"
+          ]
+        }
+      }
+    },
+    "preferencesScript": {
+      "recipe": "keep-a-setting-between-visits",
+      "tests": [
+        "Preference recipe shows a value saved by an earlier visit from the first frame",
+        "Preference recipe shows the default for a saved value it doesn't allow, and nothing saved",
+        "Colour scheme recipe starts a new page of the app in the kept scheme, from Exact's script in the head"
+      ],
+      "upstream": {
+        "packages/core/test/preference.test.ts": {
+          "the script puts global preferences on <html> and the rest on its own element": {
+            "tests": [
+              "Preference recipe shows a value saved by an earlier visit from the first frame",
+              "Colour scheme recipe starts a new page of the app in the kept scheme, from Exact's script in the head"
+            ],
+            "gap": [
+              "the kept value on a page Exact renders ahead (`render=build`, `render=request` or `render=cached`), whose markup shows the initial value until the app starts in the browser",
+              "a kept value other than the scheme put on the markup of a page Exact renders ahead before it paints: Exact's head script sets only the scheme, and an app's own script in app.json's `host.web.head` can set `<html>`'s attributes from the store before the body, but no element's, and no Contract style reads them"
+            ]
+          },
+          "the script shows the default for nothing saved, a value it doesn't allow, or no storage": {
+            "tests": [
+              "Preference recipe shows the default for a saved value it doesn't allow, and nothing saved"
+            ],
+            "gap": [
+              "the kept value on a page Exact renders ahead (`render=build`, `render=request` or `render=cached`), whose markup shows the initial value until the app starts in the browser",
+              "a kept value other than the scheme put on the markup of a page Exact renders ahead before it paints: Exact's head script sets only the scheme, and an app's own script in app.json's `host.web.head` can set `<html>`'s attributes from the store before the body, but no element's, and no Contract style reads them"
+            ]
+          },
+          "the script reads a cookie, for a global preference the server can't put on <html>": "gap: a preference kept in a cookie, which Contract can neither read nor write",
+          "the script and the storage read the same cookie when two share a name": "gap: a preference kept in a cookie, which Contract can neither read nor write"
+        }
+      }
+    },
+    "colorSchemeOf": {
+      "implementation": "preferences.contract",
+      "tests": [
+        "Preferences colorSchemeOf reads the Sec-CH-Prefers-Color-Scheme hint, quoted or not",
+        "Preferences colorSchemeOf reads a missing or unknown hint as unknown",
+        "Preferences colorSchemeOf and pointerKindOf answer as upstream's over every hint in the recorded corpus",
+        "Preferences pages have no findings, and no layout finding at the largest text size"
+      ],
+      "upstream": {
+        "packages/core/test/color-scheme-server.test.ts": {
+          "reads the Sec-CH-Prefers-Color-Scheme hint, quoted or not": [
+            "Preferences colorSchemeOf reads the Sec-CH-Prefers-Color-Scheme hint, quoted or not",
+            "Preferences colorSchemeOf and pointerKindOf answer as upstream's over every hint in the recorded corpus"
+          ],
+          "reads a missing or unknown hint as unknown": [
+            "Preferences colorSchemeOf reads a missing or unknown hint as unknown",
+            "Preferences colorSchemeOf and pointerKindOf answer as upstream's over every hint in the recorded corpus"
+          ]
+        }
+      }
+    },
+    "createColorScheme": {
+      "recipe": "choose-a-colour-scheme",
+      "tests": [
+        "Colour scheme recipe follows the browser's preference while the choice is system, and shows it",
+        "Colour scheme recipe shows a chosen scheme whatever the browser prefers",
+        "Colour scheme recipe keeps the scheme when its caller refuses the change",
+        "Colour scheme recipe keeps a choice across a reload, and goes back to system once the choice is system",
+        "Colour scheme recipe ignores a saved value that isn't a scheme",
+        "Colour scheme recipe puts the chosen scheme on the page and keeps it, and follows a choice another tab makes",
+        "Colour scheme recipe keeps a chosen scheme the browser refuses to save",
+        "Colour scheme recipe starts a new page of the app in the kept scheme, from Exact's script in the head",
+        "Preferences pages have no findings, and no layout finding at the largest text size",
+        "Colour scheme recipe on a page rendered for each request follows the system, read as light without the browser's hint",
+        "Colour scheme recipe on a page rendered for each request takes the system preference from the browser's hint, and keeps a chosen default"
+      ],
+      "upstream": {
+        "packages/core/test/color-scheme-server.test.ts": {
+          "follows the system on the server, with the preference unknown": {
+            "tests": [
+              "Colour scheme recipe on a page rendered for each request follows the system, read as light without the browser's hint"
+            ],
+            "gap": "an unknown system preference, for a browser without prefers-color-scheme or a request without the Sec-CH-Prefers-Color-Scheme hint, where Exact reads light",
+            "inapplicable": "compares snapshots by object identity, which Contract values don't have"
+          },
+          "renders a saved choice and a preseeded preference on the server": {
+            "tests": [
+              "Colour scheme recipe on a page rendered for each request takes the system preference from the browser's hint, and keeps a chosen default"
+            ],
+            "inapplicable": "subscribes and unsubscribes, which a Contract component has no counterpart of: persisted state is read before the first frame and then follows every other tab's write"
+          },
+          "renders the choice a cookie keeps, from the request's header": "gap: a choice kept in a cookie, which Contract can neither read nor write, so a server could render it"
+        },
+        "packages/core/test/color-scheme.test.ts": {
+          "system follows the browser's preference, and shows it": [
+            "Colour scheme recipe follows the browser's preference while the choice is system, and shows it"
+          ],
+          "a chosen scheme shows whatever the browser prefers": [
+            "Colour scheme recipe shows a chosen scheme whatever the browser prefers"
+          ],
+          "get returns the same object until something changes": "inapplicable: compares snapshots by object identity, which Contract values don't have",
+          "set changes the scheme through onValueChange, with its reason": {
+            "tests": [
+              "Colour scheme recipe shows a chosen scheme whatever the browser prefers",
+              "Colour scheme recipe keeps the scheme when its caller refuses the change",
+              "Colour scheme recipe puts the chosen scheme on the page and keeps it, and follows a choice another tab makes"
+            ],
+            "gap": "the reason a change gives, such as item-press, restore or storage-sync, and set's answer of whether the scheme changed"
+          },
+          "a canceled change keeps the scheme": [
+            "Colour scheme recipe keeps the scheme when its caller refuses the change"
+          ],
+          "onSystemValueChange hears the browser while something subscribes": {
+            "tests": [
+              "Colour scheme recipe follows the browser's preference while the choice is system, and shows it"
+            ],
+            "inapplicable": "subscribes and unsubscribes, which a Contract component has no counterpart of: persisted state is read before the first frame and then follows every other tab's write"
+          },
+          "color schemes on one window share one query and one change listener": "inapplicable: counts media queries, listeners, measurements or style writes, which Exact's host keeps to itself",
+          "the same listener subscribed twice stops once per call": "inapplicable: subscribes and unsubscribes, which a Contract component has no counterpart of: persisted state is read before the first frame and then follows every other tab's write",
+          "a browser without prefers-color-scheme keeps the initial preference, with no listener": "gap: an unknown system preference, for a browser without prefers-color-scheme or a request without the Sec-CH-Prefers-Color-Scheme hint, where Exact reads light",
+          "reads its initial preference without a matchMedia, as jsdom has none": {
+            "tests": [
+              "Colour scheme recipe on a page rendered for each request takes the system preference from the browser's hint, and keeps a chosen default"
+            ],
+            "inapplicable": "subscribes and unsubscribes, which a Contract component has no counterpart of: persisted state is read before the first frame and then follows every other tab's write"
+          },
+          "follow keeps the initial state until a microtask after it starts": "inapplicable: keeps a primitive's store in step through follow, where a Contract component reads the root's state directly",
+          "follow stopped before its microtask never subscribes": "inapplicable: keeps a primitive's store in step through follow, where a Contract component reads the root's state directly",
+          "primitives render the preseeded state, then follow the color scheme once a part binds": {
+            "tests": [
+              "Colour scheme recipe on a page rendered for each request takes the system preference from the browser's hint, and keeps a chosen default",
+              "Colour scheme recipe follows the browser's preference while the choice is system, and shows it"
+            ],
+            "gap": "the browser's own preference taking over from the hint a page rendered for the request was drawn with, once the app starts in the browser: not run, since the checks render that page on the server apart from a browser",
+            "inapplicable": "keeps a primitive's store in step through follow, where a Contract component reads the root's state directly"
+          },
+          "reads a saved choice back once something subscribes, with the reason restore": {
+            "tests": [
+              "Colour scheme recipe keeps a choice across a reload, and goes back to system once the choice is system"
+            ],
+            "gap": "the reason a change gives, such as item-press, restore or storage-sync, and set's answer of whether the scheme changed",
+            "inapplicable": "subscribes and unsubscribes, which a Contract component has no counterpart of: persisted state is read before the first frame and then follows every other tab's write"
+          },
+          "saves each choice, and hears another storage with the same ID": {
+            "tests": [
+              "Colour scheme recipe puts the chosen scheme on the page and keeps it, and follows a choice another tab makes"
+            ],
+            "gap": [
+              "the reason a change gives, such as item-press, restore or storage-sync, and set's answer of whether the scheme changed",
+              "reading the store again when another tab writes it: Exact takes the value the storage event carries, so two tabs that write before either hears the other each keep the other's value, and an event that carries none reads as a removal"
+            ]
+          },
+          "ignores a saved value that isn't a scheme": [
+            "Colour scheme recipe ignores a saved value that isn't a scheme",
+            "Colour scheme recipe puts the chosen scheme on the page and keeps it, and follows a choice another tab makes"
+          ],
+          "a cookie starts the choice right away, since the server reads it too": "gap: a choice kept in a cookie, which Contract can neither read nor write, so a server could render it",
+          "a choice removed while nothing subscribes goes back to the default on the next subscribe": {
+            "tests": [
+              "Colour scheme recipe keeps a choice across a reload, and goes back to system once the choice is system",
+              "Colour scheme recipe puts the chosen scheme on the page and keeps it, and follows a choice another tab makes"
+            ],
+            "gap": "the reason a change gives, such as item-press, restore or storage-sync, and set's answer of whether the scheme changed",
+            "inapplicable": "subscribes and unsubscribes, which a Contract component has no counterpart of: persisted state is read before the first frame and then follows every other tab's write"
+          },
+          "a choice saved elsewhere while nothing subscribes comes back on the next subscribe": {
+            "tests": [
+              "Colour scheme recipe puts the chosen scheme on the page and keeps it, and follows a choice another tab makes"
+            ],
+            "inapplicable": "subscribes and unsubscribes, which a Contract component has no counterpart of: persisted state is read before the first frame and then follows every other tab's write"
+          },
+          "a choice that couldn't be saved survives subscribing again": {
+            "tests": [
+              "Colour scheme recipe keeps a chosen scheme the browser refuses to save"
+            ],
+            "inapplicable": "subscribes and unsubscribes, which a Contract component has no counterpart of: persisted state is read before the first frame and then follows every other tab's write"
+          }
+        },
+        "packages/core/test/preference.test.ts": {
+          "the script puts global preferences on <html> and the rest on its own element": {
+            "tests": [
+              "Colour scheme recipe starts a new page of the app in the kept scheme, from Exact's script in the head"
+            ],
+            "gap": "a kept value other than the scheme put on the markup of a page Exact renders ahead before it paints: Exact's head script sets only the scheme, and an app's own script in app.json's `host.web.head` can set `<html>`'s attributes from the store before the body, but no element's, and no Contract style reads them"
+          }
+        }
+      }
     }
   },
   "entries": {
@@ -29530,6 +30245,164 @@
           "10,000 items › filtering and marking every match stay well under a frame": "inapplicable: times the JavaScript functions in Node against a frame; Exact's list-step budget, not time, bounds what this package's helpers take in one evaluation"
         }
       }
+    },
+    "./shortcuts": {
+      "implementation": "shortcuts.contract",
+      "tests": [
+        "Shortcuts formatShortcut shows glyphs on Apple platforms, in the order the shortcut is written",
+        "Shortcuts formatShortcut shows readable names joined by + on other platforms",
+        "Shortcuts formatShortcut wraps its text in a left-to-right isolate",
+        "Shortcuts ariaKeyshortcuts writes standard key names, and exactShortcut keeps mod for Exact to resolve",
+        "Shortcuts shortcutApple reads this Linux Chromium as another platform, through Exact's own formatShortcut",
+        "Shortcuts matchesShortcut matches a letter by the key it types, whatever its case",
+        "Shortcuts matchesShortcut takes mod as Command on Apple platforms and as Control elsewhere, not both",
+        "Shortcuts matchesShortcut matches Option shortcuts on a Mac by the physical key",
+        "Shortcuts matchesShortcut matches another alphabet's letter by the physical key",
+        "Shortcuts matchesShortcut matches a Latin letter by what it types, so another layout keeps its letters",
+        "Shortcuts matchesShortcut matches a shifted digit by the physical key",
+        "Shortcuts matchesShortcut matches other keys by name, with their aliases",
+        "Shortcuts matchesShortcut needs exactly the shortcut's modifiers and key",
+        "Shortcuts matchesShortcut matches mod+z per platform, and not with Shift held",
+        "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus",
+        "Shortcuts trigger takes its chord on the page until a modal opens, then only in the frontmost modal and the popovers above it",
+        "Shortcuts trigger in an open popover takes a chord the page also binds only while the page gives its own trigger none",
+        "Shortcuts trigger in a closed popover takes no chord, and takes it once the popover opens",
+        "Shortcuts trigger takes Control chords in a text field and no plain key but Escape, and drops Alt chords there",
+        "Shortcuts trigger's plain key runs on a button and on the page, not in a text, search or multi-line field, in editable content, nor on a checkbox",
+        "Shortcuts trigger runs once for a held key, and takes its repeats",
+        "Shortcuts pages have no findings, and no layout finding at the largest text size",
+        "WebKit: shortcuts match Control+K in a field, and an exactShortcut trigger takes it",
+        "Shortcuts trigger with no chord takes no key press, and Exact writes no chord for it",
+        "Shortcuts trigger takes its chord once a render gives it, the new one once a render changes it, and none once a render drops it",
+        "Shortcuts trigger the page removes takes its chord no more, and takes it again once shown",
+        "Shortcuts Exact's formatShortcut shows an exactShortcut chord in this platform's notation",
+        "Shortcuts functions called with a platform that reads the caller's own k keep their own key names apart from it"
+      ],
+      "upstream": {
+        "packages/core/test/part-shortcut.test.ts": {
+          "a part's shortcut › registers nothing while the part has none, so key presses never ask it": {
+            "tests": [
+              "Shortcuts trigger with no chord takes no key press, and Exact writes no chord for it"
+            ],
+            "inapplicable": "counts calls to upstream's shortcut registry, which Exact's host keeps to itself"
+          },
+          "a part's shortcut › registers when a render adds one, again when one changes it, and unregisters when one drops it": {
+            "tests": [
+              "Shortcuts trigger takes its chord once a render gives it, the new one once a render changes it, and none once a render drops it"
+            ],
+            "inapplicable": "counts calls to upstream's shortcut registry, which Exact's host keeps to itself"
+          },
+          "a part's shortcut › unregisters when the part unbinds, and stops hearing its renders": {
+            "tests": [
+              "Shortcuts trigger the page removes takes its chord no more, and takes it again once shown"
+            ],
+            "inapplicable": "counts calls to upstream's shortcut registry, which Exact's host keeps to itself"
+          }
+        },
+        "packages/core/test/shortcuts.test.ts": {
+          "matching shortcuts › letters match the typed key, case-insensitively": [
+            "Shortcuts matchesShortcut matches a letter by the key it types, whatever its case",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "matching shortcuts › the same keys parsed for one platform still match the other's": [
+            "Shortcuts matchesShortcut takes mod as Command on Apple platforms and as Control elsewhere, not both",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "matching shortcuts › Option shortcuts on a Mac match by physical key": [
+            "Shortcuts matchesShortcut matches Option shortcuts on a Mac by the physical key",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "matching shortcuts › other alphabets match by physical key": [
+            "Shortcuts matchesShortcut matches another alphabet's letter by the physical key",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "matching shortcuts › a Latin letter matches by what it types, so other layouts keep their letters": [
+            "Shortcuts matchesShortcut matches a Latin letter by what it types, so another layout keeps its letters",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "matching shortcuts › shifted digits match by physical key": [
+            "Shortcuts matchesShortcut matches a shifted digit by the physical key",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "matching shortcuts › other keys match by name, with aliases": [
+            "Shortcuts matchesShortcut matches other keys by name, with their aliases",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "matching shortcuts › modifiers must match exactly": [
+            "Shortcuts matchesShortcut needs exactly the shortcut's modifiers and key",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "formatting shortcuts › Apple platforms show glyphs": [
+            "Shortcuts formatShortcut shows glyphs on Apple platforms, in the order the shortcut is written",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "formatting shortcuts › other platforms show readable names": [
+            "Shortcuts formatShortcut shows readable names joined by + on other platforms",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "formatting shortcuts › the text is isolated left to right, so right-to-left layouts don't reorder it": [
+            "Shortcuts formatShortcut wraps its text in a left-to-right isolate",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "formatting shortcuts › aria-keyshortcuts uses standard key names": [
+            "Shortcuts ariaKeyshortcuts writes standard key names, and exactShortcut keeps mod for Exact to resolve",
+            "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ],
+          "the shortcut manager › a page shortcut runs until a modal opens, and a modal's own shortcut keeps running": [
+            "Shortcuts trigger takes its chord on the page until a modal opens, then only in the frontmost modal and the popovers above it"
+          ],
+          "the shortcut manager › a shortcut of a closed popup never runs": [
+            "Shortcuts trigger in a closed popover takes no chord, and takes it once the popover opens",
+            "Shortcuts trigger the page removes takes its chord no more, and takes it again once shown"
+          ],
+          "the shortcut manager › a shortcut takes the order of the layer its element is in, or the page's": {
+            "tests": [
+              "Shortcuts trigger takes its chord on the page until a modal opens, then only in the frontmost modal and the popovers above it",
+              "Shortcuts trigger in an open popover takes a chord the page also binds only while the page gives its own trigger none"
+            ],
+            "gap": "the topmost layer's shortcut running before the page's for the same chord: Exact's aria-keyshortcuts runs the first such button in the page's order, so the page gives its own button no chord while the layer is open",
+            "inapplicable": "a shortcut registered without an element, which an Exact aria-keyshortcuts button always is"
+          },
+          "the shortcut manager › a shortcut that belongs to a closed popup still in the page doesn't run": [
+            "Shortcuts trigger in a closed popover takes no chord, and takes it once the popover opens"
+          ],
+          "the shortcut manager › shortcuts with Command, Control or Option run in text fields, plain keys don't": {
+            "tests": [
+              "Shortcuts trigger takes Control chords in a text field and no plain key but Escape, and drops Alt chords there"
+            ],
+            "gap": "Option chords in a text field, which Exact's aria-keyshortcuts drops there unless they hold Command or Control"
+          },
+          "the shortcut manager › text fields take letters, other controls don't": {
+            "tests": [
+              "Shortcuts trigger's plain key runs on a button and on the page, not in a text, search or multi-line field, in editable content, nor on a checkbox"
+            ],
+            "gap": "a plain key's shortcut on a checkbox or another input that types nothing, which Exact's aria-keyshortcuts drops there as in a text field"
+          },
+          "the shortcut manager › list() describes what would run now, formatted for the platform": "gap: registerShortcut and the shortcuts registry: scopes, conditions, the list of what would run and its warnings for the same keys registered twice",
+          "the shortcut manager › registering the same keys twice in one scope warns": "gap: registerShortcut and the shortcuts registry: scopes, conditions, the list of what would run and its warnings for the same keys registered twice",
+          "the shortcut manager › the same keys registered with a condition don't warn, since the condition picks one": "gap: registerShortcut and the shortcuts registry: scopes, conditions, the list of what would run and its warnings for the same keys registered twice"
+        },
+        "packages/core/test/shortcut-repeat.test.ts": {
+          "a held key runs only a shortcut that opts into repeat": {
+            "tests": [
+              "Shortcuts trigger runs once for a held key, and takes its repeats"
+            ],
+            "gap": "a shortcut that runs again while its key is held, and a held key's repeats left to the page for one that doesn't: Exact's aria-keyshortcuts runs once and takes them"
+          }
+        }
+      },
+      "include": [
+        "packages/core/test/shortcuts.test.ts: the shortcut manager › a page shortcut runs until a modal opens, and a modal's own shortcut keeps running",
+        "packages/core/test/shortcuts.test.ts: the shortcut manager › a shortcut of a closed popup never runs",
+        "packages/core/test/shortcuts.test.ts: the shortcut manager › a shortcut takes the order of the layer its element is in, or the page's",
+        "packages/core/test/shortcuts.test.ts: the shortcut manager › a shortcut that belongs to a closed popup still in the page doesn't run",
+        "packages/core/test/shortcuts.test.ts: the shortcut manager › shortcuts with Command, Control or Option run in text fields, plain keys don't",
+        "packages/core/test/shortcuts.test.ts: the shortcut manager › text fields take letters, other controls don't",
+        "packages/core/test/shortcuts.test.ts: the shortcut manager › list() describes what would run now, formatted for the platform",
+        "packages/core/test/shortcuts.test.ts: the shortcut manager › registering the same keys twice in one scope warns",
+        "packages/core/test/shortcuts.test.ts: the shortcut manager › the same keys registered with a condition don't warn, since the condition picks one",
+        "packages/core/test/shortcut-repeat.test.ts: a held key runs only a shortcut that opts into repeat"
+      ]
     }
   }
 }

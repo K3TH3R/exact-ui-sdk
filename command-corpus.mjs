@@ -67,43 +67,46 @@ function longScattered(text) {
   return [...text].filter((char, at) => kept.has(at)).join('');
 }
 
+function queryFor(text, texts) {
+  const roll = random();
+  const lower = text.toLowerCase();
+  if (roll < 0.15) return text.slice(0, 1 + Math.floor(random() * 4));
+  if (roll < 0.3) { const at = Math.floor(random() * Math.max(1, lower.length - 2)); return lower.slice(at, at + 1 + Math.floor(random() * 4)); }
+  if (roll < 0.5) return [...lower].filter(() => chance(0.35)).join('').slice(0, 6) || lower[0];
+  if (roll < 0.58) return lower.split(/[ \-_/.]/).map((word) => word.slice(0, 1 + Math.floor(random() * 2))).join(chance(0.5) ? ' ' : '');
+  if (roll < 0.66) return text.toUpperCase().slice(0, 3);
+  if (roll < 0.72) return pick(['', ' ', 'xyz', 'zz', 'rac', 'gp', 'git ps', 'set', 'sem', '  se ', 'e', 'teams']);
+  if (roll < 0.8) return pick(texts).toLowerCase().slice(0, 4);
+  if (roll < 0.88 && lower.replaceAll(' ', '').length > 17) return longScattered(lower);
+  return [...lower].reverse().join('').slice(0, 3);
+}
+
+function matchRow(text, query, modeName) {
+  const ranges = matchRanges(text, query, modeName);
+  return [text, query, modeName, fuzzyScore(text, query), ranges.map(({ start, end }) => [start, end]), matchSegments(text, ranges).map(({ text: piece, match }) => [piece, match])];
+}
+
 function matchRows() {
   const rows = [];
   const texts = [...LABELS, ...Object.values(KEYWORDS).flat(), '  Leading space', 'set setup settings', 'a.b-c_d', 'emoji teams'];
-  const queryFor = (text) => {
-    const roll = random();
-    const lower = text.toLowerCase();
-    if (roll < 0.15) return text.slice(0, 1 + Math.floor(random() * 4));
-    if (roll < 0.3) { const at = Math.floor(random() * Math.max(1, lower.length - 2)); return lower.slice(at, at + 1 + Math.floor(random() * 4)); }
-    if (roll < 0.5) return [...lower].filter(() => chance(0.35)).join('').slice(0, 6) || lower[0];
-    if (roll < 0.58) return lower.split(/[ \-_/.]/).map((word) => word.slice(0, 1 + Math.floor(random() * 2))).join(chance(0.5) ? ' ' : '');
-    if (roll < 0.66) return text.toUpperCase().slice(0, 3);
-    if (roll < 0.72) return pick(['', ' ', 'xyz', 'zz', 'rac', 'gp', 'git ps', 'set', 'sem', '  se ', 'e', 'teams']);
-    if (roll < 0.8) return pick(texts).toLowerCase().slice(0, 4);
-    if (roll < 0.88 && lower.replaceAll(' ', '').length > 17) return longScattered(lower);
-    return [...lower].reverse().join('').slice(0, 3);
-  };
   for (let k = 0; k < 400; k += 1) {
     const text = pick(texts);
-    const query = queryFor(text);
+    const query = queryFor(text, texts);
     const modeName = pick(['fuzzy', 'fuzzy', 'contains', 'startsWith']);
-    const ranges = matchRanges(text, query, modeName);
-    rows.push([text, query, modeName, fuzzyScore(text, query), ranges.map(({ start, end }) => [start, end]), matchSegments(text, ranges).map(({ text: piece, match }) => [piece, match])]);
+    rows.push(matchRow(text, query, modeName));
   }
   const long = texts.filter((text) => text.replaceAll(' ', '').length > 32);
   for (let k = 0; k < 60; k += 1) {
     const text = pick(long);
     const query = k % 10 === 0 ? [...text.toLowerCase()].filter((char) => char !== ' ').slice(0, 32).join('') : longScattered(text.toLowerCase());
     const modeName = pick(['fuzzy', 'fuzzy', 'contains']);
-    const ranges = matchRanges(text, query, modeName);
-    rows.push([text, query, modeName, fuzzyScore(text, query), ranges.map(({ start, end }) => [start, end]), matchSegments(text, ranges).map(({ text: piece, match }) => [piece, match])]);
+    rows.push(matchRow(text, query, modeName));
   }
   const leading = ['\u00a0', '\u2003', '\u3000', '\ufeff', '\u200b', '\u000b', '\u000c', '\u0001', '\u0008', ' \u00a0', '\u00a0 ', '   '].map((space) => `${space}Archive`);
   const greek = ['ΩΣ', 'ΟΔΟΣ ΚΑΛΗ', 'Οδος', 'ΣΑΣ'];
   for (const [text, query] of [...leading.flatMap((text) => [[text, 'arc'], [text, 'archive']]), ['ΩΣ', 'ωσ'], ['ΩΣ', 'ΩΣ'], ['ΟΔΟΣ ΚΑΛΗ', 'οσ κ'], ['ΟΔΟΣ ΚΑΛΗ', 'οδοσ'], ['Οδος', 'οδοσ'], ['ΣΑΣ', 'σασ'], ...greek.map((text) => [text, 'ς'])]) {
     for (const modeName of ['fuzzy', 'contains', 'startsWith']) {
-      const ranges = matchRanges(text, query, modeName);
-      rows.push([text, query, modeName, fuzzyScore(text, query), ranges.map(({ start, end }) => [start, end]), matchSegments(text, ranges).map(({ text: piece, match }) => [piece, match])]);
+      rows.push(matchRow(text, query, modeName));
     }
   }
   return rows;

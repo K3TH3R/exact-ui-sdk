@@ -281,6 +281,11 @@ WEB_TEST_CONTRACTS = {
         "menu.contract",
         "popover.contract",
     ],
+    "preferences": [
+        "preferences.contract",
+    ],
+    "preferences-server": [
+    ],
     "progress": [
         "progress.contract",
     ],
@@ -326,6 +331,10 @@ WEB_TEST_CONTRACTS = {
     ],
     "separator": [
         "separator.contract",
+    ],
+    "shortcuts": [
+        "popover.contract",
+        "shortcuts.contract",
     ],
     "slider": [
         "label.contract",
@@ -420,6 +429,7 @@ WEB_TEST_CONTRACTS = {
         "pagination.contract",
         "password-input.contract",
         "popover.contract",
+        "preferences.contract",
         "progress.contract",
         "radio.contract",
         "rating.contract",
@@ -429,6 +439,7 @@ WEB_TEST_CONTRACTS = {
         "segmented-control.contract",
         "select.contract",
         "separator.contract",
+        "shortcuts.contract",
         "slider.contract",
         "spatial.contract",
         "switch.contract",

@@ -21,6 +21,7 @@ component Fixture
 fn userLocaleOf(time: Time): string = toLocale(time.locale)
 fn localeOr(page: string, user: string): string = page != "" ? page : user
 fn pageLocaleOf(time: Time): string = localeOr(toLocale(time.resolvedLocale), toLocale(time.locale))
+fn pageDirection(table: string): string = ["ar", "he"].includes(table) ? "rtl" : "ltr"
 
 component LocalePage
   resource time = exactTime() as shape Time
@@ -31,9 +32,11 @@ component LocalePage
       row gap=8 flex-wrap="wrap"
         button "German" testId="locale-de" press=choose("de")
         button "Swedish" testId="locale-sv" press=choose("sv")
+        button "Arabic" testId="locale-ar" press=choose("ar")
         button "System" testId="locale-system" press=choose("")
       text userLocaleOf(time) testId="user-locale"
       text pageLocaleOf(time) testId="page-locale"
+      Steps(direction=pageDirection(time.resolvedLocale))
       text formatNumber(1234.5, "currency", "EUR") testId="locale-price"
       text userLocaleOf(Time(locale="fr_FR", resolvedLocale="")) testId="user-locale-posix"
       text pageLocaleOf(Time(locale="fr_FR", resolvedLocale="")) testId="page-locale-fallback"
@@ -51,3 +54,9 @@ component CorpusPage
       textarea id="locale-corpus" testId="locale-corpus" aria-label="Locale corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
       for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
         text corpusRow(line) testId=`locale-corpus-${i}`
+
+component Steps
+  props
+    direction: string
+  view
+    text (direction == "rtl" ? "ArrowLeft goes on" : "ArrowRight goes on") testId="page-direction"

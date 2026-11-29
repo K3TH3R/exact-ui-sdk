@@ -1,0 +1,97 @@
+test "Preference recipe keeps a chosen value across a reload, and a fresh visit starts from the default"
+  tap "page-tone"
+  expect text "tone-shown" == "default"
+  tap "tone-dark"
+  expect text "tone-shown" == "dark"
+  reload
+  tap "page-tone"
+  expect text "tone-shown" == "dark"
+  expect state skinTone == "dark"
+  tap "tone-forget"
+  reload
+  tap "page-tone"
+  expect text "tone-shown" == "default"
+
+test "Preference recipe refuses a value outside its list, and its caller still heard the ask"
+  tap "page-tone"
+  tap "tone-medium"
+  tap "tone-purple"
+  expect text "tone-shown" == "medium"
+  expect text "tone-asks" == "2"
+  expect state skinTone == "medium"
+
+test "Preference recipe shows the default for a saved value it doesn't allow, and nothing saved"
+  stored skinTone "\"><img src=x onerror=alert(1)>"
+  tap "page-tone"
+  expect text "tone-shown" == "default"
+
+test "Preference recipe shows a value saved by an earlier visit from the first frame"
+  stored skinTone "light"
+  tap "page-tone"
+  expect text "tone-shown" == "light"
+
+test "Session recipe keeps a tab's value across a reload"
+  tap "page-draft"
+  type "draft-field" "Half a thought"
+  expect text "draft-kept" == "Half a thought"
+  reload
+  tap "page-draft"
+  expect text "draft-kept" == "Half a thought"
+
+test "Colour scheme recipe follows the browser's preference while the choice is system, and shows it"
+  prefer prefers-color-scheme dark
+  tap "page-scheme"
+  expect text "scheme-choice" == "system"
+  expect text "scheme-system-preference" == "dark"
+  expect text "scheme-resolved" == "dark"
+  prefer prefers-color-scheme light
+  expect text "scheme-system-preference" == "light"
+  expect text "scheme-resolved" == "light"
+
+test "Colour scheme recipe shows a chosen scheme whatever the browser prefers"
+  prefer prefers-color-scheme dark
+  tap "page-scheme"
+  tap "scheme-light"
+  expect text "scheme-choice" == "light"
+  expect text "scheme-system-preference" == "dark"
+  expect text "scheme-resolved" == "light"
+
+test "Colour scheme recipe keeps the scheme when its caller refuses the change"
+  tap "page-scheme"
+  tap "scheme-lock"
+  tap "scheme-dark"
+  expect text "scheme-choice" == "system"
+  tap "scheme-lock"
+  tap "scheme-dark"
+  expect text "scheme-choice" == "dark"
+
+test "Colour scheme recipe keeps a choice across a reload, and goes back to system once the choice is system"
+  prefer prefers-color-scheme light
+  tap "page-scheme"
+  tap "scheme-dark"
+  reload
+  tap "page-scheme"
+  expect text "scheme-choice" == "dark"
+  expect text "scheme-resolved" == "dark"
+  tap "scheme-system"
+  reload
+  tap "page-scheme"
+  expect text "scheme-choice" == "system"
+  expect text "scheme-resolved" == "light"
+
+test "Colour scheme recipe ignores a saved value that isn't a scheme"
+  stored scheme "purple"
+  prefer prefers-color-scheme dark
+  tap "page-scheme"
+  expect text "scheme-choice" == "system"
+  expect text "scheme-resolved" == "dark"
+
+test "Pointer kind recipe reads a finger without hover, then a mouse with it"
+  prefer pointer coarse
+  prefer hover none
+  tap "page-viewport"
+  expect text "viewport-pointer" == "coarse none"
+  expect text "viewport-coarse" == "Larger targets for a finger"
+  prefer pointer fine
+  prefer hover hover
+  expect text "viewport-pointer" == "fine hover"

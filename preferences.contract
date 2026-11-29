@@ -1,0 +1,9 @@
+shape PointerGuess
+  pointer: string
+  hover: string
+
+fn preferenceUnquoted(value: string): string = value.length >= 2 and value.startsWith("\"") and value.endsWith("\"") and not value.includes("\n") and not value.includes("\u{d}") and not value.includes("\u{2028}") and not value.includes("\u{2029}") ? value.slice(1, -1) : value
+fn preferenceScheme(value: string): string = value == "light" or value == "dark" ? value : "unknown"
+fn colorSchemeOf(hint: string): string = preferenceScheme(preferenceUnquoted(hint.trim()))
+fn pointerGuessOf(hint: string): PointerGuess = hint == "?1" ? PointerGuess(pointer="coarse", hover="none") : hint == "?0" ? PointerGuess(pointer="fine", hover="hover") : PointerGuess(pointer="", hover="")
+fn pointerKindOf(mobileHint: string): PointerGuess = pointerGuessOf(mobileHint.trim())
