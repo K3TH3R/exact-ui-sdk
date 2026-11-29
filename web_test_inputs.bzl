@@ -156,6 +156,7 @@ WEB_TEST_CONTRACTS = {
         "radio.contract",
     ],
     "drawer": [
+        "change.contract",
         "combobox.contract",
         "dialog.contract",
         "drawer.contract",
@@ -285,6 +286,14 @@ WEB_TEST_CONTRACTS = {
     "popover": [
         "button.contract",
         "menu.contract",
+        "popover.contract",
+    ],
+    "popover-server": [
+    ],
+    "popup-reasons": [
+        "popover.contract",
+    ],
+    "popup-recipes": [
         "popover.contract",
     ],
     "preferences": [

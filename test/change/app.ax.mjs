@@ -185,6 +185,16 @@ export default [
     },
   },
   {
+    name: 'isDismissal answers as upstream\'s for every reason in the recorded corpus',
+    async run({ tap, evaluate, equal }) {
+      await tap('page-change-corpus');
+      await feed(evaluate, 'change-dismissals', CORPUS.dismissals.map(([reason]) => reason).join('\u001c'));
+      const got = await answers(evaluate, 'change-dismissal-');
+      equal(got.length, CORPUS.dismissals.length, 'the number of answers');
+      equal(CORPUS.dismissals.filter(([, want], i) => got[i] !== String(want)).map(([reason]) => reason), [], `reasons whose answer differs from upstream's, of ${CORPUS.dismissals.length}`);
+    },
+  },
+  {
     name: 'Press sources, the input now and focus from the keyboard follow upstream\'s sourceOf and isFocusFromKeyboard over every sequence of presses, keys, pointers and window blurs in the recorded corpus',
     async run({ tap, evaluate, equal }) {
       await tap('page-change-corpus');

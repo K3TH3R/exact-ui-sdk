@@ -12,6 +12,7 @@ shape PressInput
   key: bool
 
 fn changeProgrammatic(reason: string): bool = ["image-load", "image-error", "imperative", "item-removed", "unmount", "reset", "restore", "timeout", "resize", "page-hide"].includes(reason)
+fn isDismissal(reason: string): bool = ["escape-key", "outside-press", "focus-out", "window-blur", "back", "swipe"].includes(reason)
 fn changeSource(reason: string, eventSource: string, cause: string): string = cause == "agent" ? "agent" : changeProgrammatic(reason) ? "programmatic" : eventSource != "" ? (eventSource == "programmatic" and cause != "" ? cause : eventSource) : (cause != "" ? cause : "programmatic")
 fn changeDetails(reason: string, eventSource: string, cause: string): ChangeDetails = ChangeDetails(reason=reason, source=changeSource(reason, eventSource, cause))
 fn inputPointerKind(pointerType: string): string = pointerType == "touch" or pointerType == "pen" ? pointerType : "mouse"

@@ -1,4 +1,4 @@
-use ChangeDetails, InputModality, PressInput, changeDetails, changeSource, inputKeyDown, inputKeyDownWith, inputModality, inputPointerDown, inputPointerKind, inputSourceNow, inputWindowLeft, isFocusFromKeyboard, pressInput, pressKeyDown, pressPointerDown, pressSource from "exact-ui-sdk/change"
+use ChangeDetails, InputModality, PressInput, changeDetails, changeSource, inputKeyDown, inputKeyDownWith, inputModality, inputPointerDown, inputPointerKind, inputSourceNow, inputWindowLeft, isDismissal, isFocusFromKeyboard, pressInput, pressKeyDown, pressPointerDown, pressSource from "exact-ui-sdk/change"
 
 component Fixture
   state page = "all"
@@ -362,8 +362,11 @@ fn corpusStep(line: string, r: CorpusRun, k: number): CorpusRun = match line.spl
 component CorpusPage
   state sources = ""
   state runs = ""
+  state dismissals = ""
   action fedSources(text: string)
     sources = text
+  action fedDismissals(text: string)
+    dismissals = text
   action fedRuns(text: string)
     runs = text
   view
@@ -371,6 +374,9 @@ component CorpusPage
       textarea id="change-sources" testId="change-sources" aria-label="Change source corpus" value=sources input=fedSources width="100%" min-width=0 box-sizing="border-box"
       for line, i in (sources == "" ? [] : sources.split("\u{1c}")) key=i
         text changeSource(corpusField(line, 0), corpusField(line, 1), corpusField(line, 2)) testId=`change-source-${i}`
+      textarea id="change-dismissals" testId="change-dismissals" aria-label="Dismissal corpus" value=dismissals input=fedDismissals width="100%" min-width=0 box-sizing="border-box"
+      for reason, i in (dismissals == "" ? [] : dismissals.split("\u{1c}")) key=i
+        text (isDismissal(reason) ? "true" : "false") testId=`change-dismissal-${i}`
       textarea id="change-runs" testId="change-runs" aria-label="Input corpus" value=runs input=fedRuns width="100%" min-width=0 box-sizing="border-box"
       for line, i in (runs == "" ? [] : runs.split("\u{1c}")) key=i
         for r0 in [CorpusRun(modality=inputModality(), press=pressInput(), out=[])] key=i

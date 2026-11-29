@@ -970,7 +970,7 @@
           "alert dialog › the action reports and closes": [
             "Alert Dialog named Delete project? reports its action and closes"
           ],
-          "animation › an alert dialog animates in from its starting style": "gap: an entrance animation"
+          "animation › an alert dialog animates in from its starting style": "gap: an entrance animation: a modal `dialog` plays an `animation` as it opens at the current pin, as the popup recipe's Rename dialog does, but `AlertDialog` takes none from its caller"
         },
         "tests/specs/dialog.sr.spec.ts": {
           "announcements while using the alert dialog with a keyboard": {
@@ -7732,7 +7732,7 @@
           "dialog › a controlled change it asked for returns true": "gap: a controller with payloads"
         },
         "packages/core/test/create-popup.test.ts": {
-          "a popup animating out › a modal dialog swallows a press on its backdrop, so it never reaches the page": "gap: entrance and exit animations",
+          "a popup animating out › a modal dialog swallows a press on its backdrop, so it never reaches the page": "gap: entrance and exit animations: at the current pin a modal `dialog` plays an `animation` as it opens and stays modal while its `-exact-exit-animation` plays, as the popup recipe's Rename dialog does, but `Dialog` takes neither from its caller",
           "a modal dialog closed by a press on its backdrop › lets the next click through when the press's own click never comes": "inapplicable: tests the JavaScript primitive's internal API, which a Contract component does not expose",
           "our popups on the kit › Dialog opened by its trigger's shortcut in a field returns focus to the field": "gap: keyboard shortcuts on triggers",
           "our popups on the kit › Dialog opened from its trigger with the keyboard returns focus to the trigger": [
@@ -8089,7 +8089,7 @@
             "Dialog stays open on an Escape keydown an input method is composing, and closes on the next Escape"
           ],
           "Escape that closes exactly one thing › Escape closes a non-modal dialog only while focus is inside it": "gap: a non-modal dialog",
-          "focus that always lands somewhere useful › closing returns focus to the trigger before the exit animation finishes": "gap: entrance and exit animations",
+          "focus that always lands somewhere useful › closing returns focus to the trigger before the exit animation finishes": "gap: entrance and exit animations: at the current pin a modal `dialog` plays an `animation` as it opens and stays modal while its `-exact-exit-animation` plays, as the popup recipe's Rename dialog does, but `Dialog` takes neither from its caller",
           "focus that always lands somewhere useful › closing after the trigger is gone moves focus to the element after where it was": "gap: focus return beyond the opener",
           "focus that always lands somewhere useful › closing after the trigger is gone skips past a later positive tabindex": "gap: focus return beyond the opener",
           "focus that always lands somewhere useful › a dialog open from the start moves focus inside": "gap: open from the start",
@@ -8133,7 +8133,7 @@
               "open-change reasons and return values",
               "initial and final focus options",
               "a dialog named by its trigger",
-              "entrance and exit animations",
+              "entrance and exit animations: at the current pin a modal `dialog` plays an `animation` as it opens and stays modal while its `-exact-exit-animation` plays, as the popup recipe's Rename dialog does, but `Dialog` takes neither from its caller",
               "open from the start",
               "rendering into a container or inline",
               "a controller with payloads",
@@ -8304,7 +8304,7 @@
           "presses › pressing a nested dialog's backdrop closes only the nested dialog": [
             "Dialog nested in another closes alone on Escape, its Close button or a backdrop press, and keeps Tab inside it"
           ],
-          "presses › while the dialog animates out, a press on its backdrop doesn't reach the page": "gap: entrance and exit animations",
+          "presses › while the dialog animates out, a press on its backdrop doesn't reach the page": "gap: entrance and exit animations: at the current pin a modal `dialog` plays an `animation` as it opens and stays modal while its `-exact-exit-animation` plays, as the popup recipe's Rename dialog does, but `Dialog` takes neither from its caller",
           "presses › Escape right after opening a nested dialog closes only the nested one": [
             "Dialog nested in another closes alone on Escape, its Close button or a backdrop press, and keeps Tab inside it"
           ],
@@ -8350,13 +8350,13 @@
           "alert dialog › Escape closes it and returns focus to the trigger": "unrelated: is about Alert Dialog",
           "alert dialog › Tab cycles between its actions": "unrelated: is about Alert Dialog",
           "alert dialog › the action reports and closes": "unrelated: is about Alert Dialog",
-          "animation › the dialog and its backdrop animate in from their starting style": "gap: entrance and exit animations",
+          "animation › the dialog and its backdrop animate in from their starting style": "gap: entrance and exit animations: at the current pin a modal `dialog` plays an `animation` as it opens and stays modal while its `-exact-exit-animation` plays, as the popup recipe's Rename dialog does, but `Dialog` takes neither from its caller",
           "animation › an alert dialog animates in from its starting style": "unrelated: is about Alert Dialog",
-          "animation › reopened while it animates out, it takes focus and hides the page again": "gap: entrance and exit animations",
-          "animation › the dialog and its backdrop stay mounted while they animate out": "gap: entrance and exit animations",
-          "animation › the dialog and its backdrop keep data-ending-style until they unmount": "gap: entrance and exit animations",
-          "animation › exit keyframes keyed on data-closed play before the dialog unmounts": "gap: entrance and exit animations",
-          "animation › a dialog closed without animation unmounts": "gap: entrance and exit animations",
+          "animation › reopened while it animates out, it takes focus and hides the page again": "gap: entrance and exit animations: at the current pin a modal `dialog` plays an `animation` as it opens and stays modal while its `-exact-exit-animation` plays, as the popup recipe's Rename dialog does, but `Dialog` takes neither from its caller",
+          "animation › the dialog and its backdrop stay mounted while they animate out": "gap: entrance and exit animations: at the current pin a modal `dialog` plays an `animation` as it opens and stays modal while its `-exact-exit-animation` plays, as the popup recipe's Rename dialog does, but `Dialog` takes neither from its caller",
+          "animation › the dialog and its backdrop keep data-ending-style until they unmount": "gap: entrance and exit animations: at the current pin a modal `dialog` plays an `animation` as it opens and stays modal while its `-exact-exit-animation` plays, as the popup recipe's Rename dialog does, but `Dialog` takes neither from its caller",
+          "animation › exit keyframes keyed on data-closed play before the dialog unmounts": "gap: entrance and exit animations: at the current pin a modal `dialog` plays an `animation` as it opens and stays modal while its `-exact-exit-animation` plays, as the popup recipe's Rename dialog does, but `Dialog` takes neither from its caller",
+          "animation › a dialog closed without animation unmounts": "gap: entrance and exit animations: at the current pin a modal `dialog` plays an `animation` as it opens and stays modal while its `-exact-exit-animation` plays, as the popup recipe's Rename dialog does, but `Dialog` takes neither from its caller",
           "top layer › dialogs render into their container": "gap: rendering into a container or inline",
           "inline content and its backdrop stay where they render": "gap: rendering into a container or inline"
         },
@@ -30640,6 +30640,435 @@
             ],
             "inapplicable": "builds a style attribute's text, which Contract has no attribute for: each declaration binds as an attribute of its own, and a custom property bound to none is left out"
           }
+        }
+      }
+    },
+    "createPopup": {
+      "recipe": "build-a-popup-of-your-own",
+      "tests": [
+        "Popup recipe: its trigger says it has a dialog, whether it is open and which it controls, and a press opens a dialog named by its title and described by its description, with focus on its field",
+        "Popup recipe: Escape and Done close it with focus back on its trigger, and its caller hears each opening and each closing",
+        "Popup recipe: a press outside closes it and reaches what it pressed, and a second press of its trigger closes it",
+        "Popup recipe: focus leaving the popup and its trigger closes it, by Tab past Done and by Shift+Tab before its trigger, and Tab and Shift+Tab between its trigger and its controls keep it open",
+        "WebKit: a tap on the popup recipe's trigger focuses the popup itself, so no on-screen keyboard appears, and a press and Enter focus its field",
+        "Popup recipe: the popup opens below its trigger, lined up with its start edge 4 px away",
+        "Backdrop recipe: a modal dialog over a coloured backdrop holds focus away from the page, a press on the backdrop closes it without reaching the page, the next press reaches the page, and Enter and Escape open and close it",
+        "Popup recipe: a modal dialog of your own plays its entrance as it opens, and stays open and modal while its exit starts after Escape, Cancel, Save and a press on its backdrop, its caller hearing the close only then",
+        "WebKit: a modal dialog of your own plays its entrance as it opens, and stays open and modal while its exit plays after Escape, Cancel and a press on its backdrop, its caller hearing the close only once it ends",
+        "Popup recipe: a modal dialog of your own refuses Escape and a press on its backdrop once its field is edited, and its Save closes it and hands its caller the name; opened again, it is untouched and a press on its backdrop closes it",
+        "Popup recipe: a modal dialog of your own hands its caller one outcome for each opening, so two presses of Save, or Save after Cancel, during its exit rename once or not at all",
+        "WebKit: a modal dialog of your own hands its caller one outcome for each opening on the real clock: a double click and two Enters on Save rename once, and Save after Cancel, Escape or a press on its backdrop renames nothing",
+        "Popup recipe: Tab and Shift+Tab stay inside a modal dialog of your own, wrapping between its field and Cancel",
+        "Popup recipe: a modal dialog of your own without a title is a modal dialog named after its trigger's text, with no aria-labelledby",
+        "Popover without a title is named by its trigger, and a title it is given later names it",
+        "Popup recipe page has no findings, closed or open, and no layout finding at the largest text size",
+        "HoverCard opens when the pointer rests on its link for its delay, and not before",
+        "HoverCard cards in a list under a for open one at a time, and a tooltip inside a card opens without closing it",
+        "Task recipe: its caller hears each change it asks for with its reason, a press of the trigger, Done, Escape and a press outside, and a caller that refuses keeps it closed",
+        "Task recipe: its modality changes while it is open, keeping focus where it was, making the page inert, stopping its scroll and taking presses outside only while modal, and keeping Tab inside while modal or trapping focus",
+        "Task recipe: Tab passes out of it while it neither is modal nor traps focus",
+        "Task recipe opened from the start is open and focused on its field as the page appears, and closes by Escape with focus on its trigger",
+        "WebKit: the task recipe plays its exit after Escape, modal or not, and a press on the page under it while it leaves reaches the page",
+        "Task recipe page has no findings, closed or open, and no layout finding at the largest text size",
+        "People recipe: one popup for two triggers opens on the trigger the pointer rests on, after its delay, with that person in it and beside that trigger, and a press keeps it open after the pointer leaves",
+        "People recipe: the popup closes when the window loses focus, and its caller hears why, and hears no reason for Escape, which the browser handles",
+        "People recipe page has no findings, closed or open, and no layout finding at the largest text size",
+        "Arrow recipe: the popup says which side of the pressed point it lies on, and its arrow on that edge points at the point, as a resize flips the open popup, after a flip near the window's bottom and beside the window's left edge",
+        "Sheet recipe on a page rendered for each request writes its dialog's role and the title that names it into the page's markup",
+        "Sheet recipe open from the start is a modal dialog across the bottom of the window as the page appears, focused inside, and Done and its trigger close and open it again",
+        "Sheet recipe page has no findings with its sheet open, and no layout finding at the largest text size"
+      ],
+      "upstream": {
+        "packages/core/test/create-popup.test.ts": {
+          "a popup animating out › lets a press on its content through to the page, modal: false": [
+            "WebKit: the task recipe plays its exit after Escape, modal or not, and a press on the page under it while it leaves reaches the page"
+          ],
+          "a popup animating out › lets a press on its content through to the page, modal: true": [
+            "WebKit: the task recipe plays its exit after Escape, modal or not, and a press on the page under it while it leaves reaches the page"
+          ],
+          "a popover on the popover preset › a modal one passes the dialog pattern": [
+            "Backdrop recipe: a modal dialog over a coloured backdrop holds focus away from the page, a press on the backdrop closes it without reaching the page, the next press reaches the page, and Enter and Escape open and close it",
+            "Popup recipe: Tab and Shift+Tab stay inside a modal dialog of your own, wrapping between its field and Cancel",
+            "Popup recipe page has no findings, closed or open, and no layout finding at the largest text size",
+            "Task recipe: its modality changes while it is open, keeping focus where it was, making the page inert, stopping its scroll and taking presses outside only while modal, and keeping Tab inside while modal or trapping focus",
+            "Task recipe page has no findings, closed or open, and no layout finding at the largest text size"
+          ],
+          "a popover on the popover preset › one with no sync follows a modal option that changes while it's open": [
+            "Task recipe: its modality changes while it is open, keeping focus where it was, making the page inert, stopping its scroll and taking presses outside only while modal, and keeping Tab inside while modal or trapping focus"
+          ],
+          "a popover on the popover preset › a non-modal one passes the dialog pattern without aria-modal": [
+            "Popup recipe: its trigger says it has a dialog, whether it is open and which it controls, and a press opens a dialog named by its title and described by its description, with focus on its field",
+            "Popup recipe: Escape and Done close it with focus back on its trigger, and its caller hears each opening and each closing"
+          ],
+          "a popover on the popover preset › onOpenChange hears why it opened and closed each time": {
+            "tests": [
+              "Task recipe: its caller hears each change it asks for with its reason, a press of the trigger, Done, Escape and a press outside, and a caller that refuses keeps it closed",
+              "Popup recipe: Escape and Done close it with focus back on its trigger, and its caller hears each opening and each closing",
+              "Popup recipe: a press outside closes it and reaches what it pressed, and a second press of its trigger closes it"
+            ],
+            "gap": "the reason for a change the browser makes itself: a popover's `toggle` hears only its new state, so Invite's caller hears none and People's hears `\"\"` for Escape and a press outside; Task, which opens and closes only by its own actions, names each, and a change its caller makes through `open` comes with none, where upstream's `setOpen` and `close` report `imperative`"
+          },
+          "a popover on the popover preset › onOpenChange hears the details its rules add": [
+            "Task recipe: its caller hears each change it asks for with its reason, a press of the trigger, Done, Escape and a press outside, and a caller that refuses keeps it closed"
+          ],
+          "a popover on the popover preset › a controlled one opens only when its owner says": [
+            "Task recipe: its caller hears each change it asks for with its reason, a press of the trigger, Done, Escape and a press outside, and a caller that refuses keeps it closed"
+          ],
+          "a popover on the popover preset › with openOnHover, resting the pointer opens it and a press keeps it open": [
+            "People recipe: one popup for two triggers opens on the trigger the pointer rests on, after its delay, with that person in it and beside that trigger, and a press keeps it open after the pointer leaves",
+            "HoverCard opens when the pointer rests on its link for its delay, and not before"
+          ],
+          "a popover on the popover preset › one the pointer opened closes when another opens by hover, unless that one is inside it": {
+            "tests": [
+              "HoverCard cards in a list under a for open one at a time, and a tooltip inside a card opens without closing it",
+              "People recipe: one popup for two triggers opens on the trigger the pointer rests on, after its delay, with that person in it and beside that trigger, and a press keeps it open after the pointer leaves"
+            ],
+            "gap": "a popup the pointer opened closing when another popup of one's own opens by hover: People's triggers share one popup, and the SDK's `HoverCard`s in a list open one at a time"
+          },
+          "a popover on the popover preset › renders on the server from state alone": [
+            "Sheet recipe on a page rendered for each request writes its dialog's role and the title that names it into the page's markup"
+          ],
+          "tooltips on tooltipPreset › describe their trigger, and the next opens at once while one is open, closing it": "unrelated: a tooltipPreset case, about the preset upstream's Tooltip is built on; the SDK's Tooltip is a component of its own, whose catalog entry maps Tooltip's cases",
+          "a shown popup's modal effects › a custom popup follows modal from undefined to false while open": "inapplicable: Task's `modal` has one value, `\"none\"`, for upstream's `undefined` and `false`, which give a popup the same effects, so there is no change between them to make",
+          "a shown popup's modal effects › a custom popup follows modal from undefined to true while open": {
+            "tests": [
+              "Task recipe: its modality changes while it is open, keeping focus where it was, making the page inert, stopping its scroll and taking presses outside only while modal, and keeping Tab inside while modal or trapping focus"
+            ],
+            "gap": "hiding the document's own overflow while modal, as upstream does: Task stops the scroll of the page it wraps"
+          },
+          "a shown popup's modal effects › a custom popup follows modal from undefined to trap-focus while open": [
+            "Task recipe: its modality changes while it is open, keeping focus where it was, making the page inert, stopping its scroll and taking presses outside only while modal, and keeping Tab inside while modal or trapping focus"
+          ],
+          "a shown popup's modal effects › a custom popup follows modal from false to undefined while open": "inapplicable: Task's `modal` has one value, `\"none\"`, for upstream's `undefined` and `false`, which give a popup the same effects, so there is no change between them to make",
+          "a shown popup's modal effects › a custom popup follows modal from false to true while open": {
+            "tests": [
+              "Task recipe: its modality changes while it is open, keeping focus where it was, making the page inert, stopping its scroll and taking presses outside only while modal, and keeping Tab inside while modal or trapping focus"
+            ],
+            "gap": "hiding the document's own overflow while modal, as upstream does: Task stops the scroll of the page it wraps"
+          },
+          "a shown popup's modal effects › a custom popup follows modal from false to trap-focus while open": [
+            "Task recipe: its modality changes while it is open, keeping focus where it was, making the page inert, stopping its scroll and taking presses outside only while modal, and keeping Tab inside while modal or trapping focus"
+          ],
+          "a shown popup's modal effects › a custom popup follows modal from true to undefined while open": [
+            "Task recipe: its modality changes while it is open, keeping focus where it was, making the page inert, stopping its scroll and taking presses outside only while modal, and keeping Tab inside while modal or trapping focus"
+          ],
+          "a shown popup's modal effects › a custom popup follows modal from true to false while open": [
+            "Task recipe: its modality changes while it is open, keeping focus where it was, making the page inert, stopping its scroll and taking presses outside only while modal, and keeping Tab inside while modal or trapping focus"
+          ],
+          "a shown popup's modal effects › a custom popup follows modal from true to trap-focus while open": [
+            "Task recipe: its modality changes while it is open, keeping focus where it was, making the page inert, stopping its scroll and taking presses outside only while modal, and keeping Tab inside while modal or trapping focus"
+          ],
+          "a shown popup's modal effects › a custom popup follows modal from trap-focus to undefined while open": [
+            "Task recipe: its modality changes while it is open, keeping focus where it was, making the page inert, stopping its scroll and taking presses outside only while modal, and keeping Tab inside while modal or trapping focus"
+          ],
+          "a shown popup's modal effects › a custom popup follows modal from trap-focus to false while open": [
+            "Task recipe: its modality changes while it is open, keeping focus where it was, making the page inert, stopping its scroll and taking presses outside only while modal, and keeping Tab inside while modal or trapping focus"
+          ],
+          "a shown popup's modal effects › a custom popup follows modal from trap-focus to true while open": {
+            "tests": [
+              "Task recipe: its modality changes while it is open, keeping focus where it was, making the page inert, stopping its scroll and taking presses outside only while modal, and keeping Tab inside while modal or trapping focus"
+            ],
+            "gap": "hiding the document's own overflow while modal, as upstream does: Task stops the scroll of the page it wraps"
+          }
+        },
+        "packages/core/test/popup-presets.test.ts": {
+          "popoverPreset › opens on a press as a non-modal dialog named by its trigger": [
+            "Popup recipe: its trigger says it has a dialog, whether it is open and which it controls, and a press opens a dialog named by its title and described by its description, with focus on its field",
+            "Popover without a title is named by its trigger, and a title it is given later names it"
+          ],
+          "popoverPreset › is placed beside its trigger": [
+            "Arrow recipe: the popup says which side of the pressed point it lies on, and its arrow on that edge points at the point, as a resize flips the open popup, after a flip near the window's bottom and beside the window's left edge"
+          ],
+          "popoverPreset › undoes the browser's popover styles, so an arrow outside it isn't clipped": [
+            "Arrow recipe: the popup says which side of the pressed point it lies on, and its arrow on that edge points at the point, as a resize flips the open popup, after a flip near the window's bottom and beside the window's left edge"
+          ],
+          "selectPreset › keeps the browser's popover styles": "unrelated: a selectPreset case, about the preset upstream's Select is built on; the SDK's Select is a component of its own, whose catalog entry maps Select's cases",
+          "comboboxPreset › keeps the browser's popover styles": "unrelated: a comboboxPreset case, about the preset upstream's Combobox is built on; the SDK's Combobox is a component of its own, whose catalog entry maps Combobox's cases",
+          "datePickerPreset › keeps the browser's popover styles": "unrelated: a datePickerPreset case, about the preset upstream's DatePicker is built on; the SDK's DatePicker is a component of its own, whose catalog entry maps DatePicker's cases",
+          "menuPreset › keeps the browser's popover styles": "unrelated: a menuPreset case, about the preset upstream's Menu is built on; the SDK's Menu is a component of its own, whose catalog entry maps Menu's cases",
+          "dialogPreset › names and marks an untitled dialog the way Dialog does": {
+            "tests": [
+              "Popup recipe: a modal dialog of your own without a title is a modal dialog named after its trigger's text, with no aria-labelledby"
+            ],
+            "gap": "naming an untitled dialog the way the SDK's `Dialog` does: Shortcuts takes its trigger's text as an `aria-label`, where `Dialog` with an empty `title` keeps an `aria-labelledby` naming its `<id>-title` and writes no `aria-label`"
+          },
+          "dialogPreset › a title names it": [
+            "Backdrop recipe: a modal dialog over a coloured backdrop holds focus away from the page, a press on the backdrop closes it without reaching the page, the next press reaches the page, and Enter and Escape open and close it"
+          ],
+          "dialogPreset › one that only traps focus isn't marked modal, since the page stays usable": [
+            "Task recipe: its modality changes while it is open, keeping focus where it was, making the page inert, stopping its scroll and taking presses outside only while modal, and keeping Tab inside while modal or trapping focus"
+          ],
+          "dialogPreset › refuses dismissals while it isn't dismissible": [
+            "Popup recipe: a modal dialog of your own refuses Escape and a press on its backdrop once its field is edited, and its Save closes it and hands its caller the name; opened again, it is untouched and a press on its backdrop closes it"
+          ],
+          "dialogPreset › presents as a sheet": [
+            "Sheet recipe on a page rendered for each request writes its dialog's role and the title that names it into the page's markup",
+            "Sheet recipe open from the start is a modal dialog across the bottom of the window as the page appears, focused inside, and Done and its trigger close and open it again"
+          ],
+          "alertDialogPreset › is an alert dialog named after its trigger, and leaves `modal` to its primitive": "unrelated: a alertDialogPreset case, about the preset upstream's AlertDialog is built on; the SDK's AlertDialog is a component of its own, whose catalog entry maps AlertDialog's cases",
+          "alertDialogPreset › never presents as a sheet": "unrelated: a alertDialogPreset case, about the preset upstream's AlertDialog is built on; the SDK's AlertDialog is a component of its own, whose catalog entry maps AlertDialog's cases",
+          "drawerPreset › leaves `modal` to its primitive and is named after its trigger": "unrelated: a drawerPreset case, about the preset upstream's Drawer is built on; the SDK's Drawer is a component of its own, whose catalog entry maps Drawer's cases",
+          "menuPreset › is a menu that Tab closes, and keeps `modal` to its primitive": "unrelated: a menuPreset case, about the preset upstream's Menu is built on; the SDK's Menu is a component of its own, whose catalog entry maps Menu's cases",
+          "menuPreset › hands the content a controller's payload": "unrelated: a menuPreset case, about the preset upstream's Menu is built on; the SDK's Menu is a component of its own, whose catalog entry maps Menu's cases",
+          "menuPreset › presents as a sheet": "unrelated: a menuPreset case, about the preset upstream's Menu is built on; the SDK's Menu is a component of its own, whose catalog entry maps Menu's cases",
+          "selectPreset › is modal to the pointer, and Tab closes it": "unrelated: a selectPreset case, about the preset upstream's Select is built on; the SDK's Select is a component of its own, whose catalog entry maps Select's cases",
+          "selectPreset › is modal as a sheet": "unrelated: a selectPreset case, about the preset upstream's Select is built on; the SDK's Select is a component of its own, whose catalog entry maps Select's cases",
+          "comboboxPreset › isn't modal, and leaves Tab to the browser": "unrelated: a comboboxPreset case, about the preset upstream's Combobox is built on; the SDK's Combobox is a component of its own, whose catalog entry maps Combobox's cases",
+          "datePickerPreset › is never modal, even as a sheet": "unrelated: a datePickerPreset case, about the preset upstream's DatePicker is built on; the SDK's DatePicker is a component of its own, whose catalog entry maps DatePicker's cases",
+          "datePickerPreset › leaves opening to its component, so a trigger press doesn't open it": "unrelated: a datePickerPreset case, about the preset upstream's DatePicker is built on; the SDK's DatePicker is a component of its own, whose catalog entry maps DatePicker's cases",
+          "triggerMenuPreset › never presents as a sheet, and leaves Tab to the browser": "unrelated: a triggerMenuPreset case, about the preset upstream's TriggerMenu is built on; the SDK's TriggerMenu is a component of its own, whose catalog entry maps TriggerMenu's cases"
+        }
+      }
+    },
+    "popupState": {
+      "recipe": "build-a-popup-of-your-own",
+      "tests": [
+        "Popup recipe: its trigger says it has a dialog, whether it is open and which it controls, and a press opens a dialog named by its title and described by its description, with focus on its field",
+        "Popup recipe: Escape and Done close it with focus back on its trigger, and its caller hears each opening and each closing",
+        "Task recipe: its caller hears each change it asks for with its reason, a press of the trigger, Done, Escape and a press outside, and a caller that refuses keeps it closed",
+        "Task recipe opened from the start is open and focused on its field as the page appears, and closes by Escape with focus on its trigger"
+      ],
+      "upstream": {
+        "packages/core/test/create-popup.test.ts": {
+          "a popup animating out › lets a press on its content through to the page, modal: false": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a popup animating out › lets a press on its content through to the page, modal: true": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a popover on the popover preset › a modal one passes the dialog pattern": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a popover on the popover preset › one with no sync follows a modal option that changes while it's open": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a popover on the popover preset › a non-modal one passes the dialog pattern without aria-modal": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a popover on the popover preset › onOpenChange hears why it opened and closed each time": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a popover on the popover preset › onOpenChange hears the details its rules add": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a popover on the popover preset › a controlled one opens only when its owner says": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a popover on the popover preset › with openOnHover, resting the pointer opens it and a press keeps it open": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a popover on the popover preset › one the pointer opened closes when another opens by hover, unless that one is inside it": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a popover on the popover preset › renders on the server from state alone": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "tooltips on tooltipPreset › describe their trigger, and the next opens at once while one is open, closing it": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a shown popup's modal effects › a custom popup follows modal from undefined to false while open": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a shown popup's modal effects › a custom popup follows modal from undefined to true while open": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a shown popup's modal effects › a custom popup follows modal from undefined to trap-focus while open": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a shown popup's modal effects › a custom popup follows modal from false to undefined while open": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a shown popup's modal effects › a custom popup follows modal from false to true while open": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a shown popup's modal effects › a custom popup follows modal from false to trap-focus while open": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a shown popup's modal effects › a custom popup follows modal from true to undefined while open": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a shown popup's modal effects › a custom popup follows modal from true to false while open": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a shown popup's modal effects › a custom popup follows modal from true to trap-focus while open": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a shown popup's modal effects › a custom popup follows modal from trap-focus to undefined while open": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a shown popup's modal effects › a custom popup follows modal from trap-focus to false while open": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "a shown popup's modal effects › a custom popup follows modal from trap-focus to true while open": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state"
+        },
+        "packages/core/test/popup-presets.test.ts": {
+          "popoverPreset › opens on a press as a non-modal dialog named by its trigger": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "popoverPreset › is placed beside its trigger": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "popoverPreset › undoes the browser's popover styles, so an arrow outside it isn't clipped": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "selectPreset › keeps the browser's popover styles": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "comboboxPreset › keeps the browser's popover styles": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "datePickerPreset › keeps the browser's popover styles": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "menuPreset › keeps the browser's popover styles": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "dialogPreset › names and marks an untitled dialog the way Dialog does": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "dialogPreset › a title names it": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "dialogPreset › one that only traps focus isn't marked modal, since the page stays usable": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "dialogPreset › refuses dismissals while it isn't dismissible": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "dialogPreset › presents as a sheet": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "alertDialogPreset › is an alert dialog named after its trigger, and leaves `modal` to its primitive": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "alertDialogPreset › never presents as a sheet": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "drawerPreset › leaves `modal` to its primitive and is named after its trigger": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "menuPreset › is a menu that Tab closes, and keeps `modal` to its primitive": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "menuPreset › hands the content a controller's payload": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "menuPreset › presents as a sheet": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "selectPreset › is modal to the pointer, and Tab closes it": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "selectPreset › is modal as a sheet": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "comboboxPreset › isn't modal, and leaves Tab to the browser": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "datePickerPreset › is never modal, even as a sheet": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "datePickerPreset › leaves opening to its component, so a trigger press doesn't open it": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state",
+          "triggerMenuPreset › never presents as a sheet, and leaves Tab to the browser": "unrelated: a createPopup case, about the popup it builds; popupState only gives that popup its starting state"
+        }
+      }
+    },
+    "popupTrigger": {
+      "recipe": "build-a-popup-of-your-own",
+      "tests": [
+        "Popup recipe: its trigger says it has a dialog, whether it is open and which it controls, and a press opens a dialog named by its title and described by its description, with focus on its field",
+        "Popup recipe: a press outside closes it and reaches what it pressed, and a second press of its trigger closes it"
+      ]
+    },
+    "popupContent": {
+      "recipe": "build-a-popup-of-your-own",
+      "tests": [
+        "Popup recipe: its trigger says it has a dialog, whether it is open and which it controls, and a press opens a dialog named by its title and described by its description, with focus on its field",
+        "Popup recipe: the popup opens below its trigger, lined up with its start edge 4 px away",
+        "Popover without a title is named by its trigger, and a title it is given later names it",
+        "Popup recipe: focus leaving the popup and its trigger closes it, by Tab past Done and by Shift+Tab before its trigger, and Tab and Shift+Tab between its trigger and its controls keep it open",
+        "WebKit: a tap on the popup recipe's trigger focuses the popup itself, so no on-screen keyboard appears, and a press and Enter focus its field"
+      ]
+    },
+    "popupClose": {
+      "recipe": "build-a-popup-of-your-own",
+      "tests": [
+        "Popup recipe: Escape and Done close it with focus back on its trigger, and its caller hears each opening and each closing"
+      ]
+    },
+    "popupTitle": {
+      "recipe": "build-a-popup-of-your-own",
+      "tests": [
+        "Popup recipe: its trigger says it has a dialog, whether it is open and which it controls, and a press opens a dialog named by its title and described by its description, with focus on its field",
+        "Backdrop recipe: a modal dialog over a coloured backdrop holds focus away from the page, a press on the backdrop closes it without reaching the page, the next press reaches the page, and Enter and Escape open and close it"
+      ]
+    },
+    "popupDescription": {
+      "recipe": "build-a-popup-of-your-own",
+      "tests": [
+        "Popup recipe: its trigger says it has a dialog, whether it is open and which it controls, and a press opens a dialog named by its title and described by its description, with focus on its field"
+      ]
+    },
+    "popupBackdrop": {
+      "recipe": "build-a-popup-of-your-own",
+      "tests": [
+        "Backdrop recipe: a modal dialog over a coloured backdrop holds focus away from the page, a press on the backdrop closes it without reaching the page, the next press reaches the page, and Enter and Escape open and close it"
+      ]
+    },
+    "popupViewport": {
+      "recipe": "build-a-popup-of-your-own",
+      "tests": [
+        "Drawer rises from the bottom and rests against it at its own size, or at its first snap point, a fraction of the screen",
+        "Drawer closes on Escape, its Close button and a press on the page beside it, returning focus to its trigger and calling onClose once it has closed, and buttons inside it work without closing it"
+      ]
+    },
+    "popupSlots": {
+      "recipe": "build-a-popup-of-your-own",
+      "tests": [
+        "Popup recipe: its trigger says it has a dialog, whether it is open and which it controls, and a press opens a dialog named by its title and described by its description, with focus on its field",
+        "Popup recipe: Escape and Done close it with focus back on its trigger, and its caller hears each opening and each closing",
+        "Backdrop recipe: a modal dialog over a coloured backdrop holds focus away from the page, a press on the backdrop closes it without reaching the page, the next press reaches the page, and Enter and Escape open and close it"
+      ],
+      "upstream": {
+        "packages/core/test/create-popup.test.ts": {
+          "a popup animating out › lets a press on its content through to the page, modal: false": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a popup animating out › lets a press on its content through to the page, modal: true": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a popover on the popover preset › a modal one passes the dialog pattern": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a popover on the popover preset › one with no sync follows a modal option that changes while it's open": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a popover on the popover preset › a non-modal one passes the dialog pattern without aria-modal": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a popover on the popover preset › onOpenChange hears why it opened and closed each time": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a popover on the popover preset › onOpenChange hears the details its rules add": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a popover on the popover preset › a controlled one opens only when its owner says": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a popover on the popover preset › with openOnHover, resting the pointer opens it and a press keeps it open": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a popover on the popover preset › one the pointer opened closes when another opens by hover, unless that one is inside it": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a popover on the popover preset › renders on the server from state alone": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "tooltips on tooltipPreset › describe their trigger, and the next opens at once while one is open, closing it": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a shown popup's modal effects › a custom popup follows modal from undefined to false while open": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a shown popup's modal effects › a custom popup follows modal from undefined to true while open": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a shown popup's modal effects › a custom popup follows modal from undefined to trap-focus while open": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a shown popup's modal effects › a custom popup follows modal from false to undefined while open": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a shown popup's modal effects › a custom popup follows modal from false to true while open": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a shown popup's modal effects › a custom popup follows modal from false to trap-focus while open": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a shown popup's modal effects › a custom popup follows modal from true to undefined while open": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a shown popup's modal effects › a custom popup follows modal from true to false while open": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a shown popup's modal effects › a custom popup follows modal from true to trap-focus while open": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a shown popup's modal effects › a custom popup follows modal from trap-focus to undefined while open": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a shown popup's modal effects › a custom popup follows modal from trap-focus to false while open": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "a shown popup's modal effects › a custom popup follows modal from trap-focus to true while open": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts"
+        },
+        "packages/core/test/popup-presets.test.ts": {
+          "popoverPreset › opens on a press as a non-modal dialog named by its trigger": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "popoverPreset › is placed beside its trigger": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "popoverPreset › undoes the browser's popover styles, so an arrow outside it isn't clipped": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "selectPreset › keeps the browser's popover styles": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "comboboxPreset › keeps the browser's popover styles": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "datePickerPreset › keeps the browser's popover styles": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "menuPreset › keeps the browser's popover styles": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "dialogPreset › names and marks an untitled dialog the way Dialog does": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "dialogPreset › a title names it": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "dialogPreset › one that only traps focus isn't marked modal, since the page stays usable": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "dialogPreset › refuses dismissals while it isn't dismissible": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "dialogPreset › presents as a sheet": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "alertDialogPreset › is an alert dialog named after its trigger, and leaves `modal` to its primitive": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "alertDialogPreset › never presents as a sheet": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "drawerPreset › leaves `modal` to its primitive and is named after its trigger": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "menuPreset › is a menu that Tab closes, and keeps `modal` to its primitive": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "menuPreset › hands the content a controller's payload": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "menuPreset › presents as a sheet": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "selectPreset › is modal to the pointer, and Tab closes it": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "selectPreset › is modal as a sheet": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "comboboxPreset › isn't modal, and leaves Tab to the browser": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "datePickerPreset › is never modal, even as a sheet": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "datePickerPreset › leaves opening to its component, so a trigger press doesn't open it": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts",
+          "triggerMenuPreset › never presents as a sheet, and leaves Tab to the browser": "unrelated: a createPopup case, about the popup it builds; popupSlots only gives that popup its parts"
+        }
+      }
+    },
+    "popupArrow": {
+      "recipe": "point-an-arrow-at-the-anchor",
+      "tests": [
+        "Arrow recipe: the popup says which side of the pressed point it lies on, and its arrow on that edge points at the point, as a resize flips the open popup, after a flip near the window's bottom and beside the window's left edge"
+      ],
+      "include": [
+        "packages/core/test/popup-presets.test.ts: popoverPreset › is placed beside its trigger",
+        "packages/core/test/popup-presets.test.ts: popoverPreset › undoes the browser's popover styles, so an arrow outside it isn't clipped"
+      ],
+      "upstream": {
+        "packages/core/test/popup-presets.test.ts": {
+          "popoverPreset › is placed beside its trigger": [
+            "Arrow recipe: the popup says which side of the pressed point it lies on, and its arrow on that edge points at the point, as a resize flips the open popup, after a flip near the window's bottom and beside the window's left edge"
+          ],
+          "popoverPreset › undoes the browser's popover styles, so an arrow outside it isn't clipped": [
+            "Arrow recipe: the popup says which side of the pressed point it lies on, and its arrow on that edge points at the point, as a resize flips the open popup, after a flip near the window's bottom and beside the window's left edge"
+          ]
+        }
+      }
+    },
+    "supportsTopLayer": {
+      "gap": "build-a-popup-of-your-own"
+    },
+    "position": {
+      "recipe": "place-a-popup",
+      "tests": [
+        "Position recipe: a popup anchored at a pressed point opens 8 px below it, centred on it, and 8 px above it near the window's bottom",
+        "Position recipe: Enter on the map, which gives no pointer location, pins its centre",
+        "Arrow recipe: the popup says which side of the pressed point it lies on, and its arrow on that edge points at the point, as a resize flips the open popup, after a flip near the window's bottom and beside the window's left edge",
+        "Popup recipe: the popup opens below its trigger, lined up with its start edge 4 px away"
+      ]
+    },
+    "bindLayer": {
+      "recipe": "make-a-layer-of-your-own",
+      "tests": [
+        "Layer recipe: Escape closes a menu opened inside a popup and then the popup, and a choice in the menu closes it alone",
+        "Layer recipe: a press outside every layer closes the menu and the popup it opened in, and a press in the popup closes only the menu",
+        "Layer recipe page has no findings, closed or with its menu open, and no layout finding at the largest text size",
+        "Backdrop recipe: a modal dialog over a coloured backdrop holds focus away from the page, a press on the backdrop closes it without reaching the page, the next press reaches the page, and Enter and Escape open and close it",
+        "Task recipe: its caller hears each change it asks for with its reason, a press of the trigger, Done, Escape and a press outside, and a caller that refuses keeps it closed"
+      ],
+      "upstream": {
+        "packages/core/test/experiment-blocks.test.ts": {
+          "bindLayer › Escape and an outside press ask the topmost layer to close": {
+            "tests": [
+              "Layer recipe: Escape closes a menu opened inside a popup and then the popup, and a choice in the menu closes it alone",
+              "Layer recipe: a press outside every layer closes the menu and the popup it opened in, and a press in the popup closes only the menu",
+              "Task recipe: its caller hears each change it asks for with its reason, a press of the trigger, Done, Escape and a press outside, and a caller that refuses keeps it closed"
+            ],
+            "gap": "the reason the browser closes a `popover=\"auto\"` layer, Escape or a press outside: its `toggle` hears only its new state; a layer that closes only by its own actions names them, as Task does"
+          },
+          "bindLayer › a modal layer swallows the click of the press that closed it, even as the last layer": {
+            "tests": [
+              "Backdrop recipe: a modal dialog over a coloured backdrop holds focus away from the page, a press on the backdrop closes it without reaching the page, the next press reaches the page, and Enter and Escape open and close it"
+            ],
+            "gap": "a modal layer that only stops presses outside it from reaching the page: a modal `dialog` with `closedby=\"any\"` stops them, and also makes the page inert"
+          },
+          "bindLayer › a layer in an iframe hears Escape and outside presses there": "inapplicable: a layer inside an iframe's own document, which a Contract app's actions cannot reach"
+        }
+      }
+    },
+    "bindPersistentLayer": {
+      "gap": "make-a-layer-of-your-own"
+    },
+    "isDismissal": {
+      "implementation": "change.contract",
+      "tests": [
+        "isDismissal answers as upstream's for every reason in the recorded corpus",
+        "Drawer that is not dismissible reports Escape, a press beside it and a swipe down as attempts and stays open, springing back after the swipe"
+      ],
+      "upstream": {
+        "packages/core/test/details.test.ts": {
+          "dismissals › isDismissal groups the reasons that dismiss a layer": [
+            "isDismissal answers as upstream's for every reason in the recorded corpus"
+          ]
         }
       }
     }

@@ -1,3 +1,5 @@
+use isDismissal from "./change.contract"
+
 shape DrawerPoint
   id: string
   extent: number
@@ -71,7 +73,7 @@ fn drawerAlong(side: string, x: number, y: number): number = (drawerVertical(sid
 fn drawerAcross(side: string, x: number, y: number): number = drawerVertical(side) ? x : y
 fn drawerSign(n: number): number = n > 0 ? 1 : n < 0 ? 0 - 1 : 0
 fn drawerTranslate(side: string, offset: number): string = drawerVertical(side) ? `0px ${drawerRound(offset * drawerToward(side))}px` : `${drawerRound(offset * drawerToward(side))}px 0px`
-fn drawerRefusal(reason: string, dismissible: bool, outsidePress: bool): string = ["escape-key", "outside-press", "focus-out", "window-blur", "back", "swipe"].includes(reason) and (not dismissible or (reason == "outside-press" and not outsidePress)) ? "attempt" : ""
+fn drawerRefusal(reason: string, dismissible: bool, outsidePress: bool): string = isDismissal(reason) and (not dismissible or (reason == "outside-press" and not outsidePress)) ? "attempt" : ""
 fn drawerEdge(side: string, wanted: string): string = side == wanted ? "0px" : "auto"
 fn drawerShown(side: string, x: number, y: number, width: number, height: number, screenW: number, screenH: number): number = side == "bottom" ? screenH - y : side == "top" ? y + height : side == "right" ? screenW - x : x + width
 fn drawerRestExtent(resolved: DrawerPoint[], snap: string, size: number): number = drawerIndexOf(resolved, snap) >= 0 ? drawerPointAt(resolved, drawerIndexOf(resolved, snap)).extent : size

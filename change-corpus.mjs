@@ -8,7 +8,7 @@ globalThis.document = { addEventListener: (type, listener) => { listeners[type] 
 globalThis.window = { addEventListener: (type, listener) => { listeners[`window ${type}`] = listener; } };
 const realTimeout = globalThis.setTimeout;
 globalThis.setTimeout = (run) => { timers.push(run); return timers.length; };
-const { resolveSource, withSource } = await import(src('foundation/kernel/details.ts'));
+const { isDismissal, resolveSource, withSource } = await import(src('foundation/kernel/details.ts'));
 const { isFocusFromKeyboard, sourceOf } = await import(src('foundation/kernel/modality.ts'));
 const { readFileSync } = await import('node:fs');
 const vocabulary = [...readFileSync(src('foundation/kernel/details.ts').replace('file://', ''), 'utf8').matchAll(/^ {2}"?([a-z-]+)"?: /gm)].map((match) => match[1]);
@@ -25,6 +25,8 @@ for (const reason of reasons) {
     }
   }
 }
+
+const dismissals = [...new Set([...reasons, 'trigger-press', 'close-press', 'item-press', 'imperative', 'action', 'Escape-Key', 'escape', ' swipe', 'swipe ', 'outside-press-x'])].map((reason) => [reason, isDismissal(reason)]);
 
 sourceOf();
 await new Promise((resolve) => realTimeout(resolve));
@@ -104,5 +106,5 @@ while (runs.length < 400) {
   add(steps);
 }
 
-writeCorpus(mode, 'test/change/change-corpus.json', { upstream: pins.upstream, sourceColumns: ['reason', 'event source', 'cause', 'source'], sources, runColumns: ['gestures', 'press source:sourceOf():isFocusFromKeyboard after each'], runs }, 'change:update');
-console.log(`${sources.length} change sources answered by upstream's resolveSource, and ${runs.length} input sequences by its sourceOf and isFocusFromKeyboard`);
+writeCorpus(mode, 'test/change/change-corpus.json', { upstream: pins.upstream, sourceColumns: ['reason', 'event source', 'cause', 'source'], sources, dismissalColumns: ['reason', 'isDismissal'], dismissals, runColumns: ['gestures', 'press source:sourceOf():isFocusFromKeyboard after each'], runs }, 'change:update');
+console.log(`${sources.length} change sources answered by upstream's resolveSource, ${dismissals.length} reasons by its isDismissal, and ${runs.length} input sequences by its sourceOf and isFocusFromKeyboard`);

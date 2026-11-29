@@ -1,0 +1,189 @@
+use popoverArea, popoverFlips, popoverMarginBottom, popoverMarginLeft, popoverMarginRight, popoverMarginTop from "exact-ui-sdk/popover"
+
+keyframes popupIn
+  from opacity=0 scale=0.96
+
+keyframes popupOut
+  to opacity=0 scale=0.96
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "popup-own"
+        OwnPopupPage()
+      else if page == "popup-pin"
+        PinPage()
+      else if page == "popup-layer"
+        LayerPage()
+      else
+        button "Popup recipe page" testId="page-popup-own" press=showPage("popup-own")
+        button "Position recipe page" testId="page-popup-pin" press=showPage("popup-pin")
+        button "Layer recipe page" testId="page-popup-layer" press=showPage("popup-layer")
+
+component Invite
+  props
+    id: string
+    onOpenChange: action
+  state open = false
+  state touch = false
+  action pointed(e: PointerEvent)
+    touch = e.pointerType == "touch"
+  action keyed(k: string)
+    touch = false
+  action toggled(e: ToggleEvent)
+    let next = e.newState == "open"
+    open = next
+    if next and touch
+      focus(`${id}-content`)
+    else if next
+      focus(`${id}-email`)
+    touch = false
+    onOpenChange(next)
+  action left(e: FocusEvent)
+    let other = match e.relatedTarget { case some(to) => to, case none => "" }
+    if open and other != "" and not other.startsWith(`${id}-`)
+      hidePopover(`${id}-content`)
+  view
+    row
+      button "Invite" id=`${id}-trigger` testId=`${id}-trigger` popovertarget=`${id}-content` aria-haspopup="dialog" aria-expanded=open aria-controls=`${id}-content` pointerdown=pointed keycapture=keyed focusout=left
+      column id=`${id}-content` testId=`${id}-content` popover="auto" role="dialog" tabindex=-1 aria-labelledby=`${id}-title` aria-describedby=`${id}-description` toggle=toggled focusout=left position-area=popoverArea("bottom", "start") position-try-fallbacks=popoverFlips("bottom", "start") margin=0 margin-top=popoverMarginTop("bottom", "start", 4) margin-bottom=popoverMarginBottom("bottom", "start", 4) margin-left=popoverMarginLeft("bottom", "start", 4) margin-right=popoverMarginRight("bottom", "start", 4) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background"
+        text "Invite people" id=`${id}-title` testId=`${id}-title` role="heading" aria-level=2 font="-exact-headline"
+        text "They get an email with a link to join." id=`${id}-description` testId=`${id}-description` role="paragraph"
+        input id=`${id}-email` testId=`${id}-email` aria-label="Email"
+        button "Done" id=`${id}-done` testId=`${id}-done` popovertarget=`${id}-content` popovertargetaction="hide"
+
+component Rename
+  props
+    id: string
+    onRename: action
+    onClose: action
+  state name = ""
+  state dirty = false
+  state settled = false
+  action edited(value: string)
+    name = value
+    dirty = true
+  action save
+    if not settled
+      settled = true
+      onRename(name)
+      close(id)
+  action cancel
+    if not settled
+      settled = true
+      close(id)
+  action dismissed
+    settled = true
+  action firstKey(k: string, e: KeyboardEvent)
+    if k == "Tab" and e.shiftKey
+      preventDefault()
+      focus(`${id}-cancel`)
+  action lastKey(k: string, e: KeyboardEvent)
+    if k == "Tab" and not e.shiftKey
+      preventDefault()
+      focus(`${id}-name`)
+  action closed
+    name = ""
+    dirty = false
+    settled = false
+    onClose()
+  view
+    row
+      button "Rename" id=`${id}-trigger` testId=`${id}-trigger` commandfor=id command="show-modal" aria-haspopup="dialog"
+      dialog id=id testId=id role="dialog" aria-modal=true aria-labelledby=`${id}-title` closedby=(dirty ? "none" : "any") cancel=dismissed close=closed animation="popupIn 150ms ease-out both" -exact-exit-animation="popupOut 150ms ease-in both"
+        ::backdrop
+          background-color="rgba(0, 0, 0, 0.4)"
+        column gap=8
+          text "Rename file" id=`${id}-title` testId=`${id}-title` role="heading" aria-level=2 font="-exact-headline"
+          input id=`${id}-name` testId=`${id}-name` aria-label="Name" value=name input=edited keycapture=firstKey
+          row gap=8 flex-wrap="wrap"
+            button "Save" id=`${id}-save` testId=`${id}-save` press=save
+            button "Cancel" id=`${id}-cancel` testId=`${id}-cancel` press=cancel keycapture=lastKey
+
+component Shortcuts
+  props
+    id: string
+    label: string
+  view
+    row
+      button label id=`${id}-trigger` testId=`${id}-trigger` commandfor=id command="show-modal" aria-haspopup="dialog"
+      dialog id=id testId=id role="dialog" aria-modal=true aria-label=label closedby="any"
+        column gap=8
+          text "Press / to search." testId=`${id}-text` role="paragraph"
+          button "Done" id=`${id}-done` testId=`${id}-done` commandfor=id command="close"
+
+component OwnPopupPage
+  state opens = ""
+  state closes = 0
+  state afters = 0
+  state renamed = ""
+  action changed(open: bool)
+    opens = `${opens}${open ? "open" : "closed"};`
+  action closed
+    closes = closes + 1
+  action rename(value: string)
+    renamed = `${renamed}[${value}]`
+  action pressedAfter
+    afters = afters + 1
+  view
+    column gap=8 padding=24
+      row gap=8 align-items="center" flex-wrap="wrap"
+        button "Before" id="own-before" testId="own-before"
+        Invite(id="invite", onOpenChange=changed)
+        Rename(id="rename", onRename=rename, onClose=closed)
+        button "After" id="own-after" testId="own-after" press=pressedAfter
+        Shortcuts(id="shortcuts", label="Help")
+      text opens testId="own-opens" aria-label="Invite changes"
+      text `${closes}` testId="own-closes" aria-label="Rename closes"
+      text renamed testId="own-renamed" aria-label="Renamed to"
+      text `${afters}` testId="own-afters" aria-label="Presses on After"
+
+component PinPage
+  state x = 0
+  state y = 0
+  state shown = false
+  state side = "bottom"
+  state arrowLeft = 0
+  action dropped(e: MouseEvent)
+    let map = frame("pin-map")
+    let pointed = e.clientX != 0 or e.clientY != 0
+    x = pointed ? round(e.clientX - map.x) : round(map.width / 2)
+    y = pointed ? round(e.clientY - map.y) : round(map.height / 2)
+    showPopover("pin-card", source="pin-anchor")
+  action toggled(e: ToggleEvent)
+    shown = e.newState == "open"
+  action measure
+    let anchor = frame("pin-anchor")
+    let card = frame("pin-card")
+    arrowLeft = max(0, min(card.width - 12, anchor.x + anchor.width / 2 - card.x - 6))
+    side = card.y >= anchor.y + anchor.height ? "bottom" : "top"
+  task placement when shown
+    every(frame, measure)
+  view
+    column padding=8 gap=8 min-height="100vh" box-sizing="border-box"
+      button id="pin-map" testId="pin-map" aria-label="Map" press=dropped position="relative" flex=1 min-height=0 padding=0 border-width=0 background-color="-exact-separator"
+        box id="pin-anchor" testId="pin-anchor" aria-hidden=true position="absolute" left=`${x}px` top=`${y}px` width=1 height=1 pointer-events="none"
+      column id="pin-card" testId="pin-card" popover="auto" role="dialog" aria-labelledby="pin-title" data-side=side toggle=toggled overflow="visible" position-area=popoverArea("bottom", "center") position-try-fallbacks=popoverFlips("bottom", "center") margin=0 margin-top=popoverMarginTop("bottom", "center", 8) margin-bottom=popoverMarginBottom("bottom", "center", 8) margin-left=popoverMarginLeft("bottom", "center", 8) margin-right=popoverMarginRight("bottom", "center", 8) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background"
+        box id="pin-arrow" testId="pin-arrow" aria-hidden=true position="absolute" top=(side == "bottom" ? "-6px" : "auto") bottom=(side == "top" ? "-6px" : "auto") left=`${arrowLeft}px` width=10 height=10 rotate="45deg" background-color="-exact-background" border-color="-exact-separator" border-style="solid" border-width=0 border-top-width=(side == "bottom" ? 1 : 0) border-left-width=(side == "bottom" ? 1 : 0) border-bottom-width=(side == "top" ? 1 : 0) border-right-width=(side == "top" ? 1 : 0)
+        text "Pin" id="pin-title" testId="pin-title" role="heading" aria-level=2 font="-exact-headline"
+        text `At ${x}, ${y}` testId="pin-at"
+        button "Done" id="pin-done" testId="pin-done" popovertarget="pin-card" popovertargetaction="hide"
+
+component LayerPage
+  state access = "Can view"
+  action chose(level: string)
+    access = level
+  view
+    row gap=8 padding=24 align-items="center"
+      button "Share" id="share-trigger" testId="share-trigger" popovertarget="share-panel" aria-haspopup="dialog"
+      column id="share-panel" testId="share-panel" popover="auto" role="dialog" aria-labelledby="share-title" position-area=popoverArea("bottom", "start") position-try-fallbacks=popoverFlips("bottom", "start") margin=0 margin-top=popoverMarginTop("bottom", "start", 4) margin-bottom=popoverMarginBottom("bottom", "start", 4) margin-left=popoverMarginLeft("bottom", "start", 4) margin-right=popoverMarginRight("bottom", "start", 4) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background"
+        text "Share" id="share-title" testId="share-title" role="heading" aria-level=2 font="-exact-headline"
+        text access testId="share-access-level"
+        button "Access" id="share-access" testId="share-access" popovertarget="share-menu" aria-haspopup="menu"
+        column id="share-menu" testId="share-menu" popover="auto" role="menu" aria-label="Access" position-area=popoverArea("bottom", "start") position-try-fallbacks=popoverFlips("bottom", "start") margin=0 margin-top=popoverMarginTop("bottom", "start", 4) margin-bottom=popoverMarginBottom("bottom", "start", 4) margin-left=popoverMarginLeft("bottom", "start", 4) margin-right=popoverMarginRight("bottom", "start", 4) padding=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background"
+          button "Can view" id="share-view" testId="share-view" popovertarget="share-menu" popovertargetaction="hide" press=chose("Can view")
+          button "Can edit" id="share-edit" testId="share-edit" popovertarget="share-menu" popovertargetaction="hide" press=chose("Can edit")
+      button "After" id="layer-after" testId="layer-after"

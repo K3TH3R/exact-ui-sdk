@@ -1,0 +1,26 @@
+routes nav
+  home "/" render=request
+
+component App
+  view
+    column testId="page-root" padding=24
+      Settings(id="settings", startOpen=true)
+
+component Settings
+  props
+    id: string
+    startOpen: bool
+  action enter
+    if startOpen
+      showModal(id)
+  task present key=true
+    change(enter)
+  view
+    row
+      button "Settings" id=`${id}-trigger` testId=`${id}-trigger` commandfor=id command="show-modal" aria-haspopup="dialog"
+      dialog id=id testId=id role="dialog" aria-modal=true aria-labelledby=`${id}-title` closedby="any" data-presentation="sheet" margin=0 top="auto" bottom=0 left=0 width="100%" max-width="100%" box-sizing="border-box" padding=16 border-width=0 border-top-left-radius=12 border-top-right-radius=12 background-color="-exact-background"
+        ::backdrop
+          background-color="rgba(0, 0, 0, 0.4)"
+        column gap=8
+          text "Settings" id=`${id}-title` testId=`${id}-title` role="heading" aria-level=2 font="-exact-headline"
+          button "Done" id=`${id}-done` testId=`${id}-done` commandfor=id command="close"

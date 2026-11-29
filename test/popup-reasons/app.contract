@@ -1,0 +1,191 @@
+use popoverArea, popoverFlips, popoverMarginBottom, popoverMarginLeft, popoverMarginRight, popoverMarginTop from "exact-ui-sdk/popover"
+
+shape PopupAttention
+  hasFocus: bool
+
+keyframes popupIn
+  from opacity=0 scale=0.96
+
+keyframes popupOut
+  to opacity=0 scale=0.96
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "popup-task"
+        TaskPage(startOpen=false)
+      else if page == "popup-task-open"
+        TaskPage(startOpen=true)
+      else if page == "popup-people"
+        PeoplePage()
+      else
+        button "Task recipe page" testId="page-popup-task" press=showPage("popup-task")
+        button "Task recipe page open from the start" testId="page-popup-task-open" press=showPage("popup-task-open")
+        button "People recipe page" testId="page-popup-people" press=showPage("popup-people")
+
+component Task
+  props
+    id: string
+    open: bool
+    modal: string
+    onOpenChange: action
+  slot
+  state returning = false
+  state fromTrigger = false
+  derive blocking = open and modal == "modal"
+  derive trapped = open and modal != "none"
+  action follow
+    if open
+      showPopover(`${id}-content`, source=`${id}-trigger`)
+      focus(`${id}-name`)
+    else if returning
+      returning = false
+      focus(`${id}-trigger`)
+  task opening key=open
+    change(follow)
+  action triggerDown
+    fromTrigger = true
+  action pressed
+    fromTrigger = false
+    returning = open
+    onOpenChange(not open, "trigger-press")
+  action pageDown
+    if fromTrigger
+      fromTrigger = false
+    else if open and not blocking
+      onOpenChange(false, "outside-press")
+  action backdropPressed
+    returning = true
+    onOpenChange(false, "outside-press")
+  action done
+    returning = true
+    onOpenChange(false, "close-press")
+  action keys(k: string)
+    if k == "Escape" and open
+      returning = true
+      onOpenChange(false, "escape-key")
+  action firstKey(k: string, e: KeyboardEvent)
+    if k == "Tab" and e.shiftKey and trapped
+      preventDefault()
+      focus(`${id}-done`)
+  action lastKey(k: string, e: KeyboardEvent)
+    if k == "Tab" and not e.shiftKey and trapped
+      preventDefault()
+      focus(`${id}-name`)
+  view
+    column position="relative" keycapture=keys
+      column id=`${id}-page` testId=`${id}-page` height="100vh" box-sizing="border-box" overflow=(blocking ? "hidden" : "auto") inert=blocking pointerdown=pageDown padding=24
+        column gap=8 flex-shrink=0
+          row
+            button "New task" id=`${id}-trigger` testId=`${id}-trigger` aria-haspopup="dialog" aria-expanded=open aria-controls=`${id}-content` pointerdown=triggerDown press=pressed
+          children
+      if blocking
+        box testId=`${id}-backdrop` aria-hidden=true position="absolute" inset=0 background-color="rgba(0, 0, 0, 0.4)" press=backdropPressed
+      if open
+        column id=`${id}-content` testId=`${id}-content` popover="manual" role="dialog" aria-labelledby=`${id}-title` aria-modal=blocking position-area=popoverArea("bottom", "start") position-try-fallbacks=popoverFlips("bottom", "start") margin=0 margin-top=popoverMarginTop("bottom", "start", 4) margin-bottom=popoverMarginBottom("bottom", "start", 4) margin-left=popoverMarginLeft("bottom", "start", 4) margin-right=popoverMarginRight("bottom", "start", 4) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" animation="popupIn 150ms ease-out both" -exact-exit-animation="popupOut 150ms ease-in both"
+          text "New task" id=`${id}-title` testId=`${id}-title` role="heading" aria-level=2 font="-exact-headline"
+          input id=`${id}-name` testId=`${id}-name` aria-label="Task name" keycapture=firstKey
+          button "Done" id=`${id}-done` testId=`${id}-done` press=done keycapture=lastKey
+
+component TaskPage
+  props
+    startOpen: bool
+  state open = startOpen
+  state modal = "none"
+  state locked = false
+  state heard = ""
+  state hits = 0
+  action changed(next: bool, reason: string)
+    heard = `${heard}${next ? "open" : "closed"} ${reason};`
+    if not locked
+      open = next
+  action modeKey(k: string)
+    if k == "F1" or k == "F2" or k == "F3"
+      preventDefault()
+      modal = k == "F1" ? "none" : k == "F2" ? "modal" : "trap"
+  action lock
+    locked = not locked
+  action hit
+    hits = hits + 1
+  view
+    column keycapture=modeKey
+      Task(id="task", open=open, modal=modal, onOpenChange=changed)
+        button (locked ? "Unlock" : "Lock") id="task-lock" testId="task-lock" press=lock
+        button "Page button" id="task-under" testId="task-under" min-height="6rem" press=hit
+        text heard testId="task-heard" aria-label="Task changes"
+        text `${hits}` testId="task-hits" aria-label="Presses on the page button"
+        box min-height="160vh"
+
+component People
+  props
+    id: string
+    names: string[]
+    onOpenChange: action
+  resource page = exactPage() as shape PopupAttention
+  state over = ""
+  state person = ""
+  state held = false
+  action hovered(who: string, now: bool)
+    if now
+      over = who
+    else if over == who
+      over = ""
+  action show(who: string, reason: string)
+    if person != ""
+      hidePopover(`${id}-card`)
+    person = who
+    showPopover(`${id}-card`, source=`${id}-${who}`)
+    onOpenChange(true, reason)
+  action shut(reason: string)
+    person = ""
+    held = false
+    hidePopover(`${id}-card`)
+    onOpenChange(false, reason)
+  action pressed(who: string)
+    if person == who and held
+      shut("trigger-press")
+    else if person == who
+      held = true
+    else
+      held = true
+      show(who, "trigger-press")
+  action enter
+    if over != "" and over != "card" and over != person
+      show(over, "trigger-hover")
+  action leave
+    if person != "" and not held and over == ""
+      shut("trigger-hover")
+  action attention
+    if person != "" and not page.hasFocus
+      shut("window-blur")
+  action toggled(e: ToggleEvent)
+    if e.newState == "closed" and person != ""
+      person = ""
+      held = false
+      onOpenChange(false, "")
+  task hoverOpen when (over != "" and over != "card" and over != person)
+    after(300, enter)
+  task hoverClose when (over == "" and person != "" and not held)
+    after(300, leave)
+  task blur key=page.hasFocus
+    change(attention)
+  view
+    row gap=48
+      for name in names key=name
+        button name id=`${id}-${name}` testId=`${id}-${name}` aria-haspopup="dialog" aria-expanded=(person == name) aria-controls=`${id}-card` hover=hovered(name) press=pressed(name)
+      column id=`${id}-card` testId=`${id}-card` popover="auto" role="dialog" aria-labelledby=`${id}-name` hover=hovered("card") toggle=toggled position-area=popoverArea("bottom", "center") position-try-fallbacks=popoverFlips("bottom", "center") margin=0 margin-top=popoverMarginTop("bottom", "center", 4) margin-bottom=popoverMarginBottom("bottom", "center", 4) margin-left=popoverMarginLeft("bottom", "center", 4) margin-right=popoverMarginRight("bottom", "center", 4) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background"
+        text person id=`${id}-name` testId=`${id}-name` role="heading" aria-level=2 font="-exact-headline"
+        button "Message" id=`${id}-message` testId=`${id}-message`
+
+component PeoplePage
+  state heard = ""
+  action changed(next: bool, reason: string)
+    heard = `${heard}${next ? "open" : "closed"} ${reason};`
+  view
+    column gap=24 padding=24
+      People(id="people", names=["Ada", "Bea"], onOpenChange=changed)
+      text heard testId="people-heard" aria-label="People changes"
+      button "Other" id="people-other" testId="people-other"
