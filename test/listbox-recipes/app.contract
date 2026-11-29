@@ -1,0 +1,79 @@
+use Combobox, ComboboxOption from "exact-ui-sdk/combobox"
+use Listbox, ListboxOption, VirtualizedListbox from "exact-ui-sdk/listbox"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "listbox-search"
+        SearchPage()
+      else if page == "listbox-real"
+        RealPage()
+      else if page == "listbox-pages"
+        PagesPage()
+      else
+        button "Search page" testId="page-listbox-search" press=showPage("listbox-search")
+        button "Real focus page" testId="page-listbox-real" press=showPage("listbox-real")
+        button "Pages page" testId="page-listbox-pages" press=showPage("listbox-pages")
+
+fn fruitOption(label: string, disabled: bool): ComboboxOption = ComboboxOption(value=label.toLowerCase(), label=label, disabled=disabled, group="", keywords=[])
+fn fruits(): ComboboxOption[] = [fruitOption("Apple", false), fruitOption("Banana", false), fruitOption("Cherry", true), fruitOption("Date", false)]
+fn berryScore(label: string, query: string): number = label.toLowerCase().startsWith(query) ? 2 : label.toLowerCase().includes(query) ? 1 : 0
+fn rankedBerries(query: string): ComboboxOption[] = sortBy(["Apple", "Blueberry", "Raspberry"].map(b => fruitOption(b, false)).filter(o => berryScore(o.label, query.toLowerCase()) > 0), o => berryScore(o.label, query.toLowerCase()), "desc")
+fn listFruit(label: string): ListboxOption = ListboxOption(value=label.toLowerCase(), label=label, disabled=false, group="")
+
+component SearchPage
+  state value: string[] = []
+  state stopped: string[] = []
+  state query = ""
+  state ranked: string[] = []
+  state rankQuery = ""
+  action chose(next: string[])
+    value = next
+  action rankedAt(next: string[])
+    ranked = next
+  action rankTyped(next: string)
+    rankQuery = next
+  action stoppedAt(next: string[])
+    stopped = next
+  action typed(next: string)
+    query = next
+  action opened(open: bool)
+    stopped = stopped
+  view
+    column gap=8 testId="listbox-search-page"
+      Combobox(id="fruit", label="Fruit", placeholder="Search", value=value, options=fruits(), groups=[], multiple=false, filter="contains", autoHighlight="none", loop=true, keepQuery=false, maxSelected=0, disabled=false, readOnly=false, direction="ltr", empty="No fruit", triggerLabel="Show fruit", clearLabel="Clear", indicator="", side="bottom", align="start", maxHeight="12rem", onChange=chose, onQueryChange=typed, onOpenChange=opened)
+      text value.join(",") testId="fruit-value"
+      Combobox(id="berry", label="Fruit ranked", placeholder="Search", value=ranked, options=rankedBerries(rankQuery), groups=[], multiple=false, filter="none", autoHighlight="none", loop=true, keepQuery=false, maxSelected=0, disabled=false, readOnly=false, direction="ltr", empty="No fruit", triggerLabel="Show fruit", clearLabel="Clear", indicator="", side="bottom", align="start", maxHeight="12rem", onChange=rankedAt, onQueryChange=rankTyped, onOpenChange=opened)
+      Combobox(id="stop", label="Fruit that stops", placeholder="Search", value=stopped, options=fruits(), groups=[], multiple=false, filter="contains", autoHighlight="none", loop=false, keepQuery=false, maxSelected=0, disabled=false, readOnly=false, direction="ltr", empty="No fruit", triggerLabel="Show fruit", clearLabel="Clear", indicator="", side="bottom", align="start", maxHeight="12rem", onChange=stoppedAt, onQueryChange=typed, onOpenChange=opened)
+
+component RealPage
+  state value: string[] = []
+  action chose(next: string[])
+    value = next
+  view
+    column gap=8 testId="listbox-real-page"
+      Listbox(id="pick", label="Fruit", value=value, options=[listFruit("Apple"), listFruit("Banana"), listFruit("Cherry"), listFruit("Date")], groups=[], multiple=false, activation="manual", orientation="vertical", direction="ltr", loop=true, deselectable=false, virtualFocus=false, disabled=false, indicator="", maxHeight="12rem", onChange=chose)
+      text value.join(",") testId="pick-value"
+
+fn pageOptions(count: number): ListboxOption[] = range(count).map(i => ListboxOption(value=`item-${i}`, label=`Item ${i + 1}`, disabled=false, group=""))
+
+component PagesPage
+  state count = 4
+  state value: string[] = []
+  state highlight = "-"
+  state loads = 0
+  action chose(next: string[])
+    value = next
+  action heard(key: string, at: number)
+    highlight = `${key}@${at}`
+    if at == count - 1
+      count = count + 4
+      loads = loads + 1
+  view
+    column gap=8 testId="listbox-pages-page"
+      VirtualizedListbox(id="paged", label="Items", value=value, options=pageOptions(count), multiple=false, activation="manual", loop=false, deselectable=false, virtualFocus=true, disabled=false, indicator="", height="12rem", onChange=chose, onHighlight=heard)
+      text highlight testId="paged-highlight"
+      text `${count}|${loads}` testId="paged-count"

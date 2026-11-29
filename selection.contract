@@ -1,0 +1,64 @@
+shape SelectionRange
+  key: string
+  base: string[]
+  seen: string[]
+
+shape SelectionState
+  anchor: option<SelectionRange>
+  before: option<SelectionRange>
+
+shape SelectionStep
+  value: string[]
+  selection: SelectionState
+  changed: bool
+
+shape SelectionTag
+  key: string
+  mine: bool
+  at: number
+  held: bool
+
+shape SelectionSplit
+  mine: string[]
+  theirs: string[]
+
+fn selectionFresh(): SelectionState = SelectionState(anchor=none, before=none)
+fn selectionTagKey(tags: SelectionTag[], at: number): string = at < 0 ? "\u{0}" : match tags.at(at) { case some(t) => t.key, case none => "\u{0}" }
+fn selectionTagMine(tags: SelectionTag[], at: number): bool = at < 0 ? false : match tags.at(at) { case some(t) => t.mine, case none => false }
+fn selectionSorted(xs: string[], ys: string[]): SelectionTag[] = sortBy(ys.map((k, i) => SelectionTag(key=k, mine=false, at=i, held=false)).concat(xs.map((k, i) => SelectionTag(key=k, mine=true, at=i, held=false))), t => t.key)
+fn selectionPaired(sorted: SelectionTag[]): SelectionTag[] = sorted.map((t, p) => SelectionTag(t, held=(t.mine ? (selectionTagKey(sorted, p - 1) == t.key and not selectionTagMine(sorted, p - 1)) : (selectionTagKey(sorted, p + 1) == t.key and selectionTagMine(sorted, p + 1)))))
+fn selectionOnly(paired: SelectionTag[], mine: bool): string[] = sortBy(paired.filter(t => t.mine == mine and not t.held), t => t.at).map(t => t.key)
+fn selectionSplitOf(paired: SelectionTag[]): SelectionSplit = SelectionSplit(mine=selectionOnly(paired, true), theirs=selectionOnly(paired, false))
+fn selectionSplit(xs: string[], ys: string[]): SelectionSplit = selectionSplitOf(selectionPaired(selectionSorted(xs, ys)))
+fn selectionWithout(xs: string[], ys: string[]): string[] = ys.length == 0 or xs.length == 0 ? xs : selectionOnly(selectionPaired(selectionSorted(xs, ys)), true)
+fn selectionMarksOf(paired: SelectionTag[]): bool[] = sortBy(paired.filter(t => t.mine), t => t.at).map(t => t.held)
+fn selectionMarked(order: string[], value: string[]): bool[] = value.length == 0 ? order.map(k => false) : selectionMarksOf(selectionPaired(selectionSorted(order, value)))
+fn selectionSame(a: string[], b: string[]): bool = a.length == b.length and (a == b or sortBy(a, k => k) == sortBy(b, k => k))
+
+fn selectionBetweenAt(order: string[], from: number, to: number): string[] = from == -1 or to == -1 ? [] : order.slice(min(from, to), max(from, to) + 1)
+fn selectionBetween(order: string[], from: string, to: string): string[] = selectionBetweenAt(order, order.indexOf(from), order.indexOf(to))
+fn selectionJoined(base: string[], picked: string[]): string[] = base.concat(selectionWithout(picked, base))
+fn selectionSpan(order: string[], anchor: SelectionRange, to: string, additive: bool, locked: string[]): string[] = selectionJoined(additive ? anchor.base : [], selectionWithout(selectionBetween(order, anchor.key, to), locked))
+fn selectionToggled(value: string[], key: string): string[] = value.includes(key) ? value.filter(v => v != key) : value.concat([key])
+fn selectionAllFrom(value: string[], open: string[], split: SelectionSplit): string[] = open.length > 0 and split.mine.length == 0 ? split.theirs : value.concat(split.mine)
+fn selectionAllToggled(value: string[], open: string[]): string[] = value.length == 0 ? open : selectionAllFrom(value, open, selectionSplit(open, value))
+
+fn selectionHolds(r: option<SelectionRange>, value: string[]): option<SelectionRange> = match r { case some(a) => (selectionSame(a.seen, value) ? some(a) : none), case none => none }
+fn selectionCurrent(sel: SelectionState, value: string[]): option<SelectionRange> = match selectionHolds(sel.anchor, value) { case some(a) => some(a), case none => selectionHolds(sel.before, value) }
+fn selectionAnchorKey(sel: SelectionState, value: string[]): option<string> = match selectionCurrent(sel, value) { case some(a) => some(a.key), case none => none }
+fn selectionSetAnchor(sel: SelectionState, value: string[], key: option<string>): SelectionState = match key { case some(k) => SelectionState(anchor=some(SelectionRange(key=k, base=value, seen=value)), before=none), case none => selectionFresh() }
+fn selectionSeen(r: option<SelectionRange>, next: string[]): option<SelectionRange> = next.length == 0 ? none : match r { case some(a) => some(SelectionRange(a, seen=next)), case none => none }
+
+fn selectionIdle(value: string[], sel: SelectionState): SelectionStep = SelectionStep(value=value, selection=sel, changed=false)
+fn selectionAsked(next: string[], anchor: option<SelectionRange>, before: option<SelectionRange>): SelectionStep = SelectionStep(value=next, selection=SelectionState(anchor=anchor, before=before), changed=true)
+fn selectionReplaced(value: string[], sel: SelectionState, key: string): SelectionStep = value == [key] ? SelectionStep(value=value, selection=SelectionState(anchor=some(SelectionRange(key=key, base=[key], seen=value)), before=none), changed=false) : selectionAsked([key], some(SelectionRange(key=key, base=[key], seen=[key])), selectionCurrent(sel, value))
+fn selectionChoose(value: string[], sel: SelectionState, key: string, locked: string[]): SelectionStep = locked.includes(key) ? selectionIdle(value, sel) : selectionReplaced(value, sel, key)
+fn selectionFlipped(value: string[], sel: SelectionState, key: string, next: string[]): SelectionStep = selectionAsked(next, some(SelectionRange(key=key, base=next, seen=next)), selectionCurrent(sel, value))
+fn selectionToggle(value: string[], sel: SelectionState, key: string, multiple: bool, locked: string[]): SelectionStep = locked.includes(key) ? selectionIdle(value, sel) : (multiple or value == [key]) ? selectionFlipped(value, sel, key, selectionToggled(value, key)) : selectionReplaced(value, sel, key)
+fn selectionStart(sel: SelectionState, value: string[], order: string[], key: string, from: option<string>): SelectionRange = match selectionCurrent(sel, value) { case some(a) => (order.includes(a.key) ? a : SelectionRange(key=(match from { case some(f) => f, case none => key }), base=value, seen=value)), case none => SelectionRange(key=(match from { case some(f) => f, case none => key }), base=value, seen=value) }
+fn selectionExtendFrom(value: string[], start: SelectionRange, next: string[]): SelectionStep = next == value ? SelectionStep(value=value, selection=SelectionState(anchor=some(start), before=none), changed=false) : selectionAsked(next, selectionSeen(some(start), next), some(start))
+fn selectionExtendAt(value: string[], start: SelectionRange, order: string[], key: string, additive: bool, locked: string[]): SelectionStep = selectionExtendFrom(value, start, selectionSpan(order, start, key, additive, locked))
+fn selectionExtend(value: string[], sel: SelectionState, key: string, from: option<string>, additive: bool, multiple: bool, order: string[], locked: string[]): SelectionStep = multiple ? selectionExtendAt(value, selectionStart(sel, value, order, key, from), order, key, additive, locked) : selectionChoose(value, sel, key, locked)
+fn selectionAllAsked(next: string[], current: option<SelectionRange>): SelectionStep = selectionAsked(next, selectionSeen(current, next), current)
+fn selectionAllAt(value: string[], sel: SelectionState, next: string[]): SelectionStep = next == value ? selectionIdle(value, sel) : selectionAllAsked(next, selectionCurrent(sel, value))
+fn selectionToggleAll(value: string[], sel: SelectionState, multiple: bool, order: string[], locked: string[]): SelectionStep = multiple ? selectionAllAt(value, sel, selectionAllToggled(value, selectionWithout(order, locked))) : selectionIdle(value, sel)

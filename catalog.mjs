@@ -391,6 +391,9 @@ lines.push('', '## Other core package entry points', '', 'These exports also bel
 const { presetVariantsMatch } = await import(pathToFileURL(join(dir, 'date-picker-presets.mjs')).href);
 const stalePresets = presetVariantsMatch(readFileSync(join(dir, 'date-picker.contract'), 'utf8'));
 if (stalePresets.length) throw new Error(`${stalePresets.join(' and ')} in date-picker.contract differ from what date-picker-presets.mjs makes of DatePicker and DateRangePicker. Run node date-picker-presets.mjs --write.`);
+const { snippetDrift } = await import(pathToFileURL(join(dir, 'readme-snippets.mjs')).href);
+const drifted = snippetDrift(dir, readme);
+if (drifted.length) throw new Error(`README examples differ from the apps that check them:\n${drifted.join('\n')}`);
 const rendered = lines.join('\n') + '\n';
 const catalog = join(dir, 'CATALOG.md');
 const outputs = [[catalog, rendered], [join(dir, 'web_test_inputs.bzl'), webTestInputs]];

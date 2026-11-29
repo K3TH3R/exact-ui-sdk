@@ -1,0 +1,168 @@
+use Tree, TreeItem, TreeVisibleRow, toggleTreeChecked, treeBranches, treeCheckedStates, visibleTreeRows from "exact-ui-sdk/tree"
+use TreeCollection, TreeNode, TreePosition, createTreeCollection, treeCollectionLinked, treeCollectionLinks, treeCollectionAncestors, treeCollectionChildren, treeCollectionDescendants, treeCollectionHas, treeCollectionIsBranch, treeCollectionKeys, treeCollectionLevel, treeCollectionParent, treeCollectionPosition, treeCollectionSize, treeCollectionVisible, treeDataNodes, treeFromPaths from "exact-ui-sdk/tree-collection"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "tree-collection"
+        OutlinePage()
+      else if page == "tree-collection-paths"
+        PathsPage()
+      else if page == "tree-collection-data"
+        DataPage()
+      else if page == "tree-collection-large"
+        LargePage()
+      else if page == "tree-collection-rows"
+        RowsSizePage()
+      else if page == "tree-collection-corpus"
+        CorpusPage()
+      else
+        button "Tree collection outline page" testId="page-tree-collection" press=showPage("tree-collection")
+        button "Tree collection paths page" testId="page-tree-collection-paths" press=showPage("tree-collection-paths")
+        button "Tree collection data page" testId="page-tree-collection-data" press=showPage("tree-collection-data")
+        button "Tree collection of 2000 nodes page" testId="page-tree-collection-large" press=showPage("tree-collection-large")
+        button "Tree rows size page" testId="page-tree-collection-rows" press=showPage("tree-collection-rows")
+        button "Tree collection corpus page" testId="page-tree-collection-corpus" press=showPage("tree-collection-corpus")
+
+fn node(key: string, parent: string): TreeNode = TreeNode(key=key, parent=(parent == "" ? none : some(parent)), branch=false)
+fn emptyBranch(key: string, parent: string): TreeNode = TreeNode(key=key, parent=(parent == "" ? none : some(parent)), branch=true)
+fn placeText(p: TreePosition): string = `${p.index} of ${p.size}`
+fn outlineNodes(): TreeNode[] = [node("basics", ""), node("setup", "basics"), node("hello", "basics"), emptyBranch("extras", "")]
+
+component OutlinePage
+  state expanded: string[] = []
+  state value: string[] = []
+  action opened(next: string[])
+    expanded = next
+  action chose(next: string[])
+    value = next
+  action acted(key: string)
+    expanded = expanded
+  action expandAll()
+    expanded = ["basics", "extras"]
+  view
+    column gap=8 testId="tree-collection-page"
+      for outline in [createTreeCollection(outlineNodes())] key=0
+        Tree(id="outline", label="Guide", items=outline.outline, mode="single", value=value, expanded=expanded, checkable=false, checked=[], checkStrategy="leaf", activation="manual", expandOnPress=true, current="", disabled=false, focusableWhenDisabled=true, direction="ltr", onValueChange=chose, onExpandedChange=opened, onCheckedChange=chose, onAction=acted)
+        button "Expand all" testId="outline-expand-all" press=expandAll
+        for k in treeCollectionKeys(outline) key=k
+          text `${k}: level ${treeCollectionLevel(outline, k)}, ${placeText(treeCollectionPosition(outline, k))}${treeCollectionIsBranch(outline, k) ? ", branch" : ""}` testId=`outline-place-${k}`
+        text treeCollectionVisible(outline, expanded).join(",") testId="outline-visible"
+        text treeCollectionChildren(outline, none).join(",") testId="outline-top"
+        text treeCollectionChildren(outline, some("basics")).join(",") testId="outline-children"
+        text match treeCollectionParent(outline, "hello") { case some(p) => p, case none => "-" } testId="outline-parent"
+        text treeCollectionAncestors(outline, "hello").join(",") testId="outline-ancestors"
+        for odd in [createTreeCollection([emptyBranch("sales\u{1f}west", ""), emptyBranch("a,b", "sales\u{1f}west"), node("leaf", "a,b")])] key=0
+          text treeCollectionAncestors(odd, "leaf").map(k => encodeURIComponent(k)).join("+") testId="outline-odd-ancestors"
+        text treeCollectionDescendants(outline, "basics").join(",") testId="outline-descendants"
+        text `${treeCollectionSize(outline)}` testId="outline-size"
+        text `${treeCollectionHas(outline, "nope")}:${treeCollectionChildren(outline, some("nope")).length}:${placeText(treeCollectionPosition(outline, "nope"))}:${treeCollectionLevel(outline, "nope")}` testId="outline-unknown"
+      for loose in [createTreeCollection([node("b", "a"), node("a", ""), node("orphan", "missing")])] key=0
+        text `${treeCollectionChildren(loose, none).join(",")}|${treeCollectionChildren(loose, some("a")).join(",")}|${match treeCollectionParent(loose, "orphan") { case some(p) => p, case none => "-" }}` testId="loose"
+
+component PathsPage
+  state paths = "src/index.ts\nsrc/lib/util.ts\nREADME.md\nassets/"
+  state expanded: string[] = ["src", "src/lib", "assets"]
+  state value: string[] = []
+  action edited(next: string)
+    paths = next
+    expanded = treeBranches(treeFromPaths(next.split("\n")))
+  action opened(next: string[])
+    expanded = next
+  action chose(next: string[])
+    value = next
+  action acted(key: string)
+    expanded = expanded
+  view
+    column gap=8 testId="tree-collection-paths-page"
+      text "Paths" id="paths-label"
+      textarea id="paths" testId="paths" aria-labelledby="paths-label" value=paths input=edited width="100%" min-width=0 box-sizing="border-box"
+      for items in [treeFromPaths(paths.split("\n"))] key=0
+        Tree(id="files", label="Files", items=items, mode="single", value=value, expanded=expanded, checkable=false, checked=[], checkStrategy="leaf", activation="manual", expandOnPress=true, current="", disabled=false, focusableWhenDisabled=true, direction="ltr", onValueChange=chose, onExpandedChange=opened, onCheckedChange=chose, onAction=acted)
+        text items.map(i => `${i.value}>${i.label}>${i.level}>${i.branch ? 1 : 0}`).join(" ") testId="paths-outline" min-width=0 overflow-wrap="anywhere"
+
+fn dataItems(): TreeItem[] = [TreeItem(value="a", label="A", level=1, branch=true, disabled=false, href=""), TreeItem(value="a1", label="A1", level=2, branch=false, disabled=false, href=""), TreeItem(value="b", label="B", level=1, branch=true, disabled=false, href=""), TreeItem(value="c", label="C", level=1, branch=false, disabled=false, href="")]
+fn fruitNodes(): TreeNode[] = [node("fruit", ""), node("apple", "fruit"), node("pear", "fruit")]
+fn checkText(n: number): string = n == 2 ? "mixed" : n == 1 ? "checked" : "unchecked"
+
+component DataPage
+  view
+    column gap=8 testId="tree-collection-data-page"
+      for data in [createTreeCollection(treeDataNodes(dataItems()))] key=0
+        text `${treeCollectionKeys(data).join(",")}|${treeCollectionIsBranch(data, "b")}|${treeCollectionIsBranch(data, "c")}` testId="data-tree"
+        text treeDataNodes(dataItems()).map(n => `${n.key}>${match n.parent { case some(p) => p, case none => "-" }}>${n.branch ? 1 : 0}`).join(" ") testId="data-nodes"
+      for fruit in [createTreeCollection(fruitNodes())] key=0
+        text `${checkText(match treeCheckedStates(fruit.outline, ["apple"], "leaf").at(0) { case some(s) => s, case none => -1 })}|${toggleTreeChecked(fruit.outline, ["apple"], "fruit", "leaf", []).join(",")}` testId="fruit-checked"
+
+fn largeNodes(n: number): TreeNode[] = range(n).map(i => i < 30 ? node(`n${i}`, "") : node(`n${i}`, `n${floor((i - 30) / 3)}`))
+fn largePaths(n: number): string[] = range(n).map(i => `dir${i % 10}/sub${floor(i / 10) % 10}/file${i}.ts`)
+
+component LargePage
+  state expanded: string[] = ["n0", "n1", "n2"]
+  action more()
+    expanded = range(300).map(i => `n${i}`)
+  view
+    column gap=8 testId="tree-collection-large-page"
+      for links in [treeCollectionLinks(largeNodes(2000))] key=0
+        for big in [treeCollectionLinked(links)] key=0
+          text `${treeCollectionSize(big)}|${treeCollectionLevel(big, "n1999")}` testId="large-tree"
+          text `${treeCollectionVisible(big, expanded).length}` testId="large-visible"
+          text treeCollectionAncestors(big, "n1999").join(",") testId="large-ancestors"
+      for small in [createTreeCollection(largeNodes(1000))] key=0
+        text `${treeCollectionSize(small)}|${treeCollectionLevel(small, "n999")}` testId="large-one"
+      for files in [treeFromPaths(largePaths(800))] key=0
+        text `${files.length}|${files.filter(f => f.branch).length}|${files.filter(f => f.level == 1).length}` testId="large-paths"
+      button "Expand 300" testId="large-expand" press=more
+
+fn corpusField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn corpusList(text: string): string[] = text == "" ? [] : text.split(",")
+fn corpusNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn corpusNode(text: string): TreeNode = TreeNode(key=match text.split(">").at(0) { case some(k) => k, case none => "" }, parent=(match text.split(">").at(1) { case some(p) => (p == "-" ? none : some(p)), case none => none }), branch=(text.split(">").at(2) == some("1")))
+fn corpusNodes(text: string): TreeNode[] = text == "" ? [] : text.split(" ").map(t => corpusNode(t))
+fn corpusSets(text: string): string[][] = text.split(" ").map(t => corpusList(t))
+fn corpusKey(c: TreeCollection, k: string): string = [k, treeCollectionHas(c, k) ? "1" : "0", match treeCollectionParent(c, k) { case some(p) => p, case none => "-" }, `${treeCollectionLevel(c, k)}`, `${treeCollectionPosition(c, k).index}/${treeCollectionPosition(c, k).size}`, treeCollectionIsBranch(c, k) ? "1" : "0", treeCollectionChildren(c, some(k)).join(","), treeCollectionAncestors(c, k).join(","), treeCollectionDescendants(c, k).join(",")].join(":")
+fn corpusAnswer(line: string, c: TreeCollection): string = [`${treeCollectionSize(c)}`, treeCollectionKeys(c).join(","), treeCollectionChildren(c, none).join(","), corpusList(corpusField(line, 1)).map(k => corpusKey(c, k)).join(" "), corpusSets(corpusField(line, 2)).map(e => treeCollectionVisible(c, e).join(",")).join(" ")].join("\u{1f}")
+fn corpusItem(text: string): TreeItem = TreeItem(value=match text.split(">").at(0) { case some(v) => v, case none => "" }, label=match text.split(">").at(1) { case some(l) => l, case none => "" }, level=corpusNumber(match text.split(">").at(2) { case some(l) => l, case none => "" }), branch=(text.split(">").at(3) == some("1")), disabled=false, href="")
+fn corpusOutline(items: TreeItem[]): string = items.map(i => `${i.value}>${i.label}>${i.level}>${i.branch ? 1 : 0}`).join(" ")
+
+component CorpusPage
+  state corpus = ""
+  state data = ""
+  state paths = ""
+  action fed(text: string)
+    corpus = text
+  action dataFed(text: string)
+    data = text
+  action pathsFed(text: string)
+    paths = text
+  view
+    column gap=4
+      textarea id="tree-collection-corpus" testId="tree-collection-corpus" aria-label="Tree collection corpus" value=corpus input=fed width="100%" min-width=0 box-sizing="border-box"
+      textarea id="tree-data-corpus" testId="tree-data-corpus" aria-label="Tree data corpus" value=data input=dataFed width="100%" min-width=0 box-sizing="border-box"
+      textarea id="tree-paths-corpus" testId="tree-paths-corpus" aria-label="Tree paths corpus" value=paths input=pathsFed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        for c in [createTreeCollection(corpusNodes(corpusField(line, 0)))] key=i
+          text corpusAnswer(line, c) testId=`tree-collection-corpus-${i}`
+      for line, i in (data == "" ? [] : data.split("\u{1c}")) key=i
+        text treeDataNodes(line.split(" ").map(t => corpusItem(t))).map(n => `${n.key}>${match n.parent { case some(p) => p, case none => "-" }}>${n.branch ? 1 : 0}`).join(" ") testId=`tree-data-corpus-${i}`
+      for line, i in (paths == "" ? [] : paths.split("\u{1c}")) key=i
+        text corpusOutline(treeFromPaths(line.split("\u{1d}"))) testId=`tree-paths-corpus-${i}`
+
+fn sizeRow(r: TreeVisibleRow): string = `${r.value}@${r.parent}@${r.level}@${r.index}`
+fn sizeEnds(rows: TreeVisibleRow[]): string = rows.length == 0 ? "none" : [rows.length.toString(), match rows.at(1) { case some(r) => sizeRow(r), case none => "" }, match rows.at(-1) { case some(r) => sizeRow(r), case none => "" }].join(" ")
+
+component RowsSizePage
+  state four = range(6000).map(i => TreeItem(value=`f${i}`, label=`f${i}`, level=(i % 4) + 1, branch=false, disabled=false, href=""))
+  state fourOpen = range(6000).filter(i => i % 4 != 3).map(i => `f${i}`)
+  state ten = range(5000).map(i => TreeItem(value=`t${i}`, label=`t${i}`, level=(i % 10) + 1, branch=false, disabled=false, href=""))
+  state tenOpen = range(5000).filter(i => i % 10 != 9 and i != 4995).map(i => `t${i}`)
+  state chain = range(2500).map(i => TreeItem(value=`c${i}`, label=`c${i}`, level=i + 1, branch=false, disabled=false, href=""))
+  state chainOpen = range(2500).filter(i => i != 2000).map(i => `c${i}`)
+  view
+    column gap=4 align-items="start"
+      text sizeEnds(visibleTreeRows(four, fourOpen)) testId="size-four"
+      text sizeEnds(visibleTreeRows(ten, tenOpen)) testId="size-ten"
+      text sizeEnds(visibleTreeRows(chain, chainOpen)) testId="size-chain"

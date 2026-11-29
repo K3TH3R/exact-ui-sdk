@@ -1,0 +1,117 @@
+use GridCell, GridMove, gridCell, gridKeyWith from "./grid-focus.contract"
+
+shape CellRange
+  anchor: GridCell
+  end: GridCell
+
+shape CellBounds
+  top: number
+  left: number
+  bottom: number
+  right: number
+
+shape CellRangeChange
+  changes: bool
+  range: option<CellRange>
+
+shape CellRangeKey
+  handled: bool
+  prevent: bool
+  changes: bool
+  range: option<CellRange>
+  moves: bool
+  to: GridCell
+  message: string
+
+shape CellRangeAttrs
+  selected: bool
+  marked: option<string>
+  edge: option<string>
+
+shape CellRangePress
+  focus: bool
+  drag: bool
+  prevent: bool
+  changes: bool
+  range: option<CellRange>
+
+fn cellRange(anchor: GridCell, end: GridCell): CellRange = CellRange(anchor=anchor, end=end)
+fn cellBoundsOf(r: CellRange): CellBounds = CellBounds(top=min(r.anchor.row, r.end.row), left=min(r.anchor.col, r.end.col), bottom=max(r.anchor.row, r.end.row), right=max(r.anchor.col, r.end.col))
+fn cellRangeBounds(range: option<CellRange>, active: option<GridCell>): option<CellBounds> = match range { case some(r) => some(cellBoundsOf(r)), case none => match active { case some(a) => some(CellBounds(top=a.row, left=a.col, bottom=a.row, right=a.col)), case none => none } }
+fn cellBoundsHold(b: option<CellBounds>, cell: GridCell): bool = match b { case some(x) => cell.row >= x.top and cell.row <= x.bottom and cell.col >= x.left and cell.col <= x.right, case none => false }
+fn cellRangeContains(range: option<CellRange>, active: option<GridCell>, cell: GridCell): bool = cellBoundsHold(cellRangeBounds(range, active), cell)
+fn cellRangeEdges(b: CellBounds, cell: GridCell): string = [cell.row == b.top ? "top" : "", cell.col == b.right ? "right" : "", cell.row == b.bottom ? "bottom" : "", cell.col == b.left ? "left" : ""].filter(s => s != "").join(" ")
+fn cellRangeAttrsIn(b: CellBounds, cell: GridCell): CellRangeAttrs = cellBoundsHold(some(b), cell) ? CellRangeAttrs(selected=true, marked=some(""), edge=(cellRangeEdges(b, cell) == "" ? none : some(cellRangeEdges(b, cell)))) : CellRangeAttrs(selected=false, marked=none, edge=none)
+fn cellRangeAttrs(range: option<CellRange>, cell: GridCell): CellRangeAttrs = match range { case some(r) => cellRangeAttrsIn(cellBoundsOf(r), cell), case none => CellRangeAttrs(selected=false, marked=none, edge=none) }
+
+fn cellRangeClamp(cell: GridCell, rows: number, cols: number): GridCell = GridCell(row=max(0, min(rows - 1, cell.row)), col=max(0, min(cols - 1, cell.col)))
+fn cellRangeClamped(r: option<CellRange>, rows: number, cols: number): option<CellRange> = match r { case some(x) => some(CellRange(anchor=cellRangeClamp(x.anchor, rows, cols), end=cellRangeClamp(x.end, rows, cols))), case none => none }
+fn cellRangeChanged(current: option<CellRange>, next: option<CellRange>): CellRangeChange = CellRangeChange(changes=(next != current), range=(next != current ? next : current))
+fn cellRangeSelect(current: option<CellRange>, next: option<CellRange>, rows: number, cols: number): CellRangeChange = cellRangeChanged(current, cellRangeClamped(next, rows, cols))
+fn cellRangeAll(current: option<CellRange>, rows: number, cols: number): CellRangeChange = cellRangeSelect(current, some(CellRange(anchor=gridCell(0, 0), end=gridCell(rows - 1, cols - 1))), rows, cols)
+fn cellRangeRows(current: option<CellRange>, from: number, to: number, rows: number, cols: number): CellRangeChange = cellRangeSelect(current, some(CellRange(anchor=gridCell(from, 0), end=gridCell(to, cols - 1))), rows, cols)
+fn cellRangeColumns(current: option<CellRange>, from: number, to: number, rows: number, cols: number): CellRangeChange = cellRangeSelect(current, some(CellRange(anchor=gridCell(0, from), end=gridCell(rows - 1, to))), rows, cols)
+
+fn cellRangeMessage(b: CellBounds): string = (b.bottom - b.top + 1) * (b.right - b.left + 1) == 1 ? "1 cell selected" : `${b.bottom - b.top + 1} ${b.bottom == b.top ? "row" : "rows"} by ${b.right - b.left + 1} ${b.right == b.left ? "column" : "columns"} selected`
+fn cellRangeSaid(range: option<CellRange>, active: option<GridCell>): string = match cellRangeBounds(range, active) { case some(b) => cellRangeMessage(b), case none => "" }
+
+fn cellRangeKeyDone(current: option<CellRange>, active: option<GridCell>, c: CellRangeChange): CellRangeKey = CellRangeKey(handled=true, prevent=true, changes=c.changes, range=c.range, moves=false, to=gridCell(-1, -1), message=(c.changes ? cellRangeSaid(c.range, active) : ""))
+fn cellRangeDone(current: option<CellRange>, active: option<GridCell>, next: option<CellRange>, rows: number, cols: number): CellRangeKey = cellRangeKeyDone(current, active, cellRangeSelect(current, next, rows, cols))
+fn cellRangeLeft(current: option<CellRange>): CellRangeKey = CellRangeKey(handled=false, prevent=false, changes=false, range=current, moves=false, to=gridCell(-1, -1), message="")
+fn cellRangeGrid(current: option<CellRange>, m: GridMove): CellRangeKey = m.moves ? CellRangeKey(handled=true, prevent=true, changes=(current != none), range=none, moves=true, to=m.to, message="") : CellRangeKey(cellRangeLeft(current), prevent=m.handled)
+fn cellRangeFar(to: number, edge: number, mod: bool): number = mod ? edge : to
+fn cellRangeTarget(end: GridCell, k: string, mod: bool, rtl: bool, rows: number, cols: number): option<GridCell> = k == "ArrowUp" ? some(gridCell(cellRangeFar(end.row - 1, 0, mod), end.col)) : k == "ArrowDown" ? some(gridCell(cellRangeFar(end.row + 1, rows - 1, mod), end.col)) : k == "ArrowLeft" ? some(gridCell(end.row, cellRangeFar(end.col + (rtl ? 1 : -1), (rtl ? cols - 1 : 0), mod))) : k == "ArrowRight" ? some(gridCell(end.row, cellRangeFar(end.col + (rtl ? -1 : 1), (rtl ? 0 : cols - 1), mod))) : k == "Home" ? some(mod ? gridCell(0, 0) : gridCell(end.row, 0)) : k == "End" ? some(mod ? gridCell(rows - 1, cols - 1) : gridCell(end.row, cols - 1)) : none
+fn cellRangeGrown(anchor: GridCell, to: GridCell): option<CellRange> = anchor == to ? none : some(CellRange(anchor=anchor, end=to))
+fn cellRangeShifted(current: option<CellRange>, active: option<GridCell>, from: GridCell, target: option<GridCell>, m: GridMove, rows: number, cols: number): CellRangeKey = match target { case some(t) => cellRangeDone(current, active, cellRangeGrown((match current { case some(r) => r.anchor, case none => from }), cellRangeClamp(t, rows, cols)), rows, cols), case none => cellRangeGrid(current, m) }
+fn cellRangeEnd(current: option<CellRange>, from: GridCell): GridCell = match current { case some(r) => r.end, case none => from }
+fn cellRangeTop(current: option<CellRange>, from: GridCell): CellBounds = match current { case some(r) => cellBoundsOf(r), case none => CellBounds(top=from.row, left=from.col, bottom=from.row, right=from.col) }
+fn cellRangeKeyFrom(current: option<CellRange>, active: option<GridCell>, from: GridCell, k: string, mod: bool, shift: bool, rtl: bool, rows: number, cols: number, m: GridMove): CellRangeKey = (mod and not shift and k.toLowerCase() == "a") ? cellRangeDone(current, active, some(CellRange(anchor=gridCell(0, 0), end=gridCell(rows - 1, cols - 1))), rows, cols) : (k == " " and shift and not mod) ? cellRangeDone(current, active, some(CellRange(anchor=gridCell(cellRangeTop(current, from).top, 0), end=gridCell(cellRangeTop(current, from).bottom, cols - 1))), rows, cols) : (k == " " and mod and not shift) ? cellRangeDone(current, active, some(CellRange(anchor=gridCell(0, cellRangeTop(current, from).left), end=gridCell(rows - 1, cellRangeTop(current, from).right))), rows, cols) : (k == "Escape" and current != none) ? cellRangeDone(current, active, none, rows, cols) : shift ? cellRangeShifted(current, active, from, cellRangeTarget(cellRangeEnd(current, from), k, mod, rtl, rows, cols), m, rows, cols) : cellRangeGrid(current, m)
+fn cellRangeKeyWith(current: option<CellRange>, active: option<GridCell>, k: string, ctrl: bool, alt: bool, shift: bool, rtl: bool, rows: number, cols: number, page: number, disabled: GridCell[]): CellRangeKey = alt ? cellRangeLeft(current) : cellRangeKeyFrom(current, active, (match active { case some(a) => a, case none => gridCell(0, 0) }), k, ctrl, shift, rtl, rows, cols, gridKeyWith(active, k, ctrl, false, shift, rtl, rows, cols, page, disabled))
+fn cellRangeKey(current: option<CellRange>, active: option<GridCell>, k: string, e: KeyboardEvent, rtl: bool, rows: number, cols: number, page: number, disabled: GridCell[]): CellRangeKey = cellRangeKeyWith(current, active, k, e.ctrlKey or e.metaKey, e.altKey, e.shiftKey, rtl, rows, cols, page, disabled)
+
+fn cellRangePressed(current: option<CellRange>, active: option<GridCell>, cell: GridCell, shift: bool): CellRangePress = match active { case some(a) => (shift ? CellRangePress(focus=false, drag=false, prevent=true, changes=(some(CellRange(anchor=(match current { case some(r) => r.anchor, case none => a }), end=cell)) != current), range=some(CellRange(anchor=(match current { case some(r) => r.anchor, case none => a }), end=cell))) : CellRangePress(focus=true, drag=true, prevent=false, changes=(current != none), range=none)), case none => CellRangePress(focus=true, drag=true, prevent=false, changes=(current != none), range=none) }
+fn cellRangePainted(current: option<CellRange>, start: GridCell, hit: GridCell): CellRangeChange = cellRangeChanged(current, start == hit ? none : some(CellRange(anchor=start, end=hit)))
+
+fn cellsQuoted(value: string): string = (value.includes("\t") or value.includes("\n") or value.includes("\u{d}") or value.includes("\"")) ? `"${value.replaceAll("\"", "\"\"")}"` : value
+fn cellsToText(rows: string[][]): string = rows.map(row => row.map(v => cellsQuoted(v)).join("\t")).join("\n")
+fn cellRangeRowAt(cells: string[][], at: number): string[] = match cells.at(at) { case some(r) => r, case none => [] }
+fn cellRangeValueAt(row: string[], at: number): string = match row.at(at) { case some(v) => v, case none => "" }
+fn cellRangeTextIn(b: CellBounds, cells: string[][]): string = cellsToText(range(b.bottom - b.top + 1).map(r => range(b.right - b.left + 1).map(c => cellRangeValueAt(cellRangeRowAt(cells, b.top + r), b.left + c))))
+fn cellRangeText(range: option<CellRange>, active: option<GridCell>, cells: string[][]): string = match cellRangeBounds(range, active) { case some(b) => cellRangeTextIn(b, cells), case none => "" }
+
+fn cellsP5(s: number): number = s == 0 ? 1 : s == 1 ? 5 : s == 2 ? 25 : s == 3 ? 125 : 625
+fn cellsApply(f: number, s: number): number = floor(f / cellsP5(s)) % 5
+fn cellsCompose(g: number, f: number): number = cellsApply(g, cellsApply(f, 0)) + 5 * cellsApply(g, cellsApply(f, 1)) + 25 * cellsApply(g, cellsApply(f, 2)) + 125 * cellsApply(g, cellsApply(f, 3)) + 625 * cellsApply(g, cellsApply(f, 4))
+fn cellsNumAt(xs: number[], at: number): number = match xs.at(at) { case some(x) => x, case none => 0 }
+fn cellsPartAt(parts: string[], at: number): string = match parts.at(at) { case some(p) => p, case none => "" }
+fn cellsBreaks(p: string): bool = p.includes("\t") or p.includes("\n") or p.includes("\u{d}")
+fn cellsEndsBreak(p: string): bool = p.endsWith("\t") or p.endsWith("\n") or p.endsWith("\u{d}")
+fn cellsPlain(p: string, s: number): number = cellsBreaks(p) ? (cellsEndsBreak(p) ? 0 : 1) : (p == "" ? s : 1)
+fn cellsAfterPart(p: string, s: number): number = s <= 1 ? cellsPlain(p, s) : s == 2 ? (p == "" ? 2 : 3) : s
+fn cellsAfterQuote(s: number, escapes: bool): number = s == 0 ? 2 : s == 1 ? 1 : s == 2 ? (escapes ? 4 : 0) : s == 3 ? (escapes ? 4 : 1) : 3
+fn cellsStepOf(p: string, escapes: bool): number = cellsAfterPart(p, cellsAfterQuote(0, escapes)) + 5 * cellsAfterPart(p, cellsAfterQuote(1, escapes)) + 25 * cellsAfterPart(p, cellsAfterQuote(2, escapes)) + 125 * cellsAfterPart(p, cellsAfterQuote(3, escapes)) + 625 * cellsAfterPart(p, cellsAfterQuote(4, escapes))
+fn cellsEscapes(parts: string[], j: number): bool = cellsPartAt(parts, j + 1) == "" and j + 2 < parts.length
+fn cellsSteps(parts: string[]): number[] = range(parts.length - 1).map(j => cellsStepOf(cellsPartAt(parts, j + 1), cellsEscapes(parts, j)))
+fn cellsRound(fs: number[], step: number): number[] = fs.map((f, j) => j >= step ? cellsCompose(f, cellsNumAt(fs, j - step)) : f)
+fn cellsScan13(fs: number[], k: number): number[] = k <= 8192 ? fs : cellsRound(fs, 8192)
+fn cellsScan12(fs: number[], k: number): number[] = k <= 4096 ? fs : cellsScan13(cellsRound(fs, 4096), k)
+fn cellsScan11(fs: number[], k: number): number[] = k <= 2048 ? fs : cellsScan12(cellsRound(fs, 2048), k)
+fn cellsScan10(fs: number[], k: number): number[] = k <= 1024 ? fs : cellsScan11(cellsRound(fs, 1024), k)
+fn cellsScan9(fs: number[], k: number): number[] = k <= 512 ? fs : cellsScan10(cellsRound(fs, 512), k)
+fn cellsScan8(fs: number[], k: number): number[] = k <= 256 ? fs : cellsScan9(cellsRound(fs, 256), k)
+fn cellsScan7(fs: number[], k: number): number[] = k <= 128 ? fs : cellsScan8(cellsRound(fs, 128), k)
+fn cellsScan6(fs: number[], k: number): number[] = k <= 64 ? fs : cellsScan7(cellsRound(fs, 64), k)
+fn cellsScan5(fs: number[], k: number): number[] = k <= 32 ? fs : cellsScan6(cellsRound(fs, 32), k)
+fn cellsScan4(fs: number[], k: number): number[] = k <= 16 ? fs : cellsScan5(cellsRound(fs, 16), k)
+fn cellsScan3(fs: number[], k: number): number[] = k <= 8 ? fs : cellsScan4(cellsRound(fs, 8), k)
+fn cellsScan2(fs: number[], k: number): number[] = k <= 4 ? fs : cellsScan3(cellsRound(fs, 4), k)
+fn cellsScan1(fs: number[], k: number): number[] = k <= 2 ? fs : cellsScan2(cellsRound(fs, 2), k)
+fn cellsScan(fs: number[]): number[] = fs.length <= 1 ? fs : cellsScan1(cellsRound(fs, 1), fs.length)
+fn cellsBefore(scanned: number[], first: number, j: number): number = j == 0 ? first : cellsApply(cellsNumAt(scanned, j - 1), first)
+fn cellsUnquoted(p: string): string = p.replaceAll("\u{d}\n", "\u{f8ff}").replaceAll("\u{d}", "\u{f8ff}").replaceAll("\n", "\u{f8ff}").replaceAll("\t", "\u{f8fe}")
+fn cellsQuoteText(s: number, escapes: bool): string = s == 1 ? "\"" : (s == 2 or s == 3) and escapes ? "\"" : ""
+fn cellsPiece(parts: string[], s: number, j: number): string = `${cellsQuoteText(s, cellsEscapes(parts, j))}${cellsAfterQuote(s, cellsEscapes(parts, j)) >= 2 ? cellsPartAt(parts, j + 1) : cellsUnquoted(cellsPartAt(parts, j + 1))}`
+fn cellsDecodedFrom(parts: string[], scanned: number[], first: number): string = `${cellsUnquoted(cellsPartAt(parts, 0))}${range(parts.length - 1).map(j => cellsPiece(parts, cellsBefore(scanned, first, j), j)).join("")}`
+fn cellsDecoded(parts: string[]): string = parts.length == 1 ? cellsUnquoted(cellsPartAt(parts, 0)) : cellsDecodedFrom(parts, cellsScan(cellsSteps(parts)), cellsPlain(cellsPartAt(parts, 0), 0))
+fn cellsRowsOf(rows: string[][]): string[][] = rows.length > 1 and rows.at(-1) == some([""]) ? rows.slice(0, rows.length - 1) : rows
+fn textToCells(text: string): string[][] = cellsRowsOf(cellsDecoded(text.split("\"")).split("\u{f8ff}").map(r => r.split("\u{f8fe}")))

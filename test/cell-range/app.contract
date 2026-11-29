@@ -1,0 +1,263 @@
+use GridCell, gridCell, gridFirst, gridTabIndex from "exact-ui-sdk/grid-focus"
+use CellBounds, CellRange, CellRangeAttrs, CellRangeChange, CellRangeKey, cellBoundsOf, cellRange, cellRangeAll, cellRangeAttrs, cellRangeBounds, cellRangeColumns, cellRangeContains, cellRangeKeyWith, cellRangeMessage, cellRangePainted, cellRangePressed, cellRangeRows, cellRangeSelect, cellRangeText, cellsToText, textToCells from "exact-ui-sdk/cell-range"
+use Announcements, Announcer, announce, announcer from "exact-ui-sdk/announce"
+
+component Fixture
+  state page = "all"
+  state size = 10
+  state said = announcer()
+  action showPage(name: string)
+    page = name
+  action say(text: string)
+    said = announce(said, text, "polite", performanceNow())
+  action heard(next: Announcer)
+    said = next
+  action showFanout(n: number)
+    size = n
+    page = "cell-range-fanout"
+  view
+    column testId="page-root"
+      Announcements(id="sheet-announcements", announcer=said, onChange=heard)
+      if page == "cell-range"
+        SheetPage(onSay=say)
+      else if page == "cell-range-code"
+        CodePage()
+      else if page == "cell-range-fanout"
+        FanoutPage(n=size, onSay=say)
+      else if page == "cell-range-corpus"
+        CorpusPage()
+      else if page == "cell-range-text-corpus"
+        TextCorpusPage()
+      else
+        button "Cell range sheet page" testId="page-cell-range" press=showPage("cell-range")
+        button "Cell range from code page" testId="page-cell-range-code" press=showPage("cell-range-code")
+        button "Cell range grid of 10 cells" testId="page-cell-range-fanout-10" press=showFanout(10)
+        button "Cell range grid of 500 cells" testId="page-cell-range-fanout-500" press=showFanout(500)
+        button "Cell range grid of 2000 cells" testId="page-cell-range-fanout-2000" press=showFanout(2000)
+        button "Cell range corpus page" testId="page-cell-range-corpus" press=showPage("cell-range-corpus")
+        button "Cell text corpus page" testId="page-cell-range-text-corpus" press=showPage("cell-range-text-corpus")
+
+fn sheetValues(rows: number, cols: number): string[][] = range(rows).map(r => range(cols).map(c => `${(r * 7 + c * 3) % 20}`))
+fn sheetRowAt(cells: string[][], at: number): string[] = match cells.at(at) { case some(r) => r, case none => [] }
+fn sheetValueAt(cells: string[][], r: number, c: number): string = match sheetRowAt(cells, r).at(c) { case some(v) => v, case none => "" }
+fn sheetNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn sheetTotalIn(b: option<CellBounds>, cells: string[][]): number = match b { case some(x) => sum(range(x.bottom - x.top + 1).map(r => sum(range(x.right - x.left + 1).map(c => sheetNumber(sheetValueAt(cells, x.top + r, x.left + c)))))), case none => 0 }
+fn sheetHit(id: string, hit: option<string>): option<GridCell> = match hit { case some(h) => (h.startsWith(`${id}-`) ? sheetCellOf(h.slice(id.length + 1).split("-")) : none), case none => none }
+fn sheetCellOf(parts: string[]): option<GridCell> = parts.length == 2 ? match parseNumber(match parts.at(0) { case some(p) => p, case none => "" }) { case some(r) => match parseNumber(match parts.at(1) { case some(p) => p, case none => "" }) { case some(c) => some(gridCell(r, c)), case none => none }, case none => none } : none
+fn sheetPasted(cells: string[][], b: CellBounds, rows: string[][]): string[][] = cells.map((row, r) => row.map((v, c) => (r >= b.top and c >= b.left and r - b.top < rows.length and c - b.left < sheetRowAt(rows, r - b.top).length) ? sheetValueAt(rows, r - b.top, c - b.left) : v))
+fn sheetLabel(r: number, c: number): string = `${"ABCDEFGHIJ".slice(c, c + 1)}${r + 1}`
+
+component Sheet
+  props
+    id: string
+    rows: number
+    cols: number
+    rtl: bool
+    onSay: action
+  state shCells: string[][] = sheetValues(rows, cols)
+  state shActive: option<GridCell> = none
+  state shRange: option<CellRange> = none
+  state shDrag: option<GridCell> = none
+  state shCopied = ""
+  action shKey(shR: number, shC: number, k: string, e: KeyboardEvent)
+    let shStep = cellRangeKeyWith(shRange, shActive, k, e.ctrlKey or e.metaKey, e.altKey, e.shiftKey, rtl, rows, cols, 10, [])
+    if shStep.prevent
+      preventDefault()
+    if shStep.changes
+      shRange = shStep.range
+    if shStep.moves
+      shActive = some(shStep.to)
+      focus(`${id}-${shStep.to.row}-${shStep.to.col}`)
+    if shStep.message != ""
+      onSay(shStep.message)
+  action shDown(shR: number, shC: number, e: PointerEvent)
+    if e.button == 0
+      let shPress = cellRangePressed(shRange, shActive, gridCell(shR, shC), e.shiftKey)
+      if shPress.prevent
+        preventDefault()
+      if shPress.changes
+        shRange = shPress.range
+      if shPress.focus
+        shActive = some(gridCell(shR, shC))
+        focus(`${id}-${shR}-${shC}`)
+      shDrag = shPress.drag ? some(gridCell(shR, shC)) : none
+  action shMove(shR: number, shC: number, e: PointerEvent)
+    match shDrag
+      case some(shStart)
+        match sheetHit(id, elementFromPoint(e.clientX, e.clientY))
+          case some(shAt)
+            let shPaint = cellRangePainted(shRange, shStart, shAt)
+            if shPaint.changes
+              shRange = shPaint.range
+          case none
+            shDrag = shDrag
+      case none
+        shDrag = none
+  action shUp(shR: number, shC: number)
+    shDrag = none
+  action shFocused(shR: number, shC: number)
+    if shActive != some(gridCell(shR, shC))
+      shActive = some(gridCell(shR, shC))
+  action shCopy(e: ClipboardEvent)
+    preventDefault()
+    shCopied = cellRangeText(shRange, shActive, shCells)
+    copyText(cellRangeText(shRange, shActive, shCells))
+  action shPaste(e: ClipboardEvent)
+    preventDefault()
+    match cellRangeBounds(shRange, shActive)
+      case some(shAt)
+        shCells = sheetPasted(shCells, shAt, textToCells(e.text))
+      case none
+        shCells = shCells
+  view
+    column gap=4
+      text "Sheet" id=`${id}-label`
+      for shFirst in [gridFirst(rows, cols, [])] key=0
+        column max-width="100%" overflow="auto"
+          column role="grid" aria-labelledby=`${id}-label` testId=id gap=2 min-width="max-content" touch-action="none" user-select="none" copy=shCopy paste=shPaste
+            for r in range(rows) key=r
+              row role="row" gap=2
+                for c in range(cols) key=c
+                  for at in [cellRangeAttrs(shRange, gridCell(r, c))] key=0
+                    text sheetValueAt(shCells, r, c) role="gridcell" aria-label=`${sheetLabel(r, c)} ${sheetValueAt(shCells, r, c)}` id=`${id}-${r}-${c}` testId=`${id}-${r}-${c}` tabindex=gridTabIndex(shActive, shFirst, gridCell(r, c)) aria-selected=at.selected data-selected=at.marked data-range-edge=at.edge key=shKey(r, c) focus=shFocused(r, c) pointerdown=shDown(r, c) pointermove=shMove(r, c) pointerup=shUp(r, c) pointercancel=shUp(r, c) padding=4 min-width="2.5rem" text-align="end" background-color=(at.selected ? "Highlight" : "transparent") color=(at.selected ? "HighlightText" : "CanvasText") border=(cellRangeContains(none, shActive, gridCell(r, c)) ? "2px solid AccentColor" : "2px solid transparent")
+      text `${sheetTotalIn(cellRangeBounds(shRange, shActive), shCells)}` role="status" aria-label="Total" testId=`${id}-total`
+      text match shRange { case some(x) => `${x.anchor.row}:${x.anchor.col}>${x.end.row}:${x.end.col}`, case none => "-" } testId=`${id}-range`
+      text match shActive { case some(a) => `${a.row}:${a.col}`, case none => "-" } testId=`${id}-active`
+      text shCopied testId=`${id}-copied` white-space="pre"
+
+component SheetPage
+  props
+    onSay: action
+  state scratch = ""
+  action scribbled(next: string)
+    scratch = next
+  view
+    column gap=8 testId="cell-range-page"
+      Sheet(id="sheet", rows=5, cols=4, rtl=false, onSay=onSay)
+      textarea id="scratch" testId="scratch" aria-label="Scratch" value=scratch input=scribbled width="100%" min-width=0 box-sizing="border-box"
+      column direction="rtl"
+        Sheet(id="rtl-sheet", rows=2, cols=3, rtl=true, onSay=onSay)
+
+fn codeName(r: option<CellRange>): string = match r { case some(x) => `${sheetLabel(cellBoundsOf(x).top, cellBoundsOf(x).left)}:${sheetLabel(cellBoundsOf(x).bottom, cellBoundsOf(x).right)}`, case none => "none" }
+
+component CodePage
+  state cpRange: option<CellRange> = none
+  state cpChanges = 0
+  action cpApply(c: CellRangeChange)
+    if c.changes
+      cpRange = c.range
+      cpChanges = cpChanges + 1
+  action cpColumn()
+    cpApply(cellRangeColumns(cpRange, 1, 1, 4, 5))
+  action cpRows()
+    cpApply(cellRangeRows(cpRange, 0, 1, 4, 5))
+  action cpBlock()
+    cpApply(cellRangeSelect(cpRange, some(cellRange(gridCell(1, 1), gridCell(2, 2))), 4, 5))
+  action cpAll()
+    cpApply(cellRangeAll(cpRange, 4, 5))
+  action cpClear()
+    cpApply(cellRangeSelect(cpRange, none, 4, 5))
+  action cpPast()
+    cpApply(cellRangeSelect(cpRange, some(cellRange(gridCell(-2, 1), gridCell(9, 9))), 4, 5))
+  view
+    column gap=8 testId="cell-range-code-page"
+      row gap=4 flex-wrap="wrap"
+        button "Column B" testId="code-column" press=cpColumn
+        button "Rows 1 and 2" testId="code-rows" press=cpRows
+        button "B2 to C3" testId="code-block" press=cpBlock
+        button "Every cell" testId="code-all" press=cpAll
+        button "Clear" testId="code-clear" press=cpClear
+        button "Past the grid" testId="code-past" press=cpPast
+      column role="grid" aria-label="Values" testId="code-grid" gap=2
+        for r in range(4) key=r
+          row role="row" gap=2
+            for c in range(5) key=c
+              for at in [cellRangeAttrs(cpRange, gridCell(r, c))] key=0
+                text sheetValueAt(sheetValues(4, 5), r, c) role="gridcell" testId=`code-${r}-${c}` aria-selected=at.selected data-selected=at.marked data-range-edge=at.edge padding=4 min-width="2rem"
+      text codeName(cpRange) role="status" aria-label="Range" testId="code-name"
+      text `${sum(sheetValues(4, 5).map((row, r) => row.filter((v, c) => cellRangeContains(cpRange, none, gridCell(r, c)) and sheetNumber(v) > 10).length))}` testId="code-over"
+      text `${cpChanges}` testId="code-changes"
+
+component FanoutPage
+  props
+    n: number
+    onSay: action
+  view
+    column gap=4
+      Sheet(id="fan", rows=(n == 10 ? 2 : n / 10), cols=(n == 10 ? 5 : 10), rtl=false, onSay=onSay)
+
+fn corpusField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn corpusNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn corpusPart(step: string, k: number): string = match step.split(".").at(k) { case some(f) => f, case none => "" }
+fn corpusCellOf(text: string): option<GridCell> = text == "-" ? none : some(gridCell(corpusNumber(match text.split(":").at(0) { case some(p) => p, case none => "" }), corpusNumber(match text.split(":").at(1) { case some(p) => p, case none => "" })))
+fn corpusCells(text: string): GridCell[] = text == "" ? [] : text.split(",").map(t => match corpusCellOf(t) { case some(c) => c, case none => gridCell(-1, -1) })
+fn corpusRangeOf(text: string): option<CellRange> = text == "-" ? none : some(cellRange(match corpusCellOf(match text.split(">").at(0) { case some(p) => p, case none => "" }) { case some(c) => c, case none => gridCell(0, 0) }, match corpusCellOf(match text.split(">").at(1) { case some(p) => p, case none => "" }) { case some(c) => c, case none => gridCell(0, 0) }))
+fn corpusCellText(c: option<GridCell>): string = match c { case some(x) => `${x.row}:${x.col}`, case none => "-" }
+fn corpusRangeText(r: option<CellRange>): string = match r { case some(x) => `${x.anchor.row}:${x.anchor.col}>${x.end.row}:${x.end.col}`, case none => "-" }
+fn corpusBoundsText(b: option<CellBounds>): string = match b { case some(x) => `${x.top},${x.left},${x.bottom},${x.right}`, case none => "-" }
+fn corpusKeyName(k: string): string = k == "Space" ? " " : k
+
+shape CorpusSheet
+  rows: number
+  cols: number
+  disabled: GridCell[]
+  page: number
+  rtl: bool
+
+shape CorpusRun
+  active: option<GridCell>
+  range: option<CellRange>
+  out: string[]
+
+fn corpusSheet(line: string): CorpusSheet = CorpusSheet(rows=corpusNumber(corpusField(line, 0)), cols=corpusNumber(corpusField(line, 1)), disabled=corpusCells(corpusField(line, 2)), page=corpusNumber(corpusField(line, 3)), rtl=(corpusField(line, 4) == "1"))
+fn corpusShown(s: CorpusSheet, r: CorpusRun, said: string, active: option<GridCell>, next: option<CellRange>, heard: string): CorpusRun = CorpusRun(active=active, range=next, out=r.out.concat([`${said}:${corpusCellText(active)}:${corpusRangeText(next)}:${corpusBoundsText(cellRangeBounds(next, active))}:${heard}`]))
+fn corpusChange(s: CorpusSheet, r: CorpusRun, c: CellRangeChange): CorpusRun = corpusShown(s, r, c.changes ? "1" : "0", r.active, c.range, "")
+fn corpusKeyed(s: CorpusSheet, r: CorpusRun, k: string, mods: string): CorpusRun = corpusKeyAnswer(s, r, cellRangeKeyWith(r.range, r.active, k, mods.includes("c"), mods.includes("a"), mods.includes("s"), s.rtl, s.rows, s.cols, s.page, s.disabled))
+fn corpusKeyAnswer(s: CorpusSheet, r: CorpusRun, m: CellRangeKey): CorpusRun = corpusShown(s, r, `${m.handled ? 1 : 0}${m.prevent ? 1 : 0}`, (m.moves ? some(m.to) : r.active), (m.changes ? m.range : r.range), m.message)
+fn corpusOp(s: CorpusSheet, r: CorpusRun, op: string): CorpusRun = corpusPart(op, 0) == "k" ? corpusKeyed(s, r, corpusKeyName(corpusPart(op, 1)), corpusPart(op, 2)) : corpusPart(op, 0) == "s" ? corpusChange(s, r, cellRangeSelect(r.range, corpusRangeOf(op.slice(2)), s.rows, s.cols)) : corpusPart(op, 0) == "all" ? corpusChange(s, r, cellRangeAll(r.range, s.rows, s.cols)) : corpusPart(op, 0) == "rows" ? corpusChange(s, r, cellRangeRows(r.range, corpusNumber(corpusPart(op, 1)), corpusNumber(corpusPart(op, 2)), s.rows, s.cols)) : corpusChange(s, r, cellRangeColumns(r.range, corpusNumber(corpusPart(op, 1)), corpusNumber(corpusPart(op, 2)), s.rows, s.cols))
+fn corpusStepAt(line: string, at: number): string = match corpusField(line, 6).split("~").at(at) { case some(s) => s, case none => "" }
+fn corpusStep(line: string, r: CorpusRun, at: number): CorpusRun = corpusStepAt(line, at) == "" ? r : corpusOp(corpusSheet(line), r, corpusStepAt(line, at))
+fn corpusMark(r: CorpusRun, cell: GridCell): string = match cellRangeAttrs(r.range, cell).edge { case some(e) => e, case none => (cellRangeAttrs(r.range, cell).selected ? "*" : (cellRangeContains(r.range, r.active, cell) ? "+" : ".")) }
+fn corpusMarks(s: CorpusSheet, r: CorpusRun): string = range(s.rows * s.cols).map(i => corpusMark(r, gridCell(floor(i / s.cols), i % s.cols))).join(",")
+fn corpusValues(s: CorpusSheet): string[][] = range(s.rows).map(row => range(s.cols).map(col => `${row}${col}${(row + col) % 3 == 0 ? "\t\"" : ""}`))
+fn corpusAnswer(line: string, r: CorpusRun): string = `${r.out.join("~")}\u{1f}${corpusMarks(corpusSheet(line), r)}\u{1f}${cellRangeText(r.range, r.active, corpusValues(corpusSheet(line)))}`
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="cell-range-corpus" testId="cell-range-corpus" aria-label="Cell range corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        for r0 in [CorpusRun(active=corpusCellOf(corpusField(line, 5)), range=none, out=[])] key=i
+          for r1 in [corpusStep(line, r0, 0)] key=i
+            for r2 in [corpusStep(line, r1, 1)] key=i
+              for r3 in [corpusStep(line, r2, 2)] key=i
+                for r4 in [corpusStep(line, r3, 3)] key=i
+                  for r5 in [corpusStep(line, r4, 4)] key=i
+                    for r6 in [corpusStep(line, r5, 5)] key=i
+                      for r7 in [corpusStep(line, r6, 6)] key=i
+                        for r8 in [corpusStep(line, r7, 7)] key=i
+                          text corpusAnswer(line, r8) testId=`cell-range-corpus-${i}`
+
+fn textSafe(t: string): string = t.replaceAll("\\", "\\\\").replaceAll("\u{d}", "\\R")
+fn textRows(rows: string[][]): string = rows.map(r => r.map(v => textSafe(v).replaceAll("|", "\\p").replaceAll("\u{1e}", "\\r")).join("|")).join("\u{1e}")
+fn textBounds(text: string): CellBounds = CellBounds(top=corpusNumber(match text.split(",").at(0) { case some(p) => p, case none => "" }), left=corpusNumber(match text.split(",").at(1) { case some(p) => p, case none => "" }), bottom=corpusNumber(match text.split(",").at(2) { case some(p) => p, case none => "" }), right=corpusNumber(match text.split(",").at(3) { case some(p) => p, case none => "" }))
+
+component TextCorpusPage
+  state texts = ""
+  state messages = ""
+  action fed(text: string)
+    texts = text
+  action told(text: string)
+    messages = text
+  view
+    column gap=4
+      textarea id="cell-text-corpus" testId="cell-text-corpus" aria-label="Cell text corpus" value=texts input=fed width="100%" min-width=0 box-sizing="border-box"
+      textarea id="cell-message-corpus" testId="cell-message-corpus" aria-label="Cell message corpus" value=messages input=told width="100%" min-width=0 box-sizing="border-box"
+      for t, i in (texts == "" ? [] : texts.split("\u{1c}")) key=i
+        for cells in [textToCells(t.replaceAll("\u{1d}", "\u{d}"))] key=0
+          text `${textRows(cells)}\u{1f}${textSafe(cellsToText(cells))}` testId=`cell-text-corpus-${i}`
+      for m, i in (messages == "" ? [] : messages.split("\u{1c}")) key=i
+        text cellRangeMessage(textBounds(m)) testId=`cell-message-corpus-${i}`

@@ -1,0 +1,377 @@
+use CellBounds, CellRange, cellRangeAttrs, cellRangeBounds, cellRangeKey, cellRangePainted, cellRangePressed, cellRangeText, textToCells from "exact-ui-sdk/cell-range"
+use GridCell, gridCell, gridFirst, gridTabIndex from "exact-ui-sdk/grid-focus"
+use LassoDraft, LassoDrag, lassoDraft, lassoItem, lassoMoved, lassoPast, lassoStart, lassoTouched from "exact-ui-sdk/lasso"
+use SelectionState, SelectionStep, selectionChoose, selectionExtend, selectionFresh, selectionMarked, selectionToggle, selectionToggleAll from "exact-ui-sdk/selection"
+
+component Fixture
+  state page = "all"
+  state playlists = [Playlist(id=0, name="Morning run"), Playlist(id=1, name="Focus"), Playlist(id=2, name="Road trip")]
+  state hour = "07"
+  state hours: string[] = []
+  state files = ["notes.txt", "photo.png", "report.pdf", "song.mp3"]
+  state chosen: string[] = []
+  state picked: string[] = []
+  state said = ""
+  action showPage(name: string)
+    page = name
+  action renamed(id: number, name: string)
+    playlists = playlists.map(p => p.id == id ? Playlist(p, name=name) : p)
+  action removedPlaylist()
+    playlists = playlists.slice(1)
+  action hourPicked(next: string)
+    hour = next
+    hours = hours.concat([next])
+  action filesChose(next: string[])
+    chosen = next
+  action removedFile()
+    files = files.slice(1)
+  action cardsPicked(next: string[])
+    picked = next
+  action spoke(text: string)
+    said = text
+  view
+    column testId="page-root"
+      if page == "edit"
+        Playlists(playlists=playlists, onRename=renamed)
+        button "Remove the first playlist" testId="edit-remove-first" press=removedPlaylist
+      else if page == "wheel"
+        Wheel(id="wheel", options=range(24).map(h => h < 10 ? `0${h}` : `${h}`), value=hour, onChange=hourPicked)
+        text hours.join(",") testId="wheel-picks"
+      else if page == "files"
+        Files(files=files, value=chosen, onChange=filesChose)
+        text chosen.join(", ") testId="files-value"
+        button "Remove the first file" testId="files-remove-first" press=removedFile
+      else if page == "board"
+        Board(cards=["circle", "square", "star"], value=picked, onChange=cardsPicked)
+        text picked.join(",") testId="board-value"
+        input type="checkbox" testId="board-after" aria-label="After the board"
+      else if page == "sheet"
+        Sheet(onSay=spoke)
+      else if page == "paste"
+        PasteSheet()
+      else if page == "log"
+        Log()
+      else
+        button "Edit page" testId="page-edit" press=showPage("edit")
+        button "Wheel page" testId="page-wheel" press=showPage("wheel")
+        button "Files page" testId="page-files" press=showPage("files")
+        button "Board page" testId="page-board" press=showPage("board")
+        button "Sheet page" testId="page-sheet" press=showPage("sheet")
+        button "Paste page" testId="page-paste" press=showPage("paste")
+        button "Log page" testId="page-log" press=showPage("log")
+
+shape Playlist
+  id: number
+  name: string
+
+fn nameOf(list: Playlist[], id: number): string = match list.filter(p => p.id == id).at(0) { case some(p) => p.name, case none => "" }
+fn holds(list: Playlist[], id: number): bool = id >= 0 and list.filter(p => p.id == id).length > 0
+
+component Playlists
+  props
+    playlists: Playlist[]
+    onRename: action
+  state editing = -1
+  state draft = ""
+  action began(id: number)
+    editing = id
+    draft = nameOf(playlists, id)
+    focus("rename")
+    setSelectionRange("rename", 0, -1)
+  action ended(back: bool)
+    let id = editing
+    if not holds(playlists, id)
+      editing = -1
+    else if draft.trim() != ""
+      if draft != nameOf(playlists, id)
+        onRename(id, draft)
+      editing = -1
+      if back
+        focus(`playlist-${id}`)
+  action itemKey(id: number, k: string, e: KeyboardEvent)
+    if not holds(playlists, editing) and (k == "Enter" or k == "F2") and not e.ctrlKey and not e.metaKey and not e.altKey
+      preventDefault()
+      began(id)
+  action typed(next: string)
+    draft = next
+  action fieldKey(k: string, e: KeyboardEvent)
+    if k == "Enter" and not e.isComposing
+      preventDefault()
+      ended(true)
+    else if k == "Escape" and not e.isComposing
+      let id = editing
+      preventDefault()
+      stopPropagation()
+      editing = -1
+      if holds(playlists, id)
+        focus(`playlist-${id}`)
+  action left(e: FocusEvent)
+    if editing >= 0
+      ended(false)
+  view
+    column role="list" aria-label="Playlists"
+      for p in playlists key=p.id
+        row role="listitem"
+          if editing == p.id
+            input id="rename" aria-label=`Rename ${p.name}` value=draft input=typed key=fieldKey focusout=left
+          else
+            text p.name id=`playlist-${p.id}` tabindex=0 key=itemKey(p.id) dblclick=began(p.id)
+
+shape Motion
+  prefersReducedMotion: bool
+
+component Wheel
+  props
+    id: string
+    options: string[]
+    value: string
+    onChange: action
+  state top = 0
+  state size = 36
+  state target = -1
+  resource motion = exactViewport() as shape Motion
+  action glide(to: number)
+    if motion.prefersReducedMotion
+      scrollIntoView(`${id}-${to}`, block="center", behavior="instant")
+    else
+      scrollIntoView(`${id}-${to}`, block="center", behavior="smooth")
+  action place()
+    scrollIntoView(`${id}-${options.indexOf(value)}`, block="center", behavior="instant")
+  action scrolled(x: number, y: number, e: ScrollEvent)
+    let step = options.length > 1 ? max(1, (e.scrollHeight - e.clientHeight) / (options.length - 1)) : 36
+    top = e.scrollTop
+    size = step
+    if target < 0 and options.indexOf(value) != max(0, min(options.length - 1, round(e.scrollTop / step)))
+      onChange(match options.at(max(0, min(options.length - 1, round(e.scrollTop / step)))) { case some(o) => o, case none => value })
+  action settled()
+    target = -1
+  action go(to: number)
+    if to >= 0 and to < options.length and to != options.indexOf(value)
+      target = to
+      onChange(match options.at(to) { case some(o) => o, case none => value })
+      glide(to)
+  action keyed(k: string)
+    let box = frame(id)
+    let first = frame(`${id}-0`)
+    let last = frame(`${id}-${options.length - 1}`)
+    let spacing = options.length > 1 ? (last.y + last.height / 2 - first.y - first.height / 2) / (options.length - 1) : 0
+    let page = spacing > 0 ? max(1, round(box.height / spacing) - 1) : 1
+    let at = options.indexOf(value)
+    if k == "ArrowDown" or k == "ArrowUp" or k == "PageDown" or k == "PageUp"
+      preventDefault()
+      go(max(0, min(options.length - 1, at + (k == "ArrowDown" ? 1 : k == "ArrowUp" ? -1 : k == "PageDown" ? page : 0 - page))))
+  task start key=true
+    change(place)
+  view
+    column id=id role="listbox" aria-label="Hour" aria-activedescendant=`${id}-${options.indexOf(value)}` tabindex=0 height="11.25rem" overflow="auto" padding-top="4.5rem" padding-bottom="4.5rem" box-sizing="border-box" scroll-snap-type="y mandatory" scroll=scrolled scrollend=settled key=keyed
+      for o, i in options key=o
+        text o id=`${id}-${i}` role="option" aria-selected=(o == value) height="2.25rem" line-height="2.25rem" text-align="center" flex-shrink=0 scroll-snap-align="center" press=go(i) --picker-offset=(i - top / size)
+
+component Files
+  props
+    files: string[]
+    value: string[]
+    onChange: action
+  state sel: SelectionState = selectionFresh()
+  state focused = ""
+  state prior: option<string> = none
+  action asked(step: SelectionStep)
+    sel = step.selection
+    if step.changed
+      onChange(step.value)
+  action down(e: PointerEvent)
+    prior = some(focused)
+  action entered(key: string)
+    focused = key
+  action pressed(key: string, e: MouseEvent)
+    let from = match prior { case some(p) => p, case none => focused }
+    prior = none
+    focused = key
+    asked(e.shiftKey ? selectionExtend(value, sel, key, (from == "" ? none : some(from)), true, true, files, []) : (e.ctrlKey or e.metaKey) ? selectionToggle(value, sel, key, true, []) : selectionChoose(value, sel, key, []))
+  action keyed(key: string, k: string, e: KeyboardEvent)
+    if (e.ctrlKey or e.metaKey) and k.toLowerCase() == "a"
+      preventDefault()
+      asked(selectionToggleAll(value, sel, true, files, []))
+    else if k == " "
+      preventDefault()
+      asked(selectionToggle(value, sel, key, true, []))
+  view
+    column
+      for marks in [selectionMarked(files, value)] key=0
+        column role="listbox" aria-label="Files"
+          for stop in [files.includes(focused) ? focused : (match files.at(0) { case some(f) => f, case none => "" })] key=0
+            for f, i in files key=f
+              text f role="option" aria-selected=(match marks.at(i) { case some(m) => m, case none => false }) tabindex=(f == stop ? 0 : -1) pointerdown=down focus=entered(f) press=pressed(f) key=keyed(f)
+
+component Board
+  props
+    cards: string[]
+    value: string[]
+    onChange: action
+  state drag: option<LassoDrag> = none
+  state draft: option<LassoDraft> = none
+  action down(e: PointerEvent)
+    let box = frame("board")
+    if e.button == 0 and elementFromPoint(e.clientX, e.clientY) == some("board")
+      drag = some(lassoStart(e.clientX - box.x, e.clientY - box.y, e.pointerId, (e.shiftKey ? value : []), cards.map(c => frame(`card-${c}`)).map((g, i) => lassoItem(match cards.at(i) { case some(c) => c, case none => "" }, g.x - box.x, g.y - box.y, g.width, g.height)), []))
+      focus("board")
+  action moved(e: PointerEvent)
+    let box = frame("board")
+    match drag
+      case some(d)
+        if d.pointer == e.pointerId and lassoPast(d, e.clientX - box.x, e.clientY - box.y)
+          drag = some(lassoMoved(d))
+          draft = some(lassoDraft(d, e.clientX - box.x, e.clientY - box.y))
+      case none
+        drag = none
+  action lifted(e: PointerEvent)
+    let last = draft
+    drag = none
+    draft = none
+    match last
+      case some(d)
+        onChange(d.keys)
+      case none
+        drag = none
+  action canceled()
+    drag = none
+    draft = none
+  view
+    column
+      column id="board" tabindex=-1 position="relative" height=220 touch-action="none" user-select="none" pointerdown=down pointermove=moved pointerup=lifted pointercancel=canceled
+        for c, i in cards key=c
+          text c id=`card-${c}` position="absolute" left=(i * 64 + 8) top=8 width=56 height=40 background-color=(lassoTouched(draft, c) ? "Highlight" : "Canvas")
+        for d in (match draft { case some(x) => [x], case none => [] }) key=0
+          column aria-hidden=true position="absolute" pointer-events="none" left=d.left top=d.top width=(d.right - d.left) height=(d.bottom - d.top) border="1px dashed AccentColor"
+      if draft != none
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+fn cellOf(hit: option<string>): option<GridCell> = match hit { case some(h) => (h.startsWith("cell-") ? some(gridCell(match parseNumber(match h.split("-").at(1) { case some(r) => r, case none => "" }) { case some(r) => r, case none => -1 }, match parseNumber(match h.split("-").at(2) { case some(c) => c, case none => "" }) { case some(c) => c, case none => -1 })) : none), case none => none }
+
+component Sheet
+  props
+    onSay: action
+  state active: option<GridCell> = none
+  state cells: option<CellRange> = none
+  state drag: option<GridCell> = none
+  action keyed(r: number, c: number, k: string, e: KeyboardEvent)
+    let step = cellRangeKey(cells, active, k, e, false, 5, 4, 10, [])
+    if step.prevent
+      preventDefault()
+    if step.changes
+      cells = step.range
+    if step.moves
+      active = some(step.to)
+      focus(`cell-${step.to.row}-${step.to.col}`)
+    if step.message != ""
+      onSay(step.message)
+  action down(r: number, c: number, e: PointerEvent)
+    if e.button == 0
+      let press = cellRangePressed(cells, active, gridCell(r, c), e.shiftKey)
+      if press.prevent
+        preventDefault()
+      if press.changes
+        cells = press.range
+      if press.focus
+        active = some(gridCell(r, c))
+      drag = press.drag ? some(gridCell(r, c)) : none
+  action moved(r: number, c: number, e: PointerEvent)
+    match drag
+      case some(start)
+        match cellOf(elementFromPoint(e.clientX, e.clientY))
+          case some(hit)
+            cells = cellRangePainted(cells, start, hit).range
+          case none
+            drag = drag
+      case none
+        drag = none
+  action lifted(r: number, c: number)
+    drag = none
+  view
+    column
+      for first in [gridFirst(5, 4, [])] key=0
+        column role="grid" aria-label="Sheet" touch-action="none" user-select="none"
+          for r in range(5) key=r
+            row role="row"
+              for c in range(4) key=c
+                for at in [cellRangeAttrs(cells, gridCell(r, c))] key=0
+                  text `${r * 4 + c}` role="gridcell" id=`cell-${r}-${c}` tabindex=gridTabIndex(active, first, gridCell(r, c)) aria-selected=at.selected key=keyed(r, c) pointerdown=down(r, c) pointermove=moved(r, c) pointerup=lifted(r, c) pointercancel=lifted(r, c)
+
+fn cellAt(rows: string[][], r: number, c: number): string = match rows.at(r) { case some(row) => (match row.at(c) { case some(v) => v, case none => "" }), case none => "" }
+fn widthAt(rows: string[][], r: number): number = match rows.at(r) { case some(row) => row.length, case none => 0 }
+fn pastedInto(values: string[][], b: CellBounds, rows: string[][]): string[][] = values.map((row, r) => row.map((v, c) => (r >= b.top and c >= b.left and r - b.top < rows.length and c - b.left < widthAt(rows, r - b.top)) ? cellAt(rows, r - b.top, c - b.left) : v))
+fn stopAt(active: option<GridCell>, r: number, c: number): number = match active { case some(a) => (a.row == r and a.col == c ? 0 : -1), case none => (r == 0 and c == 0 ? 0 : -1) }
+
+component PasteSheet
+  state values: string[][] = [["1", "2"], ["3", "4"]]
+  state active: option<GridCell> = none
+  state cells: option<CellRange> = none
+  action entered(r: number, c: number)
+    active = some(gridCell(r, c))
+  action down(r: number, c: number, e: PointerEvent)
+    if e.button == 0
+      let press = cellRangePressed(cells, active, gridCell(r, c), e.shiftKey)
+      if press.prevent
+        preventDefault()
+      if press.changes
+        cells = press.range
+      if press.focus
+        active = some(gridCell(r, c))
+  action copied(e: ClipboardEvent)
+    preventDefault()
+    copyText(cellRangeText(cells, active, values))
+  action pasted(e: ClipboardEvent)
+    preventDefault()
+    match cellRangeBounds(cells, active)
+      case some(b)
+        values = pastedInto(values, b, textToCells(e.text))
+      case none
+        values = values
+  view
+    column role="grid" aria-label="Sheet" copy=copied paste=pasted
+      for row, r in values key=r
+        row role="row"
+          for v, c in row key=c
+            text v role="gridcell" tabindex=stopAt(active, r, c) focus=entered(r, c) pointerdown=down(r, c)
+
+shape Line
+  id: number
+  text: string
+
+component Log
+  state lines: Line[] = []
+  state next = 0
+  state following = true
+  state away = false
+  state unseen = false
+  state lastTop = 0
+  action moved(x: number, y: number, e: ScrollEvent)
+    away = e.scrollHeight - e.scrollTop - e.clientHeight > 8
+    if e.scrollHeight - e.scrollTop - e.clientHeight <= 8
+      unseen = false
+      following = true
+    else if e.scrollTop < lastTop - 1
+      following = false
+    lastTop = e.scrollTop
+  action arrived()
+    lines = lines.concat([Line(id=next, text=`Line ${next}`)])
+    next = next + 1
+    if not following
+      unseen = true
+      away = true
+  action latest()
+    following = true
+    unseen = false
+    match lines.at(-1)
+      case some(l)
+        scrollIntoView("log", l.id, block="end", behavior="smooth")
+      case none
+        unseen = false
+  view
+    column gap=8
+      list virtualized=true id="log" role="log" aria-label="Log" appearance="none" height=240 estimated-item-height=32 scroll-start="end" scrollFollowEnd=following scroll=moved
+        for l in lines key=l.id
+          text l.text padding=6
+      button "Add a line" press=arrived
+      if unseen
+        button "Jump to latest" press=latest

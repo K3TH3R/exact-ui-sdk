@@ -1,0 +1,190 @@
+use SelectionState, SelectionStep, selectionAnchorKey, selectionMarked, selectionChoose, selectionExtend, selectionFresh, selectionSetAnchor, selectionToggle, selectionToggleAll from "exact-ui-sdk/selection"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "selection"
+        FilesPage()
+      else if page == "selection-plans"
+        PlansPage()
+      else if page == "selection-members"
+        MembersPage()
+      else if page == "selection-large"
+        LargePage()
+      else if page == "selection-corpus"
+        CorpusPage()
+      else
+        button "SelectionState files page" testId="page-selection" press=showPage("selection")
+        button "SelectionState plans page" testId="page-selection-plans" press=showPage("selection-plans")
+        button "SelectionState members page" testId="page-selection-members" press=showPage("selection-members")
+        button "SelectionState of 2000 files page" testId="page-selection-large" press=showPage("selection-large")
+        button "SelectionState corpus page" testId="page-selection-corpus" press=showPage("selection-corpus")
+
+fn fileAt(files: string[], at: number): string = match files.at(at) { case some(f) => f, case none => "" }
+fn markAt(marks: bool[], at: number): bool = match marks.at(at) { case some(m) => m, case none => false }
+
+component FileList
+  props
+    id: string
+    label: string
+    files: string[]
+    value: string[]
+    locked: string[]
+    multiple: bool
+    additive: bool
+    onChange: action
+  state flSel: SelectionState = selectionFresh()
+  state flFocused = ""
+  state flPrior: option<string> = none
+  action flAsk(flStep: SelectionStep)
+    flSel = flStep.selection
+    if flStep.changed
+      onChange(flStep.value)
+  action flDown(e: PointerEvent)
+    flPrior = some(flFocused)
+  action flEntered(flKey: string)
+    flFocused = flKey
+  action flPressed(flKey: string, flAt: number, e: MouseEvent)
+    let flFrom = match flPrior { case some(p) => p, case none => flFocused }
+    flPrior = none
+    flFocused = flKey
+    flAsk(e.shiftKey ? selectionExtend(value, flSel, flKey, (flFrom == "" ? none : some(flFrom)), additive, multiple, files, locked) : (e.ctrlKey or e.metaKey) ? selectionToggle(value, flSel, flKey, multiple, locked) : selectionChoose(value, flSel, flKey, locked))
+  action flMoved(flFrom: string, flTo: string, flShift: bool)
+    flFocused = flTo
+    focus(`${id}-${flTo}`)
+    if flShift
+      flAsk(selectionExtend(value, flSel, flTo, some(flFrom), additive, multiple, files, locked))
+    else
+      flSel = selectionSetAnchor(flSel, value, some(flTo))
+  action flKeyed(flKey: string, flAt: number, k: string, e: KeyboardEvent)
+    if (e.ctrlKey or e.metaKey) and not e.shiftKey and not e.altKey and k.toLowerCase() == "a"
+      preventDefault()
+      flAsk(selectionToggleAll(value, flSel, multiple, files, locked))
+    else if k == " " and not e.ctrlKey and not e.metaKey and not e.altKey
+      preventDefault()
+      flFocused = flKey
+      flAsk(selectionToggle(value, flSel, flKey, multiple, locked))
+    else if k == "Enter"
+      preventDefault()
+    else if (k == "ArrowDown" or k == "ArrowUp") and not e.altKey and not e.ctrlKey and not e.metaKey
+      preventDefault()
+      let flTo = fileAt(files, k == "ArrowDown" ? min(files.length - 1, flAt + 1) : max(0, flAt - 1))
+      if flTo != flKey
+        flMoved(flKey, flTo, e.shiftKey)
+  view
+    column gap=4
+      text label id=`${id}-label`
+      for flMarks in [selectionMarked(files, value)] key=0
+        column role="listbox" aria-labelledby=`${id}-label` testId=id gap=2
+          for flStop in [files.includes(flFocused) ? flFocused : fileAt(files, 0)] key=0
+            for f, i in files key=f
+              text f role="option" id=`${id}-${f}` testId=`${id}-${f}` aria-selected=markAt(flMarks, i) aria-disabled=locked.includes(f) tabindex=(flStop == f ? 0 : -1) pointerdown=flDown focus=flEntered(f) press=flPressed(f, i) key=flKeyed(f, i) padding=4 user-select="none" background-color=(markAt(flMarks, i) ? "Highlight" : "transparent") color=(markAt(flMarks, i) ? "HighlightText" : "CanvasText")
+      text match selectionAnchorKey(flSel, value) { case some(a) => a, case none => "-" } role="status" aria-label=`${label} anchor` testId=`${id}-anchor`
+
+fn sortedDown(value: string[]): string[] = sortBy(value, v => v, "desc")
+
+component FilesPage
+  state files = ["notes.txt", "photo.png", "report.pdf", "song.mp3", "video.mov"]
+  state value: string[] = []
+  state refuse = false
+  state keepSorted = false
+  state replaceRanges = false
+  state changes = 0
+  action changed(next: string[])
+    if not refuse
+      value = keepSorted ? sortedDown(next) : next
+      changes = changes + 1
+  action refuseToggled(on: bool)
+    refuse = on
+  action sortToggled(on: bool)
+    keepSorted = on
+    value = on ? sortedDown(value) : value
+  action replaceToggled(on: bool)
+    replaceRanges = on
+  action outside()
+    value = ["video.mov"]
+  action removedFirst()
+    files = files.slice(1)
+  view
+    column gap=8 testId="selection-page"
+      FileList(id="files", label="Files", files=files, value=value, locked=["song.mp3"], multiple=true, additive=(not replaceRanges), onChange=changed)
+      text value.join(", ") role="status" aria-label="Selected files" testId="files-value"
+      text `${changes}` role="status" aria-label="Changes" testId="files-changes"
+      input type="checkbox" id="files-refuse" testId="files-refuse" checked=refuse change=refuseToggled aria-label="Refuse changes"
+      input type="checkbox" id="files-sorted" testId="files-sorted" checked=keepSorted change=sortToggled aria-label="Keep the value sorted"
+      input type="checkbox" id="files-replace" testId="files-replace" checked=replaceRanges change=replaceToggled aria-label="Ranges replace the selection"
+      button "Select the video only" testId="files-outside" press=outside
+      button "Remove the first file" testId="files-remove-first" press=removedFirst
+
+component PlansPage
+  state value: string[] = []
+  action changed(next: string[])
+    value = next
+  view
+    column gap=8 testId="selection-plans-page"
+      FileList(id="plans", label="Plans", files=["Hobby", "Pro", "Team"], value=value, locked=[], multiple=false, additive=true, onChange=changed)
+      text value.join(", ") role="status" aria-label="Chosen plan" testId="plans-value"
+
+component MembersPage
+  state value = ["Hollis Grant"]
+  action changed(next: string[])
+    value = next
+  view
+    column gap=8 testId="selection-members-page"
+      FileList(id="members", label="Members", files=["Ada Byrne", "Hollis Grant", "Mira Okafor", "Theo Lund"], value=value, locked=["Hollis Grant"], multiple=true, additive=true, onChange=changed)
+      text value.join(", ") role="status" aria-label="Selected members" testId="members-value"
+
+component LargePage
+  state value: string[] = []
+  action changed(next: string[])
+    value = next
+  view
+    column gap=8 testId="selection-large-page"
+      for files in [range(2000).map(i => `file-${i}`)] key=0
+        column max-height=240 overflow="auto"
+          FileList(id="large", label="Large", files=files, value=value, locked=["file-7"], multiple=true, additive=true, onChange=changed)
+      text `${value.length}` role="status" aria-label="Selected count" testId="large-count"
+
+fn corpusField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn corpusList(text: string): string[] = text == "" ? [] : text.split(",")
+fn corpusPart(step: string, k: number): string = match step.split(".").at(k) { case some(f) => f, case none => "" }
+fn corpusStepAt(line: string, at: number): string = match corpusField(line, 4).split("~").at(at) { case some(s) => s, case none => "" }
+
+shape CorpusCase
+  order: string[]
+  multiple: bool
+  locked: string[]
+
+shape CorpusRun
+  value: string[]
+  sel: SelectionState
+  out: string[]
+
+fn corpusCase(line: string): CorpusCase = CorpusCase(order=corpusList(corpusField(line, 0)), multiple=(corpusField(line, 1) == "1"), locked=corpusList(corpusField(line, 2)))
+fn corpusShown(r: CorpusRun, value: string[], sel: SelectionState): CorpusRun = CorpusRun(value=value, sel=sel, out=r.out.concat([`${value.join(",")}|${match selectionAnchorKey(sel, value) { case some(a) => a, case none => "-" }}`]))
+fn corpusAsked(r: CorpusRun, refused: bool, s: SelectionStep): CorpusRun = corpusShown(r, (s.changed and not refused) ? s.value : r.value, s.selection)
+fn corpusMove(c: CorpusCase, r: CorpusRun, refused: bool, op: string): CorpusRun = corpusPart(op, 0) == "c" ? corpusAsked(r, refused, selectionChoose(r.value, r.sel, corpusPart(op, 1), c.locked)) : corpusPart(op, 0) == "t" ? corpusAsked(r, refused, selectionToggle(r.value, r.sel, corpusPart(op, 1), c.multiple, c.locked)) : corpusPart(op, 0) == "e" ? corpusAsked(r, refused, selectionExtend(r.value, r.sel, corpusPart(op, 1), (corpusPart(op, 2) == "-" ? none : some(corpusPart(op, 2))), corpusPart(op, 3) == "1", c.multiple, c.order, c.locked)) : corpusPart(op, 0) == "a" ? corpusAsked(r, refused, selectionToggleAll(r.value, r.sel, c.multiple, c.order, c.locked)) : corpusPart(op, 0) == "s" ? corpusShown(r, r.value, selectionSetAnchor(r.sel, r.value, (corpusPart(op, 1) == "-" ? none : some(corpusPart(op, 1))))) : corpusShown(r, corpusList(corpusPart(op, 1)), r.sel)
+fn corpusStep(line: string, r: CorpusRun, at: number): CorpusRun = corpusStepAt(line, at) == "" ? r : corpusMove(corpusCase(line), r, corpusStepAt(line, at).startsWith("!"), corpusStepAt(line, at).replaceAll("!", ""))
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="selection-corpus" testId="selection-corpus" aria-label="SelectionState corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        for r0 in [CorpusRun(value=corpusList(corpusField(line, 3)), sel=selectionFresh(), out=[])] key=i
+          for r1 in [corpusStep(line, r0, 0)] key=i
+            for r2 in [corpusStep(line, r1, 1)] key=i
+              for r3 in [corpusStep(line, r2, 2)] key=i
+                for r4 in [corpusStep(line, r3, 3)] key=i
+                  for r5 in [corpusStep(line, r4, 4)] key=i
+                    for r6 in [corpusStep(line, r5, 5)] key=i
+                      for r7 in [corpusStep(line, r6, 6)] key=i
+                        for r8 in [corpusStep(line, r7, 7)] key=i
+                          for r9 in [corpusStep(line, r8, 8)] key=i
+                            text r9.out.join("~") testId=`selection-corpus-${i}`

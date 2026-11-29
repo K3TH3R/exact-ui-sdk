@@ -5104,7 +5104,8 @@
         "Combobox kitchen-sink cards, rendered under one for, each open on ArrowDown and close on Escape, unless disabled or read-only, with no errors",
         "Combobox filtering, highlight, open state, shown text and reported values follow upstream's combobox over every event sequence in the recorded corpus",
         "WebKit: Combobox typing filters, a click on an option chooses it and keeps focus in the input, and Escape after deleting the text brings the value back",
-        "WebKit: Combobox multiple taps on options toggle chips and keep the list open, with focus kept in the input"
+        "WebKit: Combobox multiple taps on options toggle chips and keep the list open, with focus kept in the input",
+        "Listbox recipe: a caller that scores the options itself and passes filter none shows only those that score, best first"
       ],
       "upstream": {
         "packages/core/test/after-mount.test.ts": {
@@ -5289,7 +5290,12 @@
           }
         },
         "packages/core/test/filter-rank.test.ts": {
-          "Combobox sorts items by a filter function's score, best first": "gap: a filter function that scores and ranks options",
+          "Combobox sorts items by a filter function's score, best first": {
+            "tests": [
+              "Listbox recipe: a caller that scores the options itself and passes filter none shows only those that score, best first"
+            ],
+            "gap": "a filter function as a prop; the caller scores and sorts the options itself and passes them with `filter=\"none\"`"
+          },
           "Combobox keeps the source order for the built-in filters": [
             "Combobox typing opens the list with the options that match, ignoring case, and matches keywords as well as labels"
           ]
@@ -5750,7 +5756,7 @@
               "placement beside the input, on its left or right",
               "align offsets and collision padding options",
               "an arrow",
-              "a filter function that scores and ranks options",
+              "a filter function as a prop; the caller scores and sorts the options itself and passes them with `filter=\"none\"`",
               "text typed that matches no option kept as the value",
               "a create option",
               "asynchronous results, a loading status and loading more at the end",
@@ -28232,6 +28238,7 @@
       "implementation": "tree.contract",
       "tests": [
         "Tree helper visibleTreeRows lists the rows that show with their parents, levels and places, and subtreeEnd finds the end of a row's branch",
+        "Tree helper visibleTreeRows answers for 6,000 items four levels deep with every branch expanded, 5,000 ten levels deep and a chain 2,500 levels deep",
         "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
         "Tree helpers answer for trees 130 levels deep: a collapsed root or an inner branch hides what lies under it, and branch ends and checks reach the deepest item"
       ],
@@ -28513,7 +28520,8 @@
         "Grid focus page has no layout finding at the largest text size",
         "WebKit: grid focus moves by row and column, skips a taken seat and reaches the grid's corner with Control+End",
         "Grid focus moves the tab stop when the disabled cells of a mounted grid change, and the arrows start from the new stop",
-        "Grid focus arrows start from the seat a press made active"
+        "Grid focus arrows start from the seat a press made active",
+        "Cell range keeps every cell's marks current through each change in a sequence of ranges, so no cell misses one"
       ],
       "upstream": {
         "packages/core/test/editor-blocks.test.ts": {
@@ -28574,9 +28582,9 @@
           "grid cells read the active cell and the range by name › no cell misses a change": {
             "tests": [
               "Grid focus keeps every cell's tab stop and mark current through moves in and out of the grid, so no cell misses a change",
-              "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 10 cells"
+              "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 10 cells",
+              "Cell range keeps every cell's marks current through each change in a sequence of ranges, so no cell misses one"
             ],
-            "gap": "ranges of cells, which upstream's createCellRange selects on a grid",
             "inapplicable": "counts the cells a JavaScript store notifies; Exact evaluates every cell's bindings again, so the checks count the cells whose elements change"
           }
         },
@@ -28611,16 +28619,17 @@
         "Grid focus keeps every cell's tab stop and mark current through moves in and out of the grid, so no cell misses a change",
         "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 10 cells",
         "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 500 cells",
-        "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 2000 cells"
+        "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 2000 cells",
+        "Cell range keeps every cell's marks current through each change in a sequence of ranges, so no cell misses one"
       ],
       "upstream": {
         "packages/core/test/selects.test.ts": {
           "grid cells read the active cell and the range by name › no cell misses a change": {
             "tests": [
               "Grid focus keeps every cell's tab stop and mark current through moves in and out of the grid, so no cell misses a change",
-              "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 10 cells"
+              "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 10 cells",
+              "Cell range keeps every cell's marks current through each change in a sequence of ranges, so no cell misses one"
             ],
-            "gap": "ranges of cells, which upstream's createCellRange selects on a grid",
             "inapplicable": "counts the cells a JavaScript store notifies; Exact evaluates every cell's bindings again, so the checks count the cells whose elements change"
           }
         },
@@ -30054,7 +30063,8 @@
         "Grid focus keeps every cell's tab stop and mark current through moves in and out of the grid, so no cell misses a change",
         "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 10 cells",
         "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 500 cells",
-        "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 2000 cells"
+        "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 2000 cells",
+        "Cell range keeps every cell's marks current through each change in a sequence of ranges, so no cell misses one"
       ],
       "upstream": {
         "packages/core/test/part.test.ts": {
@@ -30067,9 +30077,9 @@
           "grid cells read the active cell and the range by name › no cell misses a change": {
             "tests": [
               "Grid focus keeps every cell's tab stop and mark current through moves in and out of the grid, so no cell misses a change",
-              "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 10 cells"
+              "Grid focus with each cell's state worked out where it renders writes only the cell a move leaves and the one it lands on, in a grid of 10 cells",
+              "Cell range keeps every cell's marks current through each change in a sequence of ranges, so no cell misses one"
             ],
-            "gap": "ranges of cells, which upstream's createCellRange selects on a grid",
             "inapplicable": "counts the cells a JavaScript store notifies; Exact evaluates every cell's bindings again, so the checks count the cells whose elements change"
           }
         },
@@ -31069,6 +31079,797 @@
           "dismissals › isDismissal groups the reasons that dismiss a layer": [
             "isDismissal answers as upstream's for every reason in the recorded corpus"
           ]
+        }
+      }
+    },
+    "createSelection": {
+      "implementation": "selection.contract",
+      "tests": [
+        "Selection chooses a file with a click or a touch, toggles one with Control+click, and Control+A selects every file that can be chosen, then clears them",
+        "Selection ranges start at the anchor, keep what it held, pass over a locked file and shrink, or replace the selection when asked",
+        "Selection keeps its anchor when the caller hands the value back in another order",
+        "Selection starts ranges over after a value set from outside, and a change the caller refuses moves no anchor",
+        "Selection with a refused change keeps the anchor it had, so the next range starts there",
+        "Selection in single mode chooses with Shift+click, leaves Control+A alone, and Space on the chosen plan clears it",
+        "Selection arrows move focus and the anchor without selecting, so Shift with an arrow extends from where focus is",
+        "Selection Space toggles the focused file once, and Enter changes nothing",
+        "Selection Control+A leaves a locked member selected while it selects the others and clears them",
+        "Selection of 2,000 files selects them all with Control+A and again clears them, and a Shift+click selects the range across them",
+        "Selection chooses, toggles, extends, selects all and keeps or drops its anchor as upstream's createSelection over every sequence in the recorded corpus",
+        "Selection pages have no findings, and no layout finding at the largest text size",
+        "WebKit: Selection chooses with a click, toggles with Meta+click and extends with Shift+click",
+        "Selection starts a Shift+click range from the file focus reached by the keyboard",
+        "Selection gives the Tab stop to a file that is still there when the caller removes the one that held it",
+        "README example of selection starts a Shift+click range where keyboard focus entered, and moves the Tab stop off a removed option"
+      ],
+      "upstream": {
+        "packages/core/test/building-blocks.test.ts": {
+          "createRovingFocus › before items bind, one item claims the stop, so server markup has one": "unrelated: a createRovingFocus case; its file imports createSelection for the cases of its own describe",
+          "createRovingFocus › once items bind, the stop goes to the preferred item, and follows focus": "unrelated: a createRovingFocus case; its file imports createSelection for the cases of its own describe",
+          "createRovingFocus › items that can't take focus are skipped, and joining or leaving is reported": "unrelated: a createRovingFocus case; its file imports createSelection for the cases of its own describe",
+          "createRovingFocus › horizontal groups swap Left and Right right to left": "unrelated: a createRovingFocus case; its file imports createSelection for the cases of its own describe",
+          "createRovingFocus › both orientations use every arrow, with Left and Right swapped right to left": "unrelated: a createRovingFocus case; its file imports createSelection for the cases of its own describe",
+          "createRovingFocus › a custom move serves any shape, like a grid": "unrelated: a createRovingFocus case; its file imports createSelection for the cases of its own describe",
+          "createRovingFocus › a move to an item that isn't rendered yet focuses it once it binds": "unrelated: a createRovingFocus case; its file imports createSelection for the cases of its own describe",
+          "createRovingFocus › focus follows an item to its new element, like a card an undo moves to another list": "unrelated: a createRovingFocus case; its file imports createSelection for the cases of its own describe",
+          "createRovingFocus › an item that renders again doesn't take focus it didn't have": "unrelated: a createRovingFocus case; its file imports createSelection for the cases of its own describe",
+          "createRovingFocus › a move to an item that can't take focus yet focuses it once it can": "unrelated: a createRovingFocus case; its file imports createSelection for the cases of its own describe",
+          "createRovingFocus › a pending move doesn't take focus that went elsewhere meanwhile": "unrelated: a createRovingFocus case; its file imports createSelection for the cases of its own describe",
+          "createRovingFocus › a move to an item that never renders gives the stop back to the group's rules": "unrelated: a createRovingFocus case; its file imports createSelection for the cases of its own describe",
+          "createRovingFocus › focus on an item that isn't rendered yet waits for it": "unrelated: a createRovingFocus case; its file imports createSelection for the cases of its own describe",
+          "createRovingFocus › remember moves the stop to an item whose focus went elsewhere": "unrelated: a createRovingFocus case; its file imports createSelection for the cases of its own describe",
+          "createRovingFocus › Shift is reported, so a list can extend its selection": "unrelated: a createRovingFocus case; its file imports createSelection for the cases of its own describe",
+          "createSelection › choose, toggle and select all": {
+            "tests": [
+              "Selection chooses a file with a click or a touch, toggles one with Control+click, and Control+A selects every file that can be chosen, then clears them",
+              "Selection chooses, toggles, extends, selects all and keeps or drops its anchor as upstream's createSelection over every sequence in the recorded corpus"
+            ],
+            "inapplicable": "a TypeScript check that refuses a reason the options don't declare, which has no counterpart in Contract"
+          },
+          "createSelection › ranges start at the anchor, keep its base, skip disabled items and can shrink": [
+            "Selection ranges start at the anchor, keep what it held, pass over a locked file and shrink, or replace the selection when asked",
+            "Selection chooses, toggles, extends, selects all and keeps or drops its anchor as upstream's createSelection over every sequence in the recorded corpus",
+            "Selection starts a Shift+click range from the file focus reached by the keyboard",
+            "README example of selection starts a Shift+click range where keyboard focus entered, and moves the Tab stop off a removed option"
+          ],
+          "createSelection › a controlled value that comes back in another order keeps the anchor": [
+            "Selection keeps its anchor when the caller hands the value back in another order",
+            "Selection chooses, toggles, extends, selects all and keeps or drops its anchor as upstream's createSelection over every sequence in the recorded corpus"
+          ],
+          "createSelection › a value from outside starts ranges over, and a refused change moves no anchor": [
+            "Selection starts ranges over after a value set from outside, and a change the caller refuses moves no anchor",
+            "Selection with a refused change keeps the anchor it had, so the next range starts there",
+            "Selection chooses, toggles, extends, selects all and keeps or drops its anchor as upstream's createSelection over every sequence in the recorded corpus"
+          ],
+          "createSelection › single mode chooses, and toggling the selected item clears it": [
+            "Selection in single mode chooses with Shift+click, leaves Control+A alone, and Space on the chosen plan clears it",
+            "Selection chooses, toggles, extends, selects all and keeps or drops its anchor as upstream's createSelection over every sequence in the recorded corpus"
+          ],
+          "createFocusRecovery › focus that leaves with its part goes to the fallback": "unrelated: a createFocusRecovery case; its file imports createSelection for the cases of its own describe",
+          "createFocusRecovery › focus that moved elsewhere first stays there": "unrelated: a createFocusRecovery case; its file imports createSelection for the cases of its own describe",
+          "reading parts › attributes, state and presence, the way adapters read them": "unrelated: how adapters read a primitive's parts; its file imports createSelection for the cases of its own describe"
+        },
+        "packages/core/test/selection-anchor.test.ts": {
+          "setAnchor starts the next range where focus is, keeping the selection": [
+            "Selection arrows move focus and the anchor without selecting, so Shift with an arrow extends from where focus is",
+            "Selection chooses, toggles, extends, selects all and keeps or drops its anchor as upstream's createSelection over every sequence in the recorded corpus"
+          ]
+        }
+      }
+    },
+    "createLasso": {
+      "implementation": "lasso.contract",
+      "tests": [
+        "Lasso a rectangle drawn from empty space previews the cards it touches and selects them once, when the pointer lifts, and says how many",
+        "Lasso with Shift adds to what was selected, and a press on a card starts no rectangle",
+        "Lasso passes over the photos that cannot be selected, and the caller announces its own message once it keeps the change",
+        "Lasso Escape lets go of the rectangle without selecting and keeps the key from the page around it, and a refused change announces nothing",
+        "Lasso a press that moves less than the threshold selects nothing and draws no rectangle",
+        "Lasso draws with a touch, and a second finger pressing the surface mid-rectangle leaves it to the first",
+        "Lasso previews, selects, lets go and announces as upstream's createLasso over every drag in the recorded corpus",
+        "Lasso pages have no findings, and no layout finding at the largest text size",
+        "WebKit: Lasso selects the cards a mouse rectangle touches",
+        "Lasso Escape lets go of the rectangle wherever focus is while it is drawn",
+        "Lasso starts and draws over 10,000 items, 1,000 of them locked, in one action",
+        "README example of a lasso lets go on Escape after focus has left the surface"
+      ],
+      "upstream": {
+        "packages/core/test/canvas-blocks.test.ts": {
+          "createLasso › a rectangle selects every card it touches, once, when the pointer lifts": [
+            "Lasso a rectangle drawn from empty space previews the cards it touches and selects them once, when the pointer lifts, and says how many",
+            "Lasso previews, selects, lets go and announces as upstream's createLasso over every drag in the recorded corpus"
+          ],
+          "createLasso › Shift adds to the selection, and cards that can't be selected are skipped": [
+            "Lasso with Shift adds to what was selected, and a press on a card starts no rectangle",
+            "Lasso passes over the photos that cannot be selected, and the caller announces its own message once it keeps the change",
+            "Lasso previews, selects, lets go and announces as upstream's createLasso over every drag in the recorded corpus",
+            "Lasso starts and draws over 10,000 items, 1,000 of them locked, in one action"
+          ],
+          "createLasso › Escape lets go without selecting, and keeps the press from anything around it": [
+            "Lasso Escape lets go of the rectangle without selecting and keeps the key from the page around it, and a refused change announces nothing",
+            "Lasso previews, selects, lets go and announces as upstream's createLasso over every drag in the recorded corpus",
+            "Lasso Escape lets go of the rectangle wherever focus is while it is drawn",
+            "README example of a lasso lets go on Escape after focus has left the surface"
+          ],
+          "createLasso › a second finger pressing the surface mid-rectangle leaves it to the first finger": [
+            "Lasso draws with a touch, and a second finger pressing the surface mid-rectangle leaves it to the first"
+          ],
+          "createLasso › a press that doesn't move past the threshold selects nothing": [
+            "Lasso a press that moves less than the threshold selects nothing and draws no rectangle",
+            "Lasso previews, selects, lets go and announces as upstream's createLasso over every drag in the recorded corpus"
+          ]
+        }
+      }
+    },
+    "createCellRange": {
+      "implementation": "cell-range.contract",
+      "tests": [
+        "Cell range Shift with the arrows grows the range from the active cell, which keeps focus, flips around it, and with Control reaches the grid's edge",
+        "Cell range an arrow alone moves the active cell and drops the range, and Escape drops it and says so",
+        "Cell range Space with Shift takes the range's rows, with Control its columns, and Control+A every cell, announcing each",
+        "Cell range cells say whether they are selected and which sides of the range they sit on, and a range past the grid stays inside it",
+        "Cell range selects a column, rows, a block, every cell and none from code without a change when nothing moves",
+        "Cell range a drag paints the range to the cell under the pointer, and Shift with a press stretches it from the active cell",
+        "Cell range a touch on a cell drops the range and makes the cell active, and Shift+Space from the keyboard selects its row without a pointer",
+        "Cell range copies the selected cells as tab-separated text and pastes rows of text from the top left cell, stopping at the grid's edges",
+        "Cell range in a right-to-left grid grows with Shift+ArrowLeft toward the end of the row",
+        "Cell range keeps every cell's marks current through each change in a sequence of ranges, so no cell misses one",
+        "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 10 cells",
+        "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 500 cells",
+        "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 2000 cells",
+        "Cell range keys, selections from code, bounds, cell marks, announcements and text answer as upstream's createCellRange over every sequence in the recorded corpus",
+        "Cell text textToCells, cellsToText and cellRangeMessage answer as upstream's over every text and range in the recorded corpus",
+        "Cell range pages have no findings, and no layout finding at the largest text size",
+        "WebKit: Cell range grows with Shift+ArrowRight and Shift+click",
+        "Cell range makes the cell keyboard focus enters active, so a paste there lands in it",
+        "README example of a cell range keeps focus on the active cell through a Shift+click",
+        "README example of copying and pasting cells pastes after keyboard focus and after a click",
+        "WebKit: README example of copying cells copies the range a click and a Shift+click select"
+      ],
+      "upstream": {
+        "packages/core/test/editor-blocks.test.ts": {
+          "createCellRange › Shift with the arrows grows the range from the active cell, which keeps focus": {
+            "tests": [
+              "Cell range Shift with the arrows grows the range from the active cell, which keeps focus, flips around it, and with Control reaches the grid's edge",
+              "Cell range keys, selections from code, bounds, cell marks, announcements and text answer as upstream's createCellRange over every sequence in the recorded corpus"
+            ],
+            "gap": "the reason and event of each change handed to the caller's change, which the caller passes to `changeDetails` itself"
+          },
+          "createCellRange › an arrow alone moves the active cell and drops the range, and Escape drops it too": [
+            "Cell range an arrow alone moves the active cell and drops the range, and Escape drops it and says so",
+            "Cell range keys, selections from code, bounds, cell marks, announcements and text answer as upstream's createCellRange over every sequence in the recorded corpus"
+          ],
+          "createCellRange › Space with Shift takes rows, with Control columns, and Control+A every cell": [
+            "Cell range Space with Shift takes the range's rows, with Control its columns, and Control+A every cell, announcing each",
+            "Cell range keys, selections from code, bounds, cell marks, announcements and text answer as upstream's createCellRange over every sequence in the recorded corpus"
+          ],
+          "createCellRange › Control+A announces every cell when the range is controlled": [
+            "Cell range Space with Shift takes the range's rows, with Control its columns, and Control+A every cell, announcing each",
+            "Cell range keys, selections from code, bounds, cell marks, announcements and text answer as upstream's createCellRange over every sequence in the recorded corpus"
+          ],
+          "createCellRange › cells say whether they're selected and which sides of the range they sit on": [
+            "Cell range cells say whether they are selected and which sides of the range they sit on, and a range past the grid stays inside it",
+            "Cell range keys, selections from code, bounds, cell marks, announcements and text answer as upstream's createCellRange over every sequence in the recorded corpus"
+          ],
+          "createCellRange › a drag paints the range to the cell under the pointer, and Shift with a press stretches it": {
+            "tests": [
+              "Cell range a drag paints the range to the cell under the pointer, and Shift with a press stretches it from the active cell",
+              "README example of a cell range keeps focus on the active cell through a Shift+click"
+            ],
+            "gap": "the reason and event of each change handed to the caller's change, which the caller passes to `changeDetails` itself"
+          },
+          "createCellRange › a drag paints from a press inside a cell, when the event's currentTarget is the document": "inapplicable: a press whose event a framework hands from a delegating root; Exact gives each cell's own pointerdown action its press, as the drag check presses",
+          "createCellRange › a range reads as tab-separated text, which reads back as cells": [
+            "Cell range copies the selected cells as tab-separated text and pastes rows of text from the top left cell, stopping at the grid's edges",
+            "Cell text textToCells, cellsToText and cellRangeMessage answer as upstream's over every text and range in the recorded corpus",
+            "Cell range keys, selections from code, bounds, cell marks, announcements and text answer as upstream's createCellRange over every sequence in the recorded corpus",
+            "Cell range makes the cell keyboard focus enters active, so a paste there lands in it",
+            "README example of copying and pasting cells pastes after keyboard focus and after a click",
+            "WebKit: README example of copying cells copies the range a click and a Shift+click select"
+          ]
+        },
+        "packages/core/test/selects.test.ts": {
+          "grid cells read the active cell and the range by name › no cell misses a change": {
+            "tests": [
+              "Cell range keeps every cell's marks current through each change in a sequence of ranges, so no cell misses one",
+              "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 10 cells"
+            ],
+            "inapplicable": "counts the parts a JavaScript store notifies; Exact evaluates every cell's bindings again, so the checks count the cells whose elements change"
+          }
+        },
+        "packages/core/test/store-fanout.test.ts": {
+          "a move in a grid notifies the cell it leaves and the one it lands on (n=10)": [
+            "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 10 cells"
+          ],
+          "a move in a grid notifies the cell it leaves and the one it lands on (n=500)": [
+            "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 500 cells"
+          ],
+          "a move in a grid notifies the cell it leaves and the one it lands on (n=2000)": [
+            "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 2000 cells"
+          ],
+          "a range growing by a row notifies that row and the one that was its bottom edge (n=10)": [
+            "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 10 cells"
+          ],
+          "a range growing by a row notifies that row and the one that was its bottom edge (n=500)": [
+            "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 500 cells"
+          ],
+          "a range growing by a row notifies that row and the one that was its bottom edge (n=2000)": [
+            "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 2000 cells"
+          ]
+        }
+      }
+    },
+    "byCellRange": {
+      "recipe": "update-only-the-cells-a-range-change-reaches",
+      "tests": [
+        "Cell range keeps every cell's marks current through each change in a sequence of ranges, so no cell misses one",
+        "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 10 cells",
+        "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 500 cells",
+        "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 2000 cells"
+      ],
+      "upstream": {
+        "packages/core/test/selects.test.ts": {
+          "grid cells read the active cell and the range by name › no cell misses a change": {
+            "tests": [
+              "Cell range keeps every cell's marks current through each change in a sequence of ranges, so no cell misses one",
+              "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 10 cells"
+            ],
+            "inapplicable": "counts the parts a JavaScript store notifies; Exact evaluates every cell's bindings again, so the checks count the cells whose elements change"
+          }
+        },
+        "packages/core/test/store-fanout.test.ts": {
+          "a move in a grid notifies the cell it leaves and the one it lands on (n=10)": [
+            "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 10 cells"
+          ],
+          "a move in a grid notifies the cell it leaves and the one it lands on (n=500)": [
+            "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 500 cells"
+          ],
+          "a move in a grid notifies the cell it leaves and the one it lands on (n=2000)": [
+            "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 2000 cells"
+          ],
+          "a range growing by a row notifies that row and the one that was its bottom edge (n=10)": [
+            "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 10 cells"
+          ],
+          "a range growing by a row notifies that row and the one that was its bottom edge (n=500)": [
+            "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 500 cells"
+          ],
+          "a range growing by a row notifies that row and the one that was its bottom edge (n=2000)": [
+            "Cell range with each cell's marks worked out where it renders writes only the cells a move leaves and lands on, the row a range grows into and the row that was its bottom edge, in a grid of 2000 cells"
+          ]
+        }
+      }
+    },
+    "cellRangeMessage": {
+      "implementation": "cell-range.contract",
+      "tests": [
+        "Cell range an arrow alone moves the active cell and drops the range, and Escape drops it and says so",
+        "Cell range Space with Shift takes the range's rows, with Control its columns, and Control+A every cell, announcing each",
+        "Cell text textToCells, cellsToText and cellRangeMessage answer as upstream's over every text and range in the recorded corpus"
+      ],
+      "upstream": {}
+    },
+    "cellsToText": {
+      "implementation": "cell-range.contract",
+      "tests": [
+        "Cell range copies the selected cells as tab-separated text and pastes rows of text from the top left cell, stopping at the grid's edges",
+        "Cell text textToCells, cellsToText and cellRangeMessage answer as upstream's over every text and range in the recorded corpus"
+      ],
+      "upstream": {
+        "packages/core/test/editor-blocks.test.ts": {
+          "createCellRange › a range reads as tab-separated text, which reads back as cells": [
+            "Cell range copies the selected cells as tab-separated text and pastes rows of text from the top left cell, stopping at the grid's edges",
+            "Cell text textToCells, cellsToText and cellRangeMessage answer as upstream's over every text and range in the recorded corpus"
+          ]
+        }
+      }
+    },
+    "textToCells": {
+      "implementation": "cell-range.contract",
+      "tests": [
+        "Cell range copies the selected cells as tab-separated text and pastes rows of text from the top left cell, stopping at the grid's edges",
+        "Cell text textToCells, cellsToText and cellRangeMessage answer as upstream's over every text and range in the recorded corpus"
+      ],
+      "upstream": {
+        "packages/core/test/editor-blocks.test.ts": {
+          "createCellRange › a range reads as tab-separated text, which reads back as cells": [
+            "Cell range copies the selected cells as tab-separated text and pastes rows of text from the top left cell, stopping at the grid's edges",
+            "Cell text textToCells, cellsToText and cellRangeMessage answer as upstream's over every text and range in the recorded corpus"
+          ]
+        }
+      }
+    },
+    "createVirtualizer": {
+      "recipe": "render-a-long-list",
+      "tests": [
+        "Long list in a virtualized list mounts only the rows near its port, in a scroller as tall as every row, and the rows of where it scrolls",
+        "Long list rows of any height take their measured heights, and keep them by key when the order changes",
+        "Long list a measured row moves every row after it, the scroller grows by it, and the row keeps its height by key when the order changes",
+        "Long list brings a row to the center, the start or the end of its port or only as far as it shows, loads more once as its end comes near, and keeps the focused row mounted",
+        "Long list sideways mounts only the days near its port and the days of where it scrolls",
+        "Long list scrolls a row to its start, its center and its end below a header laid over it, with scroll-padding-top",
+        "Long list pages have no findings, and no layout finding at the largest text size"
+      ],
+      "upstream": {
+        "packages/core/test/rebuilt-blocks.test.ts": {
+          "createVirtualizer › renders only the rows in view and the overscan, in a box as tall as every row": {
+            "tests": [
+              "Long list in a virtualized list mounts only the rows near its port, in a scroller as tall as every row, and the rows of where it scrolls"
+            ],
+            "gap": "an overscan the caller sets: the list decides how many rows it mounts beyond its port"
+          },
+          "createVirtualizer › items keeps its identity until something changes, and subscribers hear changes": "inapplicable: a list of rows a caller renders from and its subscribers; Exact's list renders its rows itself",
+          "createVirtualizer › a measured row moves every row after it, and keeps its size by key": [
+            "Long list a measured row moves every row after it, the scroller grows by it, and the row keeps its height by key when the order changes",
+            "Long list rows of any height take their measured heights, and keep them by key when the order changes"
+          ],
+          "createVirtualizer › keep renders a row out of view, and scrollToIndex brings one in": [
+            "Long list brings a row to the center, the start or the end of its port or only as far as it shows, loads more once as its end comes near, and keeps the focused row mounted"
+          ],
+          "createVirtualizer › scrollToIndex puts a row below scrollMargin, as under a sticky header": [
+            "Long list scrolls a row to its start, its center and its end below a header laid over it, with scroll-padding-top"
+          ],
+          "createVirtualizer › onEnd asks for more once per count as the end comes near": [
+            "Long list brings a row to the center, the start or the end of its port or only as far as it shows, loads more once as its end comes near, and keeps the focused row mounted"
+          ]
+        },
+        "packages/core/test/virtualizer-find.test.ts": {
+          "findable rows › stand-ins sit before and after the rows in row order, and rendered rows have none": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page",
+          "findable rows › the order holds through small scrolls both ways and a run of matches": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page",
+          "findable rows › without the option, connect adds no layers, and nothing loads": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page",
+          "findable rows › a match scrolls the list to the row, marks it found, then moves its stand-in into the row": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page",
+          "findable rows › pressing in the list ends the found row and puts its stand-in back": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page",
+          "findable rows › refresh keeps the stand-ins and changes only the text that changed, and rebuilds when the count does": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page",
+          "findable rows › disconnecting removes the layers": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page",
+          "findableText slots › slots show plain text until the stand-ins load, then hold the stand-ins' own text": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page",
+          "findableText slots › rendered rows show their text through their slots, and every row's text is in the page once": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page",
+          "findableText slots › a match moves the matched text into the row's slots on the next frame": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page",
+          "findableText slots › a ref that runs again with the same element keeps its text where it is": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page",
+          "findableText slots › refresh shows the rows' new text in their slots, with or without the layers": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page",
+          "findableText slots › after disconnecting, refresh shows the new text too": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page",
+          "findableText slots › filtering bound rows out and refreshing doesn't read past the end": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page",
+          "findableText slots › rows that scroll away give their text back even when the framework never runs the cleanup": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page",
+          "findableText slots › without the layers, slots show plain text": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page"
+        }
+      }
+    },
+    "createStickToBottom": {
+      "recipe": "follow-the-end-of-a-log",
+      "tests": [
+        "Long list that follows its end starts there, stops following when scrolled up, and follows again from Jump to latest",
+        "Long list let go at its end stops following, so content that pushes the end out of view is unseen",
+        "Long list keeps the rows in view still as rows are added or removed above them while it is not following",
+        "Long list pages have no findings, and no layout finding at the largest text size",
+        "WebKit: Long list that follows its end shows a new message at the end",
+        "Long list follows again once the reader scrolls back to its end, and a message that grows below a reader who scrolled up is unseen",
+        "README example of a log stops following when scrolled up and follows again once scrolled back to the end"
+      ],
+      "upstream": {
+        "packages/core/test/rebuilt-blocks.test.ts": {
+          "createStickToBottom › starts at the end, stops following when scrolled up, and follows again from scrollToBottom": [
+            "Long list that follows its end starts there, stops following when scrolled up, and follows again from Jump to latest",
+            "WebKit: Long list that follows its end shows a new message at the end",
+            "Long list follows again once the reader scrolls back to its end, and a message that grows below a reader who scrolled up is unseen",
+            "README example of a log stops following when scrolled up and follows again once scrolled back to the end"
+          ],
+          "createStickToBottom › content that pushes the end out of view while not following is unseen": [
+            "Long list let go at its end stops following, so content that pushes the end out of view is unseen",
+            "Long list follows again once the reader scrolls back to its end, and a message that grows below a reader who scrolled up is unseen"
+          ],
+          "createStickToBottom › rows removed or added above keep the rows in view still while not following": {
+            "tests": [
+              "Long list keeps the rows in view still as rows are added or removed above them while it is not following"
+            ],
+            "gap": "the place kept as the page itself scrolls while a row arrives, and near the end as rows above are removed, which the checks leave to Exact's scroll anchoring unexercised"
+          },
+          "createStickToBottom › prepend keeps the distance from the end": [
+            "Long list keeps the rows in view still as rows are added or removed above them while it is not following"
+          ]
+        }
+      }
+    },
+    "createListbox": {
+      "recipe": "move-a-highlight-through-options",
+      "tests": [
+        "Listbox recipe: options carry their IDs, role and tab index once the list shows, a disabled one says so, and the input names no highlight before one moves",
+        "Listbox recipe: with a combobox's virtual focus the arrows move the highlight past a disabled option, the input names it, focus stays in the input, and Enter chooses it",
+        "Listbox recipe: moving past either end wraps, or stops without loop",
+        "Listbox recipe: typing filters the options, the highlight leaves with its option, clearing the query shows them all, and a query that matches nothing highlights nothing, so Enter chooses nothing",
+        "Listbox recipe: with real focus the keys move focus, Home and End reach the ends, typing finds an option, and focus that lands on an option another way is where the keys start",
+        "Listbox recipe: a virtualized list reports each highlight with its index, and the caller loads the next page when it reaches the last option",
+        "Listbox recipe pages have no findings, and no layout finding at the largest text size",
+        "WebKit: Listbox recipe moves real focus with the arrows and End",
+        "Listbox recipe: a caller that scores the options itself and passes filter none shows only those that score, best first"
+      ],
+      "upstream": {
+        "packages/core/test/create-listbox.test.ts": {
+          "createListbox › options render their attributes on the server, before anything binds": {
+            "tests": [
+              "Listbox recipe: options carry their IDs, role and tab index once the list shows, a disabled one says so, and the input names no highlight before one moves"
+            ],
+            "gap": "`aria-activedescendant` left out while nothing is highlighted, where Combobox writes it empty",
+            "inapplicable": "markup rendered on a server before anything binds; Exact renders the options, which the check reads once the list shows"
+          },
+          "createListbox › with virtual focus, the arrows move the highlight and focus stays in the input": {
+            "tests": [
+              "Listbox recipe: with a combobox's virtual focus the arrows move the highlight past a disabled option, the input names it, focus stays in the input, and Enter chooses it"
+            ],
+            "inapplicable": "Home left to the input and options without a tab index, where Combobox's options carry tabindex -1 and the check reads the highlight from the input"
+          },
+          "createListbox › moving past either end wraps, or stops without loop": [
+            "Listbox recipe: moving past either end wraps, or stops without loop"
+          ],
+          "createListbox › typing filters the bound options, and the highlight leaves with its option": {
+            "tests": [
+              "Listbox recipe: typing filters the options, the highlight leaves with its option, clearing the query shows them all, and a query that matches nothing highlights nothing, so Enter chooses nothing"
+            ],
+            "gap": "a count of the options that match, beside the empty text Combobox shows when none do"
+          },
+          "createListbox › with real focus, the keys move focus, and Home, End and typing find options": {
+            "tests": [
+              "Listbox recipe: with real focus the keys move focus, Home and End reach the ends, typing finds an option, and focus that lands on an option another way is where the keys start"
+            ],
+            "gap": "Space left to the caller with real focus, where Listbox chooses the option"
+          },
+          "createListbox › data items render filtered, and a function filter ranks them": {
+            "tests": [
+              "Listbox recipe: a caller that scores the options itself and passes filter none shows only those that score, best first"
+            ],
+            "gap": "a count of the options that match, beside the empty text Combobox shows when none do"
+          },
+          "createListbox › the highlight reports its index, and reaching the last option asks for the next page": {
+            "tests": [
+              "Listbox recipe: a virtualized list reports each highlight with its index, and the caller loads the next page when it reaches the last option"
+            ],
+            "gap": "the highlight a list takes as it gains focus reported to `onHighlight`"
+          },
+          "createListbox › the highlighted option leaving the list reports no highlight": "gap: a highlight that leaves with its option reported to `onHighlight`",
+          "createListbox › with real focus, focus that lands on an option another way highlights it": [
+            "Listbox recipe: with real focus the keys move focus, Home and End reach the ends, typing finds an option, and focus that lands on an option another way is where the keys start"
+          ],
+          "createListbox › an empty list highlights nothing, so Enter can't choose a hidden option": {
+            "tests": [
+              "Listbox recipe: typing filters the options, the highlight leaves with its option, clearing the query shows them all, and a query that matches nothing highlights nothing, so Enter chooses nothing"
+            ],
+            "gap": "`aria-activedescendant` left out while nothing is highlighted, where Combobox writes it empty"
+          },
+          "createListbox › the first match stays highlighted while options mount after the query changes": "inapplicable: options that mount a frame after the query changes; Exact renders a combobox's filtered options in the commit that changes its query",
+          "createListbox › with real focus, focus returns to the list when its option leaves": "gap: focus going back to the list when the focused option leaves it"
+        }
+      }
+    },
+    "bindScrollPicker": {
+      "recipe": "pick-by-scrolling-a-wheel",
+      "tests": [
+        "Scroll picker shows the chosen option at the center from the start, selecting nothing, and gives each option its offset from the center",
+        "Scroll picker selects the option at the center as a scroll passes it, and settles on the nearest option that is enabled",
+        "Scroll picker keys select an option and glide to it without selecting the ones in between, passing over disabled options",
+        "Scroll picker in a list a transform scales centers its chosen option at offset 0",
+        "Scroll picker selects a pressed option once and glides to it, and a value set from outside glides there without a change",
+        "List editing pages have no findings, and no layout finding at the largest text size",
+        "WebKit: Scroll picker End glides to the last hour on a real clock in one change, choosing none of the hours it passes",
+        "Scroll picker Page Down moves by the options that fit in the list less one, from the measured sizes, and reports only where it lands",
+        "Scroll picker under reduced motion jumps to the option a key chooses instead of gliding",
+        "WebKit: Scroll picker under reduced motion jumps to the last hour on a real clock, with no scroll between",
+        "Scroll picker of options of different heights chooses the option whose measured center a scroll stops on",
+        "Scroll picker as a horizontal strip in right-to-left text runs from the right, Left moves to the next option, and a press centers one",
+        "README example of a wheel pages by the options that fit less one, and jumps under reduced motion"
+      ],
+      "upstream": {
+        "packages/core/test/page-keys.test.ts": {
+          "a listbox leaves its page keys to a scroll picker": {
+            "tests": [
+              "Scroll picker keys select an option and glide to it without selecting the ones in between, passing over disabled options"
+            ],
+            "inapplicable": "a Listbox component leaving its page keys to a picker bound on it; the wheel is one list that handles its page keys itself, as the key check presses"
+          }
+        },
+        "packages/core/test/scroll-picker.test.ts": {
+          "bindScrollPicker › writes each option's offset from the center, and removes it on cleanup": {
+            "tests": [
+              "Scroll picker shows the chosen option at the center from the start, selecting nothing, and gives each option its offset from the center"
+            ],
+            "inapplicable": "removing the offsets when a picker unbinds; the wheel's options carry theirs while they render"
+          },
+          "bindScrollPicker › centers the selected option under a transform that scales the list": [
+            "Scroll picker in a list a transform scales centers its chosen option at offset 0"
+          ],
+          "bindScrollPicker › a list with a fractional height isn't taken for a scaled one": "inapplicable: telling a scaled list from one of fractional height by measuring their boxes; the wheel works from its scroll range, which neither changes",
+          "bindScrollPicker › bound while hidden, a scroll as the list shows centers the selected option and selects nothing": {
+            "tests": [
+              "Scroll picker shows the chosen option at the center from the start, selecting nothing, and gives each option its offset from the center"
+            ],
+            "gap": "centring the chosen option in a wheel mounted while hidden, once it shows"
+          },
+          "bindScrollPicker › a value set from outside moves focus from the old option to the new one": {
+            "tests": [
+              "Scroll picker selects a pressed option once and glides to it, and a value set from outside glides there without a change"
+            ],
+            "gap": "real focus on the options, where the wheel's list keeps focus and names its option with `aria-activedescendant`"
+          },
+          "bindScrollPicker › a Page Down reports the option it moves to": [
+            "Scroll picker keys select an option and glide to it without selecting the ones in between, passing over disabled options",
+            "WebKit: Scroll picker End glides to the last hour on a real clock in one change, choosing none of the hours it passes",
+            "Scroll picker Page Down moves by the options that fit in the list less one, from the measured sizes, and reports only where it lands",
+            "README example of a wheel pages by the options that fit less one, and jumps under reduced motion"
+          ]
+        }
+      }
+    },
+    "createInlineEdit": {
+      "recipe": "edit-a-value-in-place",
+      "tests": [
+        "Inline edit Enter starts with the text selected, Enter saves once and focus goes back to the item",
+        "Inline edit an Enter that confirms an input method's text does not save",
+        "Inline edit Escape and Tab on a playlist while an input method composes keep editing and keep the text",
+        "Inline edit Escape and Tab on a field while an input method composes keep editing and keep the text",
+        "Inline edit Enter or F2 with a modifier held does not start editing, and plain Enter does",
+        "Inline edit Enter or F2 on a field with Control held does not start editing, and plain Enter does",
+        "Inline edit typing a character starts over with it, Escape puts the text back, and a double click starts editing",
+        "Inline edit text that does not save keeps editing, unchanged text ends without saving, and focus leaving saves without pulling focus back",
+        "Inline edit Enter and Escape after the button that started editing left go to the focusable row around the field, and Tab saves and moves focus on to the next field",
+        "Inline edit refuses a price that is no number and keeps editing, and a read-only value does not start editing",
+        "List editing pages have no findings, and no layout finding at the largest text size",
+        "WebKit: Inline edit starts with Enter and saves with Enter",
+        "Inline edit keeps the record it started on when the caller removes a row above it, and ends without saving when the caller removes that record",
+        "Inline edit Shift+Tab saves and moves back to the previous field, and from the first field goes back where editing started",
+        "README example of editing in place keeps the record it started on when a row above it goes, and saves nothing when its record goes"
+      ],
+      "upstream": {
+        "packages/core/test/rebuilt-blocks.test.ts": {
+          "createInlineEdit › Enter starts with the text selected, Enter saves and focus goes back": [
+            "Inline edit Enter starts with the text selected, Enter saves once and focus goes back to the item",
+            "WebKit: Inline edit starts with Enter and saves with Enter"
+          ],
+          "createInlineEdit › an Enter that confirms an input method's text doesn't save, even Safari's": {
+            "tests": [
+              "Inline edit an Enter that confirms an input method's text does not save"
+            ],
+            "gap": "Safari's key that ends a composition, an Enter, Escape or Tab with key code 229 and `isComposing` false, which upstream also treats as composing: Contract's `KeyboardEvent` carries no `keyCode`"
+          },
+          "createInlineEdit › typing starts over with the character, and Escape puts the text back": [
+            "Inline edit typing a character starts over with it, Escape puts the text back, and a double click starts editing"
+          ],
+          "createInlineEdit › text that doesn't save keeps editing": [
+            "Inline edit text that does not save keeps editing, unchanged text ends without saving, and focus leaving saves without pulling focus back"
+          ],
+          "createInlineEdit › Enter after the button that started editing left goes to the focusable element around the input": [
+            "Inline edit Enter and Escape after the button that started editing left go to the focusable row around the field, and Tab saves and moves focus on to the next field"
+          ],
+          "createInlineEdit › Escape after the button that started editing left goes to the focusable element around the input": [
+            "Inline edit Enter and Escape after the button that started editing left go to the focusable row around the field, and Tab saves and moves focus on to the next field"
+          ],
+          "createInlineEdit › focus moved on purpose stays put when the button that started editing left": [
+            "Inline edit Enter and Escape after the button that started editing left go to the focusable row around the field, and Tab saves and moves focus on to the next field",
+            "Inline edit text that does not save keeps editing, unchanged text ends without saving, and focus leaving saves without pulling focus back",
+            "Inline edit Shift+Tab saves and moves back to the previous field, and from the first field goes back where editing started"
+          ]
+        }
+      }
+    },
+    "createTreeCollection": {
+      "implementation": "tree-collection.contract",
+      "tests": [
+        "Tree collection knows parents, children, levels counted from one, places among siblings, ancestors, descendants and tree order",
+        "Tree collection nests children listed before their parent and puts a node whose parent is unknown at the top",
+        "Tree collection shows only the children of expanded branches, and a Tree renders its outline with each item's level",
+        "Tree collection answers unknown keys without failing",
+        "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states",
+        "Tree collection treeFromPaths builds folders first with full paths as values, folds a path listed twice into one, and follows edited paths",
+        "Tree collection of 2,000 nodes built in two stages, and of 1,000 in one, reaches its deepest node and lists what shows, and treeFromPaths builds 800 paths",
+        "Tree collection sizes, orders, parents, levels, places, branches, children, ancestors, descendants and visible keys answer as upstream's createTreeCollection over every collection in the recorded corpus",
+        "Tree collection treeDataNodes and treeFromPaths answer as upstream's over every outline and path list in the recorded corpus",
+        "Tree collection pages have no findings, and no layout finding at the largest text size",
+        "WebKit: Tree collection outline expands a branch in a Tree",
+        "Tree helper treeCheckedStates checks a branch when all its leaves are and shows it mixed when some are, lets a branch in the value stand for everything in it, never cascades independent checks, and checks a branch with no children like a leaf",
+        "Tree helper toggleTreeChecked checks a branch and reports it per strategy, checks a mixed branch whole and unchecks a checked one, keeps refused items and what lies under them, unchecks what it can of a branch a refused leaf holds mixed, and toggles one item when independent",
+        "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+        "Tree collection lists the ancestors of keys holding any character, U+001F and commas included"
+      ],
+      "upstream": {
+        "packages/core/test/tree-checked.test.ts": {
+          "treeCheckedStates › a branch is checked when all its leaves are, and mixed when some are": [
+            "Tree helper treeCheckedStates checks a branch when all its leaves are and shows it mixed when some are, lets a branch in the value stand for everything in it, never cascades independent checks, and checks a branch with no children like a leaf",
+            "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+            "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states"
+          ],
+          "treeCheckedStates › a branch in the value stands for everything in it": [
+            "Tree helper treeCheckedStates checks a branch when all its leaves are and shows it mixed when some are, lets a branch in the value stand for everything in it, never cascades independent checks, and checks a branch with no children like a leaf",
+            "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+            "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states"
+          ],
+          "treeCheckedStates › independent checks never cascade": [
+            "Tree helper treeCheckedStates checks a branch when all its leaves are and shows it mixed when some are, lets a branch in the value stand for everything in it, never cascades independent checks, and checks a branch with no children like a leaf",
+            "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+            "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states"
+          ],
+          "treeCheckedStates › a branch whose children haven't loaded checks like a leaf": [
+            "Tree helper treeCheckedStates checks a branch when all its leaves are and shows it mixed when some are, lets a branch in the value stand for everything in it, never cascades independent checks, and checks a branch with no children like a leaf",
+            "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+            "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states"
+          ],
+          "toggleTreeChecked › checking a branch checks everything in it, reported per strategy": [
+            "Tree helper toggleTreeChecked checks a branch and reports it per strategy, checks a mixed branch whole and unchecks a checked one, keeps refused items and what lies under them, unchecks what it can of a branch a refused leaf holds mixed, and toggles one item when independent",
+            "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+            "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states"
+          ],
+          "toggleTreeChecked › pressing a mixed branch checks everything in it, and a checked one unchecks it": [
+            "Tree helper toggleTreeChecked checks a branch and reports it per strategy, checks a mixed branch whole and unchecks a checked one, keeps refused items and what lies under them, unchecks what it can of a branch a refused leaf holds mixed, and toggles one item when independent",
+            "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+            "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states"
+          ],
+          "toggleTreeChecked › refused items keep their state and shield what's under them": [
+            "Tree helper toggleTreeChecked checks a branch and reports it per strategy, checks a mixed branch whole and unchecks a checked one, keeps refused items and what lies under them, unchecks what it can of a branch a refused leaf holds mixed, and toggles one item when independent",
+            "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+            "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states"
+          ],
+          "toggleTreeChecked › a branch held mixed by a refused leaf still unchecks what it can": [
+            "Tree helper treeCheckedStates checks a branch when all its leaves are and shows it mixed when some are, lets a branch in the value stand for everything in it, never cascades independent checks, and checks a branch with no children like a leaf",
+            "Tree helper toggleTreeChecked checks a branch and reports it per strategy, checks a mixed branch whole and unchecks a checked one, keeps refused items and what lies under them, unchecks what it can of a branch a refused leaf holds mixed, and toggles one item when independent",
+            "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+            "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states"
+          ],
+          "toggleTreeChecked › independent checks toggle one item": [
+            "Tree helper toggleTreeChecked checks a branch and reports it per strategy, checks a mixed branch whole and unchecks a checked one, keeps refused items and what lies under them, unchecks what it can of a branch a refused leaf holds mixed, and toggles one item when independent",
+            "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+            "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states"
+          ]
+        },
+        "packages/core/test/tree-collection.test.ts": {
+          "createTreeCollection › knows parents, children, levels and positions": [
+            "Tree collection knows parents, children, levels counted from one, places among siblings, ancestors, descendants and tree order",
+            "Tree collection sizes, orders, parents, levels, places, branches, children, ancestors, descendants and visible keys answer as upstream's createTreeCollection over every collection in the recorded corpus"
+          ],
+          "createTreeCollection › a node listed as a branch is one before its children are known": [
+            "Tree collection knows parents, children, levels counted from one, places among siblings, ancestors, descendants and tree order",
+            "Tree collection sizes, orders, parents, levels, places, branches, children, ancestors, descendants and visible keys answer as upstream's createTreeCollection over every collection in the recorded corpus"
+          ],
+          "createTreeCollection › children listed before their parent still nest, and an unknown parent puts a node at the top": [
+            "Tree collection nests children listed before their parent and puts a node whose parent is unknown at the top",
+            "Tree collection sizes, orders, parents, levels, places, branches, children, ancestors, descendants and visible keys answer as upstream's createTreeCollection over every collection in the recorded corpus"
+          ],
+          "createTreeCollection › only expanded branches show their children, and the answer is kept for the same list": {
+            "tests": [
+              "Tree collection shows only the children of expanded branches, and a Tree renders its outline with each item's level",
+              "Tree collection sizes, orders, parents, levels, places, branches, children, ancestors, descendants and visible keys answer as upstream's createTreeCollection over every collection in the recorded corpus"
+            ],
+            "gap": "the same list returned for the same expanded list, which upstream keeps"
+          },
+          "createTreeCollection › a branch pushed into the same expanded list shows its children": {
+            "tests": [
+              "Tree collection sizes, orders, parents, levels, places, branches, children, ancestors, descendants and visible keys answer as upstream's createTreeCollection over every collection in the recorded corpus"
+            ],
+            "inapplicable": "an expanded list changed in place, which a Contract list cannot be; the corpus asks for the keys that show with each expanded list it lists"
+          },
+          "createTreeCollection › unknown keys answer without throwing": [
+            "Tree collection answers unknown keys without failing",
+            "Tree collection sizes, orders, parents, levels, places, branches, children, ancestors, descendants and visible keys answer as upstream's createTreeCollection over every collection in the recorded corpus"
+          ],
+          "tree data › lists data as nodes, with an empty children list as a branch": [
+            "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states",
+            "Tree collection treeDataNodes and treeFromPaths answer as upstream's over every outline and path list in the recorded corpus"
+          ]
+        }
+      }
+    },
+    "treeDataNodes": {
+      "implementation": "tree-collection.contract",
+      "tests": [
+        "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states",
+        "Tree collection treeDataNodes and treeFromPaths answer as upstream's over every outline and path list in the recorded corpus",
+        "Tree helper treeCheckedStates checks a branch when all its leaves are and shows it mixed when some are, lets a branch in the value stand for everything in it, never cascades independent checks, and checks a branch with no children like a leaf",
+        "Tree helper toggleTreeChecked checks a branch and reports it per strategy, checks a mixed branch whole and unchecks a checked one, keeps refused items and what lies under them, unchecks what it can of a branch a refused leaf holds mixed, and toggles one item when independent",
+        "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus"
+      ],
+      "upstream": {
+        "packages/core/test/tree-checked.test.ts": {
+          "treeCheckedStates › a branch is checked when all its leaves are, and mixed when some are": {
+            "tests": [
+              "Tree helper treeCheckedStates checks a branch when all its leaves are and shows it mixed when some are, lets a branch in the value stand for everything in it, never cascades independent checks, and checks a branch with no children like a leaf",
+              "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+              "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states"
+            ],
+            "gap": "nested item data, which a Contract shape cannot hold, where it takes the outline"
+          },
+          "treeCheckedStates › a branch in the value stands for everything in it": {
+            "tests": [
+              "Tree helper treeCheckedStates checks a branch when all its leaves are and shows it mixed when some are, lets a branch in the value stand for everything in it, never cascades independent checks, and checks a branch with no children like a leaf",
+              "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+              "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states"
+            ],
+            "gap": "nested item data, which a Contract shape cannot hold, where it takes the outline"
+          },
+          "treeCheckedStates › independent checks never cascade": {
+            "tests": [
+              "Tree helper treeCheckedStates checks a branch when all its leaves are and shows it mixed when some are, lets a branch in the value stand for everything in it, never cascades independent checks, and checks a branch with no children like a leaf",
+              "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+              "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states"
+            ],
+            "gap": "nested item data, which a Contract shape cannot hold, where it takes the outline"
+          },
+          "treeCheckedStates › a branch whose children haven't loaded checks like a leaf": {
+            "tests": [
+              "Tree helper treeCheckedStates checks a branch when all its leaves are and shows it mixed when some are, lets a branch in the value stand for everything in it, never cascades independent checks, and checks a branch with no children like a leaf",
+              "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+              "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states"
+            ],
+            "gap": "nested item data, which a Contract shape cannot hold, where it takes the outline"
+          },
+          "toggleTreeChecked › checking a branch checks everything in it, reported per strategy": {
+            "tests": [
+              "Tree helper toggleTreeChecked checks a branch and reports it per strategy, checks a mixed branch whole and unchecks a checked one, keeps refused items and what lies under them, unchecks what it can of a branch a refused leaf holds mixed, and toggles one item when independent",
+              "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+              "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states"
+            ],
+            "gap": "nested item data, which a Contract shape cannot hold, where it takes the outline"
+          },
+          "toggleTreeChecked › pressing a mixed branch checks everything in it, and a checked one unchecks it": {
+            "tests": [
+              "Tree helper toggleTreeChecked checks a branch and reports it per strategy, checks a mixed branch whole and unchecks a checked one, keeps refused items and what lies under them, unchecks what it can of a branch a refused leaf holds mixed, and toggles one item when independent",
+              "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+              "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states"
+            ],
+            "gap": "nested item data, which a Contract shape cannot hold, where it takes the outline"
+          },
+          "toggleTreeChecked › refused items keep their state and shield what's under them": {
+            "tests": [
+              "Tree helper toggleTreeChecked checks a branch and reports it per strategy, checks a mixed branch whole and unchecks a checked one, keeps refused items and what lies under them, unchecks what it can of a branch a refused leaf holds mixed, and toggles one item when independent",
+              "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+              "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states"
+            ],
+            "gap": "nested item data, which a Contract shape cannot hold, where it takes the outline"
+          },
+          "toggleTreeChecked › a branch held mixed by a refused leaf still unchecks what it can": {
+            "tests": [
+              "Tree helper treeCheckedStates checks a branch when all its leaves are and shows it mixed when some are, lets a branch in the value stand for everything in it, never cascades independent checks, and checks a branch with no children like a leaf",
+              "Tree helper toggleTreeChecked checks a branch and reports it per strategy, checks a mixed branch whole and unchecks a checked one, keeps refused items and what lies under them, unchecks what it can of a branch a refused leaf holds mixed, and toggles one item when independent",
+              "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+              "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states"
+            ],
+            "gap": "nested item data, which a Contract shape cannot hold, where it takes the outline"
+          },
+          "toggleTreeChecked › independent checks toggle one item": {
+            "tests": [
+              "Tree helper toggleTreeChecked checks a branch and reports it per strategy, checks a mixed branch whole and unchecks a checked one, keeps refused items and what lies under them, unchecks what it can of a branch a refused leaf holds mixed, and toggles one item when independent",
+              "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+              "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states"
+            ],
+            "gap": "nested item data, which a Contract shape cannot hold, where it takes the outline"
+          }
+        },
+        "packages/core/test/tree-collection.test.ts": {
+          "tree data › lists data as nodes, with an empty children list as a branch": {
+            "tests": [
+              "Tree collection from treeDataNodes keeps the outline's order, makes an item with no children marked as a branch one, and its outline gives checked states",
+              "Tree collection treeDataNodes and treeFromPaths answer as upstream's over every outline and path list in the recorded corpus"
+            ],
+            "gap": "nested item data, which a Contract shape cannot hold, where it takes the outline"
+          }
+        }
+      }
+    },
+    "treeFromPaths": {
+      "implementation": "tree-collection.contract",
+      "tests": [
+        "Tree collection treeFromPaths builds folders first with full paths as values, folds a path listed twice into one, and follows edited paths",
+        "Tree collection of 2,000 nodes built in two stages, and of 1,000 in one, reaches its deepest node and lists what shows, and treeFromPaths builds 800 paths",
+        "Tree collection treeDataNodes and treeFromPaths answer as upstream's over every outline and path list in the recorded corpus"
+      ],
+      "upstream": {
+        "packages/core/test/tree-collection.test.ts": {
+          "treeFromPaths › builds folders first, with full paths as values": {
+            "tests": [
+              "Tree collection treeFromPaths builds folders first with full paths as values, folds a path listed twice into one, and follows edited paths",
+              "Tree collection treeDataNodes and treeFromPaths answer as upstream's over every outline and path list in the recorded corpus"
+            ],
+            "gap": "nested item data, which a Contract shape cannot hold, where it answers the outline"
+          },
+          "treeFromPaths › a path listed twice is one item": {
+            "tests": [
+              "Tree collection treeFromPaths builds folders first with full paths as values, folds a path listed twice into one, and follows edited paths",
+              "Tree collection treeDataNodes and treeFromPaths answer as upstream's over every outline and path list in the recorded corpus"
+            ],
+            "gap": "nested item data, which a Contract shape cannot hold, where it answers the outline"
+          }
         }
       }
     }

@@ -1,0 +1,159 @@
+use TreeItem, treeBranches, visibleTreeRows from "./tree.contract"
+use selectionMarked from "./selection.contract"
+
+shape TreeNode
+  key: string
+  parent: option<string>
+  branch: bool
+
+shape TreePosition
+  index: number
+  size: number
+
+shape TreeCollection
+  keys: string[]
+  parents: number[]
+  branches: bool[]
+  kids: bool[]
+  positions: number[]
+  sizes: number[]
+  levels: number[]
+  trails: string[]
+  order: number[]
+  outline: TreeItem[]
+
+shape TreeLinks
+  nodes: TreeNode[]
+  parents: number[]
+
+shape TreeSibling
+  index: number
+  size: number
+
+shape TreeCollectionTag
+  key: string
+  def: bool
+  at: number
+
+shape TreeCollectionHop
+  jump: number
+  path: string
+  trail: string
+  level: number
+
+shape TreeHide
+  jump: number
+  hidden: bool
+
+shape TreePathPiece
+  value: string
+  label: string
+  folder: bool
+  level: number
+  step: number
+
+fn treeNodeAt(nodes: TreeNode[], at: number): TreeNode = match nodes.at(at) { case some(n) => n, case none => TreeNode(key="", parent=none, branch=false) }
+fn treeCollectionNum(xs: number[], at: number): number = at < 0 ? -1 : match xs.at(at) { case some(x) => x, case none => -1 }
+fn treeCollectionFlag(xs: bool[], at: number): bool = at < 0 ? false : match xs.at(at) { case some(x) => x, case none => false }
+fn treeCollectionKey(xs: string[], at: number): string = at < 0 ? "" : match xs.at(at) { case some(x) => x, case none => "" }
+fn treeTagAt(tags: TreeCollectionTag[], at: number): TreeCollectionTag = at < 0 ? TreeCollectionTag(key="", def=false, at=-1) : match tags.at(at) { case some(t) => t, case none => TreeCollectionTag(key="", def=false, at=-1) }
+fn treeCollectionNext(starts: number[], at: number, total: number): number = match starts.at(at) { case some(s) => s, case none => total }
+fn treeCollectionSpans(starts: number[], total: number): number[] = starts.map((s, m) => range(treeCollectionNext(starts, m + 1, total) - s).map(k => m)).flat()
+fn treeTagStarts(sorted: TreeCollectionTag[]): number[] = range(sorted.length).filter(p => p == 0 or treeTagAt(sorted, p).key != treeTagAt(sorted, p - 1).key)
+
+fn treeFirstOf(nodes: TreeNode[], sorted: TreeCollectionTag[], starts: number[]): TreeNode[] = starts.length == nodes.length ? nodes : sortBy(starts.map(p => treeTagAt(sorted, p).at), i => i).map(i => treeNodeAt(nodes, i))
+fn treeFirstIn(nodes: TreeNode[], sorted: TreeCollectionTag[]): TreeNode[] = treeFirstOf(nodes, sorted, treeTagStarts(sorted))
+fn treeUnique(nodes: TreeNode[]): TreeNode[] = treeFirstIn(nodes, sortBy(nodes.map((n, i) => TreeCollectionTag(key=n.key, def=true, at=i)), t => t.key))
+fn treeParentKey(n: TreeNode): string = match n.parent { case some(p) => p, case none => "" }
+fn treeParentsIn(nodes: TreeNode[], sorted: TreeCollectionTag[], starts: number[], groups: number[]): number[] = sortBy(range(sorted.length).filter(p => not treeTagAt(sorted, p).def), p => treeTagAt(sorted, p).at).map(p => (treeTagAt(sorted, treeCollectionNum(starts, treeCollectionNum(groups, p))).def and treeNodeAt(nodes, treeTagAt(sorted, p).at).parent != none) ? treeTagAt(sorted, treeCollectionNum(starts, treeCollectionNum(groups, p))).at : -1)
+fn treeParentsSorted(nodes: TreeNode[], sorted: TreeCollectionTag[], starts: number[]): number[] = treeParentsIn(nodes, sorted, starts, treeCollectionSpans(starts, sorted.length))
+fn treeParentsTagged(nodes: TreeNode[], sorted: TreeCollectionTag[]): number[] = treeParentsSorted(nodes, sorted, treeTagStarts(sorted))
+fn treeParentsOf(nodes: TreeNode[]): number[] = treeParentsTagged(nodes, sortBy(nodes.map((n, i) => TreeCollectionTag(key=n.key, def=true, at=i)).concat(nodes.map((n, i) => TreeCollectionTag(key=treeParentKey(n), def=false, at=i))), t => t.key))
+
+fn treeSiblingStarts(parents: number[], sorted: number[]): number[] = range(sorted.length).filter(p => p == 0 or treeCollectionNum(parents, treeCollectionNum(sorted, p)) != treeCollectionNum(parents, treeCollectionNum(sorted, p - 1)))
+fn treeSiblingPlaces(sorted: number[], starts: number[], groups: number[]): TreeSibling[] = sortBy(range(sorted.length), p => treeCollectionNum(sorted, p)).map(p => TreeSibling(index=p - treeCollectionNum(starts, treeCollectionNum(groups, p)) + 1, size=treeCollectionNext(starts, treeCollectionNum(groups, p) + 1, sorted.length) - treeCollectionNum(starts, treeCollectionNum(groups, p))))
+fn treeSiblingsWith(sorted: number[], starts: number[]): TreeSibling[] = treeSiblingPlaces(sorted, starts, treeCollectionSpans(starts, sorted.length))
+fn treeSiblingsOf(parents: number[], sorted: number[]): TreeSibling[] = treeSiblingsWith(sorted, treeSiblingStarts(parents, sorted))
+fn treeSiblings(parents: number[]): TreeSibling[] = treeSiblingsOf(parents, sortBy(range(parents.length), i => treeCollectionNum(parents, i)))
+
+fn treeHopAt(hops: TreeCollectionHop[], at: number): TreeCollectionHop = at < 0 ? TreeCollectionHop(jump=-1, path="", trail="", level=0) : match hops.at(at) { case some(h) => h, case none => TreeCollectionHop(jump=-1, path="", trail="", level=0) }
+fn treeHopRound(hops: TreeCollectionHop[]): TreeCollectionHop[] = hops.map(h => h.jump < 0 ? h : TreeCollectionHop(jump=treeHopAt(hops, h.jump).jump, path=`${treeHopAt(hops, h.jump).path}${h.path}`, trail=`${treeHopAt(hops, h.jump).trail},${h.trail}`, level=treeHopAt(hops, h.jump).level + h.level))
+fn treeHopsDone(hops: TreeCollectionHop[]): bool = hops.filter(h => h.jump >= 0).length == 0
+fn treeHops13(hops: TreeCollectionHop[]): TreeCollectionHop[] = treeHopsDone(hops) ? hops : treeHopRound(hops)
+fn treeHops12(hops: TreeCollectionHop[]): TreeCollectionHop[] = treeHopsDone(hops) ? hops : treeHops13(treeHopRound(hops))
+fn treeHops11(hops: TreeCollectionHop[]): TreeCollectionHop[] = treeHopsDone(hops) ? hops : treeHops12(treeHopRound(hops))
+fn treeHops10(hops: TreeCollectionHop[]): TreeCollectionHop[] = treeHopsDone(hops) ? hops : treeHops11(treeHopRound(hops))
+fn treeHops9(hops: TreeCollectionHop[]): TreeCollectionHop[] = treeHopsDone(hops) ? hops : treeHops10(treeHopRound(hops))
+fn treeHops8(hops: TreeCollectionHop[]): TreeCollectionHop[] = treeHopsDone(hops) ? hops : treeHops9(treeHopRound(hops))
+fn treeHops7(hops: TreeCollectionHop[]): TreeCollectionHop[] = treeHopsDone(hops) ? hops : treeHops8(treeHopRound(hops))
+fn treeHops6(hops: TreeCollectionHop[]): TreeCollectionHop[] = treeHopsDone(hops) ? hops : treeHops7(treeHopRound(hops))
+fn treeHops5(hops: TreeCollectionHop[]): TreeCollectionHop[] = treeHopsDone(hops) ? hops : treeHops6(treeHopRound(hops))
+fn treeHops4(hops: TreeCollectionHop[]): TreeCollectionHop[] = treeHopsDone(hops) ? hops : treeHops5(treeHopRound(hops))
+fn treeHops3(hops: TreeCollectionHop[]): TreeCollectionHop[] = treeHopsDone(hops) ? hops : treeHops4(treeHopRound(hops))
+fn treeHops2(hops: TreeCollectionHop[]): TreeCollectionHop[] = treeHopsDone(hops) ? hops : treeHops3(treeHopRound(hops))
+fn treeHops(hops: TreeCollectionHop[]): TreeCollectionHop[] = treeHopsDone(hops) ? hops : treeHops2(treeHopRound(hops))
+
+fn treeHideAt(hs: TreeHide[], at: number): TreeHide = at < 0 ? TreeHide(jump=-1, hidden=false) : match hs.at(at) { case some(h) => h, case none => TreeHide(jump=-1, hidden=false) }
+fn treeHideRound(hs: TreeHide[]): TreeHide[] = hs.map(h => h.jump < 0 ? h : TreeHide(jump=treeHideAt(hs, h.jump).jump, hidden=(h.hidden or treeHideAt(hs, h.jump).hidden)))
+fn treeHidesDone(hs: TreeHide[]): bool = hs.filter(h => h.jump >= 0).length == 0
+fn treeHides13(hs: TreeHide[]): TreeHide[] = treeHidesDone(hs) ? hs : treeHideRound(hs)
+fn treeHides12(hs: TreeHide[]): TreeHide[] = treeHidesDone(hs) ? hs : treeHides13(treeHideRound(hs))
+fn treeHides11(hs: TreeHide[]): TreeHide[] = treeHidesDone(hs) ? hs : treeHides12(treeHideRound(hs))
+fn treeHides10(hs: TreeHide[]): TreeHide[] = treeHidesDone(hs) ? hs : treeHides11(treeHideRound(hs))
+fn treeHides9(hs: TreeHide[]): TreeHide[] = treeHidesDone(hs) ? hs : treeHides10(treeHideRound(hs))
+fn treeHides8(hs: TreeHide[]): TreeHide[] = treeHidesDone(hs) ? hs : treeHides9(treeHideRound(hs))
+fn treeHides7(hs: TreeHide[]): TreeHide[] = treeHidesDone(hs) ? hs : treeHides8(treeHideRound(hs))
+fn treeHides6(hs: TreeHide[]): TreeHide[] = treeHidesDone(hs) ? hs : treeHides7(treeHideRound(hs))
+fn treeHides5(hs: TreeHide[]): TreeHide[] = treeHidesDone(hs) ? hs : treeHides6(treeHideRound(hs))
+fn treeHides4(hs: TreeHide[]): TreeHide[] = treeHidesDone(hs) ? hs : treeHides5(treeHideRound(hs))
+fn treeHides3(hs: TreeHide[]): TreeHide[] = treeHidesDone(hs) ? hs : treeHides4(treeHideRound(hs))
+fn treeHides2(hs: TreeHide[]): TreeHide[] = treeHidesDone(hs) ? hs : treeHides3(treeHideRound(hs))
+fn treeHides(hs: TreeHide[]): TreeHide[] = treeHidesDone(hs) ? hs : treeHides2(treeHideRound(hs))
+
+fn treeKidsIn(order: number[], levels: number[]): bool[] = sortBy(range(order.length), t => treeCollectionNum(order, t)).map(t => treeCollectionNum(levels, treeCollectionNum(order, t + 1)) > treeCollectionNum(levels, treeCollectionNum(order, t)))
+fn treeCollectionFrom(nodes: TreeNode[], parents: number[], places: TreeSibling[], hops: TreeCollectionHop[], order: number[]): TreeCollection = TreeCollection(keys=nodes.map(n => n.key), parents=parents, branches=nodes.map(n => n.branch), kids=treeKidsIn(order, hops.map(h => h.level)), positions=places.map(q => q.index), sizes=places.map(q => q.size), levels=hops.map(h => h.level), trails=hops.map(h => h.trail), order=order, outline=order.map(i => TreeItem(value=treeNodeAt(nodes, i).key, label=treeNodeAt(nodes, i).key, level=treeHopAt(hops, i).level, branch=treeNodeAt(nodes, i).branch, disabled=false, href="")))
+fn treeSiblingAt(places: TreeSibling[], at: number): number = match places.at(at) { case some(q) => q.index, case none => 0 }
+fn treeCollectionHopped(nodes: TreeNode[], parents: number[], places: TreeSibling[], hops: TreeCollectionHop[]): TreeCollection = treeCollectionFrom(nodes, parents, places, hops, sortBy(range(hops.length), i => treeHopAt(hops, i).path))
+fn treeCollectionPlaced(nodes: TreeNode[], parents: number[], places: TreeSibling[]): TreeCollection = treeCollectionHopped(nodes, parents, places, treeHops(parents.map((p, i) => TreeCollectionHop(jump=p, path=`${1000000 + treeSiblingAt(places, i)}`, trail=`${i}`, level=1))))
+fn treeCollectionLinked(links: TreeLinks): TreeCollection = treeCollectionPlaced(links.nodes, links.parents, treeSiblings(links.parents))
+fn treeLinksOf(nodes: TreeNode[]): TreeLinks = TreeLinks(nodes=nodes, parents=treeParentsOf(nodes))
+fn treeCollectionLinks(nodes: TreeNode[]): TreeLinks = treeLinksOf(treeUnique(nodes))
+fn createTreeCollection(nodes: TreeNode[]): TreeCollection = treeCollectionLinked(treeCollectionLinks(nodes))
+
+fn treeCollectionSize(c: TreeCollection): number = c.keys.length
+fn treeCollectionHas(c: TreeCollection, key: string): bool = c.keys.includes(key)
+fn treeCollectionParentAt(c: TreeCollection, at: number): option<string> = treeCollectionNum(c.parents, at) < 0 ? none : some(treeCollectionKey(c.keys, treeCollectionNum(c.parents, at)))
+fn treeCollectionParent(c: TreeCollection, key: string): option<string> = treeCollectionParentAt(c, c.keys.indexOf(key))
+fn treeCollectionChildrenAt(c: TreeCollection, at: number): string[] = range(c.keys.length).filter(i => treeCollectionNum(c.parents, i) == at).map(i => treeCollectionKey(c.keys, i))
+fn treeCollectionChildren(c: TreeCollection, key: option<string>): string[] = match key { case some(k) => (c.keys.indexOf(k) < 0 ? [] : treeCollectionChildrenAt(c, c.keys.indexOf(k))), case none => treeCollectionChildrenAt(c, -1) }
+fn treeCollectionIsBranchAt(c: TreeCollection, at: number): bool = at >= 0 and (treeCollectionFlag(c.branches, at) or treeCollectionFlag(c.kids, at))
+fn treeCollectionIsBranch(c: TreeCollection, key: string): bool = treeCollectionIsBranchAt(c, c.keys.indexOf(key))
+fn treeCollectionLevelAt(c: TreeCollection, at: number): number = at < 0 ? 1 : treeCollectionNum(c.levels, at)
+fn treeCollectionLevel(c: TreeCollection, key: string): number = treeCollectionLevelAt(c, c.keys.indexOf(key))
+fn treeCollectionPositionAt(c: TreeCollection, at: number): TreePosition = at < 0 ? TreePosition(index=0, size=0) : TreePosition(index=treeCollectionNum(c.positions, at), size=treeCollectionNum(c.sizes, at))
+fn treeCollectionPosition(c: TreeCollection, key: string): TreePosition = treeCollectionPositionAt(c, c.keys.indexOf(key))
+fn treeCollectionAncestorsAt(c: TreeCollection, at: number): string[] = at < 0 ? [] : treeCollectionKey(c.trails, at).split(",").slice(0, treeCollectionNum(c.levels, at) - 1).map(t => treeCollectionKey(c.keys, match parseNumber(t) { case some(n) => n, case none => -1 }))
+fn treeCollectionAncestors(c: TreeCollection, key: string): string[] = treeCollectionAncestorsAt(c, c.keys.indexOf(key))
+fn treeCollectionEndAt(c: TreeCollection, t: number, level: number): number = match range(c.order.length).slice(t + 1).filter(q => treeCollectionNum(c.levels, treeCollectionNum(c.order, q)) <= level).at(0) { case some(q) => q, case none => c.order.length }
+fn treeCollectionDescendantsAt(c: TreeCollection, t: number, level: number): string[] = t < 0 ? [] : c.outline.slice(t + 1, treeCollectionEndAt(c, t, level)).map(i => i.value)
+fn treeCollectionDescendants(c: TreeCollection, key: string): string[] = treeCollectionDescendantsAt(c, c.order.indexOf(c.keys.indexOf(key)), treeCollectionLevel(c, key))
+fn treeCollectionHiddenIn(c: TreeCollection, open: bool[]): TreeHide[] = treeHides(c.parents.map(p => TreeHide(jump=p, hidden=(p >= 0 and not treeCollectionFlag(open, p)))))
+fn treeCollectionShown(c: TreeCollection, hides: TreeHide[]): string[] = c.order.filter(i => not treeHideAt(hides, i).hidden).map(i => treeCollectionKey(c.keys, i))
+fn treeCollectionVisible(c: TreeCollection, expanded: string[]): string[] = treeCollectionShown(c, treeCollectionHiddenIn(c, selectionMarked(c.keys, expanded)))
+fn treeCollectionKeys(c: TreeCollection): string[] = c.outline.map(i => i.value)
+
+fn treeItemAt(items: TreeItem[], at: number): TreeItem = match items.at(at) { case some(i) => i, case none => TreeItem(value="", label="", level=1, branch=false, disabled=false, href="") }
+fn treeDataNodes(items: TreeItem[]): TreeNode[] = visibleTreeRows(items, treeBranches(items)).map((r, k) => TreeNode(key=r.value, parent=(r.level <= 1 ? none : some(r.parent)), branch=(treeItemAt(items, k).branch or treeItemAt(items, k + 1).level > treeItemAt(items, k).level)))
+
+fn treePathSegments(segs: string[]): string[] = segs.length > 0 and segs.at(-1) == some("") ? segs.slice(0, segs.length - 1) : segs
+fn treePathPiecesOf(segs: string[], folder: bool): TreePathPiece[] = range(segs.length).map(s => TreePathPiece(value=segs.slice(0, s + 1).join("/"), label=treeCollectionKey(segs, s), folder=(s < segs.length - 1 or folder), level=s + 1, step=s))
+fn treePathPieces(p: string): TreePathPiece[] = treePathPiecesOf(treePathSegments(p.split("/")), p.split("/").at(-1) == some(""))
+fn treePieceAt(pieces: TreePathPiece[], at: number): TreePathPiece = at < 0 ? TreePathPiece(value="", label="", folder=true, level=0, step=0) : match pieces.at(at) { case some(p) => p, case none => TreePathPiece(value="", label="", folder=true, level=0, step=0) }
+fn treePathSortKey(segKeys: string[], u: TreePathPiece, j: number): string = range(u.step + 1).map(k => treeCollectionKey(segKeys, j - u.step + k)).join("")
+fn treePathOutline(pieces: TreePathPiece[], firsts: number[], segKeys: string[]): TreeItem[] = sortBy(firsts, j => treePathSortKey(segKeys, treePieceAt(pieces, j), j)).map(j => TreeItem(value=treePieceAt(pieces, j).value, label=treePieceAt(pieces, j).label, level=treePieceAt(pieces, j).level, branch=treePieceAt(pieces, j).folder, disabled=false, href=""))
+fn treePathFirsts(sorted: TreeCollectionTag[], starts: number[], groups: number[]): number[] = sortBy(range(sorted.length), p => treeTagAt(sorted, p).at).map(p => treeTagAt(sorted, treeCollectionNum(starts, treeCollectionNum(groups, p))).at)
+fn treePathSegKeys(pieces: TreePathPiece[], firstOf: number[]): string[] = pieces.map((u, j) => `${u.folder ? 0 : 1}${1000000 + treeCollectionNum(firstOf, j)}`)
+fn treePathSorted(pieces: TreePathPiece[], sorted: TreeCollectionTag[], starts: number[]): TreeItem[] = treePathOutline(pieces, sortBy(starts.map(p => treeTagAt(sorted, p).at), i => i), treePathSegKeys(pieces, treePathFirsts(sorted, starts, treeCollectionSpans(starts, sorted.length))))
+fn treePathTagged(pieces: TreePathPiece[], sorted: TreeCollectionTag[]): TreeItem[] = treePathSorted(pieces, sorted, treeTagStarts(sorted))
+fn treePathsOf(pieces: TreePathPiece[]): TreeItem[] = treePathTagged(pieces, sortBy(pieces.map((u, j) => TreeCollectionTag(key=u.value, def=true, at=j)), t => t.key))
+fn treeFromPaths(paths: string[]): TreeItem[] = treePathsOf(paths.map(p => treePathPieces(p)).flat())

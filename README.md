@@ -1200,6 +1200,261 @@ The list's handlers read the stages of the last tree update. A view transition, 
 
 Inside a flex column shorter than `height`, the list shrinks to the room left, as a scroller does, so what follows it stays in view.
 
+## Render a long list
+
+Upstream's `createVirtualizer` works out which rows to render and where; Exact's `list virtualized=true` does that itself. Give it one keyed `for` and a bound on its height, and it mounts only the rows near its port, in a scroller as tall as every row: of a ledger of 10,000 rows of 32 px, fewer than 60 are in the page at once, and those of wherever it scrolls ([VirtualizedLists](../knowledge/exact.md)). `estimated-item-height` is the estimate, and the list measures each row it mounts and keeps the measured size with the row's key, so rows of any height and rows the caller re-sorts stay in place without a `measure` call. `keep-mounted=[key]` keeps a row in the page wherever the window is, such as the row that holds focus; `scrollIntoView("list-id", key, block=…)` brings a row to the `start`, `center` or `end` of the port or only as far as it shows with `"nearest"`, upstream's `auto`; `reachend=` asks for more as the end comes near, once for each count, since the end it reaches moves away with the rows it adds; and a horizontal list, with `display="flex"`, a `height` and `estimated-item-width`, mounts only the cards near its port too.
+
+```contract
+component Contacts
+  state count = 100
+  state focused: option<number> = none
+  action more()
+    count = count + 30
+  action held(n: number)
+    focused = some(n)
+  action middle()
+    scrollIntoView("contacts", 49, block="center", behavior="instant")
+  view
+    column gap=8
+      button "Center 50" press=middle
+      list virtualized=true id="contacts" aria-label="Contacts" appearance="none" height=240 estimated-item-height=40 reachend=more keep-mounted=[focused]
+        for n in range(count) key=n
+          row height=40 align-items="center"
+            button `Contact ${n + 1}` focus=held(n)
+```
+
+A header laid over the list, as upstream's `scrollMargin` serves, is a sibling positioned over its top, with the list's `padding-top` and `scroll-padding-top` set to its height, so a row brought to the start sits below it; Exact refuses a sticky row inside the list (`lower-collection-fixed-flow`). The long-lists app checks each of these, the ledger with a row's start where its index puts it, notes of different heights in either order, four rows with one measured taller, each row's start and the scroller's height following it in either order, the contacts, a strip of 365 days and rows under a header.
+
+Not implemented in `createVirtualizer`:
+
+- find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page
+- an overscan the caller sets: the list decides how many rows it mounts beyond its port
+- each row's place in the whole list as aria-posinset and aria-setsize the caller writes, where Exact's row wrappers carry their own
+
+## Follow the end of a log
+
+Upstream's `createStickToBottom` follows new content while the reader is at the end. Exact's list does with `scroll-start="end"` and `scrollFollowEnd=true`: it opens at the end, follows rows that arrive and text that grows while it rests there, stops following once the reader scrolls up, and keeps the rows in view where they are as rows above them are added or removed, as CSS scroll anchoring does, which is what upstream's `prepend()` arranges before older messages load. The `scroll` event's `ScrollEvent` says whether the reader is at the end: as upstream's does, the caller stops following when a scroll moves up away from the end and follows again when one reaches it, a reader's own scroll back down included, and `scrollIntoView("log-id", lastKey, block="end", behavior="smooth")` takes them back there. Turning `scrollFollowEnd` off is upstream's `release()`. Content that arrives below a reader who is away sends no `scroll`, since the offset stays, so the caller marks it unseen as it adds it.
+
+```contract
+shape Line
+  id: number
+  text: string
+
+component Log
+  state lines: Line[] = []
+  state next = 0
+  state following = true
+  state away = false
+  state unseen = false
+  state lastTop = 0
+  action moved(x: number, y: number, e: ScrollEvent)
+    away = e.scrollHeight - e.scrollTop - e.clientHeight > 8
+    if e.scrollHeight - e.scrollTop - e.clientHeight <= 8
+      unseen = false
+      following = true
+    else if e.scrollTop < lastTop - 1
+      following = false
+    lastTop = e.scrollTop
+  action arrived()
+    lines = lines.concat([Line(id=next, text=`Line ${next}`)])
+    next = next + 1
+    if not following
+      unseen = true
+      away = true
+  action latest()
+    following = true
+    unseen = false
+    match lines.at(-1)
+      case some(l)
+        scrollIntoView("log", l.id, block="end", behavior="smooth")
+      case none
+        unseen = false
+  view
+    column gap=8
+      list virtualized=true id="log" role="log" aria-label="Log" appearance="none" height=240 estimated-item-height=32 scroll-start="end" scrollFollowEnd=following scroll=moved
+        for l in lines key=l.id
+          text l.text padding=6
+      button "Add a line" press=arrived
+      if unseen
+        button "Jump to latest" press=latest
+```
+
+The long-lists app checks the chat it builds this way: it opens at the end, a scroll up stops it following and a new message then leaves the reader where they are and is unseen, Jump to latest takes them back and the list follows again, a message that grows is followed, letting go at the end leaves new messages unseen, a scroll back to the end after letting go follows again, a message that grows below a reader who scrolled up is unseen and shows Jump to latest, and ten older messages loaded above and two removed leave the rows in view still, as does a message arriving at the end, which is unseen, and more older messages after it.
+
+Not implemented in `createStickToBottom`:
+
+- content that grows by itself below a reader who is away, such as an image that loads, counted as unseen without the caller marking it
+- the place kept as the page itself scrolls while a row arrives, and near the end as rows above are removed, which the checks leave to Exact's scroll anchoring unexercised
+
+## Move a highlight through options
+
+Upstream's `createListbox` is the behaviour under its Listbox and Combobox: one highlighted option, the arrows and Page keys moving it, typing filtering the options or finding one. In this SDK that is [Combobox](#search-a-list-and-choose), whose input keeps focus and names the highlighted option with `aria-activedescendant` while its `filter` matches the options by their labels as someone types, [Listbox](#choose-from-a-list-that-stays-in-view), whose options take real focus and whose Home, End and typing find options, and [VirtualizedListbox](#choose-from-a-long-list), whose `onHighlight` reports each highlight with its index, so a caller loads the next page once the index is the last option's, as upstream's `onEnd` does. Choosing the highlighted option is each component's, where upstream leaves it to the caller. Upstream's filter function, which scores each option and hides those scoring 0, is the caller's own in Exact: it works its options out from the query that `onQueryChange` reports, scored, filtered and sorted best first with `sortBy(…, score, "desc")`, and passes them to Combobox with `filter="none"`, which shows them as given.
+
+```contract
+use ListboxOption, VirtualizedListbox from "exact-ui-sdk/listbox"
+
+fn items(count: number): ListboxOption[] = range(count).map(i => ListboxOption(value=`item-${i}`, label=`Item ${i + 1}`, disabled=false, group=""))
+
+component Paged
+  state count = 20
+  state value: string[] = []
+  action chose(next: string[])
+    value = next
+  action heard(key: string, at: number)
+    if at == count - 1
+      count = count + 20
+  view
+    VirtualizedListbox(id="paged", label="Items", value=value, options=items(count), multiple=false, activation="manual", loop=false, deselectable=false, virtualFocus=true, disabled=false, indicator="", height="12rem", onChange=chose, onHighlight=heard)
+```
+
+The listbox-recipes app checks the parts of upstream's behaviour those components give: options carrying their IDs, role and tab index once the list shows and a disabled option saying so, the arrows moving a combobox's highlight past a disabled option while focus stays in its input, wrapping or stopping at the ends, ArrowUp from no highlight reaching the last option, typing filtering the options with the highlight leaving with its option, options the caller scores shown best first with those scoring 0 left out, clearing the query showing them all, a query that matches nothing highlighting nothing so Enter chooses nothing, real focus moving with the keys and starting from an option focus reached another way, and the index reported with each highlight that loads the next page.
+
+Not implemented in `createListbox`:
+
+- matching that folds accents as the user's language does
+- a count of the options that match, beside the empty text Combobox shows when none do
+- Space left to the caller with real focus, where Listbox chooses the option
+- the highlight a list takes as it gains focus reported to `onHighlight`
+- a highlight that leaves with its option reported to `onHighlight`
+- focus going back to the list when the focused option leaves it
+- `aria-activedescendant` left out while nothing is highlighted, where Combobox writes it empty
+
+## Pick by scrolling a wheel
+
+Upstream's `bindScrollPicker` turns a scrolling listbox into a wheel whose centre option is its value. In Exact the wheel is a scroller with `scroll-snap-type="y mandatory"`, room above and below for the first and last options to reach the centre, and options of one height with `scroll-snap-align="center"`, so the browser snaps it. Its `scroll` action works out the centre option from `scrollTop` and the option's height and chooses it as it passes, its `scrollend` action settles on the nearest option that is enabled, leaning toward the way it was moving, as upstream's `nearestEnabled` does, and the keys, Home, End and the Page keys, and a press choose an option and glide to it with `scrollIntoView(…, block="center", behavior="smooth")` while a latch keeps the scroll from choosing the options it passes. A page is the options that fit in the list less one, `round(height / spacing) - 1`, as upstream's measures it: the key's action reads the list's and the first and last options' boxes with `frame()`, so a list of 180 px over options of 36 px pages by four. Under the reduced-motion preference, which `exactViewport().prefersReducedMotion` reads, the wheel jumps there with `behavior="instant"`, as upstream's does. A keyed task on the value glides to a value set from outside without reporting a change, and a task on mount centres the chosen option. Each option's `--picker-offset` is its distance from the centre in options, for CSS to draw the wheel.
+
+```contract
+shape Motion
+  prefersReducedMotion: bool
+
+component Wheel
+  props
+    id: string
+    options: string[]
+    value: string
+    onChange: action
+  state top = 0
+  state size = 36
+  state target = -1
+  resource motion = exactViewport() as shape Motion
+  action glide(to: number)
+    if motion.prefersReducedMotion
+      scrollIntoView(`${id}-${to}`, block="center", behavior="instant")
+    else
+      scrollIntoView(`${id}-${to}`, block="center", behavior="smooth")
+  action place()
+    scrollIntoView(`${id}-${options.indexOf(value)}`, block="center", behavior="instant")
+  action scrolled(x: number, y: number, e: ScrollEvent)
+    let step = options.length > 1 ? max(1, (e.scrollHeight - e.clientHeight) / (options.length - 1)) : 36
+    top = e.scrollTop
+    size = step
+    if target < 0 and options.indexOf(value) != max(0, min(options.length - 1, round(e.scrollTop / step)))
+      onChange(match options.at(max(0, min(options.length - 1, round(e.scrollTop / step)))) { case some(o) => o, case none => value })
+  action settled()
+    target = -1
+  action go(to: number)
+    if to >= 0 and to < options.length and to != options.indexOf(value)
+      target = to
+      onChange(match options.at(to) { case some(o) => o, case none => value })
+      glide(to)
+  action keyed(k: string)
+    let box = frame(id)
+    let first = frame(`${id}-0`)
+    let last = frame(`${id}-${options.length - 1}`)
+    let spacing = options.length > 1 ? (last.y + last.height / 2 - first.y - first.height / 2) / (options.length - 1) : 0
+    let page = spacing > 0 ? max(1, round(box.height / spacing) - 1) : 1
+    let at = options.indexOf(value)
+    if k == "ArrowDown" or k == "ArrowUp" or k == "PageDown" or k == "PageUp"
+      preventDefault()
+      go(max(0, min(options.length - 1, at + (k == "ArrowDown" ? 1 : k == "ArrowUp" ? -1 : k == "PageDown" ? page : 0 - page))))
+  task start key=true
+    change(place)
+  view
+    column id=id role="listbox" aria-label="Hour" aria-activedescendant=`${id}-${options.indexOf(value)}` tabindex=0 height="11.25rem" overflow="auto" padding-top="4.5rem" padding-bottom="4.5rem" box-sizing="border-box" scroll-snap-type="y mandatory" scroll=scrolled scrollend=settled key=keyed
+      for o, i in options key=o
+        text o id=`${id}-${i}` role="option" aria-selected=(o == value) height="2.25rem" line-height="2.25rem" text-align="center" flex-shrink=0 scroll-snap-align="center" press=go(i) --picker-offset=(i - top / size)
+```
+
+The option's height comes from the scroll range, `(scrollHeight - clientHeight) / (count - 1)`, which a transform around the list doesn't scale, and sizes in `rem` keep the wheel whole at the largest text size. The list-editing app checks an hour wheel built this way, with 03 and 04 disabled: the chosen hour centred from the start with nothing chosen, the offsets, a mouse wheel choosing the hour it stops on, a scroll that stops on a disabled hour settling on the nearest enabled one, the keys and a press each choosing once and gliding there, past disabled hours, with every hour each key reported listed, Page Down from 07 landing on 11, a jump under reduced motion, in Chromium by the scroll it asks for and in WebKit 2388 by every offset the wheel passes, a value set from outside gliding there with no change reported, and a minute wheel inside a scaled box centring its minute.
+
+Options of different heights, and a horizontal strip, which right-to-left text runs from the right, take the same scroller with `scroll-snap-type="x mandatory"` for a strip: the `scroll` action reads the list's box and each option's with `frame()` and chooses the option whose centre is nearest the list's, as upstream's measures their centres, and the arrows along the strip move one option, Left moving on in right-to-left text, with `inline="center"` for a strip. The list-editing app's `Strip` checks a column of options of 20, 80, 32, 60 and 20 px, each scroll choosing the option centred where it stops, and a right-to-left strip of 24 chapters, ArrowLeft moving to the next, ArrowRight back and a press centring one.
+
+Not implemented in `bindScrollPicker`:
+
+- real focus on the options, where the wheel's list keeps focus and names its option with `aria-activedescendant`
+- centring the chosen option in a wheel mounted while hidden, once it shows
+- a mouse drag that scrolls the wheel
+- the Page keys, disabled options and each option's `--picker-offset` in a strip of options of different sizes or a horizontal one, which the list-editing app's strip leaves out
+
+## Edit a value in place
+
+Upstream's `createInlineEdit` runs an editing session over items. In Exact the session is the caller's state: the key of the record being edited, never its place in the list, and the text typed. An item's Enter or F2, a double click or a character typed on it starts editing, the field rendered in the item's place in the same action that `focus` reaches and whose text `setSelectionRange` selects, or that holds the typed character with the caret after it. Enter or F2 with Control, Alt or Meta held starts nothing. In the field, no key acts while an input method is composing (`e.isComposing`); otherwise Enter saves, Escape puts the text back and, with `stopPropagation()`, keeps the press from a popup around the list, as upstream's does, and Tab and focus leaving save, Tab moving on to the next field and Shift+Tab back to the one before; the caller's own check keeps the editor open by not ending the session, text left as it was ends it without saving, and after Enter or Escape focus goes back to the item, or, when a Rename button that started editing has gone, to the focusable row around the field, as upstream's falls back to the focusable element around its input. The session ends in the action that saves, so the `focusout` the field sends as it leaves the page finds nothing to save twice. Rows the caller adds or removes around the record leave the session on it, and when the caller removes the record itself, the field leaves the page and its `focusout` ends the session without saving, as upstream's input leaves with its item; a key that finds the record gone starts a new session.
+
+```contract
+shape Playlist
+  id: number
+  name: string
+
+fn nameOf(list: Playlist[], id: number): string = match list.filter(p => p.id == id).at(0) { case some(p) => p.name, case none => "" }
+fn holds(list: Playlist[], id: number): bool = id >= 0 and list.filter(p => p.id == id).length > 0
+
+component Playlists
+  props
+    playlists: Playlist[]
+    onRename: action
+  state editing = -1
+  state draft = ""
+  action began(id: number)
+    editing = id
+    draft = nameOf(playlists, id)
+    focus("rename")
+    setSelectionRange("rename", 0, -1)
+  action ended(back: bool)
+    let id = editing
+    if not holds(playlists, id)
+      editing = -1
+    else if draft.trim() != ""
+      if draft != nameOf(playlists, id)
+        onRename(id, draft)
+      editing = -1
+      if back
+        focus(`playlist-${id}`)
+  action itemKey(id: number, k: string, e: KeyboardEvent)
+    if not holds(playlists, editing) and (k == "Enter" or k == "F2") and not e.ctrlKey and not e.metaKey and not e.altKey
+      preventDefault()
+      began(id)
+  action typed(next: string)
+    draft = next
+  action fieldKey(k: string, e: KeyboardEvent)
+    if k == "Enter" and not e.isComposing
+      preventDefault()
+      ended(true)
+    else if k == "Escape" and not e.isComposing
+      let id = editing
+      preventDefault()
+      stopPropagation()
+      editing = -1
+      if holds(playlists, id)
+        focus(`playlist-${id}`)
+  action left(e: FocusEvent)
+    if editing >= 0
+      ended(false)
+  view
+    column role="list" aria-label="Playlists"
+      for p in playlists key=p.id
+        row role="listitem"
+          if editing == p.id
+            input id="rename" aria-label=`Rename ${p.name}` value=draft input=typed key=fieldKey focusout=left
+          else
+            text p.name id=`playlist-${p.id}` tabindex=0 key=itemKey(p.id) dblclick=began(p.id)
+```
+
+The list-editing app checks a playlist and a product's fields built this way: Enter starts with the text selected and Enter saves once with focus back on the item, Enter or F2 with a modifier starting nothing, an input method's Enter saving nothing and its Escape and Tab keeping the editor open with the text, a typed character starting over, Escape that the page around the list does not hear, a double click, a row removed above the record being edited leaving Enter to save that record, the record itself removed ending the session with nothing saved, blank text that keeps editing even through Tab, unchanged text, focus leaving saving once without pulling focus back, Rename that leaves while it edits, with Enter and Escape then focusing the row around the field, Tab saving and moving on to the next field and Shift+Tab back to the one before, a price that must be a number and a read-only value.
+
+Not implemented in `createInlineEdit`:
+
+- Safari's key that ends a composition, an Enter, Escape or Tab with key code 229 and `isComposing` false, which upstream also treats as composing: Contract's `KeyboardEvent` carries no `keyCode`
+
 ## Page through results
 
 `Pagination` is a navigation landmark named by `label` holding a list of the pages around the current one, as native buttons, between First and Previous steps before them and Next and Last steps after, each step a button named by its label (`firstLabel`, `previousLabel`, `nextLabel`, `lastLabel`) showing «, ‹, › or », and each gap an ellipsis hidden from assistive technology. The caller keeps the page: `page` is the current page, brought within 1 and `pageCount` as upstream's `clampPage` does, and the current page's button says so with `aria-current="page"`. A press on a page or a step, by a click, a tap, Enter or Space, calls `onChange(page, reason)` once with the page it goes to and why, `item-press`, `previous-press`, `next-press`, `first-press` or `last-press`, as upstream's reasons are; the caller moves there by setting `page`, or refuses the change by leaving `page` as it is. A press on the current page, on a step at its end or on any part while `disabled` calls nothing. A step at its end says it is disabled with `aria-disabled` and stays in the Tab order, and `disabled` makes every page and step say so, while the caller can still set `page`. A step whose label is `""` is left out, so `firstLabel=""` and `lastLabel=""` give Previous and Next alone.
@@ -1248,7 +1503,7 @@ Not implemented in `Pagination`:
 
 ## Browse items in a tree
 
-`Tree` is a `tree` named by `label`, holding a `treeitem` for each of its `items` that shows: a top-level item, or one whose ancestors are all in `expanded`. A Contract shape cannot hold itself, so a tree's items are not nested data as upstream's are but its outline: every item in reading order, parents before their children, each with its `level` from 1, as upstream's `visibleTreeRows` lists them and its tree reorder reads them. An item is a branch when the item after it is deeper, or when its `branch` is true, for a branch whose children are not known yet; give every top-level item level 1, let each level rise by at most one from the item before it, and give items distinct values. Each item shows an indicator when it is a branch, a checkbox with `checkable`, and its `label`, which is a link to its `href` when that is not empty. The caller owns `value`, `expanded` and `checked`, and hears their changes in `onValueChange(value)`, `onExpandedChange(expanded)` and `onCheckedChange(checked)`, so a caller that keeps the old lists refuses the change; `onAction(item)` hears an item pressed or Enter on it, after its selection and expansion.
+`Tree` is a `tree` named by `label`, holding a `treeitem` for each of its `items` that shows: a top-level item, or one whose ancestors are all in `expanded`. A Contract shape cannot hold itself, so a tree's items are not nested data as upstream's are but its outline: every item in reading order, parents before their children, each with its `level` from 1, as upstream's `visibleTreeRows` lists them and its tree reorder reads them. An item is a branch when the item after it is deeper, or when its `branch` is true, for a branch whose children are not known yet; give every top-level item level 1, let each level rise by at most one from the item before it, give items distinct values, and make each value well-formed text, which `encodeURIComponent` takes, since the IDs and `visibleTreeRows` encode values with it. Each item shows an indicator when it is a branch, a checkbox with `checkable`, and its `label`, which is a link to its `href` when that is not empty. The caller owns `value`, `expanded` and `checked`, and hears their changes in `onValueChange(value)`, `onExpandedChange(expanded)` and `onCheckedChange(checked)`, so a caller that keeps the old lists refuses the change; `onAction(item)` hears an item pressed or Enter on it, after its selection and expansion.
 
 ```contract
 use Tree, TreeItem from "exact-ui-sdk"
@@ -1272,7 +1527,7 @@ The helpers take the same outline: `visibleTreeRows(items, expanded)` lists the 
 
 Items render flat, in reading order, each indented by its level, with `aria-level`: no `group` wraps a branch's children, and since Contract carries no `aria-posinset` and `aria-setsize` and Chrome works out no place for flat tree items, an item does not say its place among its siblings, where upstream's do. Each item's ID is `<id>-item-<item>`, its label's `<id>-label-<item>`, its indicator's `<id>-indicator-<item>` and its checkbox's `<id>-check-<item>`, each value percent-encoded by `encodeURIComponent`, so distinct values give distinct IDs. When the caller collapses a branch around the focused item, the item leaves the page and focus with it, where upstream's moves focus to the collapsed branch: a component hears no event when a prop changes (`FocusCommand` in the [Exact knowledge](../knowledge/exact.md)), so a caller that collapses from outside also calls `focus(id)` with the branch's item ID. Hold the items in state, or in data the caller already has, rather than computing them where the tree is used: a prop bound to an expression is worked out again at each read (`EvaluationBudget` in the [Exact knowledge](../knowledge/exact.md)). The tree keeps no task, so it renders under a `for` over data.
 
-Exact limits one evaluation to 65,536 list steps, and the tree works its outline out in about linear list steps, as `MenubarTree` in the [Exact knowledge](../knowledge/exact.md) describes, in a chain of stages each evaluated on its own: the outline, its branch ends, the items that show and the Tab stop's candidates, the selection, the checked items' marks, their checkboxes' states, and the rows; a checkbox press reuses the marks stage, so its own action takes about linear list steps. Its actions read those stages through their handlers and compare them with the props, working a stage out again inside the action when it is older, as it is when a parent's key capture changes the value and starts a view transition. Items may be up to 1,500 levels deep: a chain of 1,500 levels with its third collapsed rendered and expanded, and one of 2,000 stopped the page. Measured in the driver's Chromium with items four levels deep, a tree of 3,000 items with every branch expanded and multiple selection rendered in about 0.9 s and took End, Control+A over all 3,000, Home and Enter; one of 3,500 stopped the page. With checkboxes, 3,000 items four levels deep rendered in about 1.4 s and took Space on the root, checking everything under it and unchecking it again, by every check strategy, and 3,500 stopped the page. Native hosts remain unverified.
+Exact limits one evaluation to 65,536 list steps, and the tree works its outline out in about linear list steps, as `MenubarTree` in the [Exact knowledge](../knowledge/exact.md) describes, in a chain of stages each evaluated on its own: the outline, its branch ends, the items that show and the Tab stop's candidates, the selection, the checked items' marks, their checkboxes' states, and the rows; a checkbox press reuses the marks stage, so its own action takes about linear list steps. Its actions read those stages through their handlers and compare them with the props, working a stage out again inside the action when it is older, as it is when a parent's key capture changes the value and starts a view transition. Items may be up to 1,500 levels deep: a chain of 1,500 levels with its third collapsed rendered and expanded, and one of 2,000 stopped the page. Measured in the driver's Chromium with items four levels deep, a tree of 3,000 items with every branch expanded and multiple selection rendered in about 0.9 s and took End, Control+A over all 3,000, Home and Enter; one of 3,500 stopped the page. With checkboxes, 3,000 items four levels deep rendered in about 1.4 s and took Space on the root, checking everything under it and unchecking it again, by every check strategy, and 3,500 stopped the page. `visibleTreeRows` answers in one evaluation, wherever it is called, in about six list steps an item, one more for each doubling of the depth and two for each expanded value: it finds each item's parent by searching a text of the outline's levels written backwards, and whether a branch is expanded by searching one text of the expanded values, since a search within text takes no list steps (`ListHelpers` in the [Exact knowledge](../knowledge/exact.md)), and then doubles along the parents. Measured in the driver's Chromium, it answered for 6,000 items four levels deep with every branch expanded, 5,000 ten levels deep and a chain of 2,500 levels, and gave nothing in a text binding for 7,000 items four levels deep, 6,000 ten levels deep and a chain of 4,000; it supports outlines of up to 5,000 items ten levels deep, and chains of up to 2,500 levels. The supported input is the Tree's outline, with whole levels from 1: for an outline whose levels rise by more than one, or that repeats a value, which the Tree does not support, its parents can differ from the Tree's, as for levels 1, 2, 1, 3, whose last item's parent it gives as the second item, and so can those of `treeDataNodes` and `visibleWaterfallRows`, which call it. Native hosts remain unverified.
 
 Not implemented in `Tree`:
 
@@ -1305,6 +1560,51 @@ Not implemented in `Tree`:
 Not implemented in `subtreeEnd`:
 
 - placeOf, the parent and place of a reorder row, which upstream's tree reorder keeps to itself and which comes with the drag-and-drop batch, `createReorder` among it
+
+## Work with a tree's shape
+
+[tree-collection.contract](tree-collection.contract) is upstream's `createTreeCollection` as a value. `createTreeCollection(nodes)` takes `TreeNode`s, each a `key`, its `parent` (`none` at the top) and `branch`, true for an empty folder or children loaded later, and answers a `TreeCollection`. The first node of each key counts, children may come before their parent, and a node whose parent the collection doesn't hold sits at the top. `treeCollectionParent`, `treeCollectionChildren` (`none` for the top level), `treeCollectionLevel` and `treeCollectionPosition`, both counted from one as `aria-level`, `aria-posinset` and `aria-setsize` count, `treeCollectionAncestors` from the outermost in, `treeCollectionDescendants`, `treeCollectionIsBranch`, `treeCollectionHas`, `treeCollectionSize` and `treeCollectionKeys`, every key in tree order, read it, and `treeCollectionVisible(collection, expanded)` lists the keys whose ancestors are all expanded. An unknown key answers no parent, no children, level 1 and place 0 of 0. The collection's `outline` is the same tree as [Tree](#browse-items-in-a-tree) takes it, every node in tree order with its level, so it renders a `Tree` and goes to `treeCheckedStates` and `toggleTreeChecked` as it is.
+
+```contract
+use Tree from "exact-ui-sdk/tree"
+use TreeNode, createTreeCollection, treeCollectionLevel, treeCollectionVisible from "exact-ui-sdk/tree-collection"
+
+fn node(key: string, parent: string, branch: bool): TreeNode = TreeNode(key=key, parent=(parent == "" ? none : some(parent)), branch=branch)
+
+component Guide
+  state expanded: string[] = []
+  state value: string[] = []
+  action opened(next: string[])
+    expanded = next
+  action chose(next: string[])
+    value = next
+  action acted(key: string)
+    expanded = expanded
+  view
+    column
+      for guide in [createTreeCollection([node("basics", "", false), node("setup", "basics", false), node("hello", "basics", false), node("extras", "", true)])] key=0
+        column gap=8
+          Tree(id="guide", label="Guide", items=guide.outline, mode="single", value=value, expanded=expanded, checkable=false, checked=[], checkStrategy="leaf", activation="manual", expandOnPress=true, current="", disabled=false, focusableWhenDisabled=true, direction="ltr", onValueChange=chose, onExpandedChange=opened, onCheckedChange=chose, onAction=acted)
+          text `${treeCollectionVisible(guide, expanded).length} showing, hello at level ${treeCollectionLevel(guide, "hello")}`
+```
+
+A Contract shape cannot hold itself (`type-shape-recursive`), so nested item data, which upstream's `treeDataNodes` turns into nodes, has no Contract form: the SDK's trees are outlines. `treeDataNodes(items)` turns an outline of `TreeItem`s, as [Tree](#browse-items-in-a-tree) takes it, into the nodes of the same tree, each with its parent and with a branch for an item that has children or is marked as one, and `treeFromPaths(paths)` builds the outline of a list of file paths: folders before files at each level, each in the order it first appears, the full path as its value and the last segment as its label, a path ending in `/` an empty folder and a path listed twice one item.
+
+The collection is worked out by sorting rather than by walking, since Contract has no loops: a sort finds each key's first node, a sort of keys and parents together finds each parent, a sort by parent numbers the siblings, and doubling rounds along the parents give each node its level, its place in tree order and its ancestors, one round for each doubling of the tree's depth; `treeCollectionVisible` doubles along the parents the same way. That takes about 55 list steps a node in one evaluation ([ListHelpers](../knowledge/exact.md)), so one `createTreeCollection` holds 1,000 nodes and not 1,200; built in two stages, `treeCollectionLinks(nodes)` in one `for` and `treeCollectionLinked(links)` in the next, each its own evaluation, it holds 2,000 and not 2,400, and the tree-collection app checks both, with a tree five levels deep whose visible keys it lists with 3 and 300 branches open. `treeFromPaths` takes about 25 list steps a segment: 800 paths of three segments and not 900. The supported input is nodes whose parents form no cycle, with keys of any text, since the collection keeps each node's ancestors as their places rather than their keys, as the tree-collection app checks with keys that hold U+001F and a comma, and paths whose segments aren't empty and of which none is both a file and a folder; the collection, `treeDataNodes` and `treeFromPaths` answer as upstream's do over recorded corpora of generated nodes, with repeated keys, parents listed after their children and parents the collection doesn't hold, nested data and lists of paths.
+
+Not implemented in `createTreeCollection`:
+
+- the same list returned for the same expanded list, which upstream keeps
+- parents that form a cycle
+
+Not implemented in `treeDataNodes`:
+
+- nested item data, which a Contract shape cannot hold, where it takes the outline
+
+Not implemented in `treeFromPaths`:
+
+- nested item data, which a Contract shape cannot hold, where it answers the outline
+- a path that is both a file and a folder
 
 ## Show spans on a time axis
 
@@ -1419,7 +1719,7 @@ Not implemented in `Combobox`:
 - a multiple combobox that says so with aria-multiselectable
 - aria-activedescendant written empty rather than removed
 - matching that folds accents as the user's language does
-- a filter function that scores and ranks options
+- a filter function as a prop; the caller scores and sorts the options itself and passes them with `filter="none"`
 - text typed that matches no option kept as the value
 - keeping the text after a refused multiple choice
 - labels the caller's own value changes put in the input reported to onQueryChange
@@ -2653,7 +2953,6 @@ component Seats
 
 Not implemented in `createGridFocus`:
 
-- ranges of cells, which upstream's createCellRange selects on a grid
 - disabled cells told by a callback rather than listed
 - the writing direction read from the page
 - leaving alone a key a handler before it prevented
@@ -2663,9 +2962,243 @@ Not implemented in `createGridFocus`:
 
 Upstream's `byCell` lets a move notify only the cell it leaves and the one it lands on, so a grid of thousands of cells stays fast. Exact needs no selector for this: work each cell's state out where the cell renders, from the grid's state, as `gridTabIndex(active, first, gridCell(r, c))` does above, and work list-wide values such as `first` out once in the expression the cells render from. Exact evaluates every cell's bindings again on a change, which costs a pass over the cells, and writes only the bindings whose values changed, so a move changes the elements of the cell it leaves and the one it lands on, where the cells read only the active cell, as the grid app checks in grids of 10, 500 and 2000 cells. A cell that also reads other state changes with that state: in a grid that marks a range selected from an anchor, as the grid app's seats do, a plain arrow that collapses a 2×2 range rewrites every cell whose `aria-selected` changes, five there.
 
-Not implemented in `byCell`:
+## Select items and ranges
 
-- ranges of cells, which upstream's createCellRange selects on a grid
+[selection.contract](selection.contract) is upstream's `createSelection` as values: choosing one item, toggling one, a Shift range from an anchor and selecting everything, over a value of keys the caller owns. Keep a `SelectionState` from `selectionFresh()` beside the value. Each call takes the value and that state and answers a `SelectionStep`: the `value` to ask for, the `selection` to keep, and `changed`, whether to ask at all, since upstream asks for no change that keeps the keys as they are. `selectionChoose(value, selection, key, locked)` selects only `key`; `selectionToggle(value, selection, key, multiple, locked)` adds or removes it, and in single mode chooses it or clears it; `selectionExtend(value, selection, key, from, additive, multiple, order, locked)` selects from the anchor to `key` in `order`, keeping what was selected when the anchor was set unless `additive` is false, starting at `from`, the item focus was on, when there is no anchor, and in single mode chooses `key`; `selectionToggleAll(value, selection, multiple, order, locked)` selects every key in `order` that isn't `locked`, or clears them once they all are, and leaves the locked ones as they were. `locked` lists the keys that can't be chosen, toggled or added to a range. Every choice without Shift moves the anchor, and `selectionSetAnchor(selection, value, key)` moves it without selecting, for arrows that move focus alone, or clears it with `none`; `selectionAnchorKey(selection, value)` is the anchor's key.
+
+```contract
+use SelectionState, SelectionStep, selectionChoose, selectionExtend, selectionFresh, selectionMarked, selectionToggle, selectionToggleAll from "exact-ui-sdk/selection"
+
+component Files
+  props
+    files: string[]
+    value: string[]
+    onChange: action
+  state sel: SelectionState = selectionFresh()
+  state focused = ""
+  state prior: option<string> = none
+  action asked(step: SelectionStep)
+    sel = step.selection
+    if step.changed
+      onChange(step.value)
+  action down(e: PointerEvent)
+    prior = some(focused)
+  action entered(key: string)
+    focused = key
+  action pressed(key: string, e: MouseEvent)
+    let from = match prior { case some(p) => p, case none => focused }
+    prior = none
+    focused = key
+    asked(e.shiftKey ? selectionExtend(value, sel, key, (from == "" ? none : some(from)), true, true, files, []) : (e.ctrlKey or e.metaKey) ? selectionToggle(value, sel, key, true, []) : selectionChoose(value, sel, key, []))
+  action keyed(key: string, k: string, e: KeyboardEvent)
+    if (e.ctrlKey or e.metaKey) and k.toLowerCase() == "a"
+      preventDefault()
+      asked(selectionToggleAll(value, sel, true, files, []))
+    else if k == " "
+      preventDefault()
+      asked(selectionToggle(value, sel, key, true, []))
+  view
+    column
+      for marks in [selectionMarked(files, value)] key=0
+        column role="listbox" aria-label="Files"
+          for stop in [files.includes(focused) ? focused : (match files.at(0) { case some(f) => f, case none => "" })] key=0
+            for f, i in files key=f
+              text f role="option" aria-selected=(match marks.at(i) { case some(m) => m, case none => false }) tabindex=(f == stop ? 0 : -1) pointerdown=down focus=entered(f) press=pressed(f) key=keyed(f)
+```
+
+Focus reaching an option, by the keyboard or a script, makes it where a Shift range starts when there is no anchor, as upstream's roving focus tells its selection; a press reads where focus was at its `pointerdown`, since the press's own focus has moved it by the time `press` runs. The option focus was on keeps the Tab stop, and when the caller removes it, the first option left takes it. A component can't see whether its caller kept a change, so the state remembers the anchor it had before the last change it asked for, and each call works out which anchor holds from the value it is given: the newest while the value holds the members it asked for, in any order, the one before it while the value is still what it was, so a refused change moves no anchor, and none once a value from outside, with other members, has replaced it, as upstream's subscription to the store starts ranges over. `selectionMarked(order, value)` says whether each key of `order` is selected, worked out once for the rows, as the example's one-item `for` does, where a row's own `value.includes(key)` would scan the value for every row ([DeriveReads](../knowledge/exact.md)). The calls compare lists by sorting them, about five list steps a key of the lists they compare, so within Exact's budget of 65,536 a single action selects every key of a list of 4,000 with Control+A and clears them again, where the second Control+A over 5,000 is refused, and selects a Shift range across 5,000 keys and not 6,000 ([ListHelpers](../knowledge/exact.md)); the selection app checks a list of 2,000 files, a Shift+click after focus entered the list by the keyboard and the Tab stop moving on when the caller removes its option. The supported input is an order and a value of keys that each list holds once; the calls answer as upstream's `createSelection` does over a recorded corpus of chooses, toggles, ranges, select-alls, anchors moved by hand, refused changes and values set from outside.
+
+Not implemented in `createSelection`:
+
+- a value set from outside that brings back the members of a change the caller refused, or of the value before the last change, which keeps that change's anchor where upstream starts ranges over
+- keys that can't be selected told by a callback rather than listed
+- aria-multiselectable on a list that takes several, which Contract does not carry
+- the reason and event of each change handed to the caller's change, which the caller passes to `changeDetails` itself
+
+## Select with a rectangle
+
+[lasso.contract](lasso.contract) selects the items a rectangle drawn on a surface touches, as upstream's `createLasso` does. On the surface's `pointerdown`, when the press lands on the surface itself, start a `LassoDrag` with `lassoStart(x, y, pointerId, base, items, locked)`: the point from the surface's corner, the pointer, the keys Shift adds to (the selection, or none), and each item as a `LassoItem` from `lassoItem(key, left, top, width, height)`, its box from the surface's corner, read once with `frame()` as upstream reads each box once. On each `pointermove` of that pointer, `lassoPast(drag, x, y)` says whether it has moved 3 px either way, upstream's `dragThreshold`; from then on, keep `lassoMoved(drag)` and the `LassoDraft` of `lassoDraft(drag, x, y)`: the rectangle from the press to the pointer and the keys it touches, after the base, each once. `lassoTouched(draft, key)` marks an item the rectangle touches, for a `data-lassoed` highlight. On the lift, ask for the draft's keys once, and once the caller keeps them announce `lassoMessage(count)`, upstream's English text, or a text of the caller's own. Escape before the lift, wherever focus is, or a `pointercancel`, lets go and keeps the selection: while a rectangle is drawn the surface renders a hidden button with `aria-keyshortcuts="Escape"`, which Exact's web host presses for Escape wherever focus is in the page, unless a modal dialog the surface is not inside is open, as upstream's listens on the document during a drag, and which takes the key, so nothing around the surface hears it.
+
+```contract
+use LassoDraft, LassoDrag, lassoDraft, lassoItem, lassoMoved, lassoPast, lassoStart, lassoTouched from "exact-ui-sdk/lasso"
+
+component Board
+  props
+    cards: string[]
+    value: string[]
+    onChange: action
+  state drag: option<LassoDrag> = none
+  state draft: option<LassoDraft> = none
+  action down(e: PointerEvent)
+    let box = frame("board")
+    if e.button == 0 and elementFromPoint(e.clientX, e.clientY) == some("board")
+      drag = some(lassoStart(e.clientX - box.x, e.clientY - box.y, e.pointerId, (e.shiftKey ? value : []), cards.map(c => frame(`card-${c}`)).map((g, i) => lassoItem(match cards.at(i) { case some(c) => c, case none => "" }, g.x - box.x, g.y - box.y, g.width, g.height)), []))
+      focus("board")
+  action moved(e: PointerEvent)
+    let box = frame("board")
+    match drag
+      case some(d)
+        if d.pointer == e.pointerId and lassoPast(d, e.clientX - box.x, e.clientY - box.y)
+          drag = some(lassoMoved(d))
+          draft = some(lassoDraft(d, e.clientX - box.x, e.clientY - box.y))
+      case none
+        drag = none
+  action lifted(e: PointerEvent)
+    let last = draft
+    drag = none
+    draft = none
+    match last
+      case some(d)
+        onChange(d.keys)
+      case none
+        drag = none
+  action canceled()
+    drag = none
+    draft = none
+  view
+    column
+      column id="board" tabindex=-1 position="relative" height=220 touch-action="none" user-select="none" pointerdown=down pointermove=moved pointerup=lifted pointercancel=canceled
+        for c, i in cards key=c
+          text c id=`card-${c}` position="absolute" left=(i * 64 + 8) top=8 width=56 height=40 background-color=(lassoTouched(draft, c) ? "Highlight" : "Canvas")
+        for d in (match draft { case some(x) => [x], case none => [] }) key=0
+          column aria-hidden=true position="absolute" pointer-events="none" left=d.left top=d.top width=(d.right - d.left) height=(d.bottom - d.top) border="1px dashed AccentColor"
+      if draft != none
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+The surface holds the pointer from its `pointerdown`, so its moves follow the pointer wherever it goes and the press on a card, which has its own `id`, starts nothing. Exact hands the surface none of a second touch's events while the first is down, a pointer that isn't primary, so a second finger leaves the rectangle to the first, as the lasso app's two-finger check shows, and a new press after a lift that went missing starts a rectangle of its own, as upstream's does. The rectangle is a part rendered while a draft exists, positioned from the surface's padding box and taking no pointer (`pointer-events="none"`), as upstream's style positions it; the lasso app checks both, that a second finger's lift changes nothing and the first finger's lift makes one change, and that Escape lets go after Tab has moved focus off the surface mid-rectangle. `lassoStart` leaves the locked items out by searching one text of their keys, each encoded with `encodeURIComponent` and set between `|`s, since a search within text takes no list steps, and the hit test filters the items once a move, a list step an item ([ListHelpers](../knowledge/exact.md)): one action that starts over 10,000 items with 1,000 locked and works out a draft holds within Exact's budget of 65,536 list steps, and one over 12,000 is refused, which the lasso app checks at 10,000. The supported input is up to 10,000 items whose keys each appear once and are well-formed text, which `encodeURIComponent` takes, and whose boxes don't move while a rectangle is drawn; the drafts, the keys a lift asks for and what it announces answer as upstream's `createLasso` does over a recorded corpus of drags, with Shift, locked items, refused changes, Escape and cancelled pointers.
+
+Not implemented in `createLasso`:
+
+- items read from a slot's parts, where the caller lists them with their boxes
+
+## Select a block of cells
+
+[cell-range.contract](cell-range.contract) selects a rectangle of grid cells, as upstream's `createCellRange` does, beside [grid focus](#move-through-a-grid), which keeps the active cell. A `CellRange` is the cell it started at, its `anchor`, and the cell it reaches, its `end`; keep `option<CellRange>` in state, `none` while only the active cell is selected. `cellRangeKey(range, active, key, e, rtl, rows, cols, page, disabled)` answers a key pressed in the grid with a `CellRangeKey`: Shift with an arrow grows the range a cell from the active cell, with Control to the grid's edge, and with Home or End to the row's ends; Shift with Space takes the range's rows, Control with Space its columns and Control or Command with A every cell; Escape drops the range; any other key the grid takes moves the active cell, as `gridKey` does, and drops the range. `prevent` says to prevent the key's default, `changes` and `range` the range to keep, `moves` and `to` the cell to make active and focus, and `message` what to announce once the range changes from the keyboard, `cellRangeMessage(bounds)`, upstream's English text, which a caller may replace with its own. `cellRangeKeyWith(range, active, key, ctrl, alt, shift, rtl, rows, cols, page, disabled)` takes the modifiers as flags. Focus stays on the active cell as the range grows.
+
+`cellRangeBounds(range, active)` is the selected rows and columns as `CellBounds`, inclusive from 0, the active cell's alone without a range, `none` before the grid is entered; `cellRangeContains(range, active, cell)` reads the same rule. `cellRangeAttrs(range, cell)` gives a cell's `selected`, for `aria-selected`, `marked` for `data-selected`, and `edge`, the sides of the range the cell sits on, such as `top left`, for `data-range-edge`. `cellRangeSelect(range, next, rows, cols)` selects a range from code, kept inside the grid, `cellRangeRows`, `cellRangeColumns` and `cellRangeAll` select whole rows, columns or every cell, and each answers a `CellRangeChange`, which changes nothing when the range is the same. On a cell's `pointerdown`, `cellRangePressed(range, active, cell, shift)` stretches the range from the active cell with Shift, with `prevent` saying to prevent the press's default so focus stays on the active cell, or makes the pressed cell active and starts a drag, and on each `pointermove` the cell under the pointer, from `elementFromPoint`, gives `cellRangePainted(range, start, hit)`.
+
+```contract
+use GridCell, gridCell, gridFirst, gridTabIndex from "exact-ui-sdk/grid-focus"
+use CellRange, cellRangeAttrs, cellRangeKey, cellRangePainted, cellRangePressed from "exact-ui-sdk/cell-range"
+
+fn cellOf(hit: option<string>): option<GridCell> = match hit { case some(h) => (h.startsWith("cell-") ? some(gridCell(match parseNumber(match h.split("-").at(1) { case some(r) => r, case none => "" }) { case some(r) => r, case none => -1 }, match parseNumber(match h.split("-").at(2) { case some(c) => c, case none => "" }) { case some(c) => c, case none => -1 })) : none), case none => none }
+
+component Sheet
+  props
+    onSay: action
+  state active: option<GridCell> = none
+  state cells: option<CellRange> = none
+  state drag: option<GridCell> = none
+  action keyed(r: number, c: number, k: string, e: KeyboardEvent)
+    let step = cellRangeKey(cells, active, k, e, false, 5, 4, 10, [])
+    if step.prevent
+      preventDefault()
+    if step.changes
+      cells = step.range
+    if step.moves
+      active = some(step.to)
+      focus(`cell-${step.to.row}-${step.to.col}`)
+    if step.message != ""
+      onSay(step.message)
+  action down(r: number, c: number, e: PointerEvent)
+    if e.button == 0
+      let press = cellRangePressed(cells, active, gridCell(r, c), e.shiftKey)
+      if press.prevent
+        preventDefault()
+      if press.changes
+        cells = press.range
+      if press.focus
+        active = some(gridCell(r, c))
+      drag = press.drag ? some(gridCell(r, c)) : none
+  action moved(r: number, c: number, e: PointerEvent)
+    match drag
+      case some(start)
+        match cellOf(elementFromPoint(e.clientX, e.clientY))
+          case some(hit)
+            cells = cellRangePainted(cells, start, hit).range
+          case none
+            drag = drag
+      case none
+        drag = none
+  action lifted(r: number, c: number)
+    drag = none
+  view
+    column
+      for first in [gridFirst(5, 4, [])] key=0
+        column role="grid" aria-label="Sheet" touch-action="none" user-select="none"
+          for r in range(5) key=r
+            row role="row"
+              for c in range(4) key=c
+                for at in [cellRangeAttrs(cells, gridCell(r, c))] key=0
+                  text `${r * 4 + c}` role="gridcell" id=`cell-${r}-${c}` tabindex=gridTabIndex(active, first, gridCell(r, c)) aria-selected=at.selected key=keyed(r, c) pointerdown=down(r, c) pointermove=moved(r, c) pointerup=lifted(r, c) pointercancel=lifted(r, c)
+```
+
+The pressed cell holds the pointer, so its moves follow the pointer across the grid, and `elementFromPoint` names the cell under it. `data-selected` and `data-range-edge` are written once the app declares the words in its app.json `data` list ([KernelHelpers](../knowledge/exact.md)). A large grid that renders only some rows reveals the cell a key's range reaches, `range.end`, in that action, as grid focus does. The supported input is a grid's size and its disabled cells as data, as for grid focus; the keys, the ranges selected from code, the bounds, every cell's marks, the announcements and the text answer as upstream's `createCellRange` does over a recorded corpus of key sequences and ranges selected from code on generated grids.
+
+Not implemented in `createCellRange`:
+
+- scrolling the grid as a drag nears its edges
+- the writing direction read from the page
+- leaving alone a key a handler before it prevented
+- aria-multiselectable on the grid, which Contract does not carry
+- the reason and event of each change handed to the caller's change, which the caller passes to `changeDetails` itself
+
+### Update only the cells a range change reaches
+
+Upstream's `byCellRange` lets a range change reach only the cells that join or leave it and the cells on the sides that move. Exact needs no selector for this either: work each cell's marks out where it renders, from the range, as the example's one-item `for` does with `cellRangeAttrs`, and Exact writes only the bindings whose values changed, as for [a move](#update-only-the-cells-a-move-reaches). In grids of 10, 500 and 2,000 cells, the cell range app checks that a plain move rewrites the cell it leaves and the one it lands on, a range growing by a row rewrites that row and the row that was its bottom edge, and an arrow that drops a range rewrites the range's cells and the cell it lands on; and that through a sequence of ranges, grown, moved, swapped, whole columns and rows, every cell and none, every cell's marks match the range. Every cell's bindings are evaluated again at each change, which costs a pass over the cells.
+
+### Copy and paste cells
+
+`cellRangeText(range, active, cells)` is the selected cells as text with tabs between cells and newlines between rows, quoting a value that holds a tab, a newline, a carriage return or a quote, as spreadsheets copy it; `cells` is the grid's values, a `string[]` a row. Write it to the clipboard with `copyText` in the grid's `copy` action, and in its `paste` action read the `ClipboardEvent`'s `text` with `textToCells(text)`, the rows of cells it holds, and write them into the grid from the range's top left cell, stopping at the grid's edges. `cellsToText(rows)` is the text of any rows, a whole sheet's say. Copy and paste work from the active cell and the range, so the grid keeps both: focus reaching a cell, by a press or the keyboard, makes it active, and a press with Shift stretches the range from it, as above.
+
+```contract
+use CellBounds, CellRange, cellRangeBounds, cellRangePressed, cellRangeText, textToCells from "exact-ui-sdk/cell-range"
+use GridCell, gridCell from "exact-ui-sdk/grid-focus"
+
+fn cellAt(rows: string[][], r: number, c: number): string = match rows.at(r) { case some(row) => (match row.at(c) { case some(v) => v, case none => "" }), case none => "" }
+fn widthAt(rows: string[][], r: number): number = match rows.at(r) { case some(row) => row.length, case none => 0 }
+fn pastedInto(values: string[][], b: CellBounds, rows: string[][]): string[][] = values.map((row, r) => row.map((v, c) => (r >= b.top and c >= b.left and r - b.top < rows.length and c - b.left < widthAt(rows, r - b.top)) ? cellAt(rows, r - b.top, c - b.left) : v))
+fn stopAt(active: option<GridCell>, r: number, c: number): number = match active { case some(a) => (a.row == r and a.col == c ? 0 : -1), case none => (r == 0 and c == 0 ? 0 : -1) }
+
+component PasteSheet
+  state values: string[][] = [["1", "2"], ["3", "4"]]
+  state active: option<GridCell> = none
+  state cells: option<CellRange> = none
+  action entered(r: number, c: number)
+    active = some(gridCell(r, c))
+  action down(r: number, c: number, e: PointerEvent)
+    if e.button == 0
+      let press = cellRangePressed(cells, active, gridCell(r, c), e.shiftKey)
+      if press.prevent
+        preventDefault()
+      if press.changes
+        cells = press.range
+      if press.focus
+        active = some(gridCell(r, c))
+  action copied(e: ClipboardEvent)
+    preventDefault()
+    copyText(cellRangeText(cells, active, values))
+  action pasted(e: ClipboardEvent)
+    preventDefault()
+    match cellRangeBounds(cells, active)
+      case some(b)
+        values = pastedInto(values, b, textToCells(e.text))
+      case none
+        values = values
+  view
+    column role="grid" aria-label="Sheet" copy=copied paste=pasted
+      for row, r in values key=r
+        row role="row"
+          for v, c in row key=c
+            text v role="gridcell" tabindex=stopAt(active, r, c) focus=entered(r, c) pointerdown=down(r, c)
+```
+
+`textToCells` reads text as upstream's does, character by character in effect: a quote opens a quoted value only at the start of a cell, two quotes inside one are a quote, and a newline that ends the text is not another row. Without loops it splits the text at its quotes and works out, for every quote, which of five states the reading is in, by composing the state changes of the pieces before it in doubling rounds, a list step a quote a round, so a paste of 800 rows of two cells, one of them quoted over two lines, 1,600 quotes in all, reads in one evaluation and one of 1,600 rows is past the budget ([ListHelpers](../knowledge/exact.md)). The supported input is text that holds neither U+F8FE nor U+F8FF, the private-use characters it marks cells and rows with; over a recorded corpus of texts of letters, tabs, newlines, carriage returns and quotes, and of copies of generated grids, both functions answer as upstream's do.
+
+Not implemented in `textToCells`:
+
+- text that holds U+F8FE or U+F8FF, which it marks cells and rows with
 
 ## Find an item by typing
 
@@ -2696,7 +3229,7 @@ component Fruits
         text f role="option" id=`fruit-${i}` tabindex=(i == 0 ? 0 : -1) key=typed(i)
 ```
 
-`isTypeaheadKey(key, e)` says whether a key types a character a search should take: one character, without Control, Command or Alt, so arrows and shortcuts stay out of it. `labelOf(text, ariaLabel)` is what someone types to find an item: its text, with runs of spaces, tabs, line breaks and no-break spaces collapsed to one space and trimmed, or its `aria-label` when it shows none, as an icon item does. Upstream reads the text from the element, skipping parts marked `aria-hidden` such as a shortcut hint; a Contract component holds its items' labels as data, so pass the text the item shows without its hints. Listbox runs the same search with its own state, and Exact's host gives an open menu's items a typeahead of its own ([MenubarTree](../knowledge/exact.md)). The supported input is labels whose letters lowercase to what upstream's folding gives: each letter folds as Unicode's default lowercase of that letter alone, as upstream's does, so a capital sigma is `σ` at the end of a word too, where lowercasing the whole word gives the final `ς`, and `ΩΣ` matches `Ω` then `Σ`; Cyrillic, Greek and other scripts without accents match as upstream's do, final sigma included, while an accented letter matches only itself, so `e` does not find `Éditer` here. The searches, `isTypeaheadKey` and `labelOf` answer as upstream's do over a recorded corpus.
+`isTypeaheadKey(key, e)` says whether a key types a character a search should take: one character, without Control, Command or Alt, so arrows and shortcuts stay out of it. `labelOf(text, ariaLabel)` is what someone types to find an item: its text, with runs of spaces, tabs, line breaks and no-break spaces collapsed to one space and trimmed, or its `aria-label` when it shows none, as an icon item does. Upstream reads the text from the element, skipping parts marked `aria-hidden` such as a shortcut hint; a Contract component holds its items' labels as data, so pass the text the item shows without its hints. Listbox, VirtualizedListbox, Menubar, Tree and Waterfall run this search, through typeahead.contract, with a `Typeahead` in each one's own state, and Exact's host gives an open menu's items a typeahead of its own ([MenubarTree](../knowledge/exact.md)). The supported input is labels whose letters lowercase to what upstream's folding gives: each letter folds as Unicode's default lowercase of that letter alone, as upstream's does, so a capital sigma is `σ` at the end of a word too, where lowercasing the whole word gives the final `ς`, and `ΩΣ` matches `Ω` then `Σ`; Cyrillic, Greek and other scripts without accents match as upstream's do, final sigma included, while an accented letter matches only itself, so `e` does not find `Éditer` here. The searches, `isTypeaheadKey` and `labelOf` answer as upstream's do over a recorded corpus.
 
 Not implemented in `createTypeahead`:
 
@@ -3222,10 +3755,6 @@ component Seats
 ```
 
 The cost is a pass over the rows' bindings at each commit that changes the value they share, which upstream's narrowing skips; work a list-wide value out once in the expression the rows render from, as the grid recipe does ([Update only the cells a move reaches](#update-only-the-cells-a-move-reaches)). The supported input is parts that compare state with their own item.
-
-Not implemented in `selects`:
-
-- ranges of cells, which upstream's createCellRange selects on a grid
 
 ### Style a part from its state
 
@@ -4335,7 +4864,9 @@ pnpm --filter @musefunnel/calliope run test:web
 
 For a standalone SDK checkout, set `EXACT` to the prepared Expo Exact checkout and run `bun test-web.mjs` from the package directory. Each fixture imports its subject by package name in an isolated temporary app. The harness writes the app's app.json; a fixture that holds an app.json of its own gives it its `data` list, the `data-*` words its pages write, as the attrs app's does. `--fixture <directory>` names the app to run, a directory holding `app.contract`, and defaults to `test`; a directory without one runs, in name order, each directory in it that has one, so the SDK's `test:web` runs every app under [test/](test) and Calliope's runs its one `test` app.
 
-The SDK's tests live in one small Exact app for each component or helper file, `test/<file>/` (accordion, alert-dialog, announce, attrs, autocomplete, avatar, button, calendar, carousel, change, checkbox, collapsible, color-math, color-picker, combobox, command, date, date-input, date-picker, dialog, drawer, field, file-input, focus, grid-focus, hover-card, image-cropper, input, input-hints, input-history, label, listbox, locale, menu, menubar, meter, navigation-menu, nested-navigation-menu, number, number-input, otp-input, pagination, password-input, popover, preferences, progress, radio, rating, resizable, roving, scroll-area, segmented-control, select, separator, shortcuts, slider, spatial, switch, tabs, text-match, textarea, time-input, timeline, toast, toggle, token-input, toolbar, tooltip, tree, trigger-menu, typeahead, undo and waterfall), and in `test/together/`; `test/preferences-server/` holds the colour scheme recipe and `test/popover-server/` the sheet recipe, each on a `render=request` route, which their checks render on the server through Exact's host/web-js/render.mjs `pageServer`, apart from the browser; `test/popup-recipes/` holds the popup, backdrop, position, arrow and layer recipes and `test/popup-reasons/` the task and people recipes, whose callers hear each change with its reason, apart from the popover app so that each app's files stay small. Each app has its own root component holding only its pages' state and their own timers, such as the toast pages' promise that settles after 300 ms, while the SDK's ToastRegion, Announcements, TooltipGroup, HoverCardGroup, NavigationMenuGroup and NavigationSubmenuGroup run their own clocks, plus its web tests in `app.test.contract`, its accessibility checks in `app.ax.mjs` and only the assets, string tables and corpora they use. The apps import the SDK through package subpaths, `exact-ui-sdk/<file>` from the `exports` in [package.json](package.json), so each compiles only the files it reaches; `together` imports 256 names, at least one from every file, from `exact-ui-sdk` itself, so index.contract compiles there and a re-export dropped from among them breaks its build. A test or check lives in the app of the component, helper or entry point that compatibility.json lists it under, or that its name starts with when none does; a recipe's live in the app of the file its section works with, input-history for `isComposing`, grid-focus for `byCell` and locale for `pageLocale` and `userLocale`, preferences for the storage, preference, colour scheme, viewport and pointer kind recipes, attrs for the component, element, live state, direct attribute and CSS recipes, whose examples use attrs.contract's helpers, change for the change, commit, dispatch, source and controller recipes, popup-recipes for the popup, backdrop, position, arrow and layer recipes and popup-reasons for the task and people recipes, whose examples use popover.contract's placement functions, and popover-server for the sheet recipe's page rendered for each request; one listed under several lives in the app of the one whose file imports the others' files, as Field imports Input, or in the app of the file that defines them all, and otherwise in `together`. An app holds every page its tests open and compiles whatever those pages render, so toast's app also compiles Dialog and Button, dialog's holds fields, radio groups, alert dialogs and OTP inputs in its dialogs, and the alert-dialog, button, field, input, label and otp-input apps, whose tests start on the first page, render it whole as the single fixture did: every page button, then a question queue, a sign-in form with its dialogs and command buttons, code inputs and labelled controls, then the last action; so those six apps compile the same six files, alert-dialog, button, field, input, label and otp-input, and the field app Radio too. The other apps' first page holds only their own page buttons and the last action. Only the toast app and `together` render the toast region, empty until a toast is shown; the checks and tests of the other apps were read for any outcome an empty region could change (a lookup, a count, a findings or tree read, a Tab sequence or a live-region query), and none was found. `together` holds what reads several components' pages at once: the same whole first page, for the at-rest accessibility check, the largest-text check over it, the Field and OTP Input label checks and Field and Button driven by role; the dialog opened from a menu; and the check of console and page errors. A check's `wait(ms)` moves the driver's clock 16 ms at a time, so successive ticks of one frame task, 1000/60 ms apart, fall in separate steps and reach the page in tasks of their own, as a browser's frames do; writes that different tasks or timers make within one 16 ms step still share a task. One `clock +<ms>` jump commits every tick inside it in one task unless a request in flight makes it wait, as Exact's agent docs say, so a page's MutationObserver sees only the last of the writes within it: with the whole jump taken at once, the toast app's announcement checks, whose region one frame task clears and writes again 100 ms later, heard only the last text, and carousel and waterfall checks failed too (`AgentClockFrames` in the [Exact knowledge](../knowledge/exact.md)).
+The SDK's tests live in one small Exact app for each component or helper file, `test/<file>/` (accordion, alert-dialog, announce, attrs, autocomplete, avatar, button, calendar, carousel, cell-range, change, checkbox, collapsible, color-math, color-picker, combobox, command, date, date-input, date-picker, dialog, drawer, field, file-input, focus, grid-focus, hover-card, image-cropper, input, input-hints, input-history, label, lasso, listbox, locale, menu, menubar, meter, navigation-menu, nested-navigation-menu, number, number-input, otp-input, pagination, password-input, popover, preferences, progress, radio, rating, resizable, roving, scroll-area, segmented-control, select, selection, separator, shortcuts, slider, spatial, switch, tabs, text-match, textarea, time-input, timeline, toast, toggle, token-input, toolbar, tooltip, tree, tree-collection, trigger-menu, typeahead, undo and waterfall), and in `test/together/`; `test/preferences-server/` holds the colour scheme recipe and `test/popover-server/` the sheet recipe, each on a `render=request` route, which their checks render on the server through Exact's host/web-js/render.mjs `pageServer`, apart from the browser; `test/popup-recipes/` holds the popup, backdrop, position, arrow and layer recipes and `test/popup-reasons/` the task and people recipes, whose callers hear each change with its reason, apart from the popover app so that each app's files stay small; `test/long-lists/` holds the virtualized list and log recipes, `test/listbox-recipes/` the highlight recipe over Combobox, Listbox and VirtualizedListbox, and `test/list-editing/` the wheel and editing recipes. Each app has its own root component holding only its pages' state and their own timers, such as the toast pages' promise that settles after 300 ms, while the SDK's ToastRegion, Announcements, TooltipGroup, HoverCardGroup, NavigationMenuGroup and NavigationSubmenuGroup run their own clocks, plus its web tests in `app.test.contract`, its accessibility checks in `app.ax.mjs` and only the assets, string tables and corpora they use. The apps import the SDK through package subpaths, `exact-ui-sdk/<file>` from the `exports` in [package.json](package.json), so each compiles only the files it reaches; `together` imports 268 names, at least one from every file, from `exact-ui-sdk` itself, so index.contract compiles there and a re-export dropped from among them breaks its build. A test or check lives in the app of the component, helper or entry point that compatibility.json lists it under, or that its name starts with when none does; a recipe's live in the app of the file its section works with, input-history for `isComposing`, grid-focus for `byCell` and locale for `pageLocale` and `userLocale`, preferences for the storage, preference, colour scheme, viewport and pointer kind recipes, attrs for the component, element, live state, direct attribute and CSS recipes, whose examples use attrs.contract's helpers, change for the change, commit, dispatch, source and controller recipes, popup-recipes for the popup, backdrop, position, arrow and layer recipes and popup-reasons for the task and people recipes, whose examples use popover.contract's placement functions, popover-server for the sheet recipe's page rendered for each request, cell-range for `byCellRange`, long-lists for `createVirtualizer` and `createStickToBottom`, listbox-recipes for `createListbox`, and list-editing for `bindScrollPicker` and `createInlineEdit`; one listed under several lives in the app of the one whose file imports the others' files, as Field imports Input, or in the app of the file that defines them all, and otherwise in `together`. An app holds every page its tests open and compiles whatever those pages render, so toast's app also compiles Dialog and Button, dialog's holds fields, radio groups, alert dialogs and OTP inputs in its dialogs, and the alert-dialog, button, field, input, label and otp-input apps, whose tests start on the first page, render it whole as the single fixture did: every page button, then a question queue, a sign-in form with its dialogs and command buttons, code inputs and labelled controls, then the last action; so those six apps compile the same six files, alert-dialog, button, field, input, label and otp-input, and the field app Radio too. The other apps' first page holds only their own page buttons and the last action. Only the toast app and `together` render the toast region, empty until a toast is shown; the checks and tests of the other apps were read for any outcome an empty region could change (a lookup, a count, a findings or tree read, a Tab sequence or a live-region query), and none was found. `together` holds what reads several components' pages at once: the same whole first page, for the at-rest accessibility check, the largest-text check over it, the Field and OTP Input label checks and Field and Button driven by role; the dialog opened from a menu; and the check of console and page errors. A check's `wait(ms)` moves the driver's clock 16 ms at a time, so successive ticks of one frame task, 1000/60 ms apart, fall in separate steps and reach the page in tasks of their own, as a browser's frames do; writes that different tasks or timers make within one 16 ms step still share a task. One `clock +<ms>` jump commits every tick inside it in one task unless a request in flight makes it wait, as Exact's agent docs say, so a page's MutationObserver sees only the last of the writes within it: with the whole jump taken at once, the toast app's announcement checks, whose region one frame task clears and writes again 100 ms later, heard only the last text, and carousel and waterfall checks failed too (`AgentClockFrames` in the [Exact knowledge](../knowledge/exact.md)).
+
+Some examples in this README are checked as written: an app whose directory holds a `readme-snippets.json`, a list of `{ "section", "block" }` naming a section's heading and the example's place in it from 0, holds each such example's lines, apart from its `use` lines, unchanged in its `app.contract`, with every name the example's `use` lines import, and `catalog:check` refuses a README or an app in which they differ ([readme-snippets.mjs](readme-snippets.mjs)). `test/readme-lists/` holds this way the examples of editing in place, the wheel, a log that follows its end, selection, the lasso, the cell range and copying and pasting cells, and its checks drive them.
 
 `--grep <text>` (`pnpm --filter exact-ui-sdk run test:web -- --grep select`) runs only the web tests and checks whose names contain the text, ignoring case, in every app the run covers, and fails when none in any of them do; under Bazel each app is its own test, so there an app with no match runs nothing and passes, and a misspelt `--grep` passes every app. A run of part of an app's web tests, by `--grep` or a shard, keeps only the chosen `test` blocks of its `app.test.contract`, so it fails while another `*.test.contract` sits beside that file or a top-level line other than `test` follows its first test; an unfiltered run in one shard leaves every test file to Exact, and an app without one runs no `test web`. From the monorepo root, `pnpm run test:browser` runs each app as its own Bazel test (`//product/runtime/exact-ui-sdk:<app>`, otp-input in three shards and toast in two) and reuses an app's passing result while its declared inputs are unchanged: its directory under `test/`, the .contract files it reaches, package.json, test-web.mjs and the pinned Exact commit, so a change to one component reruns only the apps that compile it, `together` among them. `node product/tooling/bazel.mjs test //product/runtime/exact-ui-sdk:<app>` runs one app, and `--test_arg=--grep --test_arg=<text>` narrows a run the same way; the setup and limits are in the [Bazel design](../../knowledge/bazel-builds.md).
 
@@ -4666,6 +5197,34 @@ The change corpus, [test/change/change-corpus.json](test/change/change-corpus.js
 ```sh
 pnpm run change:update /path/to/vercel-labs-ui
 pnpm run change:check /path/to/vercel-labs-ui
+```
+
+The selection corpus, [test/selection/selection-corpus.json](test/selection/selection-corpus.json), comes from the same clone the same way: `selection-corpus.mjs` loads upstream's `createSelection` over its own store and records 600 sequences of two to nine steps on lists of one to eight keys, single or multiple, with some keys that can't be selected, from an empty or a generated value: upstream's own test examples, then chooses, toggles, ranges from the anchor or from a focused key, additive or not, select-alls, anchors set or cleared by hand, and values set from outside, some in the same members in another order and some holding a key the list hasn't, with one change in seven refused. A value set from outside never brings back the members of a value the sequence held or a change it refused, the one difference the README lists. After each step it records the value and the anchor's key. The selection app's corpus page replays each with the functions of [selection.contract](selection.contract), and its check compares every answer. Regenerate it, or check that it still matches, with:
+
+```sh
+pnpm run selection:update /path/to/vercel-labs-ui
+pnpm run selection:check /path/to/vercel-labs-ui
+```
+
+The lasso corpus, [test/lasso/lasso-corpus.json](test/lasso/lasso-corpus.json), comes from the same clone the same way: `lasso-corpus.mjs` loads upstream's `createLasso` with stand-ins for the document, the surface and its items that answer their boxes and run each frame's callbacks once a move is handed on, and records 500 drags on surfaces at generated corners with one to ten items of generated boxes, some that can't be selected, a selection before, with or without Shift, a caller that refuses one change in twelve, a press, up to five moves, some under the threshold, and an end that is a lift, Escape or a cancelled pointer. It records the draft after each move, the selection after the end and what was announced. The lasso app's corpus page replays each with the functions of [lasso.contract](lasso.contract), and its check compares every answer. Regenerate it, or check that it still matches, with:
+
+```sh
+pnpm run lasso:update /path/to/vercel-labs-ui
+pnpm run lasso:check /path/to/vercel-labs-ui
+```
+
+The cell range corpus, [test/cell-range/cell-range-corpus.json](test/cell-range/cell-range-corpus.json), comes from the same clone the same way, in three parts. `cell-range-corpus.mjs` loads upstream's `createGridFocus` and `createCellRange` over a store of their own, with stand-ins for the document and an announcer that keeps what it hears, and records 700 sequences of one to eight steps on grids of up to seven rows and six columns, some with disabled cells, right to left or not, from an active cell or none: keys, arrows, Home, End, the Page keys, Space, `a`, Escape, Enter and Tab, with Shift, Control, Command and Alt in generated mixes, ranges selected from code, some past the grid, every cell, and whole rows and columns. After each step it records what the key or the call answered, the active cell, the range, its bounds and what was announced, and at the end every cell's marks and the range's text from values that hold tabs and quotes. It then records `cellRangeMessage` for 60 generated bounds, and `textToCells` and `cellsToText` of each other's answer for 600 texts: upstream's own examples, texts of letters, spaces, tabs, newlines, carriage returns, quotes, accented, CJK and emoji letters, and copies of generated grids whose values hold the same, with or without a newline at the end. The cell range app's corpus pages answer each with the functions of [cell-range.contract](cell-range.contract), its check hands the texts with each carriage return written as U+001D, which the page turns back, since a text field turns a carriage return into a line break, and its checks compare every answer. Regenerate it, or check that it still matches, with:
+
+```sh
+pnpm run cell-range:update /path/to/vercel-labs-ui
+pnpm run cell-range:check /path/to/vercel-labs-ui
+```
+
+The tree collection corpus, [test/tree-collection/tree-collection-corpus.json](test/tree-collection/tree-collection-corpus.json), comes from the same clone the same way, in three parts. `tree-collection-corpus.mjs` loads upstream's `createTreeCollection`, `treeDataNodes` and `treeFromPaths` and records 400 collections of one to twelve nodes in tree order or shuffled, so that children come before their parents, with branches marked empty, some nodes whose parent the collection doesn't hold and some keys listed twice: for each the size, the keys in tree order and the top level, and for each key and two it doesn't hold, whether it has it, its parent, level, place, whether it is a branch, its children, ancestors and descendants, and the keys that show for three generated expanded lists. It then records `treeDataNodes` for 200 nested lists up to four levels deep, some with an empty children list, handing the page the same tree as its outline, and `treeFromPaths` for 300 lists of up to eight paths of up to four segments, folders ending in `/` and some listed twice, as an outline, leaving out lists where a path is both a file and a folder. The tree collection app's corpus page answers each with the functions of [tree-collection.contract](tree-collection.contract), and its checks compare every answer. Regenerate it, or check that it still matches, with:
+
+```sh
+pnpm run tree-collection:update /path/to/vercel-labs-ui
+pnpm run tree-collection:check /path/to/vercel-labs-ui
 ```
 
 On a revision change, use `git diff <old> <new> -- packages/core tests/specs apps/docs/content/docs` in that clone to find behavior changes even when names stay the same. Review the affected entries, update their tests, and rerun them before recording coverage. Initial verification targets web. Extraction depends on behavior coverage for the agreed hosts at the selected revision.

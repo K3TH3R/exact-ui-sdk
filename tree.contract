@@ -27,6 +27,12 @@ shape TreeVisibleRow
   level: number
   index: number
 
+shape TreeClimb
+  at: number
+  parent: number
+  jump: number
+  hidden: bool
+
 shape TreeRow
   value: string
   label: string
@@ -85,9 +91,33 @@ fn treeHop(jumps: number[], depth: number): number[] = depth <= 1 ? jumps : tree
 
 fn treeOpenOf(s: TreeShape, expanded: string[]): bool[] = listboxMarks(s.keys, expanded)
 fn treeShownFrom(s: TreeShape, hiding: bool[]): bool[] = s.parents.map(p => not treeFlagAt(hiding, p))
-fn treeShown(s: TreeShape, expanded: string[]): bool[] = treeShownFrom(s, treeUp(treeOpenOf(s, expanded).map((o, i) => treeFlagAt(s.kids, i) and not o), s.parents, s.depth))
-fn treeVisibleRowsOf(s: TreeShape, shown: bool[]): TreeVisibleRow[] = range(s.keys.length).filter(i => treeFlagAt(shown, i)).map((i, at) => TreeVisibleRow(value=listboxAt(s.keys, i), parent=listboxAt(s.keys, treeNumAt(s.parents, i)), level=treeNumAt(s.levels, i), index=at))
-fn visibleTreeRows(items: TreeItem[], expanded: string[]): TreeVisibleRow[] = treeVisibleRowsOf(treeShape(items), treeShown(treeShape(items), expanded))
+fn treeOutlineLevel(items: TreeItem[], at: number): number = at < 0 ? -1 : match items.at(at) { case some(i) => treeLevelOf(i), case none => -1 }
+fn treeOutlineKey(items: TreeItem[], at: number): string = at < 0 ? "" : match items.at(at) { case some(i) => i.value, case none => "" }
+fn treeLevelMark(level: number): string = `|${1000000 + level}`
+fn treeReversedLevels(items: TreeItem[]): string = range(items.length).map(k => treeLevelMark(treeOutlineLevel(items, items.length - 1 - k))).join("")
+fn treeParentFound(i: number, p: number): number = p < 0 ? -1 : i - 1 - p / 8
+fn treeParentIn(reversed: string, count: number, i: number, level: number): number = level <= 1 ? -1 : treeParentFound(i, reversed.slice((count - i) * 8).indexOf(treeLevelMark(level - 1)))
+fn treeOpenText(expanded: string[]): string = expanded.length == 0 ? "" : `|${expanded.map(v => encodeURIComponent(v)).join("|")}|`
+fn treeClosedAt(items: TreeItem[], open: string, at: number): bool = at >= 0 and treeOutlineLevel(items, at + 1) > treeOutlineLevel(items, at) and not open.includes(`|${encodeURIComponent(treeOutlineKey(items, at))}|`)
+fn treeClimbOf(items: TreeItem[], open: string, i: number, p: number): TreeClimb = TreeClimb(at=i, parent=p, jump=p, hidden=treeClosedAt(items, open, p))
+fn treeClimbsOf(items: TreeItem[], reversed: string, open: string): TreeClimb[] = items.map((it, i) => treeClimbOf(items, open, i, treeParentIn(reversed, items.length, i, treeLevelOf(it))))
+fn treeClimbAt(cs: TreeClimb[], at: number): TreeClimb = at < 0 ? TreeClimb(at=-1, parent=-1, jump=-1, hidden=false) : match cs.at(at) { case some(c) => c, case none => TreeClimb(at=-1, parent=-1, jump=-1, hidden=false) }
+fn treeClimbRound(cs: TreeClimb[]): TreeClimb[] = cs.map(c => c.jump < 0 ? c : TreeClimb(c, jump=treeClimbAt(cs, c.jump).jump, hidden=(c.hidden or treeClimbAt(cs, c.jump).hidden)))
+fn treeClimbs12(cs: TreeClimb[], depth: number): TreeClimb[] = depth <= 2049 ? cs : treeClimbRound(cs)
+fn treeClimbs11(cs: TreeClimb[], depth: number): TreeClimb[] = depth <= 1025 ? cs : treeClimbs12(treeClimbRound(cs), depth)
+fn treeClimbs10(cs: TreeClimb[], depth: number): TreeClimb[] = depth <= 513 ? cs : treeClimbs11(treeClimbRound(cs), depth)
+fn treeClimbs9(cs: TreeClimb[], depth: number): TreeClimb[] = depth <= 257 ? cs : treeClimbs10(treeClimbRound(cs), depth)
+fn treeClimbs8(cs: TreeClimb[], depth: number): TreeClimb[] = depth <= 129 ? cs : treeClimbs9(treeClimbRound(cs), depth)
+fn treeClimbs7(cs: TreeClimb[], depth: number): TreeClimb[] = depth <= 65 ? cs : treeClimbs8(treeClimbRound(cs), depth)
+fn treeClimbs6(cs: TreeClimb[], depth: number): TreeClimb[] = depth <= 33 ? cs : treeClimbs7(treeClimbRound(cs), depth)
+fn treeClimbs5(cs: TreeClimb[], depth: number): TreeClimb[] = depth <= 17 ? cs : treeClimbs6(treeClimbRound(cs), depth)
+fn treeClimbs4(cs: TreeClimb[], depth: number): TreeClimb[] = depth <= 9 ? cs : treeClimbs5(treeClimbRound(cs), depth)
+fn treeClimbs3(cs: TreeClimb[], depth: number): TreeClimb[] = depth <= 5 ? cs : treeClimbs4(treeClimbRound(cs), depth)
+fn treeClimbs2(cs: TreeClimb[], depth: number): TreeClimb[] = depth <= 3 ? cs : treeClimbs3(treeClimbRound(cs), depth)
+fn treeClimbs(cs: TreeClimb[], depth: number): TreeClimb[] = depth <= 2 ? cs : treeClimbs2(treeClimbRound(cs), depth)
+fn treeOutlineDepth(items: TreeItem[]): number = match sortBy(items, i => treeLevelOf(i), "desc").at(0) { case some(i) => treeLevelOf(i), case none => 0 }
+fn treeClimbedRows(items: TreeItem[], cs: TreeClimb[]): TreeVisibleRow[] = cs.filter(c => not c.hidden).map((c, at) => TreeVisibleRow(value=treeOutlineKey(items, c.at), parent=treeOutlineKey(items, c.parent), level=treeOutlineLevel(items, c.at), index=at))
+fn visibleTreeRows(items: TreeItem[], expanded: string[]): TreeVisibleRow[] = treeClimbedRows(items, treeClimbs(treeClimbsOf(items, treeReversedLevels(items), treeOpenText(expanded)), treeOutlineDepth(items)))
 
 fn treeNextSiblings(s: TreeShape): number[] = s.inverse.map(k => treeNumAt(s.levels, treeNumAt(s.byLevel, k + 1)) == treeNumAt(s.levels, treeNumAt(s.byLevel, k)) and not treeStartAt(s.levels, s.byLevel, k + 1) ? treeNumAt(s.byLevel, k + 1) : -1)
 fn treeEndsFrom(s: TreeShape, next: number[], reach: number[]): number[] = reach.map(r => r < 0 ? s.keys.length : treeNumAt(next, r))

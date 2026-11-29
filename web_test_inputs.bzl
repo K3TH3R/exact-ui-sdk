@@ -30,6 +30,7 @@ WEB_TEST_CONTRACTS = {
         "label.contract",
         "listbox.contract",
         "popover.contract",
+        "typeahead.contract",
     ],
     "avatar": [
         "avatar.contract",
@@ -69,6 +70,11 @@ WEB_TEST_CONTRACTS = {
     "carousel-names": [
         "carousel.contract",
     ],
+    "cell-range": [
+        "announce.contract",
+        "cell-range.contract",
+        "grid-focus.contract",
+    ],
     "change": [
         "change.contract",
     ],
@@ -103,12 +109,14 @@ WEB_TEST_CONTRACTS = {
         "label.contract",
         "listbox.contract",
         "popover.contract",
+        "typeahead.contract",
     ],
     "command": [
         "command.contract",
         "dialog.contract",
         "listbox.contract",
         "text-match.contract",
+        "typeahead.contract",
     ],
     "date": [
         "date.contract",
@@ -165,6 +173,7 @@ WEB_TEST_CONTRACTS = {
         "listbox.contract",
         "menu.contract",
         "popover.contract",
+        "typeahead.contract",
     ],
     "field": [
         "alert-dialog.contract",
@@ -230,11 +239,29 @@ WEB_TEST_CONTRACTS = {
         "label.contract",
         "otp-input.contract",
     ],
+    "lasso": [
+        "announce.contract",
+        "lasso.contract",
+        "selection.contract",
+    ],
+    "list-editing": [
+        "typeahead.contract",
+    ],
     "listbox": [
         "listbox.contract",
+        "typeahead.contract",
+    ],
+    "listbox-recipes": [
+        "combobox.contract",
+        "label.contract",
+        "listbox.contract",
+        "popover.contract",
+        "typeahead.contract",
     ],
     "locale": [
         "locale.contract",
+    ],
+    "long-lists": [
     ],
     "menu": [
         "menu.contract",
@@ -244,6 +271,7 @@ WEB_TEST_CONTRACTS = {
         "menu.contract",
         "menubar.contract",
         "roving.contract",
+        "typeahead.contract",
     ],
     "meter": [
         "meter.contract",
@@ -314,6 +342,12 @@ WEB_TEST_CONTRACTS = {
         "rating.contract",
         "roving.contract",
     ],
+    "readme-lists": [
+        "cell-range.contract",
+        "grid-focus.contract",
+        "lasso.contract",
+        "selection.contract",
+    ],
     "resizable": [
         "number.contract",
         "resizable.contract",
@@ -343,6 +377,9 @@ WEB_TEST_CONTRACTS = {
         "input.contract",
         "label.contract",
         "select.contract",
+    ],
+    "selection": [
+        "selection.contract",
     ],
     "separator": [
         "separator.contract",
@@ -410,6 +447,7 @@ WEB_TEST_CONTRACTS = {
         "button.contract",
         "calendar.contract",
         "carousel.contract",
+        "cell-range.contract",
         "change.contract",
         "checkbox.contract",
         "collapsible.contract",
@@ -434,6 +472,7 @@ WEB_TEST_CONTRACTS = {
         "input-history.contract",
         "input.contract",
         "label.contract",
+        "lasso.contract",
         "listbox.contract",
         "locale.contract",
         "menu.contract",
@@ -456,6 +495,7 @@ WEB_TEST_CONTRACTS = {
         "scroll-area.contract",
         "segmented-control.contract",
         "select.contract",
+        "selection.contract",
         "separator.contract",
         "shortcuts.contract",
         "slider.contract",
@@ -471,6 +511,7 @@ WEB_TEST_CONTRACTS = {
         "token-input.contract",
         "toolbar.contract",
         "tooltip.contract",
+        "tree-collection.contract",
         "tree.contract",
         "trigger-menu.contract",
         "typeahead.contract",
@@ -482,6 +523,7 @@ WEB_TEST_CONTRACTS = {
         "roving.contract",
         "separator.contract",
         "toggle.contract",
+        "typeahead.contract",
     ],
     "token-input": [
         "field.contract",
@@ -492,6 +534,7 @@ WEB_TEST_CONTRACTS = {
         "textarea.contract",
         "token-input.contract",
         "trigger-menu.contract",
+        "typeahead.contract",
     ],
     "token-input-alone": [
         "field.contract",
@@ -502,6 +545,7 @@ WEB_TEST_CONTRACTS = {
         "textarea.contract",
         "token-input.contract",
         "trigger-menu.contract",
+        "typeahead.contract",
     ],
     "toolbar": [
         "listbox.contract",
@@ -509,6 +553,7 @@ WEB_TEST_CONTRACTS = {
         "separator.contract",
         "toggle.contract",
         "toolbar.contract",
+        "typeahead.contract",
     ],
     "tooltip": [
         "button.contract",
@@ -518,18 +563,29 @@ WEB_TEST_CONTRACTS = {
         "listbox.contract",
         "roving.contract",
         "tree.contract",
+        "typeahead.contract",
+    ],
+    "tree-collection": [
+        "listbox.contract",
+        "roving.contract",
+        "selection.contract",
+        "tree-collection.contract",
+        "tree.contract",
+        "typeahead.contract",
     ],
     "trigger-menu": [
         "label.contract",
         "listbox.contract",
         "popover.contract",
         "trigger-menu.contract",
+        "typeahead.contract",
     ],
     "trigger-menu-names": [
         "label.contract",
         "listbox.contract",
         "popover.contract",
         "trigger-menu.contract",
+        "typeahead.contract",
     ],
     "typeahead": [
         "roving.contract",
@@ -544,6 +600,7 @@ WEB_TEST_CONTRACTS = {
         "number.contract",
         "roving.contract",
         "tree.contract",
+        "typeahead.contract",
         "waterfall.contract",
     ],
     "waterfall-alone": [
@@ -551,6 +608,7 @@ WEB_TEST_CONTRACTS = {
         "number.contract",
         "roving.contract",
         "tree.contract",
+        "typeahead.contract",
         "waterfall.contract",
     ],
 }

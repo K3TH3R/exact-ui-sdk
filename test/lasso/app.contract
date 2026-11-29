@@ -1,0 +1,192 @@
+use LassoDraft, LassoDrag, LassoItem, lassoDraft, lassoItem, lassoMessage, lassoMoved, lassoPast, lassoStart, lassoTouched from "exact-ui-sdk/lasso"
+use Announcements, Announcer, announce, announcer from "exact-ui-sdk/announce"
+
+shape Card
+  key: string
+  label: string
+  left: number
+  top: number
+  width: number
+  height: number
+
+component Fixture
+  state page = "all"
+  state said = announcer()
+  action showPage(name: string)
+    page = name
+  action say(text: string)
+    said = announce(said, text, "polite", performanceNow())
+  action heard(next: Announcer)
+    said = next
+  view
+    column testId="page-root"
+      Announcements(id="lasso-announcements", announcer=said, onChange=heard)
+      if page == "lasso"
+        ShapesPage(onSay=say)
+      else if page == "lasso-photos"
+        PhotosPage(onSay=say)
+      else if page == "lasso-corpus"
+        CorpusPage()
+      else if page == "lasso-size"
+        SizePage()
+      else
+        button "Lasso shapes page" testId="page-lasso" press=showPage("lasso")
+        button "Lasso photos page" testId="page-lasso-photos" press=showPage("lasso-photos")
+        button "Lasso corpus page" testId="page-lasso-corpus" press=showPage("lasso-corpus")
+        button "Lasso size page" testId="page-lasso-size" press=showPage("lasso-size")
+
+component Board
+  props
+    id: string
+    label: string
+    cards: Card[]
+    locked: string[]
+    value: string[]
+    onChange: action
+  state bdDrag: option<LassoDrag> = none
+  state bdDraft: option<LassoDraft> = none
+  state bdEnded = 0
+  action bdDown(e: PointerEvent)
+    let bdSurface = frame(id)
+    if e.button == 0 and elementFromPoint(e.clientX, e.clientY) == some(id)
+      bdDrag = some(lassoStart(e.clientX - bdSurface.x, e.clientY - bdSurface.y, e.pointerId, (e.shiftKey ? value : []), cards.map(c => frame(`${id}-${c.key}`)).map((g, i) => lassoItem(match cards.at(i) { case some(c) => c.key, case none => "" }, g.x - bdSurface.x, g.y - bdSurface.y, g.width, g.height)), locked))
+      bdDraft = none
+      focus(id)
+  action bdMove(e: PointerEvent)
+    match bdDrag
+      case some(bdD)
+        if bdD.pointer == e.pointerId
+          let bdAt = frame(id)
+          if lassoPast(bdD, e.clientX - bdAt.x, e.clientY - bdAt.y)
+            bdDrag = some(lassoMoved(bdD))
+            bdDraft = some(lassoDraft(bdD, e.clientX - bdAt.x, e.clientY - bdAt.y))
+      case none
+        bdDraft = bdDraft
+  action bdUp(e: PointerEvent)
+    let bdLast = bdDraft
+    match bdDrag
+      case some(bdD)
+        if bdD.pointer == e.pointerId
+          bdDrag = none
+          bdDraft = none
+          match bdLast
+            case some(bdKept)
+              bdEnded = bdEnded + 1
+              onChange(bdKept.keys)
+            case none
+              bdEnded = bdEnded
+      case none
+        bdDrag = none
+  action bdCancel(e: PointerEvent)
+    match bdDrag
+      case some(bdD)
+        if bdD.pointer == e.pointerId
+          bdDrag = none
+          bdDraft = none
+      case none
+        bdDrag = none
+  action bdEscaped()
+    bdDrag = none
+    bdDraft = none
+  view
+    column gap=4
+      text label id=`${id}-label`
+      column id=id testId=id role="group" aria-labelledby=`${id}-label` tabindex=-1 position="relative" width=320 max-width="100%" height=220 border="1px solid -exact-separator" touch-action="none" user-select="none" overflow="hidden" pointerdown=bdDown pointermove=bdMove pointerup=bdUp pointercancel=bdCancel
+        for c in cards key=c.key
+          text `${c.label}${value.includes(c.key) ? ", selected" : ""}` id=`${id}-${c.key}` testId=`${id}-${c.key}` data-lassoed=(lassoTouched(bdDraft, c.key) ? some("") : none) data-selected=(value.includes(c.key) ? some("") : none) position="absolute" left=c.left top=c.top width=c.width height=c.height font-size=12 background-color=(lassoTouched(bdDraft, c.key) ? "Highlight" : value.includes(c.key) ? "AccentColor" : "Canvas") color=(lassoTouched(bdDraft, c.key) ? "HighlightText" : value.includes(c.key) ? "AccentColorText" : "CanvasText") border="1px solid CanvasText" overflow="hidden"
+        for d in (match bdDraft { case some(x) => [x], case none => [] }) key=0
+          column testId=`${id}-rect` aria-hidden=true position="absolute" pointer-events="none" left=d.left top=d.top width=(d.right - d.left) height=(d.bottom - d.top) border="1px dashed AccentColor" background-color="-exact-fill"
+      if bdDraft != none
+        button testId=`${id}-escape` aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=bdEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+      text match bdDraft { case some(d) => d.keys.join(","), case none => "-" } testId=`${id}-draft`
+      text `${bdEnded}` testId=`${id}-ended`
+
+fn shapeCards(): Card[] = [Card(key="circle", label="Circle", left=16, top=16, width=56, height=40), Card(key="square", label="Square", left=96, top=16, width=56, height=40), Card(key="star", label="Star", left=176, top=16, width=56, height=40), Card(key="moon", label="Moon", left=16, top=120, width=56, height=40), Card(key="heart", label="Heart", left=96, top=120, width=56, height=40), Card(key="cloud", label="Cloud", left=176, top=120, width=56, height=40)]
+
+component ShapesPage
+  props
+    onSay: action
+  state value: string[] = []
+  state refuse = false
+  state escapes = 0
+  action changed(next: string[])
+    if not refuse
+      value = next
+      onSay(lassoMessage(next.length))
+  action refused(on: bool)
+    refuse = on
+  action escaped(k: string)
+    if k == "Escape"
+      escapes = escapes + 1
+  view
+    column gap=8 testId="lasso-page" key=escaped
+      Board(id="shapes", label="Shapes", cards=shapeCards(), locked=[], value=value, onChange=changed)
+      text value.join(",") role="status" aria-label="Selected shapes" testId="shapes-value"
+      text `${escapes}` testId="shapes-escapes"
+      input type="checkbox" id="shapes-refuse" testId="shapes-refuse" checked=refuse change=refused aria-label="Refuse changes"
+
+fn photoCards(): Card[] = [Card(key="beach", label="Beach", left=16, top=16, width=64, height=48), Card(key="city", label="City", left=96, top=16, width=64, height=48), Card(key="forest", label="Forest", left=176, top=16, width=64, height=48), Card(key="lake", label="Lake", left=16, top=96, width=64, height=48), Card(key="desert", label="Desert", left=96, top=96, width=64, height=48)]
+
+component PhotosPage
+  props
+    onSay: action
+  state value: string[] = []
+  action changed(next: string[])
+    value = next
+    onSay(`${next.length} ${next.length == 1 ? "photo" : "photos"} selected`)
+  view
+    column gap=8 testId="lasso-photos-page"
+      Board(id="photos", label="Photos", cards=photoCards(), locked=["city", "lake"], value=value, onChange=changed)
+      text value.join(",") role="status" aria-label="Selected photos" testId="photos-value"
+
+fn corpusField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn corpusList(text: string): string[] = text == "" ? [] : text.split(",")
+fn corpusNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn corpusAt(parts: string[], k: number): number = corpusNumber(match parts.at(k) { case some(p) => p, case none => "" })
+fn corpusPoint(text: string, k: number): number = corpusAt(text.split(","), k)
+fn corpusItem(text: string): LassoItem = lassoItem(match text.split(":").at(0) { case some(k) => k, case none => "" }, corpusPoint(match text.split(":").at(1) { case some(r) => r, case none => "" }, 0), corpusPoint(match text.split(":").at(1) { case some(r) => r, case none => "" }, 1), corpusPoint(match text.split(":").at(1) { case some(r) => r, case none => "" }, 2), corpusPoint(match text.split(":").at(1) { case some(r) => r, case none => "" }, 3))
+fn corpusMoves(line: string): string[] = corpusField(line, 7) == "" ? [] : corpusField(line, 7).split(" ")
+
+shape CorpusRun
+  drag: LassoDrag
+  draft: option<LassoDraft>
+  out: string[]
+
+fn corpusDraftText(d: option<LassoDraft>): string = match d { case some(x) => `${x.left},${x.top},${x.right},${x.bottom}=${x.keys.join(",")}`, case none => "-" }
+fn corpusStart(line: string): CorpusRun = CorpusRun(drag=lassoStart(corpusPoint(corpusField(line, 6), 0), corpusPoint(corpusField(line, 6), 1), 1, (corpusField(line, 4) == "1" ? corpusList(corpusField(line, 3)) : []), corpusField(line, 1).split(" ").map(t => corpusItem(t)), corpusList(corpusField(line, 2))), draft=none, out=[])
+fn corpusMovedTo(r: CorpusRun, x: number, y: number): CorpusRun = lassoPast(r.drag, x, y) ? CorpusRun(drag=lassoMoved(r.drag), draft=some(lassoDraft(r.drag, x, y)), out=r.out.concat([corpusDraftText(some(lassoDraft(r.drag, x, y)))])) : CorpusRun(r, out=r.out.concat([corpusDraftText(r.draft)]))
+fn corpusStep(line: string, r: CorpusRun, at: number): CorpusRun = match corpusMoves(line).at(at) { case some(m) => corpusMovedTo(r, corpusPoint(m, 0), corpusPoint(m, 1)), case none => r }
+fn corpusKept(line: string, r: CorpusRun): bool = corpusField(line, 8) == "up" and corpusField(line, 5) != "1" and r.draft != none
+fn corpusEnd(line: string, r: CorpusRun): string = `${r.out.join("~")}\u{1f}-\u{1f}${match r.draft { case some(d) => (corpusKept(line, r) ? d.keys.join(",") : corpusField(line, 3)), case none => corpusField(line, 3) }}\u{1f}${match r.draft { case some(d) => (corpusKept(line, r) ? lassoMessage(d.keys.length) : ""), case none => "" }}`
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="lasso-corpus" testId="lasso-corpus" aria-label="Lasso corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        for r0 in [corpusStart(line)] key=i
+          for r1 in [corpusStep(line, r0, 0)] key=i
+            for r2 in [corpusStep(line, r1, 1)] key=i
+              for r3 in [corpusStep(line, r2, 2)] key=i
+                for r4 in [corpusStep(line, r3, 3)] key=i
+                  for r5 in [corpusStep(line, r4, 4)] key=i
+                    text corpusEnd(line, r5) testId=`lasso-corpus-${i}`
+
+component SizePage
+  state count = 1000
+  state started = -1
+  state touched = -1
+  action sized(next: string)
+    count = match parseNumber(next) { case some(n) => n, case none => 0 }
+  action ran()
+    let szDrag = lassoStart(0, 0, 1, [], range(count).map(i => lassoItem(`card-${i}`, i * 2, 0, 1, 1)), range(count / 10).map(i => `card-${i * 10}`))
+    started = szDrag.items.length
+    touched = lassoDraft(lassoMoved(szDrag), count * 2, 4).keys.length
+  view
+    column gap=8 testId="lasso-size-page"
+      input id="lasso-size-count" testId="lasso-size-count" aria-label="Items" value=`${count}` input=sized
+      button "Start and draw" testId="lasso-size-run" press=ran
+      text `${started} ${touched}` testId="lasso-size-result"

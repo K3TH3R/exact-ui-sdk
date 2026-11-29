@@ -1,0 +1,41 @@
+use selectionWithout from "./selection.contract"
+
+shape LassoRect
+  left: number
+  top: number
+  right: number
+  bottom: number
+
+shape LassoItem
+  key: string
+  rect: LassoRect
+
+shape LassoDraft
+  left: number
+  top: number
+  right: number
+  bottom: number
+  keys: string[]
+
+shape LassoDrag
+  x: number
+  y: number
+  pointer: number
+  base: string[]
+  items: LassoItem[]
+  started: bool
+
+fn lassoRect(left: number, top: number, right: number, bottom: number): LassoRect = LassoRect(left=left, top=top, right=right, bottom=bottom)
+fn lassoItem(key: string, left: number, top: number, width: number, height: number): LassoItem = LassoItem(key=key, rect=LassoRect(left=left, top=top, right=left + width, bottom=top + height))
+fn lassoTouches(a: LassoRect, b: LassoRect): bool = a.left < b.right and a.right > b.left and a.top < b.bottom and a.bottom > b.top
+fn lassoLockedText(locked: string[]): string = `|${locked.map(k => encodeURIComponent(k)).join("|")}|`
+fn lassoFree(items: LassoItem[], lockedText: string): LassoItem[] = items.filter(i => not lockedText.includes(`|${encodeURIComponent(i.key)}|`))
+fn lassoStart(x: number, y: number, pointer: number, base: string[], items: LassoItem[], locked: string[]): LassoDrag = LassoDrag(x=x, y=y, pointer=pointer, base=base, items=(locked.length == 0 ? items : lassoFree(items, lassoLockedText(locked))), started=false)
+fn lassoPast(drag: LassoDrag, x: number, y: number): bool = drag.started or max(x - drag.x, drag.x - x) >= 3 or max(y - drag.y, drag.y - y) >= 3
+fn lassoBox(drag: LassoDrag, x: number, y: number): LassoRect = LassoRect(left=min(drag.x, x), top=min(drag.y, y), right=max(drag.x, x), bottom=max(drag.y, y))
+fn lassoHits(items: LassoItem[], box: LassoRect): string[] = items.filter(i => lassoTouches(box, i.rect)).map(i => i.key)
+fn lassoDraftIn(drag: LassoDrag, box: LassoRect): LassoDraft = LassoDraft(left=box.left, top=box.top, right=box.right, bottom=box.bottom, keys=drag.base.concat(selectionWithout(lassoHits(drag.items, box), drag.base)))
+fn lassoDraft(drag: LassoDrag, x: number, y: number): LassoDraft = lassoDraftIn(drag, lassoBox(drag, x, y))
+fn lassoMoved(drag: LassoDrag): LassoDrag = LassoDrag(drag, started=true)
+fn lassoTouched(draft: option<LassoDraft>, key: string): bool = match draft { case some(d) => d.keys.includes(key), case none => false }
+fn lassoMessage(count: number): string = `${count} ${count == 1 ? "item" : "items"} selected.`

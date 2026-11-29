@@ -1,0 +1,379 @@
+use isTypeaheadKey from "exact-ui-sdk/typeahead"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "list-wheel"
+        WheelPage()
+      else if page == "list-rename"
+        RenamePage()
+      else if page == "list-fields"
+        FieldsPage()
+      else if page == "list-strip"
+        StripPage()
+      else
+        button "Wheel page" testId="page-list-wheel" press=showPage("list-wheel")
+        button "Rename page" testId="page-list-rename" press=showPage("list-rename")
+        button "Fields page" testId="page-list-fields" press=showPage("list-fields")
+        button "Strip page" testId="page-list-strip" press=showPage("list-strip")
+
+fn wheelAt(options: string[], at: number): string = match options.at(at) { case some(o) => o, case none => "" }
+fn wheelClamp(at: number, count: number): number = max(0, min(count - 1, at))
+fn wheelIndexAt(xs: number[], at: number): number = match xs.at(at) { case some(x) => x, case none => -1 }
+fn wheelLeanOf(position: number, start: number, k: number): number = k == start ? 0 : ((k > start) == (position >= start) ? 0 : 1)
+fn wheelNearFrom(disabled: string[], options: string[], position: number, start: number): number = match sortBy(range(options.length).filter(k => not disabled.includes(wheelAt(options, k))), k => max(k - start, start - k) * 2 + wheelLeanOf(position, start, k)).at(0) { case some(k) => k, case none => -1 }
+fn wheelNear(disabled: string[], options: string[], position: number): number = wheelNearFrom(disabled, options, position, wheelClamp(round(position), options.length))
+
+shape WheelMotion
+  prefersReducedMotion: bool
+
+component Wheel
+  props
+    id: string
+    label: string
+    options: string[]
+    disabled: string[]
+    value: string
+    onChange: action
+  state whTop = 0
+  state whSize = 36
+  state whTarget = -1
+  state whAsked = value
+  resource whMotion = exactViewport() as shape WheelMotion
+  action whGlide(whTo: number)
+    if whMotion.prefersReducedMotion
+      scrollIntoView(`${id}-${whTo}`, block="center", behavior="instant")
+    else
+      scrollIntoView(`${id}-${whTo}`, block="center", behavior="smooth")
+  action whPlace()
+    scrollIntoView(`${id}-${options.indexOf(value)}`, block="center", behavior="instant")
+  action whScrolled(x: number, y: number, e: ScrollEvent)
+    let whStep = options.length > 1 ? max(1, (e.scrollHeight - e.clientHeight) / (options.length - 1)) : 36
+    let whAt = wheelClamp(round(e.scrollTop / whStep), options.length)
+    whTop = e.scrollTop
+    whSize = whStep
+    if whTarget < 0 and wheelAt(options, whAt) != value and not disabled.includes(wheelAt(options, whAt))
+      whAsked = wheelAt(options, whAt)
+      onChange(wheelAt(options, whAt))
+  action whSettled()
+    let whAt = wheelNear(disabled, options, whTop / whSize)
+    whTarget = -1
+    if whAt >= 0
+      if wheelAt(options, whAt) != value
+        whAsked = wheelAt(options, whAt)
+        onChange(wheelAt(options, whAt))
+      if round(whAt * whSize) != round(whTop)
+        whGlide(whAt)
+  action whGo(whTo: number)
+    if whTo >= 0 and whTo != options.indexOf(value)
+      whTarget = whTo
+      whAsked = wheelAt(options, whTo)
+      onChange(wheelAt(options, whTo))
+      whGlide(whTo)
+  action whKey(k: string, e: KeyboardEvent)
+    let whNow = options.indexOf(value)
+    let whOpen = range(options.length).filter(i => not disabled.includes(wheelAt(options, i)))
+    let whBox = frame(id)
+    let whFirst = frame(`${id}-0`)
+    let whLast = frame(`${id}-${options.length - 1}`)
+    let whSpacing = options.length > 1 ? (whLast.y + whLast.height / 2 - whFirst.y - whFirst.height / 2) / (options.length - 1) : 0
+    let whPage = whSpacing > 0 ? max(1, round(whBox.height / whSpacing) - 1) : 1
+    if k == "ArrowDown" or k == "ArrowUp" or k == "Home" or k == "End" or k == "PageDown" or k == "PageUp"
+      preventDefault()
+      whGo(k == "ArrowDown" ? wheelIndexAt(whOpen.filter(i => i > whNow), 0) : k == "ArrowUp" ? wheelIndexAt(whOpen.filter(i => i < whNow), -1) : k == "Home" ? wheelIndexAt(whOpen, 0) : k == "End" ? wheelIndexAt(whOpen, -1) : wheelNear(disabled, options, wheelClamp(whNow + (k == "PageDown" ? whPage : 0 - whPage), options.length) + (k == "PageDown" ? 0 : -0.25)))
+  action whPress(whAt: number)
+    if not disabled.includes(wheelAt(options, whAt))
+      whGo(whAt)
+  action whFollow()
+    if value != whAsked
+      whAsked = value
+      whTarget = options.indexOf(value)
+      whGlide(options.indexOf(value))
+  task place key=true
+    change(whPlace)
+  task follow key=value
+    change(whFollow)
+  view
+    column gap=4
+      text label id=`${id}-label`
+      column id=id testId=id role="listbox" aria-labelledby=`${id}-label` aria-activedescendant=`${id}-${options.indexOf(value)}` tabindex=0 height="11.25rem" width="6rem" overflow="auto" padding-top="4.5rem" padding-bottom="4.5rem" box-sizing="border-box" scroll-snap-type="y mandatory" scroll=whScrolled scrollend=whSettled key=whKey user-select="none"
+        for o, i in options key=o
+          text o id=`${id}-${i}` testId=`${id}-${o}` role="option" aria-selected=(o == value) aria-disabled=disabled.includes(o) height="2.25rem" line-height="2.25rem" text-align="center" flex-shrink=0 scroll-snap-align="center" press=whPress(i) --picker-offset=(i - whTop / whSize) opacity=(disabled.includes(o) ? 0.4 : 1) font-weight=(o == value ? 700 : 400)
+
+fn hours(): string[] = range(24).map(h => h < 10 ? `0${h}` : `${h}`)
+
+component WheelPage
+  state hour = "07"
+  state changes = 0
+  state picks: string[] = []
+  state minute = "30"
+  action minuted(next: string)
+    minute = next
+  action picked(next: string)
+    hour = next
+    changes = changes + 1
+    picks = picks.concat([next])
+  action outside()
+    hour = "18"
+  view
+    column gap=8 testId="list-wheel-page"
+      Wheel(id="hour", label="Hour", options=hours(), disabled=["03", "04"], value=hour, onChange=picked)
+      text hour role="status" aria-label="Hour chosen" testId="hour-value"
+      text `${changes}` testId="hour-changes"
+      text picks.join(",") testId="hour-picks"
+      button "Six in the evening" testId="hour-outside" press=outside
+      column scale=0.5 transform-origin="top left" testId="scaled"
+        Wheel(id="minute", label="Minute", options=range(12).map(m => m < 2 ? `0${m * 5}` : `${m * 5}`), disabled=[], value=minute, onChange=minuted)
+
+fn nameAt(names: string[], at: number): string = match names.at(at) { case some(n) => n, case none => "" }
+
+shape Playlist
+  id: number
+  name: string
+
+fn playlistName(list: Playlist[], id: number): string = match list.filter(p => p.id == id).at(0) { case some(p) => p.name, case none => "" }
+fn playlistLive(list: Playlist[], id: number): bool = id >= 0 and list.filter(p => p.id == id).length > 0
+
+component RenamePage
+  state playlists = [Playlist(id=0, name="Morning run"), Playlist(id=1, name="Focus"), Playlist(id=2, name="Road trip")]
+  state editing = -1
+  state draft = ""
+  state commits = 0
+  state escapesAround = 0
+  action began(id: number, text: string, all: bool)
+    editing = id
+    draft = text
+    focus("rename-input")
+    if all
+      setSelectionRange("rename-input", 0, -1)
+  action ended(refocus: bool)
+    let id = editing
+    if not playlistLive(playlists, id)
+      editing = -1
+    else
+      if draft.trim() != "" and draft != playlistName(playlists, id)
+        playlists = playlists.map(p => p.id == id ? Playlist(p, name=draft) : p)
+        commits = commits + 1
+      if draft.trim() != ""
+        editing = -1
+        if refocus
+          focus(`playlist-${id}`)
+  action canceled()
+    let id = editing
+    editing = -1
+    if playlistLive(playlists, id)
+      focus(`playlist-${id}`)
+  action itemKey(id: number, k: string, e: KeyboardEvent)
+    if not playlistLive(playlists, editing) and not e.ctrlKey and not e.metaKey and not e.altKey
+      if k == "Enter" or k == "F2"
+        preventDefault()
+        began(id, playlistName(playlists, id), true)
+      else if isTypeaheadKey(k, e) and k != " "
+        preventDefault()
+        began(id, k, false)
+        setSelectionRange("rename-input", -1, -1)
+  action doubled(id: number)
+    if not playlistLive(playlists, editing)
+      began(id, playlistName(playlists, id), true)
+  action typed(next: string)
+    draft = next
+  action inputKey(k: string, e: KeyboardEvent)
+    if k == "Enter" and not e.isComposing
+      preventDefault()
+      ended(true)
+    else if k == "Escape" and not e.isComposing
+      preventDefault()
+      stopPropagation()
+      canceled()
+    else if k == "Tab" and not e.isComposing
+      if draft.trim() == ""
+        preventDefault()
+      else
+        ended(false)
+  action left(e: FocusEvent)
+    if editing >= 0
+      ended(false)
+  action heard(k: string)
+    if k == "Escape"
+      escapesAround = escapesAround + 1
+  action removedFirst()
+    playlists = playlists.slice(1)
+  view
+    column gap=8 testId="list-rename-page" key=heard
+      text "Playlists" id="playlists-label"
+      column role="list" aria-labelledby="playlists-label" gap=4
+        for p in playlists key=p.id
+          row role="listitem" gap=4
+            if editing == p.id
+              input id="rename-input" testId="rename-input" aria-label=`Rename ${p.name}` value=draft input=typed key=inputKey focusout=left
+            else
+              text p.name id=`playlist-${p.id}` testId=`playlist-${p.id}` tabindex=0 key=itemKey(p.id) dblclick=doubled(p.id) padding=4
+      text `${commits}` testId="rename-commits"
+      text `${escapesAround}` testId="rename-escapes-around"
+      button "After the list" testId="rename-after"
+      button "Remove the first playlist" testId="rename-remove-first" press=removedFirst
+
+fn fieldOrder(): string[] = ["name", "price", "sku"]
+
+component FieldsPage
+  state name = "Desk lamp"
+  state price = "24.50"
+  state sku = "LMP-01"
+  state editing = ""
+  state origin = ""
+  state draft = ""
+  state refused = ""
+  action began(field: string, text: string, from: string)
+    editing = field
+    origin = from
+    draft = text
+    refused = ""
+    focus("field-input")
+    setSelectionRange("field-input", 0, -1)
+  action back(field: string)
+    focus(origin == "rename" ? `field-row-${field}` : `field-${field}`)
+  action ended(refocus: bool)
+    let field = editing
+    if field == "price" and parseNumber(draft) == none
+      refused = "Price needs a number"
+    else
+      if field == "name"
+        name = draft
+      if field == "price"
+        price = draft
+      editing = ""
+      if refocus
+        back(field)
+  action fieldKey(field: string, text: string, k: string, e: KeyboardEvent)
+    if editing == "" and field != "sku" and (k == "Enter" or k == "F2") and not e.ctrlKey and not e.metaKey and not e.altKey
+      preventDefault()
+      began(field, text, "field")
+  action renamed()
+    began("name", name, "rename")
+  action typed(next: string)
+    draft = next
+  action inputKey(k: string, e: KeyboardEvent)
+    if k == "Enter" and not e.isComposing
+      preventDefault()
+      ended(true)
+    else if k == "Escape" and not e.isComposing
+      let field = editing
+      preventDefault()
+      stopPropagation()
+      editing = ""
+      back(field)
+    else if k == "Tab" and not e.isComposing
+      let field = editing
+      let next = nameAt(fieldOrder(), fieldOrder().indexOf(field) + (e.shiftKey ? -1 : 1))
+      preventDefault()
+      if field == "price" and parseNumber(draft) == none
+        refused = "Price needs a number"
+      else if next == "" or fieldOrder().indexOf(field) + (e.shiftKey ? -1 : 1) < 0
+        ended(true)
+      else
+        ended(false)
+        focus(`field-${next}`)
+  action left(e: FocusEvent)
+    if editing != ""
+      ended(false)
+  view
+    column gap=8 testId="list-fields-page"
+      for f in [["name", name], ["price", price], ["sku", sku]] key=nameAt(f, 0)
+        row gap=8 align-items="center" id=`field-row-${nameAt(f, 0)}` testId=`field-row-${nameAt(f, 0)}` tabindex=-1
+          text nameAt(f, 0) width="4rem"
+          if editing == nameAt(f, 0)
+            input id="field-input" testId="field-input" aria-label=`Edit ${nameAt(f, 0)}` aria-invalid=(refused != "") value=draft input=typed key=inputKey focusout=left
+          else
+            text nameAt(f, 1) id=`field-${nameAt(f, 0)}` testId=`field-${nameAt(f, 0)}` tabindex=0 key=fieldKey(nameAt(f, 0), nameAt(f, 1)) padding=4
+      if refused != ""
+        text refused role="alert" testId="field-refused"
+      if editing == ""
+        button "Rename" testId="field-rename" press=renamed
+
+shape StripCenter
+  at: number
+  gap: number
+
+fn stripCenterOf(box: Geometry, item: Geometry, horizontal: bool): number = horizontal ? max(item.x + item.width / 2 - box.x - box.width / 2, box.x + box.width / 2 - item.x - item.width / 2) : max(item.y + item.height / 2 - box.y - box.height / 2, box.y + box.height / 2 - item.y - item.height / 2)
+fn stripSize(sizes: number[], at: number): number = match sizes.at(at) { case some(n) => n, case none => 36 }
+fn stripEdge(sizes: number[], at: number): string = `calc(5.625rem - ${stripSize(sizes, at) / 2}px)`
+
+component Strip
+  props
+    id: string
+    label: string
+    options: string[]
+    sizes: number[]
+    horizontal: bool
+    rtl: bool
+    value: string
+    onChange: action
+  state stTarget = -1
+  resource stMotion = exactViewport() as shape WheelMotion
+  action stGlide(stTo: number)
+    if horizontal and stMotion.prefersReducedMotion
+      scrollIntoView(`${id}-${stTo}`, block="nearest", inline="center", behavior="instant")
+    else if horizontal
+      scrollIntoView(`${id}-${stTo}`, block="nearest", inline="center", behavior="smooth")
+    else if stMotion.prefersReducedMotion
+      scrollIntoView(`${id}-${stTo}`, block="center", behavior="instant")
+    else
+      scrollIntoView(`${id}-${stTo}`, block="center", behavior="smooth")
+  action stPlace()
+    if horizontal
+      scrollIntoView(`${id}-${options.indexOf(value)}`, block="nearest", inline="center", behavior="instant")
+    else
+      scrollIntoView(`${id}-${options.indexOf(value)}`, block="center", behavior="instant")
+  action stScrolled(x: number, y: number, e: ScrollEvent)
+    let stBox = frame(id)
+    match sortBy(range(options.length).map(i => StripCenter(at=i, gap=stripCenterOf(stBox, frame(`${id}-${i}`), horizontal))), c => c.gap).at(0)
+      case some(c)
+        if stTarget < 0 and wheelAt(options, c.at) != value
+          onChange(wheelAt(options, c.at))
+      case none
+        stTarget = -1
+  action stSettled()
+    stTarget = -1
+  action stGo(stTo: number)
+    if stTo >= 0 and stTo < options.length and stTo != options.indexOf(value)
+      stTarget = stTo
+      onChange(wheelAt(options, stTo))
+      stGlide(stTo)
+  action stKey(k: string)
+    let stStep = horizontal ? (k == "ArrowRight" ? (rtl ? -1 : 1) : k == "ArrowLeft" ? (rtl ? 1 : -1) : 0) : (k == "ArrowDown" ? 1 : k == "ArrowUp" ? -1 : 0)
+    if stStep != 0
+      preventDefault()
+      stGo(options.indexOf(value) + stStep)
+  task start key=true
+    change(stPlace)
+  view
+    column gap=4
+      text label id=`${id}-label`
+      if horizontal
+        row id=id testId=id role="listbox" aria-labelledby=`${id}-label` aria-orientation="horizontal" aria-activedescendant=`${id}-${options.indexOf(value)}` tabindex=0 direction=(rtl ? "rtl" : "ltr") width="11.25rem" height="3rem" overflow-x="auto" overflow-y="hidden" padding-left=(rtl ? stripEdge(sizes, options.length - 1) : stripEdge(sizes, 0)) padding-right=(rtl ? stripEdge(sizes, 0) : stripEdge(sizes, options.length - 1)) box-sizing="border-box" scroll-snap-type="x mandatory" scroll=stScrolled scrollend=stSettled key=stKey user-select="none"
+          for o, i in options key=o
+            text o id=`${id}-${i}` testId=`${id}-${o}` role="option" aria-selected=(o == value) width=stripSize(sizes, i) height="2.25rem" line-height="2.25rem" text-align="center" flex-shrink=0 scroll-snap-align="center" press=stGo(i) font-weight=(o == value ? 700 : 400)
+      else
+        column id=id testId=id role="listbox" aria-labelledby=`${id}-label` aria-activedescendant=`${id}-${options.indexOf(value)}` tabindex=0 height="11.25rem" width="6rem" overflow="auto" padding-top=stripEdge(sizes, 0) padding-bottom=stripEdge(sizes, options.length - 1) box-sizing="border-box" scroll-snap-type="y mandatory" scroll=stScrolled scrollend=stSettled key=stKey user-select="none"
+          for o, i in options key=o
+            text o id=`${id}-${i}` testId=`${id}-${o}` role="option" aria-selected=(o == value) height=stripSize(sizes, i) text-align="center" flex-shrink=0 scroll-snap-align="center" press=stGo(i) font-weight=(o == value ? 700 : 400)
+
+component StripPage
+  state size = "A"
+  state sizeChanges = 0
+  state chapter = "0"
+  action sized(next: string)
+    size = next
+    sizeChanges = sizeChanges + 1
+  action chaptered(next: string)
+    chapter = next
+  view
+    column gap=8 testId="list-strip-page"
+      Strip(id="sizes", label="Size", options=["A", "B", "C", "D", "E"], sizes=[20, 80, 32, 60, 20], horizontal=false, rtl=false, value=size, onChange=sized)
+      text size testId="sizes-value"
+      text `${sizeChanges}` testId="sizes-changes"
+      Strip(id="chapters", label="Chapter", options=range(24).map(i => `${i}`), sizes=range(24).map(i => i % 3 == 0 ? 56 : 36), horizontal=true, rtl=true, value=chapter, onChange=chaptered)
+      text chapter testId="chapters-value"

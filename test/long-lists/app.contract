@@ -1,0 +1,188 @@
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "long-ledger"
+        LedgerPage()
+      else if page == "long-notes"
+        NotesPage()
+      else if page == "long-contacts"
+        ContactsPage()
+      else if page == "long-days"
+        DaysPage()
+      else if page == "long-header"
+        HeaderPage()
+      else if page == "long-chat"
+        ChatPage()
+      else if page == "long-measured"
+        MeasuredPage()
+      else
+        button "Ledger page" testId="page-long-ledger" press=showPage("long-ledger")
+        button "Notes page" testId="page-long-notes" press=showPage("long-notes")
+        button "Contacts page" testId="page-long-contacts" press=showPage("long-contacts")
+        button "Days page" testId="page-long-days" press=showPage("long-days")
+        button "Header page" testId="page-long-header" press=showPage("long-header")
+        button "Chat page" testId="page-long-chat" press=showPage("long-chat")
+        button "Measured page" testId="page-long-measured" press=showPage("long-measured")
+
+component LedgerPage
+  view
+    column gap=8 testId="long-ledger-page"
+      text "Ledger" id="ledger-label"
+      list virtualized=true id="ledger" testId="ledger" aria-labelledby="ledger-label" appearance="none" height=320 estimated-item-height=32
+        for n in range(10000) key=n
+          row testId=`ledger-${n}` height=32 align-items="center" gap=8 padding-left=8 padding-right=8
+            text `Entry ${n + 1}` flex=1
+            text `${formatDecimal((n * 37) % 10000, 2)}`
+
+component MeasuredPage
+  state keys = ["a", "b", "c", "d"]
+  action reversed()
+    keys = ["d", "c", "b", "a"]
+  view
+    column gap=8 testId="long-measured-page"
+      button "Reverse" testId="measured-reverse" press=reversed
+      list virtualized=true id="measured" testId="measured" aria-label="Measured rows" appearance="none" height=60 estimated-item-height=20
+        for k in keys key=k
+          row testId=`measured-${k}` height=(k == "b" ? 50 : 20)
+            text k
+
+fn noteText(id: number): string = range(1 + (id * 7) % 5).map(k => "A note that wraps onto another line when it runs long.").join(" ")
+
+component NotesPage
+  state newest = false
+  action flipped(on: bool)
+    newest = on
+  view
+    column gap=8 testId="long-notes-page"
+      input type="checkbox" id="notes-newest" testId="notes-newest" checked=newest change=flipped aria-label="Newest first"
+      list virtualized=true id="notes" testId="notes" aria-label="Notes" appearance="none" height=360 width="20rem" max-width="100%" estimated-item-height=52
+        for id in (newest ? range(200).map(i => 199 - i) : range(200)) key=id
+          column testId=`note-${id}` padding=8 margin-bottom=4 border="1px solid -exact-separator"
+            text `Note ${id + 1}` font-weight=600
+            text noteText(id)
+
+component ContactsPage
+  state count = 100
+  state loads = 0
+  state focused: option<number> = none
+  action more()
+    count = count + 30
+    loads = loads + 1
+  action centered()
+    scrollIntoView("contacts", 49, block="center", behavior="instant")
+  action last()
+    scrollIntoView("contacts", count - 1, block="end", behavior="instant")
+  action atStart()
+    scrollIntoView("contacts", 10, block="start", behavior="instant")
+  action nearest()
+    scrollIntoView("contacts", 29, block="nearest", behavior="instant")
+  action held(n: number)
+    focused = some(n)
+  view
+    column gap=8 testId="long-contacts-page"
+      row gap=8
+        button "Center 50" testId="contacts-center" press=centered
+        button "Last" testId="contacts-last" press=last
+        button "Row 11 at the start" testId="contacts-start" press=atStart
+        button "Row 30" testId="contacts-nearest" press=nearest
+      list virtualized=true id="contacts" testId="contacts" aria-label="Contacts" appearance="none" height=240 estimated-item-height=40 reachend=more keep-mounted=[focused]
+        for n in range(count) key=n
+          row height=40 align-items="center" padding-left=8
+            button `Contact ${n + 1}` id=`contact-${n}` testId=`contact-${n}` press=held(n) focus=held(n)
+      text `${count}` testId="contacts-count"
+      text `${loads}` testId="contacts-loads"
+
+component DaysPage
+  view
+    column gap=8 testId="long-days-page"
+      list virtualized=true id="days" testId="days" aria-label="Days" appearance="none" display="flex" height=64 width="20rem" max-width="100%" estimated-item-width=56 gap=4
+        for d in range(365) key=d
+          column testId=`day-${d}` width="3.5rem" height=56 align-items="center" justify-content="center" border="1px solid -exact-separator"
+            text `${d + 1}`
+
+component HeaderPage
+  action toTen()
+    scrollIntoView("headed", 10, block="start", behavior="instant")
+  action toTwenty()
+    scrollIntoView("headed", 20, block="center", behavior="instant")
+  action toThirty()
+    scrollIntoView("headed", 30, block="end", behavior="instant")
+  view
+    column gap=8 testId="long-header-page"
+      row gap=8 flex-wrap="wrap"
+        button "Show row 11" testId="headed-ten" press=toTen
+        button "Center row 21" testId="headed-twenty" press=toTwenty
+        button "Row 31 at the end" testId="headed-thirty" press=toThirty
+      column position="relative"
+        list virtualized=true id="headed" testId="headed" aria-label="Rows" appearance="none" height=200 estimated-item-height=20 padding-top=40 scroll-padding-top=40
+          for n in range(1000) key=n
+            row testId=`headed-${n}` height=20
+              text `Row ${n + 1}`
+        row testId="headed-header" aria-hidden=true height=40 position="absolute" top=0 left=0 right=16 background-color="Canvas" align-items="center"
+          text "Name"
+
+shape Message
+  id: number
+  text: string
+
+fn firstMessages(): Message[] = range(20).map(i => Message(id=i + 100, text=`Message ${i + 100}`))
+
+component ChatPage
+  state messages: Message[] = firstMessages()
+  state following = true
+  state atBottom = true
+  state unseen = false
+  state next = 120
+  state older = 99
+  state lastTop = 0
+  action moved(x: number, y: number, e: ScrollEvent)
+    atBottom = e.scrollHeight - e.scrollTop - e.clientHeight <= 8
+    if e.scrollHeight - e.scrollTop - e.clientHeight <= 8
+      unseen = false
+      following = true
+    else if e.scrollTop < lastTop - 1
+      following = false
+    lastTop = e.scrollTop
+  action sent()
+    messages = messages.concat([Message(id=next, text=`Message ${next}`)])
+    next = next + 1
+    if not atBottom or not following
+      unseen = true
+      atBottom = false
+  action streamed()
+    if not following
+      atBottom = false
+      unseen = true
+    messages = messages.slice(0, messages.length - 1).concat(match messages.at(-1) { case some(m) => [Message(id=m.id, text=`${m.text} and more words that keep arriving one at a time`)], case none => [] })
+  action loadedOlder()
+    messages = range(10).map(i => Message(id=older - 9 + i, text=`Message ${older - 9 + i}`)).concat(messages)
+    older = older - 10
+  action droppedFirst()
+    messages = messages.slice(2)
+  action letGo()
+    following = false
+  action jumped()
+    following = true
+    unseen = false
+    match messages.at(-1)
+      case some(m)
+        scrollIntoView("chat", m.id, block="end", behavior="smooth")
+      case none
+        following = true
+  view
+    column gap=8 testId="long-chat-page"
+      list virtualized=true id="chat" testId="chat" aria-label="Messages" role="log" appearance="none" height=240 estimated-item-height=32 scroll-start="end" scrollFollowEnd=following scroll=moved
+        for m in messages key=m.id
+          text m.text testId=`chat-${m.id}` padding=6
+      row gap=8 flex-wrap="wrap"
+        button "Send" testId="chat-send" press=sent
+        button "Stream" testId="chat-stream" press=streamed
+        button "Load older" testId="chat-older" press=loadedOlder
+        button "Drop the first two" testId="chat-drop" press=droppedFirst
+        button "Let go" testId="chat-let-go" press=letGo
+        if unseen
+          button "Jump to latest" testId="chat-jump" press=jumped
+      text `${following ? "following" : "not following"} ${atBottom ? "at bottom" : "away"}${unseen ? " unseen" : ""}` role="status" aria-label="Log state" testId="chat-state"
