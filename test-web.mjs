@@ -94,7 +94,7 @@ function fixture(appDir) {
   const source = process.env.TEST_TARGET ? declaredCopy() : subject;
   symlinkSync(source, dependency, 'dir');
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fixture', private: true, dependencies: { [name]: 'file:' + source } }));
-  writeFileSync(join(dir, 'app.json'), JSON.stringify({ name: 'Controls', app: { id: 'dev.example.controls', name: 'Controls' }, host: { web: {} } }));
+  writeFileSync(join(dir, 'app.json'), JSON.stringify({ name: 'Controls', app: { id: 'dev.example.controls', name: 'Controls' }, host: { web: {} }, ...(existsSync(join(appDir, 'app.json')) ? { data: JSON.parse(readFileSync(join(appDir, 'app.json'), 'utf8')).data } : {}) }));
   return dir;
 }
 

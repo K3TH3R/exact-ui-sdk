@@ -1,0 +1,12 @@
+shape OpenAttrs
+  open: option<string>
+  closed: option<string>
+
+shape CheckedAttrs
+  checked: option<string>
+  unchecked: option<string>
+  indeterminate: option<string>
+
+fn openAttrs(open: bool): OpenAttrs = open ? OpenAttrs(open=some(""), closed=none) : OpenAttrs(open=none, closed=some(""))
+fn checkedAttrs(checked: bool, indeterminate: bool): CheckedAttrs = indeterminate ? CheckedAttrs(checked=none, unchecked=none, indeterminate=some("")) : checked ? CheckedAttrs(checked=some(""), unchecked=none, indeterminate=none) : CheckedAttrs(checked=none, unchecked=some(""), indeterminate=none)
+fn idPart(value: string): string = value.replaceAll("%", "%25").replaceAll(" ", "%20").replaceAll("\u{9}", "%09").replaceAll("\u{a}", "%0A").replaceAll("\u{b}", "%0B").replaceAll("\u{c}", "%0C").replaceAll("\u{d}", "%0D").replaceAll("\u{a0}", "%C2%A0").replaceAll("\u{1680}", "%E1%9A%80").replaceAll("\u{2000}", "%E2%80%80").replaceAll("\u{2001}", "%E2%80%81").replaceAll("\u{2002}", "%E2%80%82").replaceAll("\u{2003}", "%E2%80%83").replaceAll("\u{2004}", "%E2%80%84").replaceAll("\u{2005}", "%E2%80%85").replaceAll("\u{2006}", "%E2%80%86").replaceAll("\u{2007}", "%E2%80%87").replaceAll("\u{2008}", "%E2%80%88").replaceAll("\u{2009}", "%E2%80%89").replaceAll("\u{200a}", "%E2%80%8A").replaceAll("\u{2028}", "%E2%80%A8").replaceAll("\u{2029}", "%E2%80%A9").replaceAll("\u{202f}", "%E2%80%AF").replaceAll("\u{205f}", "%E2%81%9F").replaceAll("\u{3000}", "%E3%80%80").replaceAll("\u{feff}", "%EF%BB%BF")

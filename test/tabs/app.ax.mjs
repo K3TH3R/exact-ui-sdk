@@ -403,4 +403,14 @@ export default [
       equal([await focusedId(page), await page.locator('[data-testid="settings-tab-password"]').getAttribute('aria-selected')], ['settings-tab-password', 'true'], 'the focus and the selection after a right click on Password and a later focus');
     },
   },
+  {
+    name: 'Tabs values with spaces and percent signs still make valid ID references',
+    async run({ tap, key, evaluate, equal }) {
+      await tap('page-tabs-ids');
+      const refs = () => evaluate(`[...document.querySelectorAll('[role="tab"]')].map((tab) => { const panel = document.getElementById(tab.getAttribute('aria-controls')); return [tab.id, /\\s/.test(tab.id), panel ? panel.getAttribute('aria-labelledby') === tab.id : null]; })`);
+      equal(await refs(), [['spaced-tab-two%20words', false, true], ['spaced-tab-100%25', false, null], ['spaced-tab-plain', false, null]], 'each tab\'s ID, whether it holds whitespace, and whether the panel its aria-controls names points back at it');
+      await key('spaced-tab-two%20words', 'ArrowRight');
+      equal((await refs())[1], ['spaced-tab-100%25', false, true], 'the 100% tab once it is selected');
+    },
+  },
 ];

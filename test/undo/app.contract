@@ -1,0 +1,122 @@
+use UndoStack, undoCanRedo, undoCanUndo, undoRecord, undoRecordWith, undoRedo, undoSeal, undoShown, undoStack, undoUndo from "exact-ui-sdk/undo"
+use matchesShortcut, shortcutApple from "exact-ui-sdk/shortcuts"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "undo"
+        NotesPage()
+      else if page == "undo-board"
+        BoardPage()
+      else if page == "undo-corpus"
+        CorpusPage()
+      else
+        button "Undo notes page" testId="page-undo" press=showPage("undo")
+        button "Undo board page" testId="page-undo-board" press=showPage("undo-board")
+        button "Undo corpus page" testId="page-undo-corpus" press=showPage("undo-corpus")
+
+component NotesPage
+  state notes = undoStack("")
+  state draft = ""
+  action typed(next: string)
+    draft = next
+    notes = undoRecordWith(notes, next, "typing", performanceNow(), 10, 800)
+  action sealed()
+    notes = undoSeal(notes)
+  action shown(next: UndoStack)
+    notes = next
+    draft = undoShown(next)
+  action undid()
+    shown(undoUndo(notes))
+  action redid()
+    shown(undoRedo(notes))
+  action keyed(k: string, e: KeyboardEvent)
+    if matchesShortcut(e, "mod+shift+z", shortcutApple())
+      preventDefault()
+      shown(undoRedo(notes))
+    else if matchesShortcut(e, "mod+z", shortcutApple())
+      preventDefault()
+      shown(undoUndo(notes))
+  action fixed()
+    shown(UndoStack(notes, entries=notes.entries.map(e => e.replaceAll("teh", "the"))))
+  action cleared()
+    shown(undoStack(""))
+  view
+    column gap=8 testId="undo-page"
+      text "Notes" id="notes-label"
+      textarea id="notes" testId="notes" aria-labelledby="notes-label" value=draft input=typed key=keyed focusout=sealed width="100%" min-width=0 box-sizing="border-box"
+      row gap=8 flex-wrap="wrap"
+        button "Undo" testId="notes-undo" disabled=(not undoCanUndo(notes)) press=undid
+        button "Redo" testId="notes-redo" disabled=(not undoCanRedo(notes)) press=redid
+        button "Fix" testId="notes-fix" press=fixed
+        button "Clear" testId="notes-clear" press=cleared
+      text `${notes.entries.length}` role="status" aria-label="Steps" testId="notes-steps"
+
+component BoardPage
+  state board = undoStack("0")
+  state count = 0
+  state defaults = undoStack("0")
+  state edits = 0
+  action added()
+    let next = count + 1
+    count = next
+    board = undoRecordWith(board, `${next}`, "", performanceNow(), 2, 500)
+  action undid()
+    board = undoUndo(board)
+  action redid()
+    board = undoRedo(board)
+  action edited()
+    let next = edits + 1
+    edits = next
+    defaults = undoRecord(defaults, `${next}`, "", performanceNow())
+  view
+    column gap=8 testId="undo-board-page"
+      text `Cards: ${undoShown(board)}` role="status" aria-label="Cards" testId="board-shown"
+      row gap=8 flex-wrap="wrap"
+        button "Add a card" testId="board-add" press=added
+        button "Undo" testId="board-undo" disabled=(not undoCanUndo(board)) press=undid
+        button "Redo" testId="board-redo" disabled=(not undoCanRedo(board)) press=redid
+      text `${undoShown(undoRecord(undoStack("a"), "b", "insert", 0))} ${undoShown(undoUndo(undoRecord(undoRecord(undoStack("a"), "b", "insert", 0), "c", "insert", 499)))} ${undoShown(undoUndo(undoRecord(undoRecord(undoStack("a"), "b", "insert", 0), "c", "insert", 500)))}` testId="board-defaults"
+      button "Record an edit" testId="board-edit" press=edited
+      text `${defaults.entries.length - 1} ${undoShown(defaults)} ${undoShown(UndoStack(defaults, index=0))}` testId="board-limit"
+
+fn corpusField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn corpusPart(step: string, k: number): string = match step.split(".").at(k) { case some(f) => f, case none => "" }
+fn corpusNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+
+shape CorpusRun
+  stack: UndoStack
+  out: string[]
+
+fn corpusFlags(stack: UndoStack, said: string): string = `${undoCanUndo(stack) ? 1 : 0}${undoCanRedo(stack) ? 1 : 0}${said}`
+fn corpusMoved(after: UndoStack, moved: bool, r: CorpusRun): CorpusRun = CorpusRun(stack=after, out=r.out.concat([corpusFlags(after, moved ? `=${undoShown(after)}` : "-")]))
+fn corpusKept(r: CorpusRun, next: UndoStack): CorpusRun = CorpusRun(stack=next, out=r.out.concat([corpusFlags(next, "")]))
+fn corpusRecord(r: CorpusRun, step: string): CorpusRun = corpusKept(r, undoRecordWith(r.stack, step.split(".").slice(5).join("."), corpusPart(step, 1), corpusNumber(corpusPart(step, 2)), corpusNumber(corpusPart(step, 3)), corpusNumber(corpusPart(step, 4))))
+fn corpusApply(r: CorpusRun, step: string): CorpusRun = step.startsWith("r.") ? corpusRecord(r, step) : step == "s" ? corpusKept(r, undoSeal(r.stack)) : step == "u" ? corpusMoved(undoUndo(r.stack), undoCanUndo(r.stack), r) : step == "d" ? corpusMoved(undoRedo(r.stack), undoCanRedo(r.stack), r) : step == "m" ? corpusKept(r, UndoStack(r.stack, entries=r.stack.entries.map(e => e.replaceAll("a", "A")))) : corpusKept(r, undoStack(step.slice(2)))
+fn corpusStep(line: string, r: CorpusRun, k: number): CorpusRun = match corpusField(line, 1).split("~").at(k) { case some(step) => corpusApply(r, step), case none => r }
+fn corpusEntry(stack: UndoStack, at: number): string = match stack.entries.at(at) { case some(state) => `=${state}`, case none => "" }
+fn corpusAnswer(r: CorpusRun): string = [r.out.join("~"), range(r.stack.index).map(i => corpusEntry(r.stack, r.stack.index - 1 - i)).join(""), r.stack.entries.slice(1).map(e => `=${e}`).join("")].join("\u{1f}")
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="undo-corpus" testId="undo-corpus" aria-label="Undo corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        for r0 in [CorpusRun(stack=undoStack(corpusField(line, 0)), out=[])] key=i
+          for r1 in [corpusStep(line, r0, 0)] key=i
+            for r2 in [corpusStep(line, r1, 1)] key=i
+              for r3 in [corpusStep(line, r2, 2)] key=i
+                for r4 in [corpusStep(line, r3, 3)] key=i
+                  for r5 in [corpusStep(line, r4, 4)] key=i
+                    for r6 in [corpusStep(line, r5, 5)] key=i
+                      for r7 in [corpusStep(line, r6, 6)] key=i
+                        for r8 in [corpusStep(line, r7, 7)] key=i
+                          for r9 in [corpusStep(line, r8, 8)] key=i
+                            for r10 in [corpusStep(line, r9, 9)] key=i
+                              text corpusAnswer(r10) testId=`undo-corpus-${i}`

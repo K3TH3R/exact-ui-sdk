@@ -1,0 +1,28 @@
+shape ChangeDetails
+  reason: string
+  source: string
+
+shape InputModality
+  keyboard: bool
+  pointer: string
+  windowLeft: bool
+
+shape PressInput
+  pointer: string
+  key: bool
+
+fn changeProgrammatic(reason: string): bool = ["image-load", "image-error", "imperative", "item-removed", "unmount", "reset", "restore", "timeout", "resize", "page-hide"].includes(reason)
+fn changeSource(reason: string, eventSource: string, cause: string): string = cause == "agent" ? "agent" : changeProgrammatic(reason) ? "programmatic" : eventSource != "" ? (eventSource == "programmatic" and cause != "" ? cause : eventSource) : (cause != "" ? cause : "programmatic")
+fn changeDetails(reason: string, eventSource: string, cause: string): ChangeDetails = ChangeDetails(reason=reason, source=changeSource(reason, eventSource, cause))
+fn inputPointerKind(pointerType: string): string = pointerType == "touch" or pointerType == "pen" ? pointerType : "mouse"
+fn inputModality(): InputModality = InputModality(keyboard=false, pointer="mouse", windowLeft=false)
+fn inputKeyDownWith(modality: InputModality, key: string, ctrl: bool, alt: bool, meta: bool): InputModality = InputModality(modality, keyboard=(modality.keyboard or key == "Tab" or not (meta or ctrl or alt or key == "Meta" or key == "Control" or key == "Alt" or key == "Shift")), windowLeft=false)
+fn inputKeyDown(modality: InputModality, key: string, e: KeyboardEvent): InputModality = inputKeyDownWith(modality, key, e.ctrlKey, e.altKey, e.metaKey)
+fn inputPointerDown(modality: InputModality, pointerType: string): InputModality = InputModality(keyboard=false, pointer=inputPointerKind(pointerType), windowLeft=false)
+fn inputWindowLeft(modality: InputModality): InputModality = InputModality(modality, windowLeft=true)
+fn inputSourceNow(modality: InputModality): string = modality.keyboard ? "keyboard" : modality.pointer
+fn isFocusFromKeyboard(modality: InputModality): bool = modality.keyboard and not modality.windowLeft
+fn pressInput(): PressInput = PressInput(pointer="", key=false)
+fn pressPointerDown(pointerType: string): PressInput = PressInput(pointer=inputPointerKind(pointerType), key=false)
+fn pressKeyDown(press: PressInput, key: string): PressInput = key == "Enter" or key == " " ? PressInput(pointer="", key=true) : press
+fn pressSource(press: PressInput): string = press.key ? "keyboard" : press.pointer != "" ? press.pointer : "virtual"

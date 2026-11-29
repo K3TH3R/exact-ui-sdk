@@ -29,6 +29,8 @@ component Fixture
       else if page == "tabs-rtl"
         column direction="rtl"
           TabsPage(onReport=report, onBack=showPage("all"), start="account", cancel="", orientation="horizontal", activation="automatic")
+      else if page == "tabs-ids"
+        TabsIdsPage()
       else
         button "Tabs page" testId="page-tabs" press=showPage("tabs")
         button "Tabs page with manual activation" testId="page-tabs-manual" press=showPage("tabs-manual")
@@ -38,6 +40,7 @@ component Fixture
         button "Tabs page without a default" testId="page-tabs-no-default" press=showPage("tabs-no-default")
         button "Right-to-left tabs page" testId="page-tabs-rtl" press=showPage("tabs-rtl")
         button "Right-to-left vertical tabs page" testId="page-tabs-vertical-rtl" press=showPage("tabs-vertical-rtl")
+        button "Tabs page of values with spaces and percent signs" testId="page-tabs-ids" press=showPage("tabs-ids")
       text lastAction testId="last-action" role="status" aria-label="Last action"
 
 component TabsPage
@@ -82,3 +85,18 @@ component TabsPage
       button "Show notifications" testId="tabs-show-notifications" press=showNotifications
       button "Back to all pages" testId="tabs-back" press=onBack
       text `${asks}` testId="tabs-asks"
+
+component TabsIdsPage
+  state tiTab = "two words"
+  derive tiTabs = [TabsTab(value="two words", label="Two words", disabled=false), TabsTab(value="100%", label="Full", disabled=false), TabsTab(value="plain", label="Plain", disabled=false)]
+  derive tiShown = tabsSelected(tiTabs, tiTab)
+  action tiPick(next: string)
+    tiTab = next
+  view
+    Tabs(id="spaced", label="Spaced", value=tiTab, tabs=tiTabs, orientation="horizontal", activation="automatic", onChange=tiPick)
+      TabsPanel(tabs="spaced", value="two words", selected=tiShown, tabStop=true)
+        text "Two words panel"
+      TabsPanel(tabs="spaced", value="100%", selected=tiShown, tabStop=true)
+        text "Full panel"
+      TabsPanel(tabs="spaced", value="plain", selected=tiShown, tabStop=true)
+        text "Plain panel"

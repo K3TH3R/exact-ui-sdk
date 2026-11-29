@@ -1,3 +1,5 @@
+use idPart from "./attrs.contract"
+
 shape TabsTab
   value: string
   label: string
@@ -37,8 +39,9 @@ component Tabs
     column id=id testId=id flex-direction=(orientation == "vertical" ? "row" : "column") flex-wrap=(orientation == "vertical" ? "wrap" : "nowrap") gap=8
       column id=`${id}-list` testId=`${id}-list` role="tablist" aria-label=label aria-orientation=orientation flex-direction=(orientation == "vertical" ? "column" : "row") flex-wrap="wrap" gap=4
         for tab in tabs key=tab.value
-          button role="tab" id=`${id}-tab-${tab.value}` testId=`${id}-tab-${tab.value}` aria-selected=(tab.value == current) aria-controls=(tab.value == current ? `${id}-panel-${tab.value}` : "") aria-disabled=tab.disabled pointerdown=pressing(tab.value) blur=released(tab.value) key=keyed press=choose(tab.value) focus=follow(tab.value)
-            text tab.label
+          for tabPart in [idPart(tab.value)] key=0
+            button role="tab" id=`${id}-tab-${tabPart}` testId=`${id}-tab-${tabPart}` aria-selected=(tab.value == current) aria-controls=(tab.value == current ? `${id}-panel-${tabPart}` : "") aria-disabled=tab.disabled pointerdown=pressing(tab.value) blur=released(tab.value) key=keyed press=choose(tab.value) focus=follow(tab.value)
+              text tab.label
       children
 
 component TabsPanel
@@ -48,11 +51,12 @@ component TabsPanel
     selected: string
     tabStop: bool
   slot
+  derive panelPart = idPart(value)
   view
     if value == selected
       if tabStop
-        column role="tabpanel" id=`${tabs}-panel-${value}` testId=`${tabs}-panel-${value}` aria-labelledby=`${tabs}-tab-${value}` tabindex=0 flex-grow=1 min-width=0
+        column role="tabpanel" id=`${tabs}-panel-${panelPart}` testId=`${tabs}-panel-${panelPart}` aria-labelledby=`${tabs}-tab-${panelPart}` tabindex=0 flex-grow=1 min-width=0
           children
       else
-        column role="tabpanel" id=`${tabs}-panel-${value}` testId=`${tabs}-panel-${value}` aria-labelledby=`${tabs}-tab-${value}` flex-grow=1 min-width=0
+        column role="tabpanel" id=`${tabs}-panel-${panelPart}` testId=`${tabs}-panel-${panelPart}` aria-labelledby=`${tabs}-tab-${panelPart}` flex-grow=1 min-width=0
           children

@@ -1,0 +1,18 @@
+shape UndoStack
+  entries: string[]
+  index: number
+  group: string
+  time: number
+
+fn undoStack(initial: string): UndoStack = UndoStack(entries=[initial], index=0, group="", time=0)
+fn undoJoins(stack: UndoStack, group: string, time: number, groupDelay: number): bool = group != "" and stack.group == group and time - stack.time < groupDelay
+fn undoKept(entries: string[], limit: number): string[] = entries.length > limit + 1 ? entries.slice(1) : entries
+fn undoAtEnd(entries: string[], group: string, time: number): UndoStack = UndoStack(entries=entries, index=entries.length - 1, group=group, time=time)
+fn undoRecordWith(stack: UndoStack, state: string, group: string, time: number, limit: number, groupDelay: number): UndoStack = undoJoins(stack, group, time, groupDelay) ? UndoStack(stack, entries=stack.entries.slice(0, stack.index).concat([state]), group=group, time=time) : undoAtEnd(undoKept(stack.entries.slice(0, stack.index + 1).concat([state]), limit), group, time)
+fn undoRecord(stack: UndoStack, state: string, group: string, time: number): UndoStack = undoRecordWith(stack, state, group, time, 100, 500)
+fn undoSeal(stack: UndoStack): UndoStack = UndoStack(stack, group="")
+fn undoCanUndo(stack: UndoStack): bool = stack.index > 0
+fn undoCanRedo(stack: UndoStack): bool = stack.index < stack.entries.length - 1
+fn undoUndo(stack: UndoStack): UndoStack = UndoStack(stack, index=(stack.index > 0 ? stack.index - 1 : 0), group="")
+fn undoRedo(stack: UndoStack): UndoStack = UndoStack(stack, index=(stack.index < stack.entries.length - 1 ? stack.index + 1 : stack.index), group="")
+fn undoShown(stack: UndoStack): string = match stack.entries.at(stack.index) { case some(state) => state, case none => "" }

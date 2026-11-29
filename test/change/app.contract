@@ -1,0 +1,385 @@
+use ChangeDetails, InputModality, PressInput, changeDetails, changeSource, inputKeyDown, inputKeyDownWith, inputModality, inputPointerDown, inputPointerKind, inputSourceNow, inputWindowLeft, isFocusFromKeyboard, pressInput, pressKeyDown, pressPointerDown, pressSource from "exact-ui-sdk/change"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root" gap=8
+      if page != "all"
+        button "Back" testId="page-back" press=showPage("all")
+      if page == "change"
+        ButtonsPage()
+      else if page == "change-counter"
+        CounterPage()
+      else if page == "change-volume"
+        VolumePage()
+      else if page == "change-files"
+        FilesPage()
+      else if page == "change-timer"
+        TimerPage()
+      else if page == "change-source"
+        SourcePage()
+      else if page == "change-corpus"
+        CorpusPage()
+      else
+        button "Change buttons page" testId="page-change" press=showPage("change")
+        button "Change counter page" testId="page-change-counter" press=showPage("change-counter")
+        button "Change volume page" testId="page-change-volume" press=showPage("change-volume")
+        button "Change files page" testId="page-change-files" press=showPage("change-files")
+        button "Change timer page" testId="page-change-timer" press=showPage("change-timer")
+        button "Change source page" testId="page-change-source" press=showPage("change-source")
+        button "Change corpus page" testId="page-change-corpus" press=showPage("change-corpus")
+
+component MuteButton
+  props
+    id: string
+    muted: bool
+    onMutedChange: action
+  state mbPress = pressInput()
+  action mbDown(e: PointerEvent)
+    mbPress = pressPointerDown(e.pointerType)
+  action mbKey(k: string)
+    mbPress = pressKeyDown(mbPress, k)
+  action mbPressed()
+    let source = pressSource(mbPress)
+    mbPress = pressInput()
+    onMutedChange(not muted, changeDetails("press", source, ""))
+  view
+    button (muted ? "Unmute" : "Mute") id=id testId=id pointerdown=mbDown key=mbKey press=mbPressed
+
+component ConfirmButton
+  props
+    id: string
+    armed: bool
+    onArmedChange: action
+    onConfirm: action
+  state cfPress = pressInput()
+  action cfDown(e: PointerEvent)
+    cfPress = pressPointerDown(e.pointerType)
+  action cfKey(k: string)
+    cfPress = pressKeyDown(cfPress, k)
+  action cfPressed()
+    let source = pressSource(cfPress)
+    cfPress = pressInput()
+    if armed
+      onConfirm(changeDetails("press", source, ""))
+    else
+      onArmedChange(true, changeDetails("press", source, ""))
+  action cfExpired()
+    onArmedChange(false, changeDetails("timeout", "", ""))
+  task cfDisarm when armed
+    after(2000, cfExpired)
+  view
+    button (armed ? "Press again to delete" : "Delete") id=id testId=id pointerdown=cfDown key=cfKey press=cfPressed
+
+component ButtonsPage
+  state muted = false
+  state locked = false
+  state armed = false
+  state heard = ""
+  state asks = 0
+  state deleted = 0
+  action muteAsked(next: bool, details: ChangeDetails)
+    heard = `muted ${next} ${details.reason} ${details.source}`
+    if not locked
+      muted = next
+  action armAsked(next: bool, details: ChangeDetails)
+    heard = `armed ${next} ${details.reason} ${details.source}`
+    asks = asks + 1
+    if not locked
+      armed = next
+  action confirmed(details: ChangeDetails)
+    heard = `confirmed ${details.reason} ${details.source}`
+    deleted = deleted + 1
+    armed = false
+  action lockChanged(next: bool)
+    locked = next
+  view
+    column gap=8
+      MuteButton(id="mute", muted=muted, onMutedChange=muteAsked)
+      ConfirmButton(id="confirm", armed=armed, onArmedChange=armAsked, onConfirm=confirmed)
+      row gap=4
+        input type="checkbox" id="lock" testId="lock" aria-labelledby="lock-label" checked=locked change=lockChanged
+        text "Lock" id="lock-label"
+      text heard role="status" aria-label="Last change" testId="change-heard"
+      text `${asks}` testId="change-asks"
+      text `${deleted}` testId="change-deleted"
+
+component Counter
+  props
+    id: string
+    value: number
+    onValueChange: action
+  action ctSet(next: number)
+    if next != value
+      onValueChange(next, changeDetails("imperative", "", ""))
+  view
+    row gap=8 flex-wrap="wrap"
+      text `${value}` testId=`${id}-value`
+      button "Set 50" testId=`${id}-50` press=ctSet(50)
+      button "Set 5" testId=`${id}-5` press=ctSet(5)
+
+component Stepper
+  props
+    value: number
+    onValueChange: action
+    onValueCommit: action
+  action spKey(k: string)
+    if k == "ArrowRight"
+      preventDefault()
+      onValueChange(value + 1, changeDetails("step-key", "keyboard", ""))
+  action spKeyUp(k: string)
+    if k == "ArrowRight"
+      onValueCommit(value, changeDetails("step-key", "keyboard", ""))
+  view
+    text `${value}` testId="stepper" role="slider" aria-label="Steps" aria-valuenow=value aria-valuemin=0 aria-valuemax=100 tabindex=0 key=spKey keyup=spKeyUp
+
+component CounterPage
+  state clamped = 0
+  state kept = 10
+  state echoed = 0
+  state seen = ""
+  state paired = 0
+  state other = 0
+  state stepped = 0
+  state target = 0
+  state sources = ""
+  action clampAsked(next: number, details: ChangeDetails)
+    clamped = min(next, 10)
+  action keepAsked(next: number, details: ChangeDetails)
+    kept = min(next, 10)
+  action echoAsked(next: number, details: ChangeDetails)
+    seen = seen == "" ? `${next}` : `${seen} ${next}`
+    echoed = next
+  action pairAsked(next: number, details: ChangeDetails)
+    paired = next
+    other = next * 2
+  action targetSet(next: number, cause: string)
+    target = next
+    sources = `${sources}${changeSource("press", "", cause)};`
+  action stepAsked(next: number, details: ChangeDetails)
+    stepped = next
+    targetSet(next, details.source)
+  action stepCommitted(value: number, details: ChangeDetails)
+    targetSet(value + 100, details.source)
+  view
+    column gap=8
+      Counter(id="clamped", value=clamped, onValueChange=clampAsked)
+      Counter(id="kept", value=kept, onValueChange=keepAsked)
+      Counter(id="echoed", value=echoed, onValueChange=echoAsked)
+      text seen testId="echoed-seen"
+      Counter(id="paired", value=paired, onValueChange=pairAsked)
+      text `${paired} ${other}` testId="paired-both"
+      Stepper(value=stepped, onValueChange=stepAsked, onValueCommit=stepCommitted)
+      text `${target} ${sources}` testId="stepper-target"
+
+component Dial
+  props
+    value: number
+    onValueChange: action
+    onValueCommit: action
+  state dlDragging = false
+  state dlKeyed = false
+  action dlDown(e: PointerEvent)
+    dlDragging = true
+  action dlMove(e: PointerEvent)
+    let next = max(0, min(100, round(e.offsetX / 2)))
+    if dlDragging and next != value
+      onValueChange(next, changeDetails("drag", inputPointerKind(e.pointerType), ""))
+  action dlUp(e: PointerEvent)
+    if dlDragging
+      dlDragging = false
+      onValueCommit(value, changeDetails("drag", inputPointerKind(e.pointerType), ""), "outer")
+  action dlKey(k: string)
+    let next = k == "ArrowRight" ? min(value + 1, 100) : k == "ArrowLeft" ? max(value - 1, 0) : value
+    if next != value
+      preventDefault()
+      dlKeyed = true
+      onValueChange(next, changeDetails("step-key", "keyboard", ""))
+  action dlKeyUp(k: string)
+    if dlKeyed
+      dlKeyed = false
+      onValueCommit(value, changeDetails("step-key", "keyboard", ""), "outer")
+  view
+    column testId="dial" role="slider" aria-label="Volume" aria-valuenow=value aria-valuemin=0 aria-valuemax=100 tabindex=0 width="200px" height="24px" background-color="-exact-separator" touch-action="none" pointerdown=dlDown pointermove=dlMove pointerup=dlUp key=dlKey keyup=dlKeyUp
+      column width=`${value}%` height="24px" background-color="AccentColor"
+
+component VolumePage
+  state volume = 0
+  state steps = 0
+  state saved = ""
+  state commits = 0
+  state held = false
+  action stepped(next: number, details: ChangeDetails)
+    steps = steps + 1
+    if not held
+      volume = next
+  action holdChanged(next: bool)
+    held = next
+  action committed(value: number, details: ChangeDetails, handle: string)
+    saved = `${value} ${details.reason} ${details.source} ${handle}`
+    commits = commits + 1
+  view
+    column gap=8
+      Dial(value=volume, onValueChange=stepped, onValueCommit=committed)
+      row gap=4
+        input type="checkbox" id="volume-hold" testId="volume-hold" aria-labelledby="volume-hold-label" checked=held change=holdChanged
+        text "Hold the volume" id="volume-hold-label"
+      text `Volume ${volume}` testId="volume-value"
+      text `Saved ${saved}` role="status" aria-label="Saved" testId="volume-saved"
+      text `${steps} ${commits}` testId="volume-counts"
+
+component FileList
+  props
+    files: string[]
+    onDelete: action
+  state flPress = pressInput()
+  state flPressFile = ""
+  action flDown(file: string, e: PointerEvent)
+    flPress = pressPointerDown(e.pointerType)
+    flPressFile = file
+  action flKey(file: string, k: string)
+    flPress = pressKeyDown(flPressFile == file ? flPress : pressInput(), k)
+    flPressFile = file
+  action flDelete(file: string)
+    let source = pressSource(flPressFile == file ? flPress : pressInput())
+    flPress = pressInput()
+    flPressFile = ""
+    onDelete(file, changeDetails("delete-press", source, ""))
+  view
+    column role="list" aria-label="Files" gap=4
+      for file, i in files key=file
+        row role="listitem" gap=8 flex-wrap="wrap"
+          text file
+          button `Delete ${file}` testId=`delete-${i}` pointerdown=flDown(file) key=flKey(file) press=flDelete(file)
+
+component FilesPage
+  state files = ["README.md", "notes.txt", "todo list.txt"]
+  state heard = ""
+  action deleteAsked(file: string, details: ChangeDetails)
+    heard = `${file} ${details.reason} ${details.source}`
+    if file != "README.md"
+      files = files.filter(f => f != file)
+  view
+    column gap=8
+      FileList(files=files, onDelete=deleteAsked)
+      text heard role="status" aria-label="Last delete" testId="files-heard"
+      text files.join(", ") testId="files-left"
+
+component Countdown
+  props
+    left: number
+    running: bool
+  view
+    text (running ? `${left} ${left == 1 ? "second" : "seconds"} left` : `Stopped at ${left}`) testId="countdown" role="timer" aria-label="Countdown"
+
+component TimerPage
+  state left = 0
+  state running = false
+  state read = ""
+  state reason = ""
+  action start(seconds: number)
+    left = seconds
+    running = true
+    let d = changeDetails("imperative", "", "")
+    reason = `${d.reason} ${d.source}`
+  action stop()
+    running = false
+  action tick()
+    let next = left - 1
+    left = next
+    if next <= 0
+      running = false
+      let d = changeDetails("timeout", "", "")
+      reason = `${d.reason} ${d.source}`
+  action readLeft()
+    read = `left() is ${left}`
+  task countdown when running
+    every(1000, tick)
+  view
+    column gap=8
+      Countdown(left=left, running=running)
+      row gap=8 flex-wrap="wrap"
+        button "Start 30" testId="timer-start" press=start(30)
+        button "Start 2" testId="timer-start-2" press=start(2)
+        button "Stop" testId="timer-stop" press=stop
+        button "Read" testId="timer-read" press=readLeft
+      text read testId="timer-read-out"
+      text reason testId="timer-reason"
+
+shape SourcePageFacts
+  hasFocus: bool
+
+component SourcePage
+  resource spFacts = exactPage() as shape SourcePageFacts
+  state modality = inputModality()
+  state savePress = pressInput()
+  state hint = false
+  state pressedBy = ""
+  action noted(k: string, e: KeyboardEvent)
+    modality = inputKeyDown(modality, k, e)
+  action pointed(e: PointerEvent)
+    modality = inputPointerDown(modality, e.pointerType)
+  action left()
+    modality = inputWindowLeft(modality)
+  action saveFocused()
+    hint = isFocusFromKeyboard(modality)
+  action saveLeft()
+    hint = false
+  action saveDown(e: PointerEvent)
+    savePress = pressPointerDown(e.pointerType)
+  action saveKey(k: string)
+    savePress = pressKeyDown(savePress, k)
+  action saved()
+    pressedBy = pressSource(savePress)
+    savePress = pressInput()
+  task windowLeft when not spFacts.hasFocus
+    after(1, left)
+  view
+    column gap=8 keycapture=noted pointerdown=pointed
+      button "Before" testId="source-before"
+      button "Save" testId="source-save" focusin=saveFocused focusout=saveLeft pointerdown=saveDown key=saveKey press=saved
+      text (hint ? "Press Enter to save" : "") testId="source-hint"
+      text pressedBy role="status" aria-label="Pressed by" testId="source-pressed"
+      text inputSourceNow(modality) testId="source-now"
+
+fn corpusField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn corpusPart(step: string, k: number): string = match step.split(".").at(k) { case some(f) => f, case none => "" }
+
+shape CorpusRun
+  modality: InputModality
+  press: PressInput
+  out: string[]
+
+fn corpusSaid(r: CorpusRun, pressed: string): CorpusRun = CorpusRun(r, out=r.out.concat([`${pressed}:${inputSourceNow(r.modality)}:${isFocusFromKeyboard(r.modality) ? 1 : 0}`]))
+fn corpusKeyed(r: CorpusRun, key: string, mods: string, onButton: bool): CorpusRun = CorpusRun(modality=inputKeyDownWith(r.modality, key, mods == "c", mods == "a", mods == "m"), press=(onButton ? pressKeyDown(r.press, key) : r.press), out=r.out)
+fn corpusPressed(r: CorpusRun): CorpusRun = corpusSaid(CorpusRun(r, press=pressInput()), pressSource(r.press))
+fn corpusKeyName(name: string): string = name == "Space" ? " " : name
+fn corpusApply(r: CorpusRun, step: string): CorpusRun = step.startsWith("p.") ? corpusPressed(CorpusRun(r, modality=inputPointerDown(r.modality, corpusPart(step, 1)), press=pressPointerDown(corpusPart(step, 1)))) : step.startsWith("o.") ? corpusSaid(CorpusRun(r, modality=inputPointerDown(r.modality, corpusPart(step, 1))), "-") : step == "e" ? corpusPressed(corpusKeyed(r, "Enter", "", true)) : step == "s" ? corpusPressed(corpusKeyed(r, " ", "", true)) : step.startsWith("k.") ? corpusSaid(corpusKeyed(r, corpusKeyName(corpusPart(step, 1)), corpusPart(step, 2), false), "-") : step.startsWith("j.") ? corpusSaid(corpusKeyed(r, corpusKeyName(corpusPart(step, 1)), corpusPart(step, 2), true), "-") : step == "v" ? corpusPressed(r) : corpusSaid(CorpusRun(r, modality=inputWindowLeft(r.modality)), "-")
+fn corpusStep(line: string, r: CorpusRun, k: number): CorpusRun = match line.split("~").at(k) { case some(step) => corpusApply(r, step), case none => r }
+
+component CorpusPage
+  state sources = ""
+  state runs = ""
+  action fedSources(text: string)
+    sources = text
+  action fedRuns(text: string)
+    runs = text
+  view
+    column gap=4
+      textarea id="change-sources" testId="change-sources" aria-label="Change source corpus" value=sources input=fedSources width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (sources == "" ? [] : sources.split("\u{1c}")) key=i
+        text changeSource(corpusField(line, 0), corpusField(line, 1), corpusField(line, 2)) testId=`change-source-${i}`
+      textarea id="change-runs" testId="change-runs" aria-label="Input corpus" value=runs input=fedRuns width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (runs == "" ? [] : runs.split("\u{1c}")) key=i
+        for r0 in [CorpusRun(modality=inputModality(), press=pressInput(), out=[])] key=i
+          for r1 in [corpusStep(line, r0, 0)] key=i
+            for r2 in [corpusStep(line, r1, 1)] key=i
+              for r3 in [corpusStep(line, r2, 2)] key=i
+                for r4 in [corpusStep(line, r3, 3)] key=i
+                  for r5 in [corpusStep(line, r4, 4)] key=i
+                    for r6 in [corpusStep(line, r5, 5)] key=i
+                      for r7 in [corpusStep(line, r6, 6)] key=i
+                        for r8 in [corpusStep(line, r7, 7)] key=i
+                          text r8.out.join("~") testId=`change-run-${i}`

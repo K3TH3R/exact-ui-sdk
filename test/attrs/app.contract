@@ -1,0 +1,241 @@
+use CheckedAttrs, OpenAttrs, checkedAttrs, idPart, openAttrs from "exact-ui-sdk/attrs"
+
+component Fixture
+  state page = "all"
+  state last = ""
+  state open = false
+  state checked = false
+  state mixed = false
+  state clip = "npm add @ui-sdk/core"
+  state copies = 0
+  action showPage(name: string)
+    page = name
+  action opened(next: bool)
+    open = next
+    last = `open ${next}`
+  action ticked()
+    if mixed
+      checked = false
+      mixed = false
+    else if checked
+      mixed = true
+    else
+      checked = true
+  action copied()
+    copies = copies + 1
+  action retext()
+    clip = "npm add exact-ui-sdk"
+  view
+    column testId="page-root" gap=8
+      if page != "all"
+        button "Back" testId="page-back" press=showPage("all")
+      if page == "attrs"
+        Disclosure(id="order", label="Order details", open=open, onOpenChange=opened)
+        button "Toggle from outside" testId="order-outside" press=opened(not open)
+        TriState(id="terms", label="Accept the terms", checked=checked, mixed=mixed, onPress=ticked)
+        text last role="status" aria-label="Last action" testId="attrs-last"
+      else if page == "attrs-copy"
+        CopyButton(text=clip, onCopy=copied)
+        button "Change the text" testId="copy-retext" press=retext
+        text `${copies}` role="status" aria-label="Copies" testId="copy-count"
+      else if page == "attrs-search"
+        SearchField()
+      else if page == "attrs-seats"
+        Seats(seats=["A 1", "A 2", "A 3", "B 1", "B 2", "B 3"])
+      else if page == "attrs-filter"
+        FilterPage(start="")
+      else if page == "attrs-filter-an"
+        FilterPage(start="an")
+      else if page == "attrs-fields"
+        FieldsPage()
+      else if page == "attrs-volume"
+        VolumePage()
+      else if page == "attrs-ids"
+        IdsPage(values=["two words", "100%", "plain", "grid / list", "two%20words"])
+      else if page == "attrs-corpus"
+        CorpusPage()
+      else
+        button "Attribute helpers page" testId="page-attrs" press=showPage("attrs")
+        button "Copy button page" testId="page-attrs-copy" press=showPage("attrs-copy")
+        button "Search field page" testId="page-attrs-search" press=showPage("attrs-search")
+        button "Seats page" testId="page-attrs-seats" press=showPage("attrs-seats")
+        button "Filter list page" testId="page-attrs-filter" press=showPage("attrs-filter")
+        button "Filter list page filtered by an" testId="page-attrs-filter-an" press=showPage("attrs-filter-an")
+        button "Fields page" testId="page-attrs-fields" press=showPage("attrs-fields")
+        button "Volume page" testId="page-attrs-volume" press=showPage("attrs-volume")
+        button "ID parts page" testId="page-attrs-ids" press=showPage("attrs-ids")
+        button "ID parts corpus page" testId="page-attrs-corpus" press=showPage("attrs-corpus")
+
+component Disclosure
+  props
+    id: string
+    label: string
+    open: bool
+    onOpenChange: action
+  view
+    column gap=4
+      for a in [openAttrs(open)] key=0
+        button label id=`${id}-trigger` testId=`${id}-trigger` aria-expanded=open aria-controls=(open ? `${id}-panel` : "") data-open=a.open data-closed=a.closed press=onOpenChange(not open)
+        if open
+          column id=`${id}-panel` testId=`${id}-panel` role="region" aria-labelledby=`${id}-trigger` data-open=a.open data-closed=a.closed padding=8
+            text "Two items, ships Monday."
+
+component TriState
+  props
+    id: string
+    label: string
+    checked: bool
+    mixed: bool
+    onPress: action
+  view
+    column gap=4
+      for a in [checkedAttrs(checked, mixed)] key=0
+        button label id=id testId=id role="checkbox" aria-checked=(checked and not mixed) aria-describedby=(mixed ? `${id}-mixed` : "") data-checked=a.checked data-unchecked=a.unchecked data-indeterminate=a.indeterminate press=onPress
+      if mixed
+        text "Partly checked" id=`${id}-mixed` testId=`${id}-mixed`
+
+component CopyButton
+  props
+    text: string
+    onCopy: action
+  state cbCopied = false
+  state cbText = ""
+  state cbCount = 0
+  action cbPressed()
+    copyText(text)
+    cbCopied = true
+    cbText = text
+    cbCount = cbCount + 1
+    onCopy()
+  action cbReset()
+    cbCopied = false
+  action cbRetexted()
+    if cbText != text
+      cbCopied = false
+  task cbExpire when cbCopied key=cbCount
+    after(1000, cbReset)
+  task cbRetext key=text
+    change(cbRetexted)
+  view
+    button (cbCopied ? "Copied" : "Copy") testId="copy-button" data-copied=(cbCopied ? some("") : none) press=cbPressed
+
+component SearchField
+  state sfQuery = ""
+  action sfTyped(next: string)
+    sfQuery = next
+  action sfKeyed(k: string)
+    if k == "Escape" and sfQuery != ""
+      preventDefault()
+      sfQuery = ""
+  view
+    column gap=4
+      text "Search" id="search-label"
+      input type="search" testId="search-input" aria-labelledby="search-label" value=sfQuery input=sfTyped key=sfKeyed
+      text `Query: ${sfQuery}` testId="search-query"
+
+component Seats
+  props
+    seats: string[]
+  state stHovered = ""
+  state stChosen = ""
+  action stHover(seat: string, over: bool)
+    if over
+      stHovered = seat
+    else if stHovered == seat
+      stHovered = ""
+  action stChoose(seat: string)
+    stChosen = seat
+  view
+    column gap=4
+      row gap=4 role="group" aria-label="Seats" flex-wrap="wrap"
+        for seat in seats key=seat
+          button seat id=`seat-${idPart(seat)}` testId=`seat-${idPart(seat)}` aria-pressed=(stChosen == seat) data-hovered=(stHovered == seat ? some("") : none) hover=stHover(seat) press=stChoose(seat)
+      text (stHovered == "" ? "No seat under the pointer" : `Seat ${stHovered}`) testId="seat-hovered"
+      text (stChosen == "" ? "No seat chosen" : `Chosen ${stChosen}`) role="status" aria-label="Chosen seat" testId="seat-chosen"
+
+component FilterList
+  props
+    items: string[]
+    query: string
+    onQueryChange: action
+  view
+    column gap=4
+      text "Filter" id="filter-label"
+      input testId="filter-input" aria-labelledby="filter-label" value=query input=onQueryChange
+      column role="list" aria-label="Fruits"
+        for item in items key=item
+          text item role="listitem" id=`fruit-${idPart(item)}` testId=`fruit-${idPart(item)}` display=(item.toLowerCase().includes(query.toLowerCase()) ? "block" : "none")
+
+component FilterPage
+  props
+    start: string
+  state fpQuery = start
+  action fpTyped(next: string)
+    fpQuery = next
+  view
+    FilterList(items=["Apple", "Apricot", "Banana", "Blueberry", "Cherry", "Grape"], query=fpQuery, onQueryChange=fpTyped)
+
+shape FieldEntry
+  name: string
+  label: string
+  value: string
+
+component FieldsPage
+  state fields = [FieldEntry(name="first name", label="First name", value="Ada"), FieldEntry(name="last name", label="Last name", value=""), FieldEntry(name="email", label="Email", value="")]
+  action edited(name: string, next: string)
+    fields = fields.map(f => f.name == name ? FieldEntry(f, value=next) : f)
+  action reversed()
+    fields = sortBy(fields, (f, i) => i, "desc")
+  action nextEmpty()
+    match first(fields.filter(f => f.value == ""))
+      case some(f)
+        focus(`field-${idPart(f.name)}`)
+      case none
+        focus("fields-done")
+  view
+    column gap=4
+      for f in fields key=f.name
+        column gap=2
+          text f.label id=`field-${idPart(f.name)}-label`
+          input id=`field-${idPart(f.name)}` testId=`field-${idPart(f.name)}` aria-labelledby=`field-${idPart(f.name)}-label` value=f.value input=edited(f.name)
+      row gap=8 flex-wrap="wrap"
+        button "Next empty field" testId="fields-next" press=nextEmpty
+        button "Reverse the fields" testId="fields-reverse" press=reversed
+        button "Done" id="fields-done" testId="fields-done"
+
+component VolumePage
+  state volume = 40
+  state zoomed = false
+  action louder()
+    volume = min(volume + 10, 100)
+  action zoom()
+    zoomed = not zoomed
+  view
+    column gap=8
+      column testId="volume-track" width="200px" height="8px" background-color="-exact-separator"
+        column testId="volume-indicator" --volume=`${volume}%` --zoom=(zoomed ? some(1.5) : none) width="var(--volume)" height="8px" background-color="AccentColor"
+      row gap=8 flex-wrap="wrap"
+        button "Louder" testId="volume-louder" press=louder
+        button "Zoom" testId="volume-zoom" press=zoom
+
+component IdsPage
+  props
+    values: string[]
+  view
+    column gap=4
+      for v in values key=v
+        row gap=4 flex-wrap="wrap"
+          button `Show ${v}` testId=`ids-trigger-${idPart(v)}` id=`ids-trigger-${idPart(v)}` aria-controls=`ids-panel-${idPart(v)}`
+          text v id=`ids-panel-${idPart(v)}` role="region" aria-labelledby=`ids-trigger-${idPart(v)}`
+
+fn corpusValue(line: string): string = line.replaceAll("\u{e000}", "\u{d}")
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="attrs-corpus" testId="attrs-corpus" aria-label="ID parts corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        text idPart(corpusValue(line)) testId=`attrs-corpus-${i}`

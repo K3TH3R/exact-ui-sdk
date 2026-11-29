@@ -21,6 +21,9 @@ WEB_TEST_CONTRACTS = {
         "announce.contract",
         "dialog.contract",
     ],
+    "attrs": [
+        "attrs.contract",
+    ],
     "autocomplete": [
         "autocomplete.contract",
         "combobox.contract",
@@ -65,6 +68,9 @@ WEB_TEST_CONTRACTS = {
     ],
     "carousel-names": [
         "carousel.contract",
+    ],
+    "change": [
+        "change.contract",
     ],
     "checkbox": [
         "checkbox.contract",
@@ -351,6 +357,7 @@ WEB_TEST_CONTRACTS = {
         "switch.contract",
     ],
     "tabs": [
+        "attrs.contract",
         "input.contract",
         "label.contract",
         "tabs.contract",
@@ -388,11 +395,13 @@ WEB_TEST_CONTRACTS = {
         "accordion.contract",
         "alert-dialog.contract",
         "announce.contract",
+        "attrs.contract",
         "autocomplete.contract",
         "avatar.contract",
         "button.contract",
         "calendar.contract",
         "carousel.contract",
+        "change.contract",
         "checkbox.contract",
         "collapsible.contract",
         "color-math.contract",
@@ -456,6 +465,7 @@ WEB_TEST_CONTRACTS = {
         "tree.contract",
         "trigger-menu.contract",
         "typeahead.contract",
+        "undo.contract",
         "waterfall.contract",
     ],
     "toggle": [
@@ -515,6 +525,10 @@ WEB_TEST_CONTRACTS = {
     "typeahead": [
         "roving.contract",
         "typeahead.contract",
+    ],
+    "undo": [
+        "shortcuts.contract",
+        "undo.contract",
     ],
     "waterfall": [
         "listbox.contract",
