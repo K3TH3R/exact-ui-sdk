@@ -1,0 +1,267 @@
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragTakes, dragThreshold from "exact-ui-sdk/drag"
+use MoveBounds, MoveDraft, MoveNudge, MovePoint, moveBounds, moveBoundsFor, moveBy, moveDraftAt, moveDragging, moveDrops, moveGroup, moveMessage, moveMessageOf, moveMoved, moveNudge, moveOf, movePoint, moveTo, moveTranslate from "exact-ui-sdk/move"
+use Announcements, Announcer, announce, announcer from "exact-ui-sdk/announce"
+
+component Fixture
+  state page = "all"
+  state said = announcer()
+  action showPage(name: string)
+    page = name
+  action say(text: string)
+    said = announce(said, text, "assertive", performanceNow())
+  action heard(next: Announcer)
+    said = next
+  view
+    column testId="page-root"
+      Announcements(id="move-announcements", announcer=said, onChange=heard)
+      if page == "move"
+        MovePage(onSay=say)
+      else if page == "move-corpus"
+        CorpusPage()
+      else
+        button "Move page" testId="page-move" press=showPage("move")
+        button "Move corpus page" testId="page-move-corpus" press=showPage("move-corpus")
+
+fn stickerId(key: string): string = `sticker-${encodeURIComponent(key)}`
+fn stickerFace(key: string): string = key == "Cactus" ? "🌵" : key == "Lemon" ? "🍋" : key == "Rocket" ? "🚀" : key == "Anchor" ? "⚓" : key.slice(0, 1)
+fn stickersHave(points: MovePoint[], key: string): bool = points.filter(p => p.key == key).length > 0
+fn stickersMarks(points: MovePoint[]): string = `|${points.map(p => encodeURIComponent(p.key)).join("|")}|`
+
+component Stickers
+  props
+    label: string
+    points: MovePoint[]
+    selected: string[]
+    disabled: string[]
+    step: number
+    bounds: MoveBounds[]
+    scale: number
+    onMove: action
+    onPick: action
+    onSay: action
+  state stDrag: option<DragPointer> = none
+  state stDraft: option<MoveDraft> = none
+  state stDragKey = ""
+  state stSwallow = false
+  state stReleased = false
+  state stEscapedPointer = 0 - 1
+  state stSaid: string[] = []
+  state stBefore: MovePoint[] = []
+  action stDown(key: string, e: PointerEvent)
+    let stTakes = e.button == 0 and dragTakes(stDrag, e.pointerId, e.pointerType)
+    let stPicking = stTakes and not selected.includes(key) and not e.shiftKey
+    stReleased = false
+    stSwallow = stPicking
+    if e.pointerId == stEscapedPointer
+      stEscapedPointer = 0 - 1
+    if stTakes
+      stDraft = none
+      if stPicking
+        onPick(key, false)
+      if not disabled.includes(key)
+        stDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
+        stDragKey = key
+  action stMoved(e: PointerEvent)
+    match stDrag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          stLifted(e)
+        else if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+          stDrag = some(dragFollowed(d, e.clientX, e.clientY))
+          stDraft = some(moveDraftAt(match stDraft { case some(m) => m.keys, case none => moveGroup(stDragKey, selected, disabled) }, d.x, d.y, e.clientX, e.clientY, scale))
+      case none
+        stDrag = none
+  action stLifted(e: PointerEvent)
+    let stEscapedHere = e.pointerId == stEscapedPointer
+    let stWas = stDraft
+    stReleased = true
+    if stEscapedHere
+      stEscapedPointer = 0 - 1
+    match stDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          stDrag = none
+          stDraft = none
+          stSwallow = stSwallow or stEscapedHere or d.dragged
+          match stWas
+            case some(m)
+              if moveDrops(m)
+                stDropping(m, stickersMarks(points))
+            case none
+              stDraft = none
+        else
+          stSwallow = stSwallow or stEscapedHere
+      case none
+        stSwallow = stSwallow or stEscapedHere
+  action stDropping(m: MoveDraft, marks: string)
+    let keys = m.keys.filter(k => marks.includes(`|${encodeURIComponent(k)}|`))
+    stDropped(moveBy(points, keys, m.dx, m.dy, step, bounds), keys, "drag")
+  action stDropped(next: MovePoint[], keys: string[], reason: string)
+    if next != points
+      stBefore = points
+      stSaid = keys
+      onMove(next, reason)
+  action stSettled()
+    let stMessage = moveMessageOf(points, stSaid, stSaid.length == 1 ? (match stSaid.at(0) { case some(k) => k, case none => "" }) : "")
+    if stMessage != "" and moveMoved(stBefore, points, stSaid)
+      onSay(stMessage)
+    stSaid = []
+    stBefore = []
+  action stCanceled(e: PointerEvent)
+    match stDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          stDrag = none
+          stDraft = none
+      case none
+        stDrag = none
+  action stEscaped()
+    match stDrag
+      case some(d)
+        stEscapedPointer = d.dragged ? d.pointer : 0 - 1
+      case none
+        stEscapedPointer = 0 - 1
+    stDrag = none
+    stDraft = none
+  action stKeyed(key: string, k: string, e: KeyboardEvent)
+    let n = moveNudge(k, e.altKey, e.shiftKey, step, 0, disabled.includes(key))
+    if n.handled
+      preventDefault()
+      stNudged(moveGroup(key, selected, disabled), n)
+    else if (k == " " or k == "Enter") and not e.repeat
+      preventDefault()
+      onPick(key, e.shiftKey)
+  action stNudged(keys: string[], n: MoveNudge)
+    stDropped(moveBy(points, keys, n.dx, n.dy, 1, bounds), keys, "move-key")
+  action stPressed(key: string, e: MouseEvent)
+    if stSwallow
+      stSwallow = false
+    else
+      onPick(key, e.shiftKey)
+  action stCleared()
+    stSwallow = false
+    stReleased = false
+  task stExpire when stReleased and stSwallow
+    after(1, stCleared)
+  task stGone when stDrag != none and not stickersHave(points, stDragKey)
+    after(1, stEscaped)
+  task stSettle when stSaid.length > 0
+    after(1, stSettled)
+  view
+    box role="group" aria-label=label position="relative" width=320 height=200 scale=scale transform-origin="0px 0px" border="1px solid -exact-separator" background-color="-exact-fill" touch-action="none" user-select="none"
+      for p in points key=p.key
+        button stickerFace(p.key) id=stickerId(p.key) aria-label=p.key testId=stickerId(p.key) aria-pressed=selected.includes(p.key) aria-describedby="stickers-hint" position="absolute" left=p.x top=p.y width=48 height=48 padding=0 font-size="min(-exact-title2, 24px)" translate=moveTranslate(stDraft, p.key) opacity=(disabled.includes(p.key) ? 0.6 : 1) touch-action="none" pointerdown=stDown(p.key) pointermove=stMoved pointerup=stLifted pointercancel=stCanceled key=stKeyed(p.key) press=stPressed(p.key)
+      text "Alt and an arrow moves the stickers you select, with Shift ten steps." id="stickers-hint" position="absolute" width=1 height=1 overflow="hidden" opacity=0
+      if (match stDrag { case some(d) => dragListens(d), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=stEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+fn movePageStickers(): MovePoint[] = [movePoint("Cactus", 24, 28), movePoint("Lemon", 108, 96), movePoint("Rocket", 192, 20), movePoint("Anchor", 240, 120)]
+
+component MovePage
+  props
+    onSay: action
+  state points = movePageStickers()
+  state selected: string[] = []
+  state changes = 0
+  state reasons = ""
+  state zoom = 1
+  state refusing = false
+  state trimming = false
+  state boxes = [moveBounds(0, 0, 272, 152)]
+  state escapes = 0
+  state picks = 0
+  state says = 0
+  action moved(next: MovePoint[], reason: string)
+    changes = changes + 1
+    reasons = `${reasons}${reasons == "" ? "" : " "}${reason}`
+    if trimming
+      points = points.filter(p => p.key != "Anchor")
+    else if not refusing
+      points = next
+  action picked(key: string, shift: bool)
+    picks = picks + 1
+    selected = shift ? (selected.includes(key) ? selected.filter(k => k != key) : selected.concat([key])) : [key]
+  action said(text: string)
+    says = says + 1
+    onSay(text)
+  action toCorner()
+    let next = moveTo(points, "Rocket", 100, 60, [moveBounds(0, 0, 272, 152)])
+    moved(next, "imperative")
+    if not refusing
+      onSay(match moveOf(next, "Rocket") { case some(p) => moveMessage(1, "Rocket", p.x, p.y), case none => "" })
+  action nudged()
+    moved(moveBy(points, ["Cactus", "Lemon"], 10, 0, 1, [moveBounds(0, 0, 272, 152)]), "imperative")
+  action remove()
+    points = points.filter(p => p.key != "Lemon")
+  action zoomed()
+    zoom = zoom == 1 ? 0.5 : 1
+  action refuse()
+    refusing = not refusing
+  action trim()
+    trimming = not trimming
+  action pickRocket()
+    selected = ["Rocket"]
+  action triangle()
+    moved(moveTo(points, "Triangle", 39, 41, boxes), "imperative")
+  action own()
+    points = range(5000).map(i => movePoint(`s${i}`, 60 + i % 100, 40 + i % 80))
+    boxes = range(5000).map(i => moveBoundsFor(`s${i}`, 0, 0, 272, 152))
+    selected = range(5000).map(i => `s${i}`)
+  action many()
+    points = range(6000).map(i => movePoint(`s${i}`, 60 + i % 100, 40 + i % 80))
+    boxes = [moveBounds(0, 0, 272, 152)]
+    selected = range(6000).map(i => `s${i}`)
+  action escaped(k: string, e: KeyboardEvent)
+    if k == "Escape"
+      escapes = escapes + 1
+  view
+    column gap=8 testId="move-page" key=escaped
+      Stickers(label="Stickers", points=points, selected=selected, disabled=["Anchor"], step=4, bounds=boxes, scale=zoom, onMove=moved, onPick=picked, onSay=said)
+      text points.map(p => `${p.key} ${p.x},${p.y}`).join("; ") testId="move-points"
+      text `${changes} ${reasons}` testId="move-changes"
+      text `${selected.join(",")} ${picks}` testId="move-selected"
+      text `${escapes}` testId="move-escapes"
+      text `${says}` testId="move-says"
+      row gap=8 flex-wrap="wrap"
+        button "Move Rocket to 100, 60" testId="move-to" press=toCorner
+        button "Move Cactus and Lemon right" testId="move-by" press=nudged
+        button "Remove Lemon" testId="move-remove" press=remove
+        button (zoom == 1 ? "Zoom out" : "Zoom in") testId="move-zoom" press=zoomed
+        button (refusing ? "Accept moves" : "Refuse moves") testId="move-refuse" press=refuse
+        button "Fill 6,000 stickers" testId="move-many" press=many
+        button "Fill 5,000 with their own bounds" testId="move-own" press=own
+        button (trimming ? "Keep Anchor" : "Refuse moves and remove Anchor") testId="move-trim" press=trim
+        button "Select Rocket" testId="move-pick" press=pickRocket
+        button "Place Triangle at 39, 41" testId="move-triangle" press=triangle
+
+fn mcField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn mcNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn mcPart(text: string, sep: string, k: number): string = match text.split(sep).at(k) { case some(p) => p, case none => "" }
+fn mcList(text: string): string[] = text == "" ? [] : text.split(",")
+fn mcPoints(text: string): MovePoint[] = mcList(text).map(p => movePoint(mcPart(p, ":", 0), mcNumber(mcPart(p, ":", 1)), mcNumber(mcPart(p, ":", 2))))
+fn mcBounds(text: string): MoveBounds[] = mcList(text).map(b => moveBoundsFor(mcPart(b, ":", 0) == "*" ? "" : mcPart(b, ":", 0), mcNumber(mcPart(b, ":", 1)), mcNumber(mcPart(b, ":", 2)), mcNumber(mcPart(b, ":", 3)), mcNumber(mcPart(b, ":", 4))))
+fn mcText(points: MovePoint[]): string = points.map(p => `${p.key}:${p.x}:${p.y}`).join(",")
+fn mcArg(line: string, k: number): string = mcPart(mcField(line, 8), ";", k)
+fn mcLabel(keys: string[]): string = match keys.at(0) { case some(k) => `Card ${k}`, case none => "" }
+fn mcSaid(before: MovePoint[], after: MovePoint[], keys: string[], reason: string, draft: string): string = after == before ? `${mcText(after)} | - | - | ${draft}` : `${mcText(after)} | ${moveMessageOf(after, keys, mcLabel(keys))} | ${reason} | ${draft}`
+fn mcBy(line: string, points: MovePoint[], bounds: MoveBounds[]): string = mcSaid(points, moveBy(points, mcList(mcArg(line, 0)), mcNumber(mcArg(line, 1)), mcNumber(mcArg(line, 2)), mcArg(line, 3) == "drag" ? mcNumber(mcField(line, 3)) : 1, bounds), mcList(mcArg(line, 0)), mcArg(line, 3), "-")
+fn mcTo(line: string, points: MovePoint[], bounds: MoveBounds[]): string = mcSaid(points, moveTo(points, mcArg(line, 0), mcNumber(mcArg(line, 1)), mcNumber(mcArg(line, 2)), bounds), [mcArg(line, 0)], "imperative", "-")
+fn mcGroup(line: string, key: string): string[] = moveGroup(key, mcList(mcField(line, 7)).includes(key) ? mcList(mcField(line, 7)) : [key], mcList(mcField(line, 6)))
+fn mcKey(line: string, points: MovePoint[], bounds: MoveBounds[]): string = mcNudged(line, points, bounds, moveNudge(mcArg(line, 1), mcArg(line, 2) == "1", mcArg(line, 3) == "1", mcNumber(mcField(line, 3)), mcNumber(mcField(line, 4)), mcList(mcField(line, 6)).includes(mcArg(line, 0))))
+fn mcNudged(line: string, points: MovePoint[], bounds: MoveBounds[], n: MoveNudge): string = n.handled ? mcSaid(points, moveBy(points, mcGroup(line, mcArg(line, 0)), n.dx, n.dy, 1, bounds), mcGroup(line, mcArg(line, 0)), "move-key", "-") : mcSaid(points, points, [], "", "-")
+fn mcDragReached(line: string): bool = max(mcNumber(mcArg(line, 3)) - mcNumber(mcArg(line, 1)), mcNumber(mcArg(line, 1)) - mcNumber(mcArg(line, 3))) >= dragThreshold() or max(mcNumber(mcArg(line, 4)) - mcNumber(mcArg(line, 2)), mcNumber(mcArg(line, 2)) - mcNumber(mcArg(line, 4))) >= dragThreshold()
+fn mcDraft(line: string): MoveDraft = moveDraftAt(mcGroup(line, mcArg(line, 0)), mcNumber(mcArg(line, 1)), mcNumber(mcArg(line, 2)), mcNumber(mcArg(line, 3)), mcNumber(mcArg(line, 4)), mcNumber(mcField(line, 5)))
+fn mcDrag(line: string, points: MovePoint[], bounds: MoveBounds[]): string = mcList(mcField(line, 6)).includes(mcArg(line, 0)) or not mcDragReached(line) ? mcSaid(points, points, [], "", "-") : mcDropped(line, points, bounds, mcDraft(line))
+fn mcDropped(line: string, points: MovePoint[], bounds: MoveBounds[], d: MoveDraft): string = mcSaid(points, mcArg(line, 5) == "up" and moveDrops(d) ? moveBy(points, d.keys, d.dx, d.dy, mcNumber(mcField(line, 3)), bounds) : points, d.keys, "drag", `${d.keys.join(",")}:${d.dx}:${d.dy}`)
+fn mcAnswer(line: string): string = mcAnswerOn(line, mcPoints(mcField(line, 1)), mcBounds(mcField(line, 2)))
+fn mcAnswerOn(line: string, points: MovePoint[], bounds: MoveBounds[]): string = mcField(line, 0) == "by" ? mcBy(line, points, bounds) : mcField(line, 0) == "to" ? mcTo(line, points, bounds) : mcField(line, 0) == "key" ? mcKey(line, points, bounds) : mcDrag(line, points, bounds)
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="move-corpus" testId="move-corpus" aria-label="Move corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        text mcAnswer(line) testId=`move-corpus-${i}`

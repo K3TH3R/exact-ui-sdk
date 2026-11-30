@@ -4198,6 +4198,1141 @@ Not implemented in `createAutoScroll`:
 - the document's own scroll, which `scrollBy` reaches only by a scroller's `id`
 - steps as WebKit applies them, dropping the fraction toward the start of the axis, where upstream leaves a step of half a pixel to a pixel toward the end to the next scroller and moves the scroller a pixel for a step under half a pixel toward the start; the tick rounds as Chromium does at a device pixel ratio of 1, and a screen of more device pixels keeps finer offsets than either
 
+## Move items on a surface
+
+[move.contract](move.contract) is upstream's `createMove` as values: the caller owns its items' places, a list of `MovePoint`s (`key`, `x`, `y`) in its own units, and the component keeps a `MoveDraft` (the keys that move and their offset) while a pointer drags. `moveBy(points, keys, dx, dy, grid, bounds)` moves the points of `keys` by the offset, each landing on `grid` as upstream's does (`round(v / grid) * grid`: 1 for keys and code, the step for a drop) and held inside its `MoveBounds`: `moveBoundsFor(key, minX, minY, maxX, maxY)` for one key, `moveBounds(minX, minY, maxX, maxY)` for every key, a key's own winning, as upstream's `bounds(key)` gives each key its box; a move finds each key's bounds in one text of the bounds' keys it joins once. A key the points lack joins them at the end, placed from 0, 0 plus the offset, as upstream's `moveBy` starts a missing key at the origin. A move that changes nothing returns an equal list, so the caller asks only when `next != points`, as upstream reports nothing then; `moveTo(points, key, x, y, bounds)` moves one point to a place, on no grid, and adds a key the points lack there. `moveGroup(key, selected, disabled)` is what moves together, upstream's `group`: the selection when it holds the key, else the key, less the disabled keys. `moveNudge(key, altKey, shiftKey, step, largeStep, disabled)` is Alt with an arrow, a step, with Shift `largeStep` (0 for ten steps), refused for a disabled key. A drag follows drag.contract's press past `dragThreshold()`: `moveDraftAt(keys, startX, startY, x, y, scale)` is the offset from the press in the items' units, divided by `scale`, such as a canvas's zoom, `moveTranslate(draft, key)` the `translate` a moving item draws with, `none` for the others, as upstream's `style` gives them none, and at the lift `moveDrops(draft)` says whether it moved, `moveBy(…, step, bounds)` where it lands. `moveMessage(count, label, x, y)` is upstream's `moveMessage` ("Cactus moved to 64, 52.", "2 items moved to 44, 68."), and `moveMessageOf(points, keys, label)` words it from the first key's new place. `moveMoved(before, after, keys)` says whether any of `keys` changed place between two lists of points.
+
+```contract
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragTakes, dragThreshold from "exact-ui-sdk/drag"
+use MoveBounds, MoveDraft, MoveNudge, MovePoint, moveBy, moveDraftAt, moveDrops, moveGroup, moveMessageOf, moveMoved, moveNudge, moveTranslate from "exact-ui-sdk/move"
+
+fn stickerId(key: string): string = `sticker-${encodeURIComponent(key)}`
+fn stickerFace(key: string): string = key == "Cactus" ? "🌵" : key == "Lemon" ? "🍋" : key == "Rocket" ? "🚀" : key == "Anchor" ? "⚓" : key.slice(0, 1)
+fn stickersHave(points: MovePoint[], key: string): bool = points.filter(p => p.key == key).length > 0
+fn stickersMarks(points: MovePoint[]): string = `|${points.map(p => encodeURIComponent(p.key)).join("|")}|`
+
+component Stickers
+  props
+    label: string
+    points: MovePoint[]
+    selected: string[]
+    disabled: string[]
+    step: number
+    bounds: MoveBounds[]
+    scale: number
+    onMove: action
+    onPick: action
+    onSay: action
+  state stDrag: option<DragPointer> = none
+  state stDraft: option<MoveDraft> = none
+  state stDragKey = ""
+  state stSwallow = false
+  state stReleased = false
+  state stEscapedPointer = 0 - 1
+  state stSaid: string[] = []
+  state stBefore: MovePoint[] = []
+  action stDown(key: string, e: PointerEvent)
+    let stTakes = e.button == 0 and dragTakes(stDrag, e.pointerId, e.pointerType)
+    let stPicking = stTakes and not selected.includes(key) and not e.shiftKey
+    stReleased = false
+    stSwallow = stPicking
+    if e.pointerId == stEscapedPointer
+      stEscapedPointer = 0 - 1
+    if stTakes
+      stDraft = none
+      if stPicking
+        onPick(key, false)
+      if not disabled.includes(key)
+        stDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
+        stDragKey = key
+  action stMoved(e: PointerEvent)
+    match stDrag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          stLifted(e)
+        else if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+          stDrag = some(dragFollowed(d, e.clientX, e.clientY))
+          stDraft = some(moveDraftAt(match stDraft { case some(m) => m.keys, case none => moveGroup(stDragKey, selected, disabled) }, d.x, d.y, e.clientX, e.clientY, scale))
+      case none
+        stDrag = none
+  action stLifted(e: PointerEvent)
+    let stEscapedHere = e.pointerId == stEscapedPointer
+    let stWas = stDraft
+    stReleased = true
+    if stEscapedHere
+      stEscapedPointer = 0 - 1
+    match stDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          stDrag = none
+          stDraft = none
+          stSwallow = stSwallow or stEscapedHere or d.dragged
+          match stWas
+            case some(m)
+              if moveDrops(m)
+                stDropping(m, stickersMarks(points))
+            case none
+              stDraft = none
+        else
+          stSwallow = stSwallow or stEscapedHere
+      case none
+        stSwallow = stSwallow or stEscapedHere
+  action stDropping(m: MoveDraft, marks: string)
+    let keys = m.keys.filter(k => marks.includes(`|${encodeURIComponent(k)}|`))
+    stDropped(moveBy(points, keys, m.dx, m.dy, step, bounds), keys, "drag")
+  action stDropped(next: MovePoint[], keys: string[], reason: string)
+    if next != points
+      stBefore = points
+      stSaid = keys
+      onMove(next, reason)
+  action stSettled()
+    let stMessage = moveMessageOf(points, stSaid, stSaid.length == 1 ? (match stSaid.at(0) { case some(k) => k, case none => "" }) : "")
+    if stMessage != "" and moveMoved(stBefore, points, stSaid)
+      onSay(stMessage)
+    stSaid = []
+    stBefore = []
+  action stCanceled(e: PointerEvent)
+    match stDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          stDrag = none
+          stDraft = none
+      case none
+        stDrag = none
+  action stEscaped()
+    match stDrag
+      case some(d)
+        stEscapedPointer = d.dragged ? d.pointer : 0 - 1
+      case none
+        stEscapedPointer = 0 - 1
+    stDrag = none
+    stDraft = none
+  action stKeyed(key: string, k: string, e: KeyboardEvent)
+    let n = moveNudge(k, e.altKey, e.shiftKey, step, 0, disabled.includes(key))
+    if n.handled
+      preventDefault()
+      stNudged(moveGroup(key, selected, disabled), n)
+    else if (k == " " or k == "Enter") and not e.repeat
+      preventDefault()
+      onPick(key, e.shiftKey)
+  action stNudged(keys: string[], n: MoveNudge)
+    stDropped(moveBy(points, keys, n.dx, n.dy, 1, bounds), keys, "move-key")
+  action stPressed(key: string, e: MouseEvent)
+    if stSwallow
+      stSwallow = false
+    else
+      onPick(key, e.shiftKey)
+  action stCleared()
+    stSwallow = false
+    stReleased = false
+  task stExpire when stReleased and stSwallow
+    after(1, stCleared)
+  task stGone when stDrag != none and not stickersHave(points, stDragKey)
+    after(1, stEscaped)
+  task stSettle when stSaid.length > 0
+    after(1, stSettled)
+  view
+    box role="group" aria-label=label position="relative" width=320 height=200 scale=scale transform-origin="0px 0px" border="1px solid -exact-separator" background-color="-exact-fill" touch-action="none" user-select="none"
+      for p in points key=p.key
+        button stickerFace(p.key) id=stickerId(p.key) aria-label=p.key testId=stickerId(p.key) aria-pressed=selected.includes(p.key) aria-describedby="stickers-hint" position="absolute" left=p.x top=p.y width=48 height=48 padding=0 font-size="min(-exact-title2, 24px)" translate=moveTranslate(stDraft, p.key) opacity=(disabled.includes(p.key) ? 0.6 : 1) touch-action="none" pointerdown=stDown(p.key) pointermove=stMoved pointerup=stLifted pointercancel=stCanceled key=stKeyed(p.key) press=stPressed(p.key)
+      text "Alt and an arrow moves the stickers you select, with Shift ten steps." id="stickers-hint" position="absolute" width=1 height=1 overflow="hidden" opacity=0
+      if (match stDrag { case some(d) => dragListens(d), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=stEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+`Stickers` keeps one drag for all its stickers, as upstream's drag session does, so a second finger on another sticker reaches its press and `dragTakes` turns it down. The stickers that move are the group when the drag passes its threshold, as upstream's `onStart` takes it, so a selection the caller changes mid-drag leaves the drag as it began. A press on a sticker outside the selection selects it alone before the drag, as upstream's group example selects on `pointerdown`, and takes that press's own click, so a click selects once; Shift with a click adds or removes one; Space or Enter selects the focused sticker. A drop's click is taken too, since a button hears its `press` after a drag ([DragHelpers](../knowledge/exact.md)), and so is the release after Escape, which the hidden `aria-keyshortcuts` button takes wherever focus is. Each sticker moves by `translate` while it drags and keeps its element, so it keeps the pointer. A sticker the caller removes mid-drag ends the drag after a task, with no change, and a caller that keeps the old points shows them again at the drop. A drop or a nudge asks once through `onMove` and, a task later, reads the caller's points: if any of the stickers it moved changed place, it says where the first of them is then, as upstream announces only when `set` takes the change, so a refused move says nothing, a caller that stores another place than the one asked is heard saying the place it stored, and a change the caller makes to other stickers in that moment is not taken for the move; a caller that takes a move later than that task is not heard. The stickers are buttons named by their keys, described by a hint that says Alt with an arrow moves them, and draw an emoji at a capped size so the largest text leaves them their place. The move app's checks drag with a mouse, a finger and a pen, nudge with the keyboard, move a selection with a pinned sticker in it, drag on a board drawn at half size, move stickers from code, refuse a move and a nudge and say nothing, refuse a nudge while removing another sticker and say nothing, change the selection mid-drag, drag a selection of 6,000, nudge and drop 5,000 with bounds of their own, place a sticker the points lack, remove a sticker mid-drag, cancel with Escape, the window's `blur` and the pointer leaving the window, and keep a second finger, landing before or after the first has moved, from moving anything. Its moves, keys and drags answer as upstream's `createMove` does over a recorded corpus of 540, with steps of 0.5 to 20, scales of 0.5 to 2, shared and per-key bounds, disabled keys, selections and moves of a key the points lack. The drop finds the dragged keys the points still hold once, in the points' keys joined into one text, and `moveBy` marks the moving keys, the points' keys and the bounds' keys the same way, so a nudge or a drop takes a few list steps for each point, each moving key and each bound: as shown, with one bound for every sticker, a selection of 6,500 stickers nudged and dropped in one evaluation and 7,000 stopped, past the 65,536 list steps one evaluation may take, with nothing moved or said, and with a bound for each sticker 5,000 did and 5,500 stopped (probes, [DirectManipulation](../knowledge/exact.md)).
+
+Not implemented in `createMove`:
+
+- the announcement in the commit that asks: an action prop returns nothing, so `Stickers` says a move a task later, from the caller's points then, and a caller that takes a move later than that task is not heard ([exact-requests](exact-requests.md))
+
+## Resize a box by its edges
+
+[resize.contract](resize.contract) is upstream's `createResize` and `resizeBox` as values: a `ResizeBox` (`x`, `y`, `width`, `height`), `ResizeItem`s (`key`, `box`) the caller owns, and a `ResizeDraft` (the key, the handle and the box shown) while a pointer drags. `resizeBox(from, handle, dx, dy, limits)` moves a box's edges by a handle, `n`, `e`, `s`, `w`, `ne`, `nw`, `se` or `sw`, or the whole box by `move`, inside `ResizeLimits`: `resizeLimits(minWidth, minHeight)`, then `resizeWithin(limits, left, top, right, bottom)`, `resizeAtMost(limits, maxWidth, maxHeight)` and `resizeKeeping(limits, aspect)`, width over height. With an aspect a corner follows the edge that moved further and an edge sets the other side about the box's middle, within the room there and the size limits, as upstream's does. `resizeFitted(from, handle, dx, dy, limits, keepRatio)` keeps the box's own ratio when no aspect is set and `keepRatio` holds, Shift on a drag; `resizeDraftOf(key, handle, from, startX, startY, x, y, scale, limits, shiftKey)` is the draft for a pointer at `x`, `y`, its offset divided by `scale`; `resizeSnapped(box, step)` rounds a dropped box to the step. `resizeNudge(key, handle, shiftKey, altKey, ctrlKey, metaKey, step, largeStep)` is an arrow on a handle, an edge handle along its own axis only. `resizeOf`, `resizeSet` and `resizeShown(draft, key, box)` read and write the keyed boxes, `resizeSet` adding a key the boxes lack, as upstream's `resizeTo` does, `resizeDragging(draft, key)` the handle in use, `resizeCursor(handle)` upstream's cursor, and `resizeMessage(label, handle, box)` upstream's message ("Frame resized to 188 by 84.", "Frame moved to 132, 40.").
+
+```contract
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragTakes, dragThreshold from "exact-ui-sdk/drag"
+use ResizeBox, ResizeDraft, ResizeItem, ResizeLimits, resizeBoxOf, resizeCursor, resizeDraftOf, resizeDragging, resizeFitted, resizeMessage, resizeNudge, resizeOf, resizeSet, resizeShown, resizeSnapped from "exact-ui-sdk/resize"
+
+fn frameId(key: string): string = `frame-${encodeURIComponent(key)}`
+fn frameHandles(): string[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"]
+fn frameHandleName(h: string): string = h == "n" ? "top" : h == "s" ? "bottom" : h == "e" ? "right" : h == "w" ? "left" : h == "ne" ? "top right" : h == "nw" ? "top left" : h == "se" ? "bottom right" : "bottom left"
+fn frameAt(h: string, side: string, other: string): string = h.includes(side) ? "0%" : h.includes(other) ? "100%" : "50%"
+
+component Frames
+  props
+    label: string
+    items: ResizeItem[]
+    limits: ResizeLimits
+    disabled: string[]
+    step: number
+    largeStep: number
+    scale: number
+    onChange: action
+    onSay: action
+  state frDrag: option<DragPointer> = none
+  state frDraft: option<ResizeDraft> = none
+  state frGrabKey = ""
+  state frGrabHandle = ""
+  state frFrom = resizeBoxOf(0, 0, 0, 0)
+  state frSaidKey = ""
+  state frSaidHandle = ""
+  state frBefore: ResizeItem[] = []
+  action frDown(key: string, handle: string, e: PointerEvent)
+    if handle != "move"
+      stopPropagation()
+    if e.button == 0 and dragTakes(frDrag, e.pointerId, e.pointerType) and not disabled.includes(key)
+      match resizeOf(items, key)
+        case some(b)
+          frDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
+          frDraft = none
+          frGrabKey = key
+          frGrabHandle = handle
+          frFrom = b
+        case none
+          frDrag = none
+  action frMoved(e: PointerEvent)
+    match frDrag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          frLifted(e)
+        else if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+          frDrag = some(dragFollowed(d, e.clientX, e.clientY))
+          frDraft = some(resizeDraftOf(frGrabKey, frGrabHandle, frFrom, d.x, d.y, e.clientX, e.clientY, scale, limits, e.shiftKey))
+      case none
+        frDrag = none
+  action frLifted(e: PointerEvent)
+    let frWas = frDraft
+    match frDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          frDrag = none
+          frDraft = none
+          match frWas
+            case some(r)
+              frChanged(r.key, r.handle, resizeSnapped(r.box, step), "drag")
+            case none
+              frDraft = none
+      case none
+        frDrag = none
+  action frChanged(key: string, handle: string, next: ResizeBox, reason: string)
+    match resizeOf(items, key)
+      case some(b)
+        if next != b
+          frBefore = items
+          frSaidKey = key
+          frSaidHandle = handle
+          onChange(resizeSet(items, key, next), reason)
+      case none
+        frDrag = none
+  action frCanceled(e: PointerEvent)
+    match frDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          frDrag = none
+          frDraft = none
+      case none
+        frDrag = none
+  action frEscaped()
+    frDrag = none
+    frDraft = none
+  action frSettled()
+    match resizeOf(items, frSaidKey)
+      case some(b)
+        if resizeOf(frBefore, frSaidKey) != some(b)
+          onSay(resizeMessage(frSaidKey, frSaidHandle, b))
+      case none
+        frBefore = []
+    frSaidKey = ""
+    frBefore = []
+  action frKeyed(key: string, handle: string, k: string, e: KeyboardEvent)
+    let n = resizeNudge(k, handle, e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, step, largeStep)
+    if handle != "move" and (n.handled or resizeNudge(k, "move", e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, step, largeStep).handled)
+      stopPropagation()
+    if n.handled
+      preventDefault()
+      if not disabled.includes(key)
+        match resizeOf(items, key)
+          case some(b)
+            frChanged(key, handle, resizeFitted(b, handle, n.dx, n.dy, limits, false), "resize-key")
+          case none
+            frDrag = none
+  task frSettle when frSaidKey != ""
+    after(1, frSettled)
+  task frGone when frDrag != none and resizeOf(items, frGrabKey) == none
+    after(1, frEscaped)
+  view
+    box role="group" aria-label=label position="relative" width=320 height=200 scale=scale transform-origin="0px 0px" border="1px solid -exact-separator" background-color="-exact-fill" user-select="none"
+      for it in items key=it.key
+        for b in [resizeShown(frDraft, it.key, it.box)] key=it.key
+          box id=frameId(it.key) testId=frameId(it.key) role="group" aria-label=`${it.key}, ${round(b.width)} by ${round(b.height)}` tabindex=0 position="absolute" --resize-x=(resizeDragging(frDraft, it.key) != "" ? some(`${b.x}px`) : none) --resize-y=(resizeDragging(frDraft, it.key) != "" ? some(`${b.y}px`) : none) --resize-width=(resizeDragging(frDraft, it.key) != "" ? some(`${b.width}px`) : none) --resize-height=(resizeDragging(frDraft, it.key) != "" ? some(`${b.height}px`) : none) left=b.x top=b.y width=b.width height=b.height box-sizing="border-box" border="2px solid AccentColor" opacity=(disabled.includes(it.key) ? 0.6 : 1) cursor="move" touch-action="none" pointerdown=frDown(it.key, "move") pointermove=frMoved pointerup=frLifted pointercancel=frCanceled key=frKeyed(it.key, "move")
+            for h in frameHandles() key=h
+              button data-resize-handle=h id=`${frameId(it.key)}-${h}` testId=`${frameId(it.key)}-${h}` aria-label=`Resize ${it.key} ${frameHandleName(h)}` position="absolute" left=frameAt(h, "w", "e") top=frameAt(h, "n", "s") translate="-50% -50%" width=14 height=14 padding=0 border="1px solid AccentColor" background-color="-exact-background" cursor=resizeCursor(h) touch-action="none" pointerdown=frDown(it.key, h) pointermove=frMoved pointerup=frLifted pointercancel=frCanceled key=frKeyed(it.key, h)
+      if (match frDrag { case some(d) => dragListens(d), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=frEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+`Frames` keeps one drag for all its boxes, so a second finger on another box is turned down. Each handle is a button named for its box and corner, such as "Resize Frame bottom right", and carries upstream's `data-resize-handle` with its handle, a word the app declares in its app.json `data` ([KernelHelpers](../knowledge/exact.md)); its `pointerdown` stops at the handle, and so do the keys it acts on and the arrows the box's own move would take, as upstream's box ignores events from the handles inside it, so Escape and other keys reach the page from an idle handle. The box is a focusable group named with its size, and its arrows move it. Each box keeps its element while the draft moves it, so it keeps the pointer, and while it drags it carries the draft as upstream's `style` does, `--resize-x`, `--resize-y`, `--resize-width` and `--resize-height` in pixels; the drop asks once, on the grid, and Escape, the window's `blur` or the pointer leaving the window puts the box back. A box the caller removes mid-drag ends the drag a task later, so another finger can drag the next box. A drop or a key reads the caller's box a task after it asks and, if that box changed, says its size or place then, as upstream announces only when `set` takes the change, so a refused change says nothing and a caller that stores another size than the one asked, such as one snapped to its own grid, is heard saying the size it stored. The resize app's checks resize and move with a mouse, a finger and a pen, keep the ratio with Shift and with 16:9 kept, step with the arrows, refuse a drop and a key and say nothing, say the width a caller snapped, read the custom properties and the handles' words, let Escape reach the page from an idle handle, let a finger drag another window after the caller closes the one held, change a window from code and work on a desktop drawn at three quarters of its size with a locked window. Its resizes, keys and drags answer as upstream's `createResize` does over a recorded corpus of 640, with bounds, minimum and maximum sizes, ratios, steps and scales and boxes set from code, some for a key the boxes lack, and each handle has upstream's cursor.
+
+Not implemented in `createResize`:
+
+- the announcement in the commit that asks: an action prop returns nothing, so `Frames` says a change a task later, from the caller's box then, and a caller that takes a change later than that task is not heard ([exact-requests](exact-requests.md))
+- upstream's `boxStyle`, which places a box through `var(--resize-x, …)` and the other custom properties: `Frames` places a dragged box from its draft and writes the properties beside it for a style to read
+
+## Swipe a row to its actions
+
+[swipe-actions.contract](swipe-actions.contract) is upstream's `createSwipeActions` as values: the open row, a `SwipeOpen` (its key and side), and a `SwipeDraft` (the row's offset, the side it shows and whether a release would run its full swipe) while a pointer swipes. `swipeRoom(start, end, row)` holds the widths of the row's start and end actions and of the row, which the component measures with `frame()` at the press. `swipePicks(dx, dy)` waits until the press has moved 8 px and then takes a horizontal move as a swipe and a vertical one as a scroll. `swipePlaced(key, from, dx, room, rtl, fullSwipes, fraction)` places the row from where it started: within its actions it follows the pointer, and past them it moves on toward a full swipe, past `fraction` of the row's width (0.6 upstream), or resists, by UIScrollView's rubber band. `swipeSampled(samples, t, x)` and `swipeVelocity(samples, now)` port upstream's velocity tracker, a least-squares fit of the last 70 ms that is quadratic from four samples, stale after 40 ms and held within 8 px/ms; Contract's `PointerEvent` has no `timeStamp`, so the component samples `performanceNow()` in each action. `swipeSettles(draft, speed, room)` is the release: a flick of 0.3 px/ms or more opens or closes the row the way it went, and slower, past half its actions keeps them open. `swipeRunsFull(draft, canceled, fullSwipes)` says whether the release runs the full swipe. `swipeKey(key, shiftKey, altKey, ctrlKey, metaKey, row, open, at, count, room, rtl, disabled)` is the keyboard: from the row, Left and Right open the actions on that side and focus their first, among them they move focus and back toward the row's content close them, and Escape closes them with focus on the row. `swipeOffset`, `swipeOpenOffset`, `swipeSign`, `swipeSideOf` and `swipeWidth` place a row; `start` actions show when a row moves toward its end, to the right in left to right and to the left in right to left.
+
+```contract
+use SwipeDraft, SwipeOpen, SwipeSample, swipeCanStart, swipeKey, swipeOffset, swipeOpenOffset, swipePicks, swipePlaced, swipeRoom, swipeRunsFull, swipeSampled, swipeSettles, swipeSideOf, swipeVelocity, swipeWidth from "exact-ui-sdk/swipe-actions"
+
+shape Message
+  key: string
+  subject: string
+  read: bool
+  flagged: bool
+
+fn swipeRowId(key: string): string = `mail-${encodeURIComponent(key)}`
+fn swipeEndActions(): string[] = ["Flag", "Archive"]
+fn swipeStartActions(): string[] = ["Read"]
+fn swipeActionsOf(side: string): string[] = side == "start" ? swipeStartActions() : swipeEndActions()
+
+component SwipeList
+  props
+    label: string
+    messages: Message[]
+    disabled: string[]
+    direction: enum<"ltr", "rtl">
+    onAction: action
+    onOpen: action
+  state swOpen: option<SwipeOpen> = none
+  state swOpenWidth = 0
+  state swDraft: option<SwipeDraft> = none
+  state swPhase = ""
+  state swKey = ""
+  state swPointer = 0 - 1
+  state swPressX = 0
+  state swPressY = 0
+  state swFrom = 0
+  state swRoom = swipeRoom(0, 0, 1)
+  state swSamples: SwipeSample[] = []
+  state swSwallow = false
+  state swReleased = false
+  action swDown(k: string, e: PointerEvent)
+    let swR = swipeRoom(frame(`${swipeRowId(k)}-start`).width, frame(`${swipeRowId(k)}-end`).width, frame(swipeRowId(k)).width)
+    let swShown = match swOpen { case some(o) => o.key == k, case none => false }
+    let swF = swipeOpenOffset(swOpen, k, swipeRoom(swShown ? swOpenWidth : 0, swShown ? swOpenWidth : 0, 1), direction == "rtl")
+    swReleased = false
+    swSwallow = false
+    if swOpen != none and not swShown
+      swClosed(false)
+    if e.button == 0 and swPhase == "" and not disabled.includes(k) and swipeCanStart(swF, swR)
+      swPhase = "wait"
+      swKey = k
+      swPointer = e.pointerId
+      swPressX = e.clientX
+      swPressY = e.clientY
+      swFrom = swF
+      swRoom = swR
+      swSamples = swipeSampled([], performanceNow(), e.clientX)
+  action swMoved(e: PointerEvent)
+    let swNow = performanceNow()
+    if e.pointerId == swPointer and swPhase == "wait"
+      if swipePicks(e.clientX - swPressX, e.clientY - swPressY) == "scroll"
+        swPhase = "scroll"
+      else if swipePicks(e.clientX - swPressX, e.clientY - swPressY) == "swipe"
+        swPhase = "swipe"
+        swSamples = swipeSampled(swSamples, swNow, e.clientX)
+        swDraft = some(swipePlaced(swKey, swFrom, e.clientX - swPressX, swRoom, direction == "rtl", true, 0.6))
+    else if e.pointerId == swPointer and swPhase == "swipe"
+      swSamples = swipeSampled(swSamples, swNow, e.clientX)
+      swDraft = some(swipePlaced(swKey, swFrom, e.clientX - swPressX, swRoom, direction == "rtl", true, 0.6))
+  action swLifted(e: PointerEvent)
+    if e.pointerId == swPointer
+      swReleased = true
+      if swPhase == "swipe"
+        swSwallow = true
+        swFinished(false)
+      else if swPhase == "wait" and swFrom != 0
+        swSwallow = true
+        swClosed(false)
+      swPhase = ""
+      swPointer = 0 - 1
+  action swCanceled(e: PointerEvent)
+    if e.pointerId == swPointer
+      if swPhase == "swipe"
+        swFinished(true)
+      swPhase = ""
+      swPointer = 0 - 1
+  action swFinished(swCanceled: bool)
+    match swDraft
+      case some(d)
+        swDraft = none
+        if disabled.includes(d.key)
+          swOpen = none
+        else if swipeRunsFull(d, swCanceled, true)
+          swOpen = none
+          onAction(d.key, d.side == "start" ? "Read" : "Archive")
+        else
+          swOpen = swipeSettles(d, swCanceled ? 0 : swipeVelocity(swSamples, performanceNow()), swRoom)
+          swOpenWidth = swipeWidth(swRoom, d.side)
+      case none
+        swDraft = none
+  action swClosed(refocus: bool)
+    match swOpen
+      case some(o)
+        swOpen = none
+        if refocus
+          focus(`${swipeRowId(o.key)}-content`)
+      case none
+        swOpen = none
+  action swKeyed(k: string, at: number, name: string, e: KeyboardEvent)
+    let swR = swipeRoom(frame(`${swipeRowId(k)}-start`).width, frame(`${swipeRowId(k)}-end`).width, frame(swipeRowId(k)).width)
+    let swStep = swipeKey(name, e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, k, swOpen, at, match swOpen { case some(o) => swipeActionsOf(o.side).length, case none => 0 }, swR, direction == "rtl", disabled.includes(k))
+    if swStep.handled
+      preventDefault()
+      if swStep.act == "open"
+        swOpen = some(SwipeOpen(key=k, side=swStep.side))
+        swOpenWidth = swipeWidth(swR, swStep.side)
+        focus(`${swipeRowId(k)}-${swStep.side}-0`)
+      else if swStep.act == "close"
+        swClosed(true)
+      else if swStep.act == "focus"
+        focus(`${swipeRowId(k)}-${swStep.side}-${swStep.focus}`)
+  action swPressed(k: string)
+    if swSwallow
+      swSwallow = false
+    else
+      onOpen(k)
+  action swActed(k: string, name: string)
+    swClosed(true)
+    onAction(k, name)
+  action swCleared()
+    swSwallow = false
+    swReleased = false
+  action swStopped(e: PointerEvent)
+    stopPropagation()
+  action swDropped()
+    swPhase = ""
+    swPointer = 0 - 1
+    swDraft = none
+  task swExpire when swReleased and swSwallow
+    after(1, swCleared)
+  task swGone when swPhase != "" and messages.filter(m => m.key == swKey).length == 0
+    after(1, swDropped)
+  view
+    column role="list" aria-label=label gap=1 direction=direction
+      for m in messages key=m.key
+        for x in [swipeOffset(swDraft, swOpen, m.key, swipeRoom(swOpenWidth, swOpenWidth, 1), direction == "rtl")] key=m.key
+          box id=swipeRowId(m.key) testId=swipeRowId(m.key) role="listitem" position="relative" overflow="hidden" background-color="-exact-fill"
+            for side in ["start", "end"] key=side
+              row id=`${swipeRowId(m.key)}-${side}` testId=`${swipeRowId(m.key)}-${side}` data-side=side position="absolute" top=0 bottom=0 left=((side == "start") != (direction == "rtl") ? "0px" : "auto") right=((side == "start") != (direction == "rtl") ? "auto" : "0px") inert=(match swOpen { case some(o) => not (o.key == m.key and o.side == side), case none => true })
+                for name, i in swipeActionsOf(side) key=name
+                  button name id=`${swipeRowId(m.key)}-${side}-${i}` testId=`${swipeRowId(m.key)}-${side}-${i}` min-width="5rem" padding=8 pointerdown=swStopped key=swKeyed(m.key, i) press=swActed(m.key, name)
+            button `${m.subject}${m.read ? "" : ", unread"}${m.flagged ? ", flagged" : ""}` id=`${swipeRowId(m.key)}-content` testId=`${swipeRowId(m.key)}-content` --swipe-x=`${x}px` data-swipe=(x == 0 ? none : some(swipeSideOf(x, direction == "rtl"))) data-swiping=(match swDraft { case some(d) => d.key == m.key ? some("") : none, case none => none }) data-full=(match swDraft { case some(d) => d.key == m.key and d.full ? some("") : none, case none => none }) position="relative" width="100%" box-sizing="border-box" text-align="start" padding=12 background-color="-exact-background" translate=`${x}px 0px` touch-action="pan-y" user-select="none" opacity=(disabled.includes(m.key) ? 0.6 : 1) pointerdown=swDown(m.key) pointermove=swMoved pointerup=swLifted pointercancel=swCanceled key=swKeyed(m.key, 0 - 1) press=swPressed(m.key)
+              if (match swDraft { case some(d) => d.key == m.key and d.full, case none => false })
+                text (match swDraft { case some(d) => d.side == "start" ? " Release to mark read" : " Release to archive", case none => "" }) testId=`${swipeRowId(m.key)}-full`
+```
+
+`SwipeList` keeps one swipe for every row, as upstream's session does, and Exact gives the row holding a finger no other pointer's press, so a second finger on another row leaves the swipe to the first. A row's content is its button, which moves by `translate` and keeps the pointer; a swipe's release and a tap that closes an open row take that button's click, so neither opens the message. The actions on each side are inert unless their side is open. Each action button hears its own keys, with its place, since a key handler can't tell which element a key came from. A press on another row closes the open one; a full swipe runs the first action of its side through `onAction` and closes the row, and a row the caller disables mid-swipe neither runs it nor opens. A row the caller removes while it swipes ends the swipe a task later, as upstream's session lets go of a row it no longer has, so the next press on another row swipes. The content carries upstream's `contentAttrs`, `--swipe-x`, its offset in pixels, `data-swipe`, the side it shows while it is off its rest, `data-swiping` while a pointer moves it and `data-full` while a release would run the full swipe, and each side's actions carry `data-side`, words the app declares in its app.json `data` ([KernelHelpers](../knowledge/exact.md)). The swipe app's checks open and snap back slow swipes, decide flicks both ways, run a full swipe once, keep a pinned row closed, pin a row mid-swipe, remove a row mid-swipe and swipe the next, read the content's attributes, drive the keys, close an open row from another row and by a tap, swipe with a finger while a second finger presses another row, an open row among them, scroll rather than swipe on a vertical drag, work in right to left and settle a swipe the window's `blur` cancels by how far it went, as upstream's cancel does with no speed. Its swipes, flicks, full swipes and keys answer as upstream's `createSwipeActions` does over a recorded corpus of 600, with sampled timestamps.
+
+Not implemented in `createSwipeActions`:
+
+- a press outside the list closing the open row: the component hears presses on its own rows only, so a press on another row, Escape or a tap on the open row closes it
+- an `onFullSwipe` that refuses the action and leaves the row to settle as a slower release would: an action prop returns nothing, so a full swipe always closes the row
+
+## Press and hold
+
+[hold.contract](hold.contract) is upstream's `bindHold` as a `HoldState` and transitions, each a `HoldStep` holding the next state and at most one effect: `press`, `hold` with its count, `end` with whether the press was held or cancelled, or `end-click`, a short key press, which clicks as upstream's `el.click()` does. `holdDown(state, button, pointerId, pointerType, x, y, now, allowed)` starts a pointer press with the primary button, `allowed` being the caller's choice by input, as upstream's `onPress`; `holdMove(state, pointerId, pointerType, buttons, x, y, tolerance)` cancels a press that moves more than `tolerance` px before it is held (`holdTolerance()`, 10) and ends one whose mouse came up outside the page; `holdUp` and `holdCancel` end it at a lift or a cancel from the browser; `holdKeyDown(state, key, keys, repeat, altKey, ctrlKey, metaKey, now, allowed)` and `holdKeyUp(state, key)` press with `holdKeys()`, Space and Enter, but not a key's repeats or a key with a modifier; `holdCanceled(state)` is Escape, focus leaving the element or the window losing focus. `holdTick(state, now, delay, repeat, allowed)` holds the press once it has lasted `delay` ms (`holdDelay()`, 500) and then every `repeat` ms, 0 for once; a tick that `allowed` refuses, as a disabled element's, stops the press's holds. `holdSwallows(state)` is upstream's click guard: the click a held pointer press's release sends, or the later release of a pointer whose press was cancelled while it was down, is taken, and `holdSwallowed(state)` takes it.
+
+```contract
+use HoldStep, holdCancel, holdCanceled, holdDown, holdHeld, holdIdle, holdInput, holdKeyDown, holdKeys, holdKeyTakes, holdKeyUp, holdMove, holdSwallowed, holdSwallows, holdTick, holdTicking, holdTolerance, holdUp from "exact-ui-sdk/hold"
+
+shape HoldPageFacts
+  hasFocus: bool
+
+shape HoldMotion
+  prefersReducedMotion: bool
+
+component HoldButton
+  props
+    id: string
+    label: string
+    hint: string
+    delay: number
+    inputs: string[]
+    keys: bool
+    disabled: bool
+    onHold: action
+    onEnd: action
+    onClick: action
+  resource hbPage = exactPage() as shape HoldPageFacts
+  resource hbMotion = exactViewport() as shape HoldMotion
+  state hbHold = holdIdle()
+  state hbReleased = false
+  state hbProgress = 0
+  action hbDown(e: PointerEvent)
+    let hbSt = holdDown(hbHold, e.button, e.pointerId, e.pointerType, e.clientX, e.clientY, performanceNow(), not disabled and inputs.includes(holdInput(e.pointerType)))
+    hbHold = hbSt.state
+    hbReleased = false
+  action hbMoved(e: PointerEvent)
+    hbEnded(holdMove(hbHold, e.pointerId, e.pointerType, e.buttons, e.clientX, e.clientY, holdTolerance()))
+  action hbLifted(e: PointerEvent)
+    hbReleased = true
+    hbEnded(holdUp(hbHold, e.pointerId))
+  action hbCanceled(e: PointerEvent)
+    hbEnded(holdCancel(hbHold, e.pointerId))
+  action hbEscaped()
+    hbEnded(holdCanceled(hbHold))
+  action hbLeft(e: FocusEvent)
+    hbEnded(holdCanceled(hbHold))
+  action hbKeyed(k: string, e: KeyboardEvent)
+    let hbSt = holdKeyDown(hbHold, k, keys ? holdKeys() : [], e.repeat, e.altKey, e.ctrlKey, e.metaKey, performanceNow(), not disabled and inputs.includes("keyboard"))
+    if holdKeyTakes(hbHold, k, keys ? holdKeys() : [], not disabled and inputs.includes("keyboard"))
+      preventDefault()
+    hbHold = hbSt.state
+  action hbKeyedUp(k: string, e: KeyboardEvent)
+    if holdKeyTakes(hbHold, k, keys ? holdKeys() : [], not disabled and inputs.includes("keyboard"))
+      preventDefault()
+    hbEnded(holdKeyUp(hbHold, k))
+  action hbEnded(hbSt: HoldStep)
+    hbHold = hbSt.state
+    if hbSt.state.press == none
+      hbProgress = 0
+    if hbSt.effect == "end" or hbSt.effect == "end-click"
+      onEnd(hbSt.held, hbSt.canceled)
+    if hbSt.effect == "end-click"
+      onClick()
+  action hbTicked()
+    let hbNow = performanceNow()
+    let hbSt = holdTick(hbHold, hbNow, delay, 0, not disabled)
+    hbHold = hbSt.state
+    hbProgress = match hbSt.state.press { case some(p) => min(1, max(0, (hbNow - p.since) / (delay > 0 ? delay : 1))), case none => 0 }
+    if hbSt.effect == "hold"
+      onHold(hbSt.count)
+  action hbPressed()
+    if holdSwallows(hbHold)
+      hbHold = holdSwallowed(hbHold)
+    else
+      onClick()
+  action hbForget()
+    hbHold = holdSwallowed(hbHold)
+    hbReleased = false
+  action hbMenu(e: PointerEvent)
+    if hbHold.press != none and e.pointerType != "mouse"
+      preventDefault()
+  action hbSwitched()
+    if disabled
+      hbEnded(holdCanceled(hbHold))
+  task hbRun when holdTicking(hbHold)
+    every(frame, hbTicked)
+  task hbExpire when hbReleased and holdSwallows(hbHold)
+    after(1, hbForget)
+  task hbAway when holdTicking(hbHold) and not hbPage.hasFocus
+    after(1, hbEscaped)
+  task hbOff key=disabled
+    change(hbSwitched)
+  view
+    column position="relative" align-items="start"
+      button id=id testId=id data-holding=(hbHold.press != none ? some("") : none) data-held=(holdHeld(hbHold) ? some("") : none) --hold-delay=some(`${delay}ms`) aria-describedby=`${id}-hint` disabled=disabled position="relative" overflow="hidden" touch-action="manipulation" user-select="none" pointerdown=hbDown pointermove=hbMoved pointerup=hbLifted pointercancel=hbCanceled key=hbKeyed keyup=hbKeyedUp focusout=hbLeft press=hbPressed contextmenu=hbMenu
+        box testId=`${id}-fill` aria-hidden=true position="absolute" left=0 top=0 bottom=0 width="100%" transform-origin="0% 50%" scale=(hbMotion.prefersReducedMotion ? (holdHeld(hbHold) ? "1 1" : "0 1") : `${hbProgress} 1`) background-color="-exact-fill"
+        text (holdHeld(hbHold) ? `${label}, held` : hbHold.press != none ? `${label}, holding` : label) position="relative"
+      text hint id=`${id}-hint` testId=`${id}-hint`
+      if hbHold.press != none
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=hbEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+A task's millisecond interval is a literal (docs/contract-grammar.md, Components and actions), so a delay the caller gives is counted in an `every(frame, …)` task that runs while the button is pressed: a hold comes on the first frame at or after its time, and the fill grows from that task, since a CSS `transition` over the delay moves the driver's clock to its end ([DirectManipulation](../knowledge/exact.md)). Space and Enter keep their keydown's default from the button, so a short key press clicks once through `onClick` when it comes up and a held one doesn't, and Escape, which the hidden `aria-keyshortcuts` button takes wherever focus is while the button is pressed, reaches no key handler around it. `focusout` and `exactPage().hasFocus` going false cancel a press; a `contextmenu` while a finger or a pen presses is prevented, and so is every other the button hears, since Exact's web host prevents each `contextmenu` that reaches a handler (host/web-js/events.js, `onContextmenu`). The button carries upstream's `data-holding` while it is pressed, `data-held` once it holds and `--hold-delay`, its delay, for a style to read, the words declared in the app's app.json `data` ([KernelHelpers](../knowledge/exact.md)). `inputs` names the inputs that may press, as the Photo button takes only touch and pen and lets a mouse click through; `keys=false` leaves Space and Enter to the browser. A disabled button hears no lift, so disabling it ends a press under way as cancelled. The component owns tasks, so it can't be used under a `for` over data (`type-child-resource`). The hold app's checks hold and release with a mouse, a finger and the keyboard, cancel by the tolerance, Escape, focus leaving, the window losing focus and a cancel from the browser, keep the released click of a held or cancelled press from the page, take only touch and pen on one button, disable a button mid-press, read the press and the hold on the button and keep a touch's long press from opening the browser's menu, and the WebKit check holds on Playwright's clock. Its presses answer as upstream's `bindHold` does over a recorded corpus of presses, moves, keys, cancels, waits and clicks with delays of 300, 500 and 800 ms, repeats, tolerances and refused inputs, whose script and assistive clicks follow a wait after a release, since a `press` action can't tell such a click from the release's own ([exact-requests](exact-requests.md)).
+
+Not implemented in `bindHold`:
+
+- `-webkit-touch-callout: none`, which keeps iOS's callout closed during a long press: Exact refuses the property (`lower-unknown-attr`)
+- the browser's menu for a mouse's right-click on the button: Exact's web host prevents every `contextmenu` a handler hears, so the button keeps it closed for every input, where upstream keeps it closed only while a finger or a pen presses ([exact-requests](exact-requests.md))
+- a keydown another handler prevented, which Exact's `KeyboardEvent` doesn't say
+- a touch that isn't the primary one, which upstream ignores and Exact's `PointerEvent` doesn't tell apart while no other pointer is held
+- an `onHold` that stops the repeats by returning `false`: an action prop returns nothing, so the caller stops them by disabling the button
+- a hold button in each row of a `for` over data, since the component owns tasks
+
+## Repeat while a button is held
+
+hold.contract holds upstream's `bindRepeat` too, as a `RepeatState` over the hold's and transitions that give a `RepeatStep` with its effect, `step`, `end`, `step-end` or `click`, and the count. `repeatDown(state, button, pointerId, pointerType, x, y, now, allowed, bounds)` steps at once for a mouse and waits for a finger or a pen, which step at their lift or once held, so a scroll that starts on the button never steps; `bounds` is the button's `frame()` at the press, from `holdBounds(left, top, width, height)`, and `repeatMove` keeps the repeats waiting while the pointer is off it. `repeatTick(state, now, delay, interval, allowed)` steps once the press has lasted `delay` ms (`repeatDelay()`, 400) and then every `interval` ms (`repeatInterval()`, 60). `repeatKeyDown` steps at once for Space and Enter and repeats at the same pace however fast the keyboard repeats them; `repeatKeyUp`, `repeatUp`, `repeatCancel` and `repeatCanceled` end the press. `repeatClick(state, allowed)` steps once for a press with no pointer or key press behind it, such as a screen reader's or a script's; Contract's press has no `detail`, so `repeatDown` marks a pointer press and the click its release sends doesn't step again, and `repeatForget` clears the mark a task after the release.
+
+```contract
+use RepeatState, RepeatStep, holdBounds, holdKeys, holdSwallowed, holdTicking, repeatCancel, repeatCanceled, repeatClick, repeatDown, repeatForget, repeatIdle, repeatKeyDown, repeatKeyUp, repeatMove, repeatTick, repeatUp from "exact-ui-sdk/hold"
+
+component RepeatButton
+  props
+    id: string
+    label: string
+    delay: number
+    interval: number
+    keys: bool
+    disabled: bool
+    onStep: action
+    onEnd: action
+  resource rbPage = exactPage() as shape HoldPageFacts
+  state rbRep = repeatIdle()
+  state rbReleased = false
+  action rbDown(e: PointerEvent)
+    let rbF = frame(id)
+    rbStepped(repeatDown(rbRep, e.button, e.pointerId, e.pointerType, e.clientX, e.clientY, performanceNow(), not disabled, holdBounds(rbF.x, rbF.y, rbF.width, rbF.height)))
+    rbReleased = false
+  action rbMoved(e: PointerEvent)
+    rbStepped(repeatMove(rbRep, e.pointerId, e.pointerType, e.buttons, e.clientX, e.clientY, not disabled))
+  action rbLifted(e: PointerEvent)
+    rbReleased = true
+    rbStepped(repeatUp(rbRep, e.pointerId, not disabled))
+  action rbCanceled(e: PointerEvent)
+    rbReleased = true
+    rbStepped(repeatCancel(rbRep, e.pointerId, not disabled))
+  action rbEscaped()
+    rbStepped(repeatCanceled(rbRep, not disabled))
+  action rbLeft(e: FocusEvent)
+    rbStepped(repeatCanceled(RepeatState(rbRep, refusedKey=false), not disabled))
+  action rbKeyed(k: string, e: KeyboardEvent)
+    if keys and holdKeys().includes(k)
+      preventDefault()
+      rbStepped(repeatKeyDown(rbRep, k, holdKeys(), e.repeat, e.altKey, e.ctrlKey, e.metaKey, performanceNow(), not disabled))
+  action rbKeyedUp(k: string, e: KeyboardEvent)
+    if keys and holdKeys().includes(k)
+      preventDefault()
+      rbStepped(repeatKeyUp(rbRep, k, not disabled))
+  action rbStepped(rbSt: RepeatStep)
+    rbRep = rbSt.state
+    if rbSt.effect == "step" or rbSt.effect == "step-end" or rbSt.effect == "click"
+      onStep(rbSt.count, rbSt.input)
+    if rbSt.effect == "end" or rbSt.effect == "step-end" or rbSt.effect == "click"
+      onEnd(rbSt.count, rbSt.input)
+  action rbTicked()
+    rbStepped(repeatTick(rbRep, performanceNow(), delay, interval, not disabled))
+  action rbPressed()
+    rbStepped(repeatClick(rbRep, not disabled))
+  action rbForget()
+    rbRep = repeatForget(RepeatState(rbRep, hold=holdSwallowed(rbRep.hold)))
+    rbReleased = false
+  action rbMenu(e: PointerEvent)
+    if rbRep.hold.press != none and e.pointerType != "mouse"
+      preventDefault()
+  action rbSwitched()
+    let rbSt = repeatCanceled(rbRep, false)
+    if disabled and rbSt.effect == "end"
+      rbRep = rbSt.state
+      onEnd(rbSt.count, rbSt.input)
+  task rbRun when holdTicking(rbRep.hold)
+    every(frame, rbTicked)
+  task rbExpire when rbReleased and (rbRep.pressed or holdSwallows(rbRep.hold))
+    after(1, rbForget)
+  task rbAway when holdTicking(rbRep.hold) and not rbPage.hasFocus
+    after(1, rbEscaped)
+  task rbOff key=disabled
+    change(rbSwitched)
+  view
+    column position="relative" align-items="start"
+      button label id=id testId=id data-holding=(rbRep.hold.press != none ? some("") : none) data-held=(holdHeld(rbRep.hold) ? some("") : none) --hold-delay=some(`${delay}ms`) disabled=disabled touch-action="manipulation" user-select="none" pointerdown=rbDown pointermove=rbMoved pointerup=rbLifted pointercancel=rbCanceled key=rbKeyed keyup=rbKeyedUp focusout=rbLeft press=rbPressed contextmenu=rbMenu
+      if rbRep.hold.press != none
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=rbEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+`RepeatButton` is the same component as `HoldButton` around these transitions, with the same `data-holding`, `data-held` and `--hold-delay` and the same `contextmenu` guard, as upstream's `bindRepeat` presses through `bindHold`; `keys=false` leaves Space and Enter to the browser, whose click steps once a press. A first step whose caller moves focus away ends the press at the `focusout` that follows, so it repeats no more. The caller stops the repeats at a bound by disabling the button, as Zoom in does at 400%. NumberInput's step buttons keep stepping once a press ([Enter a number](#enter-a-number)), since a frame task would keep NumberInput out of the rows of a `for` over data. The hold app's checks step and repeat with a mouse, a finger and the keyboard, wait while the pointer is off the button, never step for a cancelled finger or one lifted off the button, stop at the release, at focus leaving, at a first step that moves focus and at the bound, keep a held pen's menu closed, read the press and the hold on the button, take keys left to the browser, step once for a script's click and not for the click after a press, and step for nothing while disabled. Its steps answer as upstream's `bindRepeat` does over the same recorded corpus; each repeat comes on the first frame at or after its time.
+
+Not implemented in `bindRepeat`:
+
+- an `onStep` that stops the repeats by returning `false`: the caller disables the button at its bound instead
+- a click another listener prevented, which Exact's press event doesn't say
+- repeats at their exact time: each comes on the first frame at or after it, up to a frame late
+
+## Pick a point on a pad
+
+[area.contract](area.contract) is upstream's `createArea` as values: an `AreaValue` (`x`, `y`) the caller owns and an `AreaAxis` (`min`, `max`, `step`, `label`) for each axis, `areaUnit(label)` for upstream's default of 0 to 1 in steps of 0.01. `areaAt(clientX, clientY, left, top, width, height, rtl, x, y)` is the value under a point on the pad, with y from the bottom and x following the writing direction; `areaSnapped(value, x, y)` holds it on each axis's grid without floating point noise, through number.contract's `snapToStep`. `areaKey(key, shiftKey, altKey, ctrlKey, metaKey, rtl, value, x, y)` is the keyboard's target: the arrows step each axis, Shift ten steps, Page Up and Page Down move y by a tenth of its range, and Home and End go to x's ends. `areaFraction(n, axis)` is a value's place on its axis, `areaStart` and `areaTop` the thumb's place as percentages, and `areaText(value, x, y)` upstream's value text, such as "Warmth 30%, Energy 80%".
+
+```contract
+use DragPointer, dragOwns, dragPress, dragTakes from "exact-ui-sdk/drag"
+use AreaAxis, AreaValue, areaAt, areaFraction, areaKey, areaSnapped, areaStart, areaText, areaTop from "exact-ui-sdk/area"
+
+component Pad
+  props
+    id: string
+    label: string
+    value: AreaValue
+    x: AreaAxis
+    y: AreaAxis
+    disabled: bool
+    direction: enum<"ltr", "rtl">
+    valueText: string
+    onChange: action
+    onCommit: action
+  state pdDrag: option<DragPointer> = none
+  state pdReason = "track-press"
+  state pdAsked: option<AreaValue> = none
+  state pdKeyFrom: option<AreaValue> = none
+  action pdDown(e: PointerEvent)
+    let pdF = frame(id)
+    let pdNext = areaSnapped(areaAt(e.clientX, e.clientY, pdF.x, pdF.y, pdF.width, pdF.height, direction == "rtl", x, y), x, y)
+    if e.button == 0 and dragTakes(pdDrag, e.pointerId, e.pointerType) and not disabled
+      pdDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, 0, false))
+      pdReason = "track-press"
+      pdAsked = none
+      preventDefault()
+      focus(`${id}-thumb`)
+      if pdNext != value
+        onChange(pdNext, "track-press")
+  action pdMoved(e: PointerEvent)
+    let pdF = frame(id)
+    let pdNext = areaSnapped(areaAt(e.clientX, e.clientY, pdF.x, pdF.y, pdF.width, pdF.height, direction == "rtl", x, y), x, y)
+    let pdTaken = match pdAsked { case some(v) => value != v, case none => false }
+    match pdDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          if pdTaken
+            pdReason = "drag"
+          if pdNext != value
+            pdAsked = some(value)
+            onChange(pdNext, "drag")
+          else
+            pdAsked = none
+      case none
+        pdDrag = none
+  action pdEnded(e: PointerEvent)
+    let pdTaken = match pdAsked { case some(v) => value != v, case none => false }
+    match pdDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          pdDrag = none
+          pdAsked = none
+          onCommit(value, pdTaken ? "drag" : pdReason)
+      case none
+        pdDrag = none
+  action pdStopped()
+    let pdTaken = match pdAsked { case some(v) => value != v, case none => false }
+    if disabled and pdDrag != none
+      pdDrag = none
+      pdAsked = none
+      onCommit(value, pdTaken ? "drag" : pdReason)
+  action pdKeySettled()
+    match pdKeyFrom
+      case some(v)
+        pdKeyFrom = none
+        if value != v
+          onCommit(value, "step-key")
+      case none
+        pdKeyFrom = none
+  action pdKeyed(k: string, e: KeyboardEvent)
+    pdKeySettled()
+    if not disabled
+      match areaKey(k, e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, direction == "rtl", value, x, y)
+        case some(t)
+          preventDefault()
+          if areaSnapped(t, x, y) != value
+            pdKeyFrom = some(value)
+            onChange(areaSnapped(t, x, y), "step-key")
+        case none
+          pdDrag = pdDrag
+  task pdDisabling key=disabled
+    change(pdStopped)
+  task pdKeySettle when pdKeyFrom != none
+    after(1, pdKeySettled)
+  view
+    box id=id testId=id position="relative" width="100%" box-sizing="border-box" height=160 border-radius=6 border="1px solid -exact-separator" background-color="-exact-fill" touch-action="none" user-select="none" pointerdown=pdDown pointermove=pdMoved pointerup=pdEnded pointercancel=pdEnded
+      box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=(disabled ? -1 : 0) aria-label=label aria-valuemin=x.min aria-valuemax=x.max aria-valuenow=value.x aria-valuetext=(valueText == "" ? areaText(value, x, y) : valueText) aria-disabled=disabled key=pdKeyed position="absolute" left=(direction == "rtl" ? "auto" : areaStart(value, x)) right=(direction == "rtl" ? areaStart(value, x) : "auto") top=areaTop(value, y) translate=(direction == "rtl" ? "50% -50%" : "-50% -50%") width=20 height=20 border-radius=10 box-sizing="border-box" border="2px solid Canvas" box-shadow="0px 0px 0px 1px CanvasText" background-color="AccentColor" --area-x=`${areaFraction(value.x, x)}` --area-y=`${areaFraction(value.y, y)}`
+```
+
+`Pad` jumps the thumb to a press and focuses it, keeping the press from moving focus elsewhere, follows the drag with no threshold, measuring the pad at each move as upstream's does, so a page scrolled mid-drag keeps the thumb under the pointer, and commits at the lift or a cancel with the reason of the last change the caller took, `track-press` or `drag`, as a slider reports: a drag move counts once the caller's value has changed by the next move or the lift. A key commits its change a task later, and only if the caller's value changed by then, with that value, as upstream commits a key only when `set` takes it. A keyed `change` task on `disabled` ends a drag at once and commits where it was, and a pad that leaves the page mid-drag commits nothing. The thumb is a `slider` named by the caller, reading both axes in its value text. The area app's checks press, drag, step with the keys, clamp, work in right to left with the caller's value text, disable mid-drag, remove the pad mid-drag, refuse a key and a drag and commit neither, drag after the page scrolls, drag with a finger and a pen, end a drag on the window's `blur` and set a value from code. Its keys, presses, drags and values set from code answer as upstream's `createArea` does over a recorded corpus of 500 on axes of different ranges and steps, in both directions.
+
+Not implemented in `createArea`:
+
+- the thumb's `aria-roledescription` "2D slider", which Exact doesn't map ([exact-requests](exact-requests.md))
+
+## Edit ranges on tracks
+
+[spans.contract](spans.contract) is upstream's `createSpans`, `isSpanFree` and `spansMessage` as values: the caller owns its ranges, `Span`s (`id`, `track`, `start`, `end`) in its own units, such as minutes from midnight, and the component keeps a `SpansDraft` (the id, the action, `draw`, `move` or `resize`, and the spans to show) while a pointer drags. `spansGrid(min, max, step, minSize, maxSize)` holds the range, its step, and the shortest and longest span, at least a step and at most the range for 0. `spansSnap(n, grid, mode)` puts a value on the step grid from `min`, by `round`, `floor` or `ceil`, without floating point noise; `spansFit(span, keep, grid)` holds a span in the range and the sizes, keeping its `start`, its `end` or its `size`. `isSpanFree(spans, span)` says whether a span overlaps none other on its track, and `spansAllowed(spans, span, overlap)` whether it may go there. `spansValueAt(frame, axis, rtl, x, y, grid)` is the value under a point on a track, from the track's `SpanTrackFrame`, along `y` or `x`, `x` from the right in right to left, and `spansTrackAt(frames, axis, x, y)` the track under a point, else the nearest across. A draw starts in the slot pressed, `spansDrawStart`, and `spansDrawn(base, at, v, grid)` follows the pointer from there either way; a press with no drag makes a span of the caller's size, `spansClicked`; a move keeps the offset where the span was grabbed, `spansMoved(span, track, v, grabbed, grid)`, and an edge resizes, `spansResized(span, edge, v, grid)`. `spansDrafted(draft, span, overlap)` puts a span in the draft, `none` when it would overlap another, so the draft stays where it was. `spansRebased(draft, now, moved, overlap)` is upstream's answer to the owner changing its spans mid-drag: the held span on the owner's spans, or `none`, ending the drag, when the owner removed it or put another where it would drop. `spansKey(span, key, shiftKey, altKey, ctrlKey, metaKey, axis, rtl, tracks, grid)` is the keyboard: along the track the arrows move a span a step and Shift with them moves its end, across they move it to the track before or after in `tracks`, and Delete or Backspace removes it; `spansKeyMoves` says whether a step changed it. `spanStyle(span, grid, axis, lane, lanes)` is upstream's style text, and `spanAlong`, `spanLength`, `spanAcross` and `spanBreadth` its parts as percentages; `spansLabel(span)` is upstream's default label and `spansMessage(type, label)` its messages ("Added …", "Deleted …", "Put back …").
+
+```contract
+use DragPointer, dragFollowed, dragListens, dragOwns, dragPress, dragReaches, dragTakes, dragThreshold from "exact-ui-sdk/drag"
+use Span, SpanTrackFrame, SpansDraft, SpansGrid, span, spanAlong, spanLength, spanTrackFrame, spansAllowed, spansClicked, spansDrafted, spansDrawStart, spansDrawn, spansFrameOf, spansKey, spansKeyMoves, spansMessage, spansMoved, spansOf, spansRebased, spansReplaced, spansResized, spansShown, spansTrackAt, spansValueAt from "exact-ui-sdk/spans"
+
+fn bookingId(id: string, s: string): string = `${id}-${encodeURIComponent(s)}`
+fn bookingClock(m: number): string = `${floor(m / 60)}:${m - floor(m / 60) * 60 < 10 ? "0" : ""}${m - floor(m / 60) * 60}`
+fn bookingName(s: Span): string = `${s.id}, ${s.track} ${bookingClock(s.start)} to ${bookingClock(s.end)}`
+fn bookingFrame(frames: SpanTrackFrame[], track: string): SpanTrackFrame = match spansFrameOf(frames, track) { case some(f) => f, case none => spanTrackFrame(track, 0, 0, 0, 0) }
+fn bookingAt(tracks: string[], track: string): string = `${max(0, tracks.indexOf(track)) * 100 / (tracks.length > 0 ? tracks.length : 1)}%`
+fn bookingBreadth(tracks: string[]): string = `${100 / (tracks.length > 0 ? tracks.length : 1)}%`
+fn bookingHint(axis: string): string = axis == "y" ? "Arrows move a booking, Shift with Up and Down moves its end, Left and Right move it to another day, Delete removes it." : "Arrows move a booking, Shift with Left and Right moves its end, Up and Down move it to another row, Delete removes it."
+fn bookingText(spans: Span[]): string = spans.map(s => `${s.id}:${s.track}:${s.start}:${s.end}`).join(",")
+
+component Bookings
+  props
+    id: string
+    label: string
+    tracks: string[]
+    spans: Span[]
+    grid: SpansGrid
+    size: number
+    axis: enum<"x", "y">
+    direction: enum<"ltr", "rtl">
+    overlap: bool
+    locked: string[]
+    made: string
+    onChange: action
+    onSay: action
+  state bkDrag: option<DragPointer> = none
+  state bkDraft: option<SpansDraft> = none
+  state bkMoved = false
+  state bkAction = ""
+  state bkKey = ""
+  state bkEdge = ""
+  state bkTrack = ""
+  state bkGrabbed = 0
+  state bkFrames: SpanTrackFrame[] = []
+  state bkBefore: Span[] = []
+  state bkFocus = ""
+  state bkSaid = ""
+  state bkSaidAction = ""
+  state bkSaidFrom: Span[] = []
+  action bkPress(e: PointerEvent, key: string, action: string, edge: string, track: string)
+    let frames = tracks.map(t => spanTrackFrame(t, frame(bookingId(id, t)).x, frame(bookingId(id, t)).y, frame(bookingId(id, t)).width, frame(bookingId(id, t)).height))
+    if e.button == 0 and dragTakes(bkDrag, e.pointerId, e.pointerType) and bkDraft == none
+      bkDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
+      bkMoved = false
+      bkAction = action
+      bkKey = key
+      bkEdge = edge
+      bkTrack = track
+      bkFrames = frames
+      bkBefore = spans
+      bkGrabbed = match spansOf(spans, key) { case some(s) => spansValueAt(bookingFrame(frames, s.track), axis, direction == "rtl", e.clientX, e.clientY, grid) - s.start, case none => 0 }
+  action bkSpanDown(key: string, edge: string, e: PointerEvent)
+    stopPropagation()
+    match spansOf(spans, key)
+      case some(s)
+        if not locked.includes(key)
+          bkPress(e, key, edge == "" ? "move" : "resize", edge, s.track)
+      case none
+        bkDrag = bkDrag
+  action bkTrackDown(track: string, e: PointerEvent)
+    bkPress(e, made, "draw", "", track)
+  action bkMovedTo(e: PointerEvent)
+    match bkDrag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+          bkDrag = some(dragFollowed(d, e.clientX, e.clientY))
+          bkFollow(match bkDraft { case some(x) => x, case none => SpansDraft(id=bkKey, action=bkAction, spans=spans) }, tracks.map(t => spanTrackFrame(t, frame(bookingId(id, t)).x, frame(bookingId(id, t)).y, frame(bookingId(id, t)).width, frame(bookingId(id, t)).height)), e.clientX, e.clientY, d.x, d.y)
+      case none
+        bkDrag = none
+  action bkFollow(cur: SpansDraft, frames: SpanTrackFrame[], x: number, y: number, px: number, py: number)
+    let at = spansDrawStart(bookingFrame(bkFrames, bkTrack), axis, direction == "rtl", px, py, grid)
+    let base = span(bkKey, bkTrack, at, at + grid.step)
+    let onTrack = match spansTrackAt(frames, axis, x, y) { case some(f) => f.track, case none => bkTrack }
+    let next = bkAction == "draw" ? spansDrawn(base, at, spansValueAt(bookingFrame(frames, bkTrack), axis, direction == "rtl", x, y, grid), grid) : match spansOf(spans, bkKey) { case some(s) => bkAction == "resize" ? spansResized(s, bkEdge, spansValueAt(bookingFrame(frames, s.track), axis, direction == "rtl", x, y, grid), grid) : spansMoved(s, onTrack, spansValueAt(bookingFrame(frames, onTrack), axis, direction == "rtl", x, y, grid), bkGrabbed, grid), case none => base }
+    match spansDrafted(cur, next, overlap)
+      case some(nd)
+        bkDraft = some(nd)
+        bkMoved = true
+      case none
+        bkDraft = some(cur)
+  action bkLifted(e: PointerEvent)
+    let was = bkDraft
+    match bkDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          bkDrag = none
+          bkDraft = none
+          if not d.started
+            bkClicked(d)
+          else
+            match was
+              case some(x)
+                if bkMoved
+                  bkCommit(x.spans, x.id, x.action, "drag")
+              case none
+                bkDrag = none
+      case none
+        bkDrag = none
+  action bkClicked(d: DragPointer)
+    let at = spansDrawStart(bookingFrame(bkFrames, bkTrack), axis, direction == "rtl", d.x, d.y, grid)
+    let s = spansClicked(span(bkKey, bkTrack, at, at + grid.step), at, size, grid)
+    if bkAction == "draw" and size > 0 and spansAllowed(spansReplaced(spans, s), s, overlap)
+      bkCommit(spansReplaced(spans, s), s.id, "draw", "drag")
+  action bkCommit(next: Span[], key: string, action: string, reason: string)
+    bkSaid = key
+    bkSaidAction = action
+    bkSaidFrom = spans
+    onChange(next, reason, action, key)
+  action bkSettled()
+    match spansOf(spans, bkSaid)
+      case some(s)
+        if bkSaidAction != "delete" and spansOf(bkSaidFrom, bkSaid) != some(s)
+          onSay(spansMessage(bkSaidAction, bookingName(s)))
+      case none
+        match spansOf(bkSaidFrom, bkSaid)
+          case some(s)
+            if bkSaidAction == "delete"
+              onSay(spansMessage("delete", bookingName(s)))
+          case none
+            bkSaid = ""
+    bkSaid = ""
+    bkSaidFrom = []
+  action bkEnded(e: PointerEvent)
+    match bkDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          bkCanceled()
+      case none
+        bkDrag = none
+  action bkCanceled()
+    match bkDrag
+      case some(d)
+        if d.started and bkAction != "draw"
+          onSay(spansMessage("cancel", match spansOf(bkBefore, bkKey) { case some(s) => bookingName(s), case none => bkKey }))
+      case none
+        bkDrag = none
+    bkDrag = none
+    bkDraft = none
+  action bkKeyed(key: string, k: string, e: KeyboardEvent)
+    match spansOf(spans, key)
+      case some(s)
+        let step = spansKey(s, k, e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, axis, direction == "rtl", tracks, grid)
+        if step.handled and bkDraft == none and not locked.includes(key)
+          preventDefault()
+          if step.action == "delete"
+            bkCommit(spans.filter(o => o.id != key), key, "delete", "remove-press")
+          else if spansKeyMoves(step, s) and spansAllowed(spansReplaced(spans, step.span), step.span, overlap)
+            bkCommit(spansReplaced(spans, step.span), key, step.action, "move-key")
+            if step.span.track != s.track
+              bkFocus = key
+      case none
+        bkDrag = bkDrag
+  action bkRefocus()
+    if bkFocus != ""
+      focus(bookingId(id, `span-${bkFocus}`))
+      bkFocus = ""
+  action bkRebase()
+    match bkDraft
+      case some(x)
+        match spansRebased(x, spans, bkMoved, overlap)
+          case some(nd)
+            bkDraft = some(nd)
+          case none
+            bkDrag = none
+            bkDraft = none
+      case none
+        if bkDrag != none and bkAction != "draw" and not spansHas(spans, bkKey)
+          bkDrag = none
+  task bkSettle when bkSaid != ""
+    after(1, bkSettled)
+  task bkRefocusing when bkFocus != ""
+    after(1, bkRefocus)
+  task bkRebasing key=bookingText(spans)
+    change(bkRebase)
+  view
+    box role="group" aria-label=label direction=direction position="relative"
+      box position="relative" height=(axis == "y" ? 600 : tracks.length * 48) touch-action="none" user-select="none"
+        for t, i in tracks key=t
+          box id=bookingId(id, t) testId=bookingId(id, t) role="group" aria-label=t position="absolute" left=(axis == "y" ? bookingAt(tracks, t) : "0%") width=(axis == "y" ? bookingBreadth(tracks) : "100%") top=(axis == "y" ? 0 : i * 48) height=(axis == "y" ? 600 : 44) box-sizing="border-box" border="1px solid -exact-separator" background-color="-exact-fill" pointerdown=bkTrackDown(t) pointermove=bkMovedTo pointerup=bkLifted pointercancel=bkEnded
+        for s in spansShown(spans, bkDraft) key=s.id
+          button s.id id=bookingId(id, `span-${s.id}`) aria-label=bookingName(s) testId=bookingId(id, `span-${s.id}`) aria-describedby=bookingId(id, "hint") position="absolute" left=(axis == "y" ? bookingAt(tracks, s.track) : (direction == "rtl" ? "auto" : spanAlong(s, grid))) right=(axis == "y" ? "auto" : (direction == "rtl" ? spanAlong(s, grid) : "auto")) width=(axis == "y" ? bookingBreadth(tracks) : spanLength(s, grid)) top=(axis == "y" ? spanAlong(s, grid) : `${max(0, tracks.indexOf(s.track)) * 48}px`) height=(axis == "y" ? spanLength(s, grid) : "44px") box-sizing="border-box" padding=1 overflow="hidden" font-size="min(-exact-caption2, 11px)" line-height=1.1 text-align="start" opacity=(locked.includes(s.id) ? 0.6 : 1) touch-action="none" pointerdown=bkSpanDown(s.id, "") pointermove=bkMovedTo pointerup=bkLifted pointercancel=bkEnded key=bkKeyed(s.id)
+            box testId=bookingId(id, `end-${s.id}`) aria-hidden=true position="absolute" left=(axis == "y" ? "0%" : (direction == "rtl" ? "0px" : "auto")) right=(axis == "y" ? "auto" : (direction == "rtl" ? "auto" : "0px")) bottom=0 top=(axis == "y" ? "auto" : "0px") width=(axis == "y" ? "100%" : "8px") height=(axis == "y" ? "8px" : "100%") cursor=(axis == "y" ? "ns-resize" : "ew-resize") touch-action="none" pointerdown=bkSpanDown(s.id, "end") pointermove=bkMovedTo pointerup=bkLifted pointercancel=bkEnded
+      text bookingHint(axis) id=bookingId(id, "hint") position="absolute" width=1 height=1 overflow="hidden" opacity=0
+      if (match bkDrag { case some(d) => dragListens(d), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=bkCanceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+`Bookings` draws its tracks side by side, or one under another for a horizontal timeline, and every booking in one keyed `for` placed by its track's place, so a booking moved to another day keeps its element and the pointer it holds ([DragHelpers](../knowledge/exact.md)). A press on a booking stops at it, so its track draws nothing, as upstream's track ignores presses on its spans; its end is a handle of its own. A keyed `change` task on the caller's spans rebases the draft whenever they change. A drop asks once, through `onChange` with its reason, action and id, and a task later reads the caller's spans and says what that booking is then, if it changed: what was added, moved or resized, or that it was deleted, so a refused change says nothing, as upstream announces only when `set` takes it; Escape, from the hidden button, puts a drag back and says so. A drag measures the tracks at each move, as upstream's does, so a page scrolled mid-drag drops where the pointer is, and a press on a booking the caller removes before the drag starts lets go of its pointer, so the next finger can drag. `made` is the id the next drawn booking takes, new for each draw, as upstream's `create` gives each span its own id; the page counts its draws for it. In a horizontal timeline from right to left a booking's end is its left edge, so its end handle sits there, and each timeline's hint names the keys that move along it, Shift with Up and Down on a vertical one and with Left and Right on a horizontal one. A booking moved to another track by the keys keeps focus. Each booking shows its id and reads its whole label. The spans app's checks move a booking across days, resize its end within the limits, cancel with Escape, draw and click to make bookings, step with the keys, refuse an overlap, keep the bookings the caller adds mid-drag, end a drag whose booking the caller removes or whose place it takes, make and say nothing for a press the browser takes over and make one booking for a tap after it, drag with a finger and a pen while a second finger presses, let a finger drag after the caller removes the booking another finger pressed, refuse a delete and a move and say nothing, drop where the pointer is after the page scrolls, make two bookings in an empty room, and make, step and resize bookings on a right-to-left timeline. Its keys, drags, draws, clicks, updates, removals, values and styles answer as upstream's `createSpans` and `isSpanFree` do over a recorded corpus of 700 on vertical and horizontal tracks, in both directions, with and without overlap, owner changes and sizes, and its messages are upstream's. A booking's keyboard move with its overlap test and a drag's step took one evaluation each over 10,000 bookings (probe, [DirectManipulation](../knowledge/exact.md)); the recipe draws every booking, so what the page can draw bounds it first. A drag near a track's edge can scroll it with [auto-scroll.contract](#scroll-while-dragging).
+
+Not implemented in `createSpans`:
+
+- `inset-inline-start` in `spanStyle`'s parts for the page to place a span by its writing direction: Contract refuses logical properties, so `Bookings` places a span from the left or the right by its `direction`
+- a key typed in a field inside a span left to the field: a key handler can't tell which element a key came from, so such a field's own key handler stops it
+
+Upstream's `stackSpans` lays overlapping spans side by side: each span takes the lowest lane free at its start, in order of start and, at one start, longest first, so a span that starts where another ends takes its lane, and the spans that overlap one another, directly or through others, share a lane count. Contract has no fold or recursion, so spans.contract works the lanes out in one-item `for` stages, one evaluation each: `spansStack(spans)` sorts the spans by track, start and length, each `spansStackLane(stack, lane)` places one lane, the chain of spans no lower lane takes, found by sorting and pointer jumping, and `spansStacked(stack)` gives each span its `SpanLane` (`id`, `lane`, `lanes`), in the order of the spans given, which `spanLaneAt(lanes, i)` reads and `spanStyle`, `spanAcross` and `spanBreadth` take. `Agenda` draws spans in their lanes that way:
+
+```contract
+use Span, SpansGrid, spanAlong, spanLaneAt, spanLength, spansStack, spansStackLane, spansStacked from "exact-ui-sdk/spans"
+
+fn agendaId(id: string, s: string): string = `${id}-${encodeURIComponent(s)}`
+fn agendaLeft(tracks: string[], track: string, lane: number, lanes: number): string = `${(max(0, tracks.indexOf(track)) + (lanes > 0 ? lane / lanes : 0)) * 100 / max(1, tracks.length)}%`
+fn agendaWidth(tracks: string[], lanes: number): string = `${100 / max(1, tracks.length) / max(1, lanes)}%`
+
+component Agenda
+  props
+    id: string
+    label: string
+    tracks: string[]
+    spans: Span[]
+    grid: SpansGrid
+  view
+    box role="group" aria-label=label position="relative" height=600
+      for t in tracks key=t
+        box testId=agendaId(id, t) position="absolute" left=agendaLeft(tracks, t, 0, 0) width=agendaWidth(tracks, 0) top=0 height=600 box-sizing="border-box" border="1px solid -exact-separator"
+      for st0 in [spansStack(spans)] key="stack"
+        for st1 in [spansStackLane(st0, 0)] key="lane-0"
+          for st2 in [spansStackLane(st1, 1)] key="lane-1"
+            for st3 in [spansStackLane(st2, 2)] key="lane-2"
+              for st4 in [spansStackLane(st3, 3)] key="lane-3"
+                for st5 in [spansStackLane(st4, 4)] key="lane-4"
+                  for st6 in [spansStackLane(st5, 5)] key="lane-5"
+                    for st7 in [spansStackLane(st6, 6)] key="lane-6"
+                      for st8 in [spansStackLane(st7, 7)] key="lane-7"
+                        for st9 in [spansStackLane(st8, 8)] key="lane-8"
+                          for st10 in [spansStackLane(st9, 9)] key="lane-9"
+                            for st11 in [spansStackLane(st10, 10)] key="lane-10"
+                              for st12 in [spansStackLane(st11, 11)] key="lane-11"
+                                for lanes in [spansStacked(st12)] key="lanes"
+                                  for s, i in spans key=s.id
+                                    text s.id testId=agendaId(id, `span-${s.id}`) position="absolute" left=agendaLeft(tracks, s.track, spanLaneAt(lanes, i).lane, spanLaneAt(lanes, i).lanes) width=agendaWidth(tracks, spanLaneAt(lanes, i).lanes) top=spanAlong(s, grid) height=spanLength(s, grid) box-sizing="border-box" padding=1 overflow="hidden" border="1px solid -exact-separator" background-color="-exact-fill"
+```
+
+The supported input is up to 12 lanes on a track, one stage each, and up to 1,400 spans in all, with distinct ids: 1,400 stacked into 12 lanes in a stage each, and 1,600 stopped the page, past the 65,536 list steps one evaluation may take (`EvaluationBudget` in the [Exact knowledge](../knowledge/exact.md)). A span past the twelfth lane gets `lanes` 0, which `spanStyle` and `spanBreadth` read as no lane, so it shows across its track. `Bookings` refuses overlaps and draws no lanes; a calendar whose bookings may overlap wraps its `for` over the shown spans in the same stages. The spans app's checks lay out upstream's example, stack 1,400 overlapping spans into 12 lanes and a row of 1,400 touching ones into one, and show a thirteenth span past the lanes across its track, and its stacks answer as upstream's `stackSpans` does over a recorded corpus of 500, `spans-stack-corpus.mjs`, on one to three tracks, with equal, touching and empty spans, up to 89 spans on one track and up to 12 lanes.
+
+## Preview a choice before keeping it
+
+Upstream's `createPreview` keeps a preview beside the chosen value, so the page shows the preview while there is one and the value otherwise, and choosing is a step of its own. In Exact the caller keeps both, and a component reports each preview through an action prop, as `PreviewPicker` does for a group of radio buttons: `previewShows(key, value, disabled)` is upstream's rule, nothing for the chosen option or a disabled one.
+
+```contract
+use DragPointer, dragOwns, dragPress, dragTakes from "exact-ui-sdk/drag"
+use RovingItem, rovingKey, rovingStop from "exact-ui-sdk/roving"
+
+fn previewId(id: string, key: string): string = `${id}-${encodeURIComponent(key)}`
+fn previewShows(key: string, value: string, disabled: string[]): string = key != "" and not disabled.includes(key) and key != value ? key : ""
+fn previewUnder(id: string, options: string[], hit: option<string>): string = match hit { case some(h) => match options.filter(o => previewId(id, o) == h).at(0) { case some(o) => o, case none => "" }, case none => "" }
+
+component PreviewPicker
+  props
+    id: string
+    label: string
+    options: string[]
+    value: string
+    preview: string
+    disabled: string[]
+    hover: bool
+    onPreview: action
+    onChoose: action
+    onSay: action
+  state pvDrag: option<DragPointer> = none
+  state pvFocused = ""
+  state pvSwallow = false
+  state pvReleased = false
+  state pvEscapedPointer = 0 - 1
+  state pvSaying = false
+  state pvKey = ""
+  state pvSaidFrom = ""
+  action pvShow(key: string, reason: string)
+    let next = previewShows(key, value, disabled)
+    if next != preview
+      pvSaying = next != "" and reason == "list-navigation"
+      pvSaidFrom = preview
+      onPreview(next, reason)
+  action pvSettled()
+    if pvSaying and preview != pvSaidFrom and preview != ""
+      onSay(`Previewing ${preview}. Enter to keep it.`)
+    pvSaying = false
+  action pvClear(reason: string)
+    if preview != ""
+      onPreview("", reason)
+  action pvChoose(key: string)
+    let target = key == "" ? preview : key
+    if target != "" and not disabled.includes(target)
+      onChoose(target)
+    pvClear("item-press")
+  action pvDown(key: string, e: PointerEvent)
+    pvReleased = false
+    pvSwallow = false
+    if e.pointerId == pvEscapedPointer
+      pvEscapedPointer = 0 - 1
+    if e.button == 0 and dragTakes(pvDrag, e.pointerId, e.pointerType)
+      pvDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, 0, false))
+      pvKey = key
+      pvShow(key, "item-hover")
+  action pvMoved(e: PointerEvent)
+    let under = previewUnder(id, options, elementFromPoint(e.clientX, e.clientY))
+    match pvDrag
+      case some(d)
+        if dragOwns(d, e.pointerId) and previewShows(under, value, disabled) != preview
+          pvShow(under, "item-hover")
+      case none
+        pvDrag = none
+  action pvLifted(e: PointerEvent)
+    let landed = previewUnder(id, options, elementFromPoint(e.clientX, e.clientY))
+    if e.pointerId == pvEscapedPointer
+      pvReleased = true
+      pvSwallow = true
+      pvEscapedPointer = 0 - 1
+    match pvDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          pvDrag = none
+          pvReleased = true
+          pvSwallow = true
+          if landed != "" and landed != value
+            pvChoose(landed)
+          else
+            pvClear(landed != "" ? "item-press" : "focus-out")
+      case none
+        pvDrag = none
+  action pvCanceled(e: PointerEvent)
+    match pvDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          pvDrag = none
+          pvClear("focus-out")
+      case none
+        pvDrag = none
+  action pvEscaped()
+    match pvDrag
+      case some(d)
+        pvEscapedPointer = d.pointer
+      case none
+        pvEscapedPointer = 0 - 1
+    pvDrag = none
+    pvClear("escape-key")
+  action pvKeyed(key: string, k: string, e: KeyboardEvent)
+    let next = rovingKey(options.map(o => RovingItem(key=o, disabled=false, focusable=true, preferred=false)), key, k, "horizontal", false, false, e.altKey, e.ctrlKey or e.metaKey)
+    if k == "Enter" or k == " "
+      preventDefault()
+      pvChoose(preview != "" ? preview : key)
+    else if k == "Escape" and preview != ""
+      preventDefault()
+      pvClear("escape-key")
+    else if next != ""
+      preventDefault()
+      pvFocused = next
+      focus(previewId(id, next))
+      pvShow(next, "list-navigation")
+  action pvPressed(key: string)
+    if pvSwallow
+      pvSwallow = false
+    else
+      pvChoose(key)
+  action pvHovered(key: string, on: bool)
+    if hover and pvDrag == none
+      if on
+        pvShow(key, "item-hover")
+      else
+        pvClear("item-hover")
+  action pvLeft(e: FocusEvent)
+    if pvDrag == none and not (match e.relatedTarget { case some(t) => t.startsWith(`${id}-`), case none => false })
+      pvClear("focus-out")
+  action pvDropped()
+    pvDrag = none
+    pvClear("focus-out")
+  action pvForget()
+    pvSwallow = false
+    pvReleased = false
+  task pvExpire when pvReleased and pvSwallow
+    after(1, pvForget)
+  task pvSettle when pvSaying
+    after(1, pvSettled)
+  task pvGone when pvDrag != none and not options.includes(pvKey)
+    after(1, pvDropped)
+  view
+    row id=id role="radiogroup" aria-label=label gap=4 flex-wrap="wrap" position="relative" touch-action="none"
+      for o in options key=o
+        button o id=previewId(id, o) testId=previewId(id, o) role="radio" aria-checked=(o == value) aria-disabled=disabled.includes(o) tabindex=(o == rovingStop(options.map(p => RovingItem(key=p, disabled=false, focusable=true, preferred=(p == value))), pvFocused) ? 0 : -1) user-select="none" pointerdown=pvDown(o) pointermove=pvMoved pointerup=pvLifted pointercancel=pvCanceled key=pvKeyed(o) press=pvPressed(o) hover=pvHovered(o) focusout=pvLeft
+      if pvDrag != none
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=pvEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+A press on an option previews it and the option holds the pointer, so `elementFromPoint` names the option under it as it slides; releasing over one chooses it and takes the click of that release, and releasing off them, Escape from the hidden button or a cancel from the browser puts the chosen one back, the release after Escape clicking nothing. An option the caller removes while a pointer slides from it ends the slide a task later and puts the chosen one back, since its lift no longer reaches the picker, so the next finger can slide. The arrows move focus through roving.contract and preview the option they reach, and a task later, if the caller shows that preview, say "Previewing Sans. Enter to keep it." with what it shows, as upstream announces only the keyboard previews `set` takes; Enter and Space choose the preview or the focused option, Escape clears the preview, and focus leaving the group clears it unless a pointer is sliding. With `hover`, a pointer over an option previews it and leaving puts the chosen one back. The radio buttons handle their own arrows, so the host's moves the choice on none. The preview app's checks slide with a mouse and a finger, cancel three ways, drive the keys, refuse a keyboard preview and say nothing, remove the font a finger slides from and choose with the next finger, hover the themes, and preview and keep nothing for the chosen and the disabled themes.
+
 ## Find an item by typing
 
 [typeahead.contract](typeahead.contract) finds an item as someone types, as upstream's `createTypeahead` does: typed characters build a query, and the next item whose label starts with it is the match. Pressing the same character again steps through the items that start with it, unless a label starts with the repeated characters, such as `Llama` for `ll`. Keep a `Typeahead` from `createTypeahead(timeout)` in state, 500 ms in upstream's default. In the key's action, `typeaheadSearch(typeahead, key, labels, current, performanceNow())` gives a `TypeaheadMatch`, the next `typeahead` to keep and the `index` of the match in `labels`, or -1; `current` is the index of the item focus is on, or -1. The search needs no timer: it compares each key's time with the last one's, so a query has ended once `timeout` has passed ([ListboxKeys](../knowledge/exact.md)). `typeaheadActive(typeahead, performanceNow())` says whether a query is in progress, so Space continues it rather than activating the item, and `typeaheadReset(typeahead)` ends it, for Escape.
@@ -5862,9 +6997,9 @@ pnpm --filter @musefunnel/calliope run test:web
 
 For a standalone SDK checkout, set `EXACT` to the prepared Expo Exact checkout and run `bun test-web.mjs` from the package directory. Each fixture imports its subject by package name in an isolated temporary app. The harness writes the app's app.json; a fixture that holds an app.json of its own gives it its `data` list, the `data-*` words its pages write, as the attrs app's does. `--fixture <directory>` names the app to run, a directory holding `app.contract`, and defaults to `test`; a directory without one runs, in name order, each directory in it that has one, so the SDK's `test:web` runs every app under [test/](test) and Calliope's runs its one `test` app.
 
-The SDK's tests live in one small Exact app for each component or helper file, `test/<file>/` (accordion, alert-dialog, announce, attrs, auto-scroll, autocomplete, avatar, button, calendar, carousel, cell-range, change, checkbox, collapsible, color-math, color-picker, combobox, command, date, date-input, date-picker, dialog, drag, drawer, field, file-input, focus, grid-focus, hover-card, image-cropper, input, input-hints, input-history, label, lasso, listbox, locale, menu, menubar, meter, navigation-menu, nested-navigation-menu, number, number-input, otp-input, pagination, password-input, popover, preferences, progress, radio, rating, reorder, resizable, roving, scroll-area, segmented-control, select, selection, separator, shortcuts, slider, spatial, switch, tabs, text-match, textarea, time-input, timeline, toast, toggle, token-input, toolbar, tooltip, transfer, tree, tree-collection, tree-reorder, trigger-menu, typeahead, undo and waterfall), and in `test/together/`; `test/preferences-server/` holds the colour scheme recipe and `test/popover-server/` the sheet recipe, each on a `render=request` route, which their checks render on the server through Exact's host/web-js/render.mjs `pageServer`, apart from the browser; `test/popup-recipes/` holds the popup, backdrop, position, arrow and layer recipes and `test/popup-reasons/` the task and people recipes, whose callers hear each change with its reason, apart from the popover app so that each app's files stay small; `test/long-lists/` holds the virtualized list and log recipes, `test/listbox-recipes/` the highlight recipe over Combobox, Listbox and VirtualizedListbox, `test/list-editing/` the wheel and editing recipes, and `test/drag-preview/` the recipe of a dragged copy. Each app has its own root component holding only its pages' state and their own timers, such as the toast pages' promise that settles after 300 ms, while the SDK's ToastRegion, Announcements, TooltipGroup, HoverCardGroup, NavigationMenuGroup and NavigationSubmenuGroup run their own clocks, plus its web tests in `app.test.contract`, its accessibility checks in `app.ax.mjs` and only the assets, string tables and corpora they use. The apps import the SDK through package subpaths, `exact-ui-sdk/<file>` from the `exports` in [package.json](package.json), so each compiles only the files it reaches; `together` imports 282 names, at least one from every file, from `exact-ui-sdk` itself, so index.contract compiles there and a re-export dropped from among them breaks its build. A test or check lives in the app of the component, helper or entry point that compatibility.json lists it under, or that its name starts with when none does; a recipe's live in the app of the file its section works with, input-history for `isComposing`, grid-focus for `byCell` and locale for `pageLocale` and `userLocale`, preferences for the storage, preference, colour scheme, viewport and pointer kind recipes, attrs for the component, element, live state, direct attribute and CSS recipes, whose examples use attrs.contract's helpers, change for the change, commit, dispatch, source and controller recipes, popup-recipes for the popup, backdrop, position, arrow and layer recipes and popup-reasons for the task and people recipes, whose examples use popover.contract's placement functions, popover-server for the sheet recipe's page rendered for each request, cell-range for `byCellRange`, long-lists for `createVirtualizer` and `createStickToBottom`, listbox-recipes for `createListbox`, list-editing for `bindScrollPicker` and `createInlineEdit`, reorder for `settleDraft` and drag-preview for `bindDragPreview`; one listed under several lives in the app of the one whose file imports the others' files, as Field imports Input, or in the app of the file that defines them all, and otherwise in `together`. An app holds every page its tests open and compiles whatever those pages render, so toast's app also compiles Dialog and Button, dialog's holds fields, radio groups, alert dialogs and OTP inputs in its dialogs, and the alert-dialog, button, field, input, label and otp-input apps, whose tests start on the first page, render it whole as the single fixture did: every page button, then a question queue, a sign-in form with its dialogs and command buttons, code inputs and labelled controls, then the last action; so those six apps compile the same six files, alert-dialog, button, field, input, label and otp-input, and the field app Radio too. The other apps' first page holds only their own page buttons and the last action. Only the toast app and `together` render the toast region, empty until a toast is shown; the checks and tests of the other apps were read for any outcome an empty region could change (a lookup, a count, a findings or tree read, a Tab sequence or a live-region query), and none was found. `together` holds what reads several components' pages at once: the same whole first page, for the at-rest accessibility check, the largest-text check over it, the Field and OTP Input label checks and Field and Button driven by role; the dialog opened from a menu; and the check of console and page errors. A check's `wait(ms)` moves the driver's clock 16 ms at a time, so successive ticks of one frame task, 1000/60 ms apart, fall in separate steps and reach the page in tasks of their own, as a browser's frames do; writes that different tasks or timers make within one 16 ms step still share a task. One `clock +<ms>` jump commits every tick inside it in one task unless a request in flight makes it wait, as Exact's agent docs say, so a page's MutationObserver sees only the last of the writes within it: with the whole jump taken at once, the toast app's announcement checks, whose region one frame task clears and writes again 100 ms later, heard only the last text, and carousel and waterfall checks failed too (`AgentClockFrames` in the [Exact knowledge](../knowledge/exact.md)).
+The SDK's tests live in one small Exact app for each component or helper file, `test/<file>/` (accordion, alert-dialog, announce, area, attrs, auto-scroll, autocomplete, avatar, button, calendar, carousel, cell-range, change, checkbox, collapsible, color-math, color-picker, combobox, command, date, date-input, date-picker, dialog, drag, drawer, field, file-input, focus, grid-focus, hold, hover-card, image-cropper, input, input-hints, input-history, label, lasso, listbox, locale, menu, menubar, meter, move, navigation-menu, nested-navigation-menu, number, number-input, otp-input, pagination, password-input, popover, preferences, progress, radio, rating, reorder, resizable, resize, roving, scroll-area, segmented-control, select, selection, separator, shortcuts, slider, spans, spatial, swipe-actions, switch, tabs, text-match, textarea, time-input, timeline, toast, toggle, token-input, toolbar, tooltip, transfer, tree, tree-collection, tree-reorder, trigger-menu, typeahead, undo and waterfall), and in `test/together/`; `test/preferences-server/` holds the colour scheme recipe and `test/popover-server/` the sheet recipe, each on a `render=request` route, which their checks render on the server through Exact's host/web-js/render.mjs `pageServer`, apart from the browser; `test/popup-recipes/` holds the popup, backdrop, position, arrow and layer recipes and `test/popup-reasons/` the task and people recipes, whose callers hear each change with its reason, apart from the popover app so that each app's files stay small; `test/long-lists/` holds the virtualized list and log recipes, `test/listbox-recipes/` the highlight recipe over Combobox, Listbox and VirtualizedListbox, `test/list-editing/` the wheel and editing recipes, `test/drag-preview/` the recipe of a dragged copy, and `test/preview/` the recipe of a preview before a choice. Each app has its own root component holding only its pages' state and their own timers, such as the toast pages' promise that settles after 300 ms, while the SDK's ToastRegion, Announcements, TooltipGroup, HoverCardGroup, NavigationMenuGroup and NavigationSubmenuGroup run their own clocks, plus its web tests in `app.test.contract`, its accessibility checks in `app.ax.mjs` and only the assets, string tables and corpora they use. The apps import the SDK through package subpaths, `exact-ui-sdk/<file>` from the `exports` in [package.json](package.json), so each compiles only the files it reaches; `together` imports 295 names, at least one from every file, from `exact-ui-sdk` itself, so index.contract compiles there and a re-export dropped from among them breaks its build. A test or check lives in the app of the component, helper or entry point that compatibility.json lists it under, or that its name starts with when none does; a recipe's live in the app of the file its section works with, input-history for `isComposing`, grid-focus for `byCell` and locale for `pageLocale` and `userLocale`, preferences for the storage, preference, colour scheme, viewport and pointer kind recipes, attrs for the component, element, live state, direct attribute and CSS recipes, whose examples use attrs.contract's helpers, change for the change, commit, dispatch, source and controller recipes, popup-recipes for the popup, backdrop, position, arrow and layer recipes and popup-reasons for the task and people recipes, whose examples use popover.contract's placement functions, popover-server for the sheet recipe's page rendered for each request, cell-range for `byCellRange`, long-lists for `createVirtualizer` and `createStickToBottom`, listbox-recipes for `createListbox`, list-editing for `bindScrollPicker` and `createInlineEdit`, reorder for `settleDraft`, drag-preview for `bindDragPreview` and preview for `createPreview`; one listed under several lives in the app of the one whose file imports the others' files, as Field imports Input, or in the app of the file that defines them all, and otherwise in `together`. An app holds every page its tests open and compiles whatever those pages render, so toast's app also compiles Dialog and Button, dialog's holds fields, radio groups, alert dialogs and OTP inputs in its dialogs, and the alert-dialog, button, field, input, label and otp-input apps, whose tests start on the first page, render it whole as the single fixture did: every page button, then a question queue, a sign-in form with its dialogs and command buttons, code inputs and labelled controls, then the last action; so those six apps compile the same six files, alert-dialog, button, field, input, label and otp-input, and the field app Radio too. The other apps' first page holds only their own page buttons and the last action. Only the toast app and `together` render the toast region, empty until a toast is shown; the checks and tests of the other apps were read for any outcome an empty region could change (a lookup, a count, a findings or tree read, a Tab sequence or a live-region query), and none was found. `together` holds what reads several components' pages at once: the same whole first page, for the at-rest accessibility check, the largest-text check over it, the Field and OTP Input label checks and Field and Button driven by role; the dialog opened from a menu; and the check of console and page errors. A check's `wait(ms)` moves the driver's clock 16 ms at a time, so successive ticks of one frame task, 1000/60 ms apart, fall in separate steps and reach the page in tasks of their own, as a browser's frames do; writes that different tasks or timers make within one 16 ms step still share a task. One `clock +<ms>` jump commits every tick inside it in one task unless a request in flight makes it wait, as Exact's agent docs say, so a page's MutationObserver sees only the last of the writes within it: with the whole jump taken at once, the toast app's announcement checks, whose region one frame task clears and writes again 100 ms later, heard only the last text, and carousel and waterfall checks failed too (`AgentClockFrames` in the [Exact knowledge](../knowledge/exact.md)).
 
-Some examples in this README are checked as written: an app whose directory holds a `readme-snippets.json`, a list of `{ "section", "block" }` naming a section's heading and the example's place in it from 0, holds each such example's lines, apart from its `use` lines, unchanged in its `app.contract`, with every name the example's `use` lines import, and `catalog:check` refuses a README or an app in which they differ ([readme-snippets.mjs](readme-snippets.mjs)). `test/readme-lists/` holds this way the examples of editing in place, the wheel, a log that follows its end, selection, the lasso, the cell range and copying and pasting cells, and its checks drive them; the drag, reorder, tree-reorder, transfer, auto-scroll and drag-preview apps hold the example of their own section and drive it.
+Some examples in this README are checked as written: an app whose directory holds a `readme-snippets.json`, a list of `{ "section", "block" }` naming a section's heading and the example's place in it from 0, holds each such example's lines, apart from its `use` lines, unchanged in its `app.contract`, with every name the example's `use` lines import, and `catalog:check` refuses a README or an app in which they differ ([readme-snippets.mjs](readme-snippets.mjs)). `test/readme-lists/` holds this way the examples of editing in place, the wheel, a log that follows its end, selection, the lasso, the cell range and copying and pasting cells, and its checks drive them; the drag, reorder, tree-reorder, transfer, auto-scroll, drag-preview, move, resize, swipe-actions, area, spans and preview apps hold the example of their own section, and the hold app those of pressing and holding and of repeating while held, and drive them.
 
 `--grep <text>` (`pnpm --filter exact-ui-sdk run test:web -- --grep select`) runs only the web tests and checks whose names contain the text, ignoring case, in every app the run covers, and fails when none in any of them do; under Bazel each app is its own test, so there an app with no match runs nothing and passes, and a misspelt `--grep` passes every app. A run of part of an app's web tests, by `--grep` or a shard, keeps only the chosen `test` blocks of its `app.test.contract`, so it fails while another `*.test.contract` sits beside that file or a top-level line other than `test` follows its first test; an unfiltered run in one shard leaves every test file to Exact, and an app without one runs no `test web`. From the monorepo root, `pnpm run test:browser` runs each app as its own Bazel test (`//product/runtime/exact-ui-sdk:<app>`, otp-input in three shards and toast in two) and reuses an app's passing result while its declared inputs are unchanged: its directory under `test/`, the .contract files it reaches, package.json, test-web.mjs and the pinned Exact commit, so a change to one component reruns only the apps that compile it, `together` among them. `node product/tooling/bazel.mjs test //product/runtime/exact-ui-sdk:<app>` runs one app, and `--test_arg=--grep --test_arg=<text>` narrows a run the same way; the setup and limits are in the [Bazel design](../../knowledge/bazel-builds.md).
 

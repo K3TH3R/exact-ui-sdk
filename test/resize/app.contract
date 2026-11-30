@@ -1,0 +1,250 @@
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragTakes, dragThreshold from "exact-ui-sdk/drag"
+use ResizeBox, ResizeDraft, ResizeItem, ResizeLimits, ResizeNudge, resizeAtMost, resizeBox, resizeBoxOf, resizeCursor, resizeDraftOf, resizeDragging, resizeFitted, resizeItem, resizeKeeping, resizeLimits, resizeMessage, resizeNudge, resizeOf, resizeSet, resizeShown, resizeSnapped, resizeWithin from "exact-ui-sdk/resize"
+use Announcements, Announcer, announce, announcer from "exact-ui-sdk/announce"
+
+component Fixture
+  state page = "all"
+  state said = announcer()
+  action showPage(name: string)
+    page = name
+  action say(text: string)
+    said = announce(said, text, "assertive", performanceNow())
+  action heard(next: Announcer)
+    said = next
+  view
+    column testId="page-root"
+      Announcements(id="resize-announcements", announcer=said, onChange=heard)
+      if page == "resize"
+        ResizePage(onSay=say)
+      else if page == "resize-corpus"
+        CorpusPage()
+      else
+        button "Resize page" testId="page-resize" press=showPage("resize")
+        button "Resize corpus page" testId="page-resize-corpus" press=showPage("resize-corpus")
+
+fn frameId(key: string): string = `frame-${encodeURIComponent(key)}`
+fn frameHandles(): string[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"]
+fn frameHandleName(h: string): string = h == "n" ? "top" : h == "s" ? "bottom" : h == "e" ? "right" : h == "w" ? "left" : h == "ne" ? "top right" : h == "nw" ? "top left" : h == "se" ? "bottom right" : "bottom left"
+fn frameAt(h: string, side: string, other: string): string = h.includes(side) ? "0%" : h.includes(other) ? "100%" : "50%"
+
+component Frames
+  props
+    label: string
+    items: ResizeItem[]
+    limits: ResizeLimits
+    disabled: string[]
+    step: number
+    largeStep: number
+    scale: number
+    onChange: action
+    onSay: action
+  state frDrag: option<DragPointer> = none
+  state frDraft: option<ResizeDraft> = none
+  state frGrabKey = ""
+  state frGrabHandle = ""
+  state frFrom = resizeBoxOf(0, 0, 0, 0)
+  state frSaidKey = ""
+  state frSaidHandle = ""
+  state frBefore: ResizeItem[] = []
+  action frDown(key: string, handle: string, e: PointerEvent)
+    if handle != "move"
+      stopPropagation()
+    if e.button == 0 and dragTakes(frDrag, e.pointerId, e.pointerType) and not disabled.includes(key)
+      match resizeOf(items, key)
+        case some(b)
+          frDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
+          frDraft = none
+          frGrabKey = key
+          frGrabHandle = handle
+          frFrom = b
+        case none
+          frDrag = none
+  action frMoved(e: PointerEvent)
+    match frDrag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          frLifted(e)
+        else if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+          frDrag = some(dragFollowed(d, e.clientX, e.clientY))
+          frDraft = some(resizeDraftOf(frGrabKey, frGrabHandle, frFrom, d.x, d.y, e.clientX, e.clientY, scale, limits, e.shiftKey))
+      case none
+        frDrag = none
+  action frLifted(e: PointerEvent)
+    let frWas = frDraft
+    match frDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          frDrag = none
+          frDraft = none
+          match frWas
+            case some(r)
+              frChanged(r.key, r.handle, resizeSnapped(r.box, step), "drag")
+            case none
+              frDraft = none
+      case none
+        frDrag = none
+  action frChanged(key: string, handle: string, next: ResizeBox, reason: string)
+    match resizeOf(items, key)
+      case some(b)
+        if next != b
+          frBefore = items
+          frSaidKey = key
+          frSaidHandle = handle
+          onChange(resizeSet(items, key, next), reason)
+      case none
+        frDrag = none
+  action frCanceled(e: PointerEvent)
+    match frDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          frDrag = none
+          frDraft = none
+      case none
+        frDrag = none
+  action frEscaped()
+    frDrag = none
+    frDraft = none
+  action frSettled()
+    match resizeOf(items, frSaidKey)
+      case some(b)
+        if resizeOf(frBefore, frSaidKey) != some(b)
+          onSay(resizeMessage(frSaidKey, frSaidHandle, b))
+      case none
+        frBefore = []
+    frSaidKey = ""
+    frBefore = []
+  action frKeyed(key: string, handle: string, k: string, e: KeyboardEvent)
+    let n = resizeNudge(k, handle, e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, step, largeStep)
+    if handle != "move" and (n.handled or resizeNudge(k, "move", e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, step, largeStep).handled)
+      stopPropagation()
+    if n.handled
+      preventDefault()
+      if not disabled.includes(key)
+        match resizeOf(items, key)
+          case some(b)
+            frChanged(key, handle, resizeFitted(b, handle, n.dx, n.dy, limits, false), "resize-key")
+          case none
+            frDrag = none
+  task frSettle when frSaidKey != ""
+    after(1, frSettled)
+  task frGone when frDrag != none and resizeOf(items, frGrabKey) == none
+    after(1, frEscaped)
+  view
+    box role="group" aria-label=label position="relative" width=320 height=200 scale=scale transform-origin="0px 0px" border="1px solid -exact-separator" background-color="-exact-fill" user-select="none"
+      for it in items key=it.key
+        for b in [resizeShown(frDraft, it.key, it.box)] key=it.key
+          box id=frameId(it.key) testId=frameId(it.key) role="group" aria-label=`${it.key}, ${round(b.width)} by ${round(b.height)}` tabindex=0 position="absolute" --resize-x=(resizeDragging(frDraft, it.key) != "" ? some(`${b.x}px`) : none) --resize-y=(resizeDragging(frDraft, it.key) != "" ? some(`${b.y}px`) : none) --resize-width=(resizeDragging(frDraft, it.key) != "" ? some(`${b.width}px`) : none) --resize-height=(resizeDragging(frDraft, it.key) != "" ? some(`${b.height}px`) : none) left=b.x top=b.y width=b.width height=b.height box-sizing="border-box" border="2px solid AccentColor" opacity=(disabled.includes(it.key) ? 0.6 : 1) cursor="move" touch-action="none" pointerdown=frDown(it.key, "move") pointermove=frMoved pointerup=frLifted pointercancel=frCanceled key=frKeyed(it.key, "move")
+            for h in frameHandles() key=h
+              button data-resize-handle=h id=`${frameId(it.key)}-${h}` testId=`${frameId(it.key)}-${h}` aria-label=`Resize ${it.key} ${frameHandleName(h)}` position="absolute" left=frameAt(h, "w", "e") top=frameAt(h, "n", "s") translate="-50% -50%" width=14 height=14 padding=0 border="1px solid AccentColor" background-color="-exact-background" cursor=resizeCursor(h) touch-action="none" pointerdown=frDown(it.key, h) pointermove=frMoved pointerup=frLifted pointercancel=frCanceled key=frKeyed(it.key, h)
+      if (match frDrag { case some(d) => dragListens(d), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=frEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+fn cropLimits(locked: bool): ResizeLimits = locked ? resizeKeeping(resizeAtMost(resizeWithin(resizeLimits(96, 54), 0, 0, 320, 200), 256, 144), 16 / 9) : resizeWithin(resizeLimits(60, 40), 0, 0, 320, 200)
+fn desktopLimits(): ResizeLimits = resizeWithin(resizeLimits(60, 40), 0, 0, 320, 200)
+fn itemsText(items: ResizeItem[]): string = items.map(i => `${i.key} ${i.box.x},${i.box.y} ${i.box.width}x${i.box.height}`).join("; ")
+
+component ResizePage
+  props
+    onSay: action
+  state crop = [resizeItem("Frame", resizeBoxOf(100, 60, 128, 72))]
+  state windows = [resizeItem("Mail", resizeBoxOf(20, 20, 160, 100)), resizeItem("Notes", resizeBoxOf(200, 100, 100, 80)), resizeItem("Clock", resizeBoxOf(210, 10, 80, 60))]
+  state locked = false
+  state refusing = false
+  state snapping = false
+  state changes = 0
+  state reasons = ""
+  state escapes = 0
+  state says = 0
+  action cropped(next: ResizeItem[], reason: string)
+    changes = changes + 1
+    reasons = `${reasons}${reasons == "" ? "" : " "}${reason}`
+    if snapping
+      crop = next.map(i => resizeItem(i.key, ResizeBox(i.box, width=round(i.box.width / 10) * 10)))
+    else if not refusing
+      crop = next
+  action moved(next: ResizeItem[], reason: string)
+    changes = changes + 1
+    reasons = `${reasons}${reasons == "" ? "" : " "}${reason}`
+    windows = next
+  action said(text: string)
+    says = says + 1
+    onSay(text)
+  action lock(on: bool)
+    locked = on
+  action refuse()
+    refusing = not refusing
+  action snap()
+    snapping = not snapping
+  action close()
+    windows = windows.filter(i => i.key != "Mail")
+  action maximize()
+    let next = resizeBoxOf(0, 0, 320, 200)
+    moved(resizeSet(windows, "Mail", next), "imperative")
+    onSay(resizeMessage("Mail", "se", next))
+  action grow()
+    match resizeOf(windows, "Mail")
+      case some(b)
+        let next = resizeBox(b, "se", 40, 40, desktopLimits())
+        if next != b
+          moved(resizeSet(windows, "Mail", next), "imperative")
+          onSay(resizeMessage("Mail", "se", next))
+      case none
+        refusing = refusing
+  action escaped(k: string, e: KeyboardEvent)
+    if k == "Escape"
+      escapes = escapes + 1
+  view
+    column gap=8 testId="resize-page" key=escaped
+      Frames(label="Crop", items=crop, limits=cropLimits(locked), disabled=[], step=4, largeStep=0, scale=1, onChange=cropped, onSay=said)
+      row gap=8 flex-wrap="wrap" align-items="center"
+        input type="checkbox" id="resize-lock" testId="resize-lock" aria-label="Keep 16:9" checked=locked change=lock
+        text "Keep 16:9"
+        button (refusing ? "Accept changes" : "Refuse changes") testId="resize-refuse" press=refuse
+        button (snapping ? "Keep widths" : "Snap widths to 10") testId="resize-snap" press=snap
+      Frames(label="Desktop", items=windows, limits=desktopLimits(), disabled=["Notes"], step=1, largeStep=16, scale=0.75, onChange=moved, onSay=said)
+      row gap=8 flex-wrap="wrap"
+        button "Maximize Mail" testId="resize-maximize" press=maximize
+        button "Grow Mail" testId="resize-grow" press=grow
+        button "Close Mail" testId="resize-close" press=close
+      text itemsText(crop) testId="resize-crop"
+      text itemsText(windows) testId="resize-windows"
+      text `${changes} ${reasons}` testId="resize-changes"
+      text `${escapes}` testId="resize-escapes"
+      text `${says}` testId="resize-says"
+
+fn rcField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn rcNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn rcPart(text: string, sep: string, k: number): string = match text.split(sep).at(k) { case some(p) => p, case none => "" }
+fn rcBox(text: string): ResizeBox = resizeBoxOf(rcNumber(rcPart(text, ":", 0)), rcNumber(rcPart(text, ":", 1)), rcNumber(rcPart(text, ":", 2)), rcNumber(rcPart(text, ":", 3)))
+fn rcText(b: ResizeBox): string = `${b.x}:${b.y}:${b.width}:${b.height}`
+fn rcLimits(text: string): ResizeLimits = rcLimitsAspect(rcLimitsBounds(rcLimitsMax(rcLimitsMin(rcPart(text, ";", 0)), rcPart(text, ";", 1)), rcPart(text, ";", 2)), rcPart(text, ";", 3))
+fn rcLimitsMin(min: string): ResizeLimits = min == "" ? resizeLimits(1, 1) : resizeLimits(rcNumber(rcPart(min, ":", 0)), rcNumber(rcPart(min, ":", 1)))
+fn rcLimitsMax(l: ResizeLimits, max: string): ResizeLimits = max == "" ? l : resizeAtMost(l, rcNumber(rcPart(max, ":", 0)), rcNumber(rcPart(max, ":", 1)))
+fn rcLimitsBounds(l: ResizeLimits, b: string): ResizeLimits = b == "" ? l : resizeWithin(l, rcNumber(rcPart(b, ":", 0)), rcNumber(rcPart(b, ":", 1)), rcNumber(rcPart(b, ":", 2)), rcNumber(rcPart(b, ":", 3)))
+fn rcLimitsAspect(l: ResizeLimits, a: string): ResizeLimits = a == "" ? l : resizeKeeping(l, rcNumber(a))
+fn rcArg(line: string, k: number): string = rcPart(rcField(line, 6), ";", k)
+fn rcSaid(before: ResizeBox, after: ResizeBox, handle: string, reason: string, handled: string, draft: string): string = after == before ? `${rcText(after)} | - | - | ${handled} | ${draft}` : `${rcText(after)} | ${resizeMessage("Frame", handle, after)} | ${reason} | ${handled} | ${draft}`
+fn rcBy(line: string, b: ResizeBox, l: ResizeLimits): string = rcSaid(b, resizeFitted(b, rcArg(line, 0), rcNumber(rcArg(line, 1)), rcNumber(rcArg(line, 2)), l, false), rcArg(line, 0), "imperative", "-", "-")
+fn rcKey(line: string, b: ResizeBox, l: ResizeLimits): string = rcNudged(line, b, l, resizeNudge(rcArg(line, 1), rcArg(line, 0), rcArg(line, 2) == "1", rcArg(line, 3) == "1", false, false, rcNumber(rcField(line, 3)), rcNumber(rcField(line, 4))))
+fn rcNudged(line: string, b: ResizeBox, l: ResizeLimits, n: ResizeNudge): string = n.handled ? rcSaid(b, resizeFitted(b, rcArg(line, 0), n.dx, n.dy, l, false), rcArg(line, 0), "resize-key", "true", "-") : rcSaid(b, b, "", "", "false", "-")
+fn rcReached(line: string): bool = max(rcNumber(rcArg(line, 3)) - rcNumber(rcArg(line, 1)), rcNumber(rcArg(line, 1)) - rcNumber(rcArg(line, 3))) >= dragThreshold() or max(rcNumber(rcArg(line, 4)) - rcNumber(rcArg(line, 2)), rcNumber(rcArg(line, 2)) - rcNumber(rcArg(line, 4))) >= dragThreshold()
+fn rcDraft(line: string, b: ResizeBox, l: ResizeLimits): ResizeDraft = resizeDraftOf("a", rcArg(line, 0), b, rcNumber(rcArg(line, 1)), rcNumber(rcArg(line, 2)), rcNumber(rcArg(line, 3)), rcNumber(rcArg(line, 4)), rcNumber(rcField(line, 5)), l, rcArg(line, 5) == "1")
+fn rcDrag(line: string, b: ResizeBox, l: ResizeLimits): string = rcReached(line) ? rcDropped(line, b, rcDraft(line, b, l)) : rcSaid(b, b, "", "", "-", "-")
+fn rcDropped(line: string, b: ResizeBox, d: ResizeDraft): string = rcSaid(b, rcArg(line, 6) == "up" ? resizeSnapped(d.box, rcNumber(rcField(line, 3))) : b, d.handle, "drag", "-", `${d.handle}:${rcText(d.box)}`)
+fn rcTo(line: string, b: ResizeBox): string = rcToText([resizeItem("a", b)], rcBox(rcArg(line, 1)), rcArg(line, 0))
+fn rcToText(before: ResizeItem[], box: ResizeBox, key: string): string = rcToSaid(before, resizeSet(before, key, box), box)
+fn rcToSaid(before: ResizeItem[], after: ResizeItem[], box: ResizeBox): string = `${after.map(i => `${i.key}=${rcText(i.box)}`).join(",")} | ${after == before ? "-" : resizeMessage("Frame", "se", box)} | ${after == before ? "-" : "imperative"} | - | -`
+fn rcAnswer(line: string): string = rcAnswerOn(line, rcBox(rcField(line, 1)), rcLimits(rcField(line, 2)))
+fn rcAnswerOn(line: string, b: ResizeBox, l: ResizeLimits): string = rcField(line, 0) == "to" ? rcTo(line, b) : rcField(line, 0) == "by" ? rcBy(line, b, l) : rcField(line, 0) == "key" ? rcKey(line, b, l) : rcDrag(line, b, l)
+fn rcCursors(): string = ["n", "e", "s", "w", "ne", "nw", "se", "sw", "move"].map(h => `${h}:${resizeCursor(h)}`).join(" ")
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="resize-corpus" testId="resize-corpus" aria-label="Resize corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      text rcCursors() testId="resize-cursors"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        text rcAnswer(line) testId=`resize-corpus-${i}`

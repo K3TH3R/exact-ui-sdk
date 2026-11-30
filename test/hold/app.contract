@@ -1,0 +1,309 @@
+use HoldBounds, HoldState, HoldStep, RepeatState, RepeatStep, holdBounds, holdCancel, holdCanceled, holdDelay, holdDown, holdHeld, holdIdle, holdInput, holdKeyDown, holdKeys, holdKeyTakes, holdKeyUp, holdMove, holdSwallowed, holdSwallows, holdTick, holdTicking, holdTolerance, holdUp, repeatCancel, repeatCanceled, repeatClick, repeatDelay, repeatDown, repeatForget, repeatIdle, repeatInterval, repeatKeyDown, repeatKeyUp, repeatMove, repeatRefusedKey, repeatTick, repeatUp, holdEnded from "exact-ui-sdk/hold"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "hold"
+        HoldPage()
+      else if page == "hold-corpus"
+        CorpusPage()
+      else
+        button "Hold page" testId="page-hold" press=showPage("hold")
+        button "Hold corpus page" testId="page-hold-corpus" press=showPage("hold-corpus")
+
+shape HoldPageFacts
+  hasFocus: bool
+
+shape HoldMotion
+  prefersReducedMotion: bool
+
+component HoldButton
+  props
+    id: string
+    label: string
+    hint: string
+    delay: number
+    inputs: string[]
+    keys: bool
+    disabled: bool
+    onHold: action
+    onEnd: action
+    onClick: action
+  resource hbPage = exactPage() as shape HoldPageFacts
+  resource hbMotion = exactViewport() as shape HoldMotion
+  state hbHold = holdIdle()
+  state hbReleased = false
+  state hbProgress = 0
+  action hbDown(e: PointerEvent)
+    let hbSt = holdDown(hbHold, e.button, e.pointerId, e.pointerType, e.clientX, e.clientY, performanceNow(), not disabled and inputs.includes(holdInput(e.pointerType)))
+    hbHold = hbSt.state
+    hbReleased = false
+  action hbMoved(e: PointerEvent)
+    hbEnded(holdMove(hbHold, e.pointerId, e.pointerType, e.buttons, e.clientX, e.clientY, holdTolerance()))
+  action hbLifted(e: PointerEvent)
+    hbReleased = true
+    hbEnded(holdUp(hbHold, e.pointerId))
+  action hbCanceled(e: PointerEvent)
+    hbEnded(holdCancel(hbHold, e.pointerId))
+  action hbEscaped()
+    hbEnded(holdCanceled(hbHold))
+  action hbLeft(e: FocusEvent)
+    hbEnded(holdCanceled(hbHold))
+  action hbKeyed(k: string, e: KeyboardEvent)
+    let hbSt = holdKeyDown(hbHold, k, keys ? holdKeys() : [], e.repeat, e.altKey, e.ctrlKey, e.metaKey, performanceNow(), not disabled and inputs.includes("keyboard"))
+    if holdKeyTakes(hbHold, k, keys ? holdKeys() : [], not disabled and inputs.includes("keyboard"))
+      preventDefault()
+    hbHold = hbSt.state
+  action hbKeyedUp(k: string, e: KeyboardEvent)
+    if holdKeyTakes(hbHold, k, keys ? holdKeys() : [], not disabled and inputs.includes("keyboard"))
+      preventDefault()
+    hbEnded(holdKeyUp(hbHold, k))
+  action hbEnded(hbSt: HoldStep)
+    hbHold = hbSt.state
+    if hbSt.state.press == none
+      hbProgress = 0
+    if hbSt.effect == "end" or hbSt.effect == "end-click"
+      onEnd(hbSt.held, hbSt.canceled)
+    if hbSt.effect == "end-click"
+      onClick()
+  action hbTicked()
+    let hbNow = performanceNow()
+    let hbSt = holdTick(hbHold, hbNow, delay, 0, not disabled)
+    hbHold = hbSt.state
+    hbProgress = match hbSt.state.press { case some(p) => min(1, max(0, (hbNow - p.since) / (delay > 0 ? delay : 1))), case none => 0 }
+    if hbSt.effect == "hold"
+      onHold(hbSt.count)
+  action hbPressed()
+    if holdSwallows(hbHold)
+      hbHold = holdSwallowed(hbHold)
+    else
+      onClick()
+  action hbForget()
+    hbHold = holdSwallowed(hbHold)
+    hbReleased = false
+  action hbMenu(e: PointerEvent)
+    if hbHold.press != none and e.pointerType != "mouse"
+      preventDefault()
+  action hbSwitched()
+    if disabled
+      hbEnded(holdCanceled(hbHold))
+  task hbRun when holdTicking(hbHold)
+    every(frame, hbTicked)
+  task hbExpire when hbReleased and holdSwallows(hbHold)
+    after(1, hbForget)
+  task hbAway when holdTicking(hbHold) and not hbPage.hasFocus
+    after(1, hbEscaped)
+  task hbOff key=disabled
+    change(hbSwitched)
+  view
+    column position="relative" align-items="start"
+      button id=id testId=id data-holding=(hbHold.press != none ? some("") : none) data-held=(holdHeld(hbHold) ? some("") : none) --hold-delay=some(`${delay}ms`) aria-describedby=`${id}-hint` disabled=disabled position="relative" overflow="hidden" touch-action="manipulation" user-select="none" pointerdown=hbDown pointermove=hbMoved pointerup=hbLifted pointercancel=hbCanceled key=hbKeyed keyup=hbKeyedUp focusout=hbLeft press=hbPressed contextmenu=hbMenu
+        box testId=`${id}-fill` aria-hidden=true position="absolute" left=0 top=0 bottom=0 width="100%" transform-origin="0% 50%" scale=(hbMotion.prefersReducedMotion ? (holdHeld(hbHold) ? "1 1" : "0 1") : `${hbProgress} 1`) background-color="-exact-fill"
+        text (holdHeld(hbHold) ? `${label}, held` : hbHold.press != none ? `${label}, holding` : label) position="relative"
+      text hint id=`${id}-hint` testId=`${id}-hint`
+      if hbHold.press != none
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=hbEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+component RepeatButton
+  props
+    id: string
+    label: string
+    delay: number
+    interval: number
+    keys: bool
+    disabled: bool
+    onStep: action
+    onEnd: action
+  resource rbPage = exactPage() as shape HoldPageFacts
+  state rbRep = repeatIdle()
+  state rbReleased = false
+  action rbDown(e: PointerEvent)
+    let rbF = frame(id)
+    rbStepped(repeatDown(rbRep, e.button, e.pointerId, e.pointerType, e.clientX, e.clientY, performanceNow(), not disabled, holdBounds(rbF.x, rbF.y, rbF.width, rbF.height)))
+    rbReleased = false
+  action rbMoved(e: PointerEvent)
+    rbStepped(repeatMove(rbRep, e.pointerId, e.pointerType, e.buttons, e.clientX, e.clientY, not disabled))
+  action rbLifted(e: PointerEvent)
+    rbReleased = true
+    rbStepped(repeatUp(rbRep, e.pointerId, not disabled))
+  action rbCanceled(e: PointerEvent)
+    rbReleased = true
+    rbStepped(repeatCancel(rbRep, e.pointerId, not disabled))
+  action rbEscaped()
+    rbStepped(repeatCanceled(rbRep, not disabled))
+  action rbLeft(e: FocusEvent)
+    rbStepped(repeatCanceled(RepeatState(rbRep, refusedKey=false), not disabled))
+  action rbKeyed(k: string, e: KeyboardEvent)
+    if keys and holdKeys().includes(k)
+      preventDefault()
+      rbStepped(repeatKeyDown(rbRep, k, holdKeys(), e.repeat, e.altKey, e.ctrlKey, e.metaKey, performanceNow(), not disabled))
+  action rbKeyedUp(k: string, e: KeyboardEvent)
+    if keys and holdKeys().includes(k)
+      preventDefault()
+      rbStepped(repeatKeyUp(rbRep, k, not disabled))
+  action rbStepped(rbSt: RepeatStep)
+    rbRep = rbSt.state
+    if rbSt.effect == "step" or rbSt.effect == "step-end" or rbSt.effect == "click"
+      onStep(rbSt.count, rbSt.input)
+    if rbSt.effect == "end" or rbSt.effect == "step-end" or rbSt.effect == "click"
+      onEnd(rbSt.count, rbSt.input)
+  action rbTicked()
+    rbStepped(repeatTick(rbRep, performanceNow(), delay, interval, not disabled))
+  action rbPressed()
+    rbStepped(repeatClick(rbRep, not disabled))
+  action rbForget()
+    rbRep = repeatForget(RepeatState(rbRep, hold=holdSwallowed(rbRep.hold)))
+    rbReleased = false
+  action rbMenu(e: PointerEvent)
+    if rbRep.hold.press != none and e.pointerType != "mouse"
+      preventDefault()
+  action rbSwitched()
+    let rbSt = repeatCanceled(rbRep, false)
+    if disabled and rbSt.effect == "end"
+      rbRep = rbSt.state
+      onEnd(rbSt.count, rbSt.input)
+  task rbRun when holdTicking(rbRep.hold)
+    every(frame, rbTicked)
+  task rbExpire when rbReleased and (rbRep.pressed or holdSwallows(rbRep.hold))
+    after(1, rbForget)
+  task rbAway when holdTicking(rbRep.hold) and not rbPage.hasFocus
+    after(1, rbEscaped)
+  task rbOff key=disabled
+    change(rbSwitched)
+  view
+    column position="relative" align-items="start"
+      button label id=id testId=id data-holding=(rbRep.hold.press != none ? some("") : none) data-held=(holdHeld(rbRep.hold) ? some("") : none) --hold-delay=some(`${delay}ms`) disabled=disabled touch-action="manipulation" user-select="none" pointerdown=rbDown pointermove=rbMoved pointerup=rbLifted pointercancel=rbCanceled key=rbKeyed keyup=rbKeyedUp focusout=rbLeft press=rbPressed contextmenu=rbMenu
+      if rbRep.hold.press != none
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=rbEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+component HoldPage
+  state log = ""
+  state clicks = 0
+  state menus = ""
+  state menuClicks = 0
+  state menuEnds = 0
+  state zoom = 100
+  state steps = ""
+  state ends = ""
+  state locked = false
+  state escapes = 0
+  state jumps = ""
+  action held(count: number)
+    log = `${log}${log == "" ? "" : " "}hold${count}`
+  action ended(held: bool, canceled: bool)
+    log = `${log}${log == "" ? "" : " "}end:${held ? "held" : "short"}${canceled ? ":canceled" : ""}`
+  action clicked()
+    clicks = clicks + 1
+  action menu(count: number)
+    menus = `${menus}open `
+  action menuEnded(held: bool, canceled: bool)
+    menuEnds = menuEnds + 1
+  action menuClicked()
+    menuClicks = menuClicks + 1
+  action zoomed(count: number, input: string)
+    zoom = min(400, zoom + 5)
+    steps = `${steps}${steps == "" ? "" : " "}${count}:${input}`
+  action zoomedOut(count: number, input: string)
+    zoom = max(10, zoom - 5)
+    steps = `${steps}${steps == "" ? "" : " "}-${count}:${input}`
+  action zoomEnded(count: number, input: string)
+    ends = `${ends}${ends == "" ? "" : " "}${count}:${input}`
+  action jumped(count: number, input: string)
+    jumps = `${jumps}${jumps == "" ? "" : " "}${count}:${input}`
+    focus("hold-lock")
+  action jumpEnded(count: number, input: string)
+    jumps = `${jumps} end${count}:${input}`
+  action lock(on: bool)
+    locked = on
+  action escaped(k: string, e: KeyboardEvent)
+    if k == "Escape"
+      escapes = escapes + 1
+  view
+    column gap=8 testId="hold-page" key=escaped
+      HoldButton(id="hold-delete", label="Delete project", hint="Hold to delete.", delay=800, inputs=["mouse", "touch", "pen", "keyboard"], keys=true, disabled=locked, onHold=held, onEnd=ended, onClick=clicked)
+      text log testId="hold-log"
+      text `${clicks}` testId="hold-clicks"
+      HoldButton(id="hold-menu", label="Photo", hint="Long press for a menu.", delay=500, inputs=["touch", "pen"], keys=false, disabled=false, onHold=menu, onEnd=menuEnded, onClick=menuClicked)
+      text `${menus}ends:${menuEnds} clicks:${menuClicks}` testId="hold-menus"
+      row gap=8 align-items="center" flex-wrap="wrap"
+        RepeatButton(id="hold-zoom-in", label="Zoom in", delay=repeatDelay(), interval=repeatInterval(), keys=true, disabled=(locked or zoom >= 400), onStep=zoomed, onEnd=zoomEnded)
+        RepeatButton(id="hold-zoom-out", label="Zoom out", delay=repeatDelay(), interval=repeatInterval(), keys=false, disabled=locked, onStep=zoomedOut, onEnd=zoomEnded)
+        text `${zoom}%` testId="hold-zoom"
+      text steps testId="hold-steps"
+      text ends testId="hold-ends"
+      RepeatButton(id="hold-jump", label="Next field", delay=repeatDelay(), interval=repeatInterval(), keys=true, disabled=false, onStep=jumped, onEnd=jumpEnded)
+      text jumps testId="hold-jumps"
+      row gap=8 align-items="center"
+        input type="checkbox" id="hold-lock" testId="hold-lock" aria-label="Lock" checked=locked change=lock
+        text "Lock"
+      text `${escapes}` testId="hold-escapes"
+
+shape HcRun
+  hold: HoldState
+  rep: RepeatState
+  now: number
+  kind: string
+  disabled: bool
+  focused: bool
+  keyPrevented: bool
+  tick: string[]
+  out: string[]
+
+fn hcField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn hcNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn hcPart(text: string, sep: string, k: number): string = match text.split(sep).at(k) { case some(p) => p, case none => "" }
+fn hcEvent(line: string, at: number): string = match hcField(line, 6).split(" ").at(at) { case some(e) => e, case none => "" }
+fn hcKeys(line: string): string[] = hcField(line, 4) == "none" ? [] : holdKeys()
+fn hcKeyOf(name: string): string = name == "Space" ? " " : name
+fn hcStart(): HcRun = HcRun(hold=holdIdle(), rep=repeatIdle(), now=0, kind="mouse", disabled=false, focused=true, keyPrevented=false, tick=[], out=[])
+fn hcSay(r: HcRun, tokens: string[]): HcRun = HcRun(r, out=r.out.concat([tokens.length == 0 ? "-" : tokens.join(",")]))
+fn hcEnd(h: HoldStep): string[] = h.effect == "end" ? [`e:${h.held ? 1 : 0}${h.canceled ? 1 : 0}`] : h.effect == "end-click" ? [`e:${h.held ? 1 : 0}${h.canceled ? 1 : 0}`, "C"] : []
+fn hcHeld(r: HcRun, h: HoldStep): HcRun = hcSay(HcRun(r, hold=h.state), hcEnd(h))
+fn hcSteps(s: RepeatStep): string[] = s.effect == "step" ? [`s${s.count}:${s.input}`] : s.effect == "click" ? ["s1:click", "E1:click"] : s.effect == "step-end" ? [`s${s.count}:${s.input}`, `E${s.count}:${s.input}`] : s.effect == "end" ? [`E${s.count}:${s.input}`] : []
+fn hcRep(r: HcRun, s: RepeatStep, extra: string[]): HcRun = hcSay(HcRun(r, rep=s.state), hcSteps(s).concat(extra))
+fn hcHoldDown(r: HcRun, line: string, kind: string, x: number, y: number): HcRun = hcHoldDownWith(r, line, kind, holdDown(r.hold, 0, 1, kind, x, y, r.now, r.hold.press == none and not r.disabled and hcField(line, 5) != kind), r.hold.press == none and not r.disabled)
+fn hcHoldDownWith(r: HcRun, line: string, kind: string, h: HoldStep, asked: bool): HcRun = hcSay(HcRun(r, hold=h.state, kind=kind), asked ? [`p:${kind}`] : [])
+fn hcHoldKey(r: HcRun, line: string, name: string, repeat: bool): HcRun = hcKeys(line).length == 0 ? hcSay(HcRun(r, keyPrevented=false), name == "Enter" and r.focused ? ["C"] : []) : (match r.hold.press { case some(p) => p.input == "keyboard", case none => false }) ? hcSay(HcRun(r, keyPrevented=true), []) : hcHoldKeyWith(r, name, holdKeyDown(r.hold, hcKeyOf(name), hcKeys(line), repeat, false, false, false, r.now, r.hold.press == none and not r.disabled and hcField(line, 5) != "keyboard"), r.hold.press == none and not r.disabled and not repeat)
+fn hcHoldKeyWith(r: HcRun, name: string, h: HoldStep, asked: bool): HcRun = hcSay(HcRun(r, hold=h.state, keyPrevented=(h.effect == "press")), (asked ? ["p:keyboard"] : []).concat(h.effect != "press" and name == "Enter" and r.focused ? ["C"] : []))
+fn hcHoldKeyUp(r: HcRun, line: string, name: string): HcRun = hcKeys(line).length == 0 ? hcSay(r, name == "Space" and r.focused ? ["C"] : []) : hcHoldKeyUpWith(r, name, holdKeyUp(r.hold, hcKeyOf(name)))
+fn hcHoldKeyUpWith(r: HcRun, name: string, h: HoldStep): HcRun = h.effect == "end" or h.effect == "end-click" ? hcSay(HcRun(r, hold=h.state, keyPrevented=false), hcEnd(h)) : hcSay(HcRun(r, keyPrevented=false), name == "Space" and not r.keyPrevented and r.focused ? ["C"] : [])
+fn hcHoldTick(r: HcRun, line: string): HcRun = hcHoldTicked(r, holdTick(r.hold, r.now, hcNumber(hcField(line, 1)), hcNumber(hcField(line, 2)), not r.disabled))
+fn hcHoldTicked(r: HcRun, h: HoldStep): HcRun = HcRun(r, hold=h.state, tick=(h.effect == "hold" ? r.tick.concat([`h${h.count}`]) : r.tick))
+fn hcRepTick(r: HcRun, line: string): HcRun = hcRepTicked(r, repeatTick(r.rep, r.now, hcNumber(hcField(line, 1)), hcNumber(hcField(line, 2)), not r.disabled))
+fn hcRepTicked(r: HcRun, s: RepeatStep): HcRun = HcRun(r, rep=s.state, tick=r.tick.concat(hcSteps(s)))
+fn hcTick(r: HcRun, line: string): HcRun = hcField(line, 0) == "hold" ? hcHoldTick(r, line) : hcRepTick(r, line)
+fn hcTicks(r: HcRun, line: string): HcRun = hcTick(hcTick(hcTick(hcTick(hcTick(hcTick(hcTick(hcTick(hcTick(hcTick(hcTick(hcTick(r, line), line), line), line), line), line), line), line), line), line), line), line)
+fn hcWaited(r: HcRun, line: string, ms: number): HcRun = hcWaitDone(hcTicks(HcRun(r, now=r.now + ms, tick=[]), line))
+fn hcWaitDone(r: HcRun): HcRun = hcSay(HcRun(r, hold=holdSwallowed(r.hold), rep=repeatRefusedKey(repeatForget(RepeatState(r.rep, hold=holdSwallowed(r.rep.hold))), false), tick=[]), r.tick)
+fn hcHoldEvent(r: HcRun, line: string, e: string): HcRun = e.startsWith("d:") ? hcHoldDown(r, line, hcPart(e, ":", 1), hcNumber(hcPart(e, ":", 2)), hcNumber(hcPart(e, ":", 3))) : e == "r" ? hcSay(r, []) : e.startsWith("m:") ? hcHeld(r, holdMove(r.hold, 1, r.kind, hcNumber(hcPart(e, ":", 3)), hcNumber(hcPart(e, ":", 1)), hcNumber(hcPart(e, ":", 2)), hcNumber(hcField(line, 3)))) : e == "u" ? hcHeld(r, holdUp(r.hold, 1)) : e == "c" ? hcHeld(r, holdCancel(r.hold, 1)) : e.startsWith("ku:") ? hcHoldKeyUp(r, line, hcPart(e, ":", 1)) : e.startsWith("k:") ? hcHoldKey(r, line, hcPart(e, ":", 1), hcPart(e, ":", 2) == "r") : e == "e" or e == "wb" ? hcHeld(r, holdCanceled(r.hold)) : e == "bl" ? (r.focused ? hcHeld(HcRun(r, focused=false), holdCanceled(r.hold)) : hcSay(r, [])) : e.startsWith("w:") ? hcWaited(r, line, hcNumber(hcPart(e, ":", 1))) : e == "x" ? (holdSwallows(r.hold) ? hcSay(HcRun(r, hold=holdSwallowed(r.hold)), []) : hcSay(r, ["C"])) : e == "dis" ? hcSay(HcRun(r, disabled=true), []) : e == "en" ? hcSay(HcRun(r, disabled=false), []) : hcSay(r, [])
+fn hcClicked(r: HcRun, allowed: bool): HcRun = holdSwallows(r.rep.hold) ? hcSay(HcRun(r, rep=RepeatState(r.rep, hold=holdSwallowed(r.rep.hold))), []) : hcRep(r, repeatClick(r.rep, allowed), [])
+fn hcClickTokens(r: HcRun, allowed: bool): string[] = ["C"].concat(hcSteps(repeatClick(r.rep, allowed)))
+fn hcRepKey(r: HcRun, line: string, name: string, repeat: bool): HcRun = hcKeys(line).length == 0 ? (name == "Enter" and r.focused ? hcSay(HcRun(r, rep=repeatClick(r.rep, not r.disabled).state), hcClickTokens(r, not r.disabled)) : hcSay(r, [])) : (match r.rep.hold.press { case some(p) => p.input == "keyboard", case none => false }) ? hcSay(HcRun(r, keyPrevented=true), []) : r.rep.hold.press == none and not r.disabled and not repeat and hcField(line, 5) != "keyboard" ? hcRep(HcRun(r, keyPrevented=true), repeatKeyDown(r.rep, hcKeyOf(name), hcKeys(line), false, false, false, false, r.now, true), []) : hcRepKeyClick(HcRun(r, keyPrevented=false, rep=repeatRefusedKey(r.rep, r.rep.hold.press == none and not r.disabled and hcField(line, 5) == "keyboard")), name)
+fn hcRepKeyClick(r: HcRun, name: string): HcRun = name == "Enter" and r.focused ? hcSay(HcRun(r, rep=repeatClick(r.rep, not r.disabled).state), hcClickTokens(r, not r.disabled)) : hcSay(r, [])
+fn hcRepKeyUp(r: HcRun, line: string, name: string): HcRun = hcKeys(line).length == 0 ? (name == "Space" and r.focused ? hcSay(HcRun(r, rep=repeatClick(r.rep, not r.disabled).state), hcClickTokens(r, not r.disabled)) : hcSay(r, [])) : hcRepKeyUpWith(r, name, holdKeyUp(r.rep.hold, hcKeyOf(name)))
+fn hcRepKeyUpWith(r: HcRun, name: string, h: HoldStep): HcRun = h.effect == "end" or h.effect == "end-click" ? hcRep(HcRun(r, keyPrevented=false), repeatKeyUp(r.rep, hcKeyOf(name), not r.disabled), h.effect == "end-click" ? ["C"] : []) : name == "Space" and not r.keyPrevented and r.focused ? hcSay(HcRun(r, keyPrevented=false, rep=repeatClick(r.rep, not r.disabled).state), hcClickTokens(r, not r.disabled)) : hcSay(HcRun(r, keyPrevented=false), [])
+fn hcRepEvent(r: HcRun, line: string, e: string): HcRun = e.startsWith("d:") ? hcRep(HcRun(r, kind=hcPart(e, ":", 1)), repeatDown(r.rep, 0, 1, hcPart(e, ":", 1), hcNumber(hcPart(e, ":", 2)), hcNumber(hcPart(e, ":", 3)), r.now, r.rep.hold.press == none and not r.disabled and hcField(line, 5) != hcPart(e, ":", 1), holdBounds(0, 0, 100, 40)), []) : e == "r" ? hcSay(r, []) : e.startsWith("m:") ? hcRep(r, repeatMove(r.rep, 1, r.kind, hcNumber(hcPart(e, ":", 3)), hcNumber(hcPart(e, ":", 1)), hcNumber(hcPart(e, ":", 2)), not r.disabled), []) : e == "u" ? hcRep(r, repeatUp(r.rep, 1, not r.disabled), []) : e == "c" ? hcRep(r, repeatCancel(r.rep, 1, not r.disabled), []) : e.startsWith("ku:") ? hcRepKeyUp(r, line, hcPart(e, ":", 1)) : e.startsWith("k:") ? hcRepKey(r, line, hcPart(e, ":", 1), hcPart(e, ":", 2) == "r") : e == "e" or e == "wb" ? hcRep(r, repeatCanceled(r.rep, not r.disabled), []) : e == "bl" ? (r.focused ? hcRep(HcRun(r, focused=false, rep=repeatRefusedKey(r.rep, false)), repeatCanceled(repeatRefusedKey(r.rep, false), not r.disabled), []) : hcSay(r, [])) : e.startsWith("w:") ? hcWaited(r, line, hcNumber(hcPart(e, ":", 1))) : e == "x" ? (holdSwallows(r.rep.hold) ? hcClicked(r, not r.disabled) : hcSay(HcRun(r, rep=repeatClick(r.rep, not r.disabled).state), hcClickTokens(r, not r.disabled))) : e == "dis" ? hcSay(HcRun(r, disabled=true), []) : e == "en" ? hcSay(HcRun(r, disabled=false), []) : hcSay(r, [])
+fn hcStep(line: string, r: HcRun, at: number): HcRun = hcEvent(line, at) == "" ? r : hcField(line, 0) == "hold" ? hcHoldEvent(r, line, hcEvent(line, at)) : hcRepEvent(r, line, hcEvent(line, at))
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="hold-corpus" testId="hold-corpus" aria-label="Hold corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        for r0 in [hcStart()] key=i
+          for r1 in [hcStep(line, r0, 0)] key=i
+            for r2 in [hcStep(line, r1, 1)] key=i
+              for r3 in [hcStep(line, r2, 2)] key=i
+                for r4 in [hcStep(line, r3, 3)] key=i
+                  for r5 in [hcStep(line, r4, 4)] key=i
+                    for r6 in [hcStep(line, r5, 5)] key=i
+                      for r7 in [hcStep(line, r6, 6)] key=i
+                        for r8 in [hcStep(line, r7, 7)] key=i
+                          for r9 in [hcStep(line, r8, 8)] key=i
+                            text r9.out.join(" ~ ") testId=`hold-corpus-${i}`

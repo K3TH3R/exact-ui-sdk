@@ -1,0 +1,202 @@
+use DragPointer, dragOwns, dragPress, dragTakes from "exact-ui-sdk/drag"
+use RovingItem, rovingKey, rovingStop from "exact-ui-sdk/roving"
+use Announcements, Announcer, announce, announcer from "exact-ui-sdk/announce"
+
+component Fixture
+  state page = "all"
+  state said = announcer()
+  action showPage(name: string)
+    page = name
+  action say(text: string)
+    said = announce(said, text, "polite", performanceNow())
+  action heard(next: Announcer)
+    said = next
+  view
+    column testId="page-root"
+      Announcements(id="preview-announcements", announcer=said, onChange=heard)
+      if page == "preview"
+        PreviewPage(onSay=say)
+      else
+        button "Preview page" testId="page-preview" press=showPage("preview")
+
+fn previewId(id: string, key: string): string = `${id}-${encodeURIComponent(key)}`
+fn previewShows(key: string, value: string, disabled: string[]): string = key != "" and not disabled.includes(key) and key != value ? key : ""
+fn previewUnder(id: string, options: string[], hit: option<string>): string = match hit { case some(h) => match options.filter(o => previewId(id, o) == h).at(0) { case some(o) => o, case none => "" }, case none => "" }
+
+component PreviewPicker
+  props
+    id: string
+    label: string
+    options: string[]
+    value: string
+    preview: string
+    disabled: string[]
+    hover: bool
+    onPreview: action
+    onChoose: action
+    onSay: action
+  state pvDrag: option<DragPointer> = none
+  state pvFocused = ""
+  state pvSwallow = false
+  state pvReleased = false
+  state pvEscapedPointer = 0 - 1
+  state pvSaying = false
+  state pvKey = ""
+  state pvSaidFrom = ""
+  action pvShow(key: string, reason: string)
+    let next = previewShows(key, value, disabled)
+    if next != preview
+      pvSaying = next != "" and reason == "list-navigation"
+      pvSaidFrom = preview
+      onPreview(next, reason)
+  action pvSettled()
+    if pvSaying and preview != pvSaidFrom and preview != ""
+      onSay(`Previewing ${preview}. Enter to keep it.`)
+    pvSaying = false
+  action pvClear(reason: string)
+    if preview != ""
+      onPreview("", reason)
+  action pvChoose(key: string)
+    let target = key == "" ? preview : key
+    if target != "" and not disabled.includes(target)
+      onChoose(target)
+    pvClear("item-press")
+  action pvDown(key: string, e: PointerEvent)
+    pvReleased = false
+    pvSwallow = false
+    if e.pointerId == pvEscapedPointer
+      pvEscapedPointer = 0 - 1
+    if e.button == 0 and dragTakes(pvDrag, e.pointerId, e.pointerType)
+      pvDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, 0, false))
+      pvKey = key
+      pvShow(key, "item-hover")
+  action pvMoved(e: PointerEvent)
+    let under = previewUnder(id, options, elementFromPoint(e.clientX, e.clientY))
+    match pvDrag
+      case some(d)
+        if dragOwns(d, e.pointerId) and previewShows(under, value, disabled) != preview
+          pvShow(under, "item-hover")
+      case none
+        pvDrag = none
+  action pvLifted(e: PointerEvent)
+    let landed = previewUnder(id, options, elementFromPoint(e.clientX, e.clientY))
+    if e.pointerId == pvEscapedPointer
+      pvReleased = true
+      pvSwallow = true
+      pvEscapedPointer = 0 - 1
+    match pvDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          pvDrag = none
+          pvReleased = true
+          pvSwallow = true
+          if landed != "" and landed != value
+            pvChoose(landed)
+          else
+            pvClear(landed != "" ? "item-press" : "focus-out")
+      case none
+        pvDrag = none
+  action pvCanceled(e: PointerEvent)
+    match pvDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          pvDrag = none
+          pvClear("focus-out")
+      case none
+        pvDrag = none
+  action pvEscaped()
+    match pvDrag
+      case some(d)
+        pvEscapedPointer = d.pointer
+      case none
+        pvEscapedPointer = 0 - 1
+    pvDrag = none
+    pvClear("escape-key")
+  action pvKeyed(key: string, k: string, e: KeyboardEvent)
+    let next = rovingKey(options.map(o => RovingItem(key=o, disabled=false, focusable=true, preferred=false)), key, k, "horizontal", false, false, e.altKey, e.ctrlKey or e.metaKey)
+    if k == "Enter" or k == " "
+      preventDefault()
+      pvChoose(preview != "" ? preview : key)
+    else if k == "Escape" and preview != ""
+      preventDefault()
+      pvClear("escape-key")
+    else if next != ""
+      preventDefault()
+      pvFocused = next
+      focus(previewId(id, next))
+      pvShow(next, "list-navigation")
+  action pvPressed(key: string)
+    if pvSwallow
+      pvSwallow = false
+    else
+      pvChoose(key)
+  action pvHovered(key: string, on: bool)
+    if hover and pvDrag == none
+      if on
+        pvShow(key, "item-hover")
+      else
+        pvClear("item-hover")
+  action pvLeft(e: FocusEvent)
+    if pvDrag == none and not (match e.relatedTarget { case some(t) => t.startsWith(`${id}-`), case none => false })
+      pvClear("focus-out")
+  action pvDropped()
+    pvDrag = none
+    pvClear("focus-out")
+  action pvForget()
+    pvSwallow = false
+    pvReleased = false
+  task pvExpire when pvReleased and pvSwallow
+    after(1, pvForget)
+  task pvSettle when pvSaying
+    after(1, pvSettled)
+  task pvGone when pvDrag != none and not options.includes(pvKey)
+    after(1, pvDropped)
+  view
+    row id=id role="radiogroup" aria-label=label gap=4 flex-wrap="wrap" position="relative" touch-action="none"
+      for o in options key=o
+        button o id=previewId(id, o) testId=previewId(id, o) role="radio" aria-checked=(o == value) aria-disabled=disabled.includes(o) tabindex=(o == rovingStop(options.map(p => RovingItem(key=p, disabled=false, focusable=true, preferred=(p == value))), pvFocused) ? 0 : -1) user-select="none" pointerdown=pvDown(o) pointermove=pvMoved pointerup=pvLifted pointercancel=pvCanceled key=pvKeyed(o) press=pvPressed(o) hover=pvHovered(o) focusout=pvLeft
+      if pvDrag != none
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=pvEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+component PreviewPage
+  props
+    onSay: action
+  state font = "Serif"
+  state fonts = ["Serif", "Sans", "Mono", "Slab"]
+  state fontPreview = ""
+  state theme = "Light"
+  state themePreview = ""
+  state reasons = ""
+  state chosen = ""
+  state refusing = false
+  state says = 0
+  action previewed(key: string, reason: string)
+    fontPreview = refusing ? fontPreview : key
+    reasons = `${reasons}${reasons == "" ? "" : " "}${key == "" ? "clear" : key}:${reason}`
+  action chose(key: string)
+    font = key
+    chosen = `${chosen}${chosen == "" ? "" : " "}${key}`
+  action themed(key: string, reason: string)
+    themePreview = key
+  action kept(key: string)
+    theme = key
+  action said(text: string)
+    says = says + 1
+    onSay(text)
+  action refuse()
+    refusing = not refusing
+  action dropSans()
+    fonts = fonts.filter(f => f != "Sans")
+  view
+    column gap=8 testId="preview-page"
+      PreviewPicker(id="fonts", label="Font", options=fonts, value=font, preview=fontPreview, disabled=[], hover=false, onPreview=previewed, onChoose=chose, onSay=said)
+      text "The quick brown fox" testId="preview-sample" font-family=(fontPreview != "" ? fontPreview : font) == "Mono" ? "monospace" : (fontPreview != "" ? fontPreview : font) == "Sans" ? "sans-serif" : "serif"
+      text `${fontPreview != "" ? fontPreview : font}` testId="preview-shown"
+      text reasons testId="preview-reasons" overflow-wrap="anywhere"
+      text chosen testId="preview-chosen"
+      text `${says}` testId="preview-says"
+      button (refusing ? "Accept previews" : "Refuse previews") testId="preview-refuse" press=refuse
+      button "Remove Sans" testId="preview-remove-sans" press=dropSans
+      PreviewPicker(id="themes", label="Theme", options=["Light", "Dark", "Contrast"], value=theme, preview=themePreview, disabled=["Contrast"], hover=true, onPreview=themed, onChoose=kept, onSay=said)
+      text `${themePreview != "" ? themePreview : theme} ${theme}` testId="preview-theme"
+      input type="checkbox" id="preview-beside" testId="preview-beside" aria-label="Beside"

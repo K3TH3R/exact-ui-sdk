@@ -1,0 +1,55 @@
+shape MovePoint
+  key: string
+  x: number
+  y: number
+
+shape MoveBounds
+  key: string
+  minX: number
+  minY: number
+  maxX: number
+  maxY: number
+
+shape MoveDraft
+  keys: string[]
+  dx: number
+  dy: number
+
+shape MoveNudge
+  handled: bool
+  dx: number
+  dy: number
+
+fn moveMarks(keys: string[]): string = `|${keys.map(k => encodeURIComponent(k)).join("|")}|`
+fn moveHas(marks: string, key: string): bool = marks.includes(`|${encodeURIComponent(key)}|`)
+fn movePoint(key: string, x: number, y: number): MovePoint = MovePoint(key=key, x=x, y=y)
+fn moveBounds(minX: number, minY: number, maxX: number, maxY: number): MoveBounds = MoveBounds(key="", minX=minX, minY=minY, maxX=maxX, maxY=maxY)
+fn moveBoundsFor(key: string, minX: number, minY: number, maxX: number, maxY: number): MoveBounds = MoveBounds(key=key, minX=minX, minY=minY, maxX=maxX, maxY=maxY)
+fn moveBoundsIndex(bounds: MoveBounds[]): string = `|${bounds.map((b, i) => `${encodeURIComponent(b.key)}:${100000000 + i}`).join("|")}|`
+fn moveBoundsFrom(bounds: MoveBounds[], index: string, at: number, skip: number): option<MoveBounds> = at < 0 ? none : match parseNumber(index.slice(at + skip, at + skip + 9)) { case some(n) => bounds.at(n - 100000000), case none => none }
+fn moveBoundsNamed(bounds: MoveBounds[], index: string, key: string): option<MoveBounds> = moveBoundsFrom(bounds, index, index.indexOf(`|${encodeURIComponent(key)}:`), encodeURIComponent(key).length + 2)
+fn moveBoundsAt(bounds: MoveBounds[], index: string, key: string): option<MoveBounds> = match moveBoundsNamed(bounds, index, key) { case some(b) => some(b), case none => moveBoundsNamed(bounds, index, "") }
+fn moveBoundsOf(bounds: MoveBounds[], key: string): option<MoveBounds> = moveBoundsAt(bounds, moveBoundsIndex(bounds), key)
+fn moveSnap(v: number, grid: number): number = round(v / grid) * grid
+fn moveClampIn(p: MovePoint, b: option<MoveBounds>): MovePoint = match b { case some(r) => MovePoint(p, x=min(r.maxX, max(r.minX, p.x)), y=min(r.maxY, max(r.minY, p.y))), case none => p }
+fn movePlaced(p: MovePoint, dx: number, dy: number, grid: number, bounds: MoveBounds[], index: string): MovePoint = moveClampIn(MovePoint(p, x=moveSnap(p.x + dx, grid), y=moveSnap(p.y + dy, grid)), moveBoundsAt(bounds, index, p.key))
+fn moveByIn(points: MovePoint[], marks: string, dx: number, dy: number, grid: number, bounds: MoveBounds[], index: string): MovePoint[] = points.map(p => moveHas(marks, p.key) ? movePlaced(p, dx, dy, grid, bounds, index) : p)
+fn moveWithAll(points: MovePoint[], missing: string[]): MovePoint[] = missing.length == 0 ? points : points.concat(missing.map(k => MovePoint(key=k, x=0, y=0)))
+fn moveByHeld(points: MovePoint[], keys: string[], held: string, dx: number, dy: number, grid: number, bounds: MoveBounds[]): MovePoint[] = moveByIn(moveWithAll(points, keys.filter(k => not moveHas(held, k))), moveMarks(keys), dx, dy, grid, bounds, moveBoundsIndex(bounds))
+fn moveBy(points: MovePoint[], keys: string[], dx: number, dy: number, grid: number, bounds: MoveBounds[]): MovePoint[] = moveByHeld(points, keys, moveMarks(points.map(p => p.key)), dx, dy, grid, bounds)
+fn moveOf(points: MovePoint[], key: string): option<MovePoint> = points.filter(p => p.key == key).at(0)
+fn moveTo(points: MovePoint[], key: string, x: number, y: number, bounds: MoveBounds[]): MovePoint[] = match moveOf(points, key) { case some(p) => moveBy(points, [key], x - p.x, y - p.y, 1, bounds), case none => moveBy(points, [key], x, y, 1, bounds) }
+fn moveGroup(key: string, selected: string[], disabled: string[]): string[] = (selected.includes(key) ? selected : [key]).filter(k => not disabled.includes(k))
+fn moveArrowX(k: string): number = k == "ArrowLeft" ? 0 - 1 : k == "ArrowRight" ? 1 : 0
+fn moveArrowY(k: string): number = k == "ArrowUp" ? 0 - 1 : k == "ArrowDown" ? 1 : 0
+fn moveIsArrow(k: string): bool = k == "ArrowUp" or k == "ArrowDown" or k == "ArrowLeft" or k == "ArrowRight"
+fn moveNudgeBy(k: string, by: number): MoveNudge = MoveNudge(handled=true, dx=moveArrowX(k) * by, dy=moveArrowY(k) * by)
+fn moveNudge(k: string, altKey: bool, shiftKey: bool, step: number, largeStep: number, disabled: bool): MoveNudge = not moveIsArrow(k) or not altKey or disabled ? MoveNudge(handled=false, dx=0, dy=0) : moveNudgeBy(k, shiftKey ? (largeStep > 0 ? largeStep : step * 10) : step)
+fn moveDraftAt(keys: string[], startX: number, startY: number, x: number, y: number, scale: number): MoveDraft = MoveDraft(keys=keys, dx=(x - startX) / (scale > 0 ? scale : 1), dy=(y - startY) / (scale > 0 ? scale : 1))
+fn moveDragging(draft: option<MoveDraft>, key: string): bool = match draft { case some(d) => d.keys.includes(key), case none => false }
+fn moveTranslate(draft: option<MoveDraft>, key: string): string = match draft { case some(d) => d.keys.includes(key) ? `${d.dx}px ${d.dy}px` : "none", case none => "none" }
+fn moveDrops(draft: MoveDraft): bool = draft.dx != 0 or draft.dy != 0
+fn moveMessage(count: number, label: string, x: number, y: number): string = `${count > 1 ? `${count} items` : label} moved to ${x}, ${y}.`
+fn moveMessageOf(points: MovePoint[], keys: string[], label: string): string = match keys.at(0) { case some(k) => match moveOf(points, k) { case some(p) => moveMessage(keys.length, label, p.x, p.y), case none => "" }, case none => "" }
+fn moveMoved(before: MovePoint[], after: MovePoint[], keys: string[]): bool = moveMovedIn(before, after, moveMarks(keys))
+fn moveMovedIn(before: MovePoint[], after: MovePoint[], marks: string): bool = before.filter(p => moveHas(marks, p.key)) != after.filter(p => moveHas(marks, p.key))

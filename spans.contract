@@ -1,0 +1,152 @@
+use decimalsOf, numberPrecise, roundTo from "./number.contract"
+
+shape Span
+  id: string
+  track: string
+  start: number
+  end: number
+
+shape SpansGrid
+  min: number
+  max: number
+  step: number
+  minSize: number
+  maxSize: number
+
+shape SpansDraft
+  id: string
+  action: string
+  spans: Span[]
+
+shape SpanTrackFrame
+  track: string
+  left: number
+  top: number
+  width: number
+  height: number
+
+shape SpansKeyStep
+  handled: bool
+  action: string
+  span: Span
+
+fn span(id: string, track: string, start: number, end: number): Span = Span(id=id, track=track, start=start, end=end)
+fn spansGrid(min: number, max: number, step: number, minSize: number, maxSize: number): SpansGrid = SpansGrid(min=min, max=max, step=step, minSize=max(minSize > 0 ? minSize : step, step), maxSize=(maxSize > 0 ? maxSize : max - min))
+fn spanTrackFrame(track: string, left: number, top: number, width: number, height: number): SpanTrackFrame = SpanTrackFrame(track=track, left=left, top=top, width=width, height=height)
+fn spansRounded(q: number, mode: string): number = mode == "floor" ? floor(q) : mode == "ceil" ? ceil(q) : round(q)
+fn spansSnap(n: number, g: SpansGrid, mode: string): number = g.step > 0 ? roundTo(g.min + spansRounded(numberPrecise((n - g.min) / g.step), mode) * g.step, max(decimalsOf(g.step), decimalsOf(g.min))) : n
+fn spansFit(s: Span, keep: string, g: SpansGrid): Span = keep == "size" ? spansFitSize(s, min(max(s.start, g.min), g.max - (s.end - s.start)), s.end - s.start) : keep == "start" ? Span(s, end=min(min(g.max, s.start + g.maxSize), max(s.end, s.start + g.minSize))) : Span(s, start=max(max(g.min, s.end - g.maxSize), min(s.start, s.end - g.minSize)))
+fn spansFitSize(s: Span, start: number, size: number): Span = Span(s, start=start, end=start + size)
+fn isSpanFree(spans: Span[], s: Span): bool = spans.filter(o => o.id != s.id and o.track == s.track and o.end > s.start and o.start < s.end).length == 0
+fn spansHas(spans: Span[], id: string): bool = spans.filter(o => o.id == id).length > 0
+fn spansOf(spans: Span[], id: string): option<Span> = spans.filter(o => o.id == id).at(0)
+fn spansReplaced(spans: Span[], s: Span): Span[] = spansHas(spans, s.id) ? spans.map(o => o.id == s.id ? s : o) : spans.concat([s])
+fn spansAllowed(spans: Span[], s: Span, overlap: bool): bool = overlap or isSpanFree(spans, s)
+fn spansOn(spans: Span[], track: string): Span[] = spans.filter(s => s.track == track)
+fn spansUnit(f: number): number = min(1, max(0, f))
+fn spansValueAt(f: SpanTrackFrame, axis: string, rtl: bool, x: number, y: number, g: SpansGrid): number = g.min + spansUnit(axis == "y" ? (f.height != 0 ? (y - f.top) / f.height : 0) : rtl ? 1 - (f.width != 0 ? (x - f.left) / f.width : 0) : (f.width != 0 ? (x - f.left) / f.width : 0)) * (g.max - g.min)
+fn spansDistance(at: number, from: number, to: number): number = at < from ? from - at : at > to ? at - to : 0
+fn spansTrackAt(frames: SpanTrackFrame[], axis: string, x: number, y: number): option<SpanTrackFrame> = sortBy(frames, f => axis == "y" ? spansDistance(x, f.left, f.left + f.width) : spansDistance(y, f.top, f.top + f.height)).at(0)
+fn spansFrameOf(frames: SpanTrackFrame[], track: string): option<SpanTrackFrame> = frames.filter(f => f.track == track).at(0)
+fn spansDrawStart(f: SpanTrackFrame, axis: string, rtl: bool, x: number, y: number, g: SpansGrid): number = spansSnap(spansValueAt(f, axis, rtl, x, y, g), g, "floor")
+fn spansDrawn(base: Span, at: number, v: number, g: SpansGrid): Span = v >= at ? spansFit(Span(base, start=at, end=spansSnap(v, g, "ceil")), "start", g) : spansFit(Span(base, start=spansSnap(v, g, "floor"), end=at + g.step), "end", g)
+fn spansClicked(base: Span, at: number, size: number, g: SpansGrid): Span = spansFit(Span(base, start=at, end=at + size), "size", g)
+fn spansMoved(s: Span, track: string, v: number, grabbed: number, g: SpansGrid): Span = spansMovedFrom(s, track, spansSnap(v - grabbed, g, "round"), g)
+fn spansMovedFrom(s: Span, track: string, start: number, g: SpansGrid): Span = spansFit(Span(s, track=track, start=start, end=start + s.end - s.start), "size", g)
+fn spansResized(s: Span, edge: string, v: number, g: SpansGrid): Span = edge == "start" ? spansFit(Span(s, start=spansSnap(v, g, "round")), "end", g) : spansFit(Span(s, end=spansSnap(v, g, "round")), "start", g)
+fn spansDrafted(d: SpansDraft, s: Span, overlap: bool): option<SpansDraft> = spansAllowed(spansReplaced(d.spans, s), s, overlap) ? some(SpansDraft(d, spans=spansReplaced(d.spans, s))) : none
+fn spansRebased(d: SpansDraft, now: Span[], moved: bool, overlap: bool): option<SpansDraft> = d.action != "draw" and not spansHas(now, d.id) ? none : spansRebasedWith(d, now, moved ? spansOf(d.spans, d.id) : none, overlap)
+fn spansRebasedWith(d: SpansDraft, now: Span[], held: option<Span>, overlap: bool): option<SpansDraft> = match held { case some(s) => spansAllowed(spansReplaced(now, s), s, overlap) ? some(SpansDraft(d, spans=spansReplaced(now, s))) : none, case none => some(SpansDraft(d, spans=now)) }
+fn spansShown(spans: Span[], draft: option<SpansDraft>): Span[] = match draft { case some(d) => d.spans, case none => spans }
+fn spansAction(draft: option<SpansDraft>, id: string): string = match draft { case some(d) => d.id == id ? d.action : "", case none => "" }
+fn spansLabel(s: Span): string = `${s.track}, ${s.start} to ${s.end}`
+fn spansMessage(type: string, label: string): string = type == "draw" ? `Added ${label}.` : type == "delete" ? `Deleted ${label}.` : type == "cancel" ? `Put back ${label}.` : `${label}.`
+fn spansKeyNames(axis: string, rtl: bool): string[] = axis == "y" ? ["ArrowUp", "ArrowDown", rtl ? "ArrowRight" : "ArrowLeft", rtl ? "ArrowLeft" : "ArrowRight"] : [rtl ? "ArrowRight" : "ArrowLeft", rtl ? "ArrowLeft" : "ArrowRight", "ArrowUp", "ArrowDown"]
+fn spansKeyStep(handled: bool, action: string, s: Span): SpansKeyStep = SpansKeyStep(handled=handled, action=action, span=s)
+fn spansKey(s: Span, k: string, shiftKey: bool, altKey: bool, ctrlKey: bool, metaKey: bool, axis: string, rtl: bool, tracks: string[], g: SpansGrid): SpansKeyStep = altKey or ctrlKey or metaKey ? spansKeyStep(false, "", s) : k == "Delete" or k == "Backspace" ? spansKeyStep(true, "delete", s) : spansKeyAlong(s, spansKeyNames(axis, rtl).indexOf(k), shiftKey, tracks, g)
+fn spansKeyAlong(s: Span, at: number, shiftKey: bool, tracks: string[], g: SpansGrid): SpansKeyStep = at == 0 or at == 1 ? (shiftKey ? spansKeyStep(true, "resize", spansFit(Span(s, end=s.end + (at == 1 ? g.step : 0 - g.step)), "start", g)) : spansKeyStep(true, "move", spansFit(Span(s, start=s.start + (at == 1 ? g.step : 0 - g.step), end=s.end + (at == 1 ? g.step : 0 - g.step)), "size", g))) : (at == 2 or at == 3) and not shiftKey ? spansKeyAcross(s, tracks.at(tracks.indexOf(s.track) + (at == 3 ? 1 : 0 - 1)), tracks.indexOf(s.track) + (at == 3 ? 1 : 0 - 1)) : spansKeyStep(false, "", s)
+fn spansKeyAcross(s: Span, track: option<string>, to: number): SpansKeyStep = match track { case some(t) => to >= 0 ? spansKeyStep(true, "move", Span(s, track=t)) : spansKeyStep(false, "", s), case none => spansKeyStep(false, "", s) }
+fn spansKeyMoves(step: SpansKeyStep, s: Span): bool = step.span.start != s.start or step.span.end != s.end or step.span.track != s.track
+fn spansPercent(n: number): string = `${round(n * 10000) / 100}%`
+fn spansRange(g: SpansGrid): number = g.max - g.min != 0 ? g.max - g.min : 1
+fn spanAlong(s: Span, g: SpansGrid): string = spansPercent((s.start - g.min) / spansRange(g))
+fn spanLength(s: Span, g: SpansGrid): string = spansPercent((s.end - s.start) / spansRange(g))
+fn spanAcross(lane: number, lanes: number): string = spansPercent(lane / (lanes > 0 ? lanes : 1))
+fn spanBreadth(lanes: number): string = spansPercent(1 / (lanes > 0 ? lanes : 1))
+fn spanStyle(s: Span, g: SpansGrid, axis: string, lane: number, lanes: number): string = `position:absolute;${axis == "y" ? "top" : "inset-inline-start"}:${spanAlong(s, g)};${axis == "y" ? "height" : "width"}:${spanLength(s, g)}${lanes > 0 ? `;${axis == "y" ? "inset-inline-start" : "top"}:${spanAcross(lane, lanes)};${axis == "y" ? "width" : "height"}:${spanBreadth(lanes)}` : ""};--span-start:${(s.start - g.min) / spansRange(g)};--span-size:${(s.end - s.start) / spansRange(g)}`
+
+shape SpanLane
+  id: string
+  lane: number
+  lanes: number
+
+shape SpansStackItem
+  at: number
+  pos: number
+  id: string
+  track: string
+  start: number
+  end: number
+
+shape SpansStackEvent
+  key: number
+  track: string
+  tie: number
+  p: number
+
+shape SpansStackPlace
+  at: number
+  pos: number
+  lane: number
+
+shape SpansStackMark
+  item: SpansStackItem
+  in: bool
+
+shape SpansStackTop
+  group: number
+  lane: number
+  i: number
+
+shape SpansStack
+  all: SpansStackItem[]
+  rest: SpansStackItem[]
+  placed: SpansStackPlace[]
+
+fn spansStackNumber(xs: number[], i: number, d: number): number = match xs.at(i) { case some(v) => v, case none => d }
+fn spansStackTrack(xs: SpansStackItem[], i: number): string = match xs.at(i) { case some(s) => s.track, case none => "" }
+fn spansStack(spans: Span[]): SpansStack = spansStackFrom(sortBy(sortBy(sortBy(spans.map((s, i) => SpansStackItem(at=i, pos=0, id=s.id, track=s.track, start=s.start, end=s.end)), s => s.end, "desc"), s => s.start), s => s.track).map((s, i) => SpansStackItem(s, pos=i)))
+fn spansStackFrom(all: SpansStackItem[]): SpansStack = SpansStack(all=all, rest=all, placed=[])
+fn spansStackBack(ends: SpansStackEvent[]): number[] = sortBy(ends.map((e, j) => SpansStackEvent(e, key=e.key - j)), e => e.p).map(e => e.key)
+fn spansStackBefore(r: SpansStackItem[]): number[] = spansStackBack(sortBy(sortBy(sortBy(r.map((s, p) => SpansStackEvent(key=s.end, track=s.track, tie=0, p=p)).concat(r.map((s, p) => SpansStackEvent(key=s.start, track=s.track, tie=1, p=p))), e => e.tie), e => e.key), e => e.track).map((e, m) => SpansStackEvent(e, key=m)).filter(e => e.tie == 0))
+fn spansStackNext(r: SpansStackItem[]): number[] = spansStackBefore(r).map((b, p) => min(r.length, max(p + 1, b)))
+fn spansStackDouble(j: number[]): number[] = j.map(v => spansStackNumber(j, v, j.length))
+fn spansStackLift(at: number[], j: number[]): number[] = at.map((q, k) => spansStackNumber(j, q, j.length) <= k ? spansStackNumber(j, q, j.length) : q)
+fn spansStackChain(r: SpansStackItem[]): number[] = spansStackJump0(spansStackNext(r))
+fn spansStackJump0(j0: number[]): number[] = spansStackJump1(j0, spansStackDouble(j0))
+fn spansStackJump1(j0: number[], j1: number[]): number[] = spansStackJump2(j0, j1, spansStackDouble(j1))
+fn spansStackJump2(j0: number[], j1: number[], j2: number[]): number[] = spansStackJump3(j0, j1, j2, spansStackDouble(j2))
+fn spansStackJump3(j0: number[], j1: number[], j2: number[], j3: number[]): number[] = spansStackJump4(j0, j1, j2, j3, spansStackDouble(j3))
+fn spansStackJump4(j0: number[], j1: number[], j2: number[], j3: number[], j4: number[]): number[] = spansStackJump5(j0, j1, j2, j3, j4, spansStackDouble(j4))
+fn spansStackJump5(j0: number[], j1: number[], j2: number[], j3: number[], j4: number[], j5: number[]): number[] = spansStackJump6(j0, j1, j2, j3, j4, j5, spansStackDouble(j5))
+fn spansStackJump6(j0: number[], j1: number[], j2: number[], j3: number[], j4: number[], j5: number[], j6: number[]): number[] = spansStackJump7(j0, j1, j2, j3, j4, j5, j6, spansStackDouble(j6))
+fn spansStackJump7(j0: number[], j1: number[], j2: number[], j3: number[], j4: number[], j5: number[], j6: number[], j7: number[]): number[] = spansStackJump8(j0, j1, j2, j3, j4, j5, j6, j7, spansStackDouble(j7))
+fn spansStackJump8(j0: number[], j1: number[], j2: number[], j3: number[], j4: number[], j5: number[], j6: number[], j7: number[], j8: number[]): number[] = spansStackJump9(j0, j1, j2, j3, j4, j5, j6, j7, j8, spansStackDouble(j8))
+fn spansStackJump9(j0: number[], j1: number[], j2: number[], j3: number[], j4: number[], j5: number[], j6: number[], j7: number[], j8: number[], j9: number[]): number[] = spansStackJump10(j0, j1, j2, j3, j4, j5, j6, j7, j8, j9, spansStackDouble(j9))
+fn spansStackJump10(j0: number[], j1: number[], j2: number[], j3: number[], j4: number[], j5: number[], j6: number[], j7: number[], j8: number[], j9: number[], j10: number[]): number[] = spansStackLift(spansStackLift(spansStackLift(spansStackLift(spansStackLift(spansStackLift(spansStackLift(spansStackLift(spansStackLift(spansStackLift(spansStackLift(j0.map(k => 0), j10), j9), j8), j7), j6), j5), j4), j3), j2), j1), j0)
+fn spansStackLane(st: SpansStack, lane: number): SpansStack = st.rest.length == 0 ? st : spansStackMarked(st, lane, spansStackChain(st.rest))
+fn spansStackMarked(st: SpansStack, lane: number, chain: number[]): SpansStack = spansStackSplit(st, lane, st.rest.map((s, k) => SpansStackMark(item=s, in=(spansStackNumber(chain, k, 0 - 1) == k))))
+fn spansStackSplit(st: SpansStack, lane: number, marks: SpansStackMark[]): SpansStack = SpansStack(st, rest=marks.filter(m => not m.in).map(m => m.item), placed=st.placed.concat(marks.filter(m => m.in).map(m => SpansStackPlace(at=m.item.at, pos=m.item.pos, lane=lane))))
+fn spansStackMaxStep(xs: number[], all: SpansStackItem[], d: number): number[] = xs.map((v, i) => i >= d and spansStackTrack(all, i - d) == spansStackTrack(all, i) ? max(v, spansStackNumber(xs, i - d, v)) : v)
+fn spansStackSumStep(xs: number[], d: number): number[] = xs.map((v, i) => i >= d ? v + spansStackNumber(xs, i - d, 0) : v)
+fn spansStackReach(all: SpansStackItem[]): number[] = spansStackMaxStep(spansStackMaxStep(spansStackMaxStep(spansStackMaxStep(spansStackMaxStep(spansStackMaxStep(spansStackMaxStep(spansStackMaxStep(spansStackMaxStep(spansStackMaxStep(spansStackMaxStep(all.map(s => s.end), all, 1), all, 2), all, 4), all, 8), all, 16), all, 32), all, 64), all, 128), all, 256), all, 512), all, 1024)
+fn spansStackOpens(all: SpansStackItem[], reach: number[]): number[] = all.map((s, i) => i == 0 or spansStackTrack(all, i - 1) != s.track or s.start >= spansStackNumber(reach, i - 1, 0) ? 1 : 0)
+fn spansStackGroups(opens: number[]): number[] = spansStackSumStep(spansStackSumStep(spansStackSumStep(spansStackSumStep(spansStackSumStep(spansStackSumStep(spansStackSumStep(spansStackSumStep(spansStackSumStep(spansStackSumStep(spansStackSumStep(opens, 1), 2), 4), 8), 16), 32), 64), 128), 256), 512), 1024)
+fn spansStackTops(ts: SpansStackTop[]): number[] = ts.filter((t, i) => i == 0 or (match ts.at(i - 1) { case some(o) => o.group != t.group, case none => true })).map(t => t.lane)
+fn spansStackTopOf(group: number[], lanes: number[]): number[] = spansStackTops(sortBy(sortBy(group.map((g, i) => SpansStackTop(group=g, lane=spansStackNumber(lanes, i, 0), i=i)), t => t.lane, "desc"), t => t.group))
+fn spansStacked(st: SpansStack): SpanLane[] = spansStackedBy(st.all, sortBy(st.placed.concat(st.rest.map(s => SpansStackPlace(at=s.at, pos=s.pos, lane=0 - 1))), p => p.pos).map(p => p.lane))
+fn spansStackedBy(all: SpansStackItem[], lanes: number[]): SpanLane[] = spansStackedIn(all, lanes, spansStackGroups(spansStackOpens(all, spansStackReach(all))))
+fn spansStackedIn(all: SpansStackItem[], lanes: number[], group: number[]): SpanLane[] = spansStackedTop(all, lanes, group, spansStackTopOf(group, lanes))
+fn spansStackedTop(all: SpansStackItem[], lanes: number[], group: number[], top: number[]): SpanLane[] = sortBy(all.map((s, i) => SpansStackPlace(at=s.at, pos=i, lane=spansStackNumber(lanes, i, 0 - 1))), p => p.at).map(p => spansStackedLane(all, p, spansStackNumber(top, spansStackNumber(group, p.pos, 1) - 1, 0) + 1))
+fn spansStackedLane(all: SpansStackItem[], p: SpansStackPlace, lanes: number): SpanLane = match all.at(p.pos) { case some(s) => SpanLane(id=s.id, lane=max(0, p.lane), lanes=(p.lane < 0 ? 0 : lanes)), case none => SpanLane(id="", lane=0, lanes=0) }
+fn spanLaneAt(lanes: SpanLane[], i: number): SpanLane = match lanes.at(i) { case some(l) => l, case none => SpanLane(id="", lane=0, lanes=0) }

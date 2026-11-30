@@ -1,0 +1,26 @@
+use snapToStep from "./number.contract"
+
+shape AreaValue
+  x: number
+  y: number
+
+shape AreaAxis
+  min: number
+  max: number
+  step: number
+  label: string
+
+fn areaAxis(min: number, max: number, step: number, label: string): AreaAxis = AreaAxis(min=min, max=max, step=step, label=label)
+fn areaUnit(label: string): AreaAxis = AreaAxis(min=0, max=1, step=0.01, label=label)
+fn areaSnapped(v: AreaValue, x: AreaAxis, y: AreaAxis): AreaValue = AreaValue(x=snapToStep(v.x, some(x.min), some(x.max), x.step), y=snapToStep(v.y, some(y.min), some(y.max), y.step))
+fn areaChanges(current: AreaValue, next: AreaValue, x: AreaAxis, y: AreaAxis): bool = areaSnapped(next, x, y) != current
+fn areaFraction(n: number, a: AreaAxis): number = a.max == a.min ? 0 : (n - a.min) / (a.max - a.min)
+fn areaUnitClamp(f: number): number = min(1, max(0, f))
+fn areaAt(clientX: number, clientY: number, left: number, top: number, width: number, height: number, rtl: bool, x: AreaAxis, y: AreaAxis): AreaValue = areaAtFractions(rtl ? 1 - (width != 0 ? (clientX - left) / width : 0) : (width != 0 ? (clientX - left) / width : 0), height != 0 ? 1 - (clientY - top) / height : 0, x, y)
+fn areaAtFractions(fx: number, fy: number, x: AreaAxis, y: AreaAxis): AreaValue = AreaValue(x=x.min + areaUnitClamp(fx) * (x.max - x.min), y=y.min + areaUnitClamp(fy) * (y.max - y.min))
+fn areaKeyTarget(k: string, shiftKey: bool, rtl: bool, v: AreaValue, x: AreaAxis, y: AreaAxis): option<AreaValue> = k == "ArrowLeft" or k == "ArrowRight" ? some(AreaValue(v, x=v.x + (k == "ArrowRight" ? 1 : 0 - 1) * (rtl ? 0 - 1 : 1) * x.step * (shiftKey ? 10 : 1))) : k == "ArrowUp" or k == "ArrowDown" ? some(AreaValue(v, y=v.y + (k == "ArrowUp" ? 1 : 0 - 1) * y.step * (shiftKey ? 10 : 1))) : k == "PageUp" or k == "PageDown" ? some(AreaValue(v, y=v.y + ((k == "PageUp" ? 1 : 0 - 1) * (y.max - y.min)) / 10)) : k == "Home" ? some(AreaValue(v, x=x.min)) : k == "End" ? some(AreaValue(v, x=x.max)) : none
+fn areaKey(k: string, shiftKey: bool, altKey: bool, ctrlKey: bool, metaKey: bool, rtl: bool, v: AreaValue, x: AreaAxis, y: AreaAxis): option<AreaValue> = altKey or ctrlKey or metaKey ? none : areaKeyTarget(k, shiftKey, rtl, v, x, y)
+fn areaPercent(n: number): number = round(n * 10000) / 100
+fn areaStart(v: AreaValue, x: AreaAxis): string = `${areaPercent(areaFraction(v.x, x))}%`
+fn areaTop(v: AreaValue, y: AreaAxis): string = `${areaPercent(1 - areaFraction(v.y, y))}%`
+fn areaText(v: AreaValue, x: AreaAxis, y: AreaAxis): string = `${x.label == "" ? "X" : x.label} ${round(areaFraction(v.x, x) * 100)}%, ${y.label == "" ? "Y" : y.label} ${round(areaFraction(v.y, y) * 100)}%`

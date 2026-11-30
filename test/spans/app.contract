@@ -1,0 +1,400 @@
+use DragPointer, dragFollowed, dragListens, dragOwns, dragPress, dragReaches, dragTakes, dragThreshold from "exact-ui-sdk/drag"
+use Span, SpanTrackFrame, SpansDraft, SpansGrid, SpansKeyStep, isSpanFree, span, spanAlong, spanLaneAt, spanLength, spanStyle, spanTrackFrame, spansAllowed, spansClicked, spansDrafted, spansDrawStart, spansDrawn, spansFit, spansFrameOf, spansGrid, spansHas, spansKey, spansKeyMoves, spansLabel, spansMessage, spansMoved, spansOf, spansRebased, spansReplaced, spansResized, spansShown, spansSnap, spansStack, spansStackLane, spansStacked, spansTrackAt, spansValueAt from "exact-ui-sdk/spans"
+use Announcements, Announcer, announce, announcer from "exact-ui-sdk/announce"
+
+component Fixture
+  state page = "all"
+  state said = announcer()
+  action showPage(name: string)
+    page = name
+  action say(text: string)
+    said = announce(said, text, "polite", performanceNow())
+  action heard(next: Announcer)
+    said = next
+  view
+    column testId="page-root"
+      Announcements(id="spans-announcements", announcer=said, onChange=heard)
+      if page == "spans"
+        SpansPage(onSay=say)
+      else if page == "spans-corpus"
+        CorpusPage()
+      else if page == "spans-stack"
+        StackPage()
+      else if page == "spans-stack-corpus"
+        StackCorpusPage()
+      else
+        button "Spans page" testId="page-spans" press=showPage("spans")
+        button "Spans corpus page" testId="page-spans-corpus" press=showPage("spans-corpus")
+        button "Stack page" testId="page-spans-stack" press=showPage("spans-stack")
+        button "Stack corpus page" testId="page-spans-stack-corpus" press=showPage("spans-stack-corpus")
+
+fn bookingId(id: string, s: string): string = `${id}-${encodeURIComponent(s)}`
+fn bookingClock(m: number): string = `${floor(m / 60)}:${m - floor(m / 60) * 60 < 10 ? "0" : ""}${m - floor(m / 60) * 60}`
+fn bookingName(s: Span): string = `${s.id}, ${s.track} ${bookingClock(s.start)} to ${bookingClock(s.end)}`
+fn bookingFrame(frames: SpanTrackFrame[], track: string): SpanTrackFrame = match spansFrameOf(frames, track) { case some(f) => f, case none => spanTrackFrame(track, 0, 0, 0, 0) }
+fn bookingAt(tracks: string[], track: string): string = `${max(0, tracks.indexOf(track)) * 100 / (tracks.length > 0 ? tracks.length : 1)}%`
+fn bookingBreadth(tracks: string[]): string = `${100 / (tracks.length > 0 ? tracks.length : 1)}%`
+fn bookingHint(axis: string): string = axis == "y" ? "Arrows move a booking, Shift with Up and Down moves its end, Left and Right move it to another day, Delete removes it." : "Arrows move a booking, Shift with Left and Right moves its end, Up and Down move it to another row, Delete removes it."
+fn bookingText(spans: Span[]): string = spans.map(s => `${s.id}:${s.track}:${s.start}:${s.end}`).join(",")
+
+component Bookings
+  props
+    id: string
+    label: string
+    tracks: string[]
+    spans: Span[]
+    grid: SpansGrid
+    size: number
+    axis: enum<"x", "y">
+    direction: enum<"ltr", "rtl">
+    overlap: bool
+    locked: string[]
+    made: string
+    onChange: action
+    onSay: action
+  state bkDrag: option<DragPointer> = none
+  state bkDraft: option<SpansDraft> = none
+  state bkMoved = false
+  state bkAction = ""
+  state bkKey = ""
+  state bkEdge = ""
+  state bkTrack = ""
+  state bkGrabbed = 0
+  state bkFrames: SpanTrackFrame[] = []
+  state bkBefore: Span[] = []
+  state bkFocus = ""
+  state bkSaid = ""
+  state bkSaidAction = ""
+  state bkSaidFrom: Span[] = []
+  action bkPress(e: PointerEvent, key: string, action: string, edge: string, track: string)
+    let frames = tracks.map(t => spanTrackFrame(t, frame(bookingId(id, t)).x, frame(bookingId(id, t)).y, frame(bookingId(id, t)).width, frame(bookingId(id, t)).height))
+    if e.button == 0 and dragTakes(bkDrag, e.pointerId, e.pointerType) and bkDraft == none
+      bkDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
+      bkMoved = false
+      bkAction = action
+      bkKey = key
+      bkEdge = edge
+      bkTrack = track
+      bkFrames = frames
+      bkBefore = spans
+      bkGrabbed = match spansOf(spans, key) { case some(s) => spansValueAt(bookingFrame(frames, s.track), axis, direction == "rtl", e.clientX, e.clientY, grid) - s.start, case none => 0 }
+  action bkSpanDown(key: string, edge: string, e: PointerEvent)
+    stopPropagation()
+    match spansOf(spans, key)
+      case some(s)
+        if not locked.includes(key)
+          bkPress(e, key, edge == "" ? "move" : "resize", edge, s.track)
+      case none
+        bkDrag = bkDrag
+  action bkTrackDown(track: string, e: PointerEvent)
+    bkPress(e, made, "draw", "", track)
+  action bkMovedTo(e: PointerEvent)
+    match bkDrag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+          bkDrag = some(dragFollowed(d, e.clientX, e.clientY))
+          bkFollow(match bkDraft { case some(x) => x, case none => SpansDraft(id=bkKey, action=bkAction, spans=spans) }, tracks.map(t => spanTrackFrame(t, frame(bookingId(id, t)).x, frame(bookingId(id, t)).y, frame(bookingId(id, t)).width, frame(bookingId(id, t)).height)), e.clientX, e.clientY, d.x, d.y)
+      case none
+        bkDrag = none
+  action bkFollow(cur: SpansDraft, frames: SpanTrackFrame[], x: number, y: number, px: number, py: number)
+    let at = spansDrawStart(bookingFrame(bkFrames, bkTrack), axis, direction == "rtl", px, py, grid)
+    let base = span(bkKey, bkTrack, at, at + grid.step)
+    let onTrack = match spansTrackAt(frames, axis, x, y) { case some(f) => f.track, case none => bkTrack }
+    let next = bkAction == "draw" ? spansDrawn(base, at, spansValueAt(bookingFrame(frames, bkTrack), axis, direction == "rtl", x, y, grid), grid) : match spansOf(spans, bkKey) { case some(s) => bkAction == "resize" ? spansResized(s, bkEdge, spansValueAt(bookingFrame(frames, s.track), axis, direction == "rtl", x, y, grid), grid) : spansMoved(s, onTrack, spansValueAt(bookingFrame(frames, onTrack), axis, direction == "rtl", x, y, grid), bkGrabbed, grid), case none => base }
+    match spansDrafted(cur, next, overlap)
+      case some(nd)
+        bkDraft = some(nd)
+        bkMoved = true
+      case none
+        bkDraft = some(cur)
+  action bkLifted(e: PointerEvent)
+    let was = bkDraft
+    match bkDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          bkDrag = none
+          bkDraft = none
+          if not d.started
+            bkClicked(d)
+          else
+            match was
+              case some(x)
+                if bkMoved
+                  bkCommit(x.spans, x.id, x.action, "drag")
+              case none
+                bkDrag = none
+      case none
+        bkDrag = none
+  action bkClicked(d: DragPointer)
+    let at = spansDrawStart(bookingFrame(bkFrames, bkTrack), axis, direction == "rtl", d.x, d.y, grid)
+    let s = spansClicked(span(bkKey, bkTrack, at, at + grid.step), at, size, grid)
+    if bkAction == "draw" and size > 0 and spansAllowed(spansReplaced(spans, s), s, overlap)
+      bkCommit(spansReplaced(spans, s), s.id, "draw", "drag")
+  action bkCommit(next: Span[], key: string, action: string, reason: string)
+    bkSaid = key
+    bkSaidAction = action
+    bkSaidFrom = spans
+    onChange(next, reason, action, key)
+  action bkSettled()
+    match spansOf(spans, bkSaid)
+      case some(s)
+        if bkSaidAction != "delete" and spansOf(bkSaidFrom, bkSaid) != some(s)
+          onSay(spansMessage(bkSaidAction, bookingName(s)))
+      case none
+        match spansOf(bkSaidFrom, bkSaid)
+          case some(s)
+            if bkSaidAction == "delete"
+              onSay(spansMessage("delete", bookingName(s)))
+          case none
+            bkSaid = ""
+    bkSaid = ""
+    bkSaidFrom = []
+  action bkEnded(e: PointerEvent)
+    match bkDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          bkCanceled()
+      case none
+        bkDrag = none
+  action bkCanceled()
+    match bkDrag
+      case some(d)
+        if d.started and bkAction != "draw"
+          onSay(spansMessage("cancel", match spansOf(bkBefore, bkKey) { case some(s) => bookingName(s), case none => bkKey }))
+      case none
+        bkDrag = none
+    bkDrag = none
+    bkDraft = none
+  action bkKeyed(key: string, k: string, e: KeyboardEvent)
+    match spansOf(spans, key)
+      case some(s)
+        let step = spansKey(s, k, e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, axis, direction == "rtl", tracks, grid)
+        if step.handled and bkDraft == none and not locked.includes(key)
+          preventDefault()
+          if step.action == "delete"
+            bkCommit(spans.filter(o => o.id != key), key, "delete", "remove-press")
+          else if spansKeyMoves(step, s) and spansAllowed(spansReplaced(spans, step.span), step.span, overlap)
+            bkCommit(spansReplaced(spans, step.span), key, step.action, "move-key")
+            if step.span.track != s.track
+              bkFocus = key
+      case none
+        bkDrag = bkDrag
+  action bkRefocus()
+    if bkFocus != ""
+      focus(bookingId(id, `span-${bkFocus}`))
+      bkFocus = ""
+  action bkRebase()
+    match bkDraft
+      case some(x)
+        match spansRebased(x, spans, bkMoved, overlap)
+          case some(nd)
+            bkDraft = some(nd)
+          case none
+            bkDrag = none
+            bkDraft = none
+      case none
+        if bkDrag != none and bkAction != "draw" and not spansHas(spans, bkKey)
+          bkDrag = none
+  task bkSettle when bkSaid != ""
+    after(1, bkSettled)
+  task bkRefocusing when bkFocus != ""
+    after(1, bkRefocus)
+  task bkRebasing key=bookingText(spans)
+    change(bkRebase)
+  view
+    box role="group" aria-label=label direction=direction position="relative"
+      box position="relative" height=(axis == "y" ? 600 : tracks.length * 48) touch-action="none" user-select="none"
+        for t, i in tracks key=t
+          box id=bookingId(id, t) testId=bookingId(id, t) role="group" aria-label=t position="absolute" left=(axis == "y" ? bookingAt(tracks, t) : "0%") width=(axis == "y" ? bookingBreadth(tracks) : "100%") top=(axis == "y" ? 0 : i * 48) height=(axis == "y" ? 600 : 44) box-sizing="border-box" border="1px solid -exact-separator" background-color="-exact-fill" pointerdown=bkTrackDown(t) pointermove=bkMovedTo pointerup=bkLifted pointercancel=bkEnded
+        for s in spansShown(spans, bkDraft) key=s.id
+          button s.id id=bookingId(id, `span-${s.id}`) aria-label=bookingName(s) testId=bookingId(id, `span-${s.id}`) aria-describedby=bookingId(id, "hint") position="absolute" left=(axis == "y" ? bookingAt(tracks, s.track) : (direction == "rtl" ? "auto" : spanAlong(s, grid))) right=(axis == "y" ? "auto" : (direction == "rtl" ? spanAlong(s, grid) : "auto")) width=(axis == "y" ? bookingBreadth(tracks) : spanLength(s, grid)) top=(axis == "y" ? spanAlong(s, grid) : `${max(0, tracks.indexOf(s.track)) * 48}px`) height=(axis == "y" ? spanLength(s, grid) : "44px") box-sizing="border-box" padding=1 overflow="hidden" font-size="min(-exact-caption2, 11px)" line-height=1.1 text-align="start" opacity=(locked.includes(s.id) ? 0.6 : 1) touch-action="none" pointerdown=bkSpanDown(s.id, "") pointermove=bkMovedTo pointerup=bkLifted pointercancel=bkEnded key=bkKeyed(s.id)
+            box testId=bookingId(id, `end-${s.id}`) aria-hidden=true position="absolute" left=(axis == "y" ? "0%" : (direction == "rtl" ? "0px" : "auto")) right=(axis == "y" ? "auto" : (direction == "rtl" ? "auto" : "0px")) bottom=0 top=(axis == "y" ? "auto" : "0px") width=(axis == "y" ? "100%" : "8px") height=(axis == "y" ? "8px" : "100%") cursor=(axis == "y" ? "ns-resize" : "ew-resize") touch-action="none" pointerdown=bkSpanDown(s.id, "end") pointermove=bkMovedTo pointerup=bkLifted pointercancel=bkEnded
+      text bookingHint(axis) id=bookingId(id, "hint") position="absolute" width=1 height=1 overflow="hidden" opacity=0
+      if (match bkDrag { case some(d) => dragListens(d), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=bkCanceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+component SpansPage
+  props
+    onSay: action
+  state week = [span("Standup", "Mon", 540, 570), span("Review", "Tue", 600, 660), span("Board", "Wed", 720, 840)]
+  state rooms = [span("Demo", "Atlas", 600, 660)]
+  state changes = ""
+  state made = 1
+  state roomMade = 1
+  state refusing = false
+  state says = 0
+  action changed(next: Span[], reason: string, action: string, key: string)
+    week = refusing ? week : next
+    changes = `${changes}${changes == "" ? "" : " "}${reason}:${action}:${key}`
+    made = action == "draw" ? made + 1 : made
+  action roomed(next: Span[], reason: string, action: string, key: string)
+    rooms = next
+    roomMade = action == "draw" ? roomMade + 1 : roomMade
+  action said(text: string)
+    says = says + 1
+    onSay(text)
+  action refuse()
+    refusing = not refusing
+  action removeStandup()
+    week = week.filter(s => s.id != "Standup")
+  action lunch()
+    week = week.concat([span("Lunch", "Mon", 600, 690)])
+  view
+    column gap=8 testId="spans-page"
+      Bookings(id="week", label="Week", tracks=["Mon", "Tue", "Wed"], spans=week, grid=spansGrid(480, 1080, 30, 60, 180), size=60, axis="y", direction="ltr", overlap=false, locked=["Board"], made=`New ${made}`, onChange=changed, onSay=said)
+      text bookingText(week) testId="spans-week" overflow-wrap="anywhere"
+      text changes testId="spans-changes" overflow-wrap="anywhere"
+      row gap=8 flex-wrap="wrap"
+        button "Remove Standup" testId="spans-remove" press=removeStandup
+        button "Book Monday lunch" testId="spans-lunch" press=lunch
+        button (refusing ? "Accept changes" : "Refuse changes") testId="spans-refuse" press=refuse
+      text `${says}` testId="spans-says"
+      Bookings(id="rooms", label="Rooms", tracks=["Atlas", "Borealis"], spans=rooms, grid=spansGrid(540, 1020, 30, 0, 0), size=60, axis="x", direction="rtl", overlap=false, locked=[], made=`Meeting ${roomMade}`, onChange=roomed, onSay=said)
+      text bookingText(rooms) testId="spans-rooms" overflow-wrap="anywhere"
+      box testId="spans-room" aria-hidden=true height=1600
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="spans-corpus" testId="spans-corpus" aria-label="Spans corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      text ["draw", "move", "resize", "delete", "cancel"].map(t => spansMessage(t, "Standup")).join(" ") testId="spans-messages"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        text ssAnswer(line) testId=`spans-corpus-${i}`
+
+fn agendaId(id: string, s: string): string = `${id}-${encodeURIComponent(s)}`
+fn agendaLeft(tracks: string[], track: string, lane: number, lanes: number): string = `${(max(0, tracks.indexOf(track)) + (lanes > 0 ? lane / lanes : 0)) * 100 / max(1, tracks.length)}%`
+fn agendaWidth(tracks: string[], lanes: number): string = `${100 / max(1, tracks.length) / max(1, lanes)}%`
+
+component Agenda
+  props
+    id: string
+    label: string
+    tracks: string[]
+    spans: Span[]
+    grid: SpansGrid
+  view
+    box role="group" aria-label=label position="relative" height=600
+      for t in tracks key=t
+        box testId=agendaId(id, t) position="absolute" left=agendaLeft(tracks, t, 0, 0) width=agendaWidth(tracks, 0) top=0 height=600 box-sizing="border-box" border="1px solid -exact-separator"
+      for st0 in [spansStack(spans)] key="stack"
+        for st1 in [spansStackLane(st0, 0)] key="lane-0"
+          for st2 in [spansStackLane(st1, 1)] key="lane-1"
+            for st3 in [spansStackLane(st2, 2)] key="lane-2"
+              for st4 in [spansStackLane(st3, 3)] key="lane-3"
+                for st5 in [spansStackLane(st4, 4)] key="lane-4"
+                  for st6 in [spansStackLane(st5, 5)] key="lane-5"
+                    for st7 in [spansStackLane(st6, 6)] key="lane-6"
+                      for st8 in [spansStackLane(st7, 7)] key="lane-7"
+                        for st9 in [spansStackLane(st8, 8)] key="lane-8"
+                          for st10 in [spansStackLane(st9, 9)] key="lane-9"
+                            for st11 in [spansStackLane(st10, 10)] key="lane-10"
+                              for st12 in [spansStackLane(st11, 11)] key="lane-11"
+                                for lanes in [spansStacked(st12)] key="lanes"
+                                  for s, i in spans key=s.id
+                                    text s.id testId=agendaId(id, `span-${s.id}`) position="absolute" left=agendaLeft(tracks, s.track, spanLaneAt(lanes, i).lane, spanLaneAt(lanes, i).lanes) width=agendaWidth(tracks, spanLaneAt(lanes, i).lanes) top=spanAlong(s, grid) height=spanLength(s, grid) box-sizing="border-box" padding=1 overflow="hidden" border="1px solid -exact-separator" background-color="-exact-fill"
+
+fn stWide(n: number): Span[] = range(n).map(i => span(`w${i}`, "mon", floor(i * 1440 / n), floor(i * 1440 / n) + ceil(11 * 1440 / n)))
+fn stApart(n: number): Span[] = range(n).map(i => span(`p${i}`, "mon", i * 1440 / n, (i + 1) * 1440 / n))
+fn stAlike(n: number): Span[] = range(n).map(i => span(`x${i}`, "mon", 0, 60))
+
+component StackPage
+  state shown = [span("a", "mon", 0, 60), span("b", "mon", 30, 90), span("c", "mon", 60, 120), span("d", "mon", 120, 180), span("e", "tue", 30, 60)]
+  state grid = spansGrid(0, 240, 15, 0, 0)
+  action wide()
+    shown = stWide(1400)
+    grid = spansGrid(0, 1440, 15, 0, 0)
+  action apart()
+    shown = stApart(1400)
+    grid = spansGrid(0, 1440, 15, 0, 0)
+  action alike()
+    shown = stAlike(13)
+  view
+    column gap=8 testId="stack-page"
+      row gap=8 flex-wrap="wrap"
+        button "Stack 1,400 overlapping" testId="stack-wide" press=wide
+        button "Stack 1,400 in a row" testId="stack-apart" press=apart
+        button "Stack 13 alike" testId="stack-alike" press=alike
+      text `${isSpanFree([span("a", "mon", 0, 60)], span("b", "mon", 60, 90))} ${isSpanFree([span("a", "mon", 0, 60)], span("b", "mon", 59, 90))}` testId="stack-free"
+      Agenda(id="agenda", label="Agenda", tracks=["mon", "tue"], spans=shown, grid=grid)
+
+component StackCorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="spans-stack-corpus" testId="spans-stack-corpus" aria-label="Stack corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        for st0 in [spansStack(ssSpans(line))] key=i
+          for st1 in [spansStackLane(st0, 0)] key=i
+            for st2 in [spansStackLane(st1, 1)] key=i
+              for st3 in [spansStackLane(st2, 2)] key=i
+                for st4 in [spansStackLane(st3, 3)] key=i
+                  for st5 in [spansStackLane(st4, 4)] key=i
+                    for st6 in [spansStackLane(st5, 5)] key=i
+                      for st7 in [spansStackLane(st6, 6)] key=i
+                        for st8 in [spansStackLane(st7, 7)] key=i
+                          for st9 in [spansStackLane(st8, 8)] key=i
+                            for st10 in [spansStackLane(st9, 9)] key=i
+                              for st11 in [spansStackLane(st10, 10)] key=i
+                                for st12 in [spansStackLane(st11, 11)] key=i
+                                  text spansStacked(st12).map(l => `${l.id}:${l.lane}/${l.lanes}`).join(",") testId=`spans-stack-corpus-${i}`
+
+shape ScDrag
+  started: bool
+  moved: bool
+  draft: option<SpansDraft>
+  px: number
+  py: number
+
+fn ssField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn ssNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn ssPart(text: string, sep: string, k: number): string = match text.split(sep).at(k) { case some(p) => p, case none => "" }
+fn ssList(text: string, sep: string): string[] = text == "" ? [] : text.split(sep)
+fn ssAxis(line: string): string = ssField(line, 1)
+fn ssRtl(line: string): bool = ssField(line, 2) == "1"
+fn ssOverlap(line: string): bool = ssField(line, 3) == "1"
+fn ssGridPart(line: string, k: number): number = ssNumber(ssPart(ssField(line, 5), ":", k))
+fn ssGrid(line: string): SpansGrid = spansGrid(ssGridPart(line, 0), ssGridPart(line, 1), ssGridPart(line, 2), ssGridPart(line, 3), ssGridPart(line, 4))
+fn ssFrames(line: string): SpanTrackFrame[] = ssList(ssField(line, 6), ",").map((f, i) => spanTrackFrame(i == 0 ? "mon" : i == 1 ? "tue" : "wed", ssNumber(ssPart(f, ":", 0)), ssNumber(ssPart(f, ":", 1)), ssNumber(ssPart(f, ":", 2)), ssNumber(ssPart(f, ":", 3))))
+fn ssSpanOf(text: string): Span = span(ssPart(text, ":", 0), ssPart(text, ":", 1), ssNumber(ssPart(text, ":", 2)), ssNumber(ssPart(text, ":", 3)))
+fn ssSpans(text: string): Span[] = ssList(text, ",").map(t => ssSpanOf(t))
+fn ssText(spans: Span[]): string = spans.map(s => `${s.id}:${s.track}:${s.start}:${s.end}`).join(",")
+fn ssArg(line: string, k: number): string = ssPart(ssField(line, 8), ";", k)
+fn ssTracks(): string[] = ["mon", "tue", "wed"]
+fn ssLabelIn(spans: Span[], id: string, fallback: Span[]): string = match spansOf(spans, id) { case some(s) => spansLabel(s), case none => match spansOf(fallback, id) { case some(s) => spansLabel(s), case none => "" } }
+fn ssCommitted(next: Span[], before: Span[], id: string, action: string, reason: string, draft: string): string = `${ssText(next)} | ${spansMessage(action, ssLabelIn(next, id, before))} | ${reason}:${action}:${id} | ${draft}`
+fn ssNothing(spans: Span[], last: string, draft: string): string = `${ssText(spans)} | - | ${last} | ${draft}`
+fn ssKey(line: string, spans: Span[], g: SpansGrid): string = match spansOf(spans, ssArg(line, 0)) { case some(s) => ssKeyed(line, spans, s, spansKey(s, ssArg(line, 1), ssArg(line, 2) == "1", false, false, false, ssAxis(line), ssRtl(line), ssTracks(), g)), case none => ssNothing(spans, "-", "-") }
+fn ssKeyed(line: string, spans: Span[], s: Span, k: SpansKeyStep): string = not k.handled ? ssNothing(spans, "-", "-") : k.action == "delete" ? ssCommitted(spans.filter(o => o.id != s.id), spans, s.id, "delete", "remove-press", "-") : not spansKeyMoves(k, s) or not spansAllowed(spansReplaced(spans, k.span), k.span, ssOverlap(line)) ? ssNothing(spans, "-", "-") : ssCommitted(spansReplaced(spans, k.span), spans, s.id, k.action, "move-key", "-")
+fn ssUpdate(line: string, spans: Span[], g: SpansGrid): string = match spansOf(spans, ssArg(line, 0)) { case some(s) => ssUpdated(line, spans, spansFit(Span(s, start=(ssArg(line, 1) == "" ? s.start : ssNumber(ssArg(line, 1))), end=(ssArg(line, 2) == "" ? s.end : ssNumber(ssArg(line, 2))), track=(ssArg(line, 3) == "" ? s.track : ssArg(line, 3))), ssArg(line, 1) == "" ? "start" : ssArg(line, 2) == "" ? "end" : "size", g)), case none => ssNothing(spans, "-", "-") }
+fn ssUpdated(line: string, spans: Span[], next: Span): string = spansAllowed(spansReplaced(spans, next), next, ssOverlap(line)) ? ssCommitted(spansReplaced(spans, next), spans, next.id, "move", "imperative", "-") : ssNothing(spans, "-", "-")
+fn ssRemove(line: string, spans: Span[]): string = spansHas(spans, ssArg(line, 0)) ? ssCommitted(spans.filter(o => o.id != ssArg(line, 0)), spans, ssArg(line, 0), "delete", "imperative", "-") : ssNothing(spans, "-", "-")
+fn ssFrame(line: string, track: string): SpanTrackFrame = match spansFrameOf(ssFrames(line), track) { case some(f) => f, case none => spanTrackFrame(track, 0, 0, 0, 0) }
+fn ssValueAt(line: string, track: string, x: number, y: number, g: SpansGrid): number = spansValueAt(ssFrame(line, track), ssAxis(line), ssRtl(line), x, y, g)
+fn ssValue(line: string, spans: Span[], g: SpansGrid): string = ssNothing(spans, `${spansSnap(ssValueAt(line, ssArg(line, 0), ssNumber(ssArg(line, 1)), ssNumber(ssArg(line, 2)), g), g, "round")}`, "-")
+fn ssStyle(line: string, spans: Span[], g: SpansGrid): string = match spans.at(0) { case some(s) => ssNothing(spans, spanStyle(s, g, ssAxis(line), ssNumber(ssArg(line, 0)), ssNumber(ssArg(line, 1))), "-"), case none => ssNothing(spans, "-", "-") }
+fn ssPress(line: string): string = ssArg(line, 3)
+fn ssPx(line: string): number = ssNumber(ssPart(ssPress(line), ",", 0))
+fn ssPy(line: string): number = ssNumber(ssPart(ssPress(line), ",", 1))
+fn ssMove(line: string, k: number): string = match ssList(ssArg(line, 4), " ").at(k) { case some(m) => m, case none => "" }
+fn ssBase(line: string, g: SpansGrid): Span = span("new-1", ssArg(line, 2), spansDrawStart(ssFrame(line, ssArg(line, 2)), ssAxis(line), ssRtl(line), ssPx(line), ssPy(line), g), spansDrawStart(ssFrame(line, ssArg(line, 2)), ssAxis(line), ssRtl(line), ssPx(line), ssPy(line), g) + g.step)
+fn ssNext(line: string, spans: Span[], g: SpansGrid, x: number, y: number): Span = ssArg(line, 0) == "track" ? spansDrawn(ssBase(line, g), ssBase(line, g).start, ssValueAt(line, ssArg(line, 2), x, y, g), g) : match spansOf(spans, ssArg(line, 1)) { case some(s) => ssArg(line, 5) != "" ? spansResized(s, ssArg(line, 5), ssValueAt(line, s.track, x, y, g), g) : spansMoved(s, match spansTrackAt(ssFrames(line), ssAxis(line), x, y) { case some(f) => f.track, case none => s.track }, ssValueAt(line, match spansTrackAt(ssFrames(line), ssAxis(line), x, y) { case some(f) => f.track, case none => s.track }, x, y, g), ssValueAt(line, s.track, ssPx(line), ssPy(line), g) - s.start, g), case none => ssBase(line, g) }
+fn ssAction(line: string): string = ssArg(line, 0) == "track" ? "draw" : ssArg(line, 5) != "" ? "resize" : "move"
+fn ssId(line: string): string = ssArg(line, 0) == "track" ? "new-1" : ssArg(line, 1)
+fn ssStep(line: string, spans: Span[], g: SpansGrid, d: ScDrag, k: number): ScDrag = ssMove(line, k) == "" ? d : ssStepAt(line, spans, g, d, ssNumber(ssPart(ssMove(line, k), ",", 0)), ssNumber(ssPart(ssMove(line, k), ",", 1)))
+fn ssStepAt(line: string, spans: Span[], g: SpansGrid, d: ScDrag, x: number, y: number): ScDrag = d.started ? ssUpdate2(line, spans, g, d, x, y) : max(x - d.px, d.px - x) >= 3 or max(y - d.py, d.py - y) >= 3 ? ssUpdate2(line, spans, g, ScDrag(d, started=true, draft=some(SpansDraft(id=ssId(line), action=ssAction(line), spans=spans))), x, y) : d
+fn ssUpdate2(line: string, spans: Span[], g: SpansGrid, d: ScDrag, x: number, y: number): ScDrag = match d.draft { case some(cur) => match spansDrafted(cur, ssNext(line, spans, g, x, y), ssOverlap(line)) { case some(nd) => ScDrag(d, moved=true, draft=some(nd)), case none => d }, case none => d }
+fn ssDraftText(d: option<SpansDraft>): string = match d { case some(x) => `${x.action}:${x.id}:${ssText(x.spans)}`, case none => "-" }
+fn ssPointer(line: string, spans: Span[], g: SpansGrid): string = ssDragged(line, spans, g, ssStep(line, spans, g, ssStep(line, spans, g, ScDrag(started=false, moved=false, draft=none, px=ssPx(line), py=ssPy(line)), 0), 1))
+fn ssDragged(line: string, spans: Span[], g: SpansGrid, d: ScDrag): string = ssArg(line, 7) == "-" ? ssEnded(line, spans, spans, g, d, ssDraftText(d.draft)) : ssOwned(line, spans, ssSpans(ssArg(line, 7)), g, d)
+fn ssOwned(line: string, before: Span[], now: Span[], g: SpansGrid, d: ScDrag): string = ssEnded(line, before, now, g, ScDrag(d, draft=(match d.draft { case some(x) => spansRebased(x, now, d.moved, ssOverlap(line)), case none => none })), `${ssDraftText(d.draft)} > ${match d.draft { case some(x) => ssDraftText(spansRebased(x, now, d.moved, ssOverlap(line))), case none => "-" }}`)
+fn ssEnded(line: string, before: Span[], now: Span[], g: SpansGrid, d: ScDrag, draft: string): string = ssArg(line, 6) == "up" ? ssLiftedWith(line, before, now, g, d, draft) : d.started and ssAction(line) != "draw" ? `${ssText(now)} | ${spansMessage("cancel", ssLabelIn(before, ssId(line), before))} | - | ${draft}` : ssNothing(now, "-", draft)
+fn ssLiftedWith(line: string, before: Span[], now: Span[], g: SpansGrid, d: ScDrag, draft: string): string = not d.started ? ssClicked(line, now, g, draft) : match d.draft { case some(x) => d.moved ? ssCommitted(x.spans, now, x.id, x.action, "drag", draft) : ssNothing(now, "-", draft), case none => ssNothing(now, "-", draft) }
+fn ssClicked(line: string, spans: Span[], g: SpansGrid, draft: string): string = ssArg(line, 0) != "track" or ssGridPart(line, 5) <= 0 ? ssNothing(spans, "-", draft) : ssClickedWith(line, spans, spansClicked(ssBase(line, g), ssBase(line, g).start, ssGridPart(line, 5), g), draft)
+fn ssClickedWith(line: string, spans: Span[], s: Span, draft: string): string = spansAllowed(spansReplaced(spans, s), s, ssOverlap(line)) ? ssCommitted(spansReplaced(spans, s), spans, s.id, "draw", "drag", draft) : ssNothing(spans, "-", draft)
+fn ssAnswer(line: string): string = ssAnswerOn(line, ssSpans(ssField(line, 7)), ssGrid(line))
+fn ssAnswerOn(line: string, spans: Span[], g: SpansGrid): string = ssField(line, 0) == "key" ? ssKey(line, spans, g) : ssField(line, 0) == "update" ? ssUpdate(line, spans, g) : ssField(line, 0) == "remove" ? ssRemove(line, spans) : ssField(line, 0) == "value" ? ssValue(line, spans, g) : ssField(line, 0) == "style" ? ssStyle(line, spans, g) : ssField(line, 0) == "free" ? `${isSpanFree(spans, ssSpanOf(ssField(line, 8)))}` : ssPointer(line, spans, g)

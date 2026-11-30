@@ -1,0 +1,70 @@
+shape ResizeBox
+  x: number
+  y: number
+  width: number
+  height: number
+
+shape ResizeLimits
+  bounded: bool
+  left: number
+  top: number
+  right: number
+  bottom: number
+  minWidth: number
+  minHeight: number
+  maxWidth: number
+  maxHeight: number
+  aspect: number
+
+shape ResizeItem
+  key: string
+  box: ResizeBox
+
+shape ResizeDraft
+  key: string
+  handle: string
+  box: ResizeBox
+
+shape ResizeNudge
+  handled: bool
+  dx: number
+  dy: number
+
+fn resizeBoxOf(x: number, y: number, width: number, height: number): ResizeBox = ResizeBox(x=x, y=y, width=width, height=height)
+fn resizeItem(key: string, box: ResizeBox): ResizeItem = ResizeItem(key=key, box=box)
+fn resizeOf(items: ResizeItem[], key: string): option<ResizeBox> = match items.filter(i => i.key == key).at(0) { case some(i) => some(i.box), case none => none }
+fn resizeSet(items: ResizeItem[], key: string, box: ResizeBox): ResizeItem[] = resizeOf(items, key) == none ? items.concat([ResizeItem(key=key, box=box)]) : items.map(i => i.key == key ? ResizeItem(i, box=box) : i)
+fn resizeLimits(minWidth: number, minHeight: number): ResizeLimits = ResizeLimits(bounded=false, left=0, top=0, right=0, bottom=0, minWidth=minWidth, minHeight=minHeight, maxWidth=0, maxHeight=0, aspect=0)
+fn resizeWithin(l: ResizeLimits, left: number, top: number, right: number, bottom: number): ResizeLimits = ResizeLimits(l, bounded=true, left=left, top=top, right=right, bottom=bottom)
+fn resizeAtMost(l: ResizeLimits, maxWidth: number, maxHeight: number): ResizeLimits = ResizeLimits(l, maxWidth=maxWidth, maxHeight=maxHeight)
+fn resizeKeeping(l: ResizeLimits, aspect: number): ResizeLimits = ResizeLimits(l, aspect=aspect)
+fn rzFar(): number = 1e300
+fn rzClamp(v: number, lo: number, hi: number): number = min(max(v, lo), hi)
+fn rzAbs(v: number): number = v < 0 ? 0 - v : v
+fn rzLeft(l: ResizeLimits): number = l.bounded ? l.left : 0 - rzFar()
+fn rzTop(l: ResizeLimits): number = l.bounded ? l.top : 0 - rzFar()
+fn rzRight(l: ResizeLimits): number = l.bounded ? l.right : rzFar()
+fn rzBottom(l: ResizeLimits): number = l.bounded ? l.bottom : rzFar()
+fn rzMaxW(l: ResizeLimits): number = l.maxWidth > 0 ? l.maxWidth : rzFar()
+fn rzMaxH(l: ResizeLimits): number = l.maxHeight > 0 ? l.maxHeight : rzFar()
+fn rzHas(handle: string, side: string): bool = handle != "move" and handle.includes(side)
+fn resizeBox(from: ResizeBox, handle: string, dx: number, dy: number, l: ResizeLimits): ResizeBox = handle == "move" ? ResizeBox(from, x=rzClamp(from.x + dx, rzLeft(l), max(rzLeft(l), rzRight(l) - from.width)), y=rzClamp(from.y + dy, rzTop(l), max(rzTop(l), rzBottom(l) - from.height))) : rzSized(from, rzHas(handle, "w"), rzHas(handle, "e"), rzHas(handle, "n"), rzHas(handle, "s"), dx, dy, l)
+fn rzSized(from: ResizeBox, west: bool, east: bool, north: bool, south: bool, dx: number, dy: number, l: ResizeLimits): ResizeBox = rzAnchored(from, west, east, north, south, west ? from.x + from.width : from.x, north ? from.y + from.height : from.y, west ? from.width - dx : east ? from.width + dx : from.width, north ? from.height - dy : south ? from.height + dy : from.height, l)
+fn rzAnchored(from: ResizeBox, west: bool, east: bool, north: bool, south: bool, anchorX: number, anchorY: number, w: number, h: number, l: ResizeLimits): ResizeBox = rzRoomed(from, west, east, north, south, anchorX, anchorY, w, h, min(rzMaxW(l), west ? anchorX - rzLeft(l) : rzRight(l) - anchorX), min(rzMaxH(l), north ? anchorY - rzTop(l) : rzBottom(l) - anchorY), l)
+fn rzRoomed(from: ResizeBox, west: bool, east: bool, north: bool, south: bool, anchorX: number, anchorY: number, w: number, h: number, roomX: number, roomY: number, l: ResizeLimits): ResizeBox = l.aspect > 0 and l.aspect == l.aspect ? rzRatio(from, west, east, north, south, anchorX, anchorY, rzFollow(from, west or east, north or south, w, h, l.aspect), roomX, roomY, l) : rzPlaced(from, west, east, north, south, anchorX, anchorY, rzClamp(w, l.minWidth, max(l.minWidth, roomX)), rzClamp(h, l.minHeight, max(l.minHeight, roomY)))
+fn rzFollow(from: ResizeBox, across: bool, along: bool, w: number, h: number, ratio: number): number = across and along ? (rzAbs(w / from.width - 1) >= rzAbs(h / from.height - 1) ? w : h * ratio) : across ? w : h * ratio
+fn rzRatio(from: ResizeBox, west: bool, east: bool, north: bool, south: bool, anchorX: number, anchorY: number, w: number, roomX: number, roomY: number, l: ResizeLimits): ResizeBox = rzRatioWidth(from, west, east, north, south, anchorX, anchorY, rzClamp(w, max(l.minWidth, l.minHeight * l.aspect), min(west or east ? roomX : 2 * min(min(from.x + from.width / 2 - rzLeft(l), rzRight(l) - (from.x + from.width / 2)), rzMaxW(l) / 2), (north or south ? roomY : 2 * min(min(from.y + from.height / 2 - rzTop(l), rzBottom(l) - (from.y + from.height / 2)), rzMaxH(l) / 2)) * l.aspect)), l.aspect)
+fn rzRatioWidth(from: ResizeBox, west: bool, east: bool, north: bool, south: bool, anchorX: number, anchorY: number, w: number, ratio: number): ResizeBox = rzPlaced(from, west, east, north, south, anchorX, anchorY, w, w / ratio)
+fn rzPlaced(from: ResizeBox, west: bool, east: bool, north: bool, south: bool, anchorX: number, anchorY: number, w: number, h: number): ResizeBox = ResizeBox(x=(west ? anchorX - w : east ? anchorX : from.x + (from.width - w) / 2), y=(north ? anchorY - h : south ? anchorY : from.y + (from.height - h) / 2), width=w, height=h)
+fn resizeFitted(from: ResizeBox, handle: string, dx: number, dy: number, l: ResizeLimits, keepRatio: bool): ResizeBox = resizeBox(from, handle, dx, dy, l.aspect > 0 or not keepRatio ? l : ResizeLimits(l, aspect=from.width / from.height))
+fn rzSnap(v: number, size: number): number = round(v / size) * size
+fn resizeSnapped(b: ResizeBox, size: number): ResizeBox = ResizeBox(x=rzSnap(b.x, size), y=rzSnap(b.y, size), width=rzSnap(b.width, size), height=rzSnap(b.height, size))
+fn resizeDraftOf(key: string, handle: string, from: ResizeBox, startX: number, startY: number, x: number, y: number, scale: number, l: ResizeLimits, shiftKey: bool): ResizeDraft = ResizeDraft(key=key, handle=handle, box=resizeFitted(from, handle, (x - startX) / (scale > 0 ? scale : 1), (y - startY) / (scale > 0 ? scale : 1), l, shiftKey))
+fn resizeShown(draft: option<ResizeDraft>, key: string, box: ResizeBox): ResizeBox = match draft { case some(d) => d.key == key ? d.box : box, case none => box }
+fn resizeDragging(draft: option<ResizeDraft>, key: string): string = match draft { case some(d) => d.key == key ? d.handle : "", case none => "" }
+fn rzArrowX(k: string): number = k == "ArrowLeft" ? 0 - 1 : k == "ArrowRight" ? 1 : 0
+fn rzArrowY(k: string): number = k == "ArrowUp" ? 0 - 1 : k == "ArrowDown" ? 1 : 0
+fn rzCrosses(handle: string, x: number, y: number): bool = (x != 0 and (handle == "n" or handle == "s")) or (y != 0 and (handle == "e" or handle == "w"))
+fn resizeNudge(k: string, handle: string, shiftKey: bool, altKey: bool, ctrlKey: bool, metaKey: bool, step: number, largeStep: number): ResizeNudge = rzArrowX(k) == 0 and rzArrowY(k) == 0 or altKey or metaKey or ctrlKey or rzCrosses(handle, rzArrowX(k), rzArrowY(k)) ? ResizeNudge(handled=false, dx=0, dy=0) : ResizeNudge(handled=true, dx=rzArrowX(k) * (shiftKey ? (largeStep > 0 ? largeStep : step * 10) : step), dy=rzArrowY(k) * (shiftKey ? (largeStep > 0 ? largeStep : step * 10) : step))
+fn resizeCursor(handle: string): string = handle == "n" or handle == "s" ? "ns-resize" : handle == "e" or handle == "w" ? "ew-resize" : handle == "ne" or handle == "sw" ? "nesw-resize" : handle == "nw" or handle == "se" ? "nwse-resize" : "move"
+fn resizeMessage(label: string, handle: string, box: ResizeBox): string = handle == "move" ? `${label} moved to ${box.x}, ${box.y}.` : `${label} resized to ${box.width} by ${box.height}.`

@@ -1,0 +1,93 @@
+shape HoldPress
+  input: string
+  pointer: number
+  key: string
+  x: number
+  y: number
+  since: number
+  held: bool
+  count: number
+  stopped: bool
+
+shape HoldState
+  press: option<HoldPress>
+  swallowNext: bool
+  swallowPointer: number
+
+shape HoldStep
+  state: HoldState
+  effect: string
+  input: string
+  held: bool
+  canceled: bool
+  count: number
+
+shape HoldBounds
+  left: number
+  top: number
+  right: number
+  bottom: number
+
+shape RepeatState
+  hold: HoldState
+  count: number
+  inside: bool
+  bounds: HoldBounds
+  pressed: bool
+  refusedKey: bool
+
+shape RepeatStep
+  state: RepeatState
+  effect: string
+  input: string
+  count: number
+
+fn holdDelay(): number = 500
+fn holdTolerance(): number = 10
+fn repeatDelay(): number = 400
+fn repeatInterval(): number = 60
+fn holdKeys(): string[] = [" ", "Enter"]
+fn holdIdle(): HoldState = HoldState(press=none, swallowNext=false, swallowPointer=0 - 1)
+fn holdStep(s: HoldState, effect: string, input: string, held: bool, canceled: bool, count: number): HoldStep = HoldStep(state=s, effect=effect, input=input, held=held, canceled=canceled, count=count)
+fn holdNothing(s: HoldState): HoldStep = holdStep(s, "", "", false, false, 0)
+fn holdBegun(s: HoldState, p: HoldPress): HoldStep = holdStep(HoldState(s, press=some(p)), "press", p.input, false, false, 0)
+fn holdInput(kind: string): string = kind == "" ? "mouse" : kind
+fn holdDown(s: HoldState, button: number, pointerId: number, kind: string, x: number, y: number, now: number, allowed: bool): HoldStep = s.press != none or button != 0 or not allowed ? holdNothing(s) : holdBegun(HoldState(s, swallowNext=false, swallowPointer=(s.swallowPointer == pointerId ? 0 - 1 : s.swallowPointer)), HoldPress(input=holdInput(kind), pointer=pointerId, key="", x=x, y=y, since=now, held=false, count=0, stopped=false))
+fn holdKeyStarts(k: string, keys: string[], repeat: bool, altKey: bool, ctrlKey: bool, metaKey: bool): bool = keys.includes(k) and not repeat and not altKey and not ctrlKey and not metaKey
+fn holdKeyDown(s: HoldState, k: string, keys: string[], repeat: bool, altKey: bool, ctrlKey: bool, metaKey: bool, now: number, allowed: bool): HoldStep = s.press != none or not allowed or not holdKeyStarts(k, keys, repeat, altKey, ctrlKey, metaKey) ? holdNothing(s) : holdBegun(s, HoldPress(input="keyboard", pointer=0 - 1, key=k, x=0, y=0, since=now, held=false, count=0, stopped=false))
+fn holdKeyTakes(s: HoldState, k: string, keys: string[], allowed: bool): bool = keys.includes(k) and (allowed or (match s.press { case some(p) => p.input == "keyboard", case none => false }))
+fn holdEnded(s: HoldState, p: HoldPress, canceled: bool, released: bool, finished: bool): HoldStep = holdStep(HoldState(press=none, swallowNext=(p.input != "keyboard" and released and (p.held or canceled)), swallowPointer=(p.input != "keyboard" and not released and not finished and (p.held or canceled) ? p.pointer : s.swallowPointer)), p.input == "keyboard" and not p.held and not canceled ? "end-click" : "end", p.input, p.held, canceled, p.count)
+fn holdOwned(s: HoldState, pointerId: number): option<HoldPress> = match s.press { case some(p) => p.input != "keyboard" and p.pointer == pointerId ? some(p) : none, case none => none }
+fn holdMove(s: HoldState, pointerId: number, kind: string, buttons: number, x: number, y: number, tolerance: number): HoldStep = match holdOwned(s, pointerId) { case some(p) => kind == "mouse" and buttons == 0 ? holdEnded(s, p, false, false, false) : not p.held and (x - p.x) * (x - p.x) + (y - p.y) * (y - p.y) > tolerance * tolerance ? holdEnded(s, p, true, false, false) : holdNothing(s), case none => holdNothing(s) }
+fn holdUp(s: HoldState, pointerId: number): HoldStep = match holdOwned(s, pointerId) { case some(p) => holdEnded(s, p, false, true, false), case none => holdNothing(HoldState(s, swallowNext=(s.swallowPointer == pointerId), swallowPointer=(s.swallowPointer == pointerId ? 0 - 1 : s.swallowPointer))) }
+fn holdCancel(s: HoldState, pointerId: number): HoldStep = match holdOwned(s, pointerId) { case some(p) => holdEnded(s, p, true, false, true), case none => holdNothing(HoldState(s, swallowPointer=(s.swallowPointer == pointerId ? 0 - 1 : s.swallowPointer))) }
+fn holdKeyUp(s: HoldState, k: string): HoldStep = match s.press { case some(p) => p.input == "keyboard" and p.key == k ? holdEnded(s, p, false, true, true) : holdNothing(s), case none => holdNothing(s) }
+fn holdCanceled(s: HoldState): HoldStep = match s.press { case some(p) => holdEnded(s, p, true, false, false), case none => holdNothing(s) }
+fn holdDue(p: HoldPress, now: number, delay: number, repeat: number): number = now - p.since < delay ? 0 : repeat > 0 ? 1 + floor((now - p.since - delay) / repeat) : 1
+fn holdTick(s: HoldState, now: number, delay: number, repeat: number, allowed: bool): HoldStep = match s.press { case some(p) => p.stopped or (p.count > 0 and repeat <= 0) or holdDue(p, now, delay, repeat) <= p.count ? holdNothing(s) : allowed ? holdStep(HoldState(s, press=some(HoldPress(p, held=true, count=p.count + 1))), "hold", p.input, true, false, p.count + 1) : holdNothing(HoldState(s, press=some(HoldPress(p, stopped=true)))), case none => holdNothing(s) }
+fn holdStopped(s: HoldState): HoldState = match s.press { case some(p) => HoldState(s, press=some(HoldPress(p, stopped=true))), case none => s }
+fn holdTicking(s: HoldState): bool = s.press != none
+fn holdSwallows(s: HoldState): bool = s.swallowNext
+fn holdSwallowed(s: HoldState): HoldState = HoldState(s, swallowNext=false)
+fn holdHeld(s: HoldState): bool = match s.press { case some(p) => p.held, case none => false }
+fn holdBounds(left: number, top: number, width: number, height: number): HoldBounds = HoldBounds(left=left, top=top, right=left + width, bottom=top + height)
+fn repeatIdle(): RepeatState = RepeatState(hold=holdIdle(), count=0, inside=true, bounds=holdBounds(0, 0, 0, 0), pressed=false, refusedKey=false)
+fn repeatInside(b: HoldBounds, x: number, y: number): bool = x >= b.left and x <= b.right and y >= b.top and y <= b.bottom
+fn repeatStep(s: RepeatState, effect: string, input: string): RepeatStep = RepeatStep(state=s, effect=effect, input=input, count=s.count)
+fn repeatNothing(s: RepeatState): RepeatStep = repeatStep(s, "", "")
+fn repeatStepped(s: RepeatState, input: string): RepeatStep = repeatStep(RepeatState(s, count=s.count + 1), "step", input)
+fn repeatBegun(s: RepeatState, h: HoldStep, b: HoldBounds): RepeatStep = h.effect != "press" ? repeatNothing(RepeatState(s, hold=h.state)) : h.input == "mouse" or h.input == "keyboard" ? repeatStepped(RepeatState(s, hold=h.state, count=0, inside=true, bounds=b), h.input) : repeatStep(RepeatState(s, hold=h.state, count=0, inside=true, bounds=b), "press", h.input)
+fn repeatDown(s: RepeatState, button: number, pointerId: number, kind: string, x: number, y: number, now: number, allowed: bool, b: HoldBounds): RepeatStep = repeatBegun(RepeatState(s, pressed=(button == 0 or s.pressed)), holdDown(s.hold, button, pointerId, kind, x, y, now, allowed), b)
+fn repeatKeyDown(s: RepeatState, k: string, keys: string[], repeat: bool, altKey: bool, ctrlKey: bool, metaKey: bool, now: number, allowed: bool): RepeatStep = repeatBegun(s, holdKeyDown(s.hold, k, keys, repeat, altKey, ctrlKey, metaKey, now, allowed), holdBounds(0, 0, 0, 0))
+fn repeatEnded(s: RepeatState, h: HoldStep, allowed: bool): RepeatStep = h.effect != "end" and h.effect != "end-click" ? repeatNothing(RepeatState(s, hold=h.state)) : (h.input == "touch" or h.input == "pen") and not h.held and not h.canceled and s.inside and allowed ? repeatStep(RepeatState(s, hold=h.state, count=s.count + 1, inside=true), "step-end", h.input) : repeatStep(RepeatState(s, hold=h.state, inside=true), "end", h.input)
+fn repeatMove(s: RepeatState, pointerId: number, kind: string, buttons: number, x: number, y: number, allowed: bool): RepeatStep = repeatEnded(RepeatState(s, inside=(match holdOwned(s.hold, pointerId) { case some(p) => repeatInside(s.bounds, x, y), case none => s.inside })), holdMove(s.hold, pointerId, kind, buttons, x, y, 1e300), allowed)
+fn repeatUp(s: RepeatState, pointerId: number, allowed: bool): RepeatStep = repeatEnded(s, holdUp(s.hold, pointerId), allowed)
+fn repeatCancel(s: RepeatState, pointerId: number, allowed: bool): RepeatStep = repeatEnded(s, holdCancel(s.hold, pointerId), allowed)
+fn repeatKeyUp(s: RepeatState, k: string, allowed: bool): RepeatStep = repeatEnded(s, holdKeyUp(s.hold, k), allowed)
+fn repeatCanceled(s: RepeatState, allowed: bool): RepeatStep = repeatEnded(s, holdCanceled(s.hold), allowed)
+fn repeatTick(s: RepeatState, now: number, delay: number, interval: number, allowed: bool): RepeatStep = repeatTicked(s, holdTick(s.hold, now, delay, interval, allowed))
+fn repeatTicked(s: RepeatState, h: HoldStep): RepeatStep = h.effect != "hold" ? repeatNothing(RepeatState(s, hold=h.state)) : s.inside ? repeatStepped(RepeatState(s, hold=h.state), h.input) : repeatNothing(RepeatState(s, hold=h.state))
+fn repeatClick(s: RepeatState, allowed: bool): RepeatStep = s.pressed or holdSwallows(s.hold) ? repeatNothing(RepeatState(s, pressed=false, hold=holdSwallowed(s.hold))) : s.refusedKey or not allowed ? repeatNothing(s) : RepeatStep(state=s, effect="click", input="click", count=1)
+fn repeatRefusedKey(s: RepeatState, refused: bool): RepeatState = RepeatState(s, refusedKey=refused)
+fn repeatForget(s: RepeatState): RepeatState = RepeatState(s, pressed=false)
+fn repeatStopped(s: RepeatState): RepeatState = RepeatState(s, hold=holdStopped(s.hold))

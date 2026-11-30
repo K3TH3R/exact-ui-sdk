@@ -1,0 +1,171 @@
+use DragPointer, dragOwns, dragPress, dragTakes from "exact-ui-sdk/drag"
+use AreaAxis, AreaValue, areaAt, areaAxis, areaFraction, areaKey, areaSnapped, areaStart, areaText, areaTop, areaUnit from "exact-ui-sdk/area"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "area"
+        AreaPage()
+      else if page == "area-corpus"
+        CorpusPage()
+      else
+        button "Area page" testId="page-area" press=showPage("area")
+        button "Area corpus page" testId="page-area-corpus" press=showPage("area-corpus")
+
+component Pad
+  props
+    id: string
+    label: string
+    value: AreaValue
+    x: AreaAxis
+    y: AreaAxis
+    disabled: bool
+    direction: enum<"ltr", "rtl">
+    valueText: string
+    onChange: action
+    onCommit: action
+  state pdDrag: option<DragPointer> = none
+  state pdReason = "track-press"
+  state pdAsked: option<AreaValue> = none
+  state pdKeyFrom: option<AreaValue> = none
+  action pdDown(e: PointerEvent)
+    let pdF = frame(id)
+    let pdNext = areaSnapped(areaAt(e.clientX, e.clientY, pdF.x, pdF.y, pdF.width, pdF.height, direction == "rtl", x, y), x, y)
+    if e.button == 0 and dragTakes(pdDrag, e.pointerId, e.pointerType) and not disabled
+      pdDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, 0, false))
+      pdReason = "track-press"
+      pdAsked = none
+      preventDefault()
+      focus(`${id}-thumb`)
+      if pdNext != value
+        onChange(pdNext, "track-press")
+  action pdMoved(e: PointerEvent)
+    let pdF = frame(id)
+    let pdNext = areaSnapped(areaAt(e.clientX, e.clientY, pdF.x, pdF.y, pdF.width, pdF.height, direction == "rtl", x, y), x, y)
+    let pdTaken = match pdAsked { case some(v) => value != v, case none => false }
+    match pdDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          if pdTaken
+            pdReason = "drag"
+          if pdNext != value
+            pdAsked = some(value)
+            onChange(pdNext, "drag")
+          else
+            pdAsked = none
+      case none
+        pdDrag = none
+  action pdEnded(e: PointerEvent)
+    let pdTaken = match pdAsked { case some(v) => value != v, case none => false }
+    match pdDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          pdDrag = none
+          pdAsked = none
+          onCommit(value, pdTaken ? "drag" : pdReason)
+      case none
+        pdDrag = none
+  action pdStopped()
+    let pdTaken = match pdAsked { case some(v) => value != v, case none => false }
+    if disabled and pdDrag != none
+      pdDrag = none
+      pdAsked = none
+      onCommit(value, pdTaken ? "drag" : pdReason)
+  action pdKeySettled()
+    match pdKeyFrom
+      case some(v)
+        pdKeyFrom = none
+        if value != v
+          onCommit(value, "step-key")
+      case none
+        pdKeyFrom = none
+  action pdKeyed(k: string, e: KeyboardEvent)
+    pdKeySettled()
+    if not disabled
+      match areaKey(k, e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, direction == "rtl", value, x, y)
+        case some(t)
+          preventDefault()
+          if areaSnapped(t, x, y) != value
+            pdKeyFrom = some(value)
+            onChange(areaSnapped(t, x, y), "step-key")
+        case none
+          pdDrag = pdDrag
+  task pdDisabling key=disabled
+    change(pdStopped)
+  task pdKeySettle when pdKeyFrom != none
+    after(1, pdKeySettled)
+  view
+    box id=id testId=id position="relative" width="100%" box-sizing="border-box" height=160 border-radius=6 border="1px solid -exact-separator" background-color="-exact-fill" touch-action="none" user-select="none" pointerdown=pdDown pointermove=pdMoved pointerup=pdEnded pointercancel=pdEnded
+      box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=(disabled ? -1 : 0) aria-label=label aria-valuemin=x.min aria-valuemax=x.max aria-valuenow=value.x aria-valuetext=(valueText == "" ? areaText(value, x, y) : valueText) aria-disabled=disabled key=pdKeyed position="absolute" left=(direction == "rtl" ? "auto" : areaStart(value, x)) right=(direction == "rtl" ? areaStart(value, x) : "auto") top=areaTop(value, y) translate=(direction == "rtl" ? "50% -50%" : "-50% -50%") width=20 height=20 border-radius=10 box-sizing="border-box" border="2px solid Canvas" box-shadow="0px 0px 0px 1px CanvasText" background-color="AccentColor" --area-x=`${areaFraction(value.x, x)}` --area-y=`${areaFraction(value.y, y)}`
+
+component AreaPage
+  state mix = AreaValue(x=50, y=50)
+  state color = AreaValue(x=30, y=70)
+  state changes = ""
+  state commits = ""
+  state locked = false
+  state shown = true
+  state capped = false
+  action changed(next: AreaValue, why: string)
+    mix = capped and next.x > 50 ? mix : next
+    changes = `${changes}${changes == "" ? "" : " "}${why}`
+  action committed(next: AreaValue, why: string)
+    commits = `${commits}${commits == "" ? "" : " "}${why}@${next.x},${next.y}`
+  action colored(next: AreaValue, why: string)
+    color = next
+  action lock(on: bool)
+    locked = on
+  action reset()
+    mix = areaSnapped(AreaValue(x=60.4, y=180), areaAxis(0, 100, 1, "Warmth"), areaAxis(0, 100, 1, "Energy"))
+  action hide()
+    shown = false
+  action cap()
+    capped = not capped
+  view
+    column gap=8 testId="area-page"
+      text "Mix" id="area-mix-label"
+      if shown
+        Pad(id="area-mix", label="Mix", value=mix, x=areaAxis(0, 100, 1, "Warmth"), y=areaAxis(0, 100, 1, "Energy"), disabled=locked, direction="ltr", valueText="", onChange=changed, onCommit=committed)
+      text `${mix.x},${mix.y}` testId="area-value"
+      text changes testId="area-changes"
+      text commits testId="area-commits"
+      row gap=8 flex-wrap="wrap" align-items="center"
+        input type="checkbox" id="area-lock" testId="area-lock" aria-label="Lock" checked=locked change=lock
+        text "Lock"
+        button "Reset" testId="area-reset" press=reset
+        button "Remove the pad" testId="area-hide" press=hide
+        button (capped ? "Take any warmth" : "Refuse warmth past 50") testId="area-cap" press=cap
+      column direction="rtl" gap=8
+        Pad(id="area-color", label="Colour", value=color, x=areaAxis(0, 100, 1, "Saturation"), y=areaAxis(0, 100, 1, "Brightness"), disabled=false, direction="rtl", valueText=`${color.x}% saturation, ${color.y}% brightness`, onChange=colored, onCommit=colored)
+      text `${color.x},${color.y}` testId="area-color-value"
+      box testId="area-room" aria-hidden=true height=1600
+
+fn acField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn acNumber(text: string, fallback: number): number = match parseNumber(text) { case some(n) => n, case none => fallback }
+fn acPart(text: string, sep: string, k: number): string = match text.split(sep).at(k) { case some(p) => p, case none => "" }
+fn acAxis(text: string): AreaAxis = text == "" ? areaUnit("") : areaAxis(acNumber(acPart(text, ":", 0), 0), acNumber(acPart(text, ":", 1), 1), acNumber(acPart(text, ":", 2), 0.01), acPart(text, ":", 3))
+fn acValue(text: string): AreaValue = AreaValue(x=acNumber(acPart(text, ":", 0), 0), y=acNumber(acPart(text, ":", 1), 0))
+fn acArg(line: string, k: number): string = acPart(acField(line, 5), ";", k)
+fn acArgN(line: string, k: number): number = acNumber(acArg(line, k), 0)
+fn acReport(v: AreaValue, x: AreaAxis, y: AreaAxis, changes: string, commits: string): string = `${v.x}:${v.y} | ${changes} | ${commits} | ${areaText(v, x, y)} | ${x.min}:${x.max}:${v.x} | position:absolute;inset-inline-start:${areaStart(v, x)};top:${areaTop(v, y)};--area-x:${areaFraction(v.x, x)};--area-y:${areaFraction(v.y, y)} | ${areaFraction(v.x, x)}:${areaFraction(v.y, y)}`
+fn acKey(line: string, v: AreaValue, x: AreaAxis, y: AreaAxis): string = match areaKey(acArg(line, 0), acArg(line, 1) == "1", acArg(line, 2) == "1", false, false, acField(line, 4) == "1", v, x, y) { case some(t) => areaSnapped(t, x, y) != v ? acReport(areaSnapped(t, x, y), x, y, "step-key", "step-key") : acReport(v, x, y, "-", "-"), case none => acReport(v, x, y, "-", "-") }
+fn acSet(line: string, v: AreaValue, x: AreaAxis, y: AreaAxis): string = areaSnapped(AreaValue(x=acArgN(line, 0), y=acArgN(line, 1)), x, y) != v ? acReport(areaSnapped(AreaValue(x=acArgN(line, 0), y=acArgN(line, 1)), x, y), x, y, "imperative", "-") : acReport(v, x, y, "-", "-")
+fn acAt(line: string, k: number, x: AreaAxis, y: AreaAxis): AreaValue = areaSnapped(areaAt(acArgN(line, k), acArgN(line, k + 1), acArgN(line, 0), acArgN(line, 1), acArgN(line, 2), acArgN(line, 3), acField(line, 4) == "1", x, y), x, y)
+fn acPress(line: string, v: AreaValue, x: AreaAxis, y: AreaAxis): string = acPressed(line, v, acAt(line, 4, x, y), x, y)
+fn acPressed(line: string, v: AreaValue, p: AreaValue, x: AreaAxis, y: AreaAxis): string = acField(line, 0) == "drag" ? acDragged(v, p, acAt(line, 6, x, y), x, y) : acReport(p, x, y, p != v ? "track-press" : "-", "track-press")
+fn acDragged(v: AreaValue, p: AreaValue, m: AreaValue, x: AreaAxis, y: AreaAxis): string = acReport(m, x, y, [p != v ? "track-press" : "", m != p ? "drag" : ""].filter(r => r != "").join(",") == "" ? "-" : [p != v ? "track-press" : "", m != p ? "drag" : ""].filter(r => r != "").join(","), m != p ? "drag" : "track-press")
+fn acAnswer(line: string): string = acAnswerOn(line, acValue(acField(line, 3)), acAxis(acField(line, 1)), acAxis(acField(line, 2)))
+fn acAnswerOn(line: string, v: AreaValue, x: AreaAxis, y: AreaAxis): string = acField(line, 0) == "key" ? acKey(line, v, x, y) : acField(line, 0) == "set" ? acSet(line, v, x, y) : acPress(line, v, x, y)
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="area-corpus" testId="area-corpus" aria-label="Area corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        text acAnswer(line) testId=`area-corpus-${i}`

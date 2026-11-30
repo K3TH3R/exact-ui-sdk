@@ -21,6 +21,11 @@ WEB_TEST_CONTRACTS = {
         "announce.contract",
         "dialog.contract",
     ],
+    "area": [
+        "area.contract",
+        "drag.contract",
+        "number.contract",
+    ],
     "attrs": [
         "attrs.contract",
     ],
@@ -208,6 +213,9 @@ WEB_TEST_CONTRACTS = {
     "grid-focus": [
         "grid-focus.contract",
     ],
+    "hold": [
+        "hold.contract",
+    ],
     "hover-card": [
         "hover-card.contract",
         "popover.contract",
@@ -288,6 +296,11 @@ WEB_TEST_CONTRACTS = {
         "meter.contract",
         "progress.contract",
     ],
+    "move": [
+        "announce.contract",
+        "drag.contract",
+        "move.contract",
+    ],
     "navigation-menu": [
         "navigation-menu.contract",
     ],
@@ -340,6 +353,11 @@ WEB_TEST_CONTRACTS = {
     ],
     "preferences-server": [
     ],
+    "preview": [
+        "announce.contract",
+        "drag.contract",
+        "roving.contract",
+    ],
     "progress": [
         "progress.contract",
     ],
@@ -372,6 +390,11 @@ WEB_TEST_CONTRACTS = {
     "resizable-alone": [
         "number.contract",
         "resizable.contract",
+    ],
+    "resize": [
+        "announce.contract",
+        "drag.contract",
+        "resize.contract",
     ],
     "roving": [
         "roving.contract",
@@ -410,8 +433,17 @@ WEB_TEST_CONTRACTS = {
         "number.contract",
         "slider.contract",
     ],
+    "spans": [
+        "announce.contract",
+        "drag.contract",
+        "number.contract",
+        "spans.contract",
+    ],
     "spatial": [
         "spatial.contract",
+    ],
+    "swipe-actions": [
+        "swipe-actions.contract",
     ],
     "switch": [
         "field.contract",
@@ -458,6 +490,7 @@ WEB_TEST_CONTRACTS = {
         "accordion.contract",
         "alert-dialog.contract",
         "announce.contract",
+        "area.contract",
         "attrs.contract",
         "auto-scroll.contract",
         "autocomplete.contract",
@@ -483,6 +516,7 @@ WEB_TEST_CONTRACTS = {
         "file-input.contract",
         "focus.contract",
         "grid-focus.contract",
+        "hold.contract",
         "hover-card.contract",
         "image-cropper.contract",
         "image.contract",
@@ -497,6 +531,7 @@ WEB_TEST_CONTRACTS = {
         "menu.contract",
         "menubar.contract",
         "meter.contract",
+        "move.contract",
         "navigation-menu.contract",
         "nested-navigation-menu.contract",
         "number-input.contract",
@@ -511,6 +546,7 @@ WEB_TEST_CONTRACTS = {
         "rating.contract",
         "reorder.contract",
         "resizable.contract",
+        "resize.contract",
         "roving.contract",
         "scroll-area.contract",
         "segmented-control.contract",
@@ -519,7 +555,9 @@ WEB_TEST_CONTRACTS = {
         "separator.contract",
         "shortcuts.contract",
         "slider.contract",
+        "spans.contract",
         "spatial.contract",
+        "swipe-actions.contract",
         "switch.contract",
         "tabs.contract",
         "text-match.contract",

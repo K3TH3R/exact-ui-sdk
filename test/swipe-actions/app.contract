@@ -1,0 +1,246 @@
+use SwipeDraft, SwipeKeyStep, SwipeOpen, SwipeRoom, SwipeSample, swipeCanStart, swipeKey, swipeOffset, swipeOpenOffset, swipePicks, swipePlaced, swipeRoom, swipeRunsFull, swipeSampled, swipeSettles, swipeSideOf, swipeSign, swipeVelocity, swipeWidth from "exact-ui-sdk/swipe-actions"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "swipe"
+        SwipePage()
+      else if page == "swipe-corpus"
+        CorpusPage()
+      else
+        button "Swipe page" testId="page-swipe" press=showPage("swipe")
+        button "Swipe corpus page" testId="page-swipe-corpus" press=showPage("swipe-corpus")
+
+shape Message
+  key: string
+  subject: string
+  read: bool
+  flagged: bool
+
+fn swipeRowId(key: string): string = `mail-${encodeURIComponent(key)}`
+fn swipeEndActions(): string[] = ["Flag", "Archive"]
+fn swipeStartActions(): string[] = ["Read"]
+fn swipeActionsOf(side: string): string[] = side == "start" ? swipeStartActions() : swipeEndActions()
+
+component SwipeList
+  props
+    label: string
+    messages: Message[]
+    disabled: string[]
+    direction: enum<"ltr", "rtl">
+    onAction: action
+    onOpen: action
+  state swOpen: option<SwipeOpen> = none
+  state swOpenWidth = 0
+  state swDraft: option<SwipeDraft> = none
+  state swPhase = ""
+  state swKey = ""
+  state swPointer = 0 - 1
+  state swPressX = 0
+  state swPressY = 0
+  state swFrom = 0
+  state swRoom = swipeRoom(0, 0, 1)
+  state swSamples: SwipeSample[] = []
+  state swSwallow = false
+  state swReleased = false
+  action swDown(k: string, e: PointerEvent)
+    let swR = swipeRoom(frame(`${swipeRowId(k)}-start`).width, frame(`${swipeRowId(k)}-end`).width, frame(swipeRowId(k)).width)
+    let swShown = match swOpen { case some(o) => o.key == k, case none => false }
+    let swF = swipeOpenOffset(swOpen, k, swipeRoom(swShown ? swOpenWidth : 0, swShown ? swOpenWidth : 0, 1), direction == "rtl")
+    swReleased = false
+    swSwallow = false
+    if swOpen != none and not swShown
+      swClosed(false)
+    if e.button == 0 and swPhase == "" and not disabled.includes(k) and swipeCanStart(swF, swR)
+      swPhase = "wait"
+      swKey = k
+      swPointer = e.pointerId
+      swPressX = e.clientX
+      swPressY = e.clientY
+      swFrom = swF
+      swRoom = swR
+      swSamples = swipeSampled([], performanceNow(), e.clientX)
+  action swMoved(e: PointerEvent)
+    let swNow = performanceNow()
+    if e.pointerId == swPointer and swPhase == "wait"
+      if swipePicks(e.clientX - swPressX, e.clientY - swPressY) == "scroll"
+        swPhase = "scroll"
+      else if swipePicks(e.clientX - swPressX, e.clientY - swPressY) == "swipe"
+        swPhase = "swipe"
+        swSamples = swipeSampled(swSamples, swNow, e.clientX)
+        swDraft = some(swipePlaced(swKey, swFrom, e.clientX - swPressX, swRoom, direction == "rtl", true, 0.6))
+    else if e.pointerId == swPointer and swPhase == "swipe"
+      swSamples = swipeSampled(swSamples, swNow, e.clientX)
+      swDraft = some(swipePlaced(swKey, swFrom, e.clientX - swPressX, swRoom, direction == "rtl", true, 0.6))
+  action swLifted(e: PointerEvent)
+    if e.pointerId == swPointer
+      swReleased = true
+      if swPhase == "swipe"
+        swSwallow = true
+        swFinished(false)
+      else if swPhase == "wait" and swFrom != 0
+        swSwallow = true
+        swClosed(false)
+      swPhase = ""
+      swPointer = 0 - 1
+  action swCanceled(e: PointerEvent)
+    if e.pointerId == swPointer
+      if swPhase == "swipe"
+        swFinished(true)
+      swPhase = ""
+      swPointer = 0 - 1
+  action swFinished(swCanceled: bool)
+    match swDraft
+      case some(d)
+        swDraft = none
+        if disabled.includes(d.key)
+          swOpen = none
+        else if swipeRunsFull(d, swCanceled, true)
+          swOpen = none
+          onAction(d.key, d.side == "start" ? "Read" : "Archive")
+        else
+          swOpen = swipeSettles(d, swCanceled ? 0 : swipeVelocity(swSamples, performanceNow()), swRoom)
+          swOpenWidth = swipeWidth(swRoom, d.side)
+      case none
+        swDraft = none
+  action swClosed(refocus: bool)
+    match swOpen
+      case some(o)
+        swOpen = none
+        if refocus
+          focus(`${swipeRowId(o.key)}-content`)
+      case none
+        swOpen = none
+  action swKeyed(k: string, at: number, name: string, e: KeyboardEvent)
+    let swR = swipeRoom(frame(`${swipeRowId(k)}-start`).width, frame(`${swipeRowId(k)}-end`).width, frame(swipeRowId(k)).width)
+    let swStep = swipeKey(name, e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, k, swOpen, at, match swOpen { case some(o) => swipeActionsOf(o.side).length, case none => 0 }, swR, direction == "rtl", disabled.includes(k))
+    if swStep.handled
+      preventDefault()
+      if swStep.act == "open"
+        swOpen = some(SwipeOpen(key=k, side=swStep.side))
+        swOpenWidth = swipeWidth(swR, swStep.side)
+        focus(`${swipeRowId(k)}-${swStep.side}-0`)
+      else if swStep.act == "close"
+        swClosed(true)
+      else if swStep.act == "focus"
+        focus(`${swipeRowId(k)}-${swStep.side}-${swStep.focus}`)
+  action swPressed(k: string)
+    if swSwallow
+      swSwallow = false
+    else
+      onOpen(k)
+  action swActed(k: string, name: string)
+    swClosed(true)
+    onAction(k, name)
+  action swCleared()
+    swSwallow = false
+    swReleased = false
+  action swStopped(e: PointerEvent)
+    stopPropagation()
+  action swDropped()
+    swPhase = ""
+    swPointer = 0 - 1
+    swDraft = none
+  task swExpire when swReleased and swSwallow
+    after(1, swCleared)
+  task swGone when swPhase != "" and messages.filter(m => m.key == swKey).length == 0
+    after(1, swDropped)
+  view
+    column role="list" aria-label=label gap=1 direction=direction
+      for m in messages key=m.key
+        for x in [swipeOffset(swDraft, swOpen, m.key, swipeRoom(swOpenWidth, swOpenWidth, 1), direction == "rtl")] key=m.key
+          box id=swipeRowId(m.key) testId=swipeRowId(m.key) role="listitem" position="relative" overflow="hidden" background-color="-exact-fill"
+            for side in ["start", "end"] key=side
+              row id=`${swipeRowId(m.key)}-${side}` testId=`${swipeRowId(m.key)}-${side}` data-side=side position="absolute" top=0 bottom=0 left=((side == "start") != (direction == "rtl") ? "0px" : "auto") right=((side == "start") != (direction == "rtl") ? "auto" : "0px") inert=(match swOpen { case some(o) => not (o.key == m.key and o.side == side), case none => true })
+                for name, i in swipeActionsOf(side) key=name
+                  button name id=`${swipeRowId(m.key)}-${side}-${i}` testId=`${swipeRowId(m.key)}-${side}-${i}` min-width="5rem" padding=8 pointerdown=swStopped key=swKeyed(m.key, i) press=swActed(m.key, name)
+            button `${m.subject}${m.read ? "" : ", unread"}${m.flagged ? ", flagged" : ""}` id=`${swipeRowId(m.key)}-content` testId=`${swipeRowId(m.key)}-content` --swipe-x=`${x}px` data-swipe=(x == 0 ? none : some(swipeSideOf(x, direction == "rtl"))) data-swiping=(match swDraft { case some(d) => d.key == m.key ? some("") : none, case none => none }) data-full=(match swDraft { case some(d) => d.key == m.key and d.full ? some("") : none, case none => none }) position="relative" width="100%" box-sizing="border-box" text-align="start" padding=12 background-color="-exact-background" translate=`${x}px 0px` touch-action="pan-y" user-select="none" opacity=(disabled.includes(m.key) ? 0.6 : 1) pointerdown=swDown(m.key) pointermove=swMoved pointerup=swLifted pointercancel=swCanceled key=swKeyed(m.key, 0 - 1) press=swPressed(m.key)
+              if (match swDraft { case some(d) => d.key == m.key and d.full, case none => false })
+                text (match swDraft { case some(d) => d.side == "start" ? " Release to mark read" : " Release to archive", case none => "" }) testId=`${swipeRowId(m.key)}-full`
+component SwipePage
+  state messages = [Message(key="a", subject="Lunch on Friday", read=false, flagged=false), Message(key="b", subject="Quarterly report", read=false, flagged=false), Message(key="c", subject="Pinned: house rules", read=true, flagged=false)]
+  state log = ""
+  state opened = 0
+  state pinned = false
+  action acted(key: string, name: string)
+    log = `${log}${log == "" ? "" : " "}${name}:${key}`
+    if name == "Archive"
+      messages = messages.filter(m => m.key != key)
+    else if name == "Read"
+      messages = messages.map(m => m.key == key ? Message(m, read=true) : m)
+    else if name == "Flag"
+      messages = messages.map(m => m.key == key ? Message(m, flagged=not m.flagged) : m)
+  action opens(key: string)
+    opened = opened + 1
+  action pin()
+    pinned = not pinned
+  action remove()
+    messages = messages.filter(m => m.key != "a")
+  view
+    column gap=8 testId="swipe-page"
+      SwipeList(label="Inbox", messages=messages, disabled=(pinned ? ["a", "c"] : ["c"]), direction="ltr", onAction=acted, onOpen=opens)
+      text log testId="swipe-log"
+      text `${opened}` testId="swipe-opened"
+      row gap=8 flex-wrap="wrap"
+        button (pinned ? "Unpin Lunch" : "Pin Lunch") testId="swipe-pin" press=pin
+        button "Remove Lunch" testId="swipe-remove" press=remove
+      SwipeList(label="Archive", messages=[Message(key="r", subject="Old receipt", read=true, flagged=false)], disabled=[], direction="rtl", onAction=acted, onOpen=opens)
+
+shape SwRun
+  phase: string
+  samples: SwipeSample[]
+  draft: option<SwipeDraft>
+  open: option<SwipeOpen>
+  full: string
+  t: number
+  out: string[]
+
+fn scField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn scNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn scPart(text: string, sep: string, k: number): string = match text.split(sep).at(k) { case some(p) => p, case none => "" }
+fn scRoom(line: string): SwipeRoom = swipeRoom(scNumber(scPart(scField(line, 1), ";", 0)), scNumber(scPart(scField(line, 1), ";", 1)), scNumber(scPart(scField(line, 1), ";", 2)))
+fn scRtl(line: string): bool = scField(line, 2) == "1"
+fn scFull(line: string): bool = scField(line, 3) == "1"
+fn scFraction(line: string): number = scNumber(scField(line, 4))
+fn scOpenBefore(line: string): option<SwipeOpen> = scField(line, 6) == "-" or swipeWidth(scRoom(line), scField(line, 6)) <= 0 ? none : some(SwipeOpen(key="a", side=scField(line, 6)))
+fn scArg(line: string, k: number): string = scPart(scField(line, 7), ";", k)
+fn scPressX(line: string): number = scNumber(scPart(scArg(line, 0), ",", 0))
+fn scMoves(line: string): string[] = scArg(line, 1) == "" ? [] : scArg(line, 1).split(" ")
+fn scMove(line: string, at: number): string = match scMoves(line).at(at) { case some(m) => m, case none => "" }
+fn scFrom(line: string): number = swipeOpenOffset(scOpenBefore(line), "a", scRoom(line), scRtl(line))
+fn scStart(line: string): SwRun = SwRun(phase=(swipeCanStart(scFrom(line), scRoom(line)) ? "wait" : "none"), samples=swipeSampled([], 1000, scPressX(line)), draft=none, open=scOpenBefore(line), full="-", t=1000, out=[])
+fn scDraftText(d: SwipeDraft): string = `${d.x}${d.full ? "!" : ""}`
+fn scPlaced(line: string, r: SwRun, dx: number, t: number): SwRun = scSwiping(r, swipeSampled(r.samples, t, scPressX(line) + dx), swipePlaced("a", scFrom(line), dx, scRoom(line), scRtl(line), scFull(line), scFraction(line)), t)
+fn scSwiping(r: SwRun, samples: SwipeSample[], d: SwipeDraft, t: number): SwRun = SwRun(r, phase="swipe", samples=samples, draft=some(d), t=t, out=r.out.concat([scDraftText(d)]))
+fn scIdle(r: SwRun, phase: string, t: number): SwRun = SwRun(r, phase=phase, t=t, out=r.out.concat(["-"]))
+fn scMoved(line: string, r: SwRun, m: string): SwRun = scMovedBy(line, r, scNumber(scPart(m, ",", 0)), scNumber(scPart(m, ",", 1)), r.t + scNumber(scPart(m, ",", 2)))
+fn scMovedBy(line: string, r: SwRun, dx: number, dy: number, t: number): SwRun = r.phase == "wait" ? (swipePicks(dx, dy) == "wait" ? scIdle(r, "wait", t) : swipePicks(dx, dy) == "scroll" ? scIdle(r, "done", t) : scPlaced(line, r, dx, t)) : r.phase == "swipe" ? scPlaced(line, r, dx, t) : scIdle(r, r.phase, t)
+fn scStep(line: string, r: SwRun, at: number): SwRun = scMove(line, at) == "" ? r : scMoved(line, r, scMove(line, at))
+fn scEnded(line: string, r: SwRun): SwRun = scEndedAt(line, r, r.t + scNumber(scArg(line, 2)), scArg(line, 3) == "cancel", scArg(line, 4) == "1")
+fn scEndedAt(line: string, r: SwRun, t: number, canceled: bool, locked: bool): SwRun = r.phase == "swipe" ? scFinished(line, r, t, canceled, locked) : r.phase == "wait" and not canceled and scFrom(line) != 0 ? SwRun(r, open=none) : r
+fn scFinished(line: string, r: SwRun, t: number, canceled: bool, locked: bool): SwRun = match r.draft { case some(d) => locked ? SwRun(r, draft=none, open=none) : swipeRunsFull(d, canceled, scFull(line)) ? SwRun(r, draft=none, open=none, full=d.side) : SwRun(r, draft=none, open=swipeSettles(d, canceled ? 0 : swipeVelocity(r.samples, t), scRoom(line))), case none => r }
+fn scPointerAnswer(line: string, r: SwRun): string = `${match r.open { case some(o) => o.side, case none => "-" }} | ${r.full} | ${r.out.length == 0 ? "-" : r.out.join(",")} | ${swipeOffset(none, r.open, "a", scRoom(line), scRtl(line))}`
+fn scKeyAnswer(line: string): string = scKeyed(line, swipeKey(scArg(line, 0), scArg(line, 1) == "1", false, false, false, "a", scOpenBefore(line), scNumber(scArg(line, 2)), scNumber(scField(line, 5)), scRoom(line), scRtl(line), false))
+fn scKeyed(line: string, s: SwipeKeyStep): string = `${s.handled} | ${s.act == "open" ? s.side : s.act == "close" ? "-" : match scOpenBefore(line) { case some(o) => o.side, case none => "-" }} | ${s.act == "open" ? "0" : s.act == "close" ? "row" : s.act == "focus" ? `${s.focus}` : "-"}`
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="swipe-corpus" testId="swipe-corpus" aria-label="Swipe corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        if scField(line, 0) == "key"
+          text scKeyAnswer(line) testId=`swipe-corpus-${i}`
+        else
+          for r0 in [scStart(line)] key=i
+            for r1 in [scStep(line, r0, 0)] key=i
+              for r2 in [scStep(line, r1, 1)] key=i
+                for r3 in [scStep(line, r2, 2)] key=i
+                  for r4 in [scStep(line, r3, 3)] key=i
+                    for r5 in [scStep(line, r4, 4)] key=i
+                      text scPointerAnswer(line, scEnded(line, r5)) testId=`swipe-corpus-${i}`
