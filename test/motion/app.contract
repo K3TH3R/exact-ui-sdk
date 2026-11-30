@@ -1,0 +1,211 @@
+use idPart from "exact-ui-sdk/attrs"
+
+component Fixture
+  state page = "all"
+  state notes: string[] = []
+  state saves = 0
+  state questions: Question[] = [Question(key="shipping", question="How long does shipping take?", answer="Five business days, worldwide."), Question(key="offline", question="Does it work offline?", answer="Yes: everything you saved stays on the device."), Question(key="returns", question="Can I return an order?", answer="Within 30 days, in its packaging.")]
+  state expanded: string[] = ["returns"]
+  state refuses = false
+  state settled: string[] = []
+  state asked = 0
+  state first: string[] = []
+  state second: string[] = []
+  action showPage(name: string)
+    page = name
+  action saved()
+    let next = saves + 1
+    saves = next
+    notes = notes.concat([`note-${next}`])
+  action dismissed(key: string)
+    notes = notes.filter(k => k != key)
+    focus("save")
+  action restored(key: string)
+    if not notes.includes(key)
+      notes = notes.concat([key])
+  action expand(next: string[], opened: string[], closed: string[])
+    asked = asked + 1
+    if not refuses
+      expanded = next
+      heard(opened, closed)
+  action refusing()
+    refuses = not refuses
+  action outside(key: string)
+    expanded = expanded.includes(key) ? expanded.filter(k => k != key) : expanded.concat([key])
+  action removed(key: string)
+    questions = questions.filter(q => q.key != key)
+  state closingSoon = false
+  action armed()
+    closingSoon = true
+  action closedAll()
+    closingSoon = false
+    expanded = []
+  task closesSoon when closingSoon
+    after(300, closedAll)
+  action heard(opened: string[], closed: string[])
+    settled = settled.concat(opened.map(k => `${k} opened`)).concat(closed.map(k => `${k} closed`))
+  action firstAsked(next: string[], opened: string[], closed: string[])
+    first = next
+  action secondAsked(next: string[], opened: string[], closed: string[])
+    second = next
+  view
+    column testId="page-root" gap=12 padding=16
+      if page == "presence"
+        button "Save" id="save" testId="save" press=saved
+        SavedNotes(notes=notes, onDismiss=dismissed)
+        button "Bring back note-1" testId="restore" press=restored("note-1")
+      else if page == "faq"
+        Faq(id="faq", questions=questions, expanded=expanded, onExpanded=expand, onSettled=heard)
+        button (refuses ? "Accept changes" : "Refuse changes") testId="faq-refuse" press=refusing
+        button "Close everything soon" testId="faq-close-soon" press=armed
+        button "Toggle shipping from outside" testId="faq-outside" press=outside("shipping")
+        button "Remove the returns question" testId="faq-remove" press=removed("returns")
+        text expanded.join(",") testId="faq-expanded"
+        text settled.join("; ") testId="faq-settled"
+        text `${asked}` testId="faq-asked"
+      else if page == "twins"
+        Faq(id="first", questions=[Question(key="shipping", question="Shipping, briefly?", answer="Five days.")], expanded=first, onExpanded=firstAsked, onSettled=heard)
+        Faq(id="second", questions=[Question(key="shipping", question="Shipping, in full?", answer="Five business days, worldwide, from the day the order leaves the warehouse; tracking arrives by email, and holidays can add two more days to any of these estimates.")], expanded=second, onExpanded=secondAsked, onSettled=heard)
+      else
+        button "Presence page" testId="page-presence" press=showPage("presence")
+        button "FAQ page" testId="page-faq" press=showPage("faq")
+        button "Two FAQs page" testId="page-twins" press=showPage("twins")
+
+keyframes noteIn
+  from opacity=0 translate="0px 8px"
+  to opacity=1 translate="0px 0px"
+
+shape Motion
+  prefersReducedMotion: bool
+
+shape NoteEnd
+  key: string
+  at: number
+
+component SavedNotes
+  props
+    notes: string[]
+    onDismiss: action
+  resource snMotion = exactViewport() as shape Motion
+  state snShown: string[] = notes
+  state snEnds: NoteEnd[] = []
+  derive snRows = snMotion.prefersReducedMotion ? notes : snShown.concat(notes.filter(k => not snShown.includes(k)))
+  action snSynced()
+    let rows = snRows
+    let kept = snEnds.filter(e => not notes.includes(e.key))
+    snShown = rows
+    snEnds = kept.concat(rows.filter(k => not notes.includes(k) and not kept.map(e => e.key).includes(k)).map(k => NoteEnd(key=k, at=performanceNow() + 200)))
+  action snTick()
+    let gone = snEnds.filter(e => e.at <= performanceNow()).map(e => e.key)
+    snShown = snShown.filter(k => not gone.includes(k))
+    snEnds = snEnds.filter(e => not gone.includes(e.key))
+  task snWatch key=notes.join("\u{1F}")
+    change(snSynced)
+  task snEnding when snEnds.length > 0
+    every(frame, snTick)
+  view
+    column gap=8
+      for key in snRows key=key
+        row testId=key role="status" gap=8 align-items="center" flex-wrap="wrap" padding=8 background-color="-exact-fill" animation=(snMotion.prefersReducedMotion ? "none" : "noteIn 200ms ease-out") opacity=(notes.includes(key) ? 1 : 0) transition=(snMotion.prefersReducedMotion ? "none" : "opacity 200ms ease-in") inert=(not notes.includes(key))
+          text "Saved"
+          button "Dismiss" testId=`${key}-dismiss` aria-label="Dismiss" press=onDismiss(key)
+
+shape Question
+  key: string
+  question: string
+  answer: string
+
+shape PanelSettle
+  key: string
+  open: bool
+  at: number
+  px: number
+
+shape PanelMotion
+  prefersReducedMotion: bool
+
+fn faqKeys(keys: string[]): string = `\u{1F}${keys.join("\u{1F}")}\u{1F}`
+fn faqHas(keys: string, key: string): bool = keys.includes(`\u{1F}${key}\u{1F}`)
+fn faqIdle(): PanelSettle = PanelSettle(key="", open=false, at=0, px=0)
+fn faqClosing(s: PanelSettle, now: number): PanelSettle = s.key == "" or s.open or s.px <= 0 ? s : PanelSettle(key=s.key, open=false, at=now + 200, px=0)
+fn faqKept(s: option<PanelSettle>, key: string): PanelSettle = match s { case some(m) => m.key == key ? m : faqIdle(), case none => faqIdle() }
+fn faqHeight(s: option<PanelSettle>, key: string, open: bool): string = match s { case some(m) => m.key == key and m.open == open ? `${m.px}px` : (open ? "auto" : "0px"), case none => open ? "auto" : "0px" }
+
+component Faq
+  props
+    id: string
+    questions: Question[]
+    expanded: string[]
+    onExpanded: action
+    onSettled: action
+  resource fqMotion = exactViewport() as shape PanelMotion
+  state fqShown = faqKeys(expanded)
+  state fqAsked = ""
+  state fqInstant = false
+  state fqMoving: PanelSettle[] = []
+  state fqSizes: PanelSettle[] = []
+  action fqToggled(key: string)
+    fqAsk(expanded.includes(key) ? expanded.filter(k => k != key) : expanded.concat([key]), false)
+  action fqClosed(key: string)
+    focus(`${id}-${idPart(key)}-trigger`)
+    fqAsk(expanded.filter(k => k != key), false)
+  action fqAll(open: bool)
+    let had = faqKeys(expanded)
+    fqAsk(open ? expanded.concat(questions.map(q => q.key).filter(k => not faqHas(had, k))) : [], true)
+  action fqAsk(next: string[], instant: bool)
+    let had = faqKeys(expanded)
+    let has = faqKeys(next)
+    let still = instant or fqMotion.prefersReducedMotion
+    let moved = still ? questions.map(q => q.key).filter(k => faqHas(had, k) != faqHas(has, k)) : []
+    fqAsked = still ? has : ""
+    onExpanded(next, moved.filter(k => faqHas(has, k)), moved.filter(k => not faqHas(has, k)))
+  action fqSynced()
+    let has = faqKeys(expanded)
+    let moved = questions.map(q => q.key).filter(k => faqHas(fqShown, k) != faqHas(has, k))
+    let movedKeys = faqKeys(moved)
+    let asked = fqAsked != "" and questions.filter(q => faqHas(fqAsked, q.key) != faqHas(has, q.key)).length == 0
+    let still = asked or fqMotion.prefersReducedMotion
+    let at = performanceNow() + 200
+    fqShown = has
+    fqAsked = ""
+    fqInstant = still
+    let sizes = questions.map((q, i) => faqHas(movedKeys, q.key) ? (still ? faqIdle() : PanelSettle(key=q.key, open=faqHas(has, q.key), at=at, px=frame(`${id}-${idPart(q.key)}-${faqHas(has, q.key) ? "content" : "panel"}`).height)) : faqKept(fqSizes.at(i), q.key))
+    let moving = fqMoving.filter(s => not faqHas(movedKeys, s.key)).concat(sizes.filter(s => s.key != "" and faqHas(movedKeys, s.key)))
+    fqMoving = moving
+    fqSizes = moving.length == 0 ? [] : sizes
+    if still and not asked and moved.length > 0
+      onSettled(moved.filter(k => faqHas(has, k)), moved.filter(k => not faqHas(has, k)))
+  action fqTick()
+    let now = performanceNow()
+    if fqMoving.filter(s => s.at <= now or (not s.open and s.px > 0)).length > 0
+      fqStep(now)
+  action fqStep(now: number)
+    let open = faqKeys(expanded)
+    let present = faqKeys(questions.map(q => q.key))
+    let due = fqMoving.filter(s => s.at <= now and faqHas(open, s.key) == s.open and faqHas(present, s.key))
+    let moving = fqMoving.filter(s => s.at > now).map(s => faqClosing(s, now))
+    fqMoving = moving
+    fqSizes = moving.length == 0 ? [] : fqSizes.map(s => s.at > now ? faqClosing(s, now) : faqIdle())
+    if due.length > 0
+      onSettled(due.filter(s => s.open).map(s => s.key), due.filter(s => not s.open).map(s => s.key))
+  action fqLeft(key: string, e: FocusEvent)
+    let dropped = match e.relatedTarget { case some(t) => false, case none => true }
+    if dropped and not expanded.includes(key)
+      focus(`${id}-${idPart(key)}-trigger`)
+  task fqWatch key=faqKeys(expanded)
+    change(fqSynced)
+  task fqSettles when fqMoving.length > 0
+    every(frame, fqTick)
+  view
+    column gap=4
+      row gap=8
+        button "Open all" testId=`${id}-open-all` press=fqAll(true)
+        button "Close all" testId=`${id}-close-all` press=fqAll(false)
+      for q, i in questions key=q.key
+        for part in [`${id}-${idPart(q.key)}`] key=0
+          column
+            button q.question id=`${part}-trigger` testId=`${part}-trigger` aria-expanded=expanded.includes(q.key) aria-controls=`${part}-panel` text-align="start" press=fqToggled(q.key)
+            column id=`${part}-panel` testId=`${part}-panel` role="region" aria-labelledby=`${part}-trigger` height=(fqSizes.length == 0 ? (faqHas(fqShown, q.key) ? "auto" : "0px") : faqHeight(fqSizes.at(i), q.key, faqHas(fqShown, q.key))) box-sizing="border-box" overflow="hidden" transition=(fqInstant or fqMotion.prefersReducedMotion ? "none" : "height 200ms ease-out") inert=(not expanded.includes(q.key)) focusout=fqLeft(q.key)
+              column id=`${part}-content` testId=`${part}-content` gap=4 padding=8
+                text q.answer role="paragraph"
+                button "Got it" testId=`${part}-done` press=fqClosed(q.key)

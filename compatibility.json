@@ -32940,6 +32940,292 @@
           ]
         }
       }
+    },
+    "animateIn": {
+      "recipe": "animate-something-in-and-out",
+      "tests": [
+        "Presence recipe: Save adds a message that plays its entrance, and Dismiss keeps it in the page, inert, while it fades out, then removes it with focus on Save",
+        "Presence recipe: with reduced motion a message comes and goes at once, and bringing back one that is there adds nothing",
+        "Presence recipe: a message brought back during its fade is the same element taken back, not a new copy, and bringing back one that is there adds nothing",
+        "WebKit: Presence recipe a message brought back during its fade eases back from where its fade had reached on the same element",
+        "Motion presence page has no findings, and no layout finding at the largest text size"
+      ],
+      "upstream": {
+        "packages/core/test/animate-in.test.ts": {
+          "an enter jumps the transitions its starting style starts, inside the element too": "inapplicable: the recipe's entrance is a keyframe animation an element plays as it mounts, with no starting style for its transitions to run to and back from",
+          "an enter leaves an element alone while a transition of its own runs": [
+            "Presence recipe: a message brought back during its fade is the same element taken back, not a new copy, and bringing back one that is there adds nothing",
+            "WebKit: Presence recipe a message brought back during its fade eases back from where its fade had reached on the same element"
+          ],
+          "an enter lets a transition inside ease back from where its exit left it": [
+            "Presence recipe: a message brought back during its fade is the same element taken back, not a new copy, and bringing back one that is there adds nothing",
+            "WebKit: Presence recipe a message brought back during its fade eases back from where its fade had reached on the same element"
+          ]
+        }
+      }
+    },
+    "animateOut": {
+      "recipe": "animate-something-in-and-out",
+      "tests": [
+        "Presence recipe: Save adds a message that plays its entrance, and Dismiss keeps it in the page, inert, while it fades out, then removes it with focus on Save",
+        "Presence recipe: with reduced motion a message comes and goes at once, and bringing back one that is there adds nothing",
+        "Presence recipe: a message brought back during its fade is the same element taken back, not a new copy, and bringing back one that is there adds nothing",
+        "WebKit: Presence recipe a message brought back during its fade eases back from where its fade had reached on the same element",
+        "Motion presence page has no findings, and no layout finding at the largest text size"
+      ],
+      "upstream": {
+        "packages/core/test/building-blocks.test.ts": {
+          "animateOut › an exited element keeps its ending style until the framework unmounts it": {
+            "tests": [
+              "Presence recipe: Save adds a message that plays its entrance, and Dismiss keeps it in the page, inert, while it fades out, then removes it with focus on Save"
+            ],
+            "inapplicable": "the recipe's exit is a transition to an opacity it binds while the caller no longer holds the key, with no data-ending-style attribute for a style to key on"
+          },
+          "animateOut › an element still mounted after its exit loses its ending style and inert": "inapplicable: the recipe removes an element once its exit ends, so none stays mounted after its exit to lose or keep inert; one the caller brings back during its exit is shown again and is no longer inert",
+          "animateOut › an inert its owner writes during the exit stays, and one it had before comes back": "inapplicable: the recipe removes an element once its exit ends, so none stays mounted after its exit to lose or keep inert"
+        }
+      }
+    },
+    "bindPanel": {
+      "recipe": "animate-a-panel-open-and-closed",
+      "tests": [
+        "Panel recipe: a question opens by its height from 0 to its content and closes back to 0, staying in the page, and its trigger says whether it is open",
+        "Panel recipe: a closed panel is out of the Tab order, the accessibility tree and find in page, and an open one is in all three",
+        "Panel recipe: Open all opens the closed panels at once with no transition and the caller reports each in the same commit, once, a refused Close all reports nothing, and Got it inside a panel closes it with focus on its trigger",
+        "Panel recipe: a caller that refuses a change keeps the panel as it was and hears no settle, and with reduced motion panels open and close at once",
+        "Motion FAQ page has no findings, and no layout finding at the largest text size",
+        "Panel recipe: a panel the caller closes while focus is inside it moves focus to its trigger",
+        "WebKit: Panel recipe a press opens a question by a height transition from 0 to its content and reports it after the transition's 200 ms, and another closes it by a height transition, its trigger saying which",
+        "WebKit: Panel recipe a panel the caller closes while focus is inside it moves focus to its trigger",
+        "Panel recipe: a change the caller makes itself runs the same height transition each way and reports each settle once",
+        "Panel recipe: a question removed while its panel closes reports nothing",
+        "Panel recipe: two FAQs with the same keys each name, label and focus their own parts",
+        "WebKit: Panel recipe a close the caller refuses while a panel opens leaves the opening to finish and be reported once",
+        "WebKit: Panel recipe a change the caller makes itself runs a height transition each way, reported after its 200 ms, and a second FAQ with the same keys measures its own panel"
+      ],
+      "upstream": {
+        "packages/core/test/building-blocks.test.ts": {
+          "bindPanel › a closing panel settles, and an exiting one reports when its exit ends": {
+            "tests": [
+              "Panel recipe: a question opens by its height from 0 to its content and closes back to 0, staying in the page, and its trigger says whether it is open",
+              "Panel recipe: a caller that refuses a change keeps the panel as it was and hears no settle, and with reduced motion panels open and close at once"
+            ],
+            "inapplicable": "the recipe's closed panel stays in the page, so it has no exit that ends with its unmounting for upstream's exited to report"
+          }
+        }
+      }
+    },
+    "hiddenAttrs": {
+      "recipe": "animate-a-panel-open-and-closed",
+      "tests": [
+        "Panel recipe: a closed panel is out of the Tab order, the accessibility tree and find in page, and an open one is in all three"
+      ]
+    },
+    "bindFindable": {
+      "gap": "animate-a-panel-open-and-closed"
+    },
+    "supportsHiddenUntilFound": {
+      "gap": "animate-a-panel-open-and-closed"
+    },
+    "createVelocityTracker": {
+      "implementation": "gesture.contract",
+      "tests": [
+        "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus",
+        "Gesture fan control: a slow drag lands on the nearest speed and asks once, and a quick flick of the same length travels farther and settles there by a spring",
+        "Gesture inbox: a long pull resists, refreshes once and springs back, and a short pull held still before the release returns without refreshing",
+        "Gesture inbox: a short quick pull refreshes by its speed, the Refresh button refreshes once however often it is pressed, and Escape mid-pull refreshes nothing",
+        "WebKit: Gesture fan control a slow mouse drag lands on the nearest speed and asks once",
+        "Gesture two fan controls of different widths each measure their own track, and two inboxes each resist by their own height"
+      ],
+      "upstream": {
+        "packages/core/test/experiment-blocks.test.ts": {
+          "gesture › a flick has velocity, a stop before release has none": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus",
+            "Gesture inbox: a long pull resists, refreshes once and springs back, and a short pull held still before the release returns without refreshing"
+          ]
+        },
+        "packages/core/test/gesture/golden.test.ts": {
+          "golden replay against UIKit › the iOS preset rests where UIKit rested for at least 22 of 24 gestures": "unrelated: replays upstream's sheet machine against recorded UIKit gestures; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "golden replay against UIKit › the median path error is under 15px": "unrelated: replays upstream's sheet machine against recorded UIKit gestures; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping"
+        },
+        "packages/core/test/gesture/velocity.test.ts": {
+          "velocity › a flick sampled at 60Hz reads within 10% of its true release velocity": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "velocity › a flick sampled at 120Hz reads within 10% of its true release velocity": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "velocity › a flick sampled at 240Hz reads within 10% of its true release velocity": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "velocity › the three rates agree with each other within 10%": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "velocity › a slow drag that ends in a 2px/ms flick reads at least 1.8px/ms": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "velocity › a 50ms rest before lifting reads 0": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "velocity › samples with a repeated timestamp are dropped": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "velocity › the estimate is clamped to 8px/ms": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "velocity › a steady 1px/ms drag with ±0.5px of noise reads within 10%": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "velocity › samples older than the horizon are ignored": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ]
+        },
+        "packages/core/test/sheet-easing.test.ts": {
+          "a settle with the pointer driver › is a spring in a linear() easing where the browser has one": "unrelated: about how upstream's sheet hands its settle to the browser as a linear() easing or keyframes; exact-ui-sdk's Drawer settles by Exact's own spring",
+          "a settle with the pointer driver › is a keyframe per frame in a browser without linear(), like Safari before 17.2": "unrelated: about how upstream's sheet hands its settle to the browser as a linear() easing or keyframes; exact-ui-sdk's Drawer settles by Exact's own spring"
+        }
+      }
+    },
+    "projectDistance": {
+      "implementation": "gesture.contract",
+      "tests": [
+        "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus",
+        "Gesture fan control: a slow drag lands on the nearest speed and asks once, and a quick flick of the same length travels farther and settles there by a spring",
+        "Gesture two fan controls of different widths each measure their own track, and two inboxes each resist by their own height"
+      ],
+      "upstream": {
+        "packages/core/test/experiment-blocks.test.ts": {
+          "gesture › a throw lands further the faster it goes, and a spring settles at its target": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus",
+            "Gesture fan control: a slow drag lands on the nearest speed and asks once, and a quick flick of the same length travels farther and settles there by a spring"
+          ]
+        },
+        "packages/core/test/gesture/projection.test.ts": {
+          "projection › 1000pt/s projects 499pt at 0.998 and 99pt at 0.99": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ]
+        }
+      }
+    },
+    "solveSpring": {
+      "implementation": "gesture.contract",
+      "tests": [
+        "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus",
+        "Gesture exp stays within 4 units in the last place of Math.exp from -700 to 709.78, is Infinity above it as Math.exp is, and is 0 below -700, over every case in the recorded corpus",
+        "Gesture fan control: a slow drag lands on the nearest speed and asks once, and a quick flick of the same length travels farther and settles there by a spring",
+        "Gesture fan control: Escape mid-drag puts the thumb back and asks nothing, and a caller that refuses a throw has the thumb settle back on its speed",
+        "Gesture inbox: a long pull resists, refreshes once and springs back, and a short pull held still before the release returns without refreshing",
+        "Gesture two fan controls of different widths each measure their own track, and two inboxes each resist by their own height"
+      ],
+      "upstream": {
+        "packages/core/test/experiment-blocks.test.ts": {
+          "gesture › a throw lands further the faster it goes, and a spring settles at its target": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus",
+            "Gesture fan control: a slow drag lands on the nearest speed and asks once, and a quick flick of the same length travels farther and settles there by a spring"
+          ]
+        },
+        "packages/core/test/gesture/golden.test.ts": {
+          "golden replay against UIKit › the iOS preset rests where UIKit rested for at least 22 of 24 gestures": "unrelated: replays upstream's sheet machine against recorded UIKit gestures; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "golden replay against UIKit › the median path error is under 15px": "unrelated: replays upstream's sheet machine against recorded UIKit gestures; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping"
+        },
+        "packages/core/test/gesture/spring.test.ts": {
+          "spring › with damping 0.6 it starts at its displacement and velocity": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "spring › with damping 1 it starts at its displacement and velocity": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "spring › with damping 1.4 it starts at its displacement and velocity": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "spring › with damping 0.6 its velocity is the derivative of its position": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "spring › with damping 1 its velocity is the derivative of its position": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "spring › with damping 1.4 its velocity is the derivative of its position": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "spring › a 500px critically damped move with response 0.5 settles in about 0.735s": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "spring › an underdamped spring overshoots and a critically damped one doesn't": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "spring › the linear() easing runs from 0 to 1": "unrelated: tests springLinearEasing, which turns a spring into a CSS linear() easing for upstream's sheet and which @ui-sdk/core/gesture does not export",
+          "spring › a spring that starts at its target has no progress to ease, so the easing is plain linear": "unrelated: tests springLinearEasing, which turns a spring into a CSS linear() easing for upstream's sheet and which @ui-sdk/core/gesture does not export"
+        },
+        "packages/core/test/sheet-easing.test.ts": {
+          "a settle with the pointer driver › is a spring in a linear() easing where the browser has one": "unrelated: about how upstream's sheet hands its settle to the browser as a linear() easing or keyframes; exact-ui-sdk's Drawer settles by Exact's own spring",
+          "a settle with the scroll-snap driver › is a spring in a linear() easing where the browser has one": "unrelated: about how upstream's sheet hands its settle to the browser as a linear() easing or keyframes; exact-ui-sdk's Drawer settles by Exact's own spring",
+          "a settle with the pointer driver › is a keyframe per frame in a browser without linear(), like Safari before 17.2": "unrelated: about how upstream's sheet hands its settle to the browser as a linear() easing or keyframes; exact-ui-sdk's Drawer settles by Exact's own spring",
+          "a settle with the scroll-snap driver › is a keyframe per frame in a browser without linear(), like Safari before 17.2": "unrelated: about how upstream's sheet hands its settle to the browser as a linear() easing or keyframes; exact-ui-sdk's Drawer settles by Exact's own spring"
+        }
+      }
+    },
+    "rubberBand": {
+      "implementation": "gesture.contract",
+      "tests": [
+        "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus",
+        "Gesture inbox: a long pull resists, refreshes once and springs back, and a short pull held still before the release returns without refreshing",
+        "Gesture inbox: a list the caller shortens mid-pull resists by its height at each move, so a pull that now shows less than the hold does not refresh",
+        "Gesture two fan controls of different widths each measure their own track, and two inboxes each resist by their own height"
+      ],
+      "upstream": {
+        "packages/core/test/gesture/machine.test.ts": {
+          "sheet machine › a tap doesn't move the sheet": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › past the slop the sheet follows the finger less the slop, whatever the input rate": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a horizontal move leaves the gesture to the page": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a slow release settles on the nearest snap point": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a flick up from medium snaps to large with some bounce": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a flick down from the smallest snap point dismisses": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › past the largest snap point the sheet rubber-bands": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a sheet that can't be dismissed resists, settles back and reports the attempt": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a touch during a settle catches the sheet where the spring is": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › pulling down on scrolled content scrolls it first, then moves the sheet in the same gesture": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › pushing up at the largest snap point scrolls the content instead": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a release while scrolling the content rests on the largest snap point and lets the content coast": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a programmatic snap settles with the imperative reason": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › the scroll-snap driver's rest reports the snap point it landed on": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a snap carries the reason that asked for it": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a refused dismissal dips toward closing and springs back to where it rested": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a closed sheet ignores a nudge": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › with the iOS preset, the band past the largest snap point stops near 23px": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping"
+        },
+        "packages/core/test/gesture/rubber-band.test.ts": {
+          "rubber band › matches UIScrollView's curve with c = 0.55 and d = 800": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus",
+            "Gesture inbox: a long pull resists, refreshes once and springs back, and a short pull held still before the release returns without refreshing"
+          ],
+          "rubber band › never reaches the dimension": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "rubber band › the inverse returns the travel that shows a given overshoot": "unrelated: tests rubberBandInverse, which upstream's sheet uses to pick up a drag inside the band and which @ui-sdk/core/gesture does not export",
+          "rubber band › the slope is the curve's derivative": "unrelated: tests rubberBandSlope, which upstream's sheet uses to hand a spring the speed inside the band and which @ui-sdk/core/gesture does not export"
+        }
+      }
+    },
+    "sectorOf": {
+      "implementation": "gesture.contract",
+      "tests": [
+        "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus",
+        "Gesture reactions: a stroke from the handle toward a reaction chooses it once and grows it while pointed at, a short stroke or Escape chooses nothing, and a press or Enter on a reaction chooses it",
+        "Gesture reactions: a finger's stroke chooses the reaction it points at",
+        "Gesture reactions page has no findings, and no layout finding at the largest text size",
+        "Gesture reactions: a stroke whose picker scrolls under it points from where the handle now is, with a second picker on the page"
+      ],
+      "upstream": {
+        "packages/core/test/canvas-blocks.test.ts": {
+          "sectorOf › picks the wedge a stroke points into, clockwise from the top": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus",
+            "Gesture reactions: a stroke from the handle toward a reaction chooses it once and grows it while pointed at, a short stroke or Escape chooses nothing, and a press or Enter on a reaction chooses it"
+          ],
+          "sectorOf › points nowhere inside the dead zone": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ]
+        }
+      }
     }
   },
   "entries": {
@@ -33639,6 +33925,156 @@
         "packages/core/test/shortcuts.test.ts: the shortcut manager › the same keys registered with a condition don't warn, since the condition picks one",
         "packages/core/test/shortcut-repeat.test.ts: a held key runs only a shortcut that opts into repeat"
       ]
+    },
+    "./gesture": {
+      "implementation": "gesture.contract",
+      "tests": [
+        "Gesture fan control: a slow drag lands on the nearest speed and asks once, and a quick flick of the same length travels farther and settles there by a spring",
+        "Gesture fan control: Left, Right, Home and End step the speed and ask once each, a step past the end asks nothing, and right to left flips the arrows",
+        "Gesture fan control: Escape mid-drag puts the thumb back and asks nothing, and a caller that refuses a throw has the thumb settle back on its speed",
+        "Gesture fan control follows a finger and leaves a second finger alone, and with reduced motion a throw jumps to its speed with no spring",
+        "Gesture inbox: a long pull resists, refreshes once and springs back, and a short pull held still before the release returns without refreshing",
+        "Gesture inbox: a short quick pull refreshes by its speed, the Refresh button refreshes once however often it is pressed, and Escape mid-pull refreshes nothing",
+        "Gesture reactions: a stroke from the handle toward a reaction chooses it once and grows it while pointed at, a short stroke or Escape chooses nothing, and a press or Enter on a reaction chooses it",
+        "Gesture reactions: a finger's stroke chooses the reaction it points at",
+        "Gesture fan page has no findings, and no layout finding at the largest text size",
+        "Gesture inbox page has no findings, and no layout finding at the largest text size",
+        "Gesture reactions page has no findings, and no layout finding at the largest text size",
+        "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus",
+        "Gesture exp stays within 4 units in the last place of Math.exp from -700 to 709.78, is Infinity above it as Math.exp is, and is 0 below -700, over every case in the recorded corpus",
+        "Gesture fan control: a key the fan acts on goes no further than the fan, and one it leaves reaches the control around it",
+        "Gesture two fan controls of different widths each measure their own track, and two inboxes each resist by their own height",
+        "Gesture inbox: a list the caller shortens mid-pull resists by its height at each move, so a pull that now shows less than the hold does not refresh",
+        "Gesture reactions: a stroke whose picker scrolls under it points from where the handle now is, with a second picker on the page",
+        "WebKit: Gesture fan control a slow mouse drag lands on the nearest speed and asks once"
+      ],
+      "upstream": {
+        "packages/core/test/canvas-blocks.test.ts": {
+          "sectorOf › picks the wedge a stroke points into, clockwise from the top": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus",
+            "Gesture reactions: a stroke from the handle toward a reaction chooses it once and grows it while pointed at, a short stroke or Escape chooses nothing, and a press or Enter on a reaction chooses it"
+          ],
+          "sectorOf › points nowhere inside the dead zone": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ]
+        },
+        "packages/core/test/experiment-blocks.test.ts": {
+          "gesture › a flick has velocity, a stop before release has none": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus",
+            "Gesture inbox: a long pull resists, refreshes once and springs back, and a short pull held still before the release returns without refreshing"
+          ],
+          "gesture › a throw lands further the faster it goes, and a spring settles at its target": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus",
+            "Gesture fan control: a slow drag lands on the nearest speed and asks once, and a quick flick of the same length travels farther and settles there by a spring"
+          ]
+        },
+        "packages/core/test/gesture/golden.test.ts": {
+          "golden replay against UIKit › the iOS preset rests where UIKit rested for at least 22 of 24 gestures": "unrelated: replays upstream's sheet machine against recorded UIKit gestures; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "golden replay against UIKit › the median path error is under 15px": "unrelated: replays upstream's sheet machine against recorded UIKit gestures; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping"
+        },
+        "packages/core/test/gesture/machine.test.ts": {
+          "sheet machine › a tap doesn't move the sheet": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › past the slop the sheet follows the finger less the slop, whatever the input rate": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a horizontal move leaves the gesture to the page": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a slow release settles on the nearest snap point": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a flick up from medium snaps to large with some bounce": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a flick down from the smallest snap point dismisses": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › past the largest snap point the sheet rubber-bands": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a sheet that can't be dismissed resists, settles back and reports the attempt": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a touch during a settle catches the sheet where the spring is": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › pulling down on scrolled content scrolls it first, then moves the sheet in the same gesture": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › pushing up at the largest snap point scrolls the content instead": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a release while scrolling the content rests on the largest snap point and lets the content coast": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a programmatic snap settles with the imperative reason": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › the scroll-snap driver's rest reports the snap point it landed on": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a snap carries the reason that asked for it": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a refused dismissal dips toward closing and springs back to where it rested": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › a closed sheet ignores a nudge": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping",
+          "sheet machine › with the iOS preset, the band past the largest snap point stops near 23px": "unrelated: a case of upstream's sheet machine, the engine of its Drawer, which calls the helper inside; it is about the sheet, which exact-ui-sdk's Drawer moves by Exact's own spring and scroll snapping"
+        },
+        "packages/core/test/gesture/projection.test.ts": {
+          "projection › 1000pt/s projects 499pt at 0.998 and 99pt at 0.99": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ]
+        },
+        "packages/core/test/gesture/rubber-band.test.ts": {
+          "rubber band › matches UIScrollView's curve with c = 0.55 and d = 800": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus",
+            "Gesture inbox: a long pull resists, refreshes once and springs back, and a short pull held still before the release returns without refreshing"
+          ],
+          "rubber band › never reaches the dimension": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "rubber band › the inverse returns the travel that shows a given overshoot": "unrelated: tests rubberBandInverse, which upstream's sheet uses to pick up a drag inside the band and which @ui-sdk/core/gesture does not export",
+          "rubber band › the slope is the curve's derivative": "unrelated: tests rubberBandSlope, which upstream's sheet uses to hand a spring the speed inside the band and which @ui-sdk/core/gesture does not export"
+        },
+        "packages/core/test/gesture/spring.test.ts": {
+          "spring › with damping 0.6 it starts at its displacement and velocity": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "spring › with damping 1 it starts at its displacement and velocity": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "spring › with damping 1.4 it starts at its displacement and velocity": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "spring › with damping 0.6 its velocity is the derivative of its position": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "spring › with damping 1 its velocity is the derivative of its position": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "spring › with damping 1.4 its velocity is the derivative of its position": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "spring › a 500px critically damped move with response 0.5 settles in about 0.735s": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "spring › an underdamped spring overshoots and a critically damped one doesn't": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "spring › the linear() easing runs from 0 to 1": "unrelated: tests springLinearEasing, which turns a spring into a CSS linear() easing for upstream's sheet and which @ui-sdk/core/gesture does not export",
+          "spring › a spring that starts at its target has no progress to ease, so the easing is plain linear": "unrelated: tests springLinearEasing, which turns a spring into a CSS linear() easing for upstream's sheet and which @ui-sdk/core/gesture does not export"
+        },
+        "packages/core/test/gesture/velocity.test.ts": {
+          "velocity › a flick sampled at 60Hz reads within 10% of its true release velocity": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "velocity › a flick sampled at 120Hz reads within 10% of its true release velocity": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "velocity › a flick sampled at 240Hz reads within 10% of its true release velocity": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "velocity › the three rates agree with each other within 10%": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "velocity › a slow drag that ends in a 2px/ms flick reads at least 1.8px/ms": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "velocity › a 50ms rest before lifting reads 0": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "velocity › samples with a repeated timestamp are dropped": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "velocity › the estimate is clamped to 8px/ms": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "velocity › a steady 1px/ms drag with ±0.5px of noise reads within 10%": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ],
+          "velocity › samples older than the horizon are ignored": [
+            "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus"
+          ]
+        },
+        "packages/core/test/sheet-easing.test.ts": {
+          "a settle with the pointer driver › is a spring in a linear() easing where the browser has one": "unrelated: about how upstream's sheet hands its settle to the browser as a linear() easing or keyframes; exact-ui-sdk's Drawer settles by Exact's own spring",
+          "a settle with the pointer driver › is a keyframe per frame in a browser without linear(), like Safari before 17.2": "unrelated: about how upstream's sheet hands its settle to the browser as a linear() easing or keyframes; exact-ui-sdk's Drawer settles by Exact's own spring",
+          "a settle with the scroll-snap driver › is a spring in a linear() easing where the browser has one": "unrelated: about how upstream's sheet hands its settle to the browser as a linear() easing or keyframes; exact-ui-sdk's Drawer settles by Exact's own spring",
+          "a settle with the scroll-snap driver › is a keyframe per frame in a browser without linear(), like Safari before 17.2": "unrelated: about how upstream's sheet hands its settle to the browser as a linear() easing or keyframes; exact-ui-sdk's Drawer settles by Exact's own spring"
+        }
+      }
     }
   }
 }

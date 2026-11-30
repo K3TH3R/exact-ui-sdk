@@ -2302,7 +2302,7 @@ component Order
 
 `CollapsibleClose` is a button for inside the panel: a press reports `false` through the `onOpenChange` it is given and moves focus to the trigger of the collapsible named by `collapsible`, so closing the panel from inside it does not leave focus on the page, as upstream moves focus out of a panel that closes around it. It moves focus whether or not the caller closes the panel, so a caller that refuses that close, where upstream leaves focus on the button, moves it to the trigger anyway. Nothing else moves focus there, because Collapsible keeps no task that watches `open`, which would make it refused under a `for` over data, where file trees and lists of questions render it: a caller that closes the panel another way while focus is inside it calls `focus("<id>-trigger")` in that action.
 
-The collapsible takes the ID `<id>`, its trigger `<id>-trigger` and its panel `<id>-panel`, as upstream's parts take them. Contract writes an empty `aria-controls` while the panel is out of the page and `aria-disabled="false"` while the trigger is enabled, where upstream leaves both out; an empty `aria-controls` names nothing. The panel shows and hides at once, without an animation. Contract has no `hidden` attribute, and find in page skips content under `display: none`, so neither find in page nor a link into a closed panel can open it, as upstream's `hiddenUntilFound` lets them. The trigger sits directly above its panel, so it cannot sit inside a heading of the caller's. Native hosts remain unverified.
+The collapsible takes the ID `<id>`, its trigger `<id>-trigger` and its panel `<id>-panel`, as upstream's parts take them. Contract writes an empty `aria-controls` while the panel is out of the page and `aria-disabled="false"` while the trigger is enabled, where upstream leaves both out; an empty `aria-controls` names nothing. The panel shows and hides at once, without an animation; [Animate a panel open and closed](#animate-a-panel-open-and-closed) animates a panel of one's own. Contract has no `hidden` attribute, and find in page skips content under `display: none`, so neither find in page nor a link into a closed panel can open it, as upstream's `hiddenUntilFound` lets them. The trigger sits directly above its panel, so it cannot sit inside a heading of the caller's. Native hosts remain unverified.
 
 Not implemented in `Collapsible`:
 
@@ -2346,7 +2346,7 @@ component Questions
 
 With `collapsible` false and without `multiple`, the open item stays open until another replaces it, and its trigger reports `aria-disabled` while it is open, as upstream's does. A disabled item, or every item of a `disabled` accordion, has a trigger that stays a Tab stop, reports `aria-disabled` and ignores presses. Tab moves through the triggers and into each open panel in page order; the arrow keys, Home and End do nothing, as upstream's leave them since the APG removed them from the pattern. A closed panel leaves the page, so Tab skips what it holds; with `keepMounted` closed panels stay in the page as `display: none`, out of the accessibility tree and the Tab order, keeping what they hold, as `Collapsible`'s kept panel does, under a page rule that sets their display too. `AccordionClose` is a button for inside a panel: a press closes its item, unless it is the one that must stay open, and moves focus to that item's trigger, as upstream moves focus out of a panel that closes around it; nothing else moves focus there, as for `CollapsibleClose`. `accordionNext`, `accordionSet`, `accordionOpenAll` and `accordionCloseAll` give the values a press, a replacement, an "Expand all" and a "Collapse all" make, as upstream's controller's `open` and `close`, `setValue`, `openAll` and `closeAll` do: `accordionSet` keeps the first value alone without `multiple`; `accordionOpenAll` adds the enabled values it is given that are not open, in their order, and changes nothing without `multiple` or in a disabled accordion; `accordionCloseAll` keeps the open item that must stay open and the open values it is given as disabled, and every value of a disabled accordion. Each returns the values unchanged when nothing would change, where upstream reports no change, so a caller that reports changes compares first. The accordion corpus compares the last three with upstream's controller. They find which values are open by sorting the two lists together once, so they grow about linearly with the items and the open values together. Measured in the driver's Chromium with the caller building the item values in the same action: "Expand all" with nothing open costs a list step an item and worked on every size tried, up to 20,000, as did "Collapse all" with nothing open; with values open it worked on 5,000 items with 4,999 open and 6,000 with 3,000, and was refused, with nothing on the page, at 6,000 with 5,999 and 8,000 with 4,000. "Collapse all", given half the items as disabled, worked on 6,000 items with 5,999 open and 8,000 with 4,000, and was refused at 8,000 with 7,999 and 10,000 with 5,000. `accordionSet` takes one slice of the values. Values must not repeat in the open values or the enabled list: upstream's `openAll` drops repeated open values, as a set does, and these keep them.
 
-Each item takes the IDs `<accordion>-item-<value>`, `<accordion>-header-<value>`, `<accordion>-trigger-<value>` and `<accordion>-panel-<value>`, with the value percent-encoded by `encodeURIComponent`, where upstream encodes only whitespace and `%`; give items distinct, non-empty values. Contract writes an empty `aria-controls` while a panel is out of the page and `aria-disabled="false"` on an enabled trigger, where upstream leaves both out. The items keep no task and no state, so they render under a `for` over data, as the accordion kitchen-sink page's twenty cards and their items do. Each item reads its own value against the open values in evaluations of its own, so no evaluation grows with the number of items, but each grows with the open values: a press finds its item and the values without it in one pass, a list step an open value, and closed an item with 65,535 open values (and with 32,769, which the previous two passes could not). Rendering many items grows the time: measured in the driver's Chromium, 6,000 items all open rendered in 3.1 s, and 8,000 with one open in 2.5 s. The panel shows and hides at once, without an animation. Contract has no `hidden` attribute, and find in page skips content under `display: none`, so neither find in page nor a link into a closed panel can open it. Native hosts remain unverified.
+Each item takes the IDs `<accordion>-item-<value>`, `<accordion>-header-<value>`, `<accordion>-trigger-<value>` and `<accordion>-panel-<value>`, with the value percent-encoded by `encodeURIComponent`, where upstream encodes only whitespace and `%`; give items distinct, non-empty values. Contract writes an empty `aria-controls` while a panel is out of the page and `aria-disabled="false"` on an enabled trigger, where upstream leaves both out. The items keep no task and no state, so they render under a `for` over data, as the accordion kitchen-sink page's twenty cards and their items do. Each item reads its own value against the open values in evaluations of its own, so no evaluation grows with the number of items, but each grows with the open values: a press finds its item and the values without it in one pass, a list step an open value, and closed an item with 65,535 open values (and with 32,769, which the previous two passes could not). Rendering many items grows the time: measured in the driver's Chromium, 6,000 items all open rendered in 3.1 s, and 8,000 with one open in 2.5 s. The panel shows and hides at once, without an animation; [Animate a panel open and closed](#animate-a-panel-open-and-closed) animates panels of one's own. Contract has no `hidden` attribute, and find in page skips content under `display: none`, so neither find in page nor a link into a closed panel can open it. Native hosts remain unverified.
 
 Not implemented in `Accordion`:
 
@@ -4481,7 +4481,7 @@ Not implemented in `createResize`:
 
 ## Swipe a row to its actions
 
-[swipe-actions.contract](swipe-actions.contract) is upstream's `createSwipeActions` as values: the open row, a `SwipeOpen` (its key and side), and a `SwipeDraft` (the row's offset, the side it shows and whether a release would run its full swipe) while a pointer swipes. `swipeRoom(start, end, row)` holds the widths of the row's start and end actions and of the row, which the component measures with `frame()` at the press. `swipePicks(dx, dy)` waits until the press has moved 8 px and then takes a horizontal move as a swipe and a vertical one as a scroll. `swipePlaced(key, from, dx, room, rtl, fullSwipes, fraction)` places the row from where it started: within its actions it follows the pointer, and past them it moves on toward a full swipe, past `fraction` of the row's width (0.6 upstream), or resists, by UIScrollView's rubber band. `swipeSampled(samples, t, x)` and `swipeVelocity(samples, now)` port upstream's velocity tracker, a least-squares fit of the last 70 ms that is quadratic from four samples, stale after 40 ms and held within 8 px/ms; Contract's `PointerEvent` has no `timeStamp`, so the component samples `performanceNow()` in each action. `swipeSettles(draft, speed, room)` is the release: a flick of 0.3 px/ms or more opens or closes the row the way it went, and slower, past half its actions keeps them open. `swipeRunsFull(draft, canceled, fullSwipes)` says whether the release runs the full swipe. `swipeKey(key, shiftKey, altKey, ctrlKey, metaKey, row, open, at, count, room, rtl, disabled)` is the keyboard: from the row, Left and Right open the actions on that side and focus their first, among them they move focus and back toward the row's content close them, and Escape closes them with focus on the row. `swipeOffset`, `swipeOpenOffset`, `swipeSign`, `swipeSideOf` and `swipeWidth` place a row; `start` actions show when a row moves toward its end, to the right in left to right and to the left in right to left.
+[swipe-actions.contract](swipe-actions.contract) is upstream's `createSwipeActions` as values: the open row, a `SwipeOpen` (its key and side), and a `SwipeDraft` (the row's offset, the side it shows and whether a release would run its full swipe) while a pointer swipes. `swipeRoom(start, end, row)` holds the widths of the row's start and end actions and of the row, which the component measures with `frame()` at the press. `swipePicks(dx, dy)` waits until the press has moved 8 px and then takes a horizontal move as a swipe and a vertical one as a scroll. `swipePlaced(key, from, dx, room, rtl, fullSwipes, fraction)` places the row from where it started: within its actions it follows the pointer, and past them it moves on toward a full swipe, past `fraction` of the row's width (0.6 upstream), or resists, by UIScrollView's rubber band. `swipeSampled(samples, t, x)` and `swipeVelocity(samples, now)` are upstream's velocity tracker with its defaults, a least-squares fit of the last 70 ms that is quadratic from four samples, stale after 40 ms and held within 8 px/ms, which `swipeVelocity` reads through [gesture.contract](#throw-and-settle-with-a-spring); Contract's `PointerEvent` has no `timeStamp`, so the component samples `performanceNow()` in each action. `swipeSettles(draft, speed, room)` is the release: a flick of 0.3 px/ms or more opens or closes the row the way it went, and slower, past half its actions keeps them open. `swipeRunsFull(draft, canceled, fullSwipes)` says whether the release runs the full swipe. `swipeKey(key, shiftKey, altKey, ctrlKey, metaKey, row, open, at, count, room, rtl, disabled)` is the keyboard: from the row, Left and Right open the actions on that side and focus their first, among them they move focus and back toward the row's content close them, and Escape closes them with focus on the row. `swipeOffset`, `swipeOpenOffset`, `swipeSign`, `swipeSideOf` and `swipeWidth` place a row; `start` actions show when a row moves toward its end, to the right in left to right and to the left in right to left.
 
 ```contract
 use SwipeDraft, SwipeOpen, SwipeSample, swipeCanStart, swipeKey, swipeOffset, swipeOpenOffset, swipePicks, swipePlaced, swipeRoom, swipeRunsFull, swipeSampled, swipeSettles, swipeSideOf, swipeVelocity, swipeWidth from "exact-ui-sdk/swipe-actions"
@@ -5333,6 +5333,489 @@ component PreviewPicker
 
 A press on an option previews it and the option holds the pointer, so `elementFromPoint` names the option under it as it slides; releasing over one chooses it and takes the click of that release, and releasing off them, Escape from the hidden button or a cancel from the browser puts the chosen one back, the release after Escape clicking nothing. An option the caller removes while a pointer slides from it ends the slide a task later and puts the chosen one back, since its lift no longer reaches the picker, so the next finger can slide. The arrows move focus through roving.contract and preview the option they reach, and a task later, if the caller shows that preview, say "Previewing Sans. Enter to keep it." with what it shows, as upstream announces only the keyboard previews `set` takes; Enter and Space choose the preview or the focused option, Escape clears the preview, and focus leaving the group clears it unless a pointer is sliding. With `hover`, a pointer over an option previews it and leaving puts the chosen one back. The radio buttons handle their own arrows, so the host's moves the choice on none. The preview app's checks slide with a mouse and a finger, cancel three ways, drive the keys, refuse a keyboard preview and say nothing, remove the font a finger slides from and choose with the next finger, hover the themes, and preview and keep nothing for the chosen and the disabled themes.
 
+## Animate something in and out
+
+Upstream's `animateIn` and `animateOut` are a recipe in Exact. An element's entrance is an `animation`, a `keyframes` it plays as it mounts. Its exit is a `transition` the component runs on the element itself: the component keeps the keys it shows in its own state, so a key the caller removes stays in the page, `inert`, while its `opacity` runs to 0, and leaves once a frame task has waited out the 200 ms the transition declares, as upstream's `animateOut` keeps an element with `data-ending-style` and `inert` until its `done` unmounts it. Since the leaving element is the one that was shown, a key the caller brings back during its exit takes it back: its opacity turns around and runs back to 1 from where the exit had reached, as upstream's `animateIn` lets a leaving element ease back. Exact's own `-exact-exit-animation` keeps a leaving element too, but a key brought back while it plays mounts a new copy beside the leaving one ([MotionHelpers](../knowledge/exact.md)), so the recipe keeps the element itself. Keyframes and transitions animate paint and transform properties, such as `opacity`, `translate` and `scale`, not layout ones. `exactViewport().prefersReducedMotion` is the person's reduced-motion preference, which Exact hands the app to honour and does not apply itself: while it holds, the recipe binds the animation and the transition to `"none"` and shows the caller's keys as they are, so an element comes and goes at once, as upstream's reduced-motion rule leaves it.
+
+```contract
+keyframes noteIn
+  from opacity=0 translate="0px 8px"
+  to opacity=1 translate="0px 0px"
+
+shape Motion
+  prefersReducedMotion: bool
+
+shape NoteEnd
+  key: string
+  at: number
+
+component SavedNotes
+  props
+    notes: string[]
+    onDismiss: action
+  resource snMotion = exactViewport() as shape Motion
+  state snShown: string[] = notes
+  state snEnds: NoteEnd[] = []
+  derive snRows = snMotion.prefersReducedMotion ? notes : snShown.concat(notes.filter(k => not snShown.includes(k)))
+  action snSynced()
+    let rows = snRows
+    let kept = snEnds.filter(e => not notes.includes(e.key))
+    snShown = rows
+    snEnds = kept.concat(rows.filter(k => not notes.includes(k) and not kept.map(e => e.key).includes(k)).map(k => NoteEnd(key=k, at=performanceNow() + 200)))
+  action snTick()
+    let gone = snEnds.filter(e => e.at <= performanceNow()).map(e => e.key)
+    snShown = snShown.filter(k => not gone.includes(k))
+    snEnds = snEnds.filter(e => not gone.includes(e.key))
+  task snWatch key=notes.join("\u{1F}")
+    change(snSynced)
+  task snEnding when snEnds.length > 0
+    every(frame, snTick)
+  view
+    column gap=8
+      for key in snRows key=key
+        row testId=key role="status" gap=8 align-items="center" flex-wrap="wrap" padding=8 background-color="-exact-fill" animation=(snMotion.prefersReducedMotion ? "none" : "noteIn 200ms ease-out") opacity=(notes.includes(key) ? 1 : 0) transition=(snMotion.prefersReducedMotion ? "none" : "opacity 200ms ease-in") inert=(not notes.includes(key))
+          text "Saved"
+          button "Dismiss" testId=`${key}-dismiss` aria-label="Dismiss" press=onDismiss(key)
+```
+
+The caller keeps the messages, removes one in `onDismiss` and brings one back by adding its key again. The component shows the keys it kept, a leaving one in its place, followed by any key the caller has added; after each change of the caller's list a keyed `change` task notes each removed key with the time its exit ends, and a frame task removes it then, unless the caller has brought it back. A button that turns inert with focus on it drops focus to the page, so the presence app's caller moves focus to its Save button in the same action, `focus("save")`. Each message is a `status`, so a screen reader reads it as it arrives. Exact tells no handler when a motion starts or ends: `transitionend=` is refused (`lower-unknown-attr`, which says to change state with a gated task's `after(ms, action)` of the length the motion declares), so the frame task waits out the length the transition declares, as [the panel recipe](#animate-a-panel-open-and-closed) reports a settled panel. Keys must not hold U+001F, and a caller holds each key once.
+
+The presence app's checks see each message play `noteIn` as it mounts and an `opacity` transition as it is dismissed, inert during its exit and gone after it, with focus on Save; with reduced motion, neither runs and a dismissed message leaves in the same commit; a message brought back during its exit stays the same element, no longer inert, with no second entrance; and bringing back a message that is there adds nothing. A check in WebKit 2388 on a real clock sees a message brought back 75 ms into its exit turn around on the same element from the opacity it had reached, rising again, end fully shown and alone, and a later dismissal remove it. Under the agent's clock the exit has not moved when a check brings the message back within the same step, so Chromium runs no transition back there, and the turn is checked in WebKit ([MotionHelpers](../knowledge/exact.md)).
+
+Not implemented in `animateOut`:
+
+- an exit for a popover the browser hides, by Escape, a press outside or its invoker, or one `hidePopover` hides, which Exact hides at once ([exact-requests](exact-requests.md))
+
+## Animate a panel open and closed
+
+Upstream's `bindPanel` animates a panel's height between 0 and its content as it opens and closes, keeps it in the page while it closes and moves focus out of a panel that closes around it. In Exact a panel that stays in the page does that with a `transition` on its `height`, the one layout property Exact's transitions animate, between pixel heights, as upstream hands its `size` the measured height while the panel animates and `auto` once it is open: WebKit 2388 runs no transition to `auto`, even with `interpolate-size`. The Faq draws each panel's height from the open keys it last saw, not from `expanded` itself, and a keyed `change` task runs after each commit that changes `expanded`, from the Faq's own request or from the caller, and starts the change of each panel whose key moved: a panel that opens has its `height` bound to its content's height, read with `frame()`, and to `"auto"` once the transition has run, so the open panel follows its content; one that closes has it bound to the panel's own height, read the same way, and a frame later to `"0px"`, so the transition runs from where the panel is, an opening cut short included. So a change the caller makes itself, such as closing every panel from elsewhere, animates and settles as a press does. The panel has `box-sizing="border-box"`, `overflow="hidden"` and a `transition` of `height`, and is `inert` as soon as the caller holds it closed, which takes what it holds out of the Tab order, the accessibility tree and find in page at once, as upstream's `inert` and then its `hidden` do.
+
+```contract
+use idPart from "exact-ui-sdk/attrs"
+
+shape Question
+  key: string
+  question: string
+  answer: string
+
+shape PanelSettle
+  key: string
+  open: bool
+  at: number
+  px: number
+
+shape PanelMotion
+  prefersReducedMotion: bool
+
+fn faqKeys(keys: string[]): string = `\u{1F}${keys.join("\u{1F}")}\u{1F}`
+fn faqHas(keys: string, key: string): bool = keys.includes(`\u{1F}${key}\u{1F}`)
+fn faqIdle(): PanelSettle = PanelSettle(key="", open=false, at=0, px=0)
+fn faqClosing(s: PanelSettle, now: number): PanelSettle = s.key == "" or s.open or s.px <= 0 ? s : PanelSettle(key=s.key, open=false, at=now + 200, px=0)
+fn faqKept(s: option<PanelSettle>, key: string): PanelSettle = match s { case some(m) => m.key == key ? m : faqIdle(), case none => faqIdle() }
+fn faqHeight(s: option<PanelSettle>, key: string, open: bool): string = match s { case some(m) => m.key == key and m.open == open ? `${m.px}px` : (open ? "auto" : "0px"), case none => open ? "auto" : "0px" }
+
+component Faq
+  props
+    id: string
+    questions: Question[]
+    expanded: string[]
+    onExpanded: action
+    onSettled: action
+  resource fqMotion = exactViewport() as shape PanelMotion
+  state fqShown = faqKeys(expanded)
+  state fqAsked = ""
+  state fqInstant = false
+  state fqMoving: PanelSettle[] = []
+  state fqSizes: PanelSettle[] = []
+  action fqToggled(key: string)
+    fqAsk(expanded.includes(key) ? expanded.filter(k => k != key) : expanded.concat([key]), false)
+  action fqClosed(key: string)
+    focus(`${id}-${idPart(key)}-trigger`)
+    fqAsk(expanded.filter(k => k != key), false)
+  action fqAll(open: bool)
+    let had = faqKeys(expanded)
+    fqAsk(open ? expanded.concat(questions.map(q => q.key).filter(k => not faqHas(had, k))) : [], true)
+  action fqAsk(next: string[], instant: bool)
+    let had = faqKeys(expanded)
+    let has = faqKeys(next)
+    let still = instant or fqMotion.prefersReducedMotion
+    let moved = still ? questions.map(q => q.key).filter(k => faqHas(had, k) != faqHas(has, k)) : []
+    fqAsked = still ? has : ""
+    onExpanded(next, moved.filter(k => faqHas(has, k)), moved.filter(k => not faqHas(has, k)))
+  action fqSynced()
+    let has = faqKeys(expanded)
+    let moved = questions.map(q => q.key).filter(k => faqHas(fqShown, k) != faqHas(has, k))
+    let movedKeys = faqKeys(moved)
+    let asked = fqAsked != "" and questions.filter(q => faqHas(fqAsked, q.key) != faqHas(has, q.key)).length == 0
+    let still = asked or fqMotion.prefersReducedMotion
+    let at = performanceNow() + 200
+    fqShown = has
+    fqAsked = ""
+    fqInstant = still
+    let sizes = questions.map((q, i) => faqHas(movedKeys, q.key) ? (still ? faqIdle() : PanelSettle(key=q.key, open=faqHas(has, q.key), at=at, px=frame(`${id}-${idPart(q.key)}-${faqHas(has, q.key) ? "content" : "panel"}`).height)) : faqKept(fqSizes.at(i), q.key))
+    let moving = fqMoving.filter(s => not faqHas(movedKeys, s.key)).concat(sizes.filter(s => s.key != "" and faqHas(movedKeys, s.key)))
+    fqMoving = moving
+    fqSizes = moving.length == 0 ? [] : sizes
+    if still and not asked and moved.length > 0
+      onSettled(moved.filter(k => faqHas(has, k)), moved.filter(k => not faqHas(has, k)))
+  action fqTick()
+    let now = performanceNow()
+    if fqMoving.filter(s => s.at <= now or (not s.open and s.px > 0)).length > 0
+      fqStep(now)
+  action fqStep(now: number)
+    let open = faqKeys(expanded)
+    let present = faqKeys(questions.map(q => q.key))
+    let due = fqMoving.filter(s => s.at <= now and faqHas(open, s.key) == s.open and faqHas(present, s.key))
+    let moving = fqMoving.filter(s => s.at > now).map(s => faqClosing(s, now))
+    fqMoving = moving
+    fqSizes = moving.length == 0 ? [] : fqSizes.map(s => s.at > now ? faqClosing(s, now) : faqIdle())
+    if due.length > 0
+      onSettled(due.filter(s => s.open).map(s => s.key), due.filter(s => not s.open).map(s => s.key))
+  action fqLeft(key: string, e: FocusEvent)
+    let dropped = match e.relatedTarget { case some(t) => false, case none => true }
+    if dropped and not expanded.includes(key)
+      focus(`${id}-${idPart(key)}-trigger`)
+  task fqWatch key=faqKeys(expanded)
+    change(fqSynced)
+  task fqSettles when fqMoving.length > 0
+    every(frame, fqTick)
+  view
+    column gap=4
+      row gap=8
+        button "Open all" testId=`${id}-open-all` press=fqAll(true)
+        button "Close all" testId=`${id}-close-all` press=fqAll(false)
+      for q, i in questions key=q.key
+        for part in [`${id}-${idPart(q.key)}`] key=0
+          column
+            button q.question id=`${part}-trigger` testId=`${part}-trigger` aria-expanded=expanded.includes(q.key) aria-controls=`${part}-panel` text-align="start" press=fqToggled(q.key)
+            column id=`${part}-panel` testId=`${part}-panel` role="region" aria-labelledby=`${part}-trigger` height=(fqSizes.length == 0 ? (faqHas(fqShown, q.key) ? "auto" : "0px") : faqHeight(fqSizes.at(i), q.key, faqHas(fqShown, q.key))) box-sizing="border-box" overflow="hidden" transition=(fqInstant or fqMotion.prefersReducedMotion ? "none" : "height 200ms ease-out") inert=(not expanded.includes(q.key)) focusout=fqLeft(q.key)
+              column id=`${part}-content` testId=`${part}-content` gap=4 padding=8
+                text q.answer role="paragraph"
+                button "Got it" testId=`${part}-done` press=fqClosed(q.key)
+```
+
+Each question's trigger says whether its panel is open through `aria-expanded` and names it in `aria-controls`, and the panel is a `region` its trigger labels. `id` names the Faq: a question's trigger, panel, content and Got it button are `<id>-<key>-trigger`, `-panel`, `-content` and `-done`, the key escaped by `idPart` ([Make an ID from a value](#make-an-id-from-a-value)), so two FAQs with different IDs and the same keys each measure, label and focus their own; give the Faq an ID that no other element ID in the page extends. The caller keeps which are open and hears each request through `onExpanded(next, opened, closed)`: a caller that accepts it stores `next`, and one that keeps the old list refuses it. Upstream's `opening()` maps to the `transition` the change is made with: a panel open as the page first renders shows open with no transition, since a transition runs only from a style the element already had (`"mount"`); Open all and Close all change their panels with `transition="none"` (`"instant"`); and with reduced motion every change is at once. A request that changes its panels at once has nothing to wait for, so `opened` and `closed` are the panels it opens and closes, settled as soon as the caller stores `next`: a caller that accepts reports them in the same action, as the motion app's caller passes them to its own `onSettled` handler, so they are reported in the commit that shows them, and a caller that refuses reports nothing; for a request that animates both are empty. `onSettled(opened, closed)` is upstream's `settled` for the rest: a frame task waits out the 200 ms the transition declares from the frame it starts and reports the panels whose change has finished, those that finish in the same frame in one call, each only when the caller still holds the state it asked for and still has the question, read as they settle, so a refused request reports nothing and leaves a change still running to finish and be reported; a change at once that the caller makes itself, under reduced motion, is reported through `onSettled` once the Faq's task sees it. Got it closes its own panel and moves focus to its trigger first; it moves focus even when the caller refuses the close, as `CollapsibleClose` does. A panel that closes another way while focus is inside it, as when the caller closes it, moves focus to its trigger too, as upstream moves focus out of any panel closing around it: a panel holding focus that turns `inert` sends `focusout` with no element focus moves to, in Chromium and WebKit 2388, and the panel's `focusout` then focuses its trigger when the caller no longer holds it open. `Faq` keeps a task, so it can't render under a `for` over data (`type-child-resource`).
+
+The recipe tells the open panels apart by joining the open keys into text once and finding each key in it with text `includes`, which takes no list step, so each change costs list steps that grow linearly with the questions: in the driver's Chromium, Open all, a toggle and Close all worked on 8,000 questions, and Open all was refused at 8,500 ([EvaluationBudget](../knowledge/exact.md)). Rendering is what limits a real page sooner: in WebKit 2388 on a real clock, the press that mounted 100, 250 and 500 questions took 0.3, 1.5 and 5.5 s, growing with the square of their number (the recipe before the `id` prop took 0.3, 1.2 and 4.0 s), while with 500 mounted, Open all, Close all and a change of every panel by the caller each took under 0.2 s a frame; so keep an FAQ to a few hundred questions ([MotionHelpers](../knowledge/exact.md)). Keys must not hold U+001F. The motion app's checks see a press run one height transition each way, a panel end at its content's height and at 0, still in the page, and report each settle once; a change the caller makes itself run the same transition each way and report each settle once; a closed panel out of the Tab order, the accessibility tree and `window.find`, and an open one in all three; Open all open its panels with no transition and the caller report them in the action that accepted it, once, and a refused Close all report nothing; Got it close its panel with focus on its trigger; a panel the caller closes while focus is inside it move focus to its trigger, in Chromium and in WebKit 2388; a refused change keep the panel and report nothing; a question removed while its panel closes report nothing; two FAQs with the same keys each focus, name and label their own parts; and reduced motion open a panel at once, reported in the action that accepted it, and close one the caller closes at once, reported once. Checks in WebKit 2388 on a real clock see a press open a panel and another close it, and the caller do the same, each by a height transition through heights between 0 and its content's, the open panel left at `auto`, and each change reported only once the 200 ms have passed, which the agent's clock, running a transition to its end within a step, can't show ([MotionHelpers](../knowledge/exact.md)); a close the caller refuses 65 ms into an opening leave the opening to end at `auto` and be reported once; and a second FAQ with the same keys open its panel toward its own content's height.
+
+Upstream's `hiddenAttrs(shown, findable)` gives a closed panel `hidden=""`, or `hidden="until-found"` when find in page may open it. Contract has no `hidden` attribute (`lower-unknown-attr`): a closed panel that stays in the page is 0 high and `inert`, as above, or `display="none"`, as `Collapsible`'s `keepMounted` panel is, and either keeps it out of the Tab order, the accessibility tree and find in page. Contract has neither `hidden="until-found"` nor `beforematch` (`lower-unknown-attr` for both), so no closed panel stays findable and find in page can't open one: upstream's `bindFindable` and `supportsHiddenUntilFound` have no counterpart ([exact-requests](exact-requests.md)).
+
+Not implemented in `bindPanel`:
+
+- find in page and links opening a closed panel, which upstream's `bindFindable` does for it
+
+Not implemented in `hiddenAttrs`:
+
+- `hidden="until-found"` on a closed panel that find in page may open: Contract has no `hidden` attribute
+
+Not implemented in `bindFindable`:
+
+- keeping a closed panel findable with `hidden="until-found"` and opening it when find in page matches text in it: Contract has neither the attribute nor `beforematch`
+
+Not implemented in `supportsHiddenUntilFound`:
+
+- telling whether the browser supports `hidden="until-found"`: no fact of `exactPage()` or `exactViewport()` says, and Contract can write no such panel
+
+## Throw and settle with a spring
+
+[gesture.contract](gesture.contract) is upstream's `@ui-sdk/core/gesture` as values and pure functions. `createVelocityTracker()` is a `VelocityTracker` with upstream's defaults, a 70 ms horizon, stale after 40 ms, at most 8 px/ms either way and 20 samples, and `velocityTracker(horizon, staleAfter, maxSpeed, capacity)` one with others. `velocityAdd(tracker, time, position)` keeps a sample, dropping one no later than the newest, as upstream's `add` does; `velocityOf(tracker, now)` is upstream's `velocity`, the speed at `now` in px/ms: the slope at the newest sample of a least-squares fit of the samples within the horizon, quadratic from four samples and linear below, held within `maxSpeed`, and 0 once the newest is older than `staleAfter`, so a pointer held still before it lifts reads 0; `velocityReset(tracker)` is `reset`, and `velocityFit(samples)` the fit alone. Contract's `PointerEvent` has no `timeStamp`, so a component samples `performanceNow()` in each action ([DirectManipulation](../knowledge/exact.md)); [swipe-actions.contract](swipe-actions.contract) reads its swipes' speed with the same fit. `projectDistance(velocity, rate)` is how far a throw at `velocity` px/ms travels as it slows by `rate` each millisecond. `solveSpring(response, dampingRatio, displacement, velocity)` is a `Spring`, upstream's analytic damped spring with `response` in seconds, 1 for no bounce and less to bounce: `springPosition(spring, t)` and `springVelocity(spring, t)` at `t` ms after its start, and `springAt(spring, t)` a `SpringAt` of both and `rest`, true within 0.5 px and 0.02 px/ms, the tolerances of upstream's `settleTime`, from one evaluation of each exponential.
+
+```contract
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragThreshold from "exact-ui-sdk/drag"
+use SpringAt, createVelocityTracker, projectDistance, solveSpring, springAt, velocityAdd, velocityOf, velocityReset from "exact-ui-sdk/gesture"
+
+shape GestureMotion
+  prefersReducedMotion: bool
+
+fn fanSpeeds(): string[] = ["Off", "Low", "Medium", "High"]
+fn fanName(speed: number): string = match fanSpeeds().at(speed) { case some(name) => name, case none => "" }
+fn fanClamp(v: number): number = max(0, min(1, v))
+
+component FanSpeed
+  props
+    id: string
+    speed: number
+    direction: enum<"ltr", "rtl">
+    onSpeed: action
+  resource fsMotion = exactViewport() as shape GestureMotion
+  state fsDrag: option<DragPointer> = none
+  state fsFrom = 0
+  state fsSpan = 1
+  state fsAt = 0 - 1
+  state fsTracker = createVelocityTracker()
+  state fsSpring = solveSpring(0.4, 0.8, 0, 0)
+  state fsGoal = 0
+  state fsOffset = 0
+  state fsSpeed = 0
+  state fsAimed = false
+  state fsStart = 0
+  state fsSettling = false
+  action fsDown(e: PointerEvent)
+    if e.button == 0 and fsDrag == none
+      fsSettling = false
+      fsAt = 0 - 1
+      fsSpan = (frame(`${id}-track`).width - frame(`${id}-thumb`).width) * (direction == "rtl" ? 0 - 1 : 1)
+      fsFrom = speed / 3
+      fsTracker = velocityReset(fsTracker)
+      fsDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
+  action fsMoved(e: PointerEvent)
+    match fsDrag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          fsLifted(e)
+        else if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+          fsDrag = some(dragFollowed(d, e.clientX, e.clientY))
+          fsTracker = velocityAdd(fsTracker, performanceNow(), e.clientX)
+          fsAt = fanClamp(fsFrom + (e.clientX - d.x) / fsSpan)
+      case none
+        fsDrag = none
+  action fsLifted(e: PointerEvent)
+    match fsDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          fsDrag = none
+          if fsAt >= 0
+            fsThrown(velocityOf(fsTracker, performanceNow()))
+      case none
+        fsDrag = none
+  action fsThrown(v: number)
+    let goal = round(fanClamp(fsAt + projectDistance(v / fsSpan, 0.994)) * 3)
+    if goal != speed
+      onSpeed(goal)
+    fsSettleTo(goal, (fsAt - goal / 3) * fsSpan, v)
+  action fsSettleTo(goal: number, offset: number, v: number)
+    fsGoal = goal
+    fsOffset = offset
+    fsSpeed = v
+    fsAimed = false
+    fsSettling = not fsMotion.prefersReducedMotion
+    fsAt = fsMotion.prefersReducedMotion ? 0 - 1 : fsAt
+  action fsTick()
+    if not fsAimed
+      fsAimed = true
+      fsSpring = solveSpring(0.4, 0.8, fsOffset, fsSpeed)
+      fsStart = performanceNow()
+    else
+      fsFollowed(springAt(fsSpring, performanceNow() - fsStart), performanceNow() - fsStart)
+  action fsFollowed(now: SpringAt, t: number)
+    if fsGoal != speed
+      fsSettleTo(speed, ((fsGoal - speed) / 3) * fsSpan + now.position, now.velocity)
+    else if t > 1000 or now.rest
+      fsSettling = false
+      fsAt = 0 - 1
+    else
+      fsAt = fsGoal / 3 + now.position / fsSpan
+  action fsCanceled()
+    fsDrag = none
+    fsSettling = false
+    fsAt = 0 - 1
+  action fsKeyed(k: string, e: KeyboardEvent)
+    let step = k == "Home" ? 0 - 3 : k == "End" ? 3 : k == "ArrowRight" ? (direction == "rtl" ? 0 - 1 : 1) : k == "ArrowLeft" ? (direction == "rtl" ? 1 : 0 - 1) : 0
+    if step != 0 and not e.altKey and not e.ctrlKey and not e.metaKey
+      preventDefault()
+      stopPropagation()
+      fsCanceled()
+      if max(0, min(3, speed + step)) != speed
+        onSpeed(max(0, min(3, speed + step)))
+  task fsSettle when fsSettling
+    every(frame, fsTick)
+  view
+    column gap=4 width="100%" max-width="20rem"
+      text fanName(speed) testId=`${id}-name` aria-hidden=true
+      row id=`${id}-track` testId=`${id}-track` position="relative" height="2.75rem" width="100%" background-color="-exact-fill" border-radius=22 direction=direction
+        box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=0 aria-label="Fan speed" aria-valuemin=0 aria-valuemax=3 aria-valuenow=speed aria-valuetext=fanName(speed) position="absolute" top=0 bottom=0 width="2.75rem" left=(direction == "rtl" ? "auto" : `${(fsAt >= 0 ? fsAt : speed / 3) * 100}%`) right=(direction == "rtl" ? `${(fsAt >= 0 ? fsAt : speed / 3) * 100}%` : "auto") translate=`${(direction == "rtl" ? 1 : 0 - 1) * (fsAt >= 0 ? fsAt : speed / 3) * 100}% 0px` border-radius=22 background-color="AccentColor" touch-action="none" user-select="none" pointerdown=fsDown pointermove=fsMoved pointerup=fsLifted pointercancel=fsCanceled key=fsKeyed
+      if (match fsDrag { case some(d) => dragListens(d), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=fsCanceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+`FanSpeed` is upstream's fan control, a slider whose thumb a drag moves along its track and a release throws. At the lift the speed of the drag in track lengths a millisecond goes `projectDistance(…, 0.994)` further, rounds to the nearest speed and asks for it through `onSpeed`, once, and a spring with a 0.4 s response and a damping ratio of 0.8 carries the thumb there from where it was let go at the speed it was let go, in an `every(frame, …)` task, until it rests or 1 s has passed. The spring works in pixels, the track's length from `frame()` at the press, so `springAt`'s rest is upstream's. `id` names the control: its track and thumb are `<id>-track` and `<id>-thumb`, which the press measures, so two fan controls on a page each measure their own. While it settles the thumb follows the caller's speed: a caller that keeps the old speed has the spring turn toward it from where the thumb is, so the thumb ends on the speed the caller holds. With reduced motion the thumb goes there at once. Left and Right step the speed, flipped in right to left, and Home and End go to the ends, each asking once and nothing past an end; the fan stops each of these keys, without Alt, Control or Meta, from reaching a key handler around it (`stopPropagation()`), and leaves every other key to it. Escape, through a hidden button with `aria-keyshortcuts` as [Follow a dragged pointer](#follow-a-dragged-pointer) has, and a cancel put the thumb back and ask nothing, and Exact gives the thumb no other pointer while it holds one.
+
+Contract has no `exp`, so gesture.contract builds it from arithmetic, a Taylor polynomial of the argument less a multiple of ln 2 times that power of two, within 4 units in the last place of `Math.exp` from −700 to 709.78, `Infinity` above that, where `Math.exp` overflows too, and 0 below −700, where `Math.exp` gives values down to 5e-324; a spring read from its start with a positive response and damping ratio only takes the exponential of a number at or below 0, and takes the square root and the arctangent from [color-math.contract](#work-with-colours). Contract expands each function where it is called, so in the app's plan a `solveSpring` costs about 1.9 KB where it is written, a `springAt` about 3.1 KB, a `velocityAdd` with a `velocityOf` about 1.3 KB, `sectorOf` about 0.8 KB and `rubberBand` about 0.1 KB. An action another action calls expands at each call too, so `FanSpeed` and `Inbox` solve their spring once, in the frame task's first tick, after the actions that start a settle leave its start in state: with the spring solved in each of those actions, `FanSpeed`'s plan code was 46 KB, where it is 14 KB. A sample list holds at most `capacity` samples, so a velocity read costs list steps in proportion to it. A spring is supported from 0 ms, with a positive response and damping ratio.
+
+### Resist a pull past an edge
+
+`rubberBand(overshoot, dimension)` is how far a pull `overshoot` px past an edge shows, UIScrollView's rubber band with upstream's coefficient of 0.55, which nears `dimension` and never reaches it, and `rubberBandWith(overshoot, dimension, coefficient)` the same with another coefficient.
+
+```contract
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragThreshold from "exact-ui-sdk/drag"
+use SpringAt, rubberBand, solveSpring, springAt, velocityAdd, velocityOf, velocityReset, velocityTracker from "exact-ui-sdk/gesture"
+
+fn inboxHold(): number = 48
+
+component Inbox
+  props
+    id: string
+    messages: string[]
+    onRefresh: action
+  resource ibMotion = exactViewport() as shape GestureMotion
+  state ibDrag: option<DragPointer> = none
+  state ibFrom = 0
+  state ibPull = 0
+  state ibTracker = velocityTracker(70, 40, 4, 20)
+  state ibSpring = solveSpring(0.35, 1, 0, 0)
+  state ibGoal = 0
+  state ibSpeed = 0
+  state ibAimed = false
+  state ibStart = 0
+  state ibSettling = false
+  state ibRefreshing = false
+  action ibDown(e: PointerEvent)
+    if e.button == 0 and ibDrag == none and not ibRefreshing
+      ibSettling = false
+      ibFrom = ibPull
+      ibTracker = velocityReset(ibTracker)
+      ibDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, 4, false))
+  action ibMoved(e: PointerEvent)
+    match ibDrag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          ibLifted(e)
+        else if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+          let pull = rubberBand(e.clientY - d.y + ibFrom, frame(`${id}-list`).height)
+          ibDrag = some(dragFollowed(d, e.clientX, e.clientY))
+          ibPull = pull
+          ibTracker = velocityAdd(ibTracker, performanceNow(), pull)
+      case none
+        ibDrag = none
+  action ibLifted(e: PointerEvent)
+    match ibDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          ibDrag = none
+          ibReleased(velocityOf(ibTracker, performanceNow()))
+      case none
+        ibDrag = none
+  action ibReleased(speed: number)
+    if ibPull > inboxHold() or speed > 0.6
+      ibRefresh(speed)
+    else
+      ibSpringTo(0, speed)
+  action ibCanceled()
+    if ibDrag != none
+      ibDrag = none
+      ibSpringTo(0, 0)
+  action ibRefresh(speed: number)
+    if not ibRefreshing
+      ibRefreshing = true
+      ibSpringTo(inboxHold(), speed)
+  action ibPressed()
+    ibRefresh(0)
+  action ibLoaded()
+    ibRefreshing = false
+    onRefresh()
+    ibSpringTo(0, 0)
+  action ibSpringTo(goal: number, speed: number)
+    ibGoal = goal
+    ibSpeed = speed
+    ibAimed = false
+    ibSettling = not ibMotion.prefersReducedMotion
+    ibPull = ibMotion.prefersReducedMotion ? goal : ibPull
+  action ibTick()
+    if not ibAimed
+      ibAimed = true
+      ibSpring = solveSpring(0.35, 1, ibPull - ibGoal, ibSpeed)
+      ibStart = performanceNow()
+    else
+      ibFollowed(springAt(ibSpring, performanceNow() - ibStart), performanceNow() - ibStart)
+  action ibFollowed(now: SpringAt, t: number)
+    if t > 800 or now.rest
+      ibSettling = false
+      ibPull = ibGoal
+    else
+      ibPull = ibGoal + now.position
+  task ibSpringing when ibSettling
+    every(frame, ibTick)
+  task ibLoading when ibRefreshing
+    after(800, ibLoaded)
+  view
+    column gap=8 width="100%" max-width="22rem"
+      button "Refresh" testId=`${id}-refresh` press=ibPressed
+      text (ibRefreshing ? "Refreshing…" : "Pull to refresh") testId=`${id}-status` role="status"
+      column testId=`${id}-frame` overflow="hidden" background-color="-exact-fill"
+        column id=`${id}-list` testId=`${id}-list` role="list" aria-label="Inbox" aria-busy=ibRefreshing background-color="-exact-background" translate=`0px ${ibPull}px` touch-action="none" user-select="none" pointerdown=ibDown pointermove=ibMoved pointerup=ibLifted pointercancel=ibCanceled
+          for message in messages key=message
+            text message role="listitem" padding=12
+      if (match ibDrag { case some(d) => dragListens(d), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=ibCanceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+`Inbox` is upstream's pull to refresh, with the `GestureMotion` shape above: the list follows a pull down through `rubberBand` of the list's height, read with `frame()` at each move as upstream reads `clientHeight`, so a list the caller shortens or lengthens mid-pull resists by its height then, a tracker of at most 4 px/ms follows the pull it shows, and a release past 48 px or faster than 0.6 px/ms refreshes, springing to 48 px, and back once the refresh ends 800 ms later and `onRefresh` has told the caller. A short pull held still before the release reads 0, since its newest sample is stale, and springs back without refreshing. The Refresh button refreshes too, once however often it is pressed during a refresh, while the list says it is busy and the status says `Refreshing…`. Escape and a cancel spring the list back. `id` names the inbox: its list, the frame around it, its status and its Refresh button are `<id>-list`, `<id>-frame`, `<id>-status` and `<id>-refresh`, so two inboxes on a page each resist by their own list's height.
+
+### Tell which way a stroke points
+
+`sectorOf(dx, dy, count)` is the wedge a stroke points into, from 0 to `count - 1` clockwise from the top, each wedge centred on its direction, or −1 within 18 px of where it started, and `sectorOfWith(dx, dy, count, deadZone, start)` the same with another dead zone and the wedges turned by `start` turns.
+
+```contract
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragThreshold from "exact-ui-sdk/drag"
+use sectorOfWith from "exact-ui-sdk/gesture"
+
+fn reactionNames(): string[] = ["Like", "Celebrate", "Laugh", "Fire", "Sad", "Love"]
+fn reactionGlyphs(): string[] = ["👍", "🎉", "😂", "🔥", "😢", "❤️"]
+fn reactionAt(index: number): string = match reactionNames().at(index) { case some(name) => name, case none => "" }
+fn reactionGlyph(index: number): string = match reactionGlyphs().at(index) { case some(glyph) => glyph, case none => "" }
+fn reactionTurn(index: number): number = (index / 6 + 1 / 12) * 2 * 3.141592653589793
+
+component Reactions
+  props
+    id: string
+    picked: string
+    onPick: action
+  state rcDrag: option<DragPointer> = none
+  state rcPointing = 0 - 1
+  state rcX = 0
+  state rcY = 0
+  action rcDown(e: PointerEvent)
+    if e.button == 0 and rcDrag == none
+      preventDefault()
+      rcX = frame(`${id}-handle`).x
+      rcY = frame(`${id}-handle`).y
+      rcDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, 0, false))
+  action rcMoved(e: PointerEvent)
+    match rcDrag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          rcLifted(e)
+        else if dragOwns(d, e.pointerId)
+          let at = frame(`${id}-handle`)
+          rcDrag = some(dragFollowed(d, e.clientX, e.clientY))
+          rcPointing = sectorOfWith(e.clientX - d.x - (at.x - rcX), e.clientY - d.y - (at.y - rcY), 6, 24, 1 / 12)
+      case none
+        rcDrag = none
+  action rcLifted(e: PointerEvent)
+    let chosen = rcPointing
+    match rcDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          rcDrag = none
+          rcPointing = 0 - 1
+          if chosen != 0 - 1
+            onPick(reactionAt(chosen))
+      case none
+        rcDrag = none
+  action rcCanceled()
+    rcDrag = none
+    rcPointing = 0 - 1
+  view
+    box position="relative" width="100%" max-width="14rem" aspect-ratio="1"
+      for name, i in reactionNames() key=name
+        button reactionGlyph(i) testId=`${id}-${name}` aria-label=name aria-pressed=(picked == name) position="absolute" left=`${50 + sin(reactionTurn(i)) * 36}%` top=`${50 - cos(reactionTurn(i)) * 36}%` translate="-50% -50%" font-size="min(-exact-subheadline, 24px)" padding=6 scale=(rcPointing == i ? 1.2 : 1) press=onPick(name)
+      box id=`${id}-handle` testId=`${id}-handle` aria-hidden=true position="absolute" left="50%" top="50%" width="3rem" height="3rem" translate="-50% -50%" border-radius=24 background-color="AccentColor" touch-action="none" pointerdown=rcDown pointermove=rcMoved pointerup=rcLifted pointercancel=rcCanceled
+      if rcDrag != none
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=rcCanceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+`Reactions` is upstream's reaction picker: a press on the handle in the middle and a stroke toward a reaction grows the reaction it points at, and the lift chooses it through `onPick`, once; a stroke within 24 px of the handle or one Escape cancels chooses nothing, and each reaction is also a button a press, Enter or Space chooses. The reactions sit around the handle by `sin` and `cos` of their turn. A stroke is measured from where it started, less how far the handle `<id>-handle` has moved since the press, read with `frame()`, so a picker that scrolls under a stroke points from where the handle now is; upstream's example measures from where the press was alone, so a scroll mid-stroke turns its wedge. `id` names the picker, its handle and its reactions, `<id>-<name>`.
+
+The gesture app's checks throw the fan control slowly and quickly and watch the thumb settle, step it by the keys in both directions, keep the keys it acts on from a key handler around it and pass it the others, cancel a drag by Escape, refuse a throw, follow a finger past a second one, jump with reduced motion and land a drag on a second, wider fan by that fan's own track; pull the inbox far, briefly and quickly, refresh by the button, cancel by Escape, resist by the list's height when the caller shortens it mid-pull and by a second inbox's own height; and stroke to reactions by mouse and finger, short, cancelled and pressed, and onto a reaction of a second picker that scrolls under the stroke. Its pure functions answer as upstream's do, each number within 1e-9 × max(1, |upstream's|) of upstream's, a relative tolerance for numbers above 1 in size, over a recorded corpus of 1,290 cases: velocity tracks of upstream's own test scenarios at 60, 120 and 240 Hz and of generated samples with other options, repeated and earlier timestamps and resets, fits, projections, springs underdamped, critically damped and overdamped at times up to 6 s with their settle times and lowest positions, rubber bands, and sectors through `sectorOf` with its defaults and through `sectorOfWith` with dead zones and starts; and over 190 cases from −745 to 1,000,000 the exponential stays within 4 units in the last place of `Math.exp` from −700 to 709.78, is `Infinity` above that and 0 below −700.
+
+Not implemented in `sectorOf`:
+
+- a stroke whose length is within a millionth of a pixel of the dead zone, which may fall on its other side: the dead zone compares squared lengths where upstream compares `Math.hypot`, and the corpus leaves such strokes out
+
+Not implemented in `solveSpring`:
+
+- a spring read before its start or one whose exponent falls below −700, where Contract's `exp`, which the file builds, gives 0 and `Math.exp` less than 1e-304
+
 ## Find an item by typing
 
 [typeahead.contract](typeahead.contract) finds an item as someone types, as upstream's `createTypeahead` does: typed characters build a query, and the next item whose label starts with it is the match. Pressing the same character again steps through the items that start with it, unless a label starts with the repeated characters, such as `Llama` for `ll`. Keep a `Typeahead` from `createTypeahead(timeout)` in state, 500 ms in upstream's default. In the key's action, `typeaheadSearch(typeahead, key, labels, current, performanceNow())` gives a `TypeaheadMatch`, the next `typeahead` to keep and the `index` of the match in `labels`, or -1; `current` is the index of the item focus is on, or -1. The search needs no timer: it compares each key's time with the last one's, so a query has ended once `timeout` has passed ([ListboxKeys](../knowledge/exact.md)). `typeaheadActive(typeahead, performanceNow())` says whether a query is in progress, so Space continues it rather than activating the item, and `typeaheadReset(typeahead)` ends it, for Escape.
@@ -5909,7 +6392,7 @@ The supported input is a part marked open or closed, and checked, unchecked or p
 
 ### Make an ID from a value
 
-`idPart(value)` in [attrs.contract](attrs.contract) is upstream's: it escapes `%` and every character JavaScript's `\s` matches, the 25 white space characters, as `encodeURIComponent` does, so a value such as `two words` or `100%` builds an ID with no space in it, `tabs-tab-two%20words`, and two values never share one, since `%` is escaped too. It answers as upstream's does over a recorded corpus of values holding every character it encodes. Tabs escapes its values with it. Accordion, Autocomplete, Combobox, Command, Listbox, Menubar, NavigationMenu, NestedNavigationMenu, SegmentedControl, Timeline, ToggleGroup, Toolbar, Tree, TriggerMenu and Waterfall escape theirs with `encodeURIComponent`, which escapes more and is also distinct for every value; a component that joins two values with `-` escapes `-` as well, as NestedNavigationMenu does, so two pairs can't join to one ID. RadioGroup and CheckboxGroup put an option's value into its IDs as it is, and Toast a toast's `id`, so give those values with no white space. The supported input is any text.
+`idPart(value)` in [attrs.contract](attrs.contract) is upstream's: it escapes `%` and every character JavaScript's `\s` matches, the 25 white space characters, as `encodeURIComponent` does, so a value such as `two words` or `100%` builds an ID with no space in it, `tabs-tab-two%20words`, and two values never share one, since `%` is escaped too. It answers as upstream's does over a recorded corpus of values holding every character it encodes. Tabs and the [panel recipe](#animate-a-panel-open-and-closed)'s `Faq` escape their values with it. Accordion, Autocomplete, Combobox, Command, Listbox, Menubar, NavigationMenu, NestedNavigationMenu, SegmentedControl, Timeline, ToggleGroup, Toolbar, Tree, TriggerMenu and Waterfall escape theirs with `encodeURIComponent`, which escapes more and is also distinct for every value; a component that joins two values with `-` escapes `-` as well, as NestedNavigationMenu does, so two pairs can't join to one ID. RadioGroup and CheckboxGroup put an option's value into its IDs as it is, and Toast a toast's `id`, so give those values with no white space. The supported input is any text.
 
 ## Report a change and let the caller refuse it
 

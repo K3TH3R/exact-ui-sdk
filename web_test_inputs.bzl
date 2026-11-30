@@ -210,6 +210,12 @@ WEB_TEST_CONTRACTS = {
     "focus": [
         "focus.contract",
     ],
+    "gesture": [
+        "color-math.contract",
+        "drag.contract",
+        "gesture.contract",
+        "number.contract",
+    ],
     "grid-focus": [
         "grid-focus.contract",
     ],
@@ -295,6 +301,9 @@ WEB_TEST_CONTRACTS = {
     "meter": [
         "meter.contract",
         "progress.contract",
+    ],
+    "motion": [
+        "attrs.contract",
     ],
     "move": [
         "announce.contract",
@@ -443,6 +452,9 @@ WEB_TEST_CONTRACTS = {
         "spatial.contract",
     ],
     "swipe-actions": [
+        "color-math.contract",
+        "gesture.contract",
+        "number.contract",
         "swipe-actions.contract",
     ],
     "switch": [
@@ -515,6 +527,7 @@ WEB_TEST_CONTRACTS = {
         "field.contract",
         "file-input.contract",
         "focus.contract",
+        "gesture.contract",
         "grid-focus.contract",
         "hold.contract",
         "hover-card.contract",

@@ -1,0 +1,360 @@
+use Spring, SpringAt, VelocitySample, VelocityTracker, createVelocityTracker, springAt, gestureExp, projectDistance, rubberBand, rubberBandWith, sectorOf, sectorOfWith, solveSpring, springAtRest, springPosition, springVelocity, velocityAdd, velocityFit, velocityOf, velocityReset, velocityTracker, velocityWith from "exact-ui-sdk/gesture"
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragThreshold from "exact-ui-sdk/drag"
+
+component Fixture
+  state page = "all"
+  state fanSpeed = 0
+  state fanCalls = 0
+  state fanRefuses = false
+  state fanRtl = false
+  state inboxRefreshes = 0
+  state picked = ""
+  state picks = 0
+  state fanHostKeys = 0
+  state messages: string[] = ["Lunch on Friday?", "Your invoice is ready", "Design review notes", "Welcome aboard"]
+  action showPage(name: string)
+    page = name
+  action fanAsked(next: number)
+    fanCalls = fanCalls + 1
+    if not fanRefuses
+      fanSpeed = next
+  action fanRefusing()
+    fanRefuses = not fanRefuses
+  action fanFlipped()
+    fanRtl = not fanRtl
+  action refreshed()
+    inboxRefreshes = inboxRefreshes + 1
+  action fanHostKeyed(k: string, e: KeyboardEvent)
+    fanHostKeys = fanHostKeys + 1
+  action shrank()
+    messages = ["Only message left"]
+  action chose(name: string)
+    picked = name
+    picks = picks + 1
+  view
+    column testId="page-root" gap=12 padding=16
+      if page == "fan"
+        column width="100%" key=fanHostKeyed
+          FanSpeed(id="fan", speed=fanSpeed, direction=(fanRtl ? "rtl" : "ltr"), onSpeed=fanAsked)
+        text `${fanHostKeys}` testId="fan-host-keys"
+        text `${fanSpeed}` testId="fan-speed"
+        text `${fanCalls}` testId="fan-calls"
+        button (fanRefuses ? "Accept changes" : "Refuse changes") testId="fan-refuse" press=fanRefusing
+        button "Flip direction" testId="fan-flip" press=fanFlipped
+      else if page == "inbox"
+        Inbox(id="inbox", messages=messages, onRefresh=refreshed)
+        text `${inboxRefreshes}` testId="inbox-refreshes"
+        button "Shrink the inbox" testId="inbox-shrink" press=shrank
+      else if page == "reactions"
+        Reactions(id="reaction", picked=picked, onPick=chose)
+        text picked testId="picked"
+        text `${picks}` testId="picks"
+      else if page == "twins"
+        column width="8rem"
+          FanSpeed(id="narrow-fan", speed=fanSpeed, direction="ltr", onSpeed=fanAsked)
+        column width="20rem"
+          FanSpeed(id="wide-fan", speed=fanSpeed, direction="ltr", onSpeed=fanAsked)
+        text `${fanSpeed}` testId="fan-speed"
+        Inbox(id="short-inbox", messages=["Only message"], onRefresh=refreshed)
+        Inbox(id="long-inbox", messages=["Lunch on Friday?", "Your invoice is ready", "Design review notes", "Welcome aboard", "Quarterly numbers", "Team offsite"], onRefresh=refreshed)
+      else if page == "reactions-scroll"
+        Reactions(id="still-reaction", picked=picked, onPick=chose)
+        column testId="reaction-port" height="22rem" overflow="auto"
+          column min-height="80rem"
+            box height="6rem"
+            Reactions(id="scrolled-reaction", picked=picked, onPick=chose)
+        text picked testId="picked"
+        text `${picks}` testId="picks"
+      else if page == "gesture-corpus"
+        CorpusPage()
+      else
+        button "Fan page" testId="page-fan" press=showPage("fan")
+        button "Inbox page" testId="page-inbox" press=showPage("inbox")
+        button "Reactions page" testId="page-reactions" press=showPage("reactions")
+        button "Two of each page" testId="page-twins" press=showPage("twins")
+        button "Scrolled reactions page" testId="page-reactions-scroll" press=showPage("reactions-scroll")
+        button "Gesture corpus page" testId="page-gesture-corpus" press=showPage("gesture-corpus")
+
+shape GestureMotion
+  prefersReducedMotion: bool
+
+fn fanSpeeds(): string[] = ["Off", "Low", "Medium", "High"]
+fn fanName(speed: number): string = match fanSpeeds().at(speed) { case some(name) => name, case none => "" }
+fn fanClamp(v: number): number = max(0, min(1, v))
+
+component FanSpeed
+  props
+    id: string
+    speed: number
+    direction: enum<"ltr", "rtl">
+    onSpeed: action
+  resource fsMotion = exactViewport() as shape GestureMotion
+  state fsDrag: option<DragPointer> = none
+  state fsFrom = 0
+  state fsSpan = 1
+  state fsAt = 0 - 1
+  state fsTracker = createVelocityTracker()
+  state fsSpring = solveSpring(0.4, 0.8, 0, 0)
+  state fsGoal = 0
+  state fsOffset = 0
+  state fsSpeed = 0
+  state fsAimed = false
+  state fsStart = 0
+  state fsSettling = false
+  action fsDown(e: PointerEvent)
+    if e.button == 0 and fsDrag == none
+      fsSettling = false
+      fsAt = 0 - 1
+      fsSpan = (frame(`${id}-track`).width - frame(`${id}-thumb`).width) * (direction == "rtl" ? 0 - 1 : 1)
+      fsFrom = speed / 3
+      fsTracker = velocityReset(fsTracker)
+      fsDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
+  action fsMoved(e: PointerEvent)
+    match fsDrag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          fsLifted(e)
+        else if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+          fsDrag = some(dragFollowed(d, e.clientX, e.clientY))
+          fsTracker = velocityAdd(fsTracker, performanceNow(), e.clientX)
+          fsAt = fanClamp(fsFrom + (e.clientX - d.x) / fsSpan)
+      case none
+        fsDrag = none
+  action fsLifted(e: PointerEvent)
+    match fsDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          fsDrag = none
+          if fsAt >= 0
+            fsThrown(velocityOf(fsTracker, performanceNow()))
+      case none
+        fsDrag = none
+  action fsThrown(v: number)
+    let goal = round(fanClamp(fsAt + projectDistance(v / fsSpan, 0.994)) * 3)
+    if goal != speed
+      onSpeed(goal)
+    fsSettleTo(goal, (fsAt - goal / 3) * fsSpan, v)
+  action fsSettleTo(goal: number, offset: number, v: number)
+    fsGoal = goal
+    fsOffset = offset
+    fsSpeed = v
+    fsAimed = false
+    fsSettling = not fsMotion.prefersReducedMotion
+    fsAt = fsMotion.prefersReducedMotion ? 0 - 1 : fsAt
+  action fsTick()
+    if not fsAimed
+      fsAimed = true
+      fsSpring = solveSpring(0.4, 0.8, fsOffset, fsSpeed)
+      fsStart = performanceNow()
+    else
+      fsFollowed(springAt(fsSpring, performanceNow() - fsStart), performanceNow() - fsStart)
+  action fsFollowed(now: SpringAt, t: number)
+    if fsGoal != speed
+      fsSettleTo(speed, ((fsGoal - speed) / 3) * fsSpan + now.position, now.velocity)
+    else if t > 1000 or now.rest
+      fsSettling = false
+      fsAt = 0 - 1
+    else
+      fsAt = fsGoal / 3 + now.position / fsSpan
+  action fsCanceled()
+    fsDrag = none
+    fsSettling = false
+    fsAt = 0 - 1
+  action fsKeyed(k: string, e: KeyboardEvent)
+    let step = k == "Home" ? 0 - 3 : k == "End" ? 3 : k == "ArrowRight" ? (direction == "rtl" ? 0 - 1 : 1) : k == "ArrowLeft" ? (direction == "rtl" ? 1 : 0 - 1) : 0
+    if step != 0 and not e.altKey and not e.ctrlKey and not e.metaKey
+      preventDefault()
+      stopPropagation()
+      fsCanceled()
+      if max(0, min(3, speed + step)) != speed
+        onSpeed(max(0, min(3, speed + step)))
+  task fsSettle when fsSettling
+    every(frame, fsTick)
+  view
+    column gap=4 width="100%" max-width="20rem"
+      text fanName(speed) testId=`${id}-name` aria-hidden=true
+      row id=`${id}-track` testId=`${id}-track` position="relative" height="2.75rem" width="100%" background-color="-exact-fill" border-radius=22 direction=direction
+        box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=0 aria-label="Fan speed" aria-valuemin=0 aria-valuemax=3 aria-valuenow=speed aria-valuetext=fanName(speed) position="absolute" top=0 bottom=0 width="2.75rem" left=(direction == "rtl" ? "auto" : `${(fsAt >= 0 ? fsAt : speed / 3) * 100}%`) right=(direction == "rtl" ? `${(fsAt >= 0 ? fsAt : speed / 3) * 100}%` : "auto") translate=`${(direction == "rtl" ? 1 : 0 - 1) * (fsAt >= 0 ? fsAt : speed / 3) * 100}% 0px` border-radius=22 background-color="AccentColor" touch-action="none" user-select="none" pointerdown=fsDown pointermove=fsMoved pointerup=fsLifted pointercancel=fsCanceled key=fsKeyed
+      if (match fsDrag { case some(d) => dragListens(d), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=fsCanceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+fn inboxHold(): number = 48
+
+component Inbox
+  props
+    id: string
+    messages: string[]
+    onRefresh: action
+  resource ibMotion = exactViewport() as shape GestureMotion
+  state ibDrag: option<DragPointer> = none
+  state ibFrom = 0
+  state ibPull = 0
+  state ibTracker = velocityTracker(70, 40, 4, 20)
+  state ibSpring = solveSpring(0.35, 1, 0, 0)
+  state ibGoal = 0
+  state ibSpeed = 0
+  state ibAimed = false
+  state ibStart = 0
+  state ibSettling = false
+  state ibRefreshing = false
+  action ibDown(e: PointerEvent)
+    if e.button == 0 and ibDrag == none and not ibRefreshing
+      ibSettling = false
+      ibFrom = ibPull
+      ibTracker = velocityReset(ibTracker)
+      ibDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, 4, false))
+  action ibMoved(e: PointerEvent)
+    match ibDrag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          ibLifted(e)
+        else if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+          let pull = rubberBand(e.clientY - d.y + ibFrom, frame(`${id}-list`).height)
+          ibDrag = some(dragFollowed(d, e.clientX, e.clientY))
+          ibPull = pull
+          ibTracker = velocityAdd(ibTracker, performanceNow(), pull)
+      case none
+        ibDrag = none
+  action ibLifted(e: PointerEvent)
+    match ibDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          ibDrag = none
+          ibReleased(velocityOf(ibTracker, performanceNow()))
+      case none
+        ibDrag = none
+  action ibReleased(speed: number)
+    if ibPull > inboxHold() or speed > 0.6
+      ibRefresh(speed)
+    else
+      ibSpringTo(0, speed)
+  action ibCanceled()
+    if ibDrag != none
+      ibDrag = none
+      ibSpringTo(0, 0)
+  action ibRefresh(speed: number)
+    if not ibRefreshing
+      ibRefreshing = true
+      ibSpringTo(inboxHold(), speed)
+  action ibPressed()
+    ibRefresh(0)
+  action ibLoaded()
+    ibRefreshing = false
+    onRefresh()
+    ibSpringTo(0, 0)
+  action ibSpringTo(goal: number, speed: number)
+    ibGoal = goal
+    ibSpeed = speed
+    ibAimed = false
+    ibSettling = not ibMotion.prefersReducedMotion
+    ibPull = ibMotion.prefersReducedMotion ? goal : ibPull
+  action ibTick()
+    if not ibAimed
+      ibAimed = true
+      ibSpring = solveSpring(0.35, 1, ibPull - ibGoal, ibSpeed)
+      ibStart = performanceNow()
+    else
+      ibFollowed(springAt(ibSpring, performanceNow() - ibStart), performanceNow() - ibStart)
+  action ibFollowed(now: SpringAt, t: number)
+    if t > 800 or now.rest
+      ibSettling = false
+      ibPull = ibGoal
+    else
+      ibPull = ibGoal + now.position
+  task ibSpringing when ibSettling
+    every(frame, ibTick)
+  task ibLoading when ibRefreshing
+    after(800, ibLoaded)
+  view
+    column gap=8 width="100%" max-width="22rem"
+      button "Refresh" testId=`${id}-refresh` press=ibPressed
+      text (ibRefreshing ? "Refreshing…" : "Pull to refresh") testId=`${id}-status` role="status"
+      column testId=`${id}-frame` overflow="hidden" background-color="-exact-fill"
+        column id=`${id}-list` testId=`${id}-list` role="list" aria-label="Inbox" aria-busy=ibRefreshing background-color="-exact-background" translate=`0px ${ibPull}px` touch-action="none" user-select="none" pointerdown=ibDown pointermove=ibMoved pointerup=ibLifted pointercancel=ibCanceled
+          for message in messages key=message
+            text message role="listitem" padding=12
+      if (match ibDrag { case some(d) => dragListens(d), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=ibCanceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+fn reactionNames(): string[] = ["Like", "Celebrate", "Laugh", "Fire", "Sad", "Love"]
+fn reactionGlyphs(): string[] = ["👍", "🎉", "😂", "🔥", "😢", "❤️"]
+fn reactionAt(index: number): string = match reactionNames().at(index) { case some(name) => name, case none => "" }
+fn reactionGlyph(index: number): string = match reactionGlyphs().at(index) { case some(glyph) => glyph, case none => "" }
+fn reactionTurn(index: number): number = (index / 6 + 1 / 12) * 2 * 3.141592653589793
+
+component Reactions
+  props
+    id: string
+    picked: string
+    onPick: action
+  state rcDrag: option<DragPointer> = none
+  state rcPointing = 0 - 1
+  state rcX = 0
+  state rcY = 0
+  action rcDown(e: PointerEvent)
+    if e.button == 0 and rcDrag == none
+      preventDefault()
+      rcX = frame(`${id}-handle`).x
+      rcY = frame(`${id}-handle`).y
+      rcDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, 0, false))
+  action rcMoved(e: PointerEvent)
+    match rcDrag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          rcLifted(e)
+        else if dragOwns(d, e.pointerId)
+          let at = frame(`${id}-handle`)
+          rcDrag = some(dragFollowed(d, e.clientX, e.clientY))
+          rcPointing = sectorOfWith(e.clientX - d.x - (at.x - rcX), e.clientY - d.y - (at.y - rcY), 6, 24, 1 / 12)
+      case none
+        rcDrag = none
+  action rcLifted(e: PointerEvent)
+    let chosen = rcPointing
+    match rcDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          rcDrag = none
+          rcPointing = 0 - 1
+          if chosen != 0 - 1
+            onPick(reactionAt(chosen))
+      case none
+        rcDrag = none
+  action rcCanceled()
+    rcDrag = none
+    rcPointing = 0 - 1
+  view
+    box position="relative" width="100%" max-width="14rem" aspect-ratio="1"
+      for name, i in reactionNames() key=name
+        button reactionGlyph(i) testId=`${id}-${name}` aria-label=name aria-pressed=(picked == name) position="absolute" left=`${50 + sin(reactionTurn(i)) * 36}%` top=`${50 - cos(reactionTurn(i)) * 36}%` translate="-50% -50%" font-size="min(-exact-subheadline, 24px)" padding=6 scale=(rcPointing == i ? 1.2 : 1) press=onPick(name)
+      box id=`${id}-handle` testId=`${id}-handle` aria-hidden=true position="absolute" left="50%" top="50%" width="3rem" height="3rem" translate="-50% -50%" border-radius=24 background-color="AccentColor" touch-action="none" pointerdown=rcDown pointermove=rcMoved pointerup=rcLifted pointercancel=rcCanceled
+      if rcDrag != none
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=rcCanceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+fn gcCell(c: string[], at: number): string = match c.at(at) { case some(x) => x, case none => "" }
+fn gcNum(t: string): number = match parseNumber(t) { case some(n) => n, case none => 0 }
+fn gcField(c: string[], at: number): number = gcNum(gcCell(c, at))
+fn gcSamples(text: string): VelocitySample[] = text == "" ? [] : text.split(",").map(p => VelocitySample(t=gcNum(gcCell(p.split(":"), 0)), x=gcNum(gcCell(p.split(":"), 1))))
+fn gcKept(s: VelocitySample[]): VelocitySample[] = s.filter((a, i) => s.slice(0, i).filter(b => b.t >= a.t).length == 0)
+fn gcTracker(c: string[]): VelocityTracker = velocityTracker(gcField(c, 1), gcField(c, 2), gcField(c, 3), gcField(c, 4))
+fn gcTracked(c: string[]): string = `${velocityOf(velocityWith(gcTracker(c), gcKept(gcSamples(gcCell(c, 5))).slice(0 - gcField(c, 4))), gcField(c, 6))}`
+fn gcStep(tr: VelocityTracker, s: VelocitySample[], i: number, resetAt: number): VelocityTracker = match s.at(i) { case some(p) => velocityAdd(i == resetAt ? velocityReset(tr) : tr, p.t, p.x), case none => tr }
+fn gcAddedOf(c: string[], s: VelocitySample[], r: number): string = `${velocityOf(gcStep(gcStep(gcStep(gcStep(gcStep(gcStep(gcStep(gcStep(gcTracker(c), s, 0, r), s, 1, r), s, 2, r), s, 3, r), s, 4, r), s, 5, r), s, 6, r), s, 7, r), gcField(c, 6))}`
+fn gcSpringOf(c: string[]): Spring = solveSpring(gcField(c, 1), gcField(c, 2), gcField(c, 3), gcField(c, 4))
+fn gcSprung(c: string[], s: Spring): string = gcCell(c, 5).split(",").map(t => `${springPosition(s, gcNum(t))},${springVelocity(s, gcNum(t))}`).join(";")
+fn gcRest(s: Spring, limit: number): string = match range(limit + 1).filter(t => springAt(s, t).rest).at(0) { case some(t) => `${t}`, case none => `${limit}` }
+fn gcLowest(s: Spring, count: number): string = match sortBy(range(count).map(t => springPosition(s, t)), x => x).at(0) { case some(x) => `${x}`, case none => "" }
+fn gcBand(c: string[]): string = `${gcCell(c, 3) == "-" ? rubberBand(gcField(c, 1), gcField(c, 2)) : rubberBandWith(gcField(c, 1), gcField(c, 2), gcField(c, 3))}`
+fn gcSector(c: string[]): string = `${gcCell(c, 4) == "-" and gcCell(c, 5) == "-" ? sectorOf(gcField(c, 1), gcField(c, 2), gcField(c, 3)) : sectorOfWith(gcField(c, 1), gcField(c, 2), gcField(c, 3), gcCell(c, 4) == "-" ? 18 : gcField(c, 4), gcCell(c, 5) == "-" ? 0 : gcField(c, 5))}`
+fn gcVelocity(c: string[]): string = gcCell(c, 0) == "track" ? gcTracked(c) : gcCell(c, 0) == "add" ? gcAddedOf(c, gcSamples(gcCell(c, 5)), gcField(c, 7)) : `${velocityFit(gcSamples(gcCell(c, 1)))}`
+fn gcSpring(c: string[]): string = gcCell(c, 0) == "spring" ? gcSprung(c, gcSpringOf(c)) : gcCell(c, 0) == "rest" ? gcRest(gcSpringOf(c), gcField(c, 5)) : gcLowest(gcSpringOf(c), gcField(c, 5))
+fn gcOther(c: string[]): string = gcCell(c, 0) == "project" ? `${projectDistance(gcField(c, 1), gcField(c, 2))}` : gcCell(c, 0) == "band" ? gcBand(c) : gcCell(c, 0) == "sector" ? gcSector(c) : `${gestureExp(gcField(c, 1))}`
+
+component CorpusPage
+  state corpus = ""
+  action fed(value: string)
+    corpus = value
+  view
+    column gap=4
+      textarea testId="gesture-corpus" aria-label="Gesture corpus" value=corpus input=fed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=i
+        text (["track", "add", "fit"].includes(gcCell(line.split("\u{1F}"), 0)) ? gcVelocity(line.split("\u{1F}")) : ["spring", "rest", "min"].includes(gcCell(line.split("\u{1F}"), 0)) ? gcSpring(line.split("\u{1F}")) : gcOther(line.split("\u{1F}"))) testId=`corpus-${i}`

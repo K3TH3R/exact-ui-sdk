@@ -1,3 +1,5 @@
+use VelocitySample, rubberBand, velocityWithin from "./gesture.contract"
+
 shape SwipeSample
   t: number
   x: number
@@ -31,7 +33,7 @@ fn swipeSign(side: string, rtl: bool): number = (side == "start") != rtl ? 1 : 0
 fn swipeSideOf(x: number, rtl: bool): string = (x > 0) != rtl ? "start" : "end"
 fn swipeWidth(room: SwipeRoom, side: string): number = side == "start" ? room.start : room.end
 fn swipeRoom(start: number, end: number, row: number): SwipeRoom = SwipeRoom(start=start, end=end, row=(row > 0 ? row : 1))
-fn swipeRubberBand(overshoot: number, dimension: number): number = overshoot <= 0 ? 0 : (1 - 1 / ((overshoot * 0.55) / dimension + 1)) * dimension
+fn swipeRubberBand(overshoot: number, dimension: number): number = rubberBand(overshoot, dimension)
 fn swipeOpenOffset(open: option<SwipeOpen>, key: string, room: SwipeRoom, rtl: bool): number = match open { case some(o) => o.key == key ? swipeSign(o.side, rtl) * swipeWidth(room, o.side) : 0, case none => 0 }
 fn swipeOffset(draft: option<SwipeDraft>, open: option<SwipeOpen>, key: string, room: SwipeRoom, rtl: bool): number = match draft { case some(d) => d.key == key ? d.x : swipeOpenOffset(open, key, room, rtl), case none => swipeOpenOffset(open, key, room, rtl) }
 fn swipeCanStart(from: number, room: SwipeRoom): bool = from != 0 or room.start > 0 or room.end > 0
@@ -40,16 +42,7 @@ fn swipePlacedAt(key: string, raw: number, side: string, room: SwipeRoom, full: 
 fn swipePlacedOn(key: string, raw: number, side: string, room: SwipeRoom, full: bool, fraction: number): SwipeDraft = swipePlacedAt(key, raw, side, room, full, full ? room.row : swipeWidth(room, side), fraction)
 fn swipePlaced(key: string, from: number, dx: number, room: SwipeRoom, rtl: bool, fullSwipes: bool, fraction: number): SwipeDraft = swipePlacedOn(key, from + dx, swipeSideOf(from + dx, rtl), room, fullSwipes and swipeWidth(room, swipeSideOf(from + dx, rtl)) > 0, fraction)
 fn swipeSampled(samples: SwipeSample[], t: number, x: number): SwipeSample[] = match samples.at(-1) { case some(last) => t <= last.t ? samples : samples.concat([SwipeSample(t=t, x=x)]).slice(-20), case none => [SwipeSample(t=t, x=x)] }
-fn swipeLinear(w: SwipeSample[]): number = swipeLinearAt(w, sum(w.map(s => s.t / w.length)), sum(w.map(s => s.x / w.length)))
-fn swipeLinearAt(w: SwipeSample[], mt: number, mx: number): number = swipeLinearOf(sum(w.map(s => (s.t - mt) * (s.x - mx))), sum(w.map(s => (s.t - mt) * (s.t - mt))))
-fn swipeLinearOf(cov: number, variance: number): number = variance > 0 ? cov / variance : 0
-fn swipeQuadratic(w: SwipeSample[], newest: number): number = swipeQuadraticOf(w, w.map(s => s.t - newest))
-fn swipeQuadraticOf(w: SwipeSample[], ts: number[]): number = swipeSolved(w, sum(ts.map(t => 1)), sum(ts), sum(ts.map(t => t * t)), sum(ts.map(t => t * t * t)), sum(ts.map(t => t * t * (t * t))), sum(w.map(s => s.x)), sum(w.map((s, i) => s.x * (match ts.at(i) { case some(t) => t, case none => 0 }))), sum(w.map((s, i) => s.x * (match ts.at(i) { case some(t) => t * t, case none => 0 }))))
-fn swipeSolved(w: SwipeSample[], s0: number, s1: number, s2: number, s3: number, s4: number, x0: number, x1: number, x2: number): number = swipeSolvedBy(w, s0 * (s2 * s4 - s3 * s3) - s1 * (s1 * s4 - s3 * s2) + s2 * (s1 * s3 - s2 * s2), s0 * (x1 * s4 - s3 * x2) - x0 * (s1 * s4 - s3 * s2) + s2 * (s1 * x2 - x1 * s2))
-fn swipeSolvedBy(w: SwipeSample[], determinant: number, numerator: number): number = swipeAbs(determinant) < 0.000000001 ? swipeLinear(w) : numerator / determinant
-fn swipeFitted(w: SwipeSample[], newest: number): number = w.length < 2 ? 0 : w.length < 4 ? swipeLinear(w) : swipeQuadratic(w, newest)
-fn swipeVelocityOf(samples: SwipeSample[], now: number, newest: number): number = samples.length < 2 or now - newest > 40 ? 0 : max(0 - 8, min(8, swipeFitted(samples.filter(s => newest - s.t <= 70), newest)))
-fn swipeVelocity(samples: SwipeSample[], now: number): number = match samples.at(-1) { case some(last) => swipeVelocityOf(samples, now, last.t), case none => 0 }
+fn swipeVelocity(samples: SwipeSample[], now: number): number = velocityWithin(samples.map(s => VelocitySample(t=s.t, x=s.x)), now, 70, 40, 8)
 fn swipeSettles(d: SwipeDraft, speed: number, room: SwipeRoom): option<SwipeOpen> = (swipeAbs(speed) >= swipeFlick() ? swipeSignOf(speed) == swipeSignOf(d.x) : swipeAbs(d.x) >= swipeWidth(room, d.side) / 2) and swipeWidth(room, d.side) > 0 and d.x != 0 ? some(SwipeOpen(key=d.key, side=d.side)) : none
 fn swipeRunsFull(d: SwipeDraft, canceled: bool, fullSwipes: bool): bool = not canceled and fullSwipes and d.full
 fn swipeKeyStep(handled: bool, act: string, side: string, focus: number): SwipeKeyStep = SwipeKeyStep(handled=handled, act=act, side=side, focus=focus)
