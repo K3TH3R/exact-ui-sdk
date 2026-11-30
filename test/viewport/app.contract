@@ -1,0 +1,296 @@
+use CanvasPoint, CanvasRect, Viewport, ViewportBox, ViewportKey, canvasRect, viewport, viewportBox, viewportBoxAt, viewportDrag, viewportFit, viewportKey, viewportMaxZoom, viewportMessage, viewportMinZoom, viewportPanBy, viewportRectFrom, viewportRectOf, viewportReveal, viewportSet, viewportToCanvas, viewportToScreen, viewportTranslate, viewportVisible, viewportWheel, viewportZoomBy, viewportZoomByCentre, viewportZoomTo, viewportZoomToCentre from "exact-ui-sdk/viewport"
+use idPart from "exact-ui-sdk/attrs"
+use Announcements, Announcer, announce, announcer from "exact-ui-sdk/announce"
+
+component Fixture
+  state page = "all"
+  state said = announcer()
+  action showPage(name: string)
+    page = name
+  action say(text: string)
+    said = announce(said, text, "polite", performanceNow())
+  action heard(next: Announcer)
+    said = next
+  view
+    column testId="page-root"
+      Announcements(id="viewport-announcements", announcer=said, onChange=heard)
+      if page == "viewport"
+        ViewportPage(onSay=say)
+      else if page == "viewport-find"
+        FindPage()
+      else if page == "viewport-corpus"
+        CorpusPage()
+      else
+        button "Viewport page" testId="page-viewport" press=showPage("viewport")
+        button "Viewport find page" testId="page-viewport-find" press=showPage("viewport-find")
+        button "Viewport corpus page" testId="page-viewport-corpus" press=showPage("viewport-corpus")
+
+shape Sight
+  key: string
+  x: number
+  y: number
+
+fn boardArrowX(k: string): number = k == "ArrowLeft" ? 40 : k == "ArrowRight" ? 0 - 40 : 0
+fn boardArrowY(k: string): number = k == "ArrowUp" ? 40 : k == "ArrowDown" ? 0 - 40 : 0
+
+component Board
+  props
+    id: string
+    label: string
+    sights: Sight[]
+    dots: CanvasPoint[]
+    view: Viewport
+    onView: action
+    onPoint: action
+    onSay: action
+  state bdFrom: option<Viewport> = none
+  state bdX = 0
+  state bdY = 0
+  state bdPointer = 0 - 1
+  state bdMoved = false
+  state bdFocused = false
+  state bdZoomed = false
+  state bdBefore = viewport(0, 0, 1)
+  action bdAsk(next: Viewport, reason: string)
+    if next != view
+      onView(next, reason)
+  action bdDown(e: PointerEvent)
+    if (e.pointerType != "mouse" or e.button == 0 or e.button == 1) and elementFromPoint(e.clientX, e.clientY) == some(id)
+      preventDefault()
+      bdFrom = some(view)
+      bdX = e.clientX
+      bdY = e.clientY
+      bdPointer = e.pointerId
+      bdMoved = false
+  action bdMove(e: PointerEvent)
+    match bdFrom
+      case some(v)
+        if e.pointerId == bdPointer
+          bdMoved = bdMoved or e.clientX != bdX or e.clientY != bdY
+          bdAsk(viewportDrag(v, bdX, bdY, e.clientX, e.clientY), "drag")
+      case none
+        bdFrom = none
+  action bdUp(e: PointerEvent)
+    if bdFrom != none and e.pointerId == bdPointer and not bdMoved
+      onPoint(viewportToCanvas(view, viewportBox(frame(id)), e.clientX, e.clientY))
+    if e.pointerId == bdPointer
+      bdFrom = none
+  action bdCancel(e: PointerEvent)
+    if e.pointerId == bdPointer
+      bdFrom = none
+  action bdWheel(e: WheelEvent)
+    let box = viewportBox(frame(id))
+    preventDefault()
+    bdAsk(viewportWheel(view, box, box.left + e.offsetX, box.top + e.offsetY, e.deltaX, e.deltaY, e.deltaMode, e.ctrlKey or e.metaKey, viewportMinZoom(), viewportMaxZoom()), "wheel")
+  action bdKey(k: string, e: KeyboardEvent)
+    let r = viewportKey(view, viewportBox(frame(id)), k, e.altKey or e.ctrlKey or e.metaKey, viewportMinZoom(), viewportMaxZoom())
+    if r.handled
+      preventDefault()
+      stopPropagation()
+      if r.next != view
+        bdBefore = view
+        bdZoomed = true
+        onView(r.next, "zoom-key")
+    else if bdFocused and (boardArrowX(k) != 0 or boardArrowY(k) != 0) and not (e.altKey or e.ctrlKey or e.metaKey or e.shiftKey)
+      preventDefault()
+      stopPropagation()
+      bdAsk(viewportPanBy(view, boardArrowX(k), boardArrowY(k)), "pan-key")
+  action bdSettled()
+    bdZoomed = false
+    if view != bdBefore
+      onSay(viewportMessage(view.zoom))
+  action bdReveal(key: string)
+    let box = viewportBox(frame(id))
+    bdAsk(viewportReveal(view, box, viewportRectOf(view, box, frame(`${id}-sight-${idPart(key)}`)), 16), "focus-in")
+  action bdFocus()
+    bdFocused = true
+  action bdBlur()
+    bdFocused = false
+  task bdSettle when bdZoomed
+    after(1, bdSettled)
+  view
+    column gap=4
+      column border="1px solid -exact-separator"
+        box id=id testId=id role="group" aria-label=label aria-describedby=`${id}-hint` tabindex=0 position="relative" overflow="clip" height=300 touch-action="none" user-select="none" background-color="-exact-fill" wheel=bdWheel pointerdown=bdDown pointermove=bdMove pointerup=bdUp pointercancel=bdCancel key=bdKey focus=bdFocus blur=bdBlur
+          box id=`${id}-world` testId=`${id}-world` position="absolute" left=0 top=0 translate=viewportTranslate(view) scale=view.zoom transform-origin="0px 0px" --canvas-zoom=view.zoom
+            for s in sights key=s.key
+              button s.key id=`${id}-sight-${idPart(s.key)}` testId=`${id}-sight-${idPart(s.key)}` position="absolute" left=s.x top=s.y white-space="nowrap" focus=bdReveal(s.key)
+            for d, i in dots key=i
+              box aria-hidden=true testId=`${id}-dot-${i}` position="absolute" left=(d.x - 4) top=(d.y - 4) width=8 height=8 border-radius=4 background-color="AccentColor"
+      text "Drag empty space or scroll to pan, or focus the map and use the arrows. Control or Command with the wheel, a trackpad pinch, or + and - zoom; 0 goes back to 100%." id=`${id}-hint` font-size="-exact-footnote"
+
+fn findRest(): number = 100000
+
+component FindBoard
+  props
+    id: string
+    label: string
+    direction: string
+    sights: Sight[]
+    view: Viewport
+    onView: action
+  state fbFocusing = false
+  action fbScrolled(left: number, top: number, e: ScrollEvent)
+    let restX = direction == "rtl" ? 0 - findRest() : findRest()
+    if left == 0 and top == 0
+      scrollBy(`${id}-pane`, restX, findRest())
+    else if left != restX or top != findRest()
+      scrollBy(`${id}-pane`, restX - left, findRest() - top)
+      onView(viewportPanBy(view, restX - left, findRest() - top), fbFocusing ? "focus-in" : "find-in-page")
+  action fbResized(width: number, height: number)
+    if width > 0 and height > 0
+      let port = frame(id)
+      let world = frame(`${id}-world`)
+      scrollBy(`${id}-pane`, round(world.x - port.x - view.x), round(world.y - port.y - view.y))
+  action fbFocusIn()
+    fbFocusing = true
+  action fbFocused()
+    fbFocusing = false
+  task fbFrame when fbFocusing
+    every(frame, fbFocused)
+  view
+    box id=id testId=id role="group" aria-label=label direction=direction position="relative" overflow="clip" height=300 resize=fbResized background-color="-exact-fill"
+      scroll id=`${id}-pane` testId=`${id}-pane` position="absolute" left=0 top=0 right=0 bottom=0 overflow="scroll" scrollbar-width="none" pointer-events="none" scrollLeft=(direction == "rtl" ? 0 - findRest() : findRest()) scrollTop=findRest() scroll=fbScrolled focusin=fbFocusIn
+        box id=`${id}-world` testId=`${id}-world` position="absolute" left=0 top=0 pointer-events="auto" translate=`${view.x + (direction == "rtl" ? 0 - findRest() : findRest())}px ${view.y + findRest()}px` scale=view.zoom transform-origin="0px 0px"
+          for s in sights key=s.key
+            button s.key id=`${id}-sight-${idPart(s.key)}` testId=`${id}-sight-${idPart(s.key)}` position="absolute" left=s.x top=s.y
+        box aria-hidden=true position="absolute" left=(direction == "rtl" ? 0 - findRest() * 2 : findRest() * 2) top=(findRest() * 2) width=1 height=1 visibility="hidden" pointer-events="none"
+
+component FindPage
+  state view = viewport(0, 0, 1)
+  state reasons = ""
+  state rtl = false
+  state tabShown = false
+  state tabView = viewport(0, 0, 1)
+  state tabReasons = ""
+  action tabOpened()
+    tabShown = not tabShown
+  action tabViewed(next: Viewport, reason: string)
+    tabReasons = `${tabReasons}${tabReasons == "" ? "" : " "}${reason}`
+    tabView = next
+  action flip()
+    rtl = not rtl
+  action viewed(next: Viewport, reason: string)
+    reasons = `${reasons}${reasons == "" ? "" : " "}${reason}`
+    view = next
+  view
+    column gap=8
+      FindBoard(id="find", label="Find map", direction=(rtl ? "rtl" : "ltr"), sights=[Sight(key="Lighthouse north", x=200, y=-3000), Sight(key="Lighthouse east", x=4000, y=100), Sight(key="Lighthouse west", x=-3000, y=150), Sight(key="Harbour", x=40, y=40)], view=view, onView=viewed)
+      text `${view.x},${view.y},${view.zoom}` testId="find-view"
+      text reasons testId="find-reasons"
+      button (rtl ? "Left to right" : "Right to left") testId="find-flip" press=flip
+      button (tabShown ? "Close the tab" : "Open the tab") testId="find-open-tab" aria-expanded=tabShown press=tabOpened
+      column display=(tabShown ? "flex" : "none")
+        FindBoard(id="tab-find", label="Map in a tab", direction="ltr", sights=[Sight(key="Harbour", x=40, y=40)], view=tabView, onView=tabViewed)
+      text `${tabView.x},${tabView.y},${tabView.zoom}` testId="tab-find-view"
+      text tabReasons testId="tab-find-reasons"
+
+fn sightsStart(): Sight[] = [Sight(key="Lighthouse", x=40, y=40), Sight(key="Harbour", x=260, y=180), Sight(key="Mill", x=900, y=60), Sight(key="Tower", x=-500, y=120), Sight(key="Quarry", x=320, y=900)]
+fn rectsLow(values: number[]): number = match sortBy(values, v => v).at(0) { case some(v) => v, case none => 0 }
+fn rectsHigh(values: number[]): number = match sortBy(values, v => v).at(-1) { case some(v) => v, case none => 0 }
+fn rectsAround(rects: CanvasRect[]): CanvasRect = canvasRect(rectsLow(rects.map(r => r.left)), rectsLow(rects.map(r => r.top)), rectsHigh(rects.map(r => r.right)), rectsHigh(rects.map(r => r.bottom)))
+
+component ViewportPage
+  props
+    onSay: action
+  state view = viewport(0, 0, 1)
+  state other = viewport(0, 0, 1)
+  state sights = sightsStart()
+  state dots: CanvasPoint[] = []
+  state adding = false
+  state locked = false
+  state changes = 0
+  state reasons = ""
+  state says = 0
+  action viewed(next: Viewport, reason: string)
+    changes = changes + 1
+    reasons = `${reasons}${reasons == "" ? "" : " "}${reason}`
+    if not locked
+      view = next
+  action othered(next: Viewport, reason: string)
+    other = next
+  action pointed(p: CanvasPoint)
+    if adding
+      dots = dots.concat([p])
+  action ignored(p: CanvasPoint)
+    adding = adding
+  action said(text: string)
+    says = says + 1
+    onSay(text)
+  action fitted()
+    let box = viewportBox(frame("board"))
+    viewed(viewportFit(box, rectsAround(sights.map(s => viewportRectOf(view, box, frame(`board-sight-${idPart(s.key)}`)))), 16, 1, viewportMinZoom(), viewportMaxZoom()), "imperative")
+  action zoomedIn()
+    viewed(viewportZoomByCentre(view, viewportBox(frame("board")), 1.25, viewportMinZoom(), viewportMaxZoom()), "imperative")
+  action pannedRight()
+    viewed(viewportPanBy(view, 0 - 80, 0), "imperative")
+  action reset()
+    view = viewport(0, 0, 1)
+  action add()
+    adding = not adding
+  action lock()
+    locked = not locked
+  action many()
+    sights = range(1000).map(i => Sight(key=`s${i}`, x=440 + (i % 40) * 30, y=floor(i / 40) * 24))
+  view
+    column gap=8 testId="viewport-page"
+      Board(id="board", label="Harbour map", sights=sights, dots=dots, view=view, onView=viewed, onPoint=pointed, onSay=said)
+      text `${view.x},${view.y},${view.zoom}` testId="viewport-view"
+      text `${changes} ${reasons}` testId="viewport-changes"
+      text `${says}` testId="viewport-says"
+      row gap=8 flex-wrap="wrap"
+        button "Fit" testId="viewport-fit" press=fitted
+        button "Zoom in" testId="viewport-zoom-in" press=zoomedIn
+        button "Pan right" testId="viewport-pan-right" press=pannedRight
+        button "Reset view" testId="viewport-reset" press=reset
+        button (adding ? "Stop adding dots" : "Add dots") testId="viewport-add" press=add
+        button (locked ? "Unlock the view" : "Lock the view") testId="viewport-lock" press=lock
+        button "Fill 1,000 sights" testId="viewport-many" press=many
+      Board(id="second-board", label="Second map", sights=[Sight(key="Lighthouse", x=20, y=20)], dots=[], view=other, onView=othered, onPoint=ignored, onSay=said)
+      text `${other.x},${other.y},${other.zoom}` testId="viewport-other"
+      box height=1200 testId="viewport-spacer"
+
+fn vcField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn vcNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn vcAt(text: string, k: number): number = vcNumber(match text.split(",").at(k) { case some(p) => p, case none => "" })
+fn vcView(line: string): Viewport = viewport(vcAt(vcField(line, 1), 0), vcAt(vcField(line, 1), 1), vcAt(vcField(line, 1), 2))
+fn vcBox(line: string): ViewportBox = viewportBoxAt(vcAt(vcField(line, 2), 0), vcAt(vcField(line, 2), 1), vcAt(vcField(line, 2), 2), vcAt(vcField(line, 2), 3))
+fn vcMin(line: string): number = vcField(line, 3) == "-,-" ? 0.1 : vcAt(vcField(line, 3), 0)
+fn vcMax(line: string): number = vcField(line, 3) == "-,-" ? 4 : vcAt(vcField(line, 3), 1)
+fn vcPoint(p: CanvasPoint): string = `${p.x},${p.y}`
+fn vcRect(r: CanvasRect): string = `${r.left},${r.top},${r.right},${r.bottom}`
+fn vcShown(v: Viewport): string = `${v.x},${v.y},${v.zoom}`
+fn vcAfter(before: Viewport, next: Viewport): string = next == before ? "-" : vcShown(next)
+fn vcRectArg(text: string): CanvasRect = canvasRect(vcAt(text, 0), vcAt(text, 1), vcAt(text, 2), vcAt(text, 3))
+fn vcOr(text: string, fallback: number): number = text == "-" ? fallback : vcNumber(text)
+fn vcCanvas(line: string): string = vcPoint(viewportToCanvas(vcView(line), vcBox(line), vcAt(vcField(line, 4), 0), vcAt(vcField(line, 4), 1)))
+fn vcScreen(line: string): string = vcPoint(viewportToScreen(vcView(line), vcBox(line), CanvasPoint(x=vcAt(vcField(line, 4), 0), y=vcAt(vcField(line, 4), 1))))
+fn vcRectOf(line: string): string = vcRect(viewportRectFrom(viewportToCanvas(vcView(line), vcBox(line), vcAt(vcField(line, 4), 0), vcAt(vcField(line, 4), 1)), viewportToCanvas(vcView(line), vcBox(line), vcAt(vcField(line, 4), 0) + vcAt(vcField(line, 4), 2), vcAt(vcField(line, 4), 1) + vcAt(vcField(line, 4), 3))))
+fn vcSet(line: string): string = vcAfter(vcView(line), viewportSet(viewport(vcAt(vcField(line, 4), 0), vcAt(vcField(line, 4), 1), vcAt(vcField(line, 4), 2)), vcMin(line), vcMax(line)))
+fn vcPan(line: string): string = vcAfter(vcView(line), viewportPanBy(vcView(line), vcAt(vcField(line, 4), 0), vcAt(vcField(line, 4), 1)))
+fn vcZoomTo(line: string): string = vcAfter(vcView(line), vcField(line, 5) == "-,-" ? viewportZoomToCentre(vcView(line), vcBox(line), vcNumber(vcField(line, 4)), vcMin(line), vcMax(line)) : viewportZoomTo(vcView(line), vcBox(line), vcNumber(vcField(line, 4)), vcAt(vcField(line, 5), 0), vcAt(vcField(line, 5), 1), vcMin(line), vcMax(line)))
+fn vcZoomBy(line: string): string = vcAfter(vcView(line), vcField(line, 5) == "-,-" ? viewportZoomByCentre(vcView(line), vcBox(line), vcNumber(vcField(line, 4)), vcMin(line), vcMax(line)) : viewportZoomBy(vcView(line), vcBox(line), vcNumber(vcField(line, 4)), vcAt(vcField(line, 5), 0), vcAt(vcField(line, 5), 1), vcMin(line), vcMax(line)))
+fn vcFitOption(line: string, k: number, fallback: number): number = vcOr(match vcField(line, 5).split(",").at(k) { case some(p) => p, case none => "-" }, fallback)
+fn vcFit(line: string): string = vcAfter(vcView(line), viewportFit(vcBox(line), vcRectArg(vcField(line, 4)), vcFitOption(line, 0, 32), vcFitOption(line, 1, 1), vcMin(line), vcMax(line)))
+fn vcReveal(line: string): string = vcAfter(vcView(line), viewportReveal(vcView(line), vcBox(line), vcRectArg(vcField(line, 4)), vcOr(vcField(line, 5), 24)))
+fn vcWheel(line: string): string = `${vcAfter(vcView(line), viewportWheel(vcView(line), vcBox(line), vcAt(vcField(line, 4), 0), vcAt(vcField(line, 4), 1), vcAt(vcField(line, 5), 0), vcAt(vcField(line, 5), 1), vcNumber(vcField(line, 6)), vcField(line, 7) != "0,0", vcMin(line), vcMax(line)))}|1`
+fn vcKeyed(v: Viewport, r: ViewportKey): string = `${r.handled ? 1 : 0}|${r.handled ? 1 : 0}|${vcAfter(v, r.next)}|${r.next == v ? "-" : viewportMessage(r.next.zoom)}`
+fn vcKey(line: string): string = vcKeyed(vcView(line), viewportKey(vcView(line), vcBox(line), vcField(line, 4), vcField(line, 5) != "0,0,0", vcMin(line), vcMax(line)))
+fn vcMoveX(m: string): number = vcNumber(match m.split(":").at(0) { case some(p) => p, case none => "" })
+fn vcMoveY(m: string): number = vcNumber(match m.split(":").at(1) { case some(p) => p, case none => "" })
+fn vcDrag(line: string): string = vcDragFrom(line, vcView(line), vcAt(vcField(line, 4), 0), vcAt(vcField(line, 4), 1), vcField(line, 5) == "0" or vcField(line, 5) == "1")
+fn vcDragFrom(line: string, v: Viewport, sx: number, sy: number, pans: bool): string = vcField(line, 6).split(";").map(m => vcShown(pans ? viewportDrag(v, sx, sy, vcMoveX(m), vcMoveY(m)) : v)).join(";")
+fn vcStyle(line: string): string = `transform:translate(${viewportTranslate(vcView(line)).replaceAll("px ", "px,")}) scale(${vcView(line).zoom});transform-origin:0 0;--canvas-zoom:${vcView(line).zoom}`
+fn vcAnswer(line: string): string = vcAnswerOf(vcField(line, 0), line)
+fn vcAnswerOf(kind: string, line: string): string = kind == "canvas" ? vcCanvas(line) : kind == "screen" ? vcScreen(line) : kind == "rect" ? vcRectOf(line) : kind == "visible" ? vcRect(viewportVisible(vcView(line), vcBox(line))) : kind == "set" ? vcSet(line) : kind == "pan" ? vcPan(line) : vcAnswerMore(kind, line)
+fn vcAnswerMore(kind: string, line: string): string = kind == "zoomTo" ? vcZoomTo(line) : kind == "zoomBy" ? vcZoomBy(line) : kind == "fit" ? vcFit(line) : kind == "reveal" ? vcReveal(line) : kind == "wheel" ? vcWheel(line) : kind == "key" ? vcKey(line) : kind == "drag" ? vcDrag(line) : kind == "style" ? vcStyle(line) : "unknown"
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="viewport-corpus" testId="viewport-corpus" aria-label="Viewport corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\n")) key=i
+        text vcAnswer(line) testId=`corpus-${i}`

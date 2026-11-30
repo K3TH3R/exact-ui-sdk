@@ -1,0 +1,59 @@
+use SpatialItem, SpatialRect, SpatialScore, spatialRect, spatialScored from "./spatial.contract"
+
+shape ConnectPort
+  key: string
+  left: number
+  top: number
+  width: number
+  height: number
+
+shape ConnectDraft
+  from: string
+  to: string
+  x: number
+  y: number
+  keyboard: bool
+
+shape ConnectKey
+  handled: bool
+  prevent: bool
+  to: string
+  commit: bool
+  cancel: bool
+
+shape ConnectMessage
+  type: string
+  from: string
+  to: string
+
+fn connectPort(key: string, g: Geometry): ConnectPort = ConnectPort(key=key, left=g.x, top=g.y, width=g.width, height=g.height)
+fn connectPortAt(key: string, left: number, top: number, width: number, height: number): ConnectPort = ConnectPort(key=key, left=left, top=top, width=width, height=height)
+fn connectX(p: ConnectPort): number = p.left + p.width / 2
+fn connectY(p: ConnectPort): number = p.top + p.height / 2
+fn connectRadius(): number = 28
+fn connectMarks(keys: string[]): string = `|${keys.map(k => encodeURIComponent(k)).join("|")}|`
+fn connectMarked(marks: string, key: string): bool = marks.includes(`|${encodeURIComponent(key)}|`)
+fn connectOf(ports: ConnectPort[], key: string): option<ConnectPort> = ports.filter(p => p.key == key).at(0)
+fn connectCanStart(from: string, ports: ConnectPort[], targets: ConnectPort[]): bool = connectOf(ports, from) != none and targets.filter(t => t.key != from).length > 0
+fn connectStart(from: string, port: ConnectPort): ConnectDraft = ConnectDraft(from=from, to="", x=connectX(port), y=connectY(port), keyboard=true)
+fn connectTarget(d: ConnectDraft, port: ConnectPort): ConnectDraft = ConnectDraft(d, to=port.key, x=connectX(port), y=connectY(port))
+fn connectTargetNone(d: ConnectDraft): ConnectDraft = ConnectDraft(d, to="")
+fn connectPress(from: string, x: number, y: number): ConnectDraft = ConnectDraft(from=from, to="", x=x, y=y, keyboard=false)
+fn connectAt(d: ConnectDraft, x: number, y: number): ConnectDraft = ConnectDraft(d, x=x, y=y)
+fn connectArrowX(k: string): number = k == "ArrowLeft" ? 0 - 1 : k == "ArrowRight" ? 1 : 0
+fn connectArrowY(k: string): number = k == "ArrowUp" ? 0 - 1 : k == "ArrowDown" ? 1 : 0
+fn connectKeyed(handled: bool, prevent: bool, to: string, commit: bool, cancel: bool): ConnectKey = ConnectKey(handled=handled, prevent=prevent, to=to, commit=commit, cancel=cancel)
+fn connectRect(p: ConnectPort): SpatialRect = spatialRect(p.left, p.top, p.left + p.width, p.top + p.height)
+fn connectScoreFrom(r: SpatialRect, to: ConnectPort, dx: number, dy: number): SpatialScore = spatialScored((r.left + r.right) / 2, (r.top + r.bottom) / 2, SpatialItem(key=to.key, rect=connectRect(to)), dx, dy)
+fn connectScore(from: ConnectPort, to: ConnectPort, dx: number, dy: number): SpatialScore = connectScoreFrom(connectRect(from), to, dx, dy)
+fn connectPickOf(from: ConnectPort, cone: ConnectPort[], ahead: ConnectPort[], dx: number, dy: number): option<ConnectPort> = sortBy(cone.length > 0 ? cone : ahead, t => connectScore(from, t, dx, dy).score).at(0)
+fn connectPick(from: ConnectPort, ahead: ConnectPort[], dx: number, dy: number): option<ConnectPort> = connectPickOf(from, ahead.filter(t => connectScore(from, t, dx, dy).cone), ahead, dx, dy)
+fn connectToward(d: ConnectDraft, from: ConnectPort, targets: ConnectPort[], dx: number, dy: number): string = match connectPick(from, targets.filter(t => t.key != d.to and t.key != d.from and connectScore(from, t, dx, dy).ahead > 0), dx, dy) { case some(t) => t.key, case none => "" }
+fn connectArrow(d: ConnectDraft, k: string, ports: ConnectPort[], targets: ConnectPort[]): ConnectKey = match connectOf(ports, d.to != "" ? d.to : d.from) { case some(p) => connectKeyed(true, true, connectToward(d, p, targets, connectArrowX(k), connectArrowY(k)), false, false), case none => connectKeyed(true, true, "", false, false) }
+fn connectKey(d: ConnectDraft, k: string, ports: ConnectPort[], targets: ConnectPort[]): ConnectKey = connectArrowX(k) != 0 or connectArrowY(k) != 0 ? connectArrow(d, k, ports, targets) : k == "Enter" or k == " " ? connectKeyed(true, true, "", d.to != "", false) : k == "Escape" ? connectKeyed(true, true, "", false, true) : k == "Tab" ? connectKeyed(true, false, "", false, true) : connectKeyed(false, false, "", false, false)
+fn connectDistance(p: ConnectPort, x: number, y: number): number = (connectX(p) - x) * (connectX(p) - x) + (connectY(p) - y) * (connectY(p) - y)
+fn connectNearest(targets: ConnectPort[], x: number, y: number, radius: number): option<ConnectPort> = sortBy(targets.filter(t => connectDistance(t, x, y) <= radius * radius), t => connectDistance(t, x, y)).at(0)
+fn connectMoved(from: string, targets: ConnectPort[], x: number, y: number, radius: number): ConnectDraft = match connectNearest(targets.filter(t => t.key != from), x, y, radius) { case some(p) => ConnectDraft(from=from, to=p.key, x=connectX(p), y=connectY(p), keyboard=false), case none => ConnectDraft(from=from, to="", x=x, y=y, keyboard=false) }
+fn connectRole(d: option<ConnectDraft>, key: string, marks: string): string = match d { case some(c) => c.from == key ? "source" : c.to == key ? "target" : connectMarked(marks, key) ? "candidate" : "", case none => "" }
+fn connectMessageOf(type: string, from: string, to: string): ConnectMessage = ConnectMessage(type=type, from=from, to=to)
+fn connectMessage(m: ConnectMessage, fromLabel: string, toLabel: string): string = m.type == "start" ? `Connecting from ${fromLabel}. Arrows choose a port, Enter connects, Escape cancels.` : m.type == "target" ? `To ${toLabel}.` : m.type == "connect" ? `Connected ${fromLabel} to ${toLabel}.` : "Canceled."

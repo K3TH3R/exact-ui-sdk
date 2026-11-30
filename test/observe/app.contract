@@ -1,0 +1,180 @@
+use Checkbox from "exact-ui-sdk/checkbox"
+use Slider from "exact-ui-sdk/slider"
+use PasswordInput from "exact-ui-sdk/password-input"
+use Label from "exact-ui-sdk/label"
+use ChangeDetails, PressInput, changeDetails, changeSource, pressInput, pressKeyDown, pressPointerDown, pressSource from "exact-ui-sdk/change"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "observe"
+        ObservePage()
+      else
+        button "Observe page" testId="page-observe" press=showPage("observe")
+
+shape Observed
+  at: number
+  component: string
+  id: string
+  label: string
+  key: string
+  value: string
+  previous: string
+  reason: string
+  source: string
+
+fn observed(component: string, id: string, label: string, key: string, value: string, previous: string, reason: string, source: string): Observed = Observed(at=0, component=component, id=id, label=label, key=key, value=value, previous=previous, reason=reason, source=source)
+fn observedText(c: Observed): string = `${c.label}: ${c.key} ${c.previous} to ${c.value} (${c.reason == "" ? "-" : c.reason}, ${c.source == "" ? "-" : c.source})`
+
+component PressButton
+  props
+    id: string
+    label: string
+    toggle: bool
+    pressed: bool
+    onPress: action
+  state pbPress = pressInput()
+  action pbDown(e: PointerEvent)
+    pbPress = pressPointerDown(e.pointerType)
+  action pbKey(k: string)
+    pbPress = pressKeyDown(pbPress, k)
+  action pbPressed()
+    let source = pressSource(pbPress)
+    pbPress = pressInput()
+    onPress(changeDetails("press", source, ""))
+  view
+    if toggle
+      button label id=id testId=id aria-pressed=pressed pointerdown=pbDown key=pbKey press=pbPressed
+    else
+      button label id=id testId=id pointerdown=pbDown key=pbKey press=pbPressed
+
+component TaxRegion
+  props
+    id: string
+    marked: bool
+    tax: string
+    onTax: action
+  provide
+    secretRegion = marked
+  view
+    column id=id testId=id gap=4
+      TaxField(value=tax, onInput=onTax)
+
+component TaxField
+  props
+    value: string
+    onInput: action
+  inject
+    secretRegion: bool
+  action tfTyped(next: string)
+    onInput(next, secretRegion)
+  view
+    column gap=4
+      Label(id="tax-label", control="tax", label="Tax ID", disabled=false)
+      input id="tax" testId="tax" aria-labelledby="tax-label" value=value input=tfTyped min-width=0
+
+component ObservePage
+  state digest = false
+  state volume = 20
+  state committed = 20
+  state stepped = false
+  state secret = ""
+  state tax = ""
+  state marked = true
+  state notify = false
+  state status = "Not saved"
+  state saving = ""
+  state log: Observed[] = []
+  state live = false
+  state stopped = false
+  state locked = false
+  state within = false
+  state revealed = false
+  state submits = 0
+  action heard(c: Observed, inSettings: bool)
+    if not stopped and (inSettings or not within)
+      log = log.concat([Observed(c, at=log.length)])
+  action digestChanged(next: bool)
+    if not locked
+      heard(observed("checkbox", "digest", "Send a weekly digest", "checked", `${next}`, `${digest}`, "", ""), true)
+      digest = next
+  action volumeChanged(next: number)
+    if live
+      heard(observed("slider", "volume-thumb", "Volume", "value", `${next}`, `${volume}`, "", ""), false)
+    stepped = true
+    volume = next
+  action volumeCommitted(next: number)
+    if not live and stepped
+      heard(observed("slider", "volume-thumb", "Volume", "value", `${next}`, `${committed}`, "", ""), false)
+    stepped = false
+    committed = next
+  action secretTyped(next: string)
+    heard(observed("password-input", "password", "Password", "value", "[redacted]", "[redacted]", "", ""), true)
+    secret = next
+  action taxTyped(next: string, hidden: bool)
+    heard(observed("input", "tax", "Tax ID", "value", hidden ? "[redacted]" : next, hidden ? "[redacted]" : tax, "", ""), true)
+    tax = next
+  action notifyChanged(d: ChangeDetails)
+    heard(observed("toggle", "notify", "Notify me", "pressed", `${not notify}`, `${notify}`, d.reason, d.source), true)
+    notify = not notify
+  action saved(d: ChangeDetails)
+    if saving == ""
+      heard(observed("status", "status", "Status", "value", "Saving", status, d.reason, d.source), true)
+      status = "Saving"
+      saving = d.source
+  action finished()
+    heard(observed("status", "status", "Status", "value", "Saved", status, "save", changeSource("save", "", saving)), true)
+    status = "Saved"
+    saving = ""
+  action volumeSet()
+    if volume != 50
+      heard(observed("slider", "volume-thumb", "Volume", "value", "50", `${volume}`, "imperative", changeSource("imperative", "", "")), false)
+      volume = 50
+      committed = 50
+  action shown(id: string)
+    scrollIntoView(id)
+    focus(id)
+  action revealedChanged(next: bool)
+    revealed = next
+  action submitted()
+    submits = submits + 1
+  action markToggled()
+    marked = not marked
+  action liveToggled()
+    live = not live
+  action stopToggled()
+    stopped = not stopped
+  action lockToggled()
+    locked = not locked
+  action withinToggled()
+    within = not within
+  task savingTask when saving != ""
+    after(300, finished)
+  view
+    column gap=12 testId="observe-page"
+      column gap=8 id="settings" testId="observe-settings" role="group" aria-label="Settings"
+        Checkbox(id="digest", label="Send a weekly digest", hint="", error="", checked=digest, disabled=false, onChange=digestChanged)
+        PasswordInput(id="password", label="Password", hint="", error="", value=secret, visible=revealed, toggleLabel="Show password", autocomplete="new-password", disabled=false, readOnly=false, onInput=secretTyped, onVisibleChange=revealedChanged, onSubmit=submitted)
+        TaxRegion(id="tax-region", marked=marked, tax=tax, onTax=taxTyped)
+        PressButton(id="notify", label="Notify me", toggle=true, pressed=notify, onPress=notifyChanged)
+        row gap=8 align-items="center"
+          PressButton(id="save", label="Save", toggle=false, pressed=false, onPress=saved)
+          text status id="status" testId="observe-status" tabindex=-1
+      column gap=8 role="group" aria-label="Sound"
+        Slider(id="volume", label="Volume", hint="", value=volume, min=0, max=100, step=1, largeStep=10, format="decimal", orientation="horizontal", direction="ltr", disabled=false, readOnly=false, onChange=volumeChanged, onCommit=volumeCommitted)
+      row gap=8 flex-wrap="wrap"
+        button "Set the volume to 50" testId="observe-fifty" press=volumeSet
+        button (marked ? "Unmark the tax ID" : "Mark the tax ID secret") testId="observe-mark" press=markToggled
+        button (live ? "Report commits" : "Report every step") testId="observe-live" press=liveToggled
+        button (stopped ? "Start the log" : "Stop the log") testId="observe-stop" press=stopToggled
+        button (locked ? "Unlock the digest" : "Lock the digest") testId="observe-lock" press=lockToggled
+        button (within ? "Every part of the page" : "Only the settings") testId="observe-within" press=withinToggled
+      column gap=4 testId="observe-log"
+        text `${log.length}` testId="observe-count"
+        for c, i in log key=c.at
+          row gap=8 align-items="center"
+            text observedText(c) testId=`observe-entry-${i}`
+            button "Show" aria-label=`Show ${c.label}` testId=`observe-show-${i}` press=shown(c.id)

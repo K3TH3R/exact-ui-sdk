@@ -127,6 +127,16 @@ WEB_TEST_CONTRACTS = {
         "text-match.contract",
         "typeahead.contract",
     ],
+    "connect": [
+        "announce.contract",
+        "attrs.contract",
+        "color-math.contract",
+        "connect.contract",
+        "gesture.contract",
+        "number.contract",
+        "spatial.contract",
+        "viewport.contract",
+    ],
     "date": [
         "date.contract",
     ],
@@ -327,6 +337,16 @@ WEB_TEST_CONTRACTS = {
         "number-input.contract",
         "number.contract",
     ],
+    "observe": [
+        "change.contract",
+        "checkbox.contract",
+        "field.contract",
+        "input.contract",
+        "label.contract",
+        "number.contract",
+        "password-input.contract",
+        "slider.contract",
+    ],
     "otp-input": [
         "alert-dialog.contract",
         "button.contract",
@@ -518,6 +538,7 @@ WEB_TEST_CONTRACTS = {
         "color-picker.contract",
         "combobox.contract",
         "command.contract",
+        "connect.contract",
         "date-input.contract",
         "date-picker.contract",
         "date.contract",
@@ -589,6 +610,7 @@ WEB_TEST_CONTRACTS = {
         "trigger-menu.contract",
         "typeahead.contract",
         "undo.contract",
+        "viewport.contract",
         "waterfall.contract",
     ],
     "toggle": [
@@ -680,6 +702,14 @@ WEB_TEST_CONTRACTS = {
     "undo": [
         "shortcuts.contract",
         "undo.contract",
+    ],
+    "viewport": [
+        "announce.contract",
+        "attrs.contract",
+        "color-math.contract",
+        "gesture.contract",
+        "number.contract",
+        "viewport.contract",
     ],
     "waterfall": [
         "listbox.contract",

@@ -5183,6 +5183,409 @@ component Agenda
 
 The supported input is up to 12 lanes on a track, one stage each, and up to 1,400 spans in all, with distinct ids: 1,400 stacked into 12 lanes in a stage each, and 1,600 stopped the page, past the 65,536 list steps one evaluation may take (`EvaluationBudget` in the [Exact knowledge](../knowledge/exact.md)). A span past the twelfth lane gets `lanes` 0, which `spanStyle` and `spanBreadth` read as no lane, so it shows across its track. `Bookings` refuses overlaps and draws no lanes; a calendar whose bookings may overlap wraps its `for` over the shown spans in the same stages. The spans app's checks lay out upstream's example, stack 1,400 overlapping spans into 12 lanes and a row of 1,400 touching ones into one, and show a thirteenth span past the lanes across its track, and its stacks answer as upstream's `stackSpans` does over a recorded corpus of 500, `spans-stack-corpus.mjs`, on one to three tracks, with equal, touching and empty spans, up to 89 spans on one track and up to 12 lanes.
 
+## Pan and zoom a canvas
+
+[viewport.contract](viewport.contract) is upstream's `createViewport` as values. A `Viewport` (`x`, `y`, `zoom`) places the canvas's origin inside its frame, in screen pixels, at a scale; the caller keeps it, and the frame's world draws it with `translate=viewportTranslate(view)` and `scale=view.zoom` from its top left, so a pan lays nothing out again. That pair is upstream's one-transform `style`: Exact refuses a computed `transform` text on a box (`lower-attr-tag`) and takes the individual properties instead ([CanvasHelpers](../knowledge/exact.md)). A `ViewportBox` is the frame's box on screen, `viewportBox(frame(id))` in an action, read again at every event so a page scrolled or a frame resized mid-gesture still converts right.
+
+- `viewportToCanvas(view, box, clientX, clientY)` and `viewportToScreen(view, box, point)` convert a point, `viewportRectOf(view, box, frame(id))` gives an element's box in canvas units and `viewportVisible(view, box)` the part of the canvas in view.
+- Each step returns the next viewport: `viewportSet(value, minZoom, maxZoom)` keeps the zoom within its bounds, `viewportPanBy(view, dx, dy)` pans by screen pixels, `viewportZoomTo(view, box, zoom, atX, atY, minZoom, maxZoom)` and `viewportZoomBy(…, factor, …)` zoom about a client point, keeping the canvas under it still, and their `…Centre` forms about the frame's centre, `viewportFit(box, rect, padding, fitMax, minZoom, maxZoom)` shows a canvas box whole and centred (upstream's defaults are a padding of 32 and a `fitMax` of 1), and `viewportReveal(view, box, rect, padding)` pans the least that brings a box into view with `padding` screen pixels around it (upstream's default is 24).
+- `viewportWheel(view, box, atX, atY, deltaX, deltaY, deltaMode, zooms, minZoom, maxZoom)` pans by the wheel's deltas, or with `zooms`, Control or Command held, zooms at the pointer by e to the power of −delta/100, its delta capped at 50, with gesture.contract's `exp`; `viewportKey(view, box, key, modified, minZoom, maxZoom)` is a `ViewportKey`, whether `+` or `=`, `-` or `_`, or `0` handled the key and the viewport it leads to, a step of 1.25 or 0.8, or 100%, about the centre, and leaves a key with Alt, Control or Command alone; `viewportDrag(start, startX, startY, x, y)` is the viewport a drag on empty space leads to from the one at the press.
+- `viewportMinZoom()` and `viewportMaxZoom()` are upstream's bounds, 0.1 and 4, and `viewportMessage(zoom)` its announcement, "Zoom 125%".
+
+A step that changes nothing returns an equal viewport, so a component asks only when `next != view`, as upstream's `setViewport` reports nothing then. The functions answer as upstream's do over a recorded corpus of 906 conversions, sets, pans, zooms, fits, reveals, one of a box exactly as wide as the view less its padding among them, wheel turns, keys and drags, with frames placed anywhere and bounds of their own; a wheel's zoom agrees to within a billionth, since `exp` is built from arithmetic.
+
+```contract
+use CanvasPoint, Viewport, viewport, viewportBox, viewportDrag, viewportKey, viewportMaxZoom, viewportMessage, viewportMinZoom, viewportPanBy, viewportRectOf, viewportReveal, viewportToCanvas, viewportTranslate, viewportWheel from "exact-ui-sdk/viewport"
+use idPart from "exact-ui-sdk/attrs"
+
+shape Sight
+  key: string
+  x: number
+  y: number
+
+fn boardArrowX(k: string): number = k == "ArrowLeft" ? 40 : k == "ArrowRight" ? 0 - 40 : 0
+fn boardArrowY(k: string): number = k == "ArrowUp" ? 40 : k == "ArrowDown" ? 0 - 40 : 0
+
+component Board
+  props
+    id: string
+    label: string
+    sights: Sight[]
+    dots: CanvasPoint[]
+    view: Viewport
+    onView: action
+    onPoint: action
+    onSay: action
+  state bdFrom: option<Viewport> = none
+  state bdX = 0
+  state bdY = 0
+  state bdPointer = 0 - 1
+  state bdMoved = false
+  state bdFocused = false
+  state bdZoomed = false
+  state bdBefore = viewport(0, 0, 1)
+  action bdAsk(next: Viewport, reason: string)
+    if next != view
+      onView(next, reason)
+  action bdDown(e: PointerEvent)
+    if (e.pointerType != "mouse" or e.button == 0 or e.button == 1) and elementFromPoint(e.clientX, e.clientY) == some(id)
+      preventDefault()
+      bdFrom = some(view)
+      bdX = e.clientX
+      bdY = e.clientY
+      bdPointer = e.pointerId
+      bdMoved = false
+  action bdMove(e: PointerEvent)
+    match bdFrom
+      case some(v)
+        if e.pointerId == bdPointer
+          bdMoved = bdMoved or e.clientX != bdX or e.clientY != bdY
+          bdAsk(viewportDrag(v, bdX, bdY, e.clientX, e.clientY), "drag")
+      case none
+        bdFrom = none
+  action bdUp(e: PointerEvent)
+    if bdFrom != none and e.pointerId == bdPointer and not bdMoved
+      onPoint(viewportToCanvas(view, viewportBox(frame(id)), e.clientX, e.clientY))
+    if e.pointerId == bdPointer
+      bdFrom = none
+  action bdCancel(e: PointerEvent)
+    if e.pointerId == bdPointer
+      bdFrom = none
+  action bdWheel(e: WheelEvent)
+    let box = viewportBox(frame(id))
+    preventDefault()
+    bdAsk(viewportWheel(view, box, box.left + e.offsetX, box.top + e.offsetY, e.deltaX, e.deltaY, e.deltaMode, e.ctrlKey or e.metaKey, viewportMinZoom(), viewportMaxZoom()), "wheel")
+  action bdKey(k: string, e: KeyboardEvent)
+    let r = viewportKey(view, viewportBox(frame(id)), k, e.altKey or e.ctrlKey or e.metaKey, viewportMinZoom(), viewportMaxZoom())
+    if r.handled
+      preventDefault()
+      stopPropagation()
+      if r.next != view
+        bdBefore = view
+        bdZoomed = true
+        onView(r.next, "zoom-key")
+    else if bdFocused and (boardArrowX(k) != 0 or boardArrowY(k) != 0) and not (e.altKey or e.ctrlKey or e.metaKey or e.shiftKey)
+      preventDefault()
+      stopPropagation()
+      bdAsk(viewportPanBy(view, boardArrowX(k), boardArrowY(k)), "pan-key")
+  action bdSettled()
+    bdZoomed = false
+    if view != bdBefore
+      onSay(viewportMessage(view.zoom))
+  action bdReveal(key: string)
+    let box = viewportBox(frame(id))
+    bdAsk(viewportReveal(view, box, viewportRectOf(view, box, frame(`${id}-sight-${idPart(key)}`)), 16), "focus-in")
+  action bdFocus()
+    bdFocused = true
+  action bdBlur()
+    bdFocused = false
+  task bdSettle when bdZoomed
+    after(1, bdSettled)
+  view
+    column gap=4
+      column border="1px solid -exact-separator"
+        box id=id testId=id role="group" aria-label=label aria-describedby=`${id}-hint` tabindex=0 position="relative" overflow="clip" height=300 touch-action="none" user-select="none" background-color="-exact-fill" wheel=bdWheel pointerdown=bdDown pointermove=bdMove pointerup=bdUp pointercancel=bdCancel key=bdKey focus=bdFocus blur=bdBlur
+          box id=`${id}-world` testId=`${id}-world` position="absolute" left=0 top=0 translate=viewportTranslate(view) scale=view.zoom transform-origin="0px 0px" --canvas-zoom=view.zoom
+            for s in sights key=s.key
+              button s.key id=`${id}-sight-${idPart(s.key)}` testId=`${id}-sight-${idPart(s.key)}` position="absolute" left=s.x top=s.y white-space="nowrap" focus=bdReveal(s.key)
+            for d, i in dots key=i
+              box aria-hidden=true testId=`${id}-dot-${i}` position="absolute" left=(d.x - 4) top=(d.y - 4) width=8 height=8 border-radius=4 background-color="AccentColor"
+      text "Drag empty space or scroll to pan, or focus the map and use the arrows. Control or Command with the wheel, a trackpad pinch, or + and - zoom; 0 goes back to 100%." id=`${id}-hint` font-size="-exact-footnote"
+```
+
+`Board` pans when a press lands on the frame itself, `elementFromPoint` naming its own `id`, so a press on a sight starts nothing, as upstream's `pointerdown` runs only when the target is the surface; a mouse pans with its main or middle button. The frame holds the pointer from its `pointerdown`, so its moves follow the pointer wherever it goes, and each move asks for the viewport the drag leads to from the one at the press, with the reason `drag`. Exact hands the frame none of a second touch's events while the first is down, so a second finger leaves the pan to the first, as the viewport app checks. The wheel's `offsetX` and `offsetY` are from the frame's content box, so the frame has no border or padding, a column around it draws its border, and `preventDefault()` keeps the page from scrolling; a trackpad's pinch reaches it as a Control-held wheel. A zoom key asks once and, a task later, announces the zoom the caller then holds if it changed, so a refused zoom says nothing. The arrows pan 40 px while the frame itself has focus, which its `focus` and `blur` track, a keyboard path for the drag that upstream leaves to its component, with a reason of the recipe's own, `pan-key`; an arrow on a sight is left alone. A sight's `focus` reveals it with 16 px around it, the reason `focus-in`, and the frame's `overflow="clip"` keeps the browser from scrolling it for focus. A press that doesn't move hands `onPoint` its point in canvas units, where the viewport app adds a dot that lands under the pointer after a pan and a zoom. The frame names itself and is described by the hint beside it, and a second `Board` on the page keeps its own IDs, each prefixed with its `id`.
+
+The reasons are upstream's `wheel`, `drag`, `zoom-key`, `focus-in` and `imperative`, which the page's own buttons give, and `find-in-page` below. `Board`'s actions take no list step for its sights. The viewport app's Fit reads every sight's frame and sorts their edges, which holds at 6,000 sights and is refused at 9,000 ([EvaluationBudget](../knowledge/exact.md)); the app checks a drag, a zoom key, Fit and a reveal among 1,000. The supported input is a viewport whose zoom lies within its bounds and a frame with no border or padding.
+
+### Find in page
+
+Find in page reveals a match by scrolling, so upstream's `bindFindable` turns the browser's scrolls in a pane into pans. In Exact the pane is a `scroll` that fills the frame, with `overflow="scroll"`, since upstream notes that find in page doesn't scroll a pane a user can't, no scrollbars and no pointer events, resting 100,000 px from its origin through `scrollLeft=` and `scrollTop=`, at −100,000 across right to left, with a hidden 1 px box twice as far out to make room and the world offset by the rest. A `scroll` away from the rest pans by the difference and `scrollBy` puts the pane back, whose own scroll then pans nothing; one back at the origin, as a pane that lost its rest reports, goes back to rest without a pan; and the first frame after focus moves into the pane reports its pans as `focus-in`, every other as `find-in-page`. A pane hidden when it mounts, such as in a closed tab, has no layout to rest in, so its frame's `resize`, which runs once the frame has a size, scrolls the pane by the world's displacement from where the view puts it, read from `frame()`, which puts it at rest without a pan, as upstream's pane rests once it resizes; at rest that displacement is 0, so a later resize scrolls nothing.
+
+```contract
+fn findRest(): number = 100000
+
+component FindBoard
+  props
+    id: string
+    label: string
+    direction: string
+    sights: Sight[]
+    view: Viewport
+    onView: action
+  state fbFocusing = false
+  action fbScrolled(left: number, top: number, e: ScrollEvent)
+    let restX = direction == "rtl" ? 0 - findRest() : findRest()
+    if left == 0 and top == 0
+      scrollBy(`${id}-pane`, restX, findRest())
+    else if left != restX or top != findRest()
+      scrollBy(`${id}-pane`, restX - left, findRest() - top)
+      onView(viewportPanBy(view, restX - left, findRest() - top), fbFocusing ? "focus-in" : "find-in-page")
+  action fbResized(width: number, height: number)
+    if width > 0 and height > 0
+      let port = frame(id)
+      let world = frame(`${id}-world`)
+      scrollBy(`${id}-pane`, round(world.x - port.x - view.x), round(world.y - port.y - view.y))
+  action fbFocusIn()
+    fbFocusing = true
+  action fbFocused()
+    fbFocusing = false
+  task fbFrame when fbFocusing
+    every(frame, fbFocused)
+  view
+    box id=id testId=id role="group" aria-label=label direction=direction position="relative" overflow="clip" height=300 resize=fbResized background-color="-exact-fill"
+      scroll id=`${id}-pane` testId=`${id}-pane` position="absolute" left=0 top=0 right=0 bottom=0 overflow="scroll" scrollbar-width="none" pointer-events="none" scrollLeft=(direction == "rtl" ? 0 - findRest() : findRest()) scrollTop=findRest() scroll=fbScrolled focusin=fbFocusIn
+        box id=`${id}-world` testId=`${id}-world` position="absolute" left=0 top=0 pointer-events="auto" translate=`${view.x + (direction == "rtl" ? 0 - findRest() : findRest())}px ${view.y + findRest()}px` scale=view.zoom transform-origin="0px 0px"
+          for s in sights key=s.key
+            button s.key id=`${id}-sight-${idPart(s.key)}` testId=`${id}-sight-${idPart(s.key)}` position="absolute" left=s.x top=s.y
+        box aria-hidden=true position="absolute" left=(direction == "rtl" ? 0 - findRest() * 2 : findRest() * 2) top=(findRest() * 2) width=1 height=1 visibility="hidden" pointer-events="none"
+```
+
+The viewport app brings a sight into view with `scrollIntoView` and by setting the pane's scroll from a script, each one pan, `find-in-page`, with the pane back at rest; Tab to a sight out of view pans as `focus-in`, right to left the pane rests on the negative side and a sight to the left comes into view, and a board mounted in a closed tab shows its sights where a visible one does once the tab opens, with no pan, and pans nothing at a later resize. Chromium's `window.find` reports a match in the driven browser without scrolling to it, and the driver can't use the browser's own find bar, so find in page itself is checked through those scrolls.
+
+Not implemented in `createViewport`:
+
+- a pinch with two fingers on a touch screen on `Board`, whose caller holds the viewport: Exact's web host hands a pointer handler no second pointer while one is down, and `pinch=` reports only on iOS, while a trackpad's pinch, a Control-held wheel, zooms ([exact-requests](exact-requests.md)). A zoomable `scroll` (`-exact-min-zoom`, `-exact-max-zoom`) does pinch on the web: its `scroll` action hears the zoom at each move as `ScrollEvent.scrollZoom`, with its offsets, and the platform keeps the point under the fingers' midpoint. That zoom and pan are the platform's, though, which a caller sets through `scrollZoom=` and the offsets but cannot refuse or hold mid-gesture, over content the scroll bounds and centres while it is smaller than the port, so it suits a bounded canvas the page lets the platform zoom, not `Board`'s caller-held viewport with its own drag, wheel and keys
+
+## Connect ports
+
+[connect.contract](connect.contract) is upstream's `createConnect` and `connectMessage` as values. A `ConnectPort` is a port's key and its box (`left`, `top`, `width`, `height`), in the caller's units: `connectPortAt(key, left, top, width, height)` from the caller's layout, or `connectPort(key, frame(id))` from the screen. A `ConnectDraft` is the connection being drawn, upstream's: `from`, `to` (`""` for none), its loose end `x`, `y` and whether the keyboard started it. Upstream's `canConnect(from, to)` is the caller's own function, so each step takes `targets`, the ports the source may connect to, which the caller picks with it.
+
+- `connectCanStart(from, ports, targets)` says whether a connection can start from a port, `connectStart(from, port)` starts one from the keyboard at the port's centre and `connectPress(from, x, y)` from a pointer at its point.
+- `connectMoved(from, targets, x, y, radius)` is the draft a pointer at `x`, `y` makes, snapped to the centre of the nearest target within `radius`, `connectRadius()` (28) screen pixels, and `connectNearest(targets, x, y, radius)` that target.
+- `connectKey(draft, key, ports, targets)` is a `ConnectKey`: an arrow's `to`, the nearest target that way from the one chosen or the source, scored as spatial.contract's `nearestInDirection` scores, where `connectScore(from, to, dx, dy)` scores one port and `connectPick(from, ahead, dx, dy)` picks among ports already ahead, for a caller that filters its own ports; `commit` for Enter or Space with a target; `cancel` for Escape or Tab; and whether it handled the key and prevents its default, Tab's not. `connectTarget(draft, port)` and `connectTargetNone(draft)` point the draft at a port or at none.
+- `connectRole(draft, key, marks)` is a port's part, `"source"`, `"target"`, `"candidate"` or `""`, with `connectMarks(keys)` the targets' keys joined once, so each port's role searches text and takes no list step.
+- `connectMessage(message, fromLabel, toLabel)` is upstream's English for a `ConnectMessage` that `connectMessageOf(type, from, to)` makes, `start`, `target`, `connect` or `cancel`, given the ports' labels.
+
+```contract
+use ConnectDraft, ConnectKey, ConnectPort, connectArrowX, connectArrowY, connectCanStart, connectKey, connectMarked, connectMessage, connectMessageOf, connectMoved, connectPick, connectPortAt, connectPress, connectRadius, connectScore, connectStart, connectTarget, connectTargetNone from "exact-ui-sdk/connect"
+use Viewport, viewportBox, viewportToCanvas from "exact-ui-sdk/viewport"
+use idPart from "exact-ui-sdk/attrs"
+
+shape WirePort
+  key: string
+  node: string
+  side: string
+  label: string
+  x: number
+  y: number
+
+shape Wire
+  from: string
+  to: string
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+
+fn wirePort(p: WirePort): ConnectPort = connectPortAt(p.key, p.x, p.y, 24, 24)
+fn wireCan(from: WirePort, to: WirePort): bool = from.side == "out" and to.side == "in" and from.node != to.node
+fn wireOf(ports: WirePort[], key: string): option<WirePort> = ports.filter(p => p.key == key).at(0)
+fn wireLabel(ports: WirePort[], key: string): string = match wireOf(ports, key) { case some(p) => p.label, case none => key }
+fn wireMarks(ports: WirePort[]): string = `|${ports.map(p => encodeURIComponent(p.key)).join("|")}|`
+fn wireStarts(ports: WirePort[], p: WirePort): bool = connectCanStart(p.key, [wirePort(p)], ports.filter(t => wireCan(p, t)).map(t => wirePort(t)))
+fn wireAhead(src: WirePort, at: WirePort, d: ConnectDraft, t: WirePort, k: string): bool = t.key != d.to and t.key != d.from and wireCan(src, t) and connectScore(wirePort(at), wirePort(t), connectArrowX(k), connectArrowY(k)).ahead > 0
+fn wireSource(ports: WirePort[], d: option<ConnectDraft>): option<WirePort> = match d { case some(c) => wireOf(ports, c.from), case none => none }
+fn wireCandidate(c: ConnectDraft, src: option<WirePort>, marks: string, p: WirePort): bool = c.keyboard ? (match src { case some(s) => wireCan(s, p), case none => false }) : connectMarked(marks, p.key)
+fn wirePart(d: option<ConnectDraft>, src: option<WirePort>, marks: string, p: WirePort): option<string> = match d { case some(c) => c.from == p.key ? some("source") : c.to == p.key ? some("target") : wireCandidate(c, src, marks, p) ? some("candidate") : none, case none => none }
+fn wireCount(wires: Wire[], to: string): number = wires.filter(w => w.to == to).length
+
+component Wires
+  props
+    id: string
+    label: string
+    ports: WirePort[]
+    wires: Wire[]
+    view: Viewport
+    onConnect: action
+    onSay: action
+  state wiDraft: option<ConnectDraft> = none
+  state wiRole: option<ConnectDraft> = none
+  state wiTargets: ConnectPort[] = []
+  state wiMarks = ""
+  state wiPointer = 0 - 1
+  state wiKind = ""
+  state wiFocused = ""
+  state wiAsked: option<ConnectDraft> = none
+  state wiBefore: Wire[] = []
+  action wiShow(next: option<ConnectDraft>)
+    wiDraft = next
+    if (match next { case some(d) => d.from, case none => "" }) != (match wiRole { case some(r) => r.from, case none => "" }) or (match next { case some(d) => d.to, case none => "" }) != (match wiRole { case some(r) => r.to, case none => "" })
+      wiRole = next
+  action wiDown(p: WirePort, e: PointerEvent)
+    let at = viewportToCanvas(view, viewportBox(frame(id)), e.clientX, e.clientY)
+    if e.button == 0 and (match wiDraft { case some(d) => d.keyboard or e.pointerType == wiKind, case none => true })
+      let targets = ports.filter(t => wireCan(p, t))
+      preventDefault()
+      stopPropagation()
+      wiTargets = targets.map(t => wirePort(t))
+      wiMarks = `|${targets.map(t => encodeURIComponent(t.key)).join("|")}|`
+      wiPointer = e.pointerId
+      wiKind = e.pointerType
+      wiShow(some(connectPress(p.key, at.x, at.y)))
+  action wiMove(e: PointerEvent)
+    let at = viewportToCanvas(view, viewportBox(frame(id)), e.clientX, e.clientY)
+    match wiDraft
+      case some(d)
+        if not d.keyboard and e.pointerId == wiPointer and e.pointerType == wiKind
+          wiShow(some(connectMoved(d.from, wiTargets, at.x, at.y, connectRadius() / view.zoom)))
+      case none
+        wiPointer = wiPointer
+  action wiUp(e: PointerEvent)
+    match wiDraft
+      case some(d)
+        if not d.keyboard and e.pointerId == wiPointer and e.pointerType == wiKind
+          wiEnd(d, "drag")
+      case none
+        wiPointer = wiPointer
+  action wiCancel(e: PointerEvent)
+    match wiDraft
+      case some(d)
+        if not d.keyboard and e.pointerId == wiPointer and e.pointerType == wiKind
+          wiShow(none)
+      case none
+        wiPointer = wiPointer
+  action wiEnd(d: ConnectDraft, reason: string)
+    wiShow(none)
+    if d.to != ""
+      wiBefore = wires
+      wiAsked = some(d)
+      onConnect(d.from, d.to, reason)
+  action wiSettled()
+    match wiAsked
+      case some(d)
+        let had = wiBefore.filter(w => w.from == d.from)
+        let made = wires.filter(w => w.from == d.from)
+        let tos = `|${had.map(w => encodeURIComponent(w.to)).join("|")}|`
+        let to = wireCount(made, d.to) > wireCount(had, d.to) ? d.to : (match made.filter(w => not connectMarked(tos, w.to)).at(0) { case some(w) => w.to, case none => "" })
+        if to != ""
+          onSay(connectMessage(connectMessageOf("connect", d.from, to), wireLabel(ports, d.from), wireLabel(ports, to)))
+      case none
+        wiPointer = wiPointer
+    wiAsked = none
+    wiBefore = []
+  action wiStart(p: WirePort)
+    if wireStarts(ports, p)
+      preventDefault()
+      stopPropagation()
+      focus(`${id}-port-${idPart(p.key)}`)
+      wiShow(some(connectStart(p.key, wirePort(p))))
+      onSay(connectMessage(connectMessageOf("start", p.key, ""), p.label, ""))
+  action wiKey(k: string, e: KeyboardEvent)
+    match wiDraft
+      case some(d)
+        if d.keyboard and (connectArrowX(k) != 0 or connectArrowY(k) != 0)
+          preventDefault()
+          stopPropagation()
+          wiArrow(d, k)
+        else if d.keyboard
+          wiKeyed(d, connectKey(d, k, [], []))
+      case none
+        if (k == "Enter" or k == " ") and not e.repeat
+          match wireOf(ports, wiFocused)
+            case some(p)
+              wiStart(p)
+            case none
+              wiPointer = wiPointer
+  action wiArrow(d: ConnectDraft, k: string)
+    let ends = ports.filter(p => p.key == d.from or p.key == d.to)
+    match wireOf(ends, d.from)
+      case some(src)
+        match wireOf(ends, d.to == "" ? d.from : d.to)
+          case some(at)
+            let pool = ports.filter(t => wireAhead(src, at, d, t, k))
+            match connectPick(wirePort(at), pool.map(t => wirePort(t)), connectArrowX(k), connectArrowY(k))
+              case some(c)
+                wiShow(some(connectTarget(d, c)))
+                onSay(connectMessage(connectMessageOf("target", d.from, c.key), "", wireLabel(pool, c.key)))
+              case none
+                wiPointer = wiPointer
+          case none
+            wiPointer = wiPointer
+      case none
+        wiShow(none)
+  action wiKeyed(d: ConnectDraft, r: ConnectKey)
+    if r.prevent
+      preventDefault()
+    if r.handled
+      stopPropagation()
+    if r.commit
+      wiCommit(d)
+    else if r.cancel
+      wiLetGo()
+  action wiCommit(d: ConnectDraft)
+    let ends = ports.filter(p => p.key == d.from or p.key == d.to)
+    match wireOf(ends, d.from)
+      case some(src)
+        match wireOf(ends, d.to)
+          case some(t)
+            if wireCan(src, t)
+              wiEnd(connectTarget(d, wirePort(t)), "connect-key")
+            else
+              wiShow(some(connectTargetNone(d)))
+          case none
+            wiShow(some(connectTargetNone(d)))
+      case none
+        wiShow(none)
+  action wiLetGo()
+    match wiDraft
+      case some(d)
+        wiShow(none)
+        if d.keyboard
+          onSay(connectMessage(connectMessageOf("cancel", d.from, ""), "", ""))
+      case none
+        wiPointer = wiPointer
+  action wiPressed(p: WirePort, e: MouseEvent)
+    if e.clientX == 0 and e.clientY == 0 and wiDraft == none
+      wiStart(p)
+  action wiFocus(key: string)
+    wiFocused = key
+  action wiBlur()
+    wiFocused = ""
+  action wiGone()
+    match wiDraft
+      case some(d)
+        let keys = wireMarks(ports)
+        if not connectMarked(keys, d.from)
+          wiShow(none)
+        else
+          if not d.keyboard
+            let kept = wiTargets.filter(t => connectMarked(keys, t.key))
+            wiTargets = kept
+            wiMarks = `|${kept.map(t => encodeURIComponent(t.key)).join("|")}|`
+          if d.to != "" and not connectMarked(keys, d.to)
+            wiShow(some(connectTargetNone(d)))
+      case none
+        wiPointer = wiPointer
+  task wiSettle when wiAsked != none
+    after(1, wiSettled)
+  task wiPorts key=wireMarks(ports)
+    change(wiGone)
+  view
+    column gap=4
+      column border="1px solid -exact-separator"
+        box id=id testId=id role="group" aria-label=label aria-describedby=`${id}-hint` position="relative" overflow="clip" height=280 touch-action="none" user-select="none" background-color="-exact-fill" key=wiKey
+          box testId=`${id}-world` position="absolute" left=0 top=0 translate=`${view.x}px ${view.y}px` scale=view.zoom transform-origin="0px 0px"
+            for src in [wireSource(ports, wiRole)] key=0
+              svg aria-hidden=true position="absolute" left=0 top=0 width=1 height=1 overflow="visible"
+                for w in wires key=`${w.from}>${w.to}`
+                  line x1=w.x1 y1=w.y1 x2=w.x2 y2=w.y2 stroke="CanvasText" stroke-width=2
+                for d in (match wiDraft { case some(x) => [x], case none => [] }) key=0
+                  line testId=`${id}-draft` x1=(match src { case some(s) => s.x + 12, case none => d.x }) y1=(match src { case some(s) => s.y + 12, case none => d.y }) x2=d.x y2=d.y stroke="AccentColor" stroke-width=2 stroke-dasharray="4 3"
+              for p in ports key=p.key
+                button "" id=`${id}-port-${idPart(p.key)}` testId=`${id}-port-${idPart(p.key)}` aria-label=p.label position="absolute" left=p.x top=p.y width=24 height=24 padding=0 border-radius=12 touch-action="none" data-connect=wirePart(wiRole, src, wiMarks, p) pointerdown=wiDown(p) pointermove=wiMove pointerup=wiUp pointercancel=wiCancel focus=wiFocus(p.key) blur=wiBlur press=wiPressed(p)
+        if wiDraft != none
+          button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=wiLetGo position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+      text "Drag from an output to an input, or focus an output and press Enter, choose an input with the arrows and press Enter again. Escape cancels." id=`${id}-hint` font-size="-exact-footnote"
+```
+
+`Wires` reads its ports from the caller's layout, in canvas units, so nothing is measured but the frame, which each pointer event reads again and `viewportToCanvas` turns the pointer into canvas units with, and the radius is 28 screen pixels at any zoom. A press on an output holds the pointer and stops there, so nothing around it pans, and reads the targets once, as upstream's drag does; while it is drawn, a press of another kind of pointer, such as a mouse while a finger drags, is left alone, as upstream's drag session leaves it, and a press of the same kind starts again, as after a release that never came. The port keeps its element while the connection is drawn and draws its part as `data-connect`, from a copy of the draft that changes only when its source or target does, so a pointer's move evaluates no port again; a drag's candidates are the targets its press read, the keyboard's the ports the source can take as they are now. Letting go on a target asks the caller once through `onConnect`, with the reason `drag`, and a task later announces the connection the caller then holds from that source: the input asked for if the caller's wires to it from there grew, else an input newly wired from there, so a caller that stores another input is heard naming it and a refused connection says nothing, even when the caller stores another wire meanwhile; letting go elsewhere asks nothing. Enter or Space on a focused port starts a connection from it, and so does a press whose event has no position, `clientX` and `clientY` both 0, as an assistive technology's activation and a script's `click()` report, which also moves focus to the source so the keys steer it; a pointer's own click has a position and is left to its press and lift. The arrows choose a target and Enter or Space connects with the reason `connect-key`, each reading the caller's ports as they are at that key, as upstream's keyboard does, so a port moved, swapped in or turned into an output is found as it is now, and Enter connects nothing to a target that can no longer take the connection; Escape or Tab cancels. While a connection is drawn the editor renders a hidden button with `aria-keyshortcuts="Escape"`, which Exact's web host presses for Escape wherever focus is, as upstream's drag listens on the document. A change task keyed on the ports' keys, joined once, so a swap that keeps their count changes it too, ends a connection whose source the caller removes and drops a port it removes from a drag's targets, so the drag neither snaps to it nor connects to it; upstream's drag keeps the targets its press read, and connects to one whose element is gone when the pointer lets go where it was. Each step is announced assertively, as upstream's are, with the labels the caller gave, and the page lists its connections in words beside the lines.
+
+The connect app checks a drag at full and half size, the keyboard, a refused connection, Escape after Tab, a target removed or swapped for another port mid-connection, the keyboard after an input is turned into an output, moved behind the source or swapped for another, the announcement of another input the caller stores and the silence of a refusal while it stores another wire, a mouse pressed while a finger drags, a finger with a second finger pressing, a press with no position after a finger's drag that ends elsewhere or back on its output, after its source leaves under the finger and from focus outside the editor, a drag and the keyboard among 1,000 nodes, 2,000 ports and 2,000 connections, the keyboard alone, with keydowns that no click follows, among 10,000 ports split evenly and among 10,000 with one output and 9,999 inputs, and a drag among 10,000 ports. A keyboard start takes a few list steps a port, an arrow two a port and up to four for each target ahead of it, Enter one a port beside the caller's own, and a press one a port and three a target: the keyboard's start, arrow and Enter held among 11,000 ports with one output, the costliest mix, and 15,000 split evenly, and the start was refused among 12,000 and 18,000; a drag held among 14,000 with one output and 24,000 split evenly, and its press was refused among 20,000 with one output. The supported input is up to 10,000 ports in any mix of outputs and inputs, whose keys each appear once and are well-formed text, placed so that no port covers the window's top-left pixel, where a pointer's click would have the position an activation without a pointer has. The steps, roles and messages answer as upstream's `createConnect` does over a recorded corpus of 889 starts, targets, keys, roles, commits, cancels and drags on boards of up to nine ports, with every kind of rule, refusals and radii of 12 to 48; distances are compared as squares, which agree with upstream's `Math.hypot` except within a rounding of the radius.
+
+Not implemented in `createConnect`:
+
+- ports read from a slot's parts, where the caller lists them with their boxes and picks the targets with its own rule
+
 ## Preview a choice before keeping it
 
 Upstream's `createPreview` keeps a preview beside the chosen value, so the page shows the preview while there is one and the value otherwise, and choosing is a step of its own. In Exact the caller keeps both, and a component reports each preview through an action prop, as `PreviewPicker` does for a group of radio buttons: `previewShows(key, value, disabled)` is upstream's rule, nothing for the chosen option or a disabled one.
@@ -6496,6 +6899,213 @@ Contract's `PointerEvent` has no `width` and `height` and its events no `isTrust
 
 Upstream's `createController` is a handle, made outside any component and passed in, whose methods call the attached instance's api, such as a countdown's `start(30)`, `stop()` and `left()`. A Contract caller already holds the state such methods change, so its own actions are the methods, and its state the reads: the change app's countdown shows the `left` and `running` its caller keeps, the caller's Start 30 and Stop buttons set them and its timer ticks them, with the reasons `"imperative"` and `"timeout"`, and a read answers what the caller holds. There is nothing to attach before a method can run or to detach once the component leaves. The supported input is a component whose state its caller holds; one that keeps its own state can't be driven this way.
 
+## Log the changes on a page
+
+Upstream's `observe` reports every change to a ui-sdk component on the page in one stream, from a registry its components join as they are made, with the component, its label, the key, the value before and after, the reason and the source. A Contract page hears its components' changes through the action props it binds, so a log is the page's own: each handler writes an `Observed` record before it keeps the value. A handler that refuses a change writes nothing, as upstream leaves out a change the app cancels, and one for a component its caller controls writes when the change is asked for. A slider's drag is one record when it commits, logged from `onCommit` with the value last committed, and every step is a record when the page logs from `onChange` instead, without its commit, as upstream's `live` does. A value set from code is a record as it changes, from the value the slider shows then, and a set to the value it already has is none; the next commit starts from it, and is a record only if a step came before it, as upstream's registry settles only the steps it holds: an arrow held from 20 to 21, a set to 50 and the arrow's lift are the records 21 to 50 and 50 to 50, while a set with no step around it is the one record. The page writes `"[redacted]"` for a password field's value, and for every value of a field inside a region it marks secret: `TaxRegion` stands for upstream's `data-agent-secret` region: it provides `secretRegion` to the field it renders, whose `inject` hands it to the handler, so the same field logs its values once the region is unmarked. Exact resolves an `inject` from the component that writes the use, so a region provides it to the fields in its own view, not to a slot's, and its element needs no mark, since Exact's agent reads none; a page that wants upstream's attribute on it declares `agent-secret` among its app.json `data` words and writes it. The page logs only the handlers it chooses, such as those of one panel, and stops by a state it keeps. This package's components pass their next value alone, so a record has a reason and a source only for a component that passes `changeDetails` (change.contract), as `PressButton` does.
+
+```contract
+use Checkbox from "exact-ui-sdk/checkbox"
+use Slider from "exact-ui-sdk/slider"
+use PasswordInput from "exact-ui-sdk/password-input"
+use Label from "exact-ui-sdk/label"
+use ChangeDetails, PressInput, changeDetails, changeSource, pressInput, pressKeyDown, pressPointerDown, pressSource from "exact-ui-sdk/change"
+
+shape Observed
+  at: number
+  component: string
+  id: string
+  label: string
+  key: string
+  value: string
+  previous: string
+  reason: string
+  source: string
+
+fn observed(component: string, id: string, label: string, key: string, value: string, previous: string, reason: string, source: string): Observed = Observed(at=0, component=component, id=id, label=label, key=key, value=value, previous=previous, reason=reason, source=source)
+fn observedText(c: Observed): string = `${c.label}: ${c.key} ${c.previous} to ${c.value} (${c.reason == "" ? "-" : c.reason}, ${c.source == "" ? "-" : c.source})`
+
+component PressButton
+  props
+    id: string
+    label: string
+    toggle: bool
+    pressed: bool
+    onPress: action
+  state pbPress = pressInput()
+  action pbDown(e: PointerEvent)
+    pbPress = pressPointerDown(e.pointerType)
+  action pbKey(k: string)
+    pbPress = pressKeyDown(pbPress, k)
+  action pbPressed()
+    let source = pressSource(pbPress)
+    pbPress = pressInput()
+    onPress(changeDetails("press", source, ""))
+  view
+    if toggle
+      button label id=id testId=id aria-pressed=pressed pointerdown=pbDown key=pbKey press=pbPressed
+    else
+      button label id=id testId=id pointerdown=pbDown key=pbKey press=pbPressed
+
+component TaxRegion
+  props
+    id: string
+    marked: bool
+    tax: string
+    onTax: action
+  provide
+    secretRegion = marked
+  view
+    column id=id testId=id gap=4
+      TaxField(value=tax, onInput=onTax)
+
+component TaxField
+  props
+    value: string
+    onInput: action
+  inject
+    secretRegion: bool
+  action tfTyped(next: string)
+    onInput(next, secretRegion)
+  view
+    column gap=4
+      Label(id="tax-label", control="tax", label="Tax ID", disabled=false)
+      input id="tax" testId="tax" aria-labelledby="tax-label" value=value input=tfTyped min-width=0
+
+component ObservePage
+  state digest = false
+  state volume = 20
+  state committed = 20
+  state stepped = false
+  state secret = ""
+  state tax = ""
+  state marked = true
+  state notify = false
+  state status = "Not saved"
+  state saving = ""
+  state log: Observed[] = []
+  state live = false
+  state stopped = false
+  state locked = false
+  state within = false
+  state revealed = false
+  state submits = 0
+  action heard(c: Observed, inSettings: bool)
+    if not stopped and (inSettings or not within)
+      log = log.concat([Observed(c, at=log.length)])
+  action digestChanged(next: bool)
+    if not locked
+      heard(observed("checkbox", "digest", "Send a weekly digest", "checked", `${next}`, `${digest}`, "", ""), true)
+      digest = next
+  action volumeChanged(next: number)
+    if live
+      heard(observed("slider", "volume-thumb", "Volume", "value", `${next}`, `${volume}`, "", ""), false)
+    stepped = true
+    volume = next
+  action volumeCommitted(next: number)
+    if not live and stepped
+      heard(observed("slider", "volume-thumb", "Volume", "value", `${next}`, `${committed}`, "", ""), false)
+    stepped = false
+    committed = next
+  action secretTyped(next: string)
+    heard(observed("password-input", "password", "Password", "value", "[redacted]", "[redacted]", "", ""), true)
+    secret = next
+  action taxTyped(next: string, hidden: bool)
+    heard(observed("input", "tax", "Tax ID", "value", hidden ? "[redacted]" : next, hidden ? "[redacted]" : tax, "", ""), true)
+    tax = next
+  action notifyChanged(d: ChangeDetails)
+    heard(observed("toggle", "notify", "Notify me", "pressed", `${not notify}`, `${notify}`, d.reason, d.source), true)
+    notify = not notify
+  action saved(d: ChangeDetails)
+    if saving == ""
+      heard(observed("status", "status", "Status", "value", "Saving", status, d.reason, d.source), true)
+      status = "Saving"
+      saving = d.source
+  action finished()
+    heard(observed("status", "status", "Status", "value", "Saved", status, "save", changeSource("save", "", saving)), true)
+    status = "Saved"
+    saving = ""
+  action volumeSet()
+    if volume != 50
+      heard(observed("slider", "volume-thumb", "Volume", "value", "50", `${volume}`, "imperative", changeSource("imperative", "", "")), false)
+      volume = 50
+      committed = 50
+  action shown(id: string)
+    scrollIntoView(id)
+    focus(id)
+  action revealedChanged(next: bool)
+    revealed = next
+  action submitted()
+    submits = submits + 1
+  action markToggled()
+    marked = not marked
+  action liveToggled()
+    live = not live
+  action stopToggled()
+    stopped = not stopped
+  action lockToggled()
+    locked = not locked
+  action withinToggled()
+    within = not within
+  task savingTask when saving != ""
+    after(300, finished)
+  view
+    column gap=12 testId="observe-page"
+      column gap=8 id="settings" testId="observe-settings" role="group" aria-label="Settings"
+        Checkbox(id="digest", label="Send a weekly digest", hint="", error="", checked=digest, disabled=false, onChange=digestChanged)
+        PasswordInput(id="password", label="Password", hint="", error="", value=secret, visible=revealed, toggleLabel="Show password", autocomplete="new-password", disabled=false, readOnly=false, onInput=secretTyped, onVisibleChange=revealedChanged, onSubmit=submitted)
+        TaxRegion(id="tax-region", marked=marked, tax=tax, onTax=taxTyped)
+        PressButton(id="notify", label="Notify me", toggle=true, pressed=notify, onPress=notifyChanged)
+        row gap=8 align-items="center"
+          PressButton(id="save", label="Save", toggle=false, pressed=false, onPress=saved)
+          text status id="status" testId="observe-status" tabindex=-1
+      column gap=8 role="group" aria-label="Sound"
+        Slider(id="volume", label="Volume", hint="", value=volume, min=0, max=100, step=1, largeStep=10, format="decimal", orientation="horizontal", direction="ltr", disabled=false, readOnly=false, onChange=volumeChanged, onCommit=volumeCommitted)
+      row gap=8 flex-wrap="wrap"
+        button "Set the volume to 50" testId="observe-fifty" press=volumeSet
+        button (marked ? "Unmark the tax ID" : "Mark the tax ID secret") testId="observe-mark" press=markToggled
+        button (live ? "Report commits" : "Report every step") testId="observe-live" press=liveToggled
+        button (stopped ? "Start the log" : "Stop the log") testId="observe-stop" press=stopToggled
+        button (locked ? "Unlock the digest" : "Lock the digest") testId="observe-lock" press=lockToggled
+        button (within ? "Every part of the page" : "Only the settings") testId="observe-within" press=withinToggled
+      column gap=4 testId="observe-log"
+        text `${log.length}` testId="observe-count"
+        for c, i in log key=c.at
+          row gap=8 align-items="center"
+            text observedText(c) testId=`observe-entry-${i}`
+            button "Show" aria-label=`Show ${c.label}` testId=`observe-show-${i}` press=shown(c.id)
+```
+
+The observe app checks a checkbox's press, a slider's drag committed and reported step by step, a value set from code while an arrow is held and the commit that follows it, a value set from code twice, a refused change, a stopped log, one record for one input of a password, a field in a region marked secret and then unmarked, a press by the keyboard and by a mouse, Show on a toggle's, a status's and a slider's entry, and a log of one panel.
+
+### Find a changed component's element
+
+Upstream's `elementOf(ref)` finds a component's element by the ref `observe` gives it. A page names each component by the `id` of the element that takes its focus, so a record keeps that `id`, and `scrollIntoView(id)` and `focus(id)` reach the element: a slider's record keeps its thumb's, `volume-thumb`, as the slider's own `id` names a group that takes no focus, and the status text has an `id` of its own and `tabindex` -1, so the log's Show button brings Notify me, the status or the volume's thumb into view and focuses it.
+
+### Keep a press's source after a wait
+
+Upstream's `withSource(source, fn)` gives the changes `fn` makes a press's source once the press is over, such as a save that awaits a request. A Contract action that waits keeps the press's source in its state until the wait ends and passes it as `cause` to `changeSource` for the change it makes then: the observe app's Save, pressed with the keyboard, logs the status it sets 300 ms later with the source `keyboard`, while a mouse press on Notify me during the wait keeps its own.
+
+Not implemented in `observe`:
+
+- one stream of every component's changes without binding each: a page logs from the action props it binds
+- the reason and the source of a change inside this package's components, whose action props pass the next value alone
+- changes an agent makes, reported with the source `agent` and the ref the agent's snapshot gives, and the agent's own subscription to them ([exact-requests](exact-requests.md))
+
+Not implemented in `elementOf`:
+
+- the element of a ref the agent's snapshot gives, where a page finds its components by their `id`
+
+Not implemented in `withSource`:
+
+- the source `agent` for the changes an agent's press causes ([exact-requests](exact-requests.md))
+- a source set around code that presses an element, as `withSource("keyboard", () => el.click())` does: a press reads the pointer or the key behind it, and one with neither reads as virtual
+
+Not implemented in `@ui-sdk/core/observe`:
+
+- one stream of every component's changes without binding each: a page logs from the action props it binds
+- the reason and the source of a change inside this package's components, whose action props pass the next value alone
+- changes an agent makes, reported with the source `agent` and the ref the agent's snapshot gives ([exact-requests](exact-requests.md))
+
 ## Undo and redo
 
 [undo.contract](undo.contract) is upstream's `createUndoStack` as values. An `UndoStack` holds its steps, the one shown and the group of the last edit; `undoStack(initial)` starts one, `undoRecord(stack, state, group, time)` records the state after an edit with upstream's defaults, a limit of 100 steps and a group delay of 500 ms, and `undoRecordWith(stack, state, group, time, limit, groupDelay)` with the caller's, which it reads at each edit, as upstream's options given as a getter are. Edits of one `group` join a step while each comes less than `groupDelay` milliseconds after the last, an edit with the group `""` is a step of its own, and the limit drops the oldest steps. `undoSeal(stack)` ends the group, as a caller does when focus leaves the field; `undoUndo(stack)` and `undoRedo(stack)` step back and forward, and `undoShown(stack)` is the state to show; `undoCanUndo(stack)` and `undoCanRedo(stack)` say whether there is a step to go to, so a caller disables its buttons by them and shows `undoShown` only after a step it could take, as upstream's `undo()` returns `undefined` at the first step. A new edit after undoing drops what was undone. Upstream's `map(update)` is the caller's own copy, `UndoStack(stack, entries=stack.entries.map(e => …))`, which adds no step, and `reset(state)` is `undoStack(state)`.
@@ -7480,7 +8090,7 @@ pnpm --filter @musefunnel/calliope run test:web
 
 For a standalone SDK checkout, set `EXACT` to the prepared Expo Exact checkout and run `bun test-web.mjs` from the package directory. Each fixture imports its subject by package name in an isolated temporary app. The harness writes the app's app.json; a fixture that holds an app.json of its own gives it its `data` list, the `data-*` words its pages write, as the attrs app's does. `--fixture <directory>` names the app to run, a directory holding `app.contract`, and defaults to `test`; a directory without one runs, in name order, each directory in it that has one, so the SDK's `test:web` runs every app under [test/](test) and Calliope's runs its one `test` app.
 
-The SDK's tests live in one small Exact app for each component or helper file, `test/<file>/` (accordion, alert-dialog, announce, area, attrs, auto-scroll, autocomplete, avatar, button, calendar, carousel, cell-range, change, checkbox, collapsible, color-math, color-picker, combobox, command, date, date-input, date-picker, dialog, drag, drawer, field, file-input, focus, grid-focus, hold, hover-card, image-cropper, input, input-hints, input-history, label, lasso, listbox, locale, menu, menubar, meter, move, navigation-menu, nested-navigation-menu, number, number-input, otp-input, pagination, password-input, popover, preferences, progress, radio, rating, reorder, resizable, resize, roving, scroll-area, segmented-control, select, selection, separator, shortcuts, slider, spans, spatial, swipe-actions, switch, tabs, text-match, textarea, time-input, timeline, toast, toggle, token-input, toolbar, tooltip, transfer, tree, tree-collection, tree-reorder, trigger-menu, typeahead, undo and waterfall), and in `test/together/`; `test/preferences-server/` holds the colour scheme recipe and `test/popover-server/` the sheet recipe, each on a `render=request` route, which their checks render on the server through Exact's host/web-js/render.mjs `pageServer`, apart from the browser; `test/popup-recipes/` holds the popup, backdrop, position, arrow and layer recipes and `test/popup-reasons/` the task and people recipes, whose callers hear each change with its reason, apart from the popover app so that each app's files stay small; `test/long-lists/` holds the virtualized list and log recipes, `test/listbox-recipes/` the highlight recipe over Combobox, Listbox and VirtualizedListbox, `test/list-editing/` the wheel and editing recipes, `test/drag-preview/` the recipe of a dragged copy, and `test/preview/` the recipe of a preview before a choice. Each app has its own root component holding only its pages' state and their own timers, such as the toast pages' promise that settles after 300 ms, while the SDK's ToastRegion, Announcements, TooltipGroup, HoverCardGroup, NavigationMenuGroup and NavigationSubmenuGroup run their own clocks, plus its web tests in `app.test.contract`, its accessibility checks in `app.ax.mjs` and only the assets, string tables and corpora they use. The apps import the SDK through package subpaths, `exact-ui-sdk/<file>` from the `exports` in [package.json](package.json), so each compiles only the files it reaches; `together` imports 295 names, at least one from every file, from `exact-ui-sdk` itself, so index.contract compiles there and a re-export dropped from among them breaks its build. A test or check lives in the app of the component, helper or entry point that compatibility.json lists it under, or that its name starts with when none does; a recipe's live in the app of the file its section works with, input-history for `isComposing`, grid-focus for `byCell` and locale for `pageLocale` and `userLocale`, preferences for the storage, preference, colour scheme, viewport and pointer kind recipes, attrs for the component, element, live state, direct attribute and CSS recipes, whose examples use attrs.contract's helpers, change for the change, commit, dispatch, source and controller recipes, popup-recipes for the popup, backdrop, position, arrow and layer recipes and popup-reasons for the task and people recipes, whose examples use popover.contract's placement functions, popover-server for the sheet recipe's page rendered for each request, cell-range for `byCellRange`, long-lists for `createVirtualizer` and `createStickToBottom`, listbox-recipes for `createListbox`, list-editing for `bindScrollPicker` and `createInlineEdit`, reorder for `settleDraft`, drag-preview for `bindDragPreview` and preview for `createPreview`; one listed under several lives in the app of the one whose file imports the others' files, as Field imports Input, or in the app of the file that defines them all, and otherwise in `together`. An app holds every page its tests open and compiles whatever those pages render, so toast's app also compiles Dialog and Button, dialog's holds fields, radio groups, alert dialogs and OTP inputs in its dialogs, and the alert-dialog, button, field, input, label and otp-input apps, whose tests start on the first page, render it whole as the single fixture did: every page button, then a question queue, a sign-in form with its dialogs and command buttons, code inputs and labelled controls, then the last action; so those six apps compile the same six files, alert-dialog, button, field, input, label and otp-input, and the field app Radio too. The other apps' first page holds only their own page buttons and the last action. Only the toast app and `together` render the toast region, empty until a toast is shown; the checks and tests of the other apps were read for any outcome an empty region could change (a lookup, a count, a findings or tree read, a Tab sequence or a live-region query), and none was found. `together` holds what reads several components' pages at once: the same whole first page, for the at-rest accessibility check, the largest-text check over it, the Field and OTP Input label checks and Field and Button driven by role; the dialog opened from a menu; and the check of console and page errors. A check's `wait(ms)` moves the driver's clock 16 ms at a time, so successive ticks of one frame task, 1000/60 ms apart, fall in separate steps and reach the page in tasks of their own, as a browser's frames do; writes that different tasks or timers make within one 16 ms step still share a task. One `clock +<ms>` jump commits every tick inside it in one task unless a request in flight makes it wait, as Exact's agent docs say, so a page's MutationObserver sees only the last of the writes within it: with the whole jump taken at once, the toast app's announcement checks, whose region one frame task clears and writes again 100 ms later, heard only the last text, and carousel and waterfall checks failed too (`AgentClockFrames` in the [Exact knowledge](../knowledge/exact.md)).
+The SDK's tests live in one small Exact app for each component or helper file, `test/<file>/` (accordion, alert-dialog, announce, area, attrs, auto-scroll, autocomplete, avatar, button, calendar, carousel, cell-range, change, checkbox, collapsible, color-math, color-picker, combobox, command, connect, date, date-input, date-picker, dialog, drag, drawer, field, file-input, focus, grid-focus, hold, hover-card, image-cropper, input, input-hints, input-history, label, lasso, listbox, locale, menu, menubar, meter, move, navigation-menu, nested-navigation-menu, number, number-input, otp-input, pagination, password-input, popover, preferences, progress, radio, rating, reorder, resizable, resize, roving, scroll-area, segmented-control, select, selection, separator, shortcuts, slider, spans, spatial, swipe-actions, switch, tabs, text-match, textarea, time-input, timeline, toast, toggle, token-input, toolbar, tooltip, transfer, tree, tree-collection, tree-reorder, trigger-menu, typeahead, undo, viewport and waterfall), and in `test/together/`; `test/preferences-server/` holds the colour scheme recipe and `test/popover-server/` the sheet recipe, each on a `render=request` route, which their checks render on the server through Exact's host/web-js/render.mjs `pageServer`, apart from the browser; `test/popup-recipes/` holds the popup, backdrop, position, arrow and layer recipes and `test/popup-reasons/` the task and people recipes, whose callers hear each change with its reason, apart from the popover app so that each app's files stay small; `test/long-lists/` holds the virtualized list and log recipes, `test/listbox-recipes/` the highlight recipe over Combobox, Listbox and VirtualizedListbox, `test/list-editing/` the wheel and editing recipes, `test/drag-preview/` the recipe of a dragged copy, `test/preview/` the recipe of a preview before a choice, and `test/observe/` the recipe of a log of a page's changes. Each app has its own root component holding only its pages' state and their own timers, such as the toast pages' promise that settles after 300 ms, while the SDK's ToastRegion, Announcements, TooltipGroup, HoverCardGroup, NavigationMenuGroup and NavigationSubmenuGroup run their own clocks, plus its web tests in `app.test.contract`, its accessibility checks in `app.ax.mjs` and only the assets, string tables and corpora they use. The apps import the SDK through package subpaths, `exact-ui-sdk/<file>` from the `exports` in [package.json](package.json), so each compiles only the files it reaches; `together` imports 307 names, at least one from every file, from `exact-ui-sdk` itself, so index.contract compiles there and a re-export dropped from among them breaks its build. A test or check lives in the app of the component, helper or entry point that compatibility.json lists it under, or that its name starts with when none does; a recipe's live in the app of the file its section works with, input-history for `isComposing`, grid-focus for `byCell` and locale for `pageLocale` and `userLocale`, preferences for the storage, preference, colour scheme, viewport and pointer kind recipes, attrs for the component, element, live state, direct attribute and CSS recipes, whose examples use attrs.contract's helpers, change for the change, commit, dispatch, source and controller recipes, popup-recipes for the popup, backdrop, position, arrow and layer recipes and popup-reasons for the task and people recipes, whose examples use popover.contract's placement functions, popover-server for the sheet recipe's page rendered for each request, cell-range for `byCellRange`, long-lists for `createVirtualizer` and `createStickToBottom`, listbox-recipes for `createListbox`, list-editing for `bindScrollPicker` and `createInlineEdit`, reorder for `settleDraft`, drag-preview for `bindDragPreview` and preview for `createPreview`; one listed under several lives in the app of the one whose file imports the others' files, as Field imports Input, or in the app of the file that defines them all, and otherwise in `together`. An app holds every page its tests open and compiles whatever those pages render, so toast's app also compiles Dialog and Button, dialog's holds fields, radio groups, alert dialogs and OTP inputs in its dialogs, and the alert-dialog, button, field, input, label and otp-input apps, whose tests start on the first page, render it whole as the single fixture did: every page button, then a question queue, a sign-in form with its dialogs and command buttons, code inputs and labelled controls, then the last action; so those six apps compile the same six files, alert-dialog, button, field, input, label and otp-input, and the field app Radio too. The other apps' first page holds only their own page buttons and the last action. Only the toast app and `together` render the toast region, empty until a toast is shown; the checks and tests of the other apps were read for any outcome an empty region could change (a lookup, a count, a findings or tree read, a Tab sequence or a live-region query), and none was found. `together` holds what reads several components' pages at once: the same whole first page, for the at-rest accessibility check, the largest-text check over it, the Field and OTP Input label checks and Field and Button driven by role; the dialog opened from a menu; and the check of console and page errors. A check's `wait(ms)` moves the driver's clock 16 ms at a time, so successive ticks of one frame task, 1000/60 ms apart, fall in separate steps and reach the page in tasks of their own, as a browser's frames do; writes that different tasks or timers make within one 16 ms step still share a task. One `clock +<ms>` jump commits every tick inside it in one task unless a request in flight makes it wait, as Exact's agent docs say, so a page's MutationObserver sees only the last of the writes within it: with the whole jump taken at once, the toast app's announcement checks, whose region one frame task clears and writes again 100 ms later, heard only the last text, and carousel and waterfall checks failed too (`AgentClockFrames` in the [Exact knowledge](../knowledge/exact.md)).
 
 Some examples in this README are checked as written: an app whose directory holds a `readme-snippets.json`, a list of `{ "section", "block" }` naming a section's heading and the example's place in it from 0, holds each such example's lines, apart from its `use` lines, unchanged in its `app.contract`, with every name the example's `use` lines import, and `catalog:check` refuses a README or an app in which they differ ([readme-snippets.mjs](readme-snippets.mjs)). `test/readme-lists/` holds this way the examples of editing in place, the wheel, a log that follows its end, selection, the lasso, the cell range and copying and pasting cells, and its checks drive them; the drag, reorder, tree-reorder, transfer, auto-scroll, drag-preview, move, resize, swipe-actions, area, spans and preview apps hold the example of their own section, and the hold app those of pressing and holding and of repeating while held, and drive them.
 

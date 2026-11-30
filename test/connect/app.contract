@@ -1,0 +1,363 @@
+use ConnectDraft, ConnectKey, ConnectPort, connectArrowX, connectArrowY, connectCanStart, connectKey, connectMarked, connectMarks, connectMessage, connectMessageOf, connectMoved, connectOf, connectPick, connectPortAt, connectPress, connectRadius, connectRole, connectScore, connectStart, connectTarget, connectTargetNone from "exact-ui-sdk/connect"
+use Viewport, viewport, viewportBox, viewportToCanvas from "exact-ui-sdk/viewport"
+use idPart from "exact-ui-sdk/attrs"
+use Announcements, Announcer, announce, announcer from "exact-ui-sdk/announce"
+
+component Fixture
+  state page = "all"
+  state said = announcer()
+  action showPage(name: string)
+    page = name
+  action say(text: string)
+    said = announce(said, text, "assertive", performanceNow())
+  action heard(next: Announcer)
+    said = next
+  view
+    column testId="page-root"
+      Announcements(id="connect-announcements", announcer=said, onChange=heard)
+      if page == "connect"
+        ConnectPage(onSay=say)
+      else if page == "connect-corpus"
+        CorpusPage()
+      else
+        button "Connect page" testId="page-connect" press=showPage("connect")
+        button "Connect corpus page" testId="page-connect-corpus" press=showPage("connect-corpus")
+
+shape WirePort
+  key: string
+  node: string
+  side: string
+  label: string
+  x: number
+  y: number
+
+shape Wire
+  from: string
+  to: string
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+
+fn wirePort(p: WirePort): ConnectPort = connectPortAt(p.key, p.x, p.y, 24, 24)
+fn wireCan(from: WirePort, to: WirePort): bool = from.side == "out" and to.side == "in" and from.node != to.node
+fn wireOf(ports: WirePort[], key: string): option<WirePort> = ports.filter(p => p.key == key).at(0)
+fn wireLabel(ports: WirePort[], key: string): string = match wireOf(ports, key) { case some(p) => p.label, case none => key }
+fn wireMarks(ports: WirePort[]): string = `|${ports.map(p => encodeURIComponent(p.key)).join("|")}|`
+fn wireStarts(ports: WirePort[], p: WirePort): bool = connectCanStart(p.key, [wirePort(p)], ports.filter(t => wireCan(p, t)).map(t => wirePort(t)))
+fn wireAhead(src: WirePort, at: WirePort, d: ConnectDraft, t: WirePort, k: string): bool = t.key != d.to and t.key != d.from and wireCan(src, t) and connectScore(wirePort(at), wirePort(t), connectArrowX(k), connectArrowY(k)).ahead > 0
+fn wireSource(ports: WirePort[], d: option<ConnectDraft>): option<WirePort> = match d { case some(c) => wireOf(ports, c.from), case none => none }
+fn wireCandidate(c: ConnectDraft, src: option<WirePort>, marks: string, p: WirePort): bool = c.keyboard ? (match src { case some(s) => wireCan(s, p), case none => false }) : connectMarked(marks, p.key)
+fn wirePart(d: option<ConnectDraft>, src: option<WirePort>, marks: string, p: WirePort): option<string> = match d { case some(c) => c.from == p.key ? some("source") : c.to == p.key ? some("target") : wireCandidate(c, src, marks, p) ? some("candidate") : none, case none => none }
+fn wireCount(wires: Wire[], to: string): number = wires.filter(w => w.to == to).length
+
+component Wires
+  props
+    id: string
+    label: string
+    ports: WirePort[]
+    wires: Wire[]
+    view: Viewport
+    onConnect: action
+    onSay: action
+  state wiDraft: option<ConnectDraft> = none
+  state wiRole: option<ConnectDraft> = none
+  state wiTargets: ConnectPort[] = []
+  state wiMarks = ""
+  state wiPointer = 0 - 1
+  state wiKind = ""
+  state wiFocused = ""
+  state wiAsked: option<ConnectDraft> = none
+  state wiBefore: Wire[] = []
+  action wiShow(next: option<ConnectDraft>)
+    wiDraft = next
+    if (match next { case some(d) => d.from, case none => "" }) != (match wiRole { case some(r) => r.from, case none => "" }) or (match next { case some(d) => d.to, case none => "" }) != (match wiRole { case some(r) => r.to, case none => "" })
+      wiRole = next
+  action wiDown(p: WirePort, e: PointerEvent)
+    let at = viewportToCanvas(view, viewportBox(frame(id)), e.clientX, e.clientY)
+    if e.button == 0 and (match wiDraft { case some(d) => d.keyboard or e.pointerType == wiKind, case none => true })
+      let targets = ports.filter(t => wireCan(p, t))
+      preventDefault()
+      stopPropagation()
+      wiTargets = targets.map(t => wirePort(t))
+      wiMarks = `|${targets.map(t => encodeURIComponent(t.key)).join("|")}|`
+      wiPointer = e.pointerId
+      wiKind = e.pointerType
+      wiShow(some(connectPress(p.key, at.x, at.y)))
+  action wiMove(e: PointerEvent)
+    let at = viewportToCanvas(view, viewportBox(frame(id)), e.clientX, e.clientY)
+    match wiDraft
+      case some(d)
+        if not d.keyboard and e.pointerId == wiPointer and e.pointerType == wiKind
+          wiShow(some(connectMoved(d.from, wiTargets, at.x, at.y, connectRadius() / view.zoom)))
+      case none
+        wiPointer = wiPointer
+  action wiUp(e: PointerEvent)
+    match wiDraft
+      case some(d)
+        if not d.keyboard and e.pointerId == wiPointer and e.pointerType == wiKind
+          wiEnd(d, "drag")
+      case none
+        wiPointer = wiPointer
+  action wiCancel(e: PointerEvent)
+    match wiDraft
+      case some(d)
+        if not d.keyboard and e.pointerId == wiPointer and e.pointerType == wiKind
+          wiShow(none)
+      case none
+        wiPointer = wiPointer
+  action wiEnd(d: ConnectDraft, reason: string)
+    wiShow(none)
+    if d.to != ""
+      wiBefore = wires
+      wiAsked = some(d)
+      onConnect(d.from, d.to, reason)
+  action wiSettled()
+    match wiAsked
+      case some(d)
+        let had = wiBefore.filter(w => w.from == d.from)
+        let made = wires.filter(w => w.from == d.from)
+        let tos = `|${had.map(w => encodeURIComponent(w.to)).join("|")}|`
+        let to = wireCount(made, d.to) > wireCount(had, d.to) ? d.to : (match made.filter(w => not connectMarked(tos, w.to)).at(0) { case some(w) => w.to, case none => "" })
+        if to != ""
+          onSay(connectMessage(connectMessageOf("connect", d.from, to), wireLabel(ports, d.from), wireLabel(ports, to)))
+      case none
+        wiPointer = wiPointer
+    wiAsked = none
+    wiBefore = []
+  action wiStart(p: WirePort)
+    if wireStarts(ports, p)
+      preventDefault()
+      stopPropagation()
+      focus(`${id}-port-${idPart(p.key)}`)
+      wiShow(some(connectStart(p.key, wirePort(p))))
+      onSay(connectMessage(connectMessageOf("start", p.key, ""), p.label, ""))
+  action wiKey(k: string, e: KeyboardEvent)
+    match wiDraft
+      case some(d)
+        if d.keyboard and (connectArrowX(k) != 0 or connectArrowY(k) != 0)
+          preventDefault()
+          stopPropagation()
+          wiArrow(d, k)
+        else if d.keyboard
+          wiKeyed(d, connectKey(d, k, [], []))
+      case none
+        if (k == "Enter" or k == " ") and not e.repeat
+          match wireOf(ports, wiFocused)
+            case some(p)
+              wiStart(p)
+            case none
+              wiPointer = wiPointer
+  action wiArrow(d: ConnectDraft, k: string)
+    let ends = ports.filter(p => p.key == d.from or p.key == d.to)
+    match wireOf(ends, d.from)
+      case some(src)
+        match wireOf(ends, d.to == "" ? d.from : d.to)
+          case some(at)
+            let pool = ports.filter(t => wireAhead(src, at, d, t, k))
+            match connectPick(wirePort(at), pool.map(t => wirePort(t)), connectArrowX(k), connectArrowY(k))
+              case some(c)
+                wiShow(some(connectTarget(d, c)))
+                onSay(connectMessage(connectMessageOf("target", d.from, c.key), "", wireLabel(pool, c.key)))
+              case none
+                wiPointer = wiPointer
+          case none
+            wiPointer = wiPointer
+      case none
+        wiShow(none)
+  action wiKeyed(d: ConnectDraft, r: ConnectKey)
+    if r.prevent
+      preventDefault()
+    if r.handled
+      stopPropagation()
+    if r.commit
+      wiCommit(d)
+    else if r.cancel
+      wiLetGo()
+  action wiCommit(d: ConnectDraft)
+    let ends = ports.filter(p => p.key == d.from or p.key == d.to)
+    match wireOf(ends, d.from)
+      case some(src)
+        match wireOf(ends, d.to)
+          case some(t)
+            if wireCan(src, t)
+              wiEnd(connectTarget(d, wirePort(t)), "connect-key")
+            else
+              wiShow(some(connectTargetNone(d)))
+          case none
+            wiShow(some(connectTargetNone(d)))
+      case none
+        wiShow(none)
+  action wiLetGo()
+    match wiDraft
+      case some(d)
+        wiShow(none)
+        if d.keyboard
+          onSay(connectMessage(connectMessageOf("cancel", d.from, ""), "", ""))
+      case none
+        wiPointer = wiPointer
+  action wiPressed(p: WirePort, e: MouseEvent)
+    if e.clientX == 0 and e.clientY == 0 and wiDraft == none
+      wiStart(p)
+  action wiFocus(key: string)
+    wiFocused = key
+  action wiBlur()
+    wiFocused = ""
+  action wiGone()
+    match wiDraft
+      case some(d)
+        let keys = wireMarks(ports)
+        if not connectMarked(keys, d.from)
+          wiShow(none)
+        else
+          if not d.keyboard
+            let kept = wiTargets.filter(t => connectMarked(keys, t.key))
+            wiTargets = kept
+            wiMarks = `|${kept.map(t => encodeURIComponent(t.key)).join("|")}|`
+          if d.to != "" and not connectMarked(keys, d.to)
+            wiShow(some(connectTargetNone(d)))
+      case none
+        wiPointer = wiPointer
+  task wiSettle when wiAsked != none
+    after(1, wiSettled)
+  task wiPorts key=wireMarks(ports)
+    change(wiGone)
+  view
+    column gap=4
+      column border="1px solid -exact-separator"
+        box id=id testId=id role="group" aria-label=label aria-describedby=`${id}-hint` position="relative" overflow="clip" height=280 touch-action="none" user-select="none" background-color="-exact-fill" key=wiKey
+          box testId=`${id}-world` position="absolute" left=0 top=0 translate=`${view.x}px ${view.y}px` scale=view.zoom transform-origin="0px 0px"
+            for src in [wireSource(ports, wiRole)] key=0
+              svg aria-hidden=true position="absolute" left=0 top=0 width=1 height=1 overflow="visible"
+                for w in wires key=`${w.from}>${w.to}`
+                  line x1=w.x1 y1=w.y1 x2=w.x2 y2=w.y2 stroke="CanvasText" stroke-width=2
+                for d in (match wiDraft { case some(x) => [x], case none => [] }) key=0
+                  line testId=`${id}-draft` x1=(match src { case some(s) => s.x + 12, case none => d.x }) y1=(match src { case some(s) => s.y + 12, case none => d.y }) x2=d.x y2=d.y stroke="AccentColor" stroke-width=2 stroke-dasharray="4 3"
+              for p in ports key=p.key
+                button "" id=`${id}-port-${idPart(p.key)}` testId=`${id}-port-${idPart(p.key)}` aria-label=p.label position="absolute" left=p.x top=p.y width=24 height=24 padding=0 border-radius=12 touch-action="none" data-connect=wirePart(wiRole, src, wiMarks, p) pointerdown=wiDown(p) pointermove=wiMove pointerup=wiUp pointercancel=wiCancel focus=wiFocus(p.key) blur=wiBlur press=wiPressed(p)
+        if wiDraft != none
+          button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=wiLetGo position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+      text "Drag from an output to an input, or focus an output and press Enter, choose an input with the arrows and press Enter again. Escape cancels." id=`${id}-hint` font-size="-exact-footnote"
+
+fn pagePorts(): WirePort[] = [WirePort(key="prompt:out", node="prompt", side="out", label="Prompt output", x=150, y=48), WirePort(key="answer:in", node="answer", side="in", label="Answer input", x=250, y=28), WirePort(key="answer:out", node="answer", side="out", label="Answer output", x=380, y=28), WirePort(key="summary:in", node="summary", side="in", label="Summary input", x=250, y=168)]
+fn pageWire(ports: WirePort[], from: string, to: string): Wire = pageWireOf(ports.filter(p => p.key == from or p.key == to), from, to)
+fn pageWireOf(ends: WirePort[], from: string, to: string): Wire = Wire(from=from, to=to, x1=(match wireOf(ends, from) { case some(p) => p.x + 12, case none => 0 }), y1=(match wireOf(ends, from) { case some(p) => p.y + 12, case none => 0 }), x2=(match wireOf(ends, to) { case some(p) => p.x + 12, case none => 0 }), y2=(match wireOf(ends, to) { case some(p) => p.y + 12, case none => 0 }))
+fn manyPort(i: number, out: bool): WirePort = WirePort(key=`n${i}:${out ? "out" : "in"}`, node=`n${i}`, side=(out ? "out" : "in"), label=`Node ${i} ${out ? "output" : "input"}`, x=(i % 25) * 160 + (out ? 100 : 0), y=floor(i / 25) * 60)
+fn manyPorts(): WirePort[] = range(2000).map(k => manyPort(floor(k / 2), k % 2 == 1))
+fn manyWires(): Wire[] = range(2000).map(k => Wire(from=`n${floor(k / 2)}:out`, to=`n${(floor(k / 2) + (k % 2 == 0 ? 1 : 7)) % 1000}:in`, x1=(floor(k / 2) % 25) * 160 + 112, y1=floor(floor(k / 2) / 25) * 60 + 12, x2=(((floor(k / 2) + (k % 2 == 0 ? 1 : 7)) % 1000) % 25) * 160 + 12, y2=floor(((floor(k / 2) + (k % 2 == 0 ? 1 : 7)) % 1000) / 25) * 60 + 12))
+
+component ConnectPage
+  props
+    onSay: action
+  state ports = pagePorts()
+  state wires: Wire[] = []
+  state view = viewport(0, 0, 1)
+  state refusing = false
+  state aim = ""
+  state other = false
+  state asks = ""
+  state says = 0
+  action connected(from: string, to: string, reason: string)
+    asks = `${asks}${asks == "" ? "" : " "}${from}>${to}:${reason}`
+    if not refusing and aim != ""
+      wires = wires.concat([pageWire(ports, from, aim)])
+    else if not refusing
+      wires = wires.concat([pageWire(ports, from, to)])
+    else if other
+      wires = wires.concat([pageWire(ports, "answer:out", "summary:in")])
+  action said(text: string)
+    says = says + 1
+    onSay(text)
+  action zoom()
+    view = view.zoom == 1 ? viewport(20, 10, 0.5) : viewport(0, 0, 1)
+  action refuse()
+    refusing = not refusing
+  action dropSummary()
+    ports = ports.filter(p => p.key != "summary:in")
+  action swapAnswer()
+    ports = ports.map(p => p.key == "answer:in" ? WirePort(key="review:in", node="review", side="in", label="Review input", x=350, y=168) : p)
+  action aimSummary()
+    aim = aim == "" ? "summary:in" : ""
+  action storeOther()
+    other = not other
+  action dropPrompt()
+    ports = ports.filter(p => p.key != "prompt:out")
+  action moveAnswer()
+    ports = ports.map(p => p.key == "answer:in" ? WirePort(p, x=(p.x == 250 ? 10 : 250)) : p)
+  action turnAnswer()
+    ports = ports.map(p => p.key == "answer:in" ? WirePort(p, side=(p.side == "in" ? "out" : "in")) : p)
+  action fan()
+    ports = range(10000).map(k => manyPort(k, k == 0))
+    wires = []
+  action many()
+    ports = manyPorts()
+    wires = manyWires()
+  action most()
+    ports = range(10000).map(k => manyPort(floor(k / 2), k % 2 == 1))
+    wires = []
+  view
+    column gap=8 testId="connect-page"
+      Wires(id="wires", label="Flow", ports=ports, wires=wires, view=view, onConnect=connected, onSay=said)
+      text asks testId="connect-asks"
+      text `${says}` testId="connect-says"
+      column testId="connect-list"
+        for w in wires.slice(0, 20) key=`${w.from}>${w.to}`
+          text `${wireLabel(ports, w.from)} to ${wireLabel(ports, w.to)}`
+      row gap=8 flex-wrap="wrap"
+        button (view.zoom == 1 ? "Zoom out" : "Zoom in") testId="connect-zoom" press=zoom
+        button (refusing ? "Accept connections" : "Refuse connections") testId="connect-refuse" press=refuse
+        button "Remove Summary" testId="connect-drop" press=dropSummary
+        button "Swap Answer for Review" testId="connect-swap" press=swapAnswer
+        button (aim == "" ? "Store Summary input instead" : "Store what is asked") testId="connect-aim" press=aimSummary
+        button (other ? "Store nothing else" : "Store Answer to Summary when refusing") testId="connect-other" press=storeOther
+        button "Remove Prompt output" testId="connect-drop-prompt" press=dropPrompt
+        button "Move Answer input" testId="connect-move" press=moveAnswer
+        button "Turn Answer input around" testId="connect-turn" press=turnAnswer
+        button "Fill 1 output and 9,999 inputs" testId="connect-fan" press=fan
+        button "Fill 1,000 nodes and 2,000 connections" testId="connect-many" press=many
+        button "Fill 5,000 nodes" testId="connect-most" press=most
+
+fn ccField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn ccNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn ccPart(text: string, sep: string, k: number): string = match text.split(sep).at(k) { case some(p) => p, case none => "" }
+fn ccList(text: string): string[] = text == "" ? [] : text.split(",")
+fn ccPorts(line: string): ConnectPort[] = ccList(ccField(line, 1)).map(p => connectPortAt(ccPart(p, ":", 0), ccNumber(ccPart(p, ":", 1)), ccNumber(ccPart(p, ":", 2)), ccNumber(ccPart(p, ":", 3)), ccNumber(ccPart(p, ":", 4))))
+fn ccTargets(line: string): ConnectPort[] = ccPorts(line).filter(p => ccList(ccField(line, 2)).includes(p.key))
+fn ccAccepts(line: string): bool = ccField(line, 3) == "1"
+fn ccDraftOf(text: string): ConnectDraft = ConnectDraft(from=ccPart(text, ">", 0), to=ccPart(ccPart(text, ">", 1), "@", 0), x=ccNumber(ccPart(ccPart(text, "@", 1), ",", 0)), y=ccNumber(ccPart(ccPart(text, "@", 1), ",", 1).slice(0, -1)), keyboard=text.endsWith("k"))
+fn ccDraft(line: string): ConnectDraft = ccDraftOf(ccField(line, 4))
+fn ccShown(d: ConnectDraft): string = `${d.from}>${d.to}@${d.x},${d.y}${d.keyboard ? "k" : "p"}`
+fn ccSaid(type: string, from: string, to: string): string = connectMessage(connectMessageOf(type, from, to), from, to)
+fn ccStart(line: string): string = ccStartFrom(line, ccField(line, 5))
+fn ccStartFrom(line: string, from: string): string = connectCanStart(from, ccPorts(line), ccTargets(line)) ? (match connectOf(ccPorts(line), from) { case some(p) => `1|${ccShown(connectStart(from, p))}|${ccSaid("start", from, "")}`, case none => "0|-|-" }) : "0|-|-"
+fn ccTarget(line: string): string = ccTargetTo(ccDraft(line), ccField(line, 5), ccTargets(line))
+fn ccTargetTo(d: ConnectDraft, to: string, targets: ConnectPort[]): string = to == "-" ? `1|${ccShown(connectTargetNone(d))}|-` : match connectOf(targets, to) { case some(p) => `1|${ccShown(connectTarget(d, p))}|${ccSaid("target", d.from, to)}`, case none => `0|${ccShown(d)}|-` }
+fn ccCommitted(d: ConnectDraft, reason: string, accepts: bool): string = d.to == "" ? "-|-" : `${d.from}>${d.to}:${reason}|${accepts ? ccSaid("connect", d.from, d.to) : "-"}`
+fn ccKey(line: string): string = ccKeyed(line, ccDraft(line), connectKey(ccDraft(line), ccField(line, 5), ccPorts(line), ccTargets(line)))
+fn ccKeyed(line: string, d: ConnectDraft, r: ConnectKey): string = `${r.handled ? 1 : 0}|${r.prevent ? 1 : 0}|${ccKeyAfter(line, d, r)}`
+fn ccKeyAfter(line: string, d: ConnectDraft, r: ConnectKey): string = r.commit ? `-|${ccCommitted(d, "connect-key", ccAccepts(line))}` : r.cancel ? `-|-|${d.keyboard ? "Canceled." : "-"}` : r.to != "" ? (match connectOf(ccPorts(line), r.to) { case some(p) => `${ccShown(connectTarget(d, p))}|-|${ccSaid("target", d.from, r.to)}`, case none => "" }) : `${ccShown(d)}|-|-`
+fn ccRole(line: string): string = ccRoleOf(connectRole(some(ccDraft(line)), ccField(line, 5), connectMarks(ccList(ccField(line, 2)))))
+fn ccRoleOf(role: string): string = role == "" ? "-" : role
+fn ccCommit(line: string): string = ccDraft(line).to == "" ? "0|-|-|-" : `${ccAccepts(line) ? 1 : 0}|-|${ccCommitted(ccDraft(line), "connect-key", ccAccepts(line))}`
+fn ccCancel(line: string): string = `-|${ccDraft(line).keyboard ? "Canceled." : "-"}`
+fn ccMoveX(m: string): number = ccNumber(ccPart(m, ":", 0))
+fn ccMoveY(m: string): number = ccNumber(ccPart(m, ":", 1))
+fn ccMoves(line: string): string[] = ccField(line, 7) == "" ? [] : ccField(line, 7).split(";")
+fn ccDragged(line: string, from: string, radius: number): ConnectDraft[] = [connectPress(from, ccMoveX(ccField(line, 6)), ccMoveY(ccField(line, 6)))].concat(ccMoves(line).map(m => connectMoved(from, ccTargets(line), ccMoveX(m), ccMoveY(m), radius)))
+fn ccDrag(line: string): string = ccDragEnd(line, ccDragged(line, ccField(line, 4), ccNumber(ccField(line, 5))))
+fn ccDragEnd(line: string, drafts: ConnectDraft[]): string = `${drafts.map(d => ccShown(d)).join(";")}|-|${ccDragLast(line, drafts)}`
+fn ccDragLast(line: string, drafts: ConnectDraft[]): string = ccField(line, 8) == "cancel" or ccField(line, 8) == "escape" ? "-|-" : match drafts.at(-1) { case some(d) => ccCommitted(d, "drag", ccAccepts(line)), case none => "-|-" }
+fn ccLabel(key: string): string = `Port ${key.toUpperCase()}`
+fn ccMessage(line: string): string = connectMessage(connectMessageOf(ccField(line, 1), ccField(line, 2), ccField(line, 3)), ccLabel(ccField(line, 2)), ccLabel(ccField(line, 3)))
+fn ccAnswer(line: string): string = ccAnswerOf(ccField(line, 0), line)
+fn ccAnswerOf(kind: string, line: string): string = kind == "start" ? ccStart(line) : kind == "target" ? ccTarget(line) : kind == "key" ? ccKey(line) : kind == "role" ? ccRole(line) : kind == "commit" ? ccCommit(line) : kind == "cancel" ? ccCancel(line) : kind == "drag" ? ccDrag(line) : kind == "message" ? ccMessage(line) : "unknown"
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="connect-corpus" testId="connect-corpus" aria-label="Connect corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\n")) key=i
+        text ccAnswer(line) testId=`corpus-${i}`

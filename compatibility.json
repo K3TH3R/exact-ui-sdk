@@ -33226,6 +33226,317 @@
           ]
         }
       }
+    },
+    "createViewport": {
+      "implementation": "viewport.contract",
+      "tests": [
+        "Viewport a drag on empty space pans the world with the pointer and asks once a move, and a press on a sight pans nothing",
+        "Viewport the wheel pans without scrolling the page, and Control with the wheel zooms about the pointer, keeping the canvas point under it",
+        "Viewport +, - and 0 zoom about the centre and announce the zoom the caller keeps once each, and a locked view announces nothing",
+        "Viewport arrows pan the focused board by 40 px, a sight's arrows do not, and Tab to a sight out of view brings it into view with the least pan",
+        "Viewport Fit shows every sight, Zoom in and Pan right act from code, and Reset view puts the world back",
+        "Viewport a click on empty space with Add dots on lands its dot where the pointer lifted, after a pan and a zoom",
+        "Viewport a finger pans the board and a second finger is left alone",
+        "Viewport with 1,000 sights a drag, a zoom key, Fit and a reveal each act within the budget",
+        "Viewport two boards keep their own IDs and views",
+        "Viewport page has no findings, and no layout finding at the largest text size",
+        "Viewport find: the pane rests far from its origin, and a scroll the browser makes to bring a sight into view pans the world as find-in-page and goes back to rest",
+        "Viewport find: a board mounted in a closed tab rests once the tab opens, with no pan, and a later resize or a lost rest pans nothing",
+        "Viewport find: Tab to a sight out of view pans as focus-in, and right to left the pane rests on the negative side",
+        "Viewport conversions, setViewport, panBy, zoomTo, zoomBy, fit, reveal, the wheel, the zoom keys, a drag on empty space and the world style answer as upstream's createViewport over every case in the recorded corpus"
+      ],
+      "upstream": {
+        "packages/core/test/canvas-blocks.test.ts": {
+          "createViewport › converts screen points to canvas points and back": [
+            "Viewport conversions, setViewport, panBy, zoomTo, zoomBy, fit, reveal, the wheel, the zoom keys, a drag on empty space and the world style answer as upstream's createViewport over every case in the recorded corpus",
+            "Viewport a click on empty space with Add dots on lands its dot where the pointer lifted, after a pan and a zoom"
+          ],
+          "createViewport › zooms around a point, keeping the canvas under it still, within bounds": [
+            "Viewport conversions, setViewport, panBy, zoomTo, zoomBy, fit, reveal, the wheel, the zoom keys, a drag on empty space and the world style answer as upstream's createViewport over every case in the recorded corpus",
+            "Viewport the wheel pans without scrolling the page, and Control with the wheel zooms about the pointer, keeping the canvas point under it"
+          ],
+          "createViewport › fits a box, and reveals one with the least pan": [
+            "Viewport conversions, setViewport, panBy, zoomTo, zoomBy, fit, reveal, the wheel, the zoom keys, a drag on empty space and the world style answer as upstream's createViewport over every case in the recorded corpus",
+            "Viewport Fit shows every sight, Zoom in and Pan right act from code, and Reset view puts the world back",
+            "Viewport arrows pan the focused board by 40 px, a sight's arrows do not, and Tab to a sight out of view brings it into view with the least pan"
+          ],
+          "createViewport › the wheel pans, and with Ctrl it zooms at the pointer": [
+            "Viewport the wheel pans without scrolling the page, and Control with the wheel zooms about the pointer, keeping the canvas point under it",
+            "Viewport conversions, setViewport, panBy, zoomTo, zoomBy, fit, reveal, the wheel, the zoom keys, a drag on empty space and the world style answer as upstream's createViewport over every case in the recorded corpus"
+          ],
+          "createViewport › +, - and 0 zoom from the keyboard": [
+            "Viewport +, - and 0 zoom about the centre and announce the zoom the caller keeps once each, and a locked view announces nothing",
+            "Viewport conversions, setViewport, panBy, zoomTo, zoomBy, fit, reveal, the wheel, the zoom keys, a drag on empty space and the world style answer as upstream's createViewport over every case in the recorded corpus"
+          ],
+          "createViewport › style is one transform for the world": [
+            "Viewport conversions, setViewport, panBy, zoomTo, zoomBy, fit, reveal, the wheel, the zoom keys, a drag on empty space and the world style answer as upstream's createViewport over every case in the recorded corpus",
+            "Viewport a drag on empty space pans the world with the pointer and asks once a move, and a press on a sight pans nothing"
+          ],
+          "createViewport bindFindable › rests the surface far from its origin, with the world offset to match, until it's unbound": {
+            "tests": [
+              "Viewport find: the pane rests far from its origin, and a scroll the browser makes to bring a sight into view pans the world as find-in-page and goes back to rest"
+            ],
+            "inapplicable": "unbinding the pane, which a Contract page does by rendering the canvas without it, so nothing is left to put back"
+          },
+          "createViewport bindFindable › a scroll the browser makes, like to a find in page match, becomes a pan, and the surface goes back to rest": [
+            "Viewport find: the pane rests far from its origin, and a scroll the browser makes to bring a sight into view pans the world as find-in-page and goes back to rest"
+          ],
+          "createViewport bindFindable › reports a pan as find-in-page, or as focus-in when focus moved into the pane": [
+            "Viewport find: the pane rests far from its origin, and a scroll the browser makes to bring a sight into view pans the world as find-in-page and goes back to rest",
+            "Viewport find: Tab to a sight out of view pans as focus-in, and right to left the pane rests on the negative side"
+          ],
+          "createViewport bindFindable › a pane bound while hidden rests once it shows, and a lost rest doesn't pan": [
+            "Viewport find: a board mounted in a closed tab rests once the tab opens, with no pan, and a later resize or a lost rest pans nothing",
+            "Viewport find: the pane rests far from its origin, and a scroll the browser makes to bring a sight into view pans the world as find-in-page and goes back to rest"
+          ],
+          "createViewport bindFindable › right to left, the pane rests on the negative side, and the world follows": [
+            "Viewport find: Tab to a sight out of view pans as focus-in, and right to left the pane rests on the negative side"
+          ],
+          "createViewport bindFindable › unbinding before the next frame leaves the pane unbound": "inapplicable: unbinding the pane, which a Contract page does by rendering the canvas without it, and the pane goes back to rest at once rather than at the next frame",
+          "createViewport bindFindable › a scroll clamped because the spacer went missing puts it back without panning": {
+            "tests": [
+              "Viewport find: the pane rests far from its origin, and a scroll the browser makes to bring a sight into view pans the world as find-in-page and goes back to rest"
+            ],
+            "inapplicable": "a framework replacing the pane's children, which in Contract are the component's own view"
+          },
+          "createConnect › the keyboard starts from a port, arrows go to the nearest target that way, Enter connects": "unrelated: a createConnect case, on ports its test places with createViewport",
+          "createConnect › Escape lets go without connecting, and role marks each port": "unrelated: a createConnect case, on ports its test places with createViewport",
+          "createConnect › a port no target can take doesn't start": "unrelated: a createConnect case, on ports its test places with createViewport"
+        }
+      }
+    },
+    "createConnect": {
+      "implementation": "connect.contract",
+      "tests": [
+        "Connect a drag from an output snaps to an input within 28 px, marks the ports, and letting go there asks once with drag and announces the connection the caller keeps",
+        "Connect letting go away from every port, Escape mid-drag after Tab moved focus, and a connection the caller refuses ask or announce nothing more",
+        "Connect from the keyboard: Enter on an output starts, arrows choose an input that way, Enter connects, and Escape and Tab cancel",
+        "Connect an input that no port can take starts nothing, and a press with no pointer or key behind it, as a screen reader's, starts as the keyboard does",
+        "Connect zoomed out, the loose end follows the pointer in canvas units and snaps within 28 screen px",
+        "Connect removing the chosen input mid-connection drops the target, and Escape after focus moved cancels",
+        "Connect a target the caller removes mid-drag, or swaps for another port, is no longer snapped to or connected",
+        "Connect after a finger's drag a press with no pointer behind it starts, and a mouse drag that comes back to its output and lets go there starts nothing",
+        "Connect a finger drags a connection, and a second finger leaves it to the first",
+        "Connect with 1,000 nodes and 2,000 connections a drag and the keyboard each act within the budget",
+        "Connect among 10,000 ports the keyboard alone starts, chooses and connects, and a drag connects",
+        "Connect from the keyboard the arrows and Enter read the ports as they are at that key: an input turned into an output, moved behind the source or swapped for another",
+        "Connect announces the connection the caller stores for the request a task later: another input it chooses instead, and nothing when it refuses while storing a wire of its own",
+        "Connect a mouse pressed on another output while a finger drags leaves the connection to the finger",
+        "Connect a press with no pointer behind it starts once after a finger's drag back to its output and after its source leaves under the finger, and from focus outside the editor it moves focus to the source so the arrows steer it",
+        "Connect among 10,000 ports with one output and 9,999 inputs the keyboard alone starts, chooses and connects",
+        "Connect page has no findings, and no layout finding at the largest text size",
+        "Connect starts, targets, keys, roles, commits, cancels, drags and messages answer as upstream's createConnect and connectMessage over every case in the recorded corpus"
+      ],
+      "upstream": {
+        "packages/core/test/canvas-blocks.test.ts": {
+          "createViewport › converts screen points to canvas points and back": "unrelated: a createViewport case, on a canvas its test defines beside createConnect's ports",
+          "createViewport › zooms around a point, keeping the canvas under it still, within bounds": "unrelated: a createViewport case, on a canvas its test defines beside createConnect's ports",
+          "createViewport › fits a box, and reveals one with the least pan": "unrelated: a createViewport case, on a canvas its test defines beside createConnect's ports",
+          "createViewport › the wheel pans, and with Ctrl it zooms at the pointer": "unrelated: a createViewport case, on a canvas its test defines beside createConnect's ports",
+          "createViewport › +, - and 0 zoom from the keyboard": "unrelated: a createViewport case, on a canvas its test defines beside createConnect's ports",
+          "createViewport › style is one transform for the world": "unrelated: a createViewport case, on a canvas its test defines beside createConnect's ports",
+          "createViewport bindFindable › rests the surface far from its origin, with the world offset to match, until it's unbound": "unrelated: a createViewport case, on a canvas its test defines beside createConnect's ports",
+          "createViewport bindFindable › a scroll the browser makes, like to a find in page match, becomes a pan, and the surface goes back to rest": "unrelated: a createViewport case, on a canvas its test defines beside createConnect's ports",
+          "createViewport bindFindable › reports a pan as find-in-page, or as focus-in when focus moved into the pane": "unrelated: a createViewport case, on a canvas its test defines beside createConnect's ports",
+          "createViewport bindFindable › a pane bound while hidden rests once it shows, and a lost rest doesn't pan": "unrelated: a createViewport case, on a canvas its test defines beside createConnect's ports",
+          "createViewport bindFindable › right to left, the pane rests on the negative side, and the world follows": "unrelated: a createViewport case, on a canvas its test defines beside createConnect's ports",
+          "createViewport bindFindable › unbinding before the next frame leaves the pane unbound": "unrelated: a createViewport case, on a canvas its test defines beside createConnect's ports",
+          "createViewport bindFindable › a scroll clamped because the spacer went missing puts it back without panning": "unrelated: a createViewport case, on a canvas its test defines beside createConnect's ports",
+          "createConnect › the keyboard starts from a port, arrows go to the nearest target that way, Enter connects": [
+            "Connect from the keyboard: Enter on an output starts, arrows choose an input that way, Enter connects, and Escape and Tab cancel",
+            "Connect starts, targets, keys, roles, commits, cancels, drags and messages answer as upstream's createConnect and connectMessage over every case in the recorded corpus"
+          ],
+          "createConnect › Escape lets go without connecting, and role marks each port": [
+            "Connect from the keyboard: Enter on an output starts, arrows choose an input that way, Enter connects, and Escape and Tab cancel",
+            "Connect a drag from an output snaps to an input within 28 px, marks the ports, and letting go there asks once with drag and announces the connection the caller keeps",
+            "Connect starts, targets, keys, roles, commits, cancels, drags and messages answer as upstream's createConnect and connectMessage over every case in the recorded corpus"
+          ],
+          "createConnect › a port no target can take doesn't start": [
+            "Connect an input that no port can take starts nothing, and a press with no pointer or key behind it, as a screen reader's, starts as the keyboard does",
+            "Connect starts, targets, keys, roles, commits, cancels, drags and messages answer as upstream's createConnect and connectMessage over every case in the recorded corpus"
+          ]
+        }
+      }
+    },
+    "connectMessage": {
+      "implementation": "connect.contract",
+      "tests": [
+        "Connect starts, targets, keys, roles, commits, cancels, drags and messages answer as upstream's createConnect and connectMessage over every case in the recorded corpus",
+        "Connect from the keyboard: Enter on an output starts, arrows choose an input that way, Enter connects, and Escape and Tab cancel",
+        "Connect a drag from an output snaps to an input within 28 px, marks the ports, and letting go there asks once with drag and announces the connection the caller keeps"
+      ]
+    },
+    "observe": {
+      "recipe": "log-the-changes-on-a-page",
+      "tests": [
+        "Observe a press on a checkbox is logged once with its label, its key and the value before and after",
+        "Observe a slider drag is one entry when it commits, from the value before the drag, and with every step reported each step is one entry and the commit none",
+        "Observe a change the caller refuses is not logged, and the log stops while stopped",
+        "Observe a password field is logged with its value and the value before as [redacted]",
+        "Observe a field inside a region marked secret is logged with its value and the value before as [redacted], and as typed once the region is unmarked",
+        "Observe a value set from code that the slider already has is not logged again",
+        "Observe a toggle of the page's own reports its reason and the source of its press, the keyboard or a mouse",
+        "Observe the status a save sets after its wait reports the source of the press that started it, and a change made meanwhile keeps its own",
+        "Observe Show on an entry brings its component's element into view and focuses it",
+        "Observe with only the settings logged, a change elsewhere on the page is left out",
+        "Observe page has no findings, and no layout finding at the largest text size"
+      ],
+      "upstream": {
+        "packages/core/test/action-source.test.ts": {
+          "a change the action makes after an await reports the agent that pressed, and undo reverts only it": {
+            "tests": [
+              "Observe the status a save sets after its wait reports the source of the press that started it, and a change made meanwhile keeps its own"
+            ],
+            "gap": "changes an agent makes, reported with the source `agent` and the ref the agent's snapshot gives, and the agent's own subscription to them ([exact-requests](exact-requests.md))",
+            "inapplicable": "undoing the agent's changes through upstream's agent history, which Contract components do not register with"
+          }
+        },
+        "packages/core/test/agent-marks.test.ts": {
+          "data-agent-hidden › the agent doesn't hear its changes, and the app's observe does": "gap: changes an agent makes, reported with the source `agent` and the ref the agent's snapshot gives, and the agent's own subscription to them ([exact-requests](exact-requests.md))",
+          "data-agent-secret › observe redacts it too": [
+            "Observe a field inside a region marked secret is logged with its value and the value before as [redacted], and as typed once the region is unmarked"
+          ]
+        },
+        "packages/core/test/experiment-blocks.test.ts": {
+          "observe › reports the value before, scopes to an element, and finds a component's element": [
+            "Observe a press on a checkbox is logged once with its label, its key and the value before and after",
+            "Observe a toggle of the page's own reports its reason and the source of its press, the keyboard or a mouse",
+            "Observe with only the settings logged, a change elsewhere on the page is left out",
+            "Observe Show on an entry brings its component's element into view and focuses it"
+          ]
+        },
+        "packages/core/test/history-live.test.ts": {
+          "undo preserves an unfinished human edit with default coalescing: false": "unrelated: a createHistory case, about undoing and seeking the changes its history hears through observe",
+          "undo preserves an unfinished human edit with default coalescing: true": "unrelated: a createHistory case, about undoing and seeking the changes its history hears through observe",
+          "seek preserves an unfinished human edit with default coalescing: false": "unrelated: a createHistory case, about undoing and seeking the changes its history hears through observe",
+          "seek preserves an unfinished human edit with default coalescing: true": "unrelated: a createHistory case, about undoing and seeking the changes its history hears through observe"
+        },
+        "packages/core/test/observe.test.ts": {
+          "observe › reports a person's change with the component's label, the reason and the source": {
+            "tests": [
+              "Observe a press on a checkbox is logged once with its label, its key and the value before and after",
+              "Observe a toggle of the page's own reports its reason and the source of its press, the keyboard or a mouse"
+            ],
+            "gap": "the reason and the source of a change inside this package's components, whose action props pass the next value alone"
+          },
+          "observe › reports an agent's change with the source agent and the ref its snapshot uses": "gap: changes an agent makes, reported with the source `agent` and the ref the agent's snapshot gives, and the agent's own subscription to them ([exact-requests](exact-requests.md))",
+          "observe › reports a controlled component's change when it's asked for, before the owner passes it back": [
+            "Observe a press on a checkbox is logged once with its label, its key and the value before and after"
+          ],
+          "observe › leaves out a change the app canceled": [
+            "Observe a change the caller refuses is not logged, and the log stops while stopped"
+          ],
+          "observe › redacts a password field's value": [
+            "Observe a password field is logged with its value and the value before as [redacted]"
+          ],
+          "observe › stops when the returned function runs": [
+            "Observe a change the caller refuses is not logged, and the log stops while stopped"
+          ],
+          "observe › reports a key the component commits once per commit, from the value before the interaction": {
+            "tests": [
+              "Observe a slider drag is one entry when it commits, from the value before the drag, and with every step reported each step is one entry and the commit none"
+            ],
+            "gap": "the reason and the source of a change inside this package's components, whose action props pass the next value alone"
+          },
+          "observe › with live, reports every step and no commits": [
+            "Observe a slider drag is one entry when it commits, from the value before the drag, and with every step reported each step is one entry and the commit none"
+          ],
+          "observe › reports a committed key set from code as it changes, and the next commit starts from it": {
+            "tests": [
+              "Observe a slider drag is one entry when it commits, from the value before the drag, and with every step reported each step is one entry and the commit none",
+              "Observe a value set from code that the slider already has is not logged again"
+            ],
+            "gap": "the reason and the source of a change inside this package's components, whose action props pass the next value alone"
+          },
+          "observe › reports every change to a key the component doesn't commit": [
+            "Observe a toggle of the page's own reports its reason and the source of its press, the keyboard or a mouse"
+          ],
+          "observe › a slider's drag is one change when it ends, and onValueCommit names its thumb": {
+            "tests": [
+              "Observe a slider drag is one entry when it commits, from the value before the drag, and with every step reported each step is one entry and the commit none"
+            ],
+            "gap": "the reason and the source of a change inside this package's components, whose action props pass the next value alone"
+          },
+          "observe › agent.subscribe hears the same changes": "gap: changes an agent makes, reported with the source `agent` and the ref the agent's snapshot gives, and the agent's own subscription to them ([exact-requests](exact-requests.md))"
+        }
+      }
+    },
+    "elementOf": {
+      "recipe": "find-a-changed-components-element",
+      "tests": [
+        "Observe Show on an entry brings its component's element into view and focuses it",
+        "Observe a press on a checkbox is logged once with its label, its key and the value before and after",
+        "Observe a toggle of the page's own reports its reason and the source of its press, the keyboard or a mouse",
+        "Observe with only the settings logged, a change elsewhere on the page is left out"
+      ],
+      "upstream": {
+        "packages/core/test/experiment-blocks.test.ts": {
+          "observe › reports the value before, scopes to an element, and finds a component's element": [
+            "Observe Show on an entry brings its component's element into view and focuses it",
+            "Observe a press on a checkbox is logged once with its label, its key and the value before and after",
+            "Observe a toggle of the page's own reports its reason and the source of its press, the keyboard or a mouse",
+            "Observe with only the settings logged, a change elsewhere on the page is left out"
+          ]
+        }
+      }
+    },
+    "withSource": {
+      "recipe": "keep-a-presss-source-after-a-wait",
+      "tests": [
+        "Observe the status a save sets after its wait reports the source of the press that started it, and a change made meanwhile keeps its own",
+        "Observe a toggle of the page's own reports its reason and the source of its press, the keyboard or a mouse",
+        "Change sources answer as upstream's for every reason, event source and cause in the recorded corpus"
+      ],
+      "upstream": {
+        "packages/core/test/action-source.test.ts": {
+          "a press hands its action how the button was pressed": {
+            "tests": [
+              "Observe a toggle of the page's own reports its reason and the source of its press, the keyboard or a mouse"
+            ],
+            "gap": "a source set around code that presses an element, as `withSource(\"keyboard\", () => el.click())` does: a press reads the pointer or the key behind it, and one with neither reads as virtual"
+          },
+          "a change the action makes after an await reports the agent that pressed, and undo reverts only it": {
+            "tests": [
+              "Observe the status a save sets after its wait reports the source of the press that started it, and a change made meanwhile keeps its own"
+            ],
+            "gap": "the source `agent` for the changes an agent's press causes ([exact-requests](exact-requests.md))",
+            "inapplicable": "undoing the agent's changes through upstream's agent history, which Contract components do not register with"
+          },
+          "a Close part's action hears how it was pressed, and the dialog closes with that source once it settles": "gap: the source `agent` for the changes an agent's press causes ([exact-requests](exact-requests.md))",
+          "a toast's action and close buttons hear how they were pressed, and the toast closes with that source": "gap: the source `agent` for the changes an agent's press causes ([exact-requests](exact-requests.md))"
+        },
+        "packages/core/test/canvas-blocks.test.ts": {
+          "createHistory › a drag that commits is one entry, and every step without coalescing": "unrelated: a createHistory case, about how its history groups a drag's changes"
+        },
+        "packages/core/test/details.test.ts": {
+          "source › a change without an event takes the source of the change that caused it": [
+            "Observe the status a save sets after its wait reports the source of the press that started it, and a change made meanwhile keeps its own",
+            "Change sources answer as upstream's for every reason, event source and cause in the recorded corpus"
+          ]
+        },
+        "packages/core/test/history-live.test.ts": {
+          "undo preserves an unfinished human edit with default coalescing: false": "unrelated: a createHistory case, about undoing and seeking the changes its history hears through observe",
+          "undo preserves an unfinished human edit with default coalescing: true": "unrelated: a createHistory case, about undoing and seeking the changes its history hears through observe",
+          "seek preserves an unfinished human edit with default coalescing: false": "unrelated: a createHistory case, about undoing and seeking the changes its history hears through observe",
+          "seek preserves an unfinished human edit with default coalescing: true": "unrelated: a createHistory case, about undoing and seeking the changes its history hears through observe"
+        },
+        "packages/core/test/history.test.ts": {
+          "undo preserves a human edit to same control while permission is pending": "unrelated: a createHistory case, about keeping a person's edit while an undo waits for permission",
+          "undo preserves a human edit to another control while permission is pending": "unrelated: a createHistory case, about keeping a person's edit while an undo waits for permission",
+          "undo preserves a human edit to no edit while permission is pending": "unrelated: a createHistory case, about keeping a person's edit while an undo waits for permission",
+          "seek preserves a human edit to same control while permission is pending": "unrelated: a createHistory case, about keeping a person's edit while an undo waits for permission",
+          "seek preserves a human edit to another control while permission is pending": "unrelated: a createHistory case, about keeping a person's edit while an undo waits for permission",
+          "seek preserves a human edit to no edit while permission is pending": "unrelated: a createHistory case, about keeping a person's edit while an undo waits for permission"
+        },
+        "packages/core/test/observe.test.ts": {
+          "observe › createCommit fires on<Key>Commit with the reason, the event, the source and what else it's given": "unrelated: a createCommit case; withSource only stands in for a mouse, which jsdom cannot send",
+          "observe › reports a key the component commits once per commit, from the value before the interaction": "unrelated: an observe case; withSource only stands in for a mouse, which jsdom cannot send",
+          "observe › with live, reports every step and no commits": "unrelated: an observe case; withSource only stands in for a mouse, which jsdom cannot send",
+          "observe › reports a committed key set from code as it changes, and the next commit starts from it": "unrelated: an observe case; withSource only stands in for a mouse, which jsdom cannot send",
+          "observe › reports every change to a key the component doesn't commit": "unrelated: an observe case; withSource only stands in for a mouse, which jsdom cannot send",
+          "observe › a slider's drag is one change when it ends, and onValueCommit names its thumb": "unrelated: an observe case; withSource only stands in for a mouse, which jsdom cannot send"
+        }
+      }
     }
   },
   "entries": {
@@ -34073,6 +34384,128 @@
           "a settle with the pointer driver › is a keyframe per frame in a browser without linear(), like Safari before 17.2": "unrelated: about how upstream's sheet hands its settle to the browser as a linear() easing or keyframes; exact-ui-sdk's Drawer settles by Exact's own spring",
           "a settle with the scroll-snap driver › is a spring in a linear() easing where the browser has one": "unrelated: about how upstream's sheet hands its settle to the browser as a linear() easing or keyframes; exact-ui-sdk's Drawer settles by Exact's own spring",
           "a settle with the scroll-snap driver › is a keyframe per frame in a browser without linear(), like Safari before 17.2": "unrelated: about how upstream's sheet hands its settle to the browser as a linear() easing or keyframes; exact-ui-sdk's Drawer settles by Exact's own spring"
+        }
+      }
+    },
+    "./observe": {
+      "recipe": "log-the-changes-on-a-page",
+      "tests": [
+        "Observe a press on a checkbox is logged once with its label, its key and the value before and after",
+        "Observe a slider drag is one entry when it commits, from the value before the drag, and with every step reported each step is one entry and the commit none",
+        "Observe a change the caller refuses is not logged, and the log stops while stopped",
+        "Observe a password field is logged with its value and the value before as [redacted]",
+        "Observe a field inside a region marked secret is logged with its value and the value before as [redacted], and as typed once the region is unmarked",
+        "Observe a value set from code that the slider already has is not logged again",
+        "Observe a toggle of the page's own reports its reason and the source of its press, the keyboard or a mouse",
+        "Observe the status a save sets after its wait reports the source of the press that started it, and a change made meanwhile keeps its own",
+        "Observe Show on an entry brings its component's element into view and focuses it",
+        "Observe with only the settings logged, a change elsewhere on the page is left out",
+        "Observe page has no findings, and no layout finding at the largest text size",
+        "Change sources answer as upstream's for every reason, event source and cause in the recorded corpus"
+      ],
+      "upstream": {
+        "packages/core/test/action-source.test.ts": {
+          "a change the action makes after an await reports the agent that pressed, and undo reverts only it": {
+            "tests": [
+              "Observe the status a save sets after its wait reports the source of the press that started it, and a change made meanwhile keeps its own"
+            ],
+            "gap": "changes an agent makes, reported with the source `agent` and the ref the agent's snapshot gives ([exact-requests](exact-requests.md))",
+            "inapplicable": "undoing the agent's changes through upstream's agent history, which Contract components do not register with"
+          },
+          "a press hands its action how the button was pressed": {
+            "tests": [
+              "Observe a toggle of the page's own reports its reason and the source of its press, the keyboard or a mouse"
+            ],
+            "gap": "changes an agent makes, reported with the source `agent` and the ref the agent's snapshot gives ([exact-requests](exact-requests.md))"
+          },
+          "a Close part's action hears how it was pressed, and the dialog closes with that source once it settles": "gap: changes an agent makes, reported with the source `agent` and the ref the agent's snapshot gives ([exact-requests](exact-requests.md))",
+          "a toast's action and close buttons hear how they were pressed, and the toast closes with that source": "gap: changes an agent makes, reported with the source `agent` and the ref the agent's snapshot gives ([exact-requests](exact-requests.md))"
+        },
+        "packages/core/test/agent-marks.test.ts": {
+          "data-agent-hidden › the agent doesn't hear its changes, and the app's observe does": "gap: changes an agent makes, reported with the source `agent` and the ref the agent's snapshot gives ([exact-requests](exact-requests.md))",
+          "data-agent-secret › observe redacts it too": [
+            "Observe a field inside a region marked secret is logged with its value and the value before as [redacted], and as typed once the region is unmarked"
+          ]
+        },
+        "packages/core/test/experiment-blocks.test.ts": {
+          "observe › reports the value before, scopes to an element, and finds a component's element": [
+            "Observe a press on a checkbox is logged once with its label, its key and the value before and after",
+            "Observe a toggle of the page's own reports its reason and the source of its press, the keyboard or a mouse",
+            "Observe with only the settings logged, a change elsewhere on the page is left out",
+            "Observe Show on an entry brings its component's element into view and focuses it"
+          ]
+        },
+        "packages/core/test/history-live.test.ts": {
+          "undo preserves an unfinished human edit with default coalescing: false": "unrelated: a createHistory case, about undoing and seeking the changes its history hears through observe",
+          "undo preserves an unfinished human edit with default coalescing: true": "unrelated: a createHistory case, about undoing and seeking the changes its history hears through observe",
+          "seek preserves an unfinished human edit with default coalescing: false": "unrelated: a createHistory case, about undoing and seeking the changes its history hears through observe",
+          "seek preserves an unfinished human edit with default coalescing: true": "unrelated: a createHistory case, about undoing and seeking the changes its history hears through observe"
+        },
+        "packages/core/test/observe.test.ts": {
+          "observe › reports a person's change with the component's label, the reason and the source": {
+            "tests": [
+              "Observe a press on a checkbox is logged once with its label, its key and the value before and after",
+              "Observe a toggle of the page's own reports its reason and the source of its press, the keyboard or a mouse"
+            ],
+            "gap": "one stream of every component's changes without binding each: a page logs from the action props it binds"
+          },
+          "observe › reports an agent's change with the source agent and the ref its snapshot uses": "gap: changes an agent makes, reported with the source `agent` and the ref the agent's snapshot gives ([exact-requests](exact-requests.md))",
+          "observe › reports a controlled component's change when it's asked for, before the owner passes it back": [
+            "Observe a press on a checkbox is logged once with its label, its key and the value before and after"
+          ],
+          "observe › leaves out a change the app canceled": [
+            "Observe a change the caller refuses is not logged, and the log stops while stopped"
+          ],
+          "observe › redacts a password field's value": [
+            "Observe a password field is logged with its value and the value before as [redacted]"
+          ],
+          "observe › stops when the returned function runs": [
+            "Observe a change the caller refuses is not logged, and the log stops while stopped"
+          ],
+          "observe › reports a key the component commits once per commit, from the value before the interaction": {
+            "tests": [
+              "Observe a slider drag is one entry when it commits, from the value before the drag, and with every step reported each step is one entry and the commit none"
+            ],
+            "gap": "one stream of every component's changes without binding each: a page logs from the action props it binds"
+          },
+          "observe › with live, reports every step and no commits": [
+            "Observe a slider drag is one entry when it commits, from the value before the drag, and with every step reported each step is one entry and the commit none"
+          ],
+          "observe › reports a committed key set from code as it changes, and the next commit starts from it": {
+            "tests": [
+              "Observe a slider drag is one entry when it commits, from the value before the drag, and with every step reported each step is one entry and the commit none",
+              "Observe a value set from code that the slider already has is not logged again"
+            ],
+            "gap": "the reason and the source of a change inside this package's components, whose action props pass the next value alone"
+          },
+          "observe › reports every change to a key the component doesn't commit": [
+            "Observe a toggle of the page's own reports its reason and the source of its press, the keyboard or a mouse"
+          ],
+          "observe › a slider's drag is one change when it ends, and onValueCommit names its thumb": {
+            "tests": [
+              "Observe a slider drag is one entry when it commits, from the value before the drag, and with every step reported each step is one entry and the commit none"
+            ],
+            "gap": "one stream of every component's changes without binding each: a page logs from the action props it binds"
+          },
+          "observe › agent.subscribe hears the same changes": "gap: changes an agent makes, reported with the source `agent` and the ref the agent's snapshot gives ([exact-requests](exact-requests.md))",
+          "observe › createCommit fires on<Key>Commit with the reason, the event, the source and what else it's given": "unrelated: a createCommit case, about what its commit callback is given"
+        },
+        "packages/core/test/canvas-blocks.test.ts": {
+          "createHistory › a drag that commits is one entry, and every step without coalescing": "unrelated: a createHistory case, about how its history groups a drag's changes"
+        },
+        "packages/core/test/details.test.ts": {
+          "source › a change without an event takes the source of the change that caused it": [
+            "Observe the status a save sets after its wait reports the source of the press that started it, and a change made meanwhile keeps its own",
+            "Change sources answer as upstream's for every reason, event source and cause in the recorded corpus"
+          ]
+        },
+        "packages/core/test/history.test.ts": {
+          "undo preserves a human edit to same control while permission is pending": "unrelated: a createHistory case, about keeping a person's edit while an undo waits for permission",
+          "undo preserves a human edit to another control while permission is pending": "unrelated: a createHistory case, about keeping a person's edit while an undo waits for permission",
+          "undo preserves a human edit to no edit while permission is pending": "unrelated: a createHistory case, about keeping a person's edit while an undo waits for permission",
+          "seek preserves a human edit to same control while permission is pending": "unrelated: a createHistory case, about keeping a person's edit while an undo waits for permission",
+          "seek preserves a human edit to another control while permission is pending": "unrelated: a createHistory case, about keeping a person's edit while an undo waits for permission",
+          "seek preserves a human edit to no edit while permission is pending": "unrelated: a createHistory case, about keeping a person's edit while an undo waits for permission"
         }
       }
     }

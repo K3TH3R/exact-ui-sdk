@@ -1,0 +1,63 @@
+use gestureExp from "./gesture.contract"
+
+shape Viewport
+  x: number
+  y: number
+  zoom: number
+
+shape CanvasRect
+  left: number
+  top: number
+  right: number
+  bottom: number
+
+shape CanvasPoint
+  x: number
+  y: number
+
+shape ViewportBox
+  left: number
+  top: number
+  width: number
+  height: number
+
+shape ViewportKey
+  handled: bool
+  next: Viewport
+
+fn viewport(x: number, y: number, zoom: number): Viewport = Viewport(x=x, y=y, zoom=zoom)
+fn canvasRect(left: number, top: number, right: number, bottom: number): CanvasRect = CanvasRect(left=left, top=top, right=right, bottom=bottom)
+fn viewportBox(g: Geometry): ViewportBox = ViewportBox(left=g.x, top=g.y, width=g.width, height=g.height)
+fn viewportBoxAt(left: number, top: number, width: number, height: number): ViewportBox = ViewportBox(left=left, top=top, width=width, height=height)
+fn viewportMinZoom(): number = 0.1
+fn viewportMaxZoom(): number = 4
+fn viewportClamp(zoom: number, minZoom: number, maxZoom: number): number = min(maxZoom, max(minZoom, zoom))
+fn viewportToCanvas(v: Viewport, box: ViewportBox, clientX: number, clientY: number): CanvasPoint = CanvasPoint(x=(clientX - box.left - v.x) / v.zoom, y=(clientY - box.top - v.y) / v.zoom)
+fn viewportToScreen(v: Viewport, box: ViewportBox, p: CanvasPoint): CanvasPoint = CanvasPoint(x=p.x * v.zoom + v.x + box.left, y=p.y * v.zoom + v.y + box.top)
+fn viewportRectOf(v: Viewport, box: ViewportBox, g: Geometry): CanvasRect = viewportRectFrom(viewportToCanvas(v, box, g.x, g.y), viewportToCanvas(v, box, g.x + g.width, g.y + g.height))
+fn viewportRectFrom(a: CanvasPoint, b: CanvasPoint): CanvasRect = CanvasRect(left=a.x, top=a.y, right=b.x, bottom=b.y)
+fn viewportVisible(v: Viewport, box: ViewportBox): CanvasRect = CanvasRect(left=(0 - v.x) / v.zoom, top=(0 - v.y) / v.zoom, right=(box.width - v.x) / v.zoom, bottom=(box.height - v.y) / v.zoom)
+fn viewportSet(value: Viewport, minZoom: number, maxZoom: number): Viewport = Viewport(x=value.x, y=value.y, zoom=viewportClamp(value.zoom, minZoom, maxZoom))
+fn viewportPanBy(v: Viewport, dx: number, dy: number): Viewport = Viewport(x=v.x + dx, y=v.y + dy, zoom=v.zoom)
+fn viewportZoomTo(v: Viewport, box: ViewportBox, zoom: number, atX: number, atY: number, minZoom: number, maxZoom: number): Viewport = viewportZoomed(v, atX - box.left, atY - box.top, viewportClamp(zoom, minZoom, maxZoom), minZoom, maxZoom)
+fn viewportZoomed(v: Viewport, px: number, py: number, next: number, minZoom: number, maxZoom: number): Viewport = viewportZoomedBy(v, px, py, next, next / v.zoom, minZoom, maxZoom)
+fn viewportZoomedBy(v: Viewport, px: number, py: number, next: number, k: number, minZoom: number, maxZoom: number): Viewport = viewportSet(Viewport(x=px - (px - v.x) * k, y=py - (py - v.y) * k, zoom=next), minZoom, maxZoom)
+fn viewportZoomToCentre(v: Viewport, box: ViewportBox, zoom: number, minZoom: number, maxZoom: number): Viewport = viewportZoomTo(v, box, zoom, box.left + box.width / 2, box.top + box.height / 2, minZoom, maxZoom)
+fn viewportZoomBy(v: Viewport, box: ViewportBox, factor: number, atX: number, atY: number, minZoom: number, maxZoom: number): Viewport = viewportZoomTo(v, box, v.zoom * factor, atX, atY, minZoom, maxZoom)
+fn viewportZoomByCentre(v: Viewport, box: ViewportBox, factor: number, minZoom: number, maxZoom: number): Viewport = viewportZoomToCentre(v, box, v.zoom * factor, minZoom, maxZoom)
+fn viewportFit(box: ViewportBox, rect: CanvasRect, padding: number, fitMax: number, minZoom: number, maxZoom: number): Viewport = viewportFitSized(box, rect, padding, max(rect.right - rect.left, 1), max(rect.bottom - rect.top, 1), fitMax, minZoom, maxZoom)
+fn viewportFitSized(box: ViewportBox, rect: CanvasRect, padding: number, width: number, height: number, fitMax: number, minZoom: number, maxZoom: number): Viewport = viewportFitAt(box, rect, width, height, viewportClamp(min(min((box.width - padding * 2) / width, (box.height - padding * 2) / height), fitMax), minZoom, maxZoom), minZoom, maxZoom)
+fn viewportFitAt(box: ViewportBox, rect: CanvasRect, width: number, height: number, zoom: number, minZoom: number, maxZoom: number): Viewport = viewportSet(Viewport(x=box.width / 2 - (rect.left + width / 2) * zoom, y=box.height / 2 - (rect.top + height / 2) * zoom, zoom=zoom), minZoom, maxZoom)
+fn viewportShift(low: number, high: number, from: number, to: number, pad: number): number = high - low > to - from - pad * 2 ? (from + to) / 2 - (low + high) / 2 : low < from + pad ? from + pad - low : high > to - pad ? to - pad - high : 0
+fn viewportReveal(v: Viewport, box: ViewportBox, rect: CanvasRect, padding: number): Viewport = viewportRevealIn(v, rect, viewportVisible(v, box), padding / v.zoom)
+fn viewportRevealIn(v: Viewport, rect: CanvasRect, seen: CanvasRect, pad: number): Viewport = viewportRevealBy(v, viewportShift(rect.left, rect.right, seen.left, seen.right, pad), viewportShift(rect.top, rect.bottom, seen.top, seen.bottom, pad))
+fn viewportRevealBy(v: Viewport, dx: number, dy: number): Viewport = dx == 0 and dy == 0 ? v : viewportPanBy(v, dx * v.zoom, dy * v.zoom)
+fn viewportWheelUnit(deltaMode: number, page: number): number = deltaMode == 1 ? 16 : deltaMode == 2 ? page : 1
+fn viewportWheel(v: Viewport, box: ViewportBox, atX: number, atY: number, deltaX: number, deltaY: number, deltaMode: number, zooms: bool, minZoom: number, maxZoom: number): Viewport = viewportWheelBy(v, box, atX, atY, deltaX, deltaY, viewportWheelUnit(deltaMode, box.height), zooms, minZoom, maxZoom)
+fn viewportWheelBy(v: Viewport, box: ViewportBox, atX: number, atY: number, deltaX: number, deltaY: number, unit: number, zooms: bool, minZoom: number, maxZoom: number): Viewport = zooms ? viewportZoomBy(v, box, gestureExp((0 - max(0 - 50, min(50, deltaY * unit))) * 0.01), atX, atY, minZoom, maxZoom) : viewportPanBy(v, (0 - deltaX) * unit, (0 - deltaY) * unit)
+fn viewportKeyFactor(k: string): number = k == "+" or k == "=" ? 1.25 : k == "-" or k == "_" ? 0.8 : k == "0" ? 0 : 0 - 1
+fn viewportKey(v: Viewport, box: ViewportBox, k: string, modified: bool, minZoom: number, maxZoom: number): ViewportKey = viewportKeyBy(v, box, modified ? 0 - 1 : viewportKeyFactor(k), minZoom, maxZoom)
+fn viewportKeyBy(v: Viewport, box: ViewportBox, factor: number, minZoom: number, maxZoom: number): ViewportKey = factor < 0 ? ViewportKey(handled=false, next=v) : ViewportKey(handled=true, next=viewportZoomToCentre(v, box, factor == 0 ? 1 : v.zoom * factor, minZoom, maxZoom))
+fn viewportDrag(start: Viewport, startX: number, startY: number, x: number, y: number): Viewport = Viewport(x=start.x + x - startX, y=start.y + y - startY, zoom=start.zoom)
+fn viewportTranslate(v: Viewport): string = `${v.x}px ${v.y}px`
+fn viewportMessage(zoom: number): string = `Zoom ${round(zoom * 100)}%`
