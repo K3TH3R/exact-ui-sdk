@@ -1,0 +1,439 @@
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragStarts, dragThreshold from "exact-ui-sdk/drag"
+use reorderDropIndex from "exact-ui-sdk/reorder"
+use TransferDraft, TransferKey, TransferList, TransferMessage, TransferRect, transferCurrent, transferGrab, transferIn, transferIndex, transferInserted, transferItems, transferKey, transferList, transferListAt, transferListWith, transferLists, transferMessage, transferMove, transferMoveTo, transferSaid, transferTo from "exact-ui-sdk/transfer"
+use Announcements, Announcer, announce, announcer from "exact-ui-sdk/announce"
+
+component Fixture
+  state page = "all"
+  state said = announcer()
+  action showPage(name: string)
+    page = name
+  action say(text: string)
+    said = announce(said, text, "assertive", performanceNow())
+  action heard(next: Announcer)
+    said = next
+  view
+    column testId="page-root"
+      Announcements(id="transfer-announcements", announcer=said, onChange=heard)
+      if page == "transfer"
+        PackingPage(onSay=say)
+      else if page == "transfer-board"
+        RulesPage(onSay=say)
+      else if page == "transfer-size"
+        SizePage(onSay=say)
+      else if page == "transfer-corpus"
+        CorpusPage()
+      else
+        button "Transfer page" testId="page-transfer" press=showPage("transfer")
+        button "Transfer board page" testId="page-transfer-board" press=showPage("transfer-board")
+        button "Transfer size page" testId="page-transfer-size" press=showPage("transfer-size")
+        button "Transfer corpus page" testId="page-transfer-corpus" press=showPage("transfer-corpus")
+
+fn boardId(id: string, key: string): string = `${id}-${encodeURIComponent(key)}`
+fn boardAccepting(lists: TransferList[], key: string, limited: string[], limit: number): string[] = lists.filter(l => not limited.includes(l.key) or l.items.filter(k => k != key).length < limit).map(l => l.key)
+shape BoardCard
+  key: string
+  card: string
+  ghost: bool
+  source: bool
+
+fn boardCardsOf(l: TransferList, key: string, from: string, original: TransferList[]): BoardCard[] = l.key == from and not l.items.includes(key) ? transferInserted(l.items, key, transferItems(original, from).indexOf(key)).map(k => BoardCard(key=k, card=k, ghost=false, source=(k == key))) : l.items.map(k => BoardCard(key=(l.key != from and k == key ? `${k}\u{1f}` : k), card=k, ghost=(l.key != from and k == key), source=false))
+fn boardCards(l: TransferList, dragging: bool, key: string, from: string, original: TransferList[]): BoardCard[] = dragging ? boardCardsOf(l, key, from, original) : l.items.map(k => BoardCard(key=k, card=k, ghost=false, source=false))
+fn boardShown(draft: option<TransferDraft>, settling: option<TransferDraft>, lists: TransferList[], before: TransferList[], accepting: string[]): TransferList[] = match settling { case some(s) => (draft == none and lists == before ? s.lists : transferLists(draft, lists, accepting)), case none => transferLists(draft, lists, accepting) }
+fn boardAcceptingFor(draft: option<TransferDraft>, value: TransferList[], limited: string[], limit: number): string[] = match draft { case some(d) => boardAccepting(value, d.key, limited, limit), case none => [] }
+
+component Board
+  props
+    id: string
+    label: string
+    lists: TransferList[]
+    limited: string[]
+    limit: number
+    disabled: string[]
+    direction: enum<"ltr", "rtl">
+    onChange: action
+    onDone: action
+    onSay: action
+  state draft: option<TransferDraft> = none
+  state settling: option<TransferDraft> = none
+  state before: TransferList[] = []
+  state drag: option<DragPointer> = none
+  state dragKey = ""
+  state focusedHandle = false
+  state refocus = false
+  state startX = 0
+  state startY = 0
+  state width = 0
+  state lastX = 0
+  state lastY = 0
+  action say(type: enum<"grab", "move", "drop", "cancel">, key: string, shown: TransferList[])
+    onSay(transferMessage(transferSaid(type, key, shown)))
+  action dropped(d: TransferDraft, reason: string)
+    draft = none
+    drag = none
+    hidePopover(`${id}-copy`)
+    if d.lists == lists
+      say("drop", d.key, d.lists)
+    else
+      settling = some(d)
+      before = lists
+      refocus = not d.pointer or focusedHandle
+      onChange(d.lists, reason, d.key, d.from, transferTo(d), transferIndex(d))
+  action settled()
+    match settling
+      case some(s)
+        settling = none
+        if lists != before
+          say("drop", s.key, s.lists)
+        else
+          say("cancel", s.key, lists)
+          if refocus
+            focus(`${boardId(id, s.key)}-handle`)
+      case none
+        settling = none
+  action canceled(d: TransferDraft)
+    draft = none
+    drag = none
+    hidePopover(`${id}-copy`)
+    say("cancel", d.key, lists)
+  action keyed(k: string, name: string, e: KeyboardEvent)
+    let cur = transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit))
+    let step = transferKey(cur, name, e.altKey or e.ctrlKey or e.metaKey, direction == "rtl", lists.map(l => l.key), (match cur { case some(d) => boardAccepting(lists, d.key, limited, limit), case none => [] }))
+    if step.prevent
+      preventDefault()
+    if step.kind == "grab"
+      match transferGrab(lists, k, disabled, false)
+        case some(g)
+          preventDefault()
+          draft = some(g)
+          say("grab", g.key, g.lists)
+        case none
+          draft = none
+    else
+      match cur
+        case some(d)
+          if step.kind == "move"
+            match transferMoveTo(d, step.list, step.index, boardAccepting(lists, d.key, limited, limit))
+              case some(next)
+                draft = some(next)
+                say("move", next.key, next.lists)
+              case none
+                draft = some(d)
+            focus(`${boardId(id, d.key)}-handle`)
+          else if step.kind == "drop"
+            dropped(d, "move-key")
+            focus(`${boardId(id, d.key)}-handle`)
+          else if step.kind == "cancel"
+            stopPropagation()
+            canceled(d)
+            focus(`${boardId(id, d.key)}-handle`)
+          else if step.kind == "tab"
+            canceled(d)
+        case none
+          draft = none
+  action down(e: PointerEvent)
+    let cur = transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit))
+    let started = match drag { case some(p) => p.started, case none => false }
+    let hit = match elementFromPoint(e.clientX, e.clientY) { case some(h) => h, case none => "" }
+    let k = match lists.map(l => l.items).flat().filter(c => `${boardId(id, c)}-handle` == hit).at(0) { case some(c) => c, case none => "" }
+    if e.button == 0 and k != ""
+      if cur == none or started
+        let at = frame(boardId(id, k))
+        match cur
+          case some(d)
+            say("cancel", d.key, lists)
+          case none
+            dragKey = k
+        draft = none
+        drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), true))
+        dragKey = k
+        startX = at.x
+        startY = at.y
+        width = at.width
+      else
+        drag = none
+  action track(d: TransferDraft, p: DragPointer, x: number, y: number, first: bool)
+    let rects = lists.map(l => frame(`${id}-list-${encodeURIComponent(l.key)}`)).map((g, i) => TransferRect(list=(match lists.at(i) { case some(l) => l.key, case none => "" }), left=g.x, top=g.y, right=g.x + g.width, bottom=g.y + g.height))
+    let list = match transferListAt(rects, x, y) { case some(l) => l, case none => transferIn(d) }
+    let middles = transferItems(d.lists, list).filter(k => k != d.key).map(k => frame(boardId(id, k))).map(g => g.y + g.height / 2)
+    let next = transferMoveTo(d, list, reorderDropIndex(middles, y, false), boardAccepting(lists, d.key, limited, limit))
+    drag = some(dragFollowed(p, x, y))
+    lastX = x
+    lastY = y
+    match next
+      case some(n)
+        draft = some(n)
+        say("move", n.key, n.lists)
+      case none
+        draft = some(d)
+        if first
+          say("grab", d.key, d.lists)
+  action moved(e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          lifted(e)
+        else if dragOwns(p, e.pointerId) and dragStarts(p, e.clientX, e.clientY)
+          match transferGrab(lists, dragKey, disabled, true)
+            case some(g)
+              showPopover(`${id}-copy`)
+              track(g, p, e.clientX, e.clientY, true)
+            case none
+              drag = none
+        else if dragOwns(p, e.pointerId) and dragReaches(p, e.clientX, e.clientY)
+          match transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit))
+            case some(d)
+              track(d, p, e.clientX, e.clientY, false)
+            case none
+              drag = some(dragFollowed(p, e.clientX, e.clientY))
+      case none
+        drag = none
+  action lifted(e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId)
+          drag = none
+          match transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit))
+            case some(d)
+              if p.started
+                dropped(d, "drag")
+                if focusedHandle
+                  focus(`${boardId(id, d.key)}-handle`)
+            case none
+              hidePopover(`${id}-copy`)
+      case none
+        drag = none
+  action ended(e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId)
+          escaped()
+      case none
+        drag = none
+  action escaped()
+    match drag
+      case some(p)
+        drag = none
+        match transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit))
+          case some(d)
+            if p.started
+              canceled(d)
+          case none
+            hidePopover(`${id}-copy`)
+      case none
+        drag = none
+  action rebased()
+    let cur = transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit))
+    let vanished = (draft != none and cur == none) or transferListWith(lists, dragKey) == none
+    draft = cur
+    if drag != none and vanished
+      drag = none
+      hidePopover(`${id}-copy`)
+  action handleFocus(on: bool)
+    focusedHandle = on
+  action handleBlurred(e: FocusEvent)
+    focusedHandle = false
+  task settle when settling != none
+    after(1, settled)
+  task rebase key=lists.map(l => `${l.key}=${l.items.join(",")}`).join("\u{1f}")
+    change(rebased)
+  view
+    column gap=8 position="relative"
+      text label id=`${id}-label`
+      text "Press Space or Enter on a card's handle to pick it up, Up and Down to move it in its list, Left and Right to move it to the next list, Space or Enter to drop it and Escape to put it back." id=`${id}-help` font-size="-exact-footnote"
+      row id=id testId=id role="group" aria-labelledby=`${id}-label` direction=direction gap=8 flex-wrap="wrap" align-items="flex-start" pointerdown=down pointermove=moved pointerup=lifted pointercancel=ended
+        for l in boardShown(draft, settling, lists, before, boardAcceptingFor(draft, lists, limited, limit)) key=l.key
+          column id=`${id}-list-${encodeURIComponent(l.key)}` testId=`${id}-list-${encodeURIComponent(l.key)}` role="list" aria-label=l.key gap=4 padding=8 min-width="min(9rem, 100%)" min-height=160 box-sizing="border-box" border="1px solid -exact-separator"
+            text l.key font-weight=600
+            for c in boardCards(l, (match drag { case some(p) => p.started, case none => false }), dragKey, (match draft { case some(d) => d.from, case none => "" }), lists) key=c.key
+              if c.ghost
+                row testId=`${boardId(id, c.card)}-drop` aria-hidden=true padding=4 border="1px dashed -exact-separator"
+                  text c.card
+              else
+                row id=boardId(id, c.card) testId=boardId(id, c.card) role="listitem" gap=4 flex-wrap="wrap" align-items="center" padding=4 border="1px solid -exact-separator" opacity=(c.source ? 0.4 : 1)
+                  button "⠿" id=`${boardId(id, c.card)}-handle` testId=`${boardId(id, c.card)}-handle` aria-label=`Move ${c.card}` aria-describedby=`${id}-help` aria-disabled=disabled.includes(c.card) touch-action="none" user-select="none" key=keyed(c.card) focus=handleFocus(true) focusout=handleBlurred
+                  text c.card testId=`${boardId(id, c.card)}-name` flex-grow=1
+                  button "Done" testId=`${boardId(id, c.card)}-done` aria-label=`Move ${c.card} to Done` press=onDone(c.card)
+      column id=`${id}-copy` testId=`${id}-copy` popover="manual" aria-hidden=true inert=true left=startX top=startY width=width box-sizing="border-box" margin=0 translate=`${lastX - (match drag { case some(p) => p.x, case none => 0 })}px ${lastY - (match drag { case some(p) => p.y, case none => 0 })}px` pointer-events="none" padding=4 border="1px solid -exact-separator" background-color="-exact-background"
+        if (match drag { case some(p) => p.started, case none => false })
+          text dragKey
+      if (match drag { case some(p) => dragListens(p), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+component PackingPage
+  props
+    onSay: action
+  state lists: TransferList[] = [transferList("Clothes", ["Shirt", "Socks"]), transferList("Gear", ["Tent"])]
+  state last = ""
+  state escapes = 0
+  state refuse = false
+  action changed(next: TransferList[], reason: string, key: string, from: string, to: string, index: number)
+    if not refuse
+      lists = next
+    last = `${reason} ${key} ${from} ${to} ${index}`
+    scrollBy("packing-changes", 0, 1)
+  action refused(on: bool)
+    refuse = on
+  action done(k: string)
+    scrollBy("packing-dones", 0, 1)
+  action archived()
+    match transferMove(lists, "Shirt", "Archive", 0, true)
+      case some(next)
+        changed(next, "imperative", "Shirt", (match transferListWith(lists, "Shirt") { case some(l) => l, case none => "" }), "Archive", 0)
+      case none
+        last = "none"
+  action gearRemoved()
+    lists = lists.filter(l => l.key != "Gear")
+  action escaped(k: string, e: KeyboardEvent)
+    if k == "Escape"
+      escapes = escapes + 1
+  action removed()
+    lists = lists.map(l => transferList(l.key, l.items.filter(k => k != "Shirt")))
+  action added()
+    lists = lists.map(l => transferList(l.key, (l.key == "Gear" ? l.items.concat(["Stove"]) : l.items)))
+  view
+    column gap=8 testId="transfer-page" key=escaped
+      Board(id="packing", label="Packing", lists=lists, limited=[], limit=0, disabled=[], direction="ltr", onChange=changed, onDone=done, onSay=onSay)
+      text `${lists.map(l => `${l.key}: ${l.items.join(" ")}`).join(" | ")} | ${last}` testId="packing-value"
+      text `${escapes}` testId="packing-escapes"
+      for counter in ["packing-changes", "packing-dones"] key=counter
+        column id=counter testId=counter aria-hidden=true height=20 overflow="hidden"
+          column height=400 flex-shrink=0
+      button "Remove Shirt" testId="packing-remove" press=removed
+      button "Add Stove" testId="packing-add" press=added
+      button "Archive Shirt" testId="packing-archive" press=archived
+      button "Remove Gear" testId="packing-remove-gear" press=gearRemoved
+      input type="checkbox" id="packing-refuse" testId="packing-refuse" checked=refuse change=refused aria-label="Refuse changes"
+
+component RulesPage
+  props
+    onSay: action
+  state lists: TransferList[] = [transferList("Todo", ["Search", "Billing", "Login"]), transferList("Doing", ["Onboarding"]), transferList("Done", [])]
+  state last = ""
+  state rtl = false
+  action changed(next: TransferList[], reason: string, key: string, from: string, to: string, index: number)
+    lists = next
+    last = `${reason} ${key} ${from} ${to} ${index}`
+  action done(k: string)
+    match transferMove(lists, k, "Done", 0, true)
+      case some(next)
+        changed(next, "imperative", k, (match transferListWith(lists, k) { case some(l) => l, case none => "" }), "Done", 0)
+        onSay(transferMessage(transferSaid("drop", k, next)))
+      case none
+        last = "none"
+  action flipped(on: bool)
+    rtl = on
+  action filled()
+    lists = lists.map(l => transferList(l.key, (l.key == "Doing" ? l.items.concat(["Review"]) : l.items)))
+  view
+    column gap=8 testId="transfer-board-page"
+      Board(id="rules", label="Board", lists=lists, limited=["Doing"], limit=2, disabled=["Billing"], direction=(rtl ? "rtl" : "ltr"), onChange=changed, onDone=done, onSay=onSay)
+      text `${lists.map(l => `${l.key}: ${l.items.join(" ")}`).join(" | ")} | ${last}` testId="rules-value"
+      input type="checkbox" id="rules-rtl" testId="rules-rtl" checked=rtl change=flipped aria-label="Right to left"
+      button "Fill Doing" testId="rules-fill" press=filled
+
+component SizePage
+  props
+    onSay: action
+  state count = 2000
+  state lists: TransferList[] = []
+  action sized(next: string)
+    count = match parseNumber(next) { case some(n) => n, case none => 0 }
+  action built()
+    lists = [transferList("Left", range(count).map(i => `L${i}`)), transferList("Right", ["R0"])]
+  action spread()
+    lists = range(40).map(j => transferList(`list${j}`, range(floor(count / 40)).map(i => `item${j}-${i}`)))
+  action changed(next: TransferList[], reason: string, key: string, from: string, to: string, index: number)
+    lists = next
+  action done(k: string)
+    count = count
+  view
+    column gap=8 testId="transfer-size-page"
+      input id="transfer-size-count" testId="transfer-size-count" aria-label="Cards" value=`${count}` input=sized
+      button "Build" testId="transfer-size-build" press=built
+      button "Build forty lists" testId="transfer-size-spread" press=spread
+      text `${lists.map(l => `${l.key} ${l.items.length}`).join(" ")} ${match transferListWith(lists, "L0") { case some(l) => l, case none => "-" }}` testId="transfer-size-value"
+      column height=400 overflow="auto"
+        Board(id="big", label="Big", lists=lists, limited=[], limit=0, disabled=[], direction="ltr", onChange=changed, onDone=done, onSay=onSay)
+
+shape TfRun
+  lists: TransferList[]
+  known: string
+  draft: option<TransferDraft>
+  drag: option<DragPointer>
+  dragKey: string
+  sets: string[]
+  heard: string[]
+  out: string[]
+
+fn tfField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn tfNum(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn tfPart(text: string, sep: string, k: number): string = match text.split(sep).at(k) { case some(p) => p, case none => "" }
+fn tfParse(text: string): TransferList[] = text.split(";").map(p => transferList(tfPart(p, "=", 0), (tfPart(p, "=", 1) == "" ? [] : tfPart(p, "=", 1).split(","))))
+fn tfText(lists: TransferList[]): string = lists.map(l => `${l.key}=${l.items.join(",")}`).join(";")
+fn tfLimit(line: string): number = tfNum(tfField(line, 1))
+fn tfRtl(line: string): bool = tfField(line, 2) == "1"
+fn tfAccepting(lists: TransferList[], key: string, line: string): string[] = tfLimit(line) < 0 ? lists.map(l => l.key) : lists.filter(l => l.items.filter(k => k != key).length < tfLimit(line)).map(l => l.key)
+fn tfAccepts(lists: TransferList[], key: string, list: string, line: string): bool = tfLimit(line) < 0 or transferItems(lists, list).filter(k => k != key).length < tfLimit(line)
+fn tfAcceptingNow(r: TfRun, line: string): string[] = match r.draft { case some(d) => tfAccepting(r.lists, d.key, line), case none => [] }
+fn tfShown(r: TfRun): TransferList[] = match r.draft { case some(d) => d.lists, case none => r.lists }
+fn tfNamed(m: TransferMessage): string = transferMessage(TransferMessage(m, label=`Card ${m.label}`, list=`List ${m.list}`))
+fn tfSay(r: TfRun, type: enum<"grab", "move", "drop", "cancel">, key: string, lists: TransferList[]): TfRun = TfRun(r, heard=r.heard.concat([tfNamed(transferSaid(type, key, lists))]))
+fn tfLine(r: TfRun): string = `${tfText(tfShown(r))}|${match r.draft { case some(d) => `${d.key}@${d.from}`, case none => "-" }}|${r.sets.join(";")}|${r.heard.join("/")}`
+fn tfEmit(r: TfRun): TfRun = TfRun(r, sets=[], heard=[], out=r.out.concat([tfLine(r)]))
+fn tfAsked(r: TfRun, lists: TransferList[], reason: string, key: string, from: string, to: string, index: number): TfRun = TfRun(r, sets=r.sets.concat([`${tfText(lists)}/${reason}/${key}/${from}/${to}/${index}`]))
+fn tfDrop(r: TfRun, line: string, d: TransferDraft, reason: string): TfRun = d.lists == r.lists ? tfSay(TfRun(r, draft=none), "drop", d.key, d.lists) : tfField(line, 3) == "1" ? tfSay(tfAsked(TfRun(r, draft=none), d.lists, reason, d.key, d.from, transferTo(d), transferIndex(d)), "cancel", d.key, r.lists) : tfSay(tfAsked(TfRun(r, draft=none, lists=d.lists), d.lists, reason, d.key, d.from, transferTo(d), transferIndex(d)), "drop", d.key, d.lists)
+fn tfDropIf(r: TfRun, line: string, reason: string): TfRun = match r.draft { case some(d) => tfDrop(r, line, d, reason), case none => r }
+fn tfCancelIf(r: TfRun): TfRun = match r.draft { case some(d) => tfSay(TfRun(r, draft=none), "cancel", d.key, r.lists), case none => r }
+fn tfMovedTo(r: TfRun, next: option<TransferDraft>): TfRun = match next { case some(n) => tfSay(TfRun(r, draft=some(n)), "move", n.key, n.lists), case none => r }
+fn tfMoveTo(r: TfRun, line: string, list: string, index: number): TfRun = match r.draft { case some(d) => tfMovedTo(r, transferMoveTo(d, list, index, tfAccepting(r.lists, d.key, line))), case none => r }
+fn tfGrabbed(r: TfRun, g: option<TransferDraft>): TfRun = match g { case some(d) => tfSay(TfRun(r, draft=some(d)), "grab", d.key, d.lists), case none => r }
+fn tfGrab(r: TfRun, item: string): TfRun = r.draft != none ? r : tfGrabbed(r, transferGrab(r.lists, item, ["b"], false))
+fn tfStep(r: TfRun, line: string, item: string, k: TransferKey): TfRun = k.kind == "grab" ? tfGrab(r, item) : k.kind == "move" ? tfMoveTo(r, line, k.list, k.index) : k.kind == "drop" ? tfDropIf(r, line, "move-key") : (k.kind == "cancel" or k.kind == "tab") ? tfCancelIf(r) : r
+fn tfKeyed(r: TfRun, line: string, op: string): TfRun = tfStep(r, line, tfPart(op, ":", 1), transferKey(r.draft, (tfPart(op, ":", 2) == "Space" ? " " : tfPart(op, ":", 2)), tfPart(op, ":", 3) == "1", tfRtl(line) and r.known.includes(`|${encodeURIComponent(tfPart(op, ":", 1))}|`), r.lists.map(l => l.key), tfAcceptingNow(r, line)))
+fn tfRebased(r: TfRun, line: string): TfRun = TfRun(r, draft=transferCurrent(r.draft, r.lists, tfAcceptingNow(r, line)))
+fn tfKnown(r: TfRun, lists: TransferList[]): string = `${r.known}${lists.map(l => l.items.map(k => `|${encodeURIComponent(k)}|`).join("")).join("")}`
+fn tfMovedNow(r: TfRun, line: string, key: string, list: string, index: number, next: TransferList[]): TfRun = tfField(line, 3) == "1" ? tfAsked(r, next, "imperative", key, (match transferListWith(r.lists, key) { case some(l) => l, case none => "" }), list, index) : tfSay(tfRebased(tfAsked(TfRun(r, lists=next), next, "imperative", key, (match transferListWith(r.lists, key) { case some(l) => l, case none => "" }), list, index), line), "drop", key, next)
+fn tfMove(r: TfRun, line: string, op: string): TfRun = match transferMove(r.lists, tfPart(op, ":", 1), tfPart(op, ":", 2), tfNum(tfPart(op, ":", 3)), tfAccepts(r.lists, tfPart(op, ":", 1), tfPart(op, ":", 2), line)) { case some(next) => tfMovedNow(r, line, tfPart(op, ":", 1), tfPart(op, ":", 2), tfNum(tfPart(op, ":", 3)), next), case none => r }
+fn tfListLeft(line: string, lists: TransferList[], name: string): number = tfRtl(line) ? (lists.length - 1 - lists.map(l => l.key).indexOf(name)) * 120 : lists.map(l => l.key).indexOf(name) * 120
+fn tfRects(line: string, lists: TransferList[]): TransferRect[] = lists.map(l => TransferRect(list=l.key, left=tfListLeft(line, lists, l.key), top=0, right=tfListLeft(line, lists, l.key) + 100, bottom=300))
+fn tfTracked(r: TfRun, d: TransferDraft, next: option<TransferDraft>, first: bool): TfRun = match next { case some(n) => tfSay(TfRun(r, draft=some(n)), "move", n.key, n.lists), case none => (first ? tfSay(r, "grab", d.key, d.lists) : r) }
+fn tfTrackIn(r: TfRun, line: string, d: TransferDraft, list: string, y: number, first: bool): TfRun = tfTracked(r, d, transferMoveTo(d, list, reorderDropIndex(transferItems(d.lists, list).filter(k => k != d.key).map(k => 10 + transferItems(d.lists, list).indexOf(k) * 40 + 15), y, false), tfAccepting(r.lists, d.key, line)), first)
+fn tfTrack(r: TfRun, line: string, x: number, y: number, first: bool): TfRun = match r.draft { case some(d) => tfTrackIn(r, line, d, (match transferListAt(tfRects(line, r.lists), x, y) { case some(l) => l, case none => transferIn(d) }), y, first), case none => r }
+fn tfDragGrab(r: TfRun, line: string, p: DragPointer, x: number, y: number, g: option<TransferDraft>): TfRun = match g { case some(d) => tfTrack(TfRun(r, draft=some(d), drag=some(p)), line, x, y, true), case none => TfRun(r, drag=none) }
+fn tfDragStart(r: TfRun, line: string, p: DragPointer, x: number, y: number): TfRun = r.draft != none ? TfRun(r, drag=none) : tfDragGrab(r, line, p, x, y, transferGrab(r.lists, r.dragKey, ["b"], true))
+fn tfDragMove(r: TfRun, line: string, p: DragPointer, x: number, y: number): TfRun = not dragReaches(p, x, y) ? r : dragStarts(p, x, y) ? tfDragStart(r, line, dragFollowed(p, x, y), x, y) : tfTrack(TfRun(r, drag=some(dragFollowed(p, x, y))), line, x, y, false)
+fn tfPointerMove(r: TfRun, line: string, op: string): TfRun = match r.drag { case some(p) => tfDragMove(r, line, p, tfNum(tfPart(tfPart(op, ":", 1), ",", 0)), tfNum(tfPart(tfPart(op, ":", 1), ",", 1))), case none => r }
+fn tfStopped(r: TfRun, started: bool, line: string, how: string): TfRun = not started ? TfRun(r, drag=none) : how == "drop" ? tfDropIf(TfRun(r, drag=none), line, "drag") : tfCancelIf(TfRun(r, drag=none))
+fn tfPointerEnd(r: TfRun, line: string, how: string): TfRun = match r.drag { case some(p) => (how == "escape" and not p.started ? r : tfStopped(r, p.started, line, how)), case none => r }
+fn tfPressFree(r: TfRun, op: string): TfRun = r.draft != none ? r : TfRun(r, drag=some(dragPress(tfNum(tfPart(tfPart(op, ":", 2), ",", 0)), tfNum(tfPart(tfPart(op, ":", 2), ",", 1)), 1, "mouse", dragThreshold(), true)), dragKey=tfPart(op, ":", 1))
+fn tfPress(r: TfRun, line: string, op: string): TfRun = not r.known.includes(`|${encodeURIComponent(tfPart(op, ":", 1))}|`) ? r : tfPressFree(tfPointerEnd(r, line, "cancel"), op)
+fn tfKeys(r: TfRun, line: string, op: string): TfRun = op.startsWith("k:") ? tfKeyed(r, line, op) : op.startsWith("g:") ? tfGrab(r, tfPart(op, ":", 1)) : op.startsWith("t:") ? tfMoveTo(r, line, tfPart(op, ":", 1), tfNum(tfPart(op, ":", 2))) : op == "d" ? tfDropIf(r, line, "move-key") : op == "c" ? tfCancelIf(r) : r
+fn tfOwner(r: TfRun, line: string, op: string): TfRun = op.startsWith("v:") ? tfMove(r, line, op) : op.startsWith("o:") ? tfRebased(TfRun(r, lists=tfParse(op.slice(2)), known=tfKnown(r, tfParse(op.slice(2)))), line) : r
+fn tfPointer(r: TfRun, line: string, op: string): TfRun = op.startsWith("pm:") ? tfPointerMove(r, line, op) : op.startsWith("pu:") ? tfPointerEnd(r, line, "drop") : op == "pc" ? tfPointerEnd(r, line, "cancel") : op == "pe" ? tfPointerEnd(r, line, "escape") : op.startsWith("p:") ? tfPress(r, line, op) : r
+fn tfOps(line: string): string[] = tfField(line, 4) == "" ? [] : tfField(line, 4).split(" ")
+fn tfOp(line: string, at: number): string = match tfOps(line).at(at) { case some(op) => op, case none => "" }
+fn tfStart(line: string): TfRun = TfRun(lists=tfParse(tfField(line, 0)), known=tfParse(tfField(line, 0)).map(l => l.items.map(k => `|${encodeURIComponent(k)}|`).join("")).join(""), draft=none, drag=none, dragKey="", sets=[], heard=[], out=[])
+fn tfKind(op: string): string = op == "" ? "" : op.startsWith("p") ? "pointer" : (op.startsWith("v:") or op.startsWith("o:")) ? "owner" : "keys"
+fn tfStepAt(line: string, r: TfRun, at: number): TfRun = tfKind(tfOp(line, at)) == "" ? r : tfKind(tfOp(line, at)) == "keys" ? tfEmit(tfKeys(r, line, tfOp(line, at))) : tfKind(tfOp(line, at)) == "owner" ? tfEmit(tfOwner(r, line, tfOp(line, at))) : tfEmit(tfPointer(r, line, tfOp(line, at)))
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="transfer-corpus" testId="transfer-corpus" aria-label="Transfer corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        for r0 in [tfStart(line)] key=i
+          for r1 in [tfStepAt(line, r0, 0)] key=i
+            for r2 in [tfStepAt(line, r1, 1)] key=i
+              for r3 in [tfStepAt(line, r2, 2)] key=i
+                for r4 in [tfStepAt(line, r3, 3)] key=i
+                  for r5 in [tfStepAt(line, r4, 4)] key=i
+                    for r6 in [tfStepAt(line, r5, 5)] key=i
+                      for r7 in [tfStepAt(line, r6, 6)] key=i
+                        for r8 in [tfStepAt(line, r7, 7)] key=i
+                          for r9 in [tfStepAt(line, r8, 8)] key=i
+                            for r10 in [tfStepAt(line, r9, 9)] key=i
+                              text r10.out.join(" ~ ") testId=`transfer-corpus-${i}`

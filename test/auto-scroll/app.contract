@@ -1,0 +1,209 @@
+use DragPointer, dragFollowed, dragListens, dragOwns, dragPress, dragReaches, dragThreshold from "exact-ui-sdk/drag"
+use AutoScrollPort, AutoScrollTick, autoScrollDy, autoScrollDx, autoScrollMoves, autoScrollPort, autoScrollRtl, autoScrollTick from "exact-ui-sdk/auto-scroll"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "auto-scroll"
+        ChaptersPage()
+      else if page == "auto-scroll-nested"
+        NestedPage()
+      else if page == "auto-scroll-rtl"
+        RtlPage()
+      else if page == "auto-scroll-corpus"
+        CorpusPage()
+      else
+        button "Auto scroll page" testId="page-auto-scroll" press=showPage("auto-scroll")
+        button "Auto scroll corpus page" testId="page-auto-scroll-corpus" press=showPage("auto-scroll-corpus")
+        button "Auto scroll nested page" testId="page-auto-scroll-nested" press=showPage("auto-scroll-nested")
+        button "Auto scroll right to left page" testId="page-auto-scroll-rtl" press=showPage("auto-scroll-rtl")
+
+fn chapterId(c: string): string = `chapter-${encodeURIComponent(c)}`
+
+component Chapters
+  props
+    chapters: string[]
+    marked: string
+    onMark: action
+  state drag: option<DragPointer> = none
+  state fromX = 0
+  state fromY = 0
+  state x = 0
+  state y = 0
+  state over = ""
+  state top = 0
+  state port = 0
+  state content = 0
+  state scrolling = false
+  action aimed(px: number, py: number)
+    let hit = match elementFromPoint(px, py) { case some(h) => h, case none => "" }
+    over = match chapters.filter(c => chapterId(c) == hit).at(0) { case some(c) => c, case none => "" }
+  action down(e: PointerEvent)
+    let at = frame("bookmark")
+    if e.button == 0 and drag == none
+      drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
+      fromX = at.x
+      fromY = at.y
+      x = e.clientX
+      y = e.clientY
+  action moved(e: PointerEvent)
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+          if not d.started
+            showPopover("bookmark-copy")
+          drag = some(dragFollowed(d, e.clientX, e.clientY))
+          x = e.clientX
+          y = e.clientY
+          scrolling = true
+          aimed(e.clientX, e.clientY)
+      case none
+        drag = none
+  action lifted(e: PointerEvent)
+    let target = over
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          drag = none
+          scrolling = false
+          over = ""
+          hidePopover("bookmark-copy")
+          if d.started and target != ""
+            onMark(target)
+      case none
+        drag = none
+  action canceled()
+    drag = none
+    scrolling = false
+    over = ""
+    hidePopover("bookmark-copy")
+  action ended(e: PointerEvent)
+    canceled()
+  action tick()
+    let g = frame("chapters")
+    let t = autoScrollTick((elementsFromPoint(x, y).includes("chapters") ? [autoScrollPort("chapters", g.x, g.y, g.width, g.height, 0, top, 0, content, 0, port)] : []), x, y, 48, 16)
+    if autoScrollMoves(t)
+      scrollBy("chapters", 0, autoScrollDy(t, "chapters"))
+    else
+      scrolling = false
+  action scrolled(sx: number, sy: number, e: ScrollEvent)
+    top = e.scrollTop
+    content = e.scrollHeight
+    port = e.clientHeight
+    if drag != none
+      aimed(x, y)
+  action portSized(w: number, h: number)
+    port = h
+  action contentSized(w: number, h: number)
+    content = h
+  task scroll when scrolling
+    every(frame, tick)
+  view
+    column gap=8 position="relative"
+      button "Bookmark" id="bookmark" testId="bookmark" touch-action="none" user-select="none" pointerdown=down pointermove=moved pointerup=lifted pointercancel=ended
+      column id="chapters" testId="chapters" role="list" aria-label="Chapters" height=240 overflow="auto" border="1px solid -exact-separator" resize=portSized scroll=scrolled
+        column resize=contentSized
+          for c in chapters key=c
+            row id=chapterId(c) testId=chapterId(c) role="listitem" gap=8 align-items="center" flex-wrap="wrap" padding=12 background-color=(c == over ? "-exact-fill" : "-exact-background")
+              text `${c}${c == marked ? ", bookmarked" : ""}` flex-grow=1
+              button `Bookmark ${c}` testId=`${chapterId(c)}-mark` press=onMark(c)
+      column id="bookmark-copy" testId="bookmark-copy" popover="manual" aria-hidden=true inert=true pointer-events="none" left=fromX top=fromY margin=0 translate=`${x - (match drag { case some(d) => d.x, case none => x })}px ${y - (match drag { case some(d) => d.y, case none => y })}px` padding=8 border="1px solid -exact-separator" background-color="-exact-background"
+        text "Bookmark"
+      if (match drag { case some(d) => dragListens(d), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+component ChaptersPage
+  state marked = ""
+  state marks = 0
+  action bookmarked(c: string)
+    marked = c
+    marks = marks + 1
+  view
+    column gap=8 testId="auto-scroll-page"
+      Chapters(chapters=range(30).map(i => `Chapter ${i + 1}`), marked=marked, onMark=bookmarked)
+      text `${marked} ${marks}` testId="chapters-value"
+
+component NestedPage
+  state innerTop = 0
+  state outerTop = 0
+  action tick()
+    let outer = frame("outer")
+    let inner = frame("inner")
+    let t = autoScrollTick([autoScrollPort("inner", inner.x, inner.y, inner.width, inner.height, 0, innerTop, 0, 600, 0, 240), autoScrollPort("outer", outer.x, outer.y, outer.width, outer.height, 0, outerTop, 0, 600, 0, 200)], inner.x + 40, inner.y + inner.height - 47, 48, 18)
+    scrollBy("inner", 0, autoScrollDy(t, "inner"))
+    scrollBy("outer", 0, autoScrollDy(t, "outer"))
+  action innerScrolled(x: number, y: number, e: ScrollEvent)
+    innerTop = e.scrollTop
+  action outerScrolled(x: number, y: number, e: ScrollEvent)
+    outerTop = e.scrollTop
+  view
+    column gap=8
+      button "Scroll a frame" testId="nested-frame" press=tick
+      column id="outer" testId="outer" role="region" aria-label="Outer" height=200 overflow="auto" scroll=outerScrolled
+        column height=600 flex-shrink=0
+          column id="inner" testId="inner" role="region" aria-label="Inner" height=240 overflow="auto" scroll=innerScrolled
+            column height=600 flex-shrink=0
+              text "Nested rows"
+
+component RtlPage
+  state left = 0
+  action tick()
+    let g = frame("rtl-port")
+    let t = autoScrollTick([autoScrollRtl(autoScrollPort("rtl-port", g.x, g.y, g.width, g.height, left, 0, 600, 120, 200, 120))], g.x + 4, g.y + 60, 48, 18)
+    scrollBy("rtl-port", autoScrollDx(t, "rtl-port"), 0)
+  action scrolled(x: number, y: number, e: ScrollEvent)
+    left = e.scrollLeft
+  view
+    column gap=8
+      button "Scroll a frame" testId="rtl-frame" press=tick
+      row id="rtl-port" testId="rtl-port" role="region" aria-label="Board" direction="rtl" width="12.5rem" height=120 overflow="auto" scroll=scrolled
+        column width="37.5rem" height=110 flex-shrink=0
+          text "Board"
+
+shape AsPos
+  id: string
+  left: number
+  top: number
+
+shape AsRun
+  pos: AsPos[]
+  moved: number
+  live: bool
+
+fn asField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn asNum(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn asPart(text: string, sep: string, k: number): string = match text.split(sep).at(k) { case some(p) => p, case none => "" }
+fn asSpecs(line: string): string[] = asField(line, 0) == "" ? [] : asField(line, 0).split(" ")
+fn asInnerFirst(line: string): string[] = sortBy(range(asSpecs(line).length), i => i, "desc").map(i => match asSpecs(line).at(i) { case some(s) => s, case none => "" })
+fn asEdge(line: string): number = asField(line, 1) == "" ? 48 : asNum(asField(line, 1))
+fn asSpeed(line: string): number = asField(line, 2) == "" ? 18 : asNum(asField(line, 2))
+fn asPosOf(pos: AsPos[], id: string): AsPos = match pos.filter(p => p.id == id).at(0) { case some(p) => p, case none => AsPos(id=id, left=0, top=0) }
+fn asPortOf(spec: string, pos: AsPos[]): AutoScrollPort = asDirected(spec, autoScrollPort(asPart(spec, ":", 0), asNum(asPart(asPart(spec, ":", 1), ",", 0)), asNum(asPart(asPart(spec, ":", 1), ",", 1)), asNum(asPart(asPart(spec, ":", 1), ",", 2)), asNum(asPart(asPart(spec, ":", 1), ",", 3)), asPosOf(pos, asPart(spec, ":", 0)).left, asPosOf(pos, asPart(spec, ":", 0)).top, asNum(asPart(asPart(spec, ":", 2), ",", 0)), asNum(asPart(asPart(spec, ":", 2), ",", 1)), asNum(asPart(asPart(spec, ":", 2), ",", 2)), asNum(asPart(asPart(spec, ":", 2), ",", 3))))
+fn asDirected(spec: string, p: AutoScrollPort): AutoScrollPort = asPart(spec, ":", 5) == "rtl" ? autoScrollRtl(p) : p
+fn asPorts(line: string, pos: AsPos[]): AutoScrollPort[] = asInnerFirst(line).filter(s => asPart(s, ":", 4) == "auto").map(s => asPortOf(s, pos)).concat([AutoScrollPort(id="page", left=0, top=0, right=1, bottom=600, scrollLeft=0, scrollTop=asPosOf(pos, "page").top, minLeft=0, maxLeft=0, maxTop=asNum(asField(line, 3)))])
+fn asStart(line: string): AsRun = AsRun(pos=asSpecs(line).map(s => AsPos(id=asPart(s, ":", 0), left=asNum(asPart(asPart(s, ":", 3), ",", 0)), top=asNum(asPart(asPart(s, ":", 3), ",", 1)))).concat([AsPos(id="page", left=0, top=0)]), moved=0, live=true)
+fn asApplied(r: AsRun, t: AutoScrollTick): AsRun = AsRun(pos=r.pos.map(p => AsPos(id=p.id, left=p.left + autoScrollDx(t, p.id), top=p.top + autoScrollDy(t, p.id))), moved=r.moved + (autoScrollMoves(t) ? 1 : 0), live=autoScrollMoves(t))
+fn asTick(line: string, r: AsRun, x: number, y: number): AsRun = not r.live ? r : asApplied(r, autoScrollTick(asPorts(line, r.pos), x, y, asEdge(line), asSpeed(line)))
+fn asPoints(line: string): string[] = asField(line, 4) == "" ? [] : asField(line, 4).split(" ")
+fn asPointX(line: string, at: number): number = asNum(asPart(match asPoints(line).at(at) { case some(p) => p, case none => "" }, ",", 0))
+fn asPointY(line: string, at: number): number = asNum(asPart(match asPoints(line).at(at) { case some(p) => p, case none => "" }, ",", 1))
+fn asTicks(line: string, r: AsRun, at: number): AsRun = asTick(line, asTick(line, asTick(line, asTick(line, asTick(line, asTick(line, AsRun(r, moved=0, live=true), asPointX(line, at), asPointY(line, at)), asPointX(line, at), asPointY(line, at)), asPointX(line, at), asPointY(line, at)), asPointX(line, at), asPointY(line, at)), asPointX(line, at), asPointY(line, at)), asPointX(line, at), asPointY(line, at))
+fn asText(line: string, r: AsRun): string = `${asInnerFirst(line).map(s => `${asPart(s, ":", 0)}=${asPosOf(r.pos, asPart(s, ":", 0)).left},${asPosOf(r.pos, asPart(s, ":", 0)).top}`).concat([`page=${asPosOf(r.pos, "page").top}`]).join(";")}|${r.moved}`
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="auto-scroll-corpus" testId="auto-scroll-corpus" aria-label="Auto scroll corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        for r0 in [asStart(line)] key=i
+          for r1 in [asTicks(line, r0, 0)] key=i
+            for r2 in [asTicks(line, r1, 1)] key=i
+              for r3 in [asTicks(line, r2, 2)] key=i
+                for r4 in [asTicks(line, r3, 3)] key=i
+                  text [asText(line, r1)].concat(asPoints(line).length > 1 ? [asText(line, r2)] : []).concat(asPoints(line).length > 2 ? [asText(line, r3)] : []).concat(asPoints(line).length > 3 ? [asText(line, r4)] : []).join(" ~ ") testId=`auto-scroll-corpus-${i}`

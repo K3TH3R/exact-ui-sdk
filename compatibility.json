@@ -28325,17 +28325,18 @@
       "tests": [
         "Tree helper visibleTreeRows lists the rows that show with their parents, levels and places, and subtreeEnd finds the end of a row's branch",
         "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
-        "Tree helpers answer for trees 130 levels deep: a collapsed root or an inner branch hides what lies under it, and branch ends and checks reach the deepest item"
+        "Tree helpers answer for trees 130 levels deep: a collapsed root or an inner branch hides what lies under it, and branch ends and checks reach the deepest item",
+        "Tree reorder Up and Down move a row with its children between the rows, and Space drops it in one change that names its parent and place",
+        "Tree reorder picks up, places and drops as upstream's createTreeReorder over every session in the recorded corpus"
       ],
       "upstream": {
         "packages/core/test/tree-reorder.test.ts": {
-          "the pure pieces › subtreeEnd and placeOf read the outline": {
-            "tests": [
-              "Tree helper visibleTreeRows lists the rows that show with their parents, levels and places, and subtreeEnd finds the end of a row's branch",
-              "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus"
-            ],
-            "gap": "placeOf, the parent and place of a reorder row, which upstream's tree reorder keeps to itself and which comes with the drag-and-drop batch, `createReorder` among it"
-          }
+          "the pure pieces › subtreeEnd and placeOf read the outline": [
+            "Tree helper visibleTreeRows lists the rows that show with their parents, levels and places, and subtreeEnd finds the end of a row's branch",
+            "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
+            "Tree reorder Up and Down move a row with its children between the rows, and Space drops it in one change that names its parent and place",
+            "Tree reorder picks up, places and drops as upstream's createTreeReorder over every session in the recorded corpus"
+          ]
         }
       }
     },
@@ -31870,6 +31871,475 @@
             ],
             "gap": "nested item data, which a Contract shape cannot hold, where it answers the outline"
           }
+        }
+      }
+    },
+    "bindDrag": {
+      "implementation": "drag.contract",
+      "tests": [
+        "Drag a splitter follows the pointer once it passes the threshold and asks for the width once, when it lifts",
+        "Drag Escape puts the splitter back wherever focus is, and keeps the key from the page around it",
+        "Drag a splitter follows a touch and a pen, and the keyboard moves it with the arrows",
+        "Drag the window losing focus or the pointer leaving the window ends the drag as cancelled, with no change",
+        "Drag a drag that ends on what it pressed does not press it, a plain click and the keyboard do, and so does a click after a drag Escape cancelled",
+        "Drag follows, starts, ends and cancels as upstream's bindDrag over every gesture in the recorded corpus",
+        "Drag page has no findings, and no layout finding at the largest text size",
+        "WebKit: Drag a splitter follows a mouse drag and asks once when it lifts",
+        "Drag the click guard of a drag Escape cancelled takes only that pointer's click at its release, through Shift, lets another pointer's tap through, and expires after a release that sent no click",
+        "Drag another pointer's press or cancel leaves a splitter drag to the pointer that started it"
+      ],
+      "upstream": {
+        "packages/core/test/drag-helpers.test.ts": {
+          "bindDrag's cancelOnEscape › ends a started gesture as canceled and keeps the key from anything else": [
+            "Drag Escape puts the splitter back wherever focus is, and keeps the key from the page around it",
+            "Drag follows, starts, ends and cancels as upstream's bindDrag over every gesture in the recorded corpus"
+          ],
+          "bindDrag's cancelOnEscape › leaves Escape alone until the pointer passes the threshold": [
+            "Drag follows, starts, ends and cancels as upstream's bindDrag over every gesture in the recorded corpus"
+          ],
+          "bindDrag's cancelOnEscape › listens from the press when there is no threshold": [
+            "Drag follows, starts, ends and cancels as upstream's bindDrag over every gesture in the recorded corpus"
+          ]
+        },
+        "packages/core/test/reorder.test.ts": {
+          "bindDrag › reports nothing before the threshold, then starts once and moves once per frame": {
+            "tests": [
+              "Drag a splitter follows the pointer once it passes the threshold and asks for the width once, when it lifts",
+              "Drag follows, starts, ends and cancels as upstream's bindDrag over every gesture in the recorded corpus"
+            ],
+            "gap": "one report a frame: Exact sends a frame's first move at once and the latest of the rest at the next frame or before the lift, so two moves and a lift in one frame report twice where upstream's `onMove` reports once"
+          },
+          "bindDrag › a press canceled before the threshold ends once, as canceled": [
+            "Drag follows, starts, ends and cancels as upstream's bindDrag over every gesture in the recorded corpus"
+          ],
+          "bindDrag › a drag canceled with Escape swallows the click its release sends": [
+            "Drag a drag that ends on what it pressed does not press it, a plain click and the keyboard do, and so does a click after a drag Escape cancelled",
+            "Drag the click guard of a drag Escape cancelled takes only that pointer's click at its release, through Shift, lets another pointer's tap through, and expires after a release that sent no click",
+            "Drag follows, starts, ends and cancels as upstream's bindDrag over every gesture in the recorded corpus"
+          ],
+          "bindDrag › another pointer's release doesn't disarm the click guard of a drag canceled with Escape": [
+            "Drag the click guard of a drag Escape cancelled takes only that pointer's click at its release, through Shift, lets another pointer's tap through, and expires after a release that sent no click"
+          ],
+          "bindDrag › a release that sends no click after Escape, like a finger lifting, leaves the next click alone": [
+            "Drag the click guard of a drag Escape cancelled takes only that pointer's click at its release, through Shift, lets another pointer's tap through, and expires after a release that sent no click"
+          ],
+          "bindDrag › Escape ends the drag for good": [
+            "Drag Escape puts the splitter back wherever focus is, and keeps the key from the page around it",
+            "Drag follows, starts, ends and cancels as upstream's bindDrag over every gesture in the recorded corpus"
+          ],
+          "bindDrag › Escape's click guard prevents the dragged pointer's click and lets another pointer's click through": [
+            "Drag a drag that ends on what it pressed does not press it, a plain click and the keyboard do, and so does a click after a drag Escape cancelled",
+            "Drag the click guard of a drag Escape cancelled takes only that pointer's click at its release, through Shift, lets another pointer's tap through, and expires after a release that sent no click"
+          ],
+          "bindDrag › onStart returning false stops following the pointer": [
+            "Drag follows, starts, ends and cancels as upstream's bindDrag over every gesture in the recorded corpus"
+          ]
+        },
+        "packages/core/test/sheet-refused-swipe.test.ts": {
+          "a press that a drag inside follows, like a slider's, doesn't drag the sheet": "unrelated: a case of upstream's sheet driver, which ignores a press a drag inside it follows; the SDK has no sheet driver, and Drawer drags with Exact's own pan",
+          "a press on a drag inside while the sheet settles open leaves it opening, after a move": "unrelated: a case of upstream's sheet driver, which ignores a press a drag inside it follows; the SDK has no sheet driver, and Drawer drags with Exact's own pan",
+          "a press on a drag inside while the sheet settles open leaves it opening, after no move": "unrelated: a case of upstream's sheet driver, which ignores a press a drag inside it follows; the SDK has no sheet driver, and Drawer drags with Exact's own pan"
+        }
+      }
+    },
+    "dragThreshold": {
+      "implementation": "drag.contract",
+      "tests": [
+        "Drag a splitter follows the pointer once it passes the threshold and asks for the width once, when it lifts",
+        "Drag follows, starts, ends and cancels as upstream's bindDrag over every gesture in the recorded corpus"
+      ],
+      "upstream": {}
+    },
+    "createReorder": {
+      "implementation": "reorder.contract",
+      "tests": [
+        "Reorder Space picks an item up, the arrows move it, Space drops it in one change, and focus stays on it while the list moves it",
+        "Reorder Home and End move the item to either end and the arrows stop there, Escape puts it back with no change, and Tab puts it back and moves on",
+        "Reorder the arrows move focus between items until one is picked up, and other keys are swallowed while it is up",
+        "Reorder a disabled item can't be picked up but others move past it, and a refused change puts the item back and says so",
+        "Reorder Winter to top commits at once as a call from code, and asks nothing when it is already there",
+        "Reorder a mouse drag past the threshold picks the item up, reorders by the items' middles, keeps it under the pointer and drops in one change",
+        "Reorder Escape during a drag puts the item back wherever focus is, and the window losing focus or the pointer leaving it does too",
+        "Reorder a touch and a pen drag an item, and the press on a checkbox inside an item checks it without picking the item up",
+        "Reorder picking up a checked task gathers the checked ones where it is, moves them as one block, Escape puts each back, and the messages count them",
+        "Reorder in a grid Left and Right move by one, Up and Down by a row, a row past either end stays, and a drag finds its place by rows, then by the middles on the pointer's row",
+        "Reorder a horizontal list right to left moves forward with Left and back with Right",
+        "Reorder a controlled list shows the dropped order until its value arrives, without the old order between, a caller keeping the old value shows it again, and one whose value also drops an item lets go of it",
+        "Reorder an item the owner removes mid-drag stays removed when the drag drops, and an order the owner reverses keeps the moved item where it was put",
+        "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus",
+        "Reorder picks up, moves and drops an item in a list of 6,000 with the keyboard and with a mouse, and two selected items as one block",
+        "Reorder pages have no findings, and no layout finding at the largest text size",
+        "WebKit: Reorder a mouse drag moves an item and drops it in one change",
+        "Drag preview a reordered track drags a copy with the count of the tracks that move together, while the tracks show where they would drop, and the copy goes on the drop",
+        "Reorder a fast touch straight past the last item's middle drops once, the pressed item keeping its pointer while the list reorders",
+        "Reorder a second finger or a mouse press while a touch drags an item leaves the drag to the first finger",
+        "Reorder removing the held item mid-drag ends the drag, and the next Escape reaches the page",
+        "Reorder a new pen press ends a pen drag that missed its release without committing it and picks up the item it pressed",
+        "Reorder Space on a checkbox inside an item checks it and leaves the item where it is",
+        "Reorder a controlled list whose value arrives from a keyed change task keeps the dropped order shown throughout and announces the drop"
+      ],
+      "upstream": {
+        "packages/core/test/reorder.test.ts": {
+          "createReorder with the keyboard › Space picks an item up, arrows move it, and Space drops it in one change": [
+            "Reorder Space picks an item up, the arrows move it, Space drops it in one change, and focus stays on it while the list moves it",
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "createReorder with the keyboard › the moved item keeps focus when the list moves its element": [
+            "Reorder Space picks an item up, the arrows move it, Space drops it in one change, and focus stays on it while the list moves it"
+          ],
+          "createReorder with the keyboard › Home and End move the item to either end, and arrows stop there": [
+            "Reorder Home and End move the item to either end and the arrows stop there, Escape puts it back with no change, and Tab puts it back and moves on",
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "createReorder with the keyboard › Escape puts the item back and changes nothing": [
+            "Reorder Home and End move the item to either end and the arrows stop there, Escape puts it back with no change, and Tab puts it back and moves on",
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "createReorder with the keyboard › arrows move focus between items until one is picked up": [
+            "Reorder the arrows move focus between items until one is picked up, and other keys are swallowed while it is up"
+          ],
+          "createReorder with the keyboard › other keys are swallowed while an item is up, so focus stays on it": [
+            "Reorder the arrows move focus between items until one is picked up, and other keys are swallowed while it is up",
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "createReorder with the keyboard › horizontal lists move with Left and Right, swapped right to left": [
+            "Reorder a horizontal list right to left moves forward with Left and back with Right",
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "createReorder with the keyboard › a disabled item can't be picked up, but others move past it": [
+            "Reorder a disabled item can't be picked up but others move past it, and a refused change puts the item back and says so",
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "createReorder with the keyboard › a canceled change puts the item back": [
+            "Reorder a disabled item can't be picked up but others move past it, and a refused change puts the item back and says so",
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "createReorder with the keyboard › a controlled list shows the dropped order until its new value arrives, without the old one between": [
+            "Reorder a controlled list shows the dropped order until its value arrives, without the old order between, a caller keeping the old value shows it again, and one whose value also drops an item lets go of it",
+            "Reorder a controlled list whose value arrives from a keyed change task keeps the dropped order shown throughout and announces the drop"
+          ],
+          "createReorder with the keyboard › a controlled list whose parent keeps the old value shows it again": [
+            "Reorder a controlled list shows the dropped order until its value arrives, without the old order between, a caller keeping the old value shows it again, and one whose value also drops an item lets go of it"
+          ],
+          "createReorder with the keyboard › a controlled list whose new value also drops an item lets go of the dropped one": [
+            "Reorder a controlled list shows the dropped order until its value arrives, without the old order between, a caller keeping the old value shows it again, and one whose value also drops an item lets go of it"
+          ],
+          "createReorder with the keyboard › move() commits at once, for a menu item like Move to top": [
+            "Reorder Winter to top commits at once as a call from code, and asks nothing when it is already there",
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "createReorder with a pointer › a drag past the threshold picks the item up, reorders by the items' middles, and drops in one change": [
+            "Reorder a mouse drag past the threshold picks the item up, reorders by the items' middles, keeps it under the pointer and drops in one change",
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "createReorder with a pointer › the dragged element gets --drag-x and --drag-y that keep it under the pointer, cleared on drop": [
+            "Reorder a mouse drag past the threshold picks the item up, reorders by the items' middles, keeps it under the pointer and drops in one change"
+          ],
+          "createReorder with a pointer › a press that doesn't move is a click, and changes nothing": [
+            "Reorder a mouse drag past the threshold picks the item up, reorders by the items' middles, keeps it under the pointer and drops in one change"
+          ],
+          "createReorder with a pointer › a press something else already handled, like a toggle inside the item, doesn't start a drag": [
+            "Reorder a touch and a pen drag an item, and the press on a checkbox inside an item checks it without picking the item up"
+          ],
+          "createReorder with a pointer › Escape during a drag puts the item back": [
+            "Reorder Escape during a drag puts the item back wherever focus is, and the window losing focus or the pointer leaving it does too",
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "createReorder with a pointer › pointercancel, like the browser taking over for a scroll, puts the item back": [
+            "Reorder Escape during a drag puts the item back wherever focus is, and the window losing focus or the pointer leaving it does too",
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "createReorder with a pointer › destroying the list mid-drag stops following the pointer": "inapplicable: checks the document listeners upstream removes when its primitive is destroyed; Exact removes an element's handlers with the element",
+          "createReorder with groups › picking up a grouped item gathers the group where it is and moves it as one block": [
+            "Reorder picking up a checked task gathers the checked ones where it is, moves them as one block, Escape puts each back, and the messages count them",
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "createReorder with groups › Escape puts the whole group back where each item was": [
+            "Reorder picking up a checked task gathers the checked ones where it is, moves them as one block, Escape puts each back, and the messages count them",
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "createReorder with groups › announcements count the items that move together": [
+            "Reorder picking up a checked task gathers the checked ones where it is, moves them as one block, Escape puts each back, and the messages count them",
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "createReorder in a grid › Left and Right move by one, Up and Down by a row, and a row past either end stays put": [
+            "Reorder in a grid Left and Right move by one, Up and Down by a row, a row past either end stays, and a drag finds its place by rows, then by the middles on the pointer's row",
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "createReorder in a grid › a drag finds its place by rows, then by the middles on the pointer's row": [
+            "Reorder in a grid Left and Right move by one, Up and Down by a row, a row past either end stays, and a drag finds its place by rows, then by the middles on the pointer's row",
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "createReorder with a preview › a copy follows the pointer above the page with the group's count, and goes on drop": [
+            "Drag preview a reordered track drags a copy with the count of the tracks that move together, while the tracks show where they would drop, and the copy goes on the drop"
+          ],
+          "createReorder after a missed release › a new pen press ends the drag that missed its release, without committing it, and picks up the pressed item": [
+            "Reorder a new pen press ends a pen drag that missed its release without committing it and picks up the item it pressed",
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "an item the owner removes mid-drag stays removed when the drag drops": [
+            "Reorder an item the owner removes mid-drag stays removed when the drag drops, and an order the owner reverses keeps the moved item where it was put",
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "an item the owner removes mid-drag stays removed when the value renders before it lands": {
+            "tests": [
+              "Reorder an item the owner removes mid-drag stays removed when the drag drops, and an order the owner reverses keeps the moved item where it was put",
+              "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+            ],
+            "inapplicable": "renders the value through upstream's preview before handing it over, a React adapter step that Exact has no counterpart of"
+          },
+          "an order the owner changes mid-move stays when the item drops where it was": [
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "an order the owner changes mid-move keeps the moved item where the user put it": [
+            "Reorder an item the owner removes mid-drag stays removed when the drag drops, and an order the owner reverses keeps the moved item where it was put",
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ],
+          "a group the owner reverses mid-move stays where the user put it": [
+            "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+          ]
+        }
+      }
+    },
+    "reorderMessage": {
+      "implementation": "reorder.contract",
+      "tests": [
+        "Reorder Space picks an item up, the arrows move it, Space drops it in one change, and focus stays on it while the list moves it",
+        "Reorder Home and End move the item to either end and the arrows stop there, Escape puts it back with no change, and Tab puts it back and moves on",
+        "Reorder a disabled item can't be picked up but others move past it, and a refused change puts the item back and says so",
+        "Reorder picking up a checked task gathers the checked ones where it is, moves them as one block, Escape puts each back, and the messages count them",
+        "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
+      ],
+      "upstream": {}
+    },
+    "settleDraft": {
+      "recipe": "keep-a-dropped-order-until-the-callers-value-arrives",
+      "tests": [
+        "Reorder Space picks an item up, the arrows move it, Space drops it in one change, and focus stays on it while the list moves it",
+        "Reorder a disabled item can't be picked up but others move past it, and a refused change puts the item back and says so",
+        "Reorder a controlled list shows the dropped order until its value arrives, without the old order between, a caller keeping the old value shows it again, and one whose value also drops an item lets go of it",
+        "Reorder a controlled list whose value arrives from a keyed change task keeps the dropped order shown throughout and announces the drop"
+      ],
+      "upstream": {
+        "packages/core/test/drag-helpers.test.ts": {
+          "settleDraft › clears now when the value already changed, like an uncontrolled store": [
+            "Reorder Space picks an item up, the arrows move it, Space drops it in one change, and focus stays on it while the list moves it",
+            "Reorder a controlled list shows the dropped order until its value arrives, without the old order between, a caller keeping the old value shows it again, and one whose value also drops an item lets go of it"
+          ],
+          "settleDraft › keeps the draft until a controlled value arrives": [
+            "Reorder a controlled list shows the dropped order until its value arrives, without the old order between, a caller keeping the old value shows it again, and one whose value also drops an item lets go of it",
+            "Reorder a controlled list whose value arrives from a keyed change task keeps the dropped order shown throughout and announces the drop"
+          ],
+          "settleDraft › clears a task later when the parent keeps the old value, and only once": [
+            "Reorder a disabled item can't be picked up but others move past it, and a refused change puts the item back and says so",
+            "Reorder a controlled list shows the dropped order until its value arrives, without the old order between, a caller keeping the old value shows it again, and one whose value also drops an item lets go of it"
+          ]
+        }
+      }
+    },
+    "bindDragPreview": {
+      "recipe": "drag-a-copy-of-an-item",
+      "tests": [
+        "Drag preview a copy of the dragged tag follows the pointer above the page, hidden from assistive technology and the pointer, while the tag stays where it was",
+        "Drag preview a tag released over the note is added once, the copy shows it is over the note, and Escape or a release elsewhere adds nothing",
+        "Drag preview a reordered track drags a copy with the count of the tracks that move together, while the tracks show where they would drop, and the copy goes on the drop",
+        "Drag preview pages have no findings, and no layout finding at the largest text size",
+        "WebKit: Drag preview a tag dragged onto the note is added",
+        "Drag preview another pointer's press or cancel leaves a tag's drag to the pointer that started it"
+      ],
+      "upstream": {
+        "packages/core/test/rebuilt-blocks.test.ts": {
+          "bindDragPreview › copies the element without ids, hidden from screen readers and the pointer, and follows it": {
+            "tests": [
+              "Drag preview a copy of the dragged tag follows the pointer above the page, hidden from assistive technology and the pointer, while the tag stays where it was"
+            ],
+            "gap": "a copy of any element as it is rendered, cloned with its computed styles, where the caller draws the copy from its own data and styles",
+            "inapplicable": "the copy is a popover the caller renders, which keeps an id for showPopover and needs a data-* word the app declares to carry data-drag-preview"
+          },
+          "bindDragPreview › leaves a checked radio in the element checked, and shows it checked in the copy": "inapplicable: tests what upstream's clone of the element keeps or leaves of its named radio groups, details and attributes, which a copy the caller draws from its own data never carries",
+          "bindDragPreview › takes the copy out of named details groups, its own root and any inside, and keeps them open": "inapplicable: tests what upstream's clone of the element keeps or leaves of its named radio groups, details and attributes, which a copy the caller draws from its own data never carries",
+          "bindDragPreview › takes a radio inside a label out of its group in the copy only": "inapplicable: tests what upstream's clone of the element keeps or leaves of its named radio groups, details and attributes, which a copy the caller draws from its own data never carries",
+          "bindDragPreview › keeps other names in the copy, like an icon's": "inapplicable: tests what upstream's clone of the element keeps or leaves of its named radio groups, details and attributes, which a copy the caller draws from its own data never carries"
+        }
+      }
+    },
+    "createAutoScroll": {
+      "implementation": "auto-scroll.contract",
+      "tests": [
+        "Auto scroll a drag held near the bottom edge of the list scrolls it a frame at a time, finds the chapter under the pointer again as it scrolls, and a lift there bookmarks it",
+        "Auto scroll stops at the end of the list, scrolls back near the top edge, and leaves the list alone when the pointer is outside it",
+        "Auto scroll Escape during a drag lets go wherever focus is, and the keyboard bookmarks a chapter from its button",
+        "Auto scroll scrolls the scrollers under the pointer and the page as upstream's createAutoScroll does over every position in the recorded corpus",
+        "Auto scroll page has no findings, and no layout finding at the largest text size",
+        "WebKit: Auto scroll a drag held near the bottom edge scrolls the list",
+        "Auto scroll a step under half a pixel leaves the inner scroller to the one around it, as upstream sees the inner offset stay",
+        "Auto scroll a right-to-left scroller held at its left edge scrolls 16 px toward its negative end, as upstream does",
+        "WebKit: Auto scroll the nested scrollers hand a step under half a pixel to the outer one",
+        "WebKit: Auto scroll the right-to-left scroller scrolls toward its negative end",
+        "Auto scroll another pointer's press or cancel leaves the bookmark's drag to the pointer that started it"
+      ],
+      "upstream": {}
+    },
+    "createTreeReorder": {
+      "implementation": "tree-reorder.contract",
+      "tests": [
+        "Tree reorder Up and Down move a row with its children between the rows, and Space drops it in one change that names its parent and place",
+        "Tree reorder Left and Right take a row out a level and in one as far as the rows around it allow, and Escape puts every row back",
+        "Tree reorder a row never takes another's children: above a deeper row it goes in as deep, and a pass through a deeper branch comes back out at the level it aimed for",
+        "Tree reorder rows inside a collapsed item are skipped, and dropping into it goes after its children",
+        "Tree reorder a maximum depth caps how deep a row goes, counting the rows under it, and a row that can't be picked up stays",
+        "Tree reorder a move from code commits at once and reports the new parent, and a move into a row's own branch asks nothing",
+        "Tree reorder a drag moves by the rows' middles and goes in a level for every indent it goes sideways, and drops in one change",
+        "Tree reorder Escape during a drag puts the rows back wherever focus is, and a touch drags a row",
+        "Tree reorder right to left Left takes a row in a level and Right out one",
+        "Tree reorder rows the owner changes mid-move stay changed: a row dropped where it was asks nothing, a moved row lands where the user put it, and a row the owner deletes ends the move",
+        "Tree reorder picks up, places and drops as upstream's createTreeReorder over every session in the recorded corpus",
+        "Tree reorder picks up, moves and drops a row in an outline of 1,000 rows with the keyboard and with a mouse",
+        "Tree reorder pages have no findings, and no layout finding at the largest text size",
+        "WebKit: Tree reorder a mouse drag moves a row and drops it in one change",
+        "Tree reorder a fast touch past the last row drops once, and a second finger or a mouse press during it leaves the drag to the first finger",
+        "Tree reorder removing the held row mid-drag ends the drag, and the next Escape reaches the page"
+      ],
+      "upstream": {
+        "packages/core/test/tree-reorder.test.ts": {
+          "createTreeReorder with the keyboard › Up and Down move an item and its children between rows, and Space drops it in one change": [
+            "Tree reorder Up and Down move a row with its children between the rows, and Space drops it in one change that names its parent and place",
+            "Tree reorder picks up, places and drops as upstream's createTreeReorder over every session in the recorded corpus"
+          ],
+          "createTreeReorder with the keyboard › Left and Right take an item out a level and in one, as far as the rows around it allow": [
+            "Tree reorder Left and Right take a row out a level and in one as far as the rows around it allow, and Escape puts every row back",
+            "Tree reorder picks up, places and drops as upstream's createTreeReorder over every session in the recorded corpus"
+          ],
+          "createTreeReorder with the keyboard › an item never takes another's children: above a deeper row it goes in as deep": [
+            "Tree reorder a row never takes another's children: above a deeper row it goes in as deep, and a pass through a deeper branch comes back out at the level it aimed for",
+            "Tree reorder picks up, places and drops as upstream's createTreeReorder over every session in the recorded corpus"
+          ],
+          "createTreeReorder with the keyboard › moving through a deeper branch comes back out at the depth it aimed for": [
+            "Tree reorder a row never takes another's children: above a deeper row it goes in as deep, and a pass through a deeper branch comes back out at the level it aimed for",
+            "Tree reorder picks up, places and drops as upstream's createTreeReorder over every session in the recorded corpus"
+          ],
+          "createTreeReorder with the keyboard › rows inside a collapsed item are skipped, and dropping in one goes after its children": [
+            "Tree reorder rows inside a collapsed item are skipped, and dropping into it goes after its children",
+            "Tree reorder picks up, places and drops as upstream's createTreeReorder over every session in the recorded corpus"
+          ],
+          "createTreeReorder with the keyboard › maxDepth caps how deep an item goes": [
+            "Tree reorder a maximum depth caps how deep a row goes, counting the rows under it, and a row that can't be picked up stays",
+            "Tree reorder picks up, places and drops as upstream's createTreeReorder over every session in the recorded corpus"
+          ],
+          "createTreeReorder with the keyboard › maxDepth counts the rows under an item too": [
+            "Tree reorder a maximum depth caps how deep a row goes, counting the rows under it, and a row that can't be picked up stays",
+            "Tree reorder a move from code commits at once and reports the new parent, and a move into a row's own branch asks nothing",
+            "Tree reorder picks up, places and drops as upstream's createTreeReorder over every session in the recorded corpus"
+          ],
+          "createTreeReorder with the keyboard › move() commits at once and reports the new parent": [
+            "Tree reorder a move from code commits at once and reports the new parent, and a move into a row's own branch asks nothing",
+            "Tree reorder picks up, places and drops as upstream's createTreeReorder over every session in the recorded corpus"
+          ],
+          "createTreeReorder with a pointer › a drag moves by the rows' middles and goes in a level for every indent sideways": [
+            "Tree reorder a drag moves by the rows' middles and goes in a level for every indent it goes sideways, and drops in one change",
+            "Tree reorder picks up, places and drops as upstream's createTreeReorder over every session in the recorded corpus"
+          ],
+          "createTreeReorder with a pointer › Escape during a drag puts the rows back": [
+            "Tree reorder Escape during a drag puts the rows back wherever focus is, and a touch drags a row",
+            "Tree reorder picks up, places and drops as upstream's createTreeReorder over every session in the recorded corpus"
+          ],
+          "createTreeReorder with rows the owner changes mid-move › a row dropped where it was keeps the owner's rows": [
+            "Tree reorder rows the owner changes mid-move stay changed: a row dropped where it was asks nothing, a moved row lands where the user put it, and a row the owner deletes ends the move",
+            "Tree reorder picks up, places and drops as upstream's createTreeReorder over every session in the recorded corpus"
+          ],
+          "createTreeReorder with rows the owner changes mid-move › a moved row lands where the user put it, among the owner's rows": [
+            "Tree reorder rows the owner changes mid-move stay changed: a row dropped where it was asks nothing, a moved row lands where the user put it, and a row the owner deletes ends the move",
+            "Tree reorder picks up, places and drops as upstream's createTreeReorder over every session in the recorded corpus"
+          ],
+          "createTreeReorder with rows the owner changes mid-move › a row the owner deletes ends the move": [
+            "Tree reorder rows the owner changes mid-move stay changed: a row dropped where it was asks nothing, a moved row lands where the user put it, and a row the owner deletes ends the move",
+            "Tree reorder picks up, places and drops as upstream's createTreeReorder over every session in the recorded corpus"
+          ]
+        }
+      }
+    },
+    "treeReorderMessage": {
+      "implementation": "tree-reorder.contract",
+      "tests": [
+        "Tree reorder Up and Down move a row with its children between the rows, and Space drops it in one change that names its parent and place",
+        "Tree reorder a move from code commits at once and reports the new parent, and a move into a row's own branch asks nothing",
+        "Tree reorder picks up, places and drops as upstream's createTreeReorder over every session in the recorded corpus"
+      ],
+      "upstream": {}
+    },
+    "createTransfer": {
+      "implementation": "transfer.contract",
+      "tests": [
+        "Transfer Space picks a card up, the arrows move it within its list and across lists, and Space drops it in one change that names both lists",
+        "Transfer focus on a card's handle follows the card into another list, where it renders as a new element",
+        "Transfer Escape puts the card back, a full list is skipped, and a card that can't be picked up stays",
+        "Transfer lists the owner changes mid-move stay changed, with the moved card where the user put it, and a card the owner deletes ends the move",
+        "Transfer a list the owner fills mid-move ends the move into it",
+        "Transfer a move from code commits at once, and the message names the list",
+        "Transfer a pointer drag shows a copy over the page, moves the card between lists, and drops once",
+        "Transfer Escape during a drag puts the card back wherever focus is, a touch drags a card, and right to left Left goes to the next list",
+        "Transfer picks up, moves and drops as upstream's createTransfer over every session in the recorded corpus",
+        "Transfer moves a card out of a list of 2,000 with the keyboard and with a mouse",
+        "Transfer pages have no findings, and no layout finding at the largest text size",
+        "WebKit: Transfer a mouse drag moves a card into another list in one change",
+        "Transfer a move from code into a list the lists lack makes that list, as upstream's move does",
+        "Transfer a drag ends at once when the owner removes the card it holds or the list under it, closing the copy, and the next Escape reaches the page",
+        "Transfer a second finger or a mouse press while a touch drags a card leaves the drag to the first finger",
+        "Transfer a cross-list keyboard drop the owner refuses puts the card back with focus on its handle and says it moved back"
+      ],
+      "upstream": {
+        "packages/core/test/rebuilt-blocks.test.ts": {
+          "createTransfer › Space picks up, arrows move within and across lists, Space drops in one change": [
+            "Transfer Space picks a card up, the arrows move it within its list and across lists, and Space drops it in one change that names both lists",
+            "Transfer picks up, moves and drops as upstream's createTransfer over every session in the recorded corpus"
+          ],
+          "createTransfer › focus on a card's handle follows the card into another list, where a framework renders it as a new element": [
+            "Transfer focus on a card's handle follows the card into another list, where it renders as a new element"
+          ],
+          "createTransfer › Escape puts it back, and a full list is skipped": [
+            "Transfer Escape puts the card back, a full list is skipped, and a card that can't be picked up stays",
+            "Transfer picks up, moves and drops as upstream's createTransfer over every session in the recorded corpus"
+          ],
+          "createTransfer › lists the owner changes mid-move stay changed, with the moved item where the user put it": [
+            "Transfer lists the owner changes mid-move stay changed, with the moved card where the user put it, and a card the owner deletes ends the move",
+            "Transfer picks up, moves and drops as upstream's createTransfer over every session in the recorded corpus"
+          ],
+          "createTransfer › an item the owner deletes mid-move ends the move": [
+            "Transfer lists the owner changes mid-move stay changed, with the moved card where the user put it, and a card the owner deletes ends the move",
+            "Transfer picks up, moves and drops as upstream's createTransfer over every session in the recorded corpus"
+          ],
+          "createTransfer › a list the owner fills mid-move ends the move into it": [
+            "Transfer a list the owner fills mid-move ends the move into it",
+            "Transfer picks up, moves and drops as upstream's createTransfer over every session in the recorded corpus"
+          ],
+          "createTransfer › move commits at once, and the messages name the list": [
+            "Transfer a move from code commits at once, and the message names the list",
+            "Transfer picks up, moves and drops as upstream's createTransfer over every session in the recorded corpus"
+          ],
+          "createTransfer › a pointer drag shows a copy over the page, moves the item between lists, and drops once": {
+            "tests": [
+              "Transfer a pointer drag shows a copy over the page, moves the card between lists, and drops once",
+              "Transfer picks up, moves and drops as upstream's createTransfer over every session in the recorded corpus"
+            ],
+            "gap": "the dragged card shown in the list it would drop into while a pointer drags it, where Board keeps it in its own list and draws its place in the other",
+            "inapplicable": "the copy is a popover the board renders, which keeps an id for showPopover"
+          }
+        }
+      }
+    },
+    "transferMessage": {
+      "implementation": "transfer.contract",
+      "tests": [
+        "Transfer Space picks a card up, the arrows move it within its list and across lists, and Space drops it in one change that names both lists",
+        "Transfer a move from code commits at once, and the message names the list",
+        "Transfer picks up, moves and drops as upstream's createTransfer over every session in the recorded corpus"
+      ],
+      "upstream": {
+        "packages/core/test/rebuilt-blocks.test.ts": {
+          "createTransfer › move commits at once, and the messages name the list": [
+            "Transfer a move from code commits at once, and the message names the list",
+            "Transfer picks up, moves and drops as upstream's createTransfer over every session in the recorded corpus"
+          ]
         }
       }
     }

@@ -1,0 +1,97 @@
+use reorderHas, reorderMarks from "./reorder.contract"
+
+shape TreeReorderRow
+  key: string
+  depth: number
+
+shape TreeReorderDraft
+  key: string
+  keys: string[]
+  rows: TreeReorderRow[]
+  pointer: bool
+  moved: bool
+  base: TreeReorderRow[]
+
+shape TreeReorderPlace
+  parent: number
+  position: number
+
+shape TreeReorderRange
+  min: number
+  max: number
+
+shape TreeReorderSlots
+  others: TreeReorderRow[]
+  slot: number
+  depth: number
+
+shape TreeReorderStep
+  kind: string
+  slot: number
+  depth: number
+  aims: bool
+
+shape TreeReorderMessage
+  type: string
+  key: string
+  label: string
+  parent: option<string>
+  level: number
+  position: number
+  total: number
+
+fn treeReorderRow(key: string, depth: number): TreeReorderRow = TreeReorderRow(key=key, depth=depth)
+fn treeReorderDepth(rows: TreeReorderRow[], i: number): number = i < 0 ? 0 - 1 : match rows.at(i) { case some(r) => r.depth, case none => 0 - 1 }
+fn treeReorderKeyAt(rows: TreeReorderRow[], i: number): string = i < 0 ? "" : match rows.at(i) { case some(r) => r.key, case none => "" }
+fn treeReorderIndex(rows: TreeReorderRow[], key: string): number = rows.map(r => r.key).indexOf(key)
+fn treeReorderEndFrom(rows: TreeReorderRow[], index: number, depth: number): number = match range(rows.length).slice(index + 1).filter(i => treeReorderDepth(rows, i) <= depth).at(0) { case some(i) => i, case none => rows.length }
+fn treeReorderEnd(rows: TreeReorderRow[], index: number): number = treeReorderEndFrom(rows, index, treeReorderDepth(rows, index))
+fn treeReorderParentIn(rows: TreeReorderRow[], index: number, depth: number): number = match range(index).filter(i => treeReorderDepth(rows, i) < depth).at(0 - 1) { case some(i) => i, case none => 0 - 1 }
+fn treeReorderPlaceIn(rows: TreeReorderRow[], index: number, depth: number, parent: number): TreeReorderPlace = TreeReorderPlace(parent=parent, position=range(index).slice(parent + 1).filter(i => treeReorderDepth(rows, i) == depth).length)
+fn treeReorderPlaceOf(rows: TreeReorderRow[], index: number): TreeReorderPlace = treeReorderPlaceIn(rows, index, treeReorderDepth(rows, index), treeReorderParentIn(rows, index, treeReorderDepth(rows, index)))
+fn treeReorderRange(above: number, below: number, maxDepth: number): TreeReorderRange = TreeReorderRange(min=min(max(below, 0), (maxDepth < 0 ? above + 1 : min(maxDepth, above + 1))), max=(maxDepth < 0 ? above + 1 : min(maxDepth, above + 1)))
+fn treeReorderFit(range: TreeReorderRange, depth: number): number = max(range.min, min(range.max, depth))
+fn treeReorderDeepestIn(block: TreeReorderRow[], maxDepth: number): number = maxDepth < 0 ? 0 - 1 : max(0, maxDepth - (match sortBy(block, r => r.depth, "desc").at(0) { case some(r) => r.depth, case none => 0 } - treeReorderDepth(block, 0)))
+fn treeReorderDeepest(rows: TreeReorderRow[], marks: string, maxDepth: number): number = treeReorderDeepestIn(rows.filter(r => reorderHas(marks, r.key)), maxDepth)
+fn treeReorderShifted(block: TreeReorderRow[], shift: number): TreeReorderRow[] = shift == 0 ? block : block.map(r => TreeReorderRow(key=r.key, depth=r.depth + shift))
+fn treeReorderSpliced(rows: TreeReorderRow[], from: number, block: TreeReorderRow[], rest: TreeReorderRow[], at: number, shift: number): TreeReorderRow[] = at < 0 or (shift == 0 and at == from) ? rows : rest.slice(0, at).concat(treeReorderShifted(block, shift)).concat(rest.slice(at))
+fn treeReorderRest(rows: TreeReorderRow[], from: number, end: number): TreeReorderRow[] = rows.slice(0, from).concat(rows.slice(end))
+fn treeReorderAtIn(rest: TreeReorderRow[], before: option<string>): number = match before { case some(b) => treeReorderIndex(rest, b), case none => rest.length }
+fn treeReorderMovedFrom(rows: TreeReorderRow[], from: number, end: number, before: option<string>, depth: number): TreeReorderRow[] = treeReorderSpliced(rows, from, rows.slice(from, end), treeReorderRest(rows, from, end), treeReorderAtIn(treeReorderRest(rows, from, end), before), depth - treeReorderDepth(rows, from))
+fn treeReorderMovedAt(rows: TreeReorderRow[], from: number, before: option<string>, depth: number): TreeReorderRow[] = from < 0 ? rows : treeReorderMovedFrom(rows, from, treeReorderEnd(rows, from), before, depth)
+fn treeReorderMoved(rows: TreeReorderRow[], key: string, before: option<string>, depth: number): TreeReorderRow[] = treeReorderMovedAt(rows, treeReorderIndex(rows, key), before, depth)
+fn treeReorderPlacedIn(rows: TreeReorderRow[], key: string, before: option<string>, depth: number, maxDepth: number, marks: string, rest: TreeReorderRow[], at: number): TreeReorderRow[] = at < 0 ? rows : treeReorderMoved(rows, key, before, treeReorderFit(treeReorderRange(treeReorderDepth(rest, at - 1), treeReorderDepth(rest, at), treeReorderDeepest(rows, marks, maxDepth)), depth))
+fn treeReorderPlacedBlock(rows: TreeReorderRow[], key: string, before: option<string>, depth: number, maxDepth: number, marks: string): TreeReorderRow[] = treeReorderPlacedIn(rows, key, before, depth, maxDepth, marks, rows.filter(r => not reorderHas(marks, r.key)), treeReorderAtIn(rows.filter(r => not reorderHas(marks, r.key)), before))
+fn treeReorderPlacedFrom(rows: TreeReorderRow[], key: string, before: option<string>, depth: number, maxDepth: number, from: number): TreeReorderRow[] = from < 0 ? rows : treeReorderPlacedBlock(rows, key, before, depth, maxDepth, reorderMarks(rows.slice(from, treeReorderEnd(rows, from)).map(r => r.key)))
+fn treeReorderPlaced(rows: TreeReorderRow[], key: string, before: option<string>, depth: number, maxDepth: number): TreeReorderRow[] = treeReorderPlacedFrom(rows, key, before, depth, maxDepth, treeReorderIndex(rows, key))
+fn treeReorderBlock(rows: TreeReorderRow[], index: number): string[] = rows.slice(index, treeReorderEnd(rows, index)).map(r => r.key)
+fn treeReorderGrab(rows: TreeReorderRow[], key: string, disabled: string[], pointer: bool): option<TreeReorderDraft> = treeReorderIndex(rows, key) < 0 or disabled.includes(key) ? none : some(TreeReorderDraft(key=key, keys=treeReorderBlock(rows, treeReorderIndex(rows, key)), rows=rows, pointer=pointer, moved=false, base=rows))
+fn treeReorderSlotsIn(draft: TreeReorderDraft, moving: string, hidden: string, at: number): TreeReorderSlots = TreeReorderSlots(others=draft.rows.filter(r => not reorderHas(moving, r.key) and not reorderHas(hidden, r.key)), slot=draft.rows.slice(0, at).filter(r => not reorderHas(moving, r.key) and not reorderHas(hidden, r.key)).length, depth=treeReorderDepth(draft.rows, at))
+fn treeReorderSlots(draft: TreeReorderDraft, hidden: string[]): TreeReorderSlots = treeReorderSlotsIn(draft, reorderMarks(draft.keys), reorderMarks(hidden), treeReorderIndex(draft.rows, draft.key))
+fn treeReorderPlacedTo(draft: TreeReorderDraft, rows: TreeReorderRow[]): TreeReorderDraft = TreeReorderDraft(draft, rows=rows, moved=draft.moved or rows != draft.rows)
+fn treeReorderPlaceFit(draft: TreeReorderDraft, others: TreeReorderRow[], to: number, depth: number, maxDepth: number): TreeReorderDraft = treeReorderPlacedTo(draft, treeReorderMoved(draft.rows, draft.key, (to < others.length ? some(treeReorderKeyAt(others, to)) : none), treeReorderFit(treeReorderRange(treeReorderDepth(others, to - 1), treeReorderDepth(others, to), treeReorderDeepest(draft.rows, reorderMarks(draft.keys), maxDepth)), depth)))
+fn treeReorderPlaceAmong(draft: TreeReorderDraft, others: TreeReorderRow[], slot: number, depth: number, maxDepth: number): TreeReorderDraft = treeReorderPlaceFit(draft, others, max(0, min(others.length, slot)), depth, maxDepth)
+fn treeReorderPlace(draft: TreeReorderDraft, slot: number, depth: number, hidden: string[], maxDepth: number): TreeReorderDraft = treeReorderPlaceAmong(draft, treeReorderSlots(draft, hidden).others, slot, depth, maxDepth)
+fn treeReorderStep(kind: string, slot: number, depth: number, aims: bool): TreeReorderStep = TreeReorderStep(kind=kind, slot=slot, depth=depth, aims=aims)
+fn treeReorderHeld(s: TreeReorderSlots, k: string, modified: bool, rtl: bool, aim: number): TreeReorderStep = k == "Tab" ? treeReorderStep("tab", 0, 0, false) : (k == " " or k == "Enter") ? treeReorderStep("drop", 0, 0, false) : k == "Escape" ? treeReorderStep("cancel", 0, 0, false) : modified ? treeReorderStep("stay", 0, 0, false) : k == "ArrowUp" ? treeReorderStep("place", s.slot - 1, aim, false) : k == "ArrowDown" ? treeReorderStep("place", s.slot + 1, aim, false) : k == "Home" ? treeReorderStep("place", 0, aim, false) : k == "End" ? treeReorderStep("place", s.others.length, aim, false) : k == (rtl ? "ArrowLeft" : "ArrowRight") ? treeReorderStep("place", s.slot, s.depth + 1, true) : k == (rtl ? "ArrowRight" : "ArrowLeft") ? treeReorderStep("place", s.slot, s.depth - 1, true) : treeReorderStep("stay", 0, 0, false)
+fn treeReorderKey(draft: option<TreeReorderDraft>, k: string, modified: bool, rtl: bool, hidden: string[], aim: number): TreeReorderStep = match draft { case some(d) => (d.pointer ? treeReorderStep("stay", 0, 0, false) : treeReorderHeld(treeReorderSlots(d, hidden), k, modified, rtl, aim)), case none => (not modified and (k == " " or k == "Enter") ? treeReorderStep("grab", 0, 0, false) : treeReorderStep("pass", 0, 0, false)) }
+fn treeReorderAim(draft: TreeReorderDraft): number = treeReorderDepth(draft.rows, treeReorderIndex(draft.rows, draft.key))
+fn treeReorderSideways(startDepth: number, dx: number, rtl: bool, indent: number): number = startDepth + round((rtl ? 0 - dx : dx) / indent)
+fn treeReorderBefore(draft: TreeReorderDraft, now: TreeReorderRow[], keys: string[]): option<TreeReorderRow> = treeReorderBeforeIn(draft, reorderMarks(now.map(r => r.key)), reorderMarks(draft.keys.concat(keys)))
+fn treeReorderBeforeIn(draft: TreeReorderDraft, present: string, moving: string): option<TreeReorderRow> = draft.rows.slice(treeReorderIndex(draft.rows, draft.key)).filter(r => reorderHas(present, r.key) and not reorderHas(moving, r.key)).at(0)
+fn treeReorderRebasedIn(draft: TreeReorderDraft, now: TreeReorderRow[], keys: string[], maxDepth: number): TreeReorderDraft = TreeReorderDraft(draft, keys=keys, rows=(draft.moved ? treeReorderPlaced(now, draft.key, (match treeReorderBefore(draft, now, keys) { case some(r) => some(r.key), case none => none }), treeReorderAim(draft), maxDepth) : now), base=now)
+fn treeReorderKept(draft: TreeReorderDraft, next: TreeReorderDraft): TreeReorderDraft = next.rows == draft.rows ? TreeReorderDraft(draft, base=next.base) : next
+fn treeReorderRebaseAt(draft: TreeReorderDraft, now: TreeReorderRow[], index: number, maxDepth: number): option<TreeReorderDraft> = index < 0 ? none : some(treeReorderKept(draft, treeReorderRebasedIn(draft, now, treeReorderBlock(now, index), maxDepth)))
+fn treeReorderRebase(draft: TreeReorderDraft, now: TreeReorderRow[], maxDepth: number): option<TreeReorderDraft> = treeReorderRebaseAt(draft, now, treeReorderIndex(now, draft.key), maxDepth)
+fn treeReorderCurrent(draft: option<TreeReorderDraft>, value: TreeReorderRow[], maxDepth: number): option<TreeReorderDraft> = match draft { case some(d) => (d.base == value ? some(d) : treeReorderRebase(d, value, maxDepth)), case none => none }
+fn treeReorderRows(draft: option<TreeReorderDraft>, value: TreeReorderRow[], maxDepth: number): TreeReorderRow[] = match treeReorderCurrent(draft, value, maxDepth) { case some(d) => d.rows, case none => value }
+fn treeReorderMove(rows: TreeReorderRow[], key: string, before: option<string>, depth: number, maxDepth: number): option<TreeReorderRow[]> = treeReorderMoveIn(rows, treeReorderPlaced(rows, key, before, depth, maxDepth))
+fn treeReorderMoveIn(rows: TreeReorderRow[], next: TreeReorderRow[]): option<TreeReorderRow[]> = next == rows ? none : some(next)
+fn treeReorderParent(rows: TreeReorderRow[], key: string): option<string> = treeReorderParentKey(rows, treeReorderPlaceOf(rows, treeReorderIndex(rows, key)))
+fn treeReorderParentKey(rows: TreeReorderRow[], place: TreeReorderPlace): option<string> = place.parent < 0 ? none : some(treeReorderKeyAt(rows, place.parent))
+fn treeReorderPosition(rows: TreeReorderRow[], key: string): number = treeReorderPlaceOf(rows, treeReorderIndex(rows, key)).position
+fn treeReorderTotalIn(rows: TreeReorderRow[], start: number, depth: number): number = range(rows.length).slice(start, match range(rows.length).slice(start).filter(i => treeReorderDepth(rows, i) < depth).at(0) { case some(i) => i, case none => rows.length }).filter(i => treeReorderDepth(rows, i) == depth).length
+fn treeReorderSaidAt(type: enum<"grab", "move", "drop", "cancel">, rows: TreeReorderRow[], index: number, place: TreeReorderPlace): TreeReorderMessage = TreeReorderMessage(type=type, key=treeReorderKeyAt(rows, index), label=treeReorderKeyAt(rows, index), parent=treeReorderParentKey(rows, place), level=treeReorderDepth(rows, index) + 1, position=place.position + 1, total=treeReorderTotalIn(rows, place.parent + 1, treeReorderDepth(rows, index)))
+fn treeReorderSaidFrom(type: enum<"grab", "move", "drop", "cancel">, rows: TreeReorderRow[], index: number): option<TreeReorderMessage> = index < 0 ? none : some(treeReorderSaidAt(type, rows, index, treeReorderPlaceOf(rows, index)))
+fn treeReorderSaid(type: enum<"grab", "move", "drop", "cancel">, key: string, rows: TreeReorderRow[]): option<TreeReorderMessage> = treeReorderSaidFrom(type, rows, treeReorderIndex(rows, key))
+fn treeReorderMessage(m: TreeReorderMessage): string = m.type == "grab" ? `Picked up ${m.label}, level ${m.level}${match m.parent { case some(p) => ` in ${p}`, case none => "" }}, position ${m.position} of ${m.total}.` : m.type == "move" ? `${m.label}, level ${m.level}${match m.parent { case some(p) => ` in ${p}`, case none => "" }}, position ${m.position} of ${m.total}.` : m.type == "drop" ? `Dropped ${m.label} at level ${m.level}${match m.parent { case some(p) => ` in ${p}`, case none => "" }}, position ${m.position} of ${m.total}.` : `Moved ${m.label} back to level ${m.level}${match m.parent { case some(p) => ` in ${p}`, case none => "" }}, position ${m.position} of ${m.total}.`

@@ -24,6 +24,10 @@ WEB_TEST_CONTRACTS = {
     "attrs": [
         "attrs.contract",
     ],
+    "auto-scroll": [
+        "auto-scroll.contract",
+        "drag.contract",
+    ],
     "autocomplete": [
         "autocomplete.contract",
         "combobox.contract",
@@ -162,6 +166,13 @@ WEB_TEST_CONTRACTS = {
         "label.contract",
         "otp-input.contract",
         "radio.contract",
+    ],
+    "drag": [
+        "drag.contract",
+    ],
+    "drag-preview": [
+        "drag.contract",
+        "reorder.contract",
     ],
     "drawer": [
         "change.contract",
@@ -348,6 +359,12 @@ WEB_TEST_CONTRACTS = {
         "lasso.contract",
         "selection.contract",
     ],
+    "reorder": [
+        "announce.contract",
+        "drag.contract",
+        "reorder.contract",
+        "roving.contract",
+    ],
     "resizable": [
         "number.contract",
         "resizable.contract",
@@ -442,6 +459,7 @@ WEB_TEST_CONTRACTS = {
         "alert-dialog.contract",
         "announce.contract",
         "attrs.contract",
+        "auto-scroll.contract",
         "autocomplete.contract",
         "avatar.contract",
         "button.contract",
@@ -459,6 +477,7 @@ WEB_TEST_CONTRACTS = {
         "date-picker.contract",
         "date.contract",
         "dialog.contract",
+        "drag.contract",
         "drawer.contract",
         "field.contract",
         "file-input.contract",
@@ -490,6 +509,7 @@ WEB_TEST_CONTRACTS = {
         "progress.contract",
         "radio.contract",
         "rating.contract",
+        "reorder.contract",
         "resizable.contract",
         "roving.contract",
         "scroll-area.contract",
@@ -511,7 +531,9 @@ WEB_TEST_CONTRACTS = {
         "token-input.contract",
         "toolbar.contract",
         "tooltip.contract",
+        "transfer.contract",
         "tree-collection.contract",
+        "tree-reorder.contract",
         "tree.contract",
         "trigger-menu.contract",
         "typeahead.contract",
@@ -559,6 +581,12 @@ WEB_TEST_CONTRACTS = {
         "button.contract",
         "tooltip.contract",
     ],
+    "transfer": [
+        "announce.contract",
+        "drag.contract",
+        "reorder.contract",
+        "transfer.contract",
+    ],
     "tree": [
         "listbox.contract",
         "roving.contract",
@@ -572,6 +600,13 @@ WEB_TEST_CONTRACTS = {
         "tree-collection.contract",
         "tree.contract",
         "typeahead.contract",
+    ],
+    "tree-reorder": [
+        "announce.contract",
+        "drag.contract",
+        "reorder.contract",
+        "roving.contract",
+        "tree-reorder.contract",
     ],
     "trigger-menu": [
         "label.contract",

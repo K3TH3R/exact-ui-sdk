@@ -1,0 +1,504 @@
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragStarts, dragTakes, dragThreshold from "exact-ui-sdk/drag"
+use ReorderDraft, ReorderKey, ReorderRect, reorderColumns, reorderCurrent, reorderGrab, reorderHas, reorderIndexAt, reorderKey, reorderMarks, reorderMessage, reorderMove, reorderNumberAt, reorderOrder, reorderPlaces, reorderSaid, reorderTo from "exact-ui-sdk/reorder"
+use RovingItem, rovingKey, rovingStop from "exact-ui-sdk/roving"
+use Announcements, Announcer, announce, announcer from "exact-ui-sdk/announce"
+
+component Fixture
+  state page = "all"
+  state said = announcer()
+  action showPage(name: string)
+    page = name
+  action say(text: string)
+    said = announce(said, text, "assertive", performanceNow())
+  action heard(next: Announcer)
+    said = next
+  view
+    column testId="page-root"
+      Announcements(id="reorder-announcements", announcer=said, onChange=heard)
+      if page == "reorder"
+        SeasonsPage(onSay=say)
+      else if page == "reorder-grid"
+        GridPage(onSay=say)
+      else if page == "reorder-group"
+        GroupPage(onSay=say)
+      else if page == "reorder-controlled"
+        ControlledPage(onSay=say)
+      else if page == "reorder-size"
+        SizePage(onSay=say)
+      else if page == "reorder-corpus"
+        CorpusPage()
+      else
+        button "Reorder page" testId="page-reorder" press=showPage("reorder")
+        button "Reorder grid page" testId="page-reorder-grid" press=showPage("reorder-grid")
+        button "Reorder group page" testId="page-reorder-group" press=showPage("reorder-group")
+        button "Reorder controlled page" testId="page-reorder-controlled" press=showPage("reorder-controlled")
+        button "Reorder size page" testId="page-reorder-size" press=showPage("reorder-size")
+        button "Reorder corpus page" testId="page-reorder-corpus" press=showPage("reorder-corpus")
+
+shape SortableRun
+  order: string[]
+  moving: string
+  stop: string
+  picked: string
+  off: string
+
+fn sortableId(id: string, key: string): string = `${id}-${encodeURIComponent(key)}`
+fn sortableGroup(group: string[], key: string): string[] = group.includes(key) ? group : [key]
+fn sortableShown(draft: option<ReorderDraft>, settling: option<ReorderDraft>, value: string[], before: string[]): string[] = match settling { case some(s) => (draft == none and value == before ? s.order : reorderOrder(draft, value)), case none => reorderOrder(draft, value) }
+fn sortableRun(order: string[], draft: option<ReorderDraft>, focused: string, group: string[], disabled: string[]): SortableRun = SortableRun(order=order, moving=(match draft { case some(d) => reorderMarks(d.keys), case none => "" }), stop=rovingStop(order.map(k => RovingItem(key=k, disabled=false, focusable=true, preferred=false)), focused), picked=reorderMarks(group), off=reorderMarks(disabled))
+
+component Sortable
+  props
+    id: string
+    label: string
+    value: string[]
+    orientation: enum<"vertical", "horizontal", "grid">
+    direction: enum<"ltr", "rtl">
+    group: string[]
+    disabled: string[]
+    checkable: bool
+    onChange: action
+    onCheck: action
+    onSay: action
+  state draft: option<ReorderDraft> = none
+  state settling: option<ReorderDraft> = none
+  state before: string[] = []
+  state drag: option<DragPointer> = none
+  state pressed: option<ReorderDraft> = none
+  state dragKey = ""
+  state focused = ""
+  state startX = 0
+  state startY = 0
+  state lastX = 0
+  state lastY = 0
+  state dx = 0
+  state dy = 0
+  action say(type: enum<"grab", "move", "drop", "cancel">, d: ReorderDraft, order: string[])
+    onSay(reorderMessage(reorderSaid(type, d.key, d.key, order, d.keys.length)))
+  action dropped(d: ReorderDraft, reason: string)
+    draft = none
+    drag = none
+    dx = 0
+    dy = 0
+    if d.order == value
+      say("drop", d, d.order)
+    else
+      settling = some(d)
+      before = value
+      onChange(d.order, reason)
+  action settled()
+    match settling
+      case some(s)
+        settling = none
+        if value != before
+          say("drop", s, s.order)
+        else
+          say("cancel", s, value)
+      case none
+        settling = none
+  action canceled(d: ReorderDraft)
+    draft = none
+    drag = none
+    dx = 0
+    dy = 0
+    say("cancel", d, value)
+  action moveTo(d: ReorderDraft, index: number)
+    let next = reorderTo(d, index)
+    draft = some(next)
+    if next.order != d.order
+      say("move", next, next.order)
+  action keyed(k: string, name: string, e: KeyboardEvent)
+    let cur = reorderCurrent(draft, value)
+    let order = reorderOrder(draft, value)
+    let r = reorderKey(cur, name, e.altKey or e.ctrlKey or e.metaKey, orientation, direction == "rtl", (orientation == "grid" ? reorderColumns(order.map(x => frame(sortableId(id, x)).y)) : 1))
+    if r.prevent
+      preventDefault()
+    if r.kind == "pass"
+      let to = rovingKey(order.map(x => RovingItem(key=x, disabled=false, focusable=true, preferred=false)), k, name, (orientation == "vertical" ? "vertical" : "horizontal"), direction == "rtl", false, e.altKey, e.ctrlKey or e.metaKey)
+      if to != ""
+        preventDefault()
+        focused = to
+        focus(sortableId(id, to))
+    else if r.kind == "grab"
+      match reorderGrab(value, k, sortableGroup(group, k), disabled, false)
+        case some(g)
+          preventDefault()
+          draft = some(g)
+          say("grab", g, g.order)
+        case none
+          draft = none
+    else
+      match cur
+        case some(d)
+          if r.kind == "move"
+            moveTo(d, r.index)
+            focus(sortableId(id, d.key))
+          else if r.kind == "drop"
+            dropped(d, "move-key")
+            focus(sortableId(id, d.key))
+          else if r.kind == "cancel"
+            stopPropagation()
+            canceled(d)
+            focus(sortableId(id, d.key))
+          else if r.kind == "tab"
+            canceled(d)
+        case none
+          draft = none
+  action down(k: string, e: PointerEvent)
+    let cur = reorderCurrent(draft, value)
+    let started = match drag { case some(p) => p.started, case none => false }
+    if e.button == 0 and dragTakes(drag, e.pointerId, e.pointerType) and reorderOrder(draft, value).includes(k)
+      if cur == none or started
+        let at = frame(sortableId(id, k))
+        match cur
+          case some(d)
+            say("cancel", d, value)
+          case none
+            dragKey = k
+        draft = none
+        dx = 0
+        dy = 0
+        drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), true))
+        pressed = reorderGrab(value, k, sortableGroup(group, k), disabled, true)
+        dragKey = k
+        startX = at.x
+        startY = at.y
+      else
+        drag = none
+  action track(d: ReorderDraft, p: DragPointer, x: number, y: number, first: bool)
+    let marks = reorderMarks(d.keys)
+    let rects = d.order.filter(k => not reorderHas(marks, k)).map(k => frame(sortableId(id, k))).map(g => ReorderRect(left=g.x, top=g.y, right=g.x + g.width, bottom=g.y + g.height))
+    let at = frame(sortableId(id, d.key))
+    let next = reorderTo(d, reorderIndexAt(rects, x, y, orientation, direction == "rtl"))
+    drag = some(dragFollowed(p, x, y))
+    lastX = x
+    lastY = y
+    dx = x - p.x - (at.x - dx - startX)
+    dy = y - p.y - (at.y - dy - startY)
+    draft = some(next)
+    if next.order != d.order
+      say("move", next, next.order)
+    else if first
+      say("grab", d, d.order)
+  action moved(k: string, e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          lifted(k, e)
+        else if dragOwns(p, e.pointerId) and dragStarts(p, e.clientX, e.clientY)
+          match reorderCurrent(pressed, value)
+            case some(g)
+              track(g, p, e.clientX, e.clientY, true)
+            case none
+              drag = none
+        else if dragOwns(p, e.pointerId) and dragReaches(p, e.clientX, e.clientY)
+          match reorderCurrent(draft, value)
+            case some(d)
+              track(d, p, e.clientX, e.clientY, false)
+            case none
+              drag = some(dragFollowed(p, e.clientX, e.clientY))
+      case none
+        drag = none
+  action placed()
+    match drag
+      case some(p)
+        let at = frame(sortableId(id, dragKey))
+        dx = lastX - p.x - (at.x - dx - startX)
+        dy = lastY - p.y - (at.y - dy - startY)
+      case none
+        drag = none
+  action lifted(k: string, e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId)
+          drag = none
+          dx = 0
+          dy = 0
+          match reorderCurrent(draft, value)
+            case some(d)
+              if p.started
+                dropped(d, "drag")
+            case none
+              drag = none
+      case none
+        drag = none
+  action ended(k: string, e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId)
+          escaped()
+      case none
+        drag = none
+  action escaped()
+    match drag
+      case some(p)
+        drag = none
+        dx = 0
+        dy = 0
+        match reorderCurrent(draft, value)
+          case some(d)
+            if p.started
+              canceled(d)
+          case none
+            drag = none
+      case none
+        drag = none
+  action rebased()
+    let gone = drag != none and not value.includes(dragKey)
+    draft = reorderCurrent(draft, value)
+    pressed = (drag != none and not gone ? reorderCurrent(pressed, value) : none)
+    if gone
+      drag = none
+      dx = 0
+      dy = 0
+  action held(e: PointerEvent)
+    stopPropagation()
+  action kept(name: string, e: KeyboardEvent)
+    if name == " "
+      stopPropagation()
+  action checked(k: string, on: bool)
+    onCheck(k, on)
+  action focusedOn(k: string)
+    focused = k
+  task settle when settling != none
+    after(1, settled)
+  task rebase key=value.join("\u{1f}")
+    change(rebased)
+  task place key=reorderOrder(draft, value).join("\u{1f}")
+    change(placed)
+  view
+    column gap=4
+      text label id=`${id}-label`
+      text "Press Space or Enter to pick an item up, the arrows to move it, Space or Enter to drop it and Escape to put it back." id=`${id}-help` font-size="-exact-footnote"
+      for run in [sortableRun(sortableShown(draft, settling, value, before), draft, focused, group, disabled)] key=0
+        for places in [(drag != none ? reorderPlaces(value, run.order) : [])] key=0
+          row id=id testId=id role="listbox" aria-labelledby=`${id}-label` aria-orientation=(orientation == "vertical" ? "vertical" : "horizontal") direction=direction flex-direction=(orientation == "vertical" ? "column" : "row") flex-wrap=(orientation == "grid" ? "wrap" : "nowrap") gap=4
+            for k, i in (drag != none ? value : run.order) key=k
+              row id=sortableId(id, k) testId=sortableId(id, k) role="option" order=(drag != none ? reorderNumberAt(places, i) : i) aria-selected=reorderHas(run.moving, k) aria-disabled=reorderHas(run.off, k) aria-describedby=`${id}-help` tabindex=(k == run.stop ? 0 : -1) gap=8 align-items="center" padding=8 min-width="min(8rem, 100%)" box-sizing="border-box" border="1px solid -exact-separator" background-color=(reorderHas(run.moving, k) ? "-exact-fill" : "-exact-background") position="relative" z-index=(drag != none and k == dragKey ? 1 : 0) translate=(drag != none and k == dragKey ? `${dx}px ${dy}px` : "0px 0px") touch-action="none" user-select="none" key=keyed(k) focus=focusedOn(k) pointerdown=down(k) pointermove=moved(k) pointerup=lifted(k) pointercancel=ended(k)
+                if checkable
+                  input type="checkbox" aria-label=`Check ${k}` checked=reorderHas(run.picked, k) change=checked(k) pointerdown=held key=kept
+                text k
+      if (match drag { case some(p) => dragListens(p), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+component SeasonsPage
+  props
+    onSay: action
+  state value: string[] = ["Spring", "Summer", "Autumn", "Winter"]
+  state changes = 0
+  state reason = ""
+  state refuse = false
+  state escapes = 0
+  action changed(next: string[], why: string)
+    changes = changes + 1
+    reason = why
+    if not refuse
+      value = next
+  action toTop()
+    match reorderMove(value, "Winter", 0)
+      case some(next)
+        changed(next, "imperative")
+        onSay(reorderMessage(reorderSaid("drop", "Winter", "Winter", next, 1)))
+      case none
+        reason = "none"
+  action removed()
+    value = value.filter(k => k != "Autumn")
+  action reversed()
+    value = sortBy(value, k => value.indexOf(k), "desc")
+  action refused(on: bool)
+    refuse = on
+  action escaped(k: string, e: KeyboardEvent)
+    if k == "Escape"
+      escapes = escapes + 1
+  action ignored(k: string, on: bool)
+    refuse = refuse
+  view
+    column gap=8 testId="reorder-page" key=escaped
+      Sortable(id="seasons", label="Seasons", value=value, orientation="vertical", direction="ltr", group=[], disabled=["Summer"], checkable=false, onChange=changed, onCheck=ignored, onSay=onSay)
+      text `${value.join(", ")} ${changes} ${reason}` testId="seasons-value"
+      text `${escapes}` testId="seasons-escapes"
+      input type="checkbox" id="seasons-refuse" testId="seasons-refuse" checked=refuse change=refused aria-label="Refuse changes"
+      button "Winter to top" testId="seasons-top" press=toTop
+      button "Remove Autumn" testId="seasons-remove" press=removed
+      button "Reverse" testId="seasons-reverse" press=reversed
+
+component GridPage
+  props
+    onSay: action
+  state photos: string[] = ["Beach", "City", "Forest", "Lake", "Desert", "Snow"]
+  state strip: string[] = ["One", "Two", "Three", "Four"]
+  action changed(next: string[], why: string)
+    photos = next
+  action stripped(next: string[], why: string)
+    strip = next
+  action ignored(k: string, on: bool)
+    photos = photos
+  view
+    column gap=8 testId="reorder-grid-page"
+      column width="25rem" max-width="100%"
+        Sortable(id="photos", label="Photos", value=photos, orientation="grid", direction="ltr", group=[], disabled=[], checkable=false, onChange=changed, onCheck=ignored, onSay=onSay)
+      text photos.join(",") testId="photos-value"
+      Sortable(id="strip", label="Strip", value=strip, orientation="horizontal", direction="rtl", group=[], disabled=[], checkable=false, onChange=stripped, onCheck=ignored, onSay=onSay)
+      text strip.join(",") testId="strip-value"
+
+component GroupPage
+  props
+    onSay: action
+  state tasks: string[] = ["Plan", "Draft", "Review", "Edit", "Ship", "Rest"]
+  state picked: string[] = []
+  state changes = 0
+  action changed(next: string[], why: string)
+    tasks = next
+    changes = changes + 1
+  action checked(k: string, on: bool)
+    picked = on ? picked.filter(x => x != k).concat([k]) : picked.filter(x => x != k)
+  view
+    column gap=8 testId="reorder-group-page"
+      Sortable(id="tasks", label="Tasks", value=tasks, orientation="vertical", direction="ltr", group=picked, disabled=[], checkable=true, onChange=changed, onCheck=checked, onSay=onSay)
+      text `${tasks.join(",")} ${changes} ${picked.join(",")}` testId="tasks-value"
+
+component ControlledPage
+  props
+    onSay: action
+  state value: string[] = ["a", "b", "c", "d"]
+  state mode = "keep"
+  state asked = 0
+  state later: string[] = []
+  state soon: string[] = []
+  action changed(next: string[], why: string)
+    asked = asked + 1
+    if mode == "keep"
+      value = next
+    else if mode == "drop-d"
+      value = next.filter(k => k != "d")
+    else if mode == "later"
+      later = next
+    else if mode == "soon"
+      soon = next
+  action arrived()
+    if soon.length > 0
+      value = soon
+      soon = []
+  action landed()
+    value = later
+    later = []
+  action chose(next: string)
+    mode = next
+  action ignored(k: string, on: bool)
+    asked = asked
+  task late when later.length > 0
+    after(50, landed)
+  task early key=asked
+    change(arrived)
+  view
+    column gap=8 testId="reorder-controlled-page"
+      Sortable(id="letters", label="Letters", value=value, orientation="vertical", direction="ltr", group=[], disabled=[], checkable=false, onChange=changed, onCheck=ignored, onSay=onSay)
+      text `${value.join(",")} ${asked}` testId="letters-value"
+      button "Keep" testId="mode-keep" press=chose("keep")
+      button "Refuse" testId="mode-refuse" press=chose("refuse")
+      button "Drop d" testId="mode-drop-d" press=chose("drop-d")
+      button "Later" testId="mode-later" press=chose("later")
+      button "Soon" testId="mode-soon" press=chose("soon")
+
+component SizePage
+  props
+    onSay: action
+  state count = 6000
+  state grouped = false
+  state value: string[] = []
+  action sized(next: string)
+    count = match parseNumber(next) { case some(n) => n, case none => 0 }
+  action built()
+    value = range(count).map(i => `row${i}`)
+  action changed(next: string[], why: string)
+    value = next
+  action ignored(k: string, on: bool)
+    count = count
+  action groupedOn(on: bool)
+    grouped = on
+  view
+    column gap=8 testId="reorder-size-page"
+      input id="reorder-size-count" testId="reorder-size-count" aria-label="Rows" value=`${count}` input=sized
+      button "Build" testId="reorder-size-build" press=built
+      input type="checkbox" id="reorder-size-group" testId="reorder-size-group" aria-label="Move row0 and row5 together" checked=grouped change=groupedOn
+      text `${value.length} ${value.at(0) == some("row0") ? "first" : "moved"} ${value.indexOf("row0")}` testId="reorder-size-value"
+      column height=400 overflow="auto"
+        Sortable(id="rows", label="Rows", value=value, orientation="vertical", direction="ltr", group=(grouped ? ["row0", "row5"] : []), disabled=[], checkable=false, onChange=changed, onCheck=ignored, onSay=onSay)
+
+shape CoRun
+  value: string[]
+  draft: option<ReorderDraft>
+  drag: option<DragPointer>
+  dragKey: string
+  sets: string[]
+  heard: string[]
+  out: string[]
+
+fn coField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn coList(text: string): string[] = text == "" ? [] : text.split(",")
+fn coNum(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn coPart(text: string, sep: string, k: number): string = match text.split(sep).at(k) { case some(p) => p, case none => "" }
+fn coOrient(line: string): enum<"vertical", "horizontal", "grid"> = coField(line, 1) == "grid" ? "grid" : coField(line, 1) == "horizontal" ? "horizontal" : "vertical"
+fn coRtl(line: string): bool = coField(line, 2) == "1"
+fn coGroupFor(line: string, key: string): string[] = coList(coField(line, 4)).includes(key) ? coList(coField(line, 4)) : [key]
+fn coRect(line: string, i: number, count: number): ReorderRect = coOrient(line) == "vertical" ? ReorderRect(left=0, top=i * 40, right=100, bottom=i * 40 + 40) : coOrient(line) == "horizontal" ? ReorderRect(left=(coRtl(line) ? (count - 1 - i) * 100 : i * 100), top=0, right=(coRtl(line) ? (count - 1 - i) * 100 : i * 100) + 100, bottom=40) : ReorderRect(left=(coRtl(line) ? (coNum(coField(line, 3)) - 1 - i % coNum(coField(line, 3))) * 100 : (i % coNum(coField(line, 3))) * 100), top=floor(i / coNum(coField(line, 3))) * 40, right=(coRtl(line) ? (coNum(coField(line, 3)) - 1 - i % coNum(coField(line, 3))) * 100 : (i % coNum(coField(line, 3))) * 100) + 100, bottom=floor(i / coNum(coField(line, 3))) * 40 + 40)
+fn coShown(r: CoRun): string[] = reorderOrder(r.draft, r.value)
+fn coColumns(line: string, r: CoRun): number = reorderColumns(range(coShown(r).length).map(i => coRect(line, i, coShown(r).length).top))
+fn coSayKey(r: CoRun, type: enum<"grab", "move", "drop", "cancel">, key: string, order: string[], count: number): CoRun = CoRun(r, heard=r.heard.concat([reorderMessage(reorderSaid(type, key, `Item ${key}`, order, count))]))
+fn coSay(r: CoRun, type: enum<"grab", "move", "drop", "cancel">, d: ReorderDraft, order: string[]): CoRun = coSayKey(r, type, d.key, order, d.keys.length)
+fn coLine(r: CoRun): string = `${coShown(r).join(",")}|${match r.draft { case some(d) => d.keys.join(","), case none => "-" }}|${r.sets.join(";")}|${r.heard.join("/")}`
+fn coEmit(r: CoRun): CoRun = CoRun(r, sets=[], heard=[], out=r.out.concat([coLine(r)]))
+fn coAsked(r: CoRun, order: string[], reason: string): CoRun = CoRun(r, sets=r.sets.concat([`${order.join(",")}/${reason}`]))
+fn coDrop(r: CoRun, line: string, d: ReorderDraft, reason: string): CoRun = d.order == r.value ? coSay(CoRun(r, draft=none), "drop", d, d.order) : coField(line, 6) == "1" ? coSay(coAsked(CoRun(r, draft=none), d.order, reason), "cancel", d, r.value) : coSay(coAsked(CoRun(r, draft=none, value=d.order), d.order, reason), "drop", d, d.order)
+fn coDropIf(r: CoRun, line: string, reason: string): CoRun = match r.draft { case some(d) => coDrop(r, line, d, reason), case none => r }
+fn coCancelIf(r: CoRun): CoRun = match r.draft { case some(d) => coSay(CoRun(r, draft=none), "cancel", d, r.value), case none => r }
+fn coTracked(r: CoRun, d: ReorderDraft, next: ReorderDraft, first: bool): CoRun = next.order != d.order ? coSay(CoRun(r, draft=some(next)), "move", next, next.order) : first ? coSay(CoRun(r, draft=some(next)), "grab", d, d.order) : CoRun(r, draft=some(next))
+fn coMovedTo(r: CoRun, d: ReorderDraft, next: ReorderDraft): CoRun = coTracked(r, d, next, false)
+fn coMoveTo(r: CoRun, index: number): CoRun = match r.draft { case some(d) => coMovedTo(r, d, reorderTo(d, index)), case none => r }
+fn coGrabbed(r: CoRun, g: option<ReorderDraft>): CoRun = match g { case some(d) => coSay(CoRun(r, draft=some(d)), "grab", d, d.order), case none => r }
+fn coGrab(r: CoRun, line: string, item: string): CoRun = r.draft != none ? r : coGrabbed(r, reorderGrab(r.value, item, coGroupFor(line, item), coList(coField(line, 5)), false))
+fn coKeyRun(r: CoRun, line: string, item: string, k: ReorderKey): CoRun = k.kind == "grab" ? coGrab(r, line, item) : k.kind == "move" ? coMoveTo(r, k.index) : k.kind == "drop" ? coDropIf(r, line, "move-key") : (k.kind == "cancel" or k.kind == "tab") ? coCancelIf(r) : r
+fn coKeyed(r: CoRun, line: string, op: string): CoRun = coKeyRun(r, line, coPart(op, ":", 1), reorderKey(r.draft, (coPart(op, ":", 2) == "Space" ? " " : coPart(op, ":", 2)), coPart(op, ":", 3) == "1", coOrient(line), coRtl(line), coColumns(line, r)))
+fn coRebased(r: CoRun): CoRun = CoRun(r, draft=reorderCurrent(r.draft, r.value))
+fn coMoved(r: CoRun, line: string, item: string, next: string[]): CoRun = coField(line, 6) == "1" ? coAsked(r, next, "imperative") : coSayKey(coRebased(coAsked(CoRun(r, value=next), next, "imperative")), "drop", item, next, 1)
+fn coMove(r: CoRun, line: string, op: string): CoRun = match reorderMove(r.value, coPart(op, ":", 1), coNum(coPart(op, ":", 2))) { case some(next) => coMoved(r, line, coPart(op, ":", 1), next), case none => r }
+fn coOthersIn(line: string, shown: string[], marks: string): ReorderRect[] = shown.filter(k => not reorderHas(marks, k)).map(k => coRect(line, shown.indexOf(k), shown.length))
+fn coTrack(r: CoRun, line: string, x: number, y: number, first: bool): CoRun = match r.draft { case some(d) => coTracked(r, d, reorderTo(d, reorderIndexAt(coOthersIn(line, d.order, reorderMarks(d.keys)), x, y, coOrient(line), coRtl(line))), first), case none => r }
+fn coDragGrab(r: CoRun, line: string, p: DragPointer, x: number, y: number, g: option<ReorderDraft>): CoRun = match g { case some(d) => coTrack(CoRun(r, draft=some(d), drag=some(dragFollowed(p, x, y))), line, x, y, true), case none => CoRun(r, drag=none) }
+fn coDragStart(r: CoRun, line: string, p: DragPointer, x: number, y: number): CoRun = r.draft != none ? CoRun(r, drag=none) : coDragGrab(r, line, p, x, y, reorderGrab(r.value, r.dragKey, coGroupFor(line, r.dragKey), coList(coField(line, 5)), true))
+fn coDragMove(r: CoRun, line: string, p: DragPointer, x: number, y: number): CoRun = not dragReaches(p, x, y) ? r : dragStarts(p, x, y) ? coDragStart(r, line, p, x, y) : coTrack(CoRun(r, drag=some(dragFollowed(p, x, y))), line, x, y, false)
+fn coPointerMove(r: CoRun, line: string, op: string): CoRun = match r.drag { case some(p) => coDragMove(r, line, p, coNum(coPart(coPart(op, ":", 1), ",", 0)), coNum(coPart(coPart(op, ":", 1), ",", 1))), case none => r }
+fn coStopped(r: CoRun, started: bool, line: string, how: string): CoRun = not started ? CoRun(r, drag=none) : how == "drop" ? coDropIf(CoRun(r, drag=none), line, "drag") : coCancelIf(CoRun(r, drag=none))
+fn coPointerEnd(r: CoRun, line: string, how: string): CoRun = match r.drag { case some(p) => (how == "escape" and not p.started ? r : coStopped(r, p.started, line, how)), case none => r }
+fn coPressFree(r: CoRun, op: string): CoRun = r.draft != none ? r : CoRun(r, drag=some(dragPress(coNum(coPart(coPart(op, ":", 2), ",", 0)), coNum(coPart(coPart(op, ":", 2), ",", 1)), 1, "mouse", dragThreshold(), true)), dragKey=coPart(op, ":", 1))
+fn coPress(r: CoRun, line: string, op: string): CoRun = not coShown(r).includes(coPart(op, ":", 1)) ? r : coPressFree(coPointerEnd(r, line, "cancel"), op)
+fn coKeys(r: CoRun, line: string, op: string): CoRun = op.startsWith("k:") ? coKeyed(r, line, op) : op.startsWith("g:") ? coGrab(r, line, coPart(op, ":", 1)) : op.startsWith("t:") ? coMoveTo(r, coNum(coPart(op, ":", 1))) : op == "d" ? coDropIf(r, line, "move-key") : op == "c" ? coCancelIf(r) : r
+fn coOwner(r: CoRun, line: string, op: string): CoRun = op.startsWith("v:") ? coMove(r, line, op) : op.startsWith("o:") ? coRebased(CoRun(r, value=coList(coPart(op, ":", 1)))) : r
+fn coPointer(r: CoRun, line: string, op: string): CoRun = op.startsWith("pm:") ? coPointerMove(r, line, op) : op.startsWith("pu:") ? coPointerEnd(r, line, "drop") : op == "pc" ? coPointerEnd(r, line, "cancel") : op == "pe" ? coPointerEnd(r, line, "escape") : op.startsWith("p:") ? coPress(r, line, op) : r
+fn coOps(line: string): string[] = coField(line, 7) == "" ? [] : coField(line, 7).split(" ")
+fn coOp(line: string, at: number): string = match coOps(line).at(at) { case some(op) => op, case none => "" }
+fn coStart(line: string): CoRun = CoRun(value=coList(coField(line, 0)), draft=none, drag=none, dragKey="", sets=[], heard=[], out=[])
+fn coKind(op: string): string = op == "" ? "" : op.startsWith("p") ? "pointer" : (op.startsWith("v:") or op.startsWith("o:")) ? "owner" : "keys"
+
+fn coStep(line: string, r: CoRun, at: number): CoRun = coKind(coOp(line, at)) == "" ? r : coKind(coOp(line, at)) == "keys" ? coEmit(coKeys(r, line, coOp(line, at))) : coKind(coOp(line, at)) == "owner" ? coEmit(coOwner(r, line, coOp(line, at))) : coEmit(coPointer(r, line, coOp(line, at)))
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="reorder-corpus" testId="reorder-corpus" aria-label="Reorder corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        for r0 in [coStart(line)] key=i
+          for r1 in [coStep(line, r0, 0)] key=i
+            for r2 in [coStep(line, r1, 1)] key=i
+              for r3 in [coStep(line, r2, 2)] key=i
+                for r4 in [coStep(line, r3, 3)] key=i
+                  for r5 in [coStep(line, r4, 4)] key=i
+                    for r6 in [coStep(line, r5, 5)] key=i
+                      for r7 in [coStep(line, r6, 6)] key=i
+                        for r8 in [coStep(line, r7, 7)] key=i
+                          for r9 in [coStep(line, r8, 8)] key=i
+                            for r10 in [coStep(line, r9, 9)] key=i
+                              text r10.out.join(" ~ ") testId=`reorder-corpus-${i}`

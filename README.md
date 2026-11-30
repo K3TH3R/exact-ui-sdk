@@ -1544,7 +1544,7 @@ Not implemented in `Tree`:
 - a pending state while an action runs
 - Enter on a link item following its link, and a press on its link selecting the item
 - virtualized rendering, with a highlight callback for rows not rendered
-- reordering and nesting items by dragging or with the keyboard (`createTreeReorder`), left to the drag-and-drop batch with `createReorder`
+- reordering and nesting items by dragging or with the keyboard, which an outline beside the tree does with tree-reorder.contract, as [Reorder a tree](#reorder-a-tree) shows
 - a controller
 - cancelable changes with reasons
 - the text direction read from the page, where the caller passes it
@@ -1556,10 +1556,6 @@ Not implemented in `Tree`:
 - data attributes
 - server rendering
 - a `debug` option that logs each change
-
-Not implemented in `subtreeEnd`:
-
-- placeOf, the parent and place of a reorder row, which upstream's tree reorder keeps to itself and which comes with the drag-and-drop batch, `createReorder` among it
 
 ## Work with a tree's shape
 
@@ -3199,6 +3195,1008 @@ component PasteSheet
 Not implemented in `textToCells`:
 
 - text that holds U+F8FE or U+F8FF, which it marks cells and rows with
+
+## Follow a dragged pointer
+
+[drag.contract](drag.contract) follows the pointer that pressed an element, as upstream's `bindDrag` does while the pointer stays in the window, as a value the component keeps in state. On the element's `pointerdown`, keep `dragPress(x, y, pointerId, pointerType, threshold, checked)`, a `DragPointer`: where the press was, and `threshold`, how far the pointer moves along either axis before the drag starts, `dragThreshold()` (3 px, upstream's) or 0 to start at once; `checked` is true when the component decides at the start, as upstream's `onStart` does, so the first move past the threshold is `dragStarts(d, x, y)` and the component may let the drag go there. Exact gives the moves to the element that heard the press wherever the pointer goes in the window (docs/contract-grammar.md, Pointer): the first move of a frame at once, then the latest of the rest at the next frame, or before the lift when it comes first, so a frame can bring two reports where upstream's `onMove` brings one, the latest, at the frame ([DragHelpers](../knowledge/exact.md)); on each `pointermove` of the same pointer, `dragOwns(d, pointerId)`, `dragReaches(d, x, y)` says whether the drag has started or passes the threshold now, `dragMovementX` and `dragMovementY` the movement since the last report, and `dragFollowed(d, x, y)` is the `DragPointer` from then on, `dragged` once it has moved 3 px from the press, upstream's `isDrag`. A mouse move with no button held, `dragLost(pointerType, buttons)`, is a lift the page missed, which upstream also ends the drag at. While an element holds a pointer, Exact's web host hands it no other pointer's press, lift or cancel ([DragHelpers](../knowledge/exact.md)), so a second finger or a pointer of another kind leaves its drag alone, as upstream's drag session refuses them, and the splitter, which one element holds, needs nothing more. Where each part hears its own presses, as a list's rows do, another pointer's press or cancel on another part reaches the component, so it asks `dragTakes(drag, pointerId, pointerType)` at a press, true when nothing is held, for the pointer it holds, and for a new mouse or pen press, which upstream also takes as a missed lift, and ends a drag at a `pointercancel` only for `dragOwns`. The lift is `pointerup`; an end that is not a lift, a cancel, the window's `blur`, the pointer leaving the window or a lost capture, comes to `pointercancel` ([PointerEnds](../knowledge/exact.md)), so a drag binds both. Once the drag listens, `dragListens(d)`, Escape ends it as cancelled: while it does, the component renders a hidden button with `aria-keyshortcuts="Escape"`, as [Select with a rectangle](#select-with-a-rectangle) does, which takes the key wherever focus is, so nothing around it hears that Escape.
+
+```contract
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragThreshold from "exact-ui-sdk/drag"
+
+component Splitter
+  props
+    width: number
+    onChange: action
+  state drag: option<DragPointer> = none
+  state draft = -1
+  action down(e: PointerEvent)
+    if e.button == 0 and drag == none
+      drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
+  action moved(e: PointerEvent)
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          lifted(e)
+        else if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+          drag = some(dragFollowed(d, e.clientX, e.clientY))
+          draft = max(120, min(300, width + e.clientX - d.x))
+      case none
+        drag = none
+  action lifted(e: PointerEvent)
+    let kept = draft
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          drag = none
+          draft = -1
+          if kept >= 0 and kept != width
+            onChange(kept)
+      case none
+        drag = none
+  action canceled()
+    drag = none
+    draft = -1
+  action keyed(k: string, e: KeyboardEvent)
+    if k == "ArrowLeft" or k == "ArrowRight"
+      preventDefault()
+      onChange(max(120, min(300, width + (k == "ArrowLeft" ? 0 - 10 : 10))))
+  view
+    row height=120 position="relative"
+      column width=(draft >= 0 ? draft : width) testId="splitter-panel" aria-hidden=true background-color="-exact-fill"
+      column id="splitter" testId="splitter" role="separator" aria-label="Sidebar width" aria-orientation="vertical" aria-valuenow=round(draft >= 0 ? draft : width) aria-valuemin=120 aria-valuemax=300 tabindex=0 width=8 align-self="stretch" background-color="-exact-separator" touch-action="none" user-select="none" pointerdown=down pointermove=moved pointerup=lifted pointercancel=canceled key=keyed
+      if (match drag { case some(d) => dragListens(d), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+A press that ends where it began sends that element its `press` after a drag too, where upstream swallows the click a drag's release sends ([DragHelpers](../knowledge/exact.md)), so an element that both drags and presses guards its `press` as upstream's `swallowNextClick` does: at a lift after a drag it keeps `d.dragged`, which takes the click of that release, and a task `after(1, …)`, Exact's soonest timer, clears it; at Escape it keeps the pointer that dragged, `d.pointer`, and arms the guard only at that pointer's own `pointerup`, so a tap of another pointer goes through, a key such as Shift leaves the guard as it is, the click of that release is taken, and the same task clears a guard whose release sent no click, so a later click from a script or assistive technology goes through; its `pointerdown` and Enter or Space clear the guard too. The drag app's card does this, and its checks press it after a drag, after a drag that Escape cancelled, with Shift pressed before the release, with a finger's tap while the mouse is still held, with a script's click after a release away from the card and with the keyboard. The splitter follows a mouse, a touch and a pen, puts the width back on Escape after Tab has moved focus away and on the window's `blur` or the pointer leaving the window, asks for the width once at the lift and moves 10 px for each arrow. Its follow, start, end and cancel answer as upstream's `bindDrag` does over a recorded corpus of presses, moves, Escapes, lifts and cancels with thresholds of 0, 3, 4 and 10 px and with an `onStart` that accepts or refuses.
+
+Not implemented in `bindDrag`:
+
+- locking the pointer, `lock`, so a scrub goes on past the edge of the screen
+- a mouse or pen drag that goes on after the pointer leaves the window
+- one report a frame: Exact sends a frame's first move at once and the latest of the rest at the next frame or before the lift, so two moves and a lift in one frame report twice where upstream's `onMove` reports once
+- a new touch taken as the lift of a touch drag that missed its own, where upstream takes a primary touch as one; Exact's `PointerEvent` says nothing of `isPrimary`, so `dragTakes` leaves a held touch to its finger and Exact's own ends of a touch, as a lost capture, come to `pointercancel`
+
+## Reorder a list
+
+[reorder.contract](reorder.contract) is upstream's `createReorder` as values: a list of keys the caller owns, a `ReorderDraft` the component keeps while an item moves, and pure steps. `reorderGrab(value, key, group, disabled, pointer)` picks up an item, `none` for one that isn't in the value or is disabled, with every key of `group` that isn't disabled gathered into one block where the item is, in list order: pass the selection when it holds the item, else `[key]`, as upstream's `group` does. The draft's `order` is the order to render while it moves, `keys` the keys that move, `pointer` whether a pointer drags it, `moved` whether a move has changed its order and `base` the value it was taken from. `reorderTo(draft, index)` moves the block to `index` among the other items. `reorderKey(draft, key, modified, orientation, rtl, columns)` says what a key does, as upstream's `keydown` does: `kind` is `"pass"` for a key the roving focus takes, `"grab"` for Space or Enter on an item nothing holds, then `"move"` to `index` for the arrows, Home and End (Left and Right in a horizontal list, swapped right to left, and a row of `columns` for Up and Down in a grid, where a row past either end stays), `"drop"` for Space or Enter, `"cancel"` for Escape, `"tab"` for Tab, which puts the item back and lets focus move on, and `"stay"` for every other key, which nothing else hears while an item is up; `prevent` says whether to prevent the key. `reorderColumns(tops)` counts a grid's columns from its items' tops. For a pointer, `reorderIndexAt(rects, x, y, orientation, rtl)` is where the block goes among the other items, `ReorderRect`s read with `frame()`: after every item whose middle it has passed, or in a grid after every row above it and the passed middles on its row. `reorderCurrent(draft, value)` and `reorderOrder(draft, value)` hold the draft against the caller's value: one that changed mid-move takes the item from it again, keeps a moved item where the user put it among the owner's items, and lets go when the item is gone, as upstream's draft follows its value. `reorderMove(value, key, index)` is a move from code, such as Move to top, `none` where nothing would change. `reorderPlaces(value, order)` is where each key of `value` stands in `order`, for drawing an order without moving the elements, as a pointer's drag below does. `reorderSaid(type, key, label, order, count)` is the `ReorderMessage` for a pickup, a move, a drop or a return, and `reorderMessage(message)` upstream's English text for it; a caller with its own words writes them from the record, as upstream's `message` does.
+
+```contract
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragStarts, dragTakes, dragThreshold from "exact-ui-sdk/drag"
+use ReorderDraft, ReorderRect, reorderColumns, reorderCurrent, reorderGrab, reorderHas, reorderIndexAt, reorderKey, reorderMarks, reorderMessage, reorderNumberAt, reorderOrder, reorderPlaces, reorderSaid, reorderTo from "exact-ui-sdk/reorder"
+use RovingItem, rovingKey, rovingStop from "exact-ui-sdk/roving"
+
+shape SortableRun
+  order: string[]
+  moving: string
+  stop: string
+  picked: string
+  off: string
+
+fn sortableId(id: string, key: string): string = `${id}-${encodeURIComponent(key)}`
+fn sortableGroup(group: string[], key: string): string[] = group.includes(key) ? group : [key]
+fn sortableShown(draft: option<ReorderDraft>, settling: option<ReorderDraft>, value: string[], before: string[]): string[] = match settling { case some(s) => (draft == none and value == before ? s.order : reorderOrder(draft, value)), case none => reorderOrder(draft, value) }
+fn sortableRun(order: string[], draft: option<ReorderDraft>, focused: string, group: string[], disabled: string[]): SortableRun = SortableRun(order=order, moving=(match draft { case some(d) => reorderMarks(d.keys), case none => "" }), stop=rovingStop(order.map(k => RovingItem(key=k, disabled=false, focusable=true, preferred=false)), focused), picked=reorderMarks(group), off=reorderMarks(disabled))
+
+component Sortable
+  props
+    id: string
+    label: string
+    value: string[]
+    orientation: enum<"vertical", "horizontal", "grid">
+    direction: enum<"ltr", "rtl">
+    group: string[]
+    disabled: string[]
+    checkable: bool
+    onChange: action
+    onCheck: action
+    onSay: action
+  state draft: option<ReorderDraft> = none
+  state settling: option<ReorderDraft> = none
+  state before: string[] = []
+  state drag: option<DragPointer> = none
+  state pressed: option<ReorderDraft> = none
+  state dragKey = ""
+  state focused = ""
+  state startX = 0
+  state startY = 0
+  state lastX = 0
+  state lastY = 0
+  state dx = 0
+  state dy = 0
+  action say(type: enum<"grab", "move", "drop", "cancel">, d: ReorderDraft, order: string[])
+    onSay(reorderMessage(reorderSaid(type, d.key, d.key, order, d.keys.length)))
+  action dropped(d: ReorderDraft, reason: string)
+    draft = none
+    drag = none
+    dx = 0
+    dy = 0
+    if d.order == value
+      say("drop", d, d.order)
+    else
+      settling = some(d)
+      before = value
+      onChange(d.order, reason)
+  action settled()
+    match settling
+      case some(s)
+        settling = none
+        if value != before
+          say("drop", s, s.order)
+        else
+          say("cancel", s, value)
+      case none
+        settling = none
+  action canceled(d: ReorderDraft)
+    draft = none
+    drag = none
+    dx = 0
+    dy = 0
+    say("cancel", d, value)
+  action moveTo(d: ReorderDraft, index: number)
+    let next = reorderTo(d, index)
+    draft = some(next)
+    if next.order != d.order
+      say("move", next, next.order)
+  action keyed(k: string, name: string, e: KeyboardEvent)
+    let cur = reorderCurrent(draft, value)
+    let order = reorderOrder(draft, value)
+    let r = reorderKey(cur, name, e.altKey or e.ctrlKey or e.metaKey, orientation, direction == "rtl", (orientation == "grid" ? reorderColumns(order.map(x => frame(sortableId(id, x)).y)) : 1))
+    if r.prevent
+      preventDefault()
+    if r.kind == "pass"
+      let to = rovingKey(order.map(x => RovingItem(key=x, disabled=false, focusable=true, preferred=false)), k, name, (orientation == "vertical" ? "vertical" : "horizontal"), direction == "rtl", false, e.altKey, e.ctrlKey or e.metaKey)
+      if to != ""
+        preventDefault()
+        focused = to
+        focus(sortableId(id, to))
+    else if r.kind == "grab"
+      match reorderGrab(value, k, sortableGroup(group, k), disabled, false)
+        case some(g)
+          preventDefault()
+          draft = some(g)
+          say("grab", g, g.order)
+        case none
+          draft = none
+    else
+      match cur
+        case some(d)
+          if r.kind == "move"
+            moveTo(d, r.index)
+            focus(sortableId(id, d.key))
+          else if r.kind == "drop"
+            dropped(d, "move-key")
+            focus(sortableId(id, d.key))
+          else if r.kind == "cancel"
+            stopPropagation()
+            canceled(d)
+            focus(sortableId(id, d.key))
+          else if r.kind == "tab"
+            canceled(d)
+        case none
+          draft = none
+  action down(k: string, e: PointerEvent)
+    let cur = reorderCurrent(draft, value)
+    let started = match drag { case some(p) => p.started, case none => false }
+    if e.button == 0 and dragTakes(drag, e.pointerId, e.pointerType) and reorderOrder(draft, value).includes(k)
+      if cur == none or started
+        let at = frame(sortableId(id, k))
+        match cur
+          case some(d)
+            say("cancel", d, value)
+          case none
+            dragKey = k
+        draft = none
+        dx = 0
+        dy = 0
+        drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), true))
+        pressed = reorderGrab(value, k, sortableGroup(group, k), disabled, true)
+        dragKey = k
+        startX = at.x
+        startY = at.y
+      else
+        drag = none
+  action track(d: ReorderDraft, p: DragPointer, x: number, y: number, first: bool)
+    let marks = reorderMarks(d.keys)
+    let rects = d.order.filter(k => not reorderHas(marks, k)).map(k => frame(sortableId(id, k))).map(g => ReorderRect(left=g.x, top=g.y, right=g.x + g.width, bottom=g.y + g.height))
+    let at = frame(sortableId(id, d.key))
+    let next = reorderTo(d, reorderIndexAt(rects, x, y, orientation, direction == "rtl"))
+    drag = some(dragFollowed(p, x, y))
+    lastX = x
+    lastY = y
+    dx = x - p.x - (at.x - dx - startX)
+    dy = y - p.y - (at.y - dy - startY)
+    draft = some(next)
+    if next.order != d.order
+      say("move", next, next.order)
+    else if first
+      say("grab", d, d.order)
+  action moved(k: string, e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          lifted(k, e)
+        else if dragOwns(p, e.pointerId) and dragStarts(p, e.clientX, e.clientY)
+          match reorderCurrent(pressed, value)
+            case some(g)
+              track(g, p, e.clientX, e.clientY, true)
+            case none
+              drag = none
+        else if dragOwns(p, e.pointerId) and dragReaches(p, e.clientX, e.clientY)
+          match reorderCurrent(draft, value)
+            case some(d)
+              track(d, p, e.clientX, e.clientY, false)
+            case none
+              drag = some(dragFollowed(p, e.clientX, e.clientY))
+      case none
+        drag = none
+  action placed()
+    match drag
+      case some(p)
+        let at = frame(sortableId(id, dragKey))
+        dx = lastX - p.x - (at.x - dx - startX)
+        dy = lastY - p.y - (at.y - dy - startY)
+      case none
+        drag = none
+  action lifted(k: string, e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId)
+          drag = none
+          dx = 0
+          dy = 0
+          match reorderCurrent(draft, value)
+            case some(d)
+              if p.started
+                dropped(d, "drag")
+            case none
+              drag = none
+      case none
+        drag = none
+  action ended(k: string, e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId)
+          escaped()
+      case none
+        drag = none
+  action escaped()
+    match drag
+      case some(p)
+        drag = none
+        dx = 0
+        dy = 0
+        match reorderCurrent(draft, value)
+          case some(d)
+            if p.started
+              canceled(d)
+          case none
+            drag = none
+      case none
+        drag = none
+  action rebased()
+    let gone = drag != none and not value.includes(dragKey)
+    draft = reorderCurrent(draft, value)
+    pressed = (drag != none and not gone ? reorderCurrent(pressed, value) : none)
+    if gone
+      drag = none
+      dx = 0
+      dy = 0
+  action held(e: PointerEvent)
+    stopPropagation()
+  action kept(name: string, e: KeyboardEvent)
+    if name == " "
+      stopPropagation()
+  action checked(k: string, on: bool)
+    onCheck(k, on)
+  action focusedOn(k: string)
+    focused = k
+  task settle when settling != none
+    after(1, settled)
+  task rebase key=value.join("\u{1f}")
+    change(rebased)
+  task place key=reorderOrder(draft, value).join("\u{1f}")
+    change(placed)
+  view
+    column gap=4
+      text label id=`${id}-label`
+      text "Press Space or Enter to pick an item up, the arrows to move it, Space or Enter to drop it and Escape to put it back." id=`${id}-help` font-size="-exact-footnote"
+      for run in [sortableRun(sortableShown(draft, settling, value, before), draft, focused, group, disabled)] key=0
+        for places in [(drag != none ? reorderPlaces(value, run.order) : [])] key=0
+          row id=id testId=id role="listbox" aria-labelledby=`${id}-label` aria-orientation=(orientation == "vertical" ? "vertical" : "horizontal") direction=direction flex-direction=(orientation == "vertical" ? "column" : "row") flex-wrap=(orientation == "grid" ? "wrap" : "nowrap") gap=4
+            for k, i in (drag != none ? value : run.order) key=k
+              row id=sortableId(id, k) testId=sortableId(id, k) role="option" order=(drag != none ? reorderNumberAt(places, i) : i) aria-selected=reorderHas(run.moving, k) aria-disabled=reorderHas(run.off, k) aria-describedby=`${id}-help` tabindex=(k == run.stop ? 0 : -1) gap=8 align-items="center" padding=8 min-width="min(8rem, 100%)" box-sizing="border-box" border="1px solid -exact-separator" background-color=(reorderHas(run.moving, k) ? "-exact-fill" : "-exact-background") position="relative" z-index=(drag != none and k == dragKey ? 1 : 0) translate=(drag != none and k == dragKey ? `${dx}px ${dy}px` : "0px 0px") touch-action="none" user-select="none" key=keyed(k) focus=focusedOn(k) pointerdown=down(k) pointermove=moved(k) pointerup=lifted(k) pointercancel=ended(k)
+                if checkable
+                  input type="checkbox" aria-label=`Check ${k}` checked=reorderHas(run.picked, k) change=checked(k) pointerdown=held key=kept
+                text k
+      if (match drag { case some(p) => dragListens(p), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+The items are a `listbox` of `option`s with `aria-selected` on the moving ones and a help text each describes, which upstream's demo also uses; the roving focus moves with the arrows until an item is picked up, the moved item keeps focus, which Exact keeps on a keyed element its `for` moves, and Sortable focuses it again after a move, a drop and Escape, as upstream's `keepFocus` does. Each item holds the pointer it pressed, and Exact ends a drag as cancelled once a touch's capture is lost, which a row the `for` moves in the document loses ([DragHelpers](../knowledge/exact.md)), so while a pointer drags, Sortable keeps its rows in the value's order and draws them in the draft's with `order`, from `reorderPlaces`, and its moves follow the pointer while the list reorders around it; the keyboard's moves, which hold no pointer, move the rows themselves. During a pointer drag assistive technology reads the rows in the value's order, where upstream renders the draft's, since Exact carries no `aria-posinset` (`lower-unknown-attr`); the announcements say where the item is. `frame()` reads each other item as drawn, and the dragged item's `translate` keeps it under the pointer, worked out again by a `change` task once the new order renders, as upstream's `--drag-x` and `--drag-y` are. A checkbox inside an item stops its `pointerdown` and its Space, so its press and Space check it without picking the item up, where upstream's handlers skip a press or key something already prevented and its group demo's checkbox takes no focus. Escape during a drag puts the item back wherever focus is, as do a `pointercancel` of the pointer it holds, the window's `blur` and the pointer leaving the window; an owner's value without the held item ends the drag, and with it the Escape shortcut, and a second finger or a mouse press during a touch drag leaves the drag to the finger. Sortable picks the item up, with the selection it gathers, at the press, so the move that starts a drag only finds its place, which reads one `frame()` an item and takes about 9 list steps an item in one evaluation ([EvaluationBudget](../knowledge/exact.md)): a pointer drag near the top of the list worked at 7,250 items, with one item or two selected, and was refused at 7,500, and a drag further down takes up to two more steps an item; the keyboard worked at 16,250 items, and at 13,000 with two selected. Membership in the moving keys, the selection and the disabled keys is one text each, every key encoded with `encodeURIComponent`, searched with `includes`, which takes no list steps. The supported input is up to 6,000 items whose keys each appear once and are well-formed text, laid out vertically, in a row or in a grid that wraps; the reorder app checks a pointer drag of one item and of two selected, and the keyboard, at 6,000. Sortable's picks, moves, drops, returns and announcements answer as upstream's `createReorder` does over a recorded corpus of sessions of keys, staged calls, moves from code, owner changes and pointer drags over vertical, horizontal and grid layouts, right to left included, with groups, disabled items and refused changes. After each step the corpus keeps the announcement upstream's live region reads, the step's last, since upstream's `announce` replaces a text still waiting at the same priority, so a drag's first move that already reorders is heard as the move alone, as Sortable says it. The corpus calls upstream's `grab`, `moveTo`, `drop` and `cancel` directly, which Sortable has no surface for, so the reorder app replays it through pure functions that take Sortable's steps in Sortable's order, and its own checks drive Sortable, a first move that already reorders included.
+
+### Keep a dropped order until the caller's value arrives
+
+Upstream's `settleDraft` keeps a dropped draft on screen until the owner's new value arrives or a task passes, so a controlled list never shows its old order between the drop and its new value. Sortable keeps the dropped draft in `settling`, with the value from before the drop, and shows its order while the value is still that one, so a caller that sets its value in its change callback, which lands in the same commit as the drop ([ActionWrites](../knowledge/exact.md)), and one that sets it after that commit, from a keyed `change` task, both show the dropped order throughout, as the reorder app checks with a MutationObserver; a caller whose value drops an item as well shows the new value at once. A task `after(1, …)`, Exact's soonest timer, settles it, as upstream's task does: it announces the drop when the value changed, and when the caller kept its old value it shows that value again and announces that the item moved back; a value later than that task, such as one set 50 ms on, shows the old order until it lands and is announced as a return, as upstream's draft gives way a task after the drop. Upstream announces a drop that the owner keeps out of by holding its old value as a drop, and a cancel only for a change cancelled in its callback; Sortable, which can't tell the two apart, says the item moved back for both.
+
+Not implemented in `createReorder`:
+
+- items read from a slot's parts, where the caller lists its keys, which items are disabled and the boxes `frame()` reads
+- the rows in the draft's order for assistive technology during a pointer drag, where Sortable keeps them in the value's order, drawn in the draft's, so the pressed row keeps its pointer
+- a mouse or pen drag that goes on after the pointer leaves the window
+- a copy of the item dragged above the page, `preview`, and scrolling near a scroller's edge during a drag, `createAutoScroll`, which a caller adds as [Drag a copy of an item](#drag-a-copy-of-an-item) and [Scroll while dragging](#scroll-while-dragging) show
+
+## Reorder a tree
+
+[tree-reorder.contract](tree-reorder.contract) is upstream's `createTreeReorder` over an outline of `TreeReorderRow`s, `treeReorderRow(key, depth)` with the depth from 0, in reading order, a row's children the deeper rows after it. `treeReorderGrab(rows, key, disabled, pointer)` picks up a row with every row under it, `treeReorderPlace(draft, slot, depth, hidden, maxDepth)` moves the block to `slot` among the other rows on screen, the rows `hidden` under closed branches skipped, as near `depth` as the rows around allow: no deeper than a child of the row above, and no shallower than the row below, which would adopt it, nor past `maxDepth` with the rows under it (-1 for no limit). `treeReorderKey(draft, key, modified, rtl, hidden, aim)` says what a key does, as upstream's `keydown`: Up and Down to the next slot at the depth the keyboard aims for, `aim`, which is where the row started or where Left and Right last put it (`aims` says to update it to `treeReorderAim(next)`), so a pass through a deeper branch comes back out; Left and Right a level out and in, swapped right to left; Home and End; Space, Enter, Escape and Tab as a list's. A drag's slot is `reorderDropIndex` of the other rows' middles, and `treeReorderSideways(startDepth, dx, rtl, indent)` its depth, a level for every `indent` it goes sideways. `treeReorderCurrent(draft, rows, maxDepth)` and `treeReorderRows` hold the draft against the owner's rows, and `treeReorderRebase(draft, rows, maxDepth)` is that hold done now, which upstream does after every move too. `treeReorderMove(rows, key, before, depth, maxDepth)` is a move from code before the row `before` (`none` for the end), `treeReorderParent` and `treeReorderPosition` the new parent and place a change reports, `treeReorderPlaceOf(rows, index)` upstream's `placeOf`, `treeReorderEnd(rows, index)` the row past a row's branch, as `subtreeEnd` is for a [Tree](#browse-items-in-a-tree)'s outline, and `treeReorderSaid(type, key, rows)` the `TreeReorderMessage`, with keys as names, that `treeReorderMessage` reads in upstream's English; a caller with other names writes them into the record first.
+
+```contract
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragStarts, dragTakes, dragThreshold from "exact-ui-sdk/drag"
+use reorderDropIndex, reorderHas, reorderMarks, reorderNumberAt, reorderPlaces from "exact-ui-sdk/reorder"
+use TreeReorderDraft, TreeReorderMessage, TreeReorderRow, treeReorderAim, treeReorderCurrent, treeReorderGrab, treeReorderIndex, treeReorderKey, treeReorderMessage, treeReorderParent, treeReorderPlace, treeReorderPosition, treeReorderRebase, treeReorderRows, treeReorderSaid, treeReorderSideways, treeReorderSlots from "exact-ui-sdk/tree-reorder"
+use RovingItem, rovingKey, rovingStop from "exact-ui-sdk/roving"
+
+shape OutlineRun
+  rows: TreeReorderRow[]
+  moving: string
+  stop: string
+
+shape OutlinePlaced
+  rows: TreeReorderRow[]
+  places: number[]
+
+fn outlineId(id: string, key: string): string = `${id}-${encodeURIComponent(key)}`
+fn outlineSay(m: option<TreeReorderMessage>): string = match m { case some(x) => treeReorderMessage(x), case none => "" }
+fn outlineRun(rows: TreeReorderRow[], hidden: string, draft: option<TreeReorderDraft>, focused: string): OutlineRun = OutlineRun(rows=rows.filter(r => not reorderHas(hidden, r.key)), moving=(match draft { case some(d) => reorderMarks(d.keys), case none => "" }), stop=rovingStop(rows.filter(r => not reorderHas(hidden, r.key)).map(r => RovingItem(key=r.key, disabled=false, focusable=true, preferred=false)), focused))
+fn outlineShown(draft: option<TreeReorderDraft>, settling: option<TreeReorderDraft>, rows: TreeReorderRow[], before: TreeReorderRow[], maxDepth: number): TreeReorderRow[] = match settling { case some(s) => (draft == none and rows == before ? s.rows : treeReorderRows(draft, rows, maxDepth)), case none => treeReorderRows(draft, rows, maxDepth) }
+fn outlinePlacedIn(shown: TreeReorderRow[], places: number[]): OutlinePlaced = OutlinePlaced(rows=places.map(p => match shown.at(p) { case some(r) => r, case none => TreeReorderRow(key="", depth=0) }), places=places)
+fn outlinePlaced(held: bool, rows: TreeReorderRow[], hidden: string, shown: TreeReorderRow[]): OutlinePlaced = held ? outlinePlacedIn(shown, reorderPlaces(rows.filter(r => not reorderHas(hidden, r.key)).map(r => r.key), shown.map(r => r.key))) : OutlinePlaced(rows=shown, places=[])
+
+component Outline
+  props
+    id: string
+    label: string
+    rows: TreeReorderRow[]
+    hidden: string[]
+    maxDepth: number
+    disabled: string[]
+    direction: enum<"ltr", "rtl">
+    onChange: action
+    onSay: action
+  state draft: option<TreeReorderDraft> = none
+  state settling: option<TreeReorderDraft> = none
+  state before: TreeReorderRow[] = []
+  state drag: option<DragPointer> = none
+  state dragKey = ""
+  state startDepth = 0
+  state aim = 0
+  state focused = ""
+  action say(type: enum<"grab", "move", "drop", "cancel">, key: string, shown: TreeReorderRow[])
+    onSay(outlineSay(treeReorderSaid(type, key, shown)))
+  action dropped(d: TreeReorderDraft, reason: string)
+    draft = none
+    drag = none
+    if d.rows == rows
+      say("drop", d.key, d.rows)
+    else
+      settling = some(d)
+      before = rows
+      onChange(d.rows, reason, d.key, treeReorderParent(d.rows, d.key), treeReorderPosition(d.rows, d.key))
+  action settled()
+    match settling
+      case some(s)
+        settling = none
+        if rows != before
+          say("drop", s.key, s.rows)
+        else
+          say("cancel", s.key, rows)
+      case none
+        settling = none
+  action canceled(d: TreeReorderDraft)
+    draft = none
+    drag = none
+    say("cancel", d.key, rows)
+  action keyed(k: string, name: string, e: KeyboardEvent)
+    let cur = treeReorderCurrent(draft, rows, maxDepth)
+    let step = treeReorderKey(cur, name, e.altKey or e.ctrlKey or e.metaKey, direction == "rtl", hidden, aim)
+    if step.kind == "pass"
+      let shown = rows.filter(r => not hidden.includes(r.key))
+      let to = rovingKey(shown.map(r => RovingItem(key=r.key, disabled=false, focusable=true, preferred=false)), k, name, "vertical", false, false, e.altKey, e.ctrlKey or e.metaKey)
+      if to != ""
+        preventDefault()
+        focused = to
+        focus(outlineId(id, to))
+    else if step.kind == "grab"
+      match treeReorderGrab(rows, k, disabled, false)
+        case some(g)
+          preventDefault()
+          draft = some(g)
+          aim = treeReorderAim(g)
+          say("grab", g.key, g.rows)
+        case none
+          draft = none
+    else
+      match cur
+        case some(d)
+          if step.kind == "place"
+            preventDefault()
+            let next = treeReorderPlace(d, step.slot, step.depth, hidden, maxDepth)
+            draft = (next.rows != d.rows ? treeReorderRebase(next, rows, maxDepth) : some(next))
+            if next.rows != d.rows
+              say("move", next.key, next.rows)
+              if step.aims
+                aim = treeReorderAim(next)
+            focus(outlineId(id, d.key))
+          else if step.kind == "drop"
+            preventDefault()
+            dropped(d, "move-key")
+            focus(outlineId(id, d.key))
+          else if step.kind == "cancel"
+            preventDefault()
+            stopPropagation()
+            canceled(d)
+            focus(outlineId(id, d.key))
+          else if step.kind == "tab"
+            canceled(d)
+        case none
+          draft = none
+  action down(k: string, e: PointerEvent)
+    let cur = treeReorderCurrent(draft, rows, maxDepth)
+    let started = match drag { case some(p) => p.started, case none => false }
+    if e.button == 0 and dragTakes(drag, e.pointerId, e.pointerType)
+      if cur == none or started
+        match cur
+          case some(d)
+            say("cancel", d.key, rows)
+          case none
+            dragKey = k
+        draft = none
+        drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), true))
+        dragKey = k
+      else
+        drag = none
+  action track(d: TreeReorderDraft, p: DragPointer, x: number, y: number, first: bool, from: number)
+    let middles = treeReorderSlots(d, hidden).others.map(r => frame(outlineId(id, r.key))).map(g => g.y + g.height / 2)
+    let next = treeReorderPlace(d, reorderDropIndex(middles, y, false), treeReorderSideways(from, x - p.x, direction == "rtl", 24), hidden, maxDepth)
+    drag = some(dragFollowed(p, x, y))
+    draft = (next.rows != d.rows ? treeReorderRebase(next, rows, maxDepth) : some(next))
+    if next.rows != d.rows
+      say("move", next.key, next.rows)
+    else if first
+      say("grab", d.key, d.rows)
+  action moved(k: string, e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          lifted(k, e)
+        else if dragOwns(p, e.pointerId) and dragStarts(p, e.clientX, e.clientY)
+          match treeReorderGrab(rows, dragKey, disabled, true)
+            case some(g)
+              startDepth = treeReorderAim(g)
+              aim = treeReorderAim(g)
+              track(g, p, e.clientX, e.clientY, true, treeReorderAim(g))
+            case none
+              drag = none
+        else if dragOwns(p, e.pointerId) and dragReaches(p, e.clientX, e.clientY)
+          match treeReorderCurrent(draft, rows, maxDepth)
+            case some(d)
+              track(d, p, e.clientX, e.clientY, false, startDepth)
+            case none
+              drag = some(dragFollowed(p, e.clientX, e.clientY))
+      case none
+        drag = none
+  action lifted(k: string, e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId)
+          drag = none
+          match treeReorderCurrent(draft, rows, maxDepth)
+            case some(d)
+              if p.started
+                dropped(d, "drag")
+            case none
+              drag = none
+      case none
+        drag = none
+  action ended(k: string, e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId)
+          escaped()
+      case none
+        drag = none
+  action escaped()
+    match drag
+      case some(p)
+        drag = none
+        match treeReorderCurrent(draft, rows, maxDepth)
+          case some(d)
+            if p.started
+              canceled(d)
+          case none
+            drag = none
+      case none
+        drag = none
+  action rebased()
+    let gone = drag != none and treeReorderIndex(rows, dragKey) < 0
+    draft = treeReorderCurrent(draft, rows, maxDepth)
+    if gone
+      drag = none
+  action focusedOn(k: string)
+    focused = k
+  task settle when settling != none
+    after(1, settled)
+  task rebase key=rows.map(r => `${r.key}:${r.depth}`).join("\u{1f}")
+    change(rebased)
+  view
+    column gap=4
+      text label id=`${id}-label`
+      text "Press Space or Enter to pick a row up with its children, Up and Down to move it, Left and Right to change its level, Space or Enter to drop it and Escape to put it back." id=`${id}-help` font-size="-exact-footnote"
+      for run in [outlineRun(outlineShown(draft, settling, rows, before, maxDepth), reorderMarks(hidden), draft, focused)] key=0
+        for placed in [outlinePlaced(drag != none, rows, reorderMarks(hidden), run.rows)] key=0
+          column id=id testId=id role="tree" aria-labelledby=`${id}-label` direction=direction gap=2
+            for r, i in placed.rows key=r.key
+              row id=outlineId(id, r.key) testId=outlineId(id, r.key) role="treeitem" order=(drag != none ? reorderNumberAt(placed.places, i) : i) aria-level=r.depth + 1 aria-selected=reorderHas(run.moving, r.key) aria-disabled=disabled.includes(r.key) aria-describedby=`${id}-help` tabindex=(r.key == run.stop ? 0 : -1) padding-top=4 padding-bottom=4 padding-left=(direction == "rtl" ? 8 : 8 + r.depth * 24) padding-right=(direction == "rtl" ? 8 + r.depth * 24 : 8) background-color=(reorderHas(run.moving, r.key) ? "-exact-fill" : "-exact-background") touch-action="none" user-select="none" key=keyed(r.key) focus=focusedOn(r.key) pointerdown=down(r.key) pointermove=moved(r.key) pointerup=lifted(r.key) pointercancel=ended(r.key)
+                text r.key
+      if (match drag { case some(p) => dragListens(p), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+The rows are `treeitem`s of a `tree`, with `aria-level`, `aria-selected` on the moving block and the roving focus of a list; Exact's host gives a tree no keys of its own ([MenubarTree](../knowledge/exact.md)). The change Outline asks for carries the reason, the row that moved, its new parent (`none` at the top) and its place among the parent's children, as upstream's details do, and the drop is announced once its value answers, as [Sortable's](#keep-a-dropped-order-until-the-callers-value-arrives) is. With a maximum depth, a row held at the top by the limit above a deeper row adopts that row, as upstream's range allows, and upstream's hold after the move then takes the row back from a later move that would carry the adopted row away; Outline does the same, so its rows answer as upstream's. Its steps search the outline several times a move, between 44 and 65 list steps a row in one evaluation, so a keyboard move and a drag hold 1,000 rows and are refused at 1,500, which the tree-reorder app checks at 1,000. While a pointer drags, Outline keeps its rows in the value's order and draws them in the draft's with `order`, as [Sortable](#reorder-a-list) does, so a touch keeps its row through a fast move; a value without the held row ends the drag, and with it the Escape shortcut, and a second finger or a mouse press during a touch drag leaves it to the finger. The supported input is up to 1,000 rows whose keys each appear once and are well-formed text, with depths from 0 that grow by at most one from each row to the next; its picks, places, drops, returns and announcements answer as upstream's `createTreeReorder` does over a recorded corpus of sessions with closed branches, maximum depths, right to left, a row that can't be picked up, owner changes, moves from code and pointer drags, which the tree-reorder app replays as [Sortable's](#reorder-a-list) is, with the announcement the live region reads.
+
+Not implemented in `createTreeReorder`:
+
+- rows read from the rendered elements, where the caller lists the rows it doesn't render under closed branches
+- the rows in the draft's order for assistive technology during a pointer drag, where Outline keeps them in the value's order, drawn in the draft's, so the pressed row keeps its pointer
+- a mouse or pen drag that goes on after the pointer leaves the window
+- a copy of the row dragged above the page, `preview`, and scrolling near a scroller's edge, `createAutoScroll`, which a caller adds as [Drag a copy of an item](#drag-a-copy-of-an-item) and [Scroll while dragging](#scroll-while-dragging) show
+
+## Move items between lists
+
+[transfer.contract](transfer.contract) is upstream's `createTransfer` over `TransferList`s, `transferList(key, items)` each, in the order Left and Right go through them, every item key in one list. `transferGrab(lists, key, disabled, pointer)` picks up an item, `transferMoveTo(draft, list, index, accepting)` moves it to `index` in `list` when the list is the one it is in or among `accepting`, the lists that take it now, which the caller works out from its own rule, as upstream's `accepts` answers, `none` where nothing would change. `transferKey(draft, key, modified, rtl, order, accepting)` says what a key does: Up, Down, Home and End within the list, Left and Right to the next list in `order` that takes it at about the same place, swapped right to left, and Space, Enter, Escape and Tab as a list's. `transferListAt(rects, x, y)` is the list under a pointer, or the nearest one across. `transferCurrent(draft, lists, accepting)` and `transferLists` hold the draft against the owner's lists: a card the owner deletes, or a list it fills so that it no longer takes the card, ends the move. `transferMove(lists, key, list, index, accepts)` is a move from code, into a list the lists lack too, which it adds after them, as upstream's `move` does, `transferTo` and `transferIndex` the list and place a drop reports, and `transferSaid(type, key, lists)` the `TransferMessage`, with keys as names, that `transferMessage` reads in upstream's English.
+
+```contract
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragStarts, dragThreshold from "exact-ui-sdk/drag"
+use reorderDropIndex from "exact-ui-sdk/reorder"
+use TransferDraft, TransferList, TransferRect, transferCurrent, transferGrab, transferIn, transferIndex, transferInserted, transferItems, transferKey, transferListAt, transferListWith, transferLists, transferMessage, transferMoveTo, transferSaid, transferTo from "exact-ui-sdk/transfer"
+
+fn boardId(id: string, key: string): string = `${id}-${encodeURIComponent(key)}`
+fn boardAccepting(lists: TransferList[], key: string, limited: string[], limit: number): string[] = lists.filter(l => not limited.includes(l.key) or l.items.filter(k => k != key).length < limit).map(l => l.key)
+shape BoardCard
+  key: string
+  card: string
+  ghost: bool
+  source: bool
+
+fn boardCardsOf(l: TransferList, key: string, from: string, original: TransferList[]): BoardCard[] = l.key == from and not l.items.includes(key) ? transferInserted(l.items, key, transferItems(original, from).indexOf(key)).map(k => BoardCard(key=k, card=k, ghost=false, source=(k == key))) : l.items.map(k => BoardCard(key=(l.key != from and k == key ? `${k}\u{1f}` : k), card=k, ghost=(l.key != from and k == key), source=false))
+fn boardCards(l: TransferList, dragging: bool, key: string, from: string, original: TransferList[]): BoardCard[] = dragging ? boardCardsOf(l, key, from, original) : l.items.map(k => BoardCard(key=k, card=k, ghost=false, source=false))
+fn boardShown(draft: option<TransferDraft>, settling: option<TransferDraft>, lists: TransferList[], before: TransferList[], accepting: string[]): TransferList[] = match settling { case some(s) => (draft == none and lists == before ? s.lists : transferLists(draft, lists, accepting)), case none => transferLists(draft, lists, accepting) }
+fn boardAcceptingFor(draft: option<TransferDraft>, value: TransferList[], limited: string[], limit: number): string[] = match draft { case some(d) => boardAccepting(value, d.key, limited, limit), case none => [] }
+
+component Board
+  props
+    id: string
+    label: string
+    lists: TransferList[]
+    limited: string[]
+    limit: number
+    disabled: string[]
+    direction: enum<"ltr", "rtl">
+    onChange: action
+    onDone: action
+    onSay: action
+  state draft: option<TransferDraft> = none
+  state settling: option<TransferDraft> = none
+  state before: TransferList[] = []
+  state drag: option<DragPointer> = none
+  state dragKey = ""
+  state focusedHandle = false
+  state refocus = false
+  state startX = 0
+  state startY = 0
+  state width = 0
+  state lastX = 0
+  state lastY = 0
+  action say(type: enum<"grab", "move", "drop", "cancel">, key: string, shown: TransferList[])
+    onSay(transferMessage(transferSaid(type, key, shown)))
+  action dropped(d: TransferDraft, reason: string)
+    draft = none
+    drag = none
+    hidePopover(`${id}-copy`)
+    if d.lists == lists
+      say("drop", d.key, d.lists)
+    else
+      settling = some(d)
+      before = lists
+      refocus = not d.pointer or focusedHandle
+      onChange(d.lists, reason, d.key, d.from, transferTo(d), transferIndex(d))
+  action settled()
+    match settling
+      case some(s)
+        settling = none
+        if lists != before
+          say("drop", s.key, s.lists)
+        else
+          say("cancel", s.key, lists)
+          if refocus
+            focus(`${boardId(id, s.key)}-handle`)
+      case none
+        settling = none
+  action canceled(d: TransferDraft)
+    draft = none
+    drag = none
+    hidePopover(`${id}-copy`)
+    say("cancel", d.key, lists)
+  action keyed(k: string, name: string, e: KeyboardEvent)
+    let cur = transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit))
+    let step = transferKey(cur, name, e.altKey or e.ctrlKey or e.metaKey, direction == "rtl", lists.map(l => l.key), (match cur { case some(d) => boardAccepting(lists, d.key, limited, limit), case none => [] }))
+    if step.prevent
+      preventDefault()
+    if step.kind == "grab"
+      match transferGrab(lists, k, disabled, false)
+        case some(g)
+          preventDefault()
+          draft = some(g)
+          say("grab", g.key, g.lists)
+        case none
+          draft = none
+    else
+      match cur
+        case some(d)
+          if step.kind == "move"
+            match transferMoveTo(d, step.list, step.index, boardAccepting(lists, d.key, limited, limit))
+              case some(next)
+                draft = some(next)
+                say("move", next.key, next.lists)
+              case none
+                draft = some(d)
+            focus(`${boardId(id, d.key)}-handle`)
+          else if step.kind == "drop"
+            dropped(d, "move-key")
+            focus(`${boardId(id, d.key)}-handle`)
+          else if step.kind == "cancel"
+            stopPropagation()
+            canceled(d)
+            focus(`${boardId(id, d.key)}-handle`)
+          else if step.kind == "tab"
+            canceled(d)
+        case none
+          draft = none
+  action down(e: PointerEvent)
+    let cur = transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit))
+    let started = match drag { case some(p) => p.started, case none => false }
+    let hit = match elementFromPoint(e.clientX, e.clientY) { case some(h) => h, case none => "" }
+    let k = match lists.map(l => l.items).flat().filter(c => `${boardId(id, c)}-handle` == hit).at(0) { case some(c) => c, case none => "" }
+    if e.button == 0 and k != ""
+      if cur == none or started
+        let at = frame(boardId(id, k))
+        match cur
+          case some(d)
+            say("cancel", d.key, lists)
+          case none
+            dragKey = k
+        draft = none
+        drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), true))
+        dragKey = k
+        startX = at.x
+        startY = at.y
+        width = at.width
+      else
+        drag = none
+  action track(d: TransferDraft, p: DragPointer, x: number, y: number, first: bool)
+    let rects = lists.map(l => frame(`${id}-list-${encodeURIComponent(l.key)}`)).map((g, i) => TransferRect(list=(match lists.at(i) { case some(l) => l.key, case none => "" }), left=g.x, top=g.y, right=g.x + g.width, bottom=g.y + g.height))
+    let list = match transferListAt(rects, x, y) { case some(l) => l, case none => transferIn(d) }
+    let middles = transferItems(d.lists, list).filter(k => k != d.key).map(k => frame(boardId(id, k))).map(g => g.y + g.height / 2)
+    let next = transferMoveTo(d, list, reorderDropIndex(middles, y, false), boardAccepting(lists, d.key, limited, limit))
+    drag = some(dragFollowed(p, x, y))
+    lastX = x
+    lastY = y
+    match next
+      case some(n)
+        draft = some(n)
+        say("move", n.key, n.lists)
+      case none
+        draft = some(d)
+        if first
+          say("grab", d.key, d.lists)
+  action moved(e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          lifted(e)
+        else if dragOwns(p, e.pointerId) and dragStarts(p, e.clientX, e.clientY)
+          match transferGrab(lists, dragKey, disabled, true)
+            case some(g)
+              showPopover(`${id}-copy`)
+              track(g, p, e.clientX, e.clientY, true)
+            case none
+              drag = none
+        else if dragOwns(p, e.pointerId) and dragReaches(p, e.clientX, e.clientY)
+          match transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit))
+            case some(d)
+              track(d, p, e.clientX, e.clientY, false)
+            case none
+              drag = some(dragFollowed(p, e.clientX, e.clientY))
+      case none
+        drag = none
+  action lifted(e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId)
+          drag = none
+          match transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit))
+            case some(d)
+              if p.started
+                dropped(d, "drag")
+                if focusedHandle
+                  focus(`${boardId(id, d.key)}-handle`)
+            case none
+              hidePopover(`${id}-copy`)
+      case none
+        drag = none
+  action ended(e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId)
+          escaped()
+      case none
+        drag = none
+  action escaped()
+    match drag
+      case some(p)
+        drag = none
+        match transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit))
+          case some(d)
+            if p.started
+              canceled(d)
+          case none
+            hidePopover(`${id}-copy`)
+      case none
+        drag = none
+  action rebased()
+    let cur = transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit))
+    let vanished = (draft != none and cur == none) or transferListWith(lists, dragKey) == none
+    draft = cur
+    if drag != none and vanished
+      drag = none
+      hidePopover(`${id}-copy`)
+  action handleFocus(on: bool)
+    focusedHandle = on
+  action handleBlurred(e: FocusEvent)
+    focusedHandle = false
+  task settle when settling != none
+    after(1, settled)
+  task rebase key=lists.map(l => `${l.key}=${l.items.join(",")}`).join("\u{1f}")
+    change(rebased)
+  view
+    column gap=8 position="relative"
+      text label id=`${id}-label`
+      text "Press Space or Enter on a card's handle to pick it up, Up and Down to move it in its list, Left and Right to move it to the next list, Space or Enter to drop it and Escape to put it back." id=`${id}-help` font-size="-exact-footnote"
+      row id=id testId=id role="group" aria-labelledby=`${id}-label` direction=direction gap=8 flex-wrap="wrap" align-items="flex-start" pointerdown=down pointermove=moved pointerup=lifted pointercancel=ended
+        for l in boardShown(draft, settling, lists, before, boardAcceptingFor(draft, lists, limited, limit)) key=l.key
+          column id=`${id}-list-${encodeURIComponent(l.key)}` testId=`${id}-list-${encodeURIComponent(l.key)}` role="list" aria-label=l.key gap=4 padding=8 min-width="min(9rem, 100%)" min-height=160 box-sizing="border-box" border="1px solid -exact-separator"
+            text l.key font-weight=600
+            for c in boardCards(l, (match drag { case some(p) => p.started, case none => false }), dragKey, (match draft { case some(d) => d.from, case none => "" }), lists) key=c.key
+              if c.ghost
+                row testId=`${boardId(id, c.card)}-drop` aria-hidden=true padding=4 border="1px dashed -exact-separator"
+                  text c.card
+              else
+                row id=boardId(id, c.card) testId=boardId(id, c.card) role="listitem" gap=4 flex-wrap="wrap" align-items="center" padding=4 border="1px solid -exact-separator" opacity=(c.source ? 0.4 : 1)
+                  button "⠿" id=`${boardId(id, c.card)}-handle` testId=`${boardId(id, c.card)}-handle` aria-label=`Move ${c.card}` aria-describedby=`${id}-help` aria-disabled=disabled.includes(c.card) touch-action="none" user-select="none" key=keyed(c.card) focus=handleFocus(true) focusout=handleBlurred
+                  text c.card testId=`${boardId(id, c.card)}-name` flex-grow=1
+                  button "Done" testId=`${boardId(id, c.card)}-done` aria-label=`Move ${c.card} to Done` press=onDone(c.card)
+      column id=`${id}-copy` testId=`${id}-copy` popover="manual" aria-hidden=true inert=true left=startX top=startY width=width box-sizing="border-box" margin=0 translate=`${lastX - (match drag { case some(p) => p.x, case none => 0 })}px ${lastY - (match drag { case some(p) => p.y, case none => 0 })}px` pointer-events="none" padding=4 border="1px solid -exact-separator" background-color="-exact-background"
+        if (match drag { case some(p) => p.started, case none => false })
+          text dragKey
+      if (match drag { case some(p) => dragListens(p), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+Each card has a handle, a `button` with the keys, so focus stays on the handle as the card moves into another list and Board focuses it again there, as upstream's `focusLater` does. The board holds the pointer: its `pointerdown` hears a press on a handle and finds the card from `elementFromPoint`, as [Select with a rectangle](#select-with-a-rectangle) tells a card from empty space. A touch is captured by the element it pressed, and Exact ends a drag whose capture is lost as cancelled ([DragHelpers](../knowledge/exact.md)), so while a pointer drags a card, Board keeps the card in the list it came from, dimmed, and draws a placeholder, hidden from assistive technology, where it would drop, where upstream renders the card itself there; a drop or a cancel renders it in its list again. Where a mouse press focuses the handle it pressed, as Chromium's does, that handle keeps focus through the drag, so the card stays where assistive technology reads it, in the list it came from, until it drops, and the announcements say where it would go. A board could instead render every card in one keyed `for`, each placed in its list's column with `grid-column` and `grid-row`, which keeps a touch through a card's move to another list, since the card stays under the same parent; its cards would then sit outside their lists' `role="list"` elements, and Exact refuses `aria-owns` (`lower-unknown-attr`), which would give each list its cards again, so Board keeps a `for` in each list, and with it the lists assistive technology reads. A copy of the card follows the pointer in the top layer, as [Drag a copy of an item](#drag-a-copy-of-an-item) shows; when the owner's lists drop the card or the list it is over, the drag ends at once, closing the copy and the Escape shortcut, and a second finger or a mouse press during a touch drag leaves the drag to the finger. The drop is announced once its value answers, as Sortable's is, and when the owner keeps its lists, the card goes back with focus on its handle, as upstream's refused drop focuses it; a drop asks once, with the card, the list it came from, the list it went to and its place there. Moving a card reads every card a few times, and Left and Right ask of each list after the card's only whether it takes the card, then move it into the first that does, so 2,000 cards in one list, or in forty lists of fifty, move a card with the keyboard and the mouse, which the transfer app checks; 11,800 cards, in one list or forty, moved a card with the keyboard, as did a mouse in one list, with no step refused. The supported input is up to 2,000 cards in lists whose item keys each appear once, across all lists, and are well-formed text; its picks, moves, drops, returns and announcements answer as upstream's `createTransfer` does over a recorded corpus of sessions with list limits, a card that can't be picked up, right to left, owner changes, moves from code and pointer drags across lists, which the transfer app replays as [Sortable's](#reorder-a-list) is, with the announcement the live region reads.
+
+Not implemented in `createTransfer`:
+
+- the dragged card shown in the list it would drop into while a pointer drags it, where Board keeps it in its own list and draws its place in the other
+- a mouse or pen drag that goes on after the pointer leaves the window
+- scrolling near a scroller's edge during a drag, `createAutoScroll`, which a caller adds as [Scroll while dragging](#scroll-while-dragging) shows
+
+## Drag a copy of an item
+
+Upstream's `bindDragPreview` clones an element into the page's top layer and moves it with the pointer while the element stays where it would drop. In Exact the copy is a box the component draws from its own data: a `popover="manual"` that the action whose move starts the drag shows with `showPopover` and the end hides, at the element's `frame()` with its width (`box-sizing="border-box"`), moved by `translate` as far as the pointer moved, `aria-hidden`, `inert` and `pointer-events="none"`, so assistive technology skips it and `elementFromPoint` and `elementsFromPoint` see through it to what lies under the pointer. Exact refuses `position="fixed"` (`lower-attr-value`), and the top layer, which a popover joins, places the box against the viewport, outside the boxes around it ([DragHelpers](../knowledge/exact.md)).
+
+```contract
+use DragPointer, dragFollowed, dragListens, dragOwns, dragPress, dragReaches, dragThreshold from "exact-ui-sdk/drag"
+
+fn tagId(k: string): string = `tag-${encodeURIComponent(k)}`
+
+component TagNote
+  props
+    tags: string[]
+    added: string[]
+    onAdd: action
+  state drag: option<DragPointer> = none
+  state tag = ""
+  state fromX = 0
+  state fromY = 0
+  state width = 0
+  state x = 0
+  state y = 0
+  state over = false
+  action down(k: string, e: PointerEvent)
+    let at = frame(tagId(k))
+    if e.button == 0 and drag == none
+      drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
+      tag = k
+      fromX = at.x
+      fromY = at.y
+      width = at.width
+      x = e.clientX
+      y = e.clientY
+  action moved(e: PointerEvent)
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+          if not d.started
+            showPopover("tag-copy")
+          drag = some(dragFollowed(d, e.clientX, e.clientY))
+          x = e.clientX
+          y = e.clientY
+          over = elementsFromPoint(e.clientX, e.clientY).includes("note")
+      case none
+        drag = none
+  action lifted(e: PointerEvent)
+    let dropped = tag
+    let onNote = over
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          drag = none
+          over = false
+          hidePopover("tag-copy")
+          if d.started and onNote
+            onAdd(dropped)
+      case none
+        drag = none
+  action canceled()
+    drag = none
+    over = false
+    hidePopover("tag-copy")
+  action ended(e: PointerEvent)
+    canceled()
+  action keyed(k: string, name: string, e: KeyboardEvent)
+    if name == "Enter" or name == " "
+      preventDefault()
+      onAdd(k)
+  view
+    column gap=8 position="relative"
+      row gap=8 flex-wrap="wrap"
+        for k in tags key=k
+          button k id=tagId(k) testId=tagId(k) padding="4px 12px" border-radius=12 color="AccentColorText" background-color="AccentColor" touch-action="none" user-select="none" key=keyed(k) pointerdown=down(k) pointermove=moved pointerup=lifted pointercancel=ended
+      column id="note" testId="note" role="region" aria-label="Note" gap=4 padding=12 min-height=120 border-width=2 border-style=(over ? "dashed" : "solid") border-color=(over ? "AccentColor" : "-exact-separator")
+        text "Note"
+        text (added.length == 0 ? "No tags yet" : added.join(", ")) testId="note-tags"
+      column id="tag-copy" testId="tag-copy" popover="manual" aria-hidden=true inert=true pointer-events="none" left=fromX top=fromY width=width box-sizing="border-box" margin=0 translate=`${x - (match drag { case some(d) => d.x, case none => x })}px ${y - (match drag { case some(d) => d.y, case none => y })}px` padding="4px 12px" border-radius=12 border-width=2 border-style="solid" border-color=(over ? "CanvasText" : "transparent") color="AccentColorText" background-color="AccentColor"
+        text tag
+      if (match drag { case some(d) => dragListens(d), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+The copy shows it is over the note with its own border, as upstream's demo toggles `data-over` on its copy, and a tag released over the note is added once; Escape, wherever focus is, or a release elsewhere adds nothing, another pointer's press or cancel leaves the drag to the pointer that started it, and Enter or Space on a tag adds it. A copy drawn from the caller's data carries none of the element's ids or form controls, so upstream's stripping of ids and of named radio groups and `details` from its clone has nothing to do here; a reordered list's copy can show how many items move together, as the drag-preview app's playlist does with upstream's `data-drag-count`, while the items themselves show where they would drop.
+
+Not implemented in `bindDragPreview`:
+
+- a copy of any element as it is rendered, cloned with its computed styles, where the caller draws the copy from its own data and styles
+
+## Scroll while dragging
+
+[auto-scroll.contract](auto-scroll.contract) is upstream's `createAutoScroll` as a step a frame task takes. While a drag runs, an `every(frame, …)` task works out `autoScrollTick(ports, x, y, edge, speed)`: `ports` are the caller's scrollers under the pointer, innermost first, each `autoScrollPort(id, left, top, width, height, scrollLeft, scrollTop, scrollWidth, scrollHeight, clientWidth, clientHeight)` from its `frame()` and what its `scroll` and `resize` events last said, and the tick names, for each axis, the first that would move and by how much, as upstream walks out from the element under the pointer: `edge` px from an edge it starts (48 upstream), as fast as `speed` px a frame at the edge itself (18 upstream), slower further in, and a scroller already at its end leaves the axis to the next. A right-to-left scroller, whose `scrollLeft` runs from its negative end to 0, is `autoScrollRtl(port)`. The tick works in whole pixels: it rounds where a scroller would go as Chromium sets an offset at a device pixel ratio of 1, so a step under half a pixel, which leaves the scroller where it was, leaves the axis to the next, as upstream, which sees the offset stay, does. `scrollBy(id, dx, dy)` with `autoScrollDx` and `autoScrollDy` applies it; when `autoScrollMoves(tick)` is false nothing would move, so the task stops until the pointer moves again. The scroller's `scroll` event finds the target under the pointer again, as upstream's `onScroll` does. `autoScrollVelocity(at, start, end, edge, speed)` is one axis's speed.
+
+```contract
+use DragPointer, dragFollowed, dragListens, dragOwns, dragPress, dragReaches, dragThreshold from "exact-ui-sdk/drag"
+use autoScrollDy, autoScrollMoves, autoScrollPort, autoScrollTick from "exact-ui-sdk/auto-scroll"
+
+fn chapterId(c: string): string = `chapter-${encodeURIComponent(c)}`
+
+component Chapters
+  props
+    chapters: string[]
+    marked: string
+    onMark: action
+  state drag: option<DragPointer> = none
+  state fromX = 0
+  state fromY = 0
+  state x = 0
+  state y = 0
+  state over = ""
+  state top = 0
+  state port = 0
+  state content = 0
+  state scrolling = false
+  action aimed(px: number, py: number)
+    let hit = match elementFromPoint(px, py) { case some(h) => h, case none => "" }
+    over = match chapters.filter(c => chapterId(c) == hit).at(0) { case some(c) => c, case none => "" }
+  action down(e: PointerEvent)
+    let at = frame("bookmark")
+    if e.button == 0 and drag == none
+      drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
+      fromX = at.x
+      fromY = at.y
+      x = e.clientX
+      y = e.clientY
+  action moved(e: PointerEvent)
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+          if not d.started
+            showPopover("bookmark-copy")
+          drag = some(dragFollowed(d, e.clientX, e.clientY))
+          x = e.clientX
+          y = e.clientY
+          scrolling = true
+          aimed(e.clientX, e.clientY)
+      case none
+        drag = none
+  action lifted(e: PointerEvent)
+    let target = over
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          drag = none
+          scrolling = false
+          over = ""
+          hidePopover("bookmark-copy")
+          if d.started and target != ""
+            onMark(target)
+      case none
+        drag = none
+  action canceled()
+    drag = none
+    scrolling = false
+    over = ""
+    hidePopover("bookmark-copy")
+  action ended(e: PointerEvent)
+    canceled()
+  action tick()
+    let g = frame("chapters")
+    let t = autoScrollTick((elementsFromPoint(x, y).includes("chapters") ? [autoScrollPort("chapters", g.x, g.y, g.width, g.height, 0, top, 0, content, 0, port)] : []), x, y, 48, 16)
+    if autoScrollMoves(t)
+      scrollBy("chapters", 0, autoScrollDy(t, "chapters"))
+    else
+      scrolling = false
+  action scrolled(sx: number, sy: number, e: ScrollEvent)
+    top = e.scrollTop
+    content = e.scrollHeight
+    port = e.clientHeight
+    if drag != none
+      aimed(x, y)
+  action portSized(w: number, h: number)
+    port = h
+  action contentSized(w: number, h: number)
+    content = h
+  task scroll when scrolling
+    every(frame, tick)
+  view
+    column gap=8 position="relative"
+      button "Bookmark" id="bookmark" testId="bookmark" touch-action="none" user-select="none" pointerdown=down pointermove=moved pointerup=lifted pointercancel=ended
+      column id="chapters" testId="chapters" role="list" aria-label="Chapters" height=240 overflow="auto" border="1px solid -exact-separator" resize=portSized scroll=scrolled
+        column resize=contentSized
+          for c in chapters key=c
+            row id=chapterId(c) testId=chapterId(c) role="listitem" gap=8 align-items="center" flex-wrap="wrap" padding=12 background-color=(c == over ? "-exact-fill" : "-exact-background")
+              text `${c}${c == marked ? ", bookmarked" : ""}` flex-grow=1
+              button `Bookmark ${c}` testId=`${chapterId(c)}-mark` press=onMark(c)
+      column id="bookmark-copy" testId="bookmark-copy" popover="manual" aria-hidden=true inert=true pointer-events="none" left=fromX top=fromY margin=0 translate=`${x - (match drag { case some(d) => d.x, case none => x })}px ${y - (match drag { case some(d) => d.y, case none => y })}px` padding=8 border="1px solid -exact-separator" background-color="-exact-background"
+        text "Bookmark"
+      if (match drag { case some(d) => dragListens(d), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+`elementsFromPoint(x, y)` lists the boxes under the pointer front to back, ancestors included, so a scroller is passed only while the pointer is over it, and it passes over the copy, which takes no pointer, as upstream's `ignore` skips the dragged copy. The chapters app checks that a drag held near the bottom edge scrolls a frame at a time, that the chapter the scroll brings under the pointer is the one a lift bookmarks, that the list stops at its end and scrolls back near the top, that it stays still while the pointer is outside it, and that Escape stops it. An app whose page scrolls in a `scroll` of its own passes it as the last port, as upstream falls back to the window. Its ticks answer as upstream's `createAutoScroll` does over a recorded corpus of nested scrollers, right to left among them, scrollers that clip without scrolling, the page, edges, speeds and positions held for up to six frames, whose scrollers round the offsets they are set to as Chromium's do; its checks scroll a right-to-left scroller and hand a step under half a pixel from an inner scroller to the outer one in Chromium and WebKit.
+
+Not implemented in `createAutoScroll`:
+
+- the scrollers under the pointer found from their computed styles, where the caller passes its own
+- the document's own scroll, which `scrollBy` reaches only by a scroller's `id`
+- steps as WebKit applies them, dropping the fraction toward the start of the axis, where upstream leaves a step of half a pixel to a pixel toward the end to the next scroller and moves the scroller a pixel for a step under half a pixel toward the start; the tick rounds as Chromium does at a device pixel ratio of 1, and a screen of more device pixels keeps finer offsets than either
 
 ## Find an item by typing
 
@@ -4864,9 +5862,9 @@ pnpm --filter @musefunnel/calliope run test:web
 
 For a standalone SDK checkout, set `EXACT` to the prepared Expo Exact checkout and run `bun test-web.mjs` from the package directory. Each fixture imports its subject by package name in an isolated temporary app. The harness writes the app's app.json; a fixture that holds an app.json of its own gives it its `data` list, the `data-*` words its pages write, as the attrs app's does. `--fixture <directory>` names the app to run, a directory holding `app.contract`, and defaults to `test`; a directory without one runs, in name order, each directory in it that has one, so the SDK's `test:web` runs every app under [test/](test) and Calliope's runs its one `test` app.
 
-The SDK's tests live in one small Exact app for each component or helper file, `test/<file>/` (accordion, alert-dialog, announce, attrs, autocomplete, avatar, button, calendar, carousel, cell-range, change, checkbox, collapsible, color-math, color-picker, combobox, command, date, date-input, date-picker, dialog, drawer, field, file-input, focus, grid-focus, hover-card, image-cropper, input, input-hints, input-history, label, lasso, listbox, locale, menu, menubar, meter, navigation-menu, nested-navigation-menu, number, number-input, otp-input, pagination, password-input, popover, preferences, progress, radio, rating, resizable, roving, scroll-area, segmented-control, select, selection, separator, shortcuts, slider, spatial, switch, tabs, text-match, textarea, time-input, timeline, toast, toggle, token-input, toolbar, tooltip, tree, tree-collection, trigger-menu, typeahead, undo and waterfall), and in `test/together/`; `test/preferences-server/` holds the colour scheme recipe and `test/popover-server/` the sheet recipe, each on a `render=request` route, which their checks render on the server through Exact's host/web-js/render.mjs `pageServer`, apart from the browser; `test/popup-recipes/` holds the popup, backdrop, position, arrow and layer recipes and `test/popup-reasons/` the task and people recipes, whose callers hear each change with its reason, apart from the popover app so that each app's files stay small; `test/long-lists/` holds the virtualized list and log recipes, `test/listbox-recipes/` the highlight recipe over Combobox, Listbox and VirtualizedListbox, and `test/list-editing/` the wheel and editing recipes. Each app has its own root component holding only its pages' state and their own timers, such as the toast pages' promise that settles after 300 ms, while the SDK's ToastRegion, Announcements, TooltipGroup, HoverCardGroup, NavigationMenuGroup and NavigationSubmenuGroup run their own clocks, plus its web tests in `app.test.contract`, its accessibility checks in `app.ax.mjs` and only the assets, string tables and corpora they use. The apps import the SDK through package subpaths, `exact-ui-sdk/<file>` from the `exports` in [package.json](package.json), so each compiles only the files it reaches; `together` imports 268 names, at least one from every file, from `exact-ui-sdk` itself, so index.contract compiles there and a re-export dropped from among them breaks its build. A test or check lives in the app of the component, helper or entry point that compatibility.json lists it under, or that its name starts with when none does; a recipe's live in the app of the file its section works with, input-history for `isComposing`, grid-focus for `byCell` and locale for `pageLocale` and `userLocale`, preferences for the storage, preference, colour scheme, viewport and pointer kind recipes, attrs for the component, element, live state, direct attribute and CSS recipes, whose examples use attrs.contract's helpers, change for the change, commit, dispatch, source and controller recipes, popup-recipes for the popup, backdrop, position, arrow and layer recipes and popup-reasons for the task and people recipes, whose examples use popover.contract's placement functions, popover-server for the sheet recipe's page rendered for each request, cell-range for `byCellRange`, long-lists for `createVirtualizer` and `createStickToBottom`, listbox-recipes for `createListbox`, and list-editing for `bindScrollPicker` and `createInlineEdit`; one listed under several lives in the app of the one whose file imports the others' files, as Field imports Input, or in the app of the file that defines them all, and otherwise in `together`. An app holds every page its tests open and compiles whatever those pages render, so toast's app also compiles Dialog and Button, dialog's holds fields, radio groups, alert dialogs and OTP inputs in its dialogs, and the alert-dialog, button, field, input, label and otp-input apps, whose tests start on the first page, render it whole as the single fixture did: every page button, then a question queue, a sign-in form with its dialogs and command buttons, code inputs and labelled controls, then the last action; so those six apps compile the same six files, alert-dialog, button, field, input, label and otp-input, and the field app Radio too. The other apps' first page holds only their own page buttons and the last action. Only the toast app and `together` render the toast region, empty until a toast is shown; the checks and tests of the other apps were read for any outcome an empty region could change (a lookup, a count, a findings or tree read, a Tab sequence or a live-region query), and none was found. `together` holds what reads several components' pages at once: the same whole first page, for the at-rest accessibility check, the largest-text check over it, the Field and OTP Input label checks and Field and Button driven by role; the dialog opened from a menu; and the check of console and page errors. A check's `wait(ms)` moves the driver's clock 16 ms at a time, so successive ticks of one frame task, 1000/60 ms apart, fall in separate steps and reach the page in tasks of their own, as a browser's frames do; writes that different tasks or timers make within one 16 ms step still share a task. One `clock +<ms>` jump commits every tick inside it in one task unless a request in flight makes it wait, as Exact's agent docs say, so a page's MutationObserver sees only the last of the writes within it: with the whole jump taken at once, the toast app's announcement checks, whose region one frame task clears and writes again 100 ms later, heard only the last text, and carousel and waterfall checks failed too (`AgentClockFrames` in the [Exact knowledge](../knowledge/exact.md)).
+The SDK's tests live in one small Exact app for each component or helper file, `test/<file>/` (accordion, alert-dialog, announce, attrs, auto-scroll, autocomplete, avatar, button, calendar, carousel, cell-range, change, checkbox, collapsible, color-math, color-picker, combobox, command, date, date-input, date-picker, dialog, drag, drawer, field, file-input, focus, grid-focus, hover-card, image-cropper, input, input-hints, input-history, label, lasso, listbox, locale, menu, menubar, meter, navigation-menu, nested-navigation-menu, number, number-input, otp-input, pagination, password-input, popover, preferences, progress, radio, rating, reorder, resizable, roving, scroll-area, segmented-control, select, selection, separator, shortcuts, slider, spatial, switch, tabs, text-match, textarea, time-input, timeline, toast, toggle, token-input, toolbar, tooltip, transfer, tree, tree-collection, tree-reorder, trigger-menu, typeahead, undo and waterfall), and in `test/together/`; `test/preferences-server/` holds the colour scheme recipe and `test/popover-server/` the sheet recipe, each on a `render=request` route, which their checks render on the server through Exact's host/web-js/render.mjs `pageServer`, apart from the browser; `test/popup-recipes/` holds the popup, backdrop, position, arrow and layer recipes and `test/popup-reasons/` the task and people recipes, whose callers hear each change with its reason, apart from the popover app so that each app's files stay small; `test/long-lists/` holds the virtualized list and log recipes, `test/listbox-recipes/` the highlight recipe over Combobox, Listbox and VirtualizedListbox, `test/list-editing/` the wheel and editing recipes, and `test/drag-preview/` the recipe of a dragged copy. Each app has its own root component holding only its pages' state and their own timers, such as the toast pages' promise that settles after 300 ms, while the SDK's ToastRegion, Announcements, TooltipGroup, HoverCardGroup, NavigationMenuGroup and NavigationSubmenuGroup run their own clocks, plus its web tests in `app.test.contract`, its accessibility checks in `app.ax.mjs` and only the assets, string tables and corpora they use. The apps import the SDK through package subpaths, `exact-ui-sdk/<file>` from the `exports` in [package.json](package.json), so each compiles only the files it reaches; `together` imports 282 names, at least one from every file, from `exact-ui-sdk` itself, so index.contract compiles there and a re-export dropped from among them breaks its build. A test or check lives in the app of the component, helper or entry point that compatibility.json lists it under, or that its name starts with when none does; a recipe's live in the app of the file its section works with, input-history for `isComposing`, grid-focus for `byCell` and locale for `pageLocale` and `userLocale`, preferences for the storage, preference, colour scheme, viewport and pointer kind recipes, attrs for the component, element, live state, direct attribute and CSS recipes, whose examples use attrs.contract's helpers, change for the change, commit, dispatch, source and controller recipes, popup-recipes for the popup, backdrop, position, arrow and layer recipes and popup-reasons for the task and people recipes, whose examples use popover.contract's placement functions, popover-server for the sheet recipe's page rendered for each request, cell-range for `byCellRange`, long-lists for `createVirtualizer` and `createStickToBottom`, listbox-recipes for `createListbox`, list-editing for `bindScrollPicker` and `createInlineEdit`, reorder for `settleDraft` and drag-preview for `bindDragPreview`; one listed under several lives in the app of the one whose file imports the others' files, as Field imports Input, or in the app of the file that defines them all, and otherwise in `together`. An app holds every page its tests open and compiles whatever those pages render, so toast's app also compiles Dialog and Button, dialog's holds fields, radio groups, alert dialogs and OTP inputs in its dialogs, and the alert-dialog, button, field, input, label and otp-input apps, whose tests start on the first page, render it whole as the single fixture did: every page button, then a question queue, a sign-in form with its dialogs and command buttons, code inputs and labelled controls, then the last action; so those six apps compile the same six files, alert-dialog, button, field, input, label and otp-input, and the field app Radio too. The other apps' first page holds only their own page buttons and the last action. Only the toast app and `together` render the toast region, empty until a toast is shown; the checks and tests of the other apps were read for any outcome an empty region could change (a lookup, a count, a findings or tree read, a Tab sequence or a live-region query), and none was found. `together` holds what reads several components' pages at once: the same whole first page, for the at-rest accessibility check, the largest-text check over it, the Field and OTP Input label checks and Field and Button driven by role; the dialog opened from a menu; and the check of console and page errors. A check's `wait(ms)` moves the driver's clock 16 ms at a time, so successive ticks of one frame task, 1000/60 ms apart, fall in separate steps and reach the page in tasks of their own, as a browser's frames do; writes that different tasks or timers make within one 16 ms step still share a task. One `clock +<ms>` jump commits every tick inside it in one task unless a request in flight makes it wait, as Exact's agent docs say, so a page's MutationObserver sees only the last of the writes within it: with the whole jump taken at once, the toast app's announcement checks, whose region one frame task clears and writes again 100 ms later, heard only the last text, and carousel and waterfall checks failed too (`AgentClockFrames` in the [Exact knowledge](../knowledge/exact.md)).
 
-Some examples in this README are checked as written: an app whose directory holds a `readme-snippets.json`, a list of `{ "section", "block" }` naming a section's heading and the example's place in it from 0, holds each such example's lines, apart from its `use` lines, unchanged in its `app.contract`, with every name the example's `use` lines import, and `catalog:check` refuses a README or an app in which they differ ([readme-snippets.mjs](readme-snippets.mjs)). `test/readme-lists/` holds this way the examples of editing in place, the wheel, a log that follows its end, selection, the lasso, the cell range and copying and pasting cells, and its checks drive them.
+Some examples in this README are checked as written: an app whose directory holds a `readme-snippets.json`, a list of `{ "section", "block" }` naming a section's heading and the example's place in it from 0, holds each such example's lines, apart from its `use` lines, unchanged in its `app.contract`, with every name the example's `use` lines import, and `catalog:check` refuses a README or an app in which they differ ([readme-snippets.mjs](readme-snippets.mjs)). `test/readme-lists/` holds this way the examples of editing in place, the wheel, a log that follows its end, selection, the lasso, the cell range and copying and pasting cells, and its checks drive them; the drag, reorder, tree-reorder, transfer, auto-scroll and drag-preview apps hold the example of their own section and drive it.
 
 `--grep <text>` (`pnpm --filter exact-ui-sdk run test:web -- --grep select`) runs only the web tests and checks whose names contain the text, ignoring case, in every app the run covers, and fails when none in any of them do; under Bazel each app is its own test, so there an app with no match runs nothing and passes, and a misspelt `--grep` passes every app. A run of part of an app's web tests, by `--grep` or a shard, keeps only the chosen `test` blocks of its `app.test.contract`, so it fails while another `*.test.contract` sits beside that file or a top-level line other than `test` follows its first test; an unfiltered run in one shard leaves every test file to Exact, and an app without one runs no `test web`. From the monorepo root, `pnpm run test:browser` runs each app as its own Bazel test (`//product/runtime/exact-ui-sdk:<app>`, otp-input in three shards and toast in two) and reuses an app's passing result while its declared inputs are unchanged: its directory under `test/`, the .contract files it reaches, package.json, test-web.mjs and the pinned Exact commit, so a change to one component reruns only the apps that compile it, `together` among them. `node product/tooling/bazel.mjs test //product/runtime/exact-ui-sdk:<app>` runs one app, and `--test_arg=--grep --test_arg=<text>` narrows a run the same way; the setup and limits are in the [Bazel design](../../knowledge/bazel-builds.md).
 

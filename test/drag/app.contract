@@ -1,0 +1,186 @@
+use DragPointer, dragFollowed, dragListens, dragLost, dragMovementX, dragMovementY, dragOwns, dragPress, dragReaches, dragStarts, dragThreshold from "exact-ui-sdk/drag"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "drag"
+        DragPage()
+      else if page == "drag-corpus"
+        CorpusPage()
+      else
+        button "Drag page" testId="page-drag" press=showPage("drag")
+        button "Drag corpus page" testId="page-drag-corpus" press=showPage("drag-corpus")
+
+component Splitter
+  props
+    width: number
+    onChange: action
+  state drag: option<DragPointer> = none
+  state draft = -1
+  action down(e: PointerEvent)
+    if e.button == 0 and drag == none
+      drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
+  action moved(e: PointerEvent)
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          lifted(e)
+        else if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+          drag = some(dragFollowed(d, e.clientX, e.clientY))
+          draft = max(120, min(300, width + e.clientX - d.x))
+      case none
+        drag = none
+  action lifted(e: PointerEvent)
+    let kept = draft
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          drag = none
+          draft = -1
+          if kept >= 0 and kept != width
+            onChange(kept)
+      case none
+        drag = none
+  action canceled()
+    drag = none
+    draft = -1
+  action keyed(k: string, e: KeyboardEvent)
+    if k == "ArrowLeft" or k == "ArrowRight"
+      preventDefault()
+      onChange(max(120, min(300, width + (k == "ArrowLeft" ? 0 - 10 : 10))))
+  view
+    row height=120 position="relative"
+      column width=(draft >= 0 ? draft : width) testId="splitter-panel" aria-hidden=true background-color="-exact-fill"
+      column id="splitter" testId="splitter" role="separator" aria-label="Sidebar width" aria-orientation="vertical" aria-valuenow=round(draft >= 0 ? draft : width) aria-valuemin=120 aria-valuemax=300 tabindex=0 width=8 align-self="stretch" background-color="-exact-separator" touch-action="none" user-select="none" pointerdown=down pointermove=moved pointerup=lifted pointercancel=canceled key=keyed
+      if (match drag { case some(d) => dragListens(d), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+component DragCard
+  props
+    onOpen: action
+  state cdDrag: option<DragPointer> = none
+  state cdLeft = 0
+  state cdSwallow = false
+  state cdReleased = false
+  state cdCanceled = 0 - 1
+  action cdDown(e: PointerEvent)
+    cdReleased = false
+    cdSwallow = false
+    if e.pointerId == cdCanceled
+      cdCanceled = 0 - 1
+    if e.button == 0 and cdDrag == none
+      cdDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
+  action cdMoved(e: PointerEvent)
+    match cdDrag
+      case some(cdD)
+        if dragOwns(cdD, e.pointerId) and dragReaches(cdD, e.clientX, e.clientY)
+          cdDrag = some(dragFollowed(cdD, e.clientX, e.clientY))
+          cdLeft = e.clientX - cdD.x
+      case none
+        cdDrag = none
+  action cdLifted(e: PointerEvent)
+    cdReleased = true
+    if e.pointerId == cdCanceled
+      cdSwallow = true
+      cdCanceled = 0 - 1
+    else
+      match cdDrag
+        case some(cdD)
+          if dragOwns(cdD, e.pointerId)
+            cdDrag = none
+            cdSwallow = cdD.dragged
+        case none
+          cdDrag = none
+  action cdEnded(e: PointerEvent)
+    cdDrag = none
+    cdLeft = 0
+    if e.pointerId == cdCanceled
+      cdCanceled = 0 - 1
+  action cdEscaped()
+    match cdDrag
+      case some(cdD)
+        cdDrag = none
+        cdLeft = 0
+        cdCanceled = cdD.dragged ? cdD.pointer : 0 - 1
+      case none
+        cdDrag = none
+  action cdKeyed(k: string, e: KeyboardEvent)
+    if k == "Enter" or k == " "
+      cdSwallow = false
+  action cdCleared()
+    cdSwallow = false
+    cdReleased = false
+  action cdPressed()
+    if cdSwallow
+      cdSwallow = false
+    else
+      onOpen()
+  task cdExpire when cdReleased and cdSwallow
+    after(1, cdCleared)
+  view
+    column position="relative"
+      button "Open card" testId="card" key=cdKeyed press=cdPressed pointerdown=cdDown pointermove=cdMoved pointerup=cdLifted pointercancel=cdEnded touch-action="none" user-select="none" min-width="min(10rem, 100%)" min-height=60 translate=`${cdLeft}px 0px`
+      if (match cdDrag { case some(cdD) => dragListens(cdD), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=cdEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+component DragPage
+  state width = 200
+  state changes = 0
+  state opened = 0
+  state escapes = 0
+  action resized(next: number)
+    width = next
+    changes = changes + 1
+  action opens()
+    opened = opened + 1
+  action escaped(k: string, e: KeyboardEvent)
+    if k == "Escape"
+      escapes = escapes + 1
+  view
+    column gap=8 testId="drag-page" key=escaped
+      Splitter(width=width, onChange=resized)
+      text `${width} ${changes}` testId="splitter-value"
+      DragCard(onOpen=opens)
+      text `${opened}` testId="card-opened"
+      text `${escapes}` testId="drag-escapes"
+      input type="checkbox" id="drag-beside" testId="drag-beside" aria-label="Beside"
+
+shape DragRun
+  d: DragPointer
+  live: bool
+  out: string[]
+
+fn corpusField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn corpusNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn corpusPart(text: string, sep: string, k: number): string = match text.split(sep).at(k) { case some(p) => p, case none => "" }
+fn corpusEvents(line: string): string[] = corpusField(line, 5) == "" ? [] : corpusField(line, 5).split(" ")
+fn corpusEvent(line: string, at: number): string = match corpusEvents(line).at(at) { case some(e) => e, case none => "" }
+fn corpusArg(event: string, k: number): number = corpusNumber(corpusPart(event, ",", k))
+fn corpusStart(line: string): DragRun = DragRun(d=dragPress(corpusNumber(corpusPart(corpusField(line, 4), ",", 0)), corpusNumber(corpusPart(corpusField(line, 4), ",", 1)), 1, corpusField(line, 3), corpusNumber(corpusField(line, 0)), corpusField(line, 1) != "none"), live=true, out=[])
+fn corpusSaid(r: DragRun, text: string, live: bool, d: DragPointer): DragRun = DragRun(d=d, live=live, out=r.out.concat([text]))
+fn corpusMoveStarted(r: DragRun, line: string, x: number, y: number): DragRun = corpusSaid(r, `${dragStarts(r.d, x, y) and corpusField(line, 1) == "accept" ? "s " : ""}m${x},${y},${dragMovementX(r.d, x)},${dragMovementY(r.d, y)}`, true, dragFollowed(r.d, x, y))
+fn corpusMoved(r: DragRun, line: string, event: string): DragRun = not r.live or not dragOwns(r.d, corpusArg(event, 3)) ? corpusSaid(r, "-", r.live, r.d) : dragLost(corpusField(line, 3), corpusArg(event, 4)) ? corpusSaid(r, "e0", false, r.d) : not dragReaches(r.d, corpusArg(event, 1), corpusArg(event, 2)) ? corpusSaid(r, "-", true, r.d) : (dragStarts(r.d, corpusArg(event, 1), corpusArg(event, 2)) and corpusField(line, 1) == "refuse") ? corpusSaid(r, "s", false, r.d) : corpusMoveStarted(r, line, corpusArg(event, 1), corpusArg(event, 2))
+fn corpusEnded(r: DragRun, event: string, text: string, swallows: bool): DragRun = not r.live or not dragOwns(r.d, corpusArg(event, 3)) ? corpusSaid(r, "-", r.live, r.d) : corpusSaid(r, `${text}${swallows and r.d.dragged ? "!" : ""}`, false, r.d)
+fn corpusKey(r: DragRun, line: string, event: string): DragRun = r.live and corpusPart(event, ",", 1) == "Escape" and corpusField(line, 2) == "1" and dragListens(r.d) ? corpusSaid(r, `e1${r.d.dragged ? "!" : ""}`, false, r.d) : corpusSaid(r, "-", r.live, r.d)
+fn corpusStepped(r: DragRun, line: string, event: string): DragRun = event.startsWith("move,") ? corpusMoved(r, line, event) : event.startsWith("up,") ? corpusEnded(r, event, "e0", true) : event.startsWith("cancel,") ? corpusEnded(r, event, "e1", false) : corpusKey(r, line, event)
+fn corpusStep(line: string, r: DragRun, at: number): DragRun = corpusEvent(line, at) == "" ? r : corpusStepped(r, line, corpusEvent(line, at))
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="drag-corpus" testId="drag-corpus" aria-label="Drag corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        for r0 in [corpusStart(line)] key=i
+          for r1 in [corpusStep(line, r0, 0)] key=i
+            for r2 in [corpusStep(line, r1, 1)] key=i
+              for r3 in [corpusStep(line, r2, 2)] key=i
+                for r4 in [corpusStep(line, r3, 3)] key=i
+                  for r5 in [corpusStep(line, r4, 4)] key=i
+                    for r6 in [corpusStep(line, r5, 5)] key=i
+                      text r6.out.join(" ~ ") testId=`drag-corpus-${i}`

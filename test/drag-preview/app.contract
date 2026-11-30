@@ -1,0 +1,195 @@
+use DragPointer, dragFollowed, dragListens, dragOwns, dragPress, dragReaches, dragStarts, dragThreshold from "exact-ui-sdk/drag"
+use ReorderDraft, ReorderRect, reorderCurrent, reorderGrab, reorderHas, reorderIndexAt, reorderMarks, reorderOrder, reorderTo from "exact-ui-sdk/reorder"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "drag-preview"
+        TagsPage()
+      else if page == "drag-preview-playlist"
+        PlaylistPage()
+      else
+        button "Drag preview page" testId="page-drag-preview" press=showPage("drag-preview")
+        button "Drag preview playlist page" testId="page-drag-preview-playlist" press=showPage("drag-preview-playlist")
+
+fn tagId(k: string): string = `tag-${encodeURIComponent(k)}`
+
+component TagNote
+  props
+    tags: string[]
+    added: string[]
+    onAdd: action
+  state drag: option<DragPointer> = none
+  state tag = ""
+  state fromX = 0
+  state fromY = 0
+  state width = 0
+  state x = 0
+  state y = 0
+  state over = false
+  action down(k: string, e: PointerEvent)
+    let at = frame(tagId(k))
+    if e.button == 0 and drag == none
+      drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
+      tag = k
+      fromX = at.x
+      fromY = at.y
+      width = at.width
+      x = e.clientX
+      y = e.clientY
+  action moved(e: PointerEvent)
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+          if not d.started
+            showPopover("tag-copy")
+          drag = some(dragFollowed(d, e.clientX, e.clientY))
+          x = e.clientX
+          y = e.clientY
+          over = elementsFromPoint(e.clientX, e.clientY).includes("note")
+      case none
+        drag = none
+  action lifted(e: PointerEvent)
+    let dropped = tag
+    let onNote = over
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          drag = none
+          over = false
+          hidePopover("tag-copy")
+          if d.started and onNote
+            onAdd(dropped)
+      case none
+        drag = none
+  action canceled()
+    drag = none
+    over = false
+    hidePopover("tag-copy")
+  action ended(e: PointerEvent)
+    canceled()
+  action keyed(k: string, name: string, e: KeyboardEvent)
+    if name == "Enter" or name == " "
+      preventDefault()
+      onAdd(k)
+  view
+    column gap=8 position="relative"
+      row gap=8 flex-wrap="wrap"
+        for k in tags key=k
+          button k id=tagId(k) testId=tagId(k) padding="4px 12px" border-radius=12 color="AccentColorText" background-color="AccentColor" touch-action="none" user-select="none" key=keyed(k) pointerdown=down(k) pointermove=moved pointerup=lifted pointercancel=ended
+      column id="note" testId="note" role="region" aria-label="Note" gap=4 padding=12 min-height=120 border-width=2 border-style=(over ? "dashed" : "solid") border-color=(over ? "AccentColor" : "-exact-separator")
+        text "Note"
+        text (added.length == 0 ? "No tags yet" : added.join(", ")) testId="note-tags"
+      column id="tag-copy" testId="tag-copy" popover="manual" aria-hidden=true inert=true pointer-events="none" left=fromX top=fromY width=width box-sizing="border-box" margin=0 translate=`${x - (match drag { case some(d) => d.x, case none => x })}px ${y - (match drag { case some(d) => d.y, case none => y })}px` padding="4px 12px" border-radius=12 border-width=2 border-style="solid" border-color=(over ? "CanvasText" : "transparent") color="AccentColorText" background-color="AccentColor"
+        text tag
+      if (match drag { case some(d) => dragListens(d), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+component TagsPage
+  state added: string[] = []
+  action add(k: string)
+    added = added.includes(k) ? added : added.concat([k])
+  view
+    column gap=8 testId="drag-preview-page"
+      TagNote(tags=["Urgent", "Later", "Idea"], added=added, onAdd=add)
+
+fn trackId(k: string): string = `track-${encodeURIComponent(k)}`
+
+component Playlist
+  props
+    value: string[]
+    group: string[]
+    onChange: action
+  state draft: option<ReorderDraft> = none
+  state drag: option<DragPointer> = none
+  state dragKey = ""
+  state fromX = 0
+  state fromY = 0
+  state width = 0
+  state x = 0
+  state y = 0
+  action down(k: string, e: PointerEvent)
+    let at = frame(trackId(k))
+    if e.button == 0 and drag == none and draft == none
+      drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), true))
+      dragKey = k
+      fromX = at.x
+      fromY = at.y
+      width = at.width
+      x = e.clientX
+      y = e.clientY
+  action track(d: ReorderDraft, p: DragPointer, px: number, py: number)
+    let marks = reorderMarks(d.keys)
+    let rects = d.order.filter(k => not reorderHas(marks, k)).map(k => frame(trackId(k))).map(g => ReorderRect(left=g.x, top=g.y, right=g.x + g.width, bottom=g.y + g.height))
+    drag = some(dragFollowed(p, px, py))
+    x = px
+    y = py
+    draft = some(reorderTo(d, reorderIndexAt(rects, px, py, "vertical", false)))
+  action moved(e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId) and dragStarts(p, e.clientX, e.clientY)
+          match reorderGrab(value, dragKey, (group.includes(dragKey) ? group : [dragKey]), [], true)
+            case some(g)
+              showPopover("track-copy")
+              track(g, p, e.clientX, e.clientY)
+            case none
+              drag = none
+        else if dragOwns(p, e.pointerId) and dragReaches(p, e.clientX, e.clientY)
+          match reorderCurrent(draft, value)
+            case some(d)
+              track(d, p, e.clientX, e.clientY)
+            case none
+              drag = some(dragFollowed(p, e.clientX, e.clientY))
+      case none
+        drag = none
+  action lifted(e: PointerEvent)
+    let cur = reorderCurrent(draft, value)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId)
+          drag = none
+          draft = none
+          hidePopover("track-copy")
+          match cur
+            case some(d)
+              if d.order != value
+                onChange(d.order)
+            case none
+              drag = none
+      case none
+        drag = none
+  action canceled()
+    drag = none
+    draft = none
+    hidePopover("track-copy")
+  action ended(e: PointerEvent)
+    canceled()
+  view
+    column gap=4 position="relative"
+      for run in [reorderOrder(draft, value)] key=0
+        column role="list" aria-label="Playlist" gap=4
+          for k in run key=k
+            row id=trackId(k) testId=trackId(k) role="listitem" padding=8 border="1px solid -exact-separator" background-color=(drag != none and reorderHas(match draft { case some(d) => reorderMarks(d.keys), case none => "" }, k) ? "-exact-fill" : "-exact-background") touch-action="none" user-select="none" pointerdown=down(k) pointermove=moved pointerup=lifted pointercancel=ended
+              text k
+      column id="track-copy" testId="track-copy" popover="manual" aria-hidden=true inert=true pointer-events="none" left=fromX top=fromY width=width box-sizing="border-box" margin=0 translate=`${x - (match drag { case some(d) => d.x, case none => x })}px ${y - (match drag { case some(d) => d.y, case none => y })}px` padding=8 border="1px solid -exact-separator" background-color="-exact-background"
+        row gap=8
+          text dragKey flex-grow=1
+          for count in (match draft { case some(d) => (d.keys.length > 1 ? [d.keys.length] : []), case none => [] }) key=0
+            text `${count}` testId="track-copy-count" padding="0px 6px" border-radius=8 background-color="AccentColor" color="AccentColorText"
+      if (match drag { case some(d) => dragListens(d), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+
+component PlaylistPage
+  state value: string[] = ["Intro", "Verse", "Chorus", "Outro"]
+  state changes = 0
+  action changed(next: string[])
+    value = next
+    changes = changes + 1
+  view
+    column gap=8 testId="drag-preview-playlist-page"
+      Playlist(value=value, group=["Intro", "Verse"], onChange=changed)
+      text `${value.join(", ")} ${changes}` testId="playlist-value"

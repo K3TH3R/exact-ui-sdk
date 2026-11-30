@@ -1,0 +1,23 @@
+shape DragPointer
+  x: number
+  y: number
+  pointer: number
+  kind: string
+  threshold: number
+  lastX: number
+  lastY: number
+  started: bool
+  dragged: bool
+
+fn dragThreshold(): number = 3
+fn isDrag(dx: number, dy: number): bool = max(dx, 0 - dx) >= 3 or max(dy, 0 - dy) >= 3
+fn dragPress(x: number, y: number, pointer: number, kind: string, threshold: number, checked: bool): DragPointer = DragPointer(x=x, y=y, pointer=pointer, kind=kind, threshold=threshold, lastX=x, lastY=y, started=(threshold <= 0 and not checked), dragged=false)
+fn dragOwns(d: DragPointer, pointer: number): bool = d.pointer == pointer
+fn dragReaches(d: DragPointer, x: number, y: number): bool = d.started or d.threshold <= 0 or max(x - d.x, d.x - x) >= d.threshold or max(y - d.y, d.y - y) >= d.threshold
+fn dragStarts(d: DragPointer, x: number, y: number): bool = not d.started and dragReaches(d, x, y)
+fn dragMovementX(d: DragPointer, x: number): number = x - d.lastX
+fn dragMovementY(d: DragPointer, y: number): number = y - d.lastY
+fn dragFollowed(d: DragPointer, x: number, y: number): DragPointer = DragPointer(d, lastX=x, lastY=y, started=true, dragged=(d.dragged or isDrag(x - d.x, y - d.y)))
+fn dragLost(kind: string, buttons: number): bool = kind == "mouse" and buttons == 0
+fn dragListens(d: DragPointer): bool = d.started
+fn dragTakes(d: option<DragPointer>, pointer: number, kind: string): bool = match d { case some(p) => p.pointer == pointer or (p.kind == kind and kind != "touch"), case none => true }

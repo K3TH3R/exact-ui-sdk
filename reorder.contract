@@ -1,0 +1,68 @@
+shape ReorderDraft
+  key: string
+  keys: string[]
+  order: string[]
+  pointer: bool
+  moved: bool
+  base: string[]
+
+shape ReorderMessage
+  type: string
+  key: string
+  label: string
+  count: number
+  position: number
+  total: number
+
+shape ReorderRect
+  left: number
+  top: number
+  right: number
+  bottom: number
+
+shape ReorderKey
+  kind: string
+  index: number
+  prevent: bool
+
+fn reorderMarks(keys: string[]): string = `|${keys.map(k => encodeURIComponent(k)).join("|")}|`
+fn reorderHas(marks: string, key: string): bool = marks.includes(`|${encodeURIComponent(key)}|`)
+fn reorderPlaced(order: string[], block: string[], rest: string[], to: number): string[] = order.slice(to, to + block.length) == block ? order : rest.slice(0, to).concat(block).concat(rest.slice(to))
+fn reorderSplit(order: string[], block: string[], rest: string[], index: number): string[] = reorderPlaced(order, block, rest, max(0, min(rest.length, index)))
+fn reorderMovedIn(order: string[], marks: string, index: number): string[] = reorderSplit(order, order.filter(k => reorderHas(marks, k)), order.filter(k => not reorderHas(marks, k)), index)
+fn reorderMovedTo(order: string[], keys: string[], index: number): string[] = reorderMovedIn(order, reorderMarks(keys), index)
+fn reorderGatheredIn(order: string[], key: string, keys: string[], marks: string): string[] = keys.length > 1 ? reorderMovedIn(order, marks, order.slice(0, order.indexOf(key)).filter(k => not reorderHas(marks, k)).length) : order
+fn reorderGathered(order: string[], key: string, keys: string[]): string[] = reorderGatheredIn(order, key, keys, reorderMarks(keys))
+fn reorderDraftOf(value: string[], key: string, keys: string[], pointer: bool): ReorderDraft = ReorderDraft(key=key, keys=keys, order=reorderGathered(value, key, keys), pointer=pointer, moved=false, base=value)
+fn reorderGroupOf(value: string[], key: string, groupMarks: string, disabledMarks: string): string[] = value.filter(k => k == key or (reorderHas(groupMarks, k) and not reorderHas(disabledMarks, k)))
+fn reorderGrabIn(value: string[], key: string, group: string[], disabledMarks: string, pointer: bool): option<ReorderDraft> = not value.includes(key) or reorderHas(disabledMarks, key) ? none : some(reorderDraftOf(value, key, reorderGroupOf(value, key, reorderMarks(group), disabledMarks), pointer))
+fn reorderGrab(value: string[], key: string, group: string[], disabled: string[], pointer: bool): option<ReorderDraft> = reorderGrabIn(value, key, group, reorderMarks(disabled), pointer)
+fn reorderToOrder(draft: ReorderDraft, order: string[]): ReorderDraft = ReorderDraft(draft, order=order, moved=draft.moved or order != draft.order)
+fn reorderTo(draft: ReorderDraft, index: number): ReorderDraft = reorderToOrder(draft, reorderMovedTo(draft.order, draft.keys, index))
+fn reorderAt(draft: ReorderDraft): number = draft.order.indexOf(match draft.keys.at(0) { case some(k) => k, case none => draft.key })
+fn reorderKeptAt(draft: ReorderDraft, nowMarks: string): number = draft.order.slice(0, reorderAt(draft)).filter(k => reorderHas(nowMarks, k)).length
+fn reorderRebasedIn(draft: ReorderDraft, now: string[], keys: string[]): ReorderDraft = ReorderDraft(draft, keys=keys, order=(draft.moved ? reorderMovedTo(reorderGathered(now, draft.key, keys), keys, reorderKeptAt(draft, reorderMarks(now))) : reorderGathered(now, draft.key, keys)), base=now)
+fn reorderKept(draft: ReorderDraft, next: ReorderDraft): ReorderDraft = next.order == draft.order ? ReorderDraft(draft, base=next.base) : next
+fn reorderRebaseIn(draft: ReorderDraft, now: string[], marks: string): option<ReorderDraft> = not now.includes(draft.key) ? none : some(reorderKept(draft, reorderRebasedIn(draft, now, now.filter(k => reorderHas(marks, k)))))
+fn reorderRebase(draft: ReorderDraft, now: string[]): option<ReorderDraft> = reorderRebaseIn(draft, now, reorderMarks(draft.keys))
+fn reorderCurrent(draft: option<ReorderDraft>, value: string[]): option<ReorderDraft> = match draft { case some(d) => (d.base == value ? some(d) : reorderRebase(d, value)), case none => none }
+fn reorderOrder(draft: option<ReorderDraft>, value: string[]): string[] = match reorderCurrent(draft, value) { case some(d) => d.order, case none => value }
+fn reorderKeyAt(keys: string[], i: number): string = match keys.at(i) { case some(k) => k, case none => "" }
+fn reorderNumberAt(numbers: number[], i: number): number = match numbers.at(i) { case some(n) => n, case none => 0 - 1 }
+fn reorderPlacesIn(byValue: number[], byOrder: number[]): number[] = sortBy(range(byValue.length), j => reorderNumberAt(byValue, j)).map(j => reorderNumberAt(byOrder, j))
+fn reorderPlaces(value: string[], order: string[]): number[] = reorderPlacesIn(sortBy(range(value.length), i => reorderKeyAt(value, i)), sortBy(range(order.length), i => reorderKeyAt(order, i)))
+fn reorderMovingMarks(draft: option<ReorderDraft>): string = match draft { case some(d) => reorderMarks(d.keys), case none => "" }
+fn reorderMoveIn(value: string[], next: string[]): option<string[]> = next == value ? none : some(next)
+fn reorderMove(value: string[], key: string, index: number): option<string[]> = not value.includes(key) ? none : reorderMoveIn(value, reorderMovedTo(value, [key], index))
+fn reorderDropIndex(middles: number[], pointer: number, reversed: bool): number = middles.filter(m => reversed ? m > pointer : m < pointer).length
+fn reorderGridDropIndex(rects: ReorderRect[], x: number, y: number, reversed: bool): number = rects.filter(r => y > r.bottom or (y >= r.top and (reversed ? x < (r.left + r.right) / 2 : x > (r.left + r.right) / 2))).length
+fn reorderTopAt(tops: number[], i: number): number = match tops.at(i) { case some(t) => t, case none => 0 }
+fn reorderColumnsFrom(tops: number[], first: number): number = max(1, match range(tops.length).filter(i => max(reorderTopAt(tops, i) - first, first - reorderTopAt(tops, i)) >= 1).at(0) { case some(i) => i, case none => tops.length })
+fn reorderColumns(tops: number[]): number = reorderColumnsFrom(tops, reorderTopAt(tops, 0))
+fn reorderIndexAt(rects: ReorderRect[], x: number, y: number, orientation: enum<"vertical", "horizontal", "grid">, rtl: bool): number = orientation == "grid" ? reorderGridDropIndex(rects, x, y, rtl) : orientation == "vertical" ? reorderDropIndex(rects.map(r => (r.top + r.bottom) / 2), y, false) : reorderDropIndex(rects.map(r => (r.left + r.right) / 2), x, rtl)
+fn reorderStepOf(k: string, orientation: enum<"vertical", "horizontal", "grid">, rtl: bool, columns: number): number = orientation == "grid" and (k == "ArrowUp" or k == "ArrowDown") ? (k == "ArrowUp" ? 0 - columns : columns) : k == (orientation == "vertical" ? "ArrowDown" : rtl ? "ArrowLeft" : "ArrowRight") ? 1 : k == (orientation == "vertical" ? "ArrowUp" : rtl ? "ArrowRight" : "ArrowLeft") ? 0 - 1 : 0
+fn reorderStepTo(draft: ReorderDraft, k: string, step: number): ReorderKey = k == "Home" ? ReorderKey(kind="move", index=0, prevent=true) : k == "End" ? ReorderKey(kind="move", index=draft.order.length - draft.keys.length, prevent=true) : max(step, 0 - step) > 1 and (reorderAt(draft) + step < 0 or reorderAt(draft) + step >= draft.order.length - draft.keys.length + 1) ? ReorderKey(kind="stay", index=0, prevent=true) : ReorderKey(kind="move", index=max(0, min(draft.order.length - draft.keys.length, reorderAt(draft) + step)), prevent=true)
+fn reorderHeld(draft: ReorderDraft, k: string, modified: bool, step: number): ReorderKey = k == "Tab" ? ReorderKey(kind="tab", index=0, prevent=false) : not modified and (step != 0 or k == "Home" or k == "End") ? reorderStepTo(draft, k, step) : k == " " or k == "Enter" ? ReorderKey(kind="drop", index=0, prevent=true) : k == "Escape" ? ReorderKey(kind="cancel", index=0, prevent=true) : ReorderKey(kind="stay", index=0, prevent=false)
+fn reorderKey(draft: option<ReorderDraft>, k: string, modified: bool, orientation: enum<"vertical", "horizontal", "grid">, rtl: bool, columns: number): ReorderKey = match draft { case some(d) => (d.pointer ? ReorderKey(kind="stay", index=0, prevent=false) : reorderHeld(d, k, modified, reorderStepOf(k, orientation, rtl, columns))), case none => (not modified and (k == " " or k == "Enter") ? ReorderKey(kind="grab", index=0, prevent=false) : ReorderKey(kind="pass", index=0, prevent=false)) }
+fn reorderSaid(type: enum<"grab", "move", "drop", "cancel">, key: string, label: string, order: string[], count: number): ReorderMessage = ReorderMessage(type=type, key=key, label=label, count=count, position=order.indexOf(key) + 1, total=order.length)
+fn reorderMessage(m: ReorderMessage): string = m.type == "grab" ? `Picked up ${m.count > 1 ? `${m.count} items` : m.label}, position ${m.position} of ${m.total}.` : m.type == "move" ? `${m.count > 1 ? `${m.count} items` : m.label}, position ${m.position} of ${m.total}.` : m.type == "drop" ? `Dropped ${m.count > 1 ? `${m.count} items` : m.label} at position ${m.position} of ${m.total}.` : `Moved ${m.count > 1 ? `${m.count} items` : m.label} back to position ${m.position} of ${m.total}.`

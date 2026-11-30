@@ -1,0 +1,30 @@
+shape AutoScrollPort
+  id: string
+  left: number
+  top: number
+  right: number
+  bottom: number
+  scrollLeft: number
+  scrollTop: number
+  minLeft: number
+  maxLeft: number
+  maxTop: number
+
+shape AutoScrollTick
+  x: string
+  dx: number
+  y: string
+  dy: number
+
+fn autoScrollVelocityIn(at: number, start: number, end: number, band: number, speed: number): number = at < start + band ? (0 - speed) * min(1, (start + band - at) / band) : at > end - band ? speed * min(1, (at - (end - band)) / band) : 0
+fn autoScrollVelocity(at: number, start: number, end: number, edge: number, speed: number): number = autoScrollVelocityIn(at, start, end, min(edge, (end - start) / 3), speed)
+fn autoScrollTo(at: number, v: number, low: number, high: number): number = max(low, min(high, round(at + v)))
+fn autoScrollMovesX(p: AutoScrollPort, x: number, edge: number, speed: number): bool = p.maxLeft > p.minLeft and autoScrollVelocity(x, p.left, p.right, edge, speed) != 0 and autoScrollTo(p.scrollLeft, autoScrollVelocity(x, p.left, p.right, edge, speed), p.minLeft, p.maxLeft) != p.scrollLeft
+fn autoScrollMovesY(p: AutoScrollPort, y: number, edge: number, speed: number): bool = p.maxTop > 0 and autoScrollVelocity(y, p.top, p.bottom, edge, speed) != 0 and autoScrollTo(p.scrollTop, autoScrollVelocity(y, p.top, p.bottom, edge, speed), 0, p.maxTop) != p.scrollTop
+fn autoScrollTickOf(px: option<AutoScrollPort>, py: option<AutoScrollPort>, x: number, y: number, edge: number, speed: number): AutoScrollTick = AutoScrollTick(x=(match px { case some(p) => p.id, case none => "" }), dx=(match px { case some(p) => autoScrollTo(p.scrollLeft, autoScrollVelocity(x, p.left, p.right, edge, speed), p.minLeft, p.maxLeft) - p.scrollLeft, case none => 0 }), y=(match py { case some(p) => p.id, case none => "" }), dy=(match py { case some(p) => autoScrollTo(p.scrollTop, autoScrollVelocity(y, p.top, p.bottom, edge, speed), 0, p.maxTop) - p.scrollTop, case none => 0 }))
+fn autoScrollTick(ports: AutoScrollPort[], x: number, y: number, edge: number, speed: number): AutoScrollTick = autoScrollTickOf(ports.filter(p => autoScrollMovesX(p, x, edge, speed)).at(0), ports.filter(p => autoScrollMovesY(p, y, edge, speed)).at(0), x, y, edge, speed)
+fn autoScrollMoves(tick: AutoScrollTick): bool = tick.x != "" or tick.y != ""
+fn autoScrollDx(tick: AutoScrollTick, id: string): number = tick.x == id ? tick.dx : 0
+fn autoScrollDy(tick: AutoScrollTick, id: string): number = tick.y == id ? tick.dy : 0
+fn autoScrollPort(id: string, left: number, top: number, width: number, height: number, scrollLeft: number, scrollTop: number, scrollWidth: number, scrollHeight: number, clientWidth: number, clientHeight: number): AutoScrollPort = AutoScrollPort(id=id, left=left, top=top, right=left + width, bottom=top + height, scrollLeft=scrollLeft, scrollTop=scrollTop, minLeft=0, maxLeft=max(0, scrollWidth - clientWidth), maxTop=max(0, scrollHeight - clientHeight))
+fn autoScrollRtl(p: AutoScrollPort): AutoScrollPort = AutoScrollPort(p, minLeft=0 - p.maxLeft, maxLeft=0)

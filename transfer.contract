@@ -1,0 +1,65 @@
+use reorderHas, reorderMarks from "./reorder.contract"
+
+shape TransferList
+  key: string
+  items: string[]
+
+shape TransferDraft
+  key: string
+  from: string
+  lists: TransferList[]
+  pointer: bool
+  moved: bool
+  base: TransferList[]
+
+shape TransferRect
+  list: string
+  left: number
+  top: number
+  right: number
+  bottom: number
+
+shape TransferKey
+  kind: string
+  list: string
+  index: number
+  prevent: bool
+
+shape TransferMessage
+  type: string
+  key: string
+  label: string
+  list: string
+  position: number
+  total: number
+
+fn transferList(key: string, items: string[]): TransferList = TransferList(key=key, items=items)
+fn transferListWith(lists: TransferList[], key: string): option<string> = match lists.filter(l => l.items.includes(key)).at(0) { case some(l) => some(l.key), case none => none }
+fn transferItems(lists: TransferList[], list: string): string[] = match lists.filter(l => l.key == list).at(0) { case some(l) => l.items, case none => [] }
+fn transferInserted(items: string[], key: string, index: number): string[] = items.slice(0, max(0, min(items.length, index))).concat([key]).concat(items.slice(max(0, min(items.length, index))))
+fn transferred(lists: TransferList[], key: string, list: string, index: number): TransferList[] = lists.map(l => TransferList(key=l.key, items=(l.key == list ? transferInserted(l.items.filter(k => k != key), key, index) : l.items.filter(k => k != key))))
+fn transferGrab(value: TransferList[], key: string, disabled: string[], pointer: bool): option<TransferDraft> = disabled.includes(key) ? none : match transferListWith(value, key) { case some(from) => some(TransferDraft(key=key, from=from, lists=value, pointer=pointer, moved=false, base=value)), case none => none }
+fn transferIn(draft: TransferDraft): string = match transferListWith(draft.lists, draft.key) { case some(l) => l, case none => draft.from }
+fn transferTakes(draft: TransferDraft, list: string, accepting: string[]): bool = list == transferIn(draft) or accepting.includes(list)
+fn transferMovedIn(draft: TransferDraft, next: TransferList[]): option<TransferDraft> = next == draft.lists ? none : some(TransferDraft(draft, lists=next, moved=true))
+fn transferMoveTo(draft: TransferDraft, list: string, index: number, accepting: string[]): option<TransferDraft> = transferTakes(draft, list, accepting) and draft.lists.filter(l => l.key == list).length > 0 ? transferMovedIn(draft, transferred(draft.lists, draft.key, list, index)) : none
+fn transferAcrossFrom(draft: TransferDraft, names: string[], index: number, accepting: string[]): TransferKey = match names.filter(n => accepting.includes(n) and draft.lists.filter(l => l.key == n).length > 0).at(0) { case some(n) => TransferKey(kind="move", list=n, index=index, prevent=true), case none => TransferKey(kind="stay", list="", index=0, prevent=true) }
+fn transferAcross(draft: TransferDraft, order: string[], list: string, index: number, across: number, accepting: string[]): TransferKey = transferAcrossFrom(draft, (across > 0 ? order.slice(order.indexOf(list) + 1) : (order.indexOf(list) <= 0 ? [] : sortBy(order.slice(0, order.indexOf(list)), n => order.indexOf(n), "desc"))), index, accepting)
+fn transferHeld(draft: TransferDraft, k: string, modified: bool, rtl: bool, order: string[], accepting: string[], list: string, index: number): TransferKey = k == "Tab" ? TransferKey(kind="tab", list="", index=0, prevent=false) : (k == " " or k == "Enter") ? TransferKey(kind="drop", list="", index=0, prevent=true) : k == "Escape" ? TransferKey(kind="cancel", list="", index=0, prevent=true) : (k == "ArrowUp" or k == "ArrowDown") ? TransferKey(kind="move", list=list, index=index + (k == "ArrowUp" ? 0 - 1 : 1), prevent=true) : (k == "Home" or k == "End") ? TransferKey(kind="move", list=list, index=(k == "Home" ? 0 : transferItems(draft.lists, list).length), prevent=true) : not modified and (k == "ArrowLeft" or k == "ArrowRight") ? transferAcross(draft, order, list, index, (k == "ArrowLeft" ? (rtl ? 1 : 0 - 1) : (rtl ? 0 - 1 : 1)), accepting) : TransferKey(kind="stay", list="", index=0, prevent=false)
+fn transferKey(draft: option<TransferDraft>, k: string, modified: bool, rtl: bool, order: string[], accepting: string[]): TransferKey = match draft { case some(d) => (d.pointer ? TransferKey(kind="stay", list="", index=0, prevent=false) : transferHeld(d, k, modified, rtl, order, accepting, transferIn(d), transferItems(d.lists, transferIn(d)).indexOf(d.key))), case none => (not modified and (k == " " or k == "Enter") ? TransferKey(kind="grab", list="", index=0, prevent=false) : TransferKey(kind="pass", list="", index=0, prevent=false)) }
+fn transferDistance(r: TransferRect, x: number, y: number): number = (x < r.left ? r.left - x : x > r.right ? x - r.right : 0) * (x < r.left ? r.left - x : x > r.right ? x - r.right : 0) + (y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0) * (y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0)
+fn transferListAt(rects: TransferRect[], x: number, y: number): option<string> = match sortBy(rects, r => transferDistance(r, x, y)).at(0) { case some(r) => some(r.list), case none => none }
+fn transferKeptAt(keys: string[], key: string, nowMarks: string): number = keys.slice(0, keys.indexOf(key)).filter(k => reorderHas(nowMarks, k)).length
+fn transferRebaseMoved(draft: TransferDraft, now: TransferList[], from: string, list: string, accepting: string[]): option<TransferDraft> = now.filter(l => l.key == list).length == 0 or (list != from and not accepting.includes(list)) ? none : some(TransferDraft(draft, from=from, lists=transferred(now, draft.key, list, transferKeptAt(transferItems(draft.lists, list), draft.key, reorderMarks(transferItems(now, list)))), base=now))
+fn transferRebaseFrom(draft: TransferDraft, now: TransferList[], from: string, accepting: string[]): option<TransferDraft> = draft.moved ? transferRebaseMoved(draft, now, from, transferIn(draft), accepting) : some(TransferDraft(draft, from=from, lists=now, base=now))
+fn transferKept(draft: TransferDraft, next: option<TransferDraft>): option<TransferDraft> = match next { case some(n) => (n.lists == draft.lists ? some(TransferDraft(draft, base=n.base)) : some(n)), case none => none }
+fn transferRebase(draft: TransferDraft, now: TransferList[], accepting: string[]): option<TransferDraft> = match transferListWith(now, draft.key) { case some(from) => transferKept(draft, transferRebaseFrom(draft, now, from, accepting)), case none => none }
+fn transferCurrent(draft: option<TransferDraft>, value: TransferList[], accepting: string[]): option<TransferDraft> = match draft { case some(d) => (d.base == value ? some(d) : transferRebase(d, value, accepting)), case none => none }
+fn transferLists(draft: option<TransferDraft>, value: TransferList[], accepting: string[]): TransferList[] = match transferCurrent(draft, value, accepting) { case some(d) => d.lists, case none => value }
+fn transferTo(draft: TransferDraft): string = transferIn(draft)
+fn transferIndex(draft: TransferDraft): number = max(0, transferItems(draft.lists, transferIn(draft)).indexOf(draft.key))
+fn transferInto(value: TransferList[], key: string, list: string, index: number): TransferList[] = value.filter(l => l.key == list).length > 0 ? transferred(value, key, list, index) : transferred(value, key, list, index).concat([TransferList(key=list, items=[key])])
+fn transferMove(value: TransferList[], key: string, list: string, index: number, accepts: bool): option<TransferList[]> = match transferListWith(value, key) { case some(from) => ((from != list and not accepts) or transferInto(value, key, list, index) == value ? none : some(transferInto(value, key, list, index))), case none => none }
+fn transferSaidIn(type: enum<"grab", "move", "drop", "cancel">, key: string, lists: TransferList[], list: string): TransferMessage = TransferMessage(type=type, key=key, label=key, list=list, position=max(0, transferItems(lists, list).indexOf(key)) + 1, total=transferItems(lists, list).length)
+fn transferSaid(type: enum<"grab", "move", "drop", "cancel">, key: string, lists: TransferList[]): TransferMessage = transferSaidIn(type, key, lists, match transferListWith(lists, key) { case some(l) => l, case none => "" })
+fn transferMessage(m: TransferMessage): string = m.type == "grab" ? `Picked up ${m.label}, ${m.list}, position ${m.position} of ${m.total}.` : m.type == "move" ? `${m.label}, ${m.list}, position ${m.position} of ${m.total}.` : m.type == "drop" ? `Dropped ${m.label} in ${m.list}, position ${m.position} of ${m.total}.` : `Moved ${m.label} back to ${m.list}, position ${m.position} of ${m.total}.`
