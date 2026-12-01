@@ -91,3 +91,16 @@ test "Typeahead with a longer timeout keeps a slow search going"
   clock +1000
   type "cities-new-delhi" key "y"
   expect focused "cities-new-york"
+
+test "Typeahead over 16,000 items whose labels hold runs of whitespace finds the last with Z, wraps to the first with I, and steps on with I again, within Exact's evaluation budget"
+  tap "page-typeahead-scale"
+  tap "scale-0"
+  type "scale-0" key "z"
+  expect focused "scale-15999"
+  expect text "scale-report" == "z:15999"
+  clock +600
+  type "scale-15999" key "i"
+  expect focused "scale-0"
+  type "scale-0" key "i"
+  expect focused "scale-1"
+  expect text "scale-report" == "i:1"

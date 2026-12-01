@@ -97,6 +97,7 @@ component NestedNavigationMenu
   state entering = ""
   state enterAt = 0
   state enteringAt = -1000
+  state shownPanel = ""
   derive vertical = orientation == "vertical"
   derive rtl = direction == "rtl"
   action emit(next: NavigationMenus)
@@ -189,6 +190,10 @@ component NestedNavigationMenu
     if not navigationMenus.inside and navigationMenuIs(navigationMenus, id, value)
       emit(navigationMenuInside(navigationMenus, id, value, true))
   action panelToggled(item: NestedNavigationMenuItem, e: ToggleEvent)
+    if e.newState == "open"
+      shownPanel = item.value
+    else if shownPanel == item.value
+      shownPanel = ""
     if e.newState == "open" and entering == item.value
       focus(nestedMenuEntryAt(id, item, enterAt))
     else if e.newState == "closed" and entering == item.value
@@ -209,7 +214,7 @@ component NestedNavigationMenu
         for item in items key=item.value
           row role="listitem"
             if nestedMenuCount(item) > 0
-              button id=`${id}-trigger-${encodeURIComponent(item.value)}` testId=`${id}-trigger-${encodeURIComponent(item.value)}` aria-expanded=navigationMenuIs(navigationMenus, id, item.value) aria-controls=(navigationMenuIs(navigationMenus, id, item.value) ? `${id}-content-${encodeURIComponent(item.value)}` : "") disabled=item.disabled hover=triggerHovered(item) pointermove=moved(item) press=pressed(item) key=topKeyed(item) focus=triggerFocused(item.value) padding-top=6 padding-bottom=6 padding-left=10 padding-right=10
+              button id=`${id}-trigger-${encodeURIComponent(item.value)}` testId=`${id}-trigger-${encodeURIComponent(item.value)}` aria-expanded=(navigationMenuIs(navigationMenus, id, item.value) and shownPanel == item.value) aria-controls=(navigationMenuIs(navigationMenus, id, item.value) ? `${id}-content-${encodeURIComponent(item.value)}` : "") disabled=item.disabled hover=triggerHovered(item) pointermove=moved(item) press=pressed(item) key=topKeyed(item) focus=triggerFocused(item.value) padding-top=6 padding-bottom=6 padding-left=10 padding-right=10
                 text item.label
               column id=`${id}-content-${encodeURIComponent(item.value)}` testId=`${id}-content-${encodeURIComponent(item.value)}` popover="manual" tabindex=-1 hover=panelHovered(item.value) focusin=panelEntered(item.value) toggle=panelToggled(item) position-area=navigationMenuArea(vertical, rtl) position-try-fallbacks=(vertical ? "flip-inline" : "flip-block") margin=0 padding-top=(vertical ? 0 : 4) padding-left=(vertical and not rtl ? 4 : 0) padding-right=(vertical and rtl ? 4 : 0) border-width=0 background-color="transparent" overflow="visible"
                 column testId=`${id}-panel-${encodeURIComponent(item.value)}` role="list" padding=8 gap=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" box-sizing="border-box" min-width="min(12rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch"
@@ -254,6 +259,7 @@ component NestedSubmenuPart
   state enteringAt = -1000
   state enterAt = 0
   state touchedAt = -10000
+  state shown = false
   derive key = nestedMenuKey(parent, sub.value)
   derive here = navigationSubmenuIs(navigationSubmenus, id, parent, sub.value)
   action emit(next: NavigationMenus)
@@ -343,6 +349,7 @@ component NestedSubmenuPart
     else if here and navigationSubmenus.inside and not other.startsWith(`${id}-sublink-${key}-`)
       emitSub(navigationSubmenuInside(navigationSubmenus, false))
   action toggled(e: ToggleEvent)
+    shown = e.newState == "open"
     if e.newState == "open" and entering
       focus(`${id}-sublink-${key}-${enterAt}`)
     else if e.newState == "closed"
@@ -353,7 +360,7 @@ component NestedSubmenuPart
     emitSub(navigationSubmenuShut(navigationSubmenus, performanceNow()))
   view
     if sub.links.length > 0
-      button id=`${id}-subtrigger-${key}` testId=`${id}-subtrigger-${key}` aria-expanded=here aria-controls=(here ? `${id}-subcontent-${key}` : "") disabled=sub.disabled hover=hovered pointermove=moved pointerdown=down press=pressed key=keyed focusout=left padding-top=6 padding-bottom=6 padding-left=10 padding-right=10
+      button id=`${id}-subtrigger-${key}` testId=`${id}-subtrigger-${key}` aria-expanded=(here and shown) aria-controls=(here ? `${id}-subcontent-${key}` : "") disabled=sub.disabled hover=hovered pointermove=moved pointerdown=down press=pressed key=keyed focusout=left padding-top=6 padding-bottom=6 padding-left=10 padding-right=10
         text sub.label
       column id=`${id}-subcontent-${key}` testId=`${id}-subcontent-${key}` popover="manual" tabindex=-1 hover=panelHovered focusin=entered focusout=left toggle=toggled position-area=(rtl ? "left span-bottom" : "right span-bottom") position-try-fallbacks=(rtl ? "flip-inline, flip-inline flip-block flip-start" : "flip-inline, flip-start") margin=0 padding-left=(rtl ? 0 : 4) padding-right=(rtl ? 4 : 0) border-width=0 background-color="transparent" overflow="visible"
         column testId=`${id}-subpanel-${key}` role="list" padding=8 gap=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" box-sizing="border-box" min-width="min(12rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch"

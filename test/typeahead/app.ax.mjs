@@ -17,6 +17,26 @@ const compare = async (t, id, prefix, rows, input, expected, what) => {
   t.equal(wrong, [], `${what} that differ from upstream's, of ${rows.length}`);
 };
 
+const press = async ({ carrierCall, wait }, ch) => {
+  const code = ch.toUpperCase().charCodeAt(0);
+  await carrierCall('Input.dispatchKeyEvent', { type: 'keyDown', key: ch, code: `Key${ch.toUpperCase()}`, text: ch, unmodifiedText: ch, windowsVirtualKeyCode: code });
+  await carrierCall('Input.dispatchKeyEvent', { type: 'keyUp', key: ch, code: `Key${ch.toUpperCase()}`, windowsVirtualKeyCode: code });
+  await wait(50);
+};
+const scale = (page, prefix, size) => async (t) => {
+  const focused = () => t.evaluate('document.activeElement?.id ?? null');
+  await t.tap(page);
+  t.equal(await t.evaluate(`document.querySelectorAll('[id^="${prefix}-"]').length`), size, 'the options rendered');
+  await t.evaluate(`document.getElementById('${prefix}-0').focus()`);
+  await press(t, 'z');
+  const last = await focused();
+  await t.wait(600);
+  await press(t, 'i');
+  const first = await focused();
+  await press(t, 'i');
+  t.equal([last, first, await focused()], [`${prefix}-${size - 1}`, `${prefix}-0`, `${prefix}-1`], 'focus after Z, after I once the search cleared and after I again');
+};
+
 export default [
   {
     name: 'Typeahead helpers answer upstream\'s examples: case, other scripts, repeated letters, the start after the current item, a longer prefix, no highlight, a third press and Space',
@@ -79,5 +99,13 @@ export default [
       await key(page, 'a');
       equal(await focusedId(page), 'fruits-apple', 'focus after A once the search cleared');
     },
+  },
+  {
+    name: 'Typeahead in the README\'s example, labels worked out in the key\'s action, over 12,000 items whose labels hold runs of whitespace, follows Z, I and I again pressed as real keys, within Exact\'s evaluation budget',
+    run: scale('page-typeahead-inline', 'fruit', 12000),
+  },
+  {
+    name: 'Typeahead with labels worked out once around the items, over 16,000 items whose labels hold runs of whitespace, follows Z, I and I again pressed as real keys, within Exact\'s evaluation budget',
+    run: scale('page-typeahead-scale', 'scale', 16000),
   },
 ];

@@ -1,0 +1,50 @@
+use RovingItem, rovingKey, rovingStop from "exact-ui-sdk/roving"
+use GridCell, gridCell, gridFirst, gridKey, gridTabIndex from "exact-ui-sdk/grid-focus"
+
+routes nav
+  home "/" render=request
+
+component App
+  view
+    column testId="page-root" padding=24 gap=16
+      Tags(tags=["red", "green", "blue"])
+      Seats(taken=[gridCell(0, 0), gridCell(1, 2)])
+
+component Tags
+  props
+    tags: string[]
+  state remembered = ""
+  action moved(at: string, k: string, e: KeyboardEvent)
+    let to = rovingKey(tags.map(t => RovingItem(key=t, disabled=false, focusable=true, preferred=false)), at, k, "horizontal", false, false, e.altKey, e.ctrlKey or e.metaKey)
+    if to != ""
+      preventDefault()
+      focus(`tag-${to}`)
+  action entered(at: string)
+    remembered = at
+  view
+    row role="toolbar" aria-label="Tags"
+      for stop in [rovingStop(tags.map(t => RovingItem(key=t, disabled=false, focusable=true, preferred=false)), remembered)] key=0
+        for t in tags key=t
+          button t id=`tag-${t}` tabindex=(stop == t ? 0 : -1) key=moved(t) focus=entered(t)
+
+component Seats
+  props
+    taken: GridCell[]
+  state active: option<GridCell> = none
+  action moved(row: number, col: number, k: string, e: KeyboardEvent)
+    let move = gridKey(active, k, e, false, 3, 6, 10, taken)
+    if move.handled
+      preventDefault()
+    if move.moves
+      active = some(move.to)
+      focus(`seat-${move.to.row}-${move.to.col}`)
+  action pressed(row: number, col: number)
+    if taken.filter(t => t.row == row and t.col == col).length == 0
+      active = some(gridCell(row, col))
+  view
+    for first in [gridFirst(3, 6, taken)] key=0
+      column role="grid" aria-label="Seats"
+        for r in range(3) key=r
+          row role="row"
+            for c in range(6) key=c
+              text `${r}:${c}` role="gridcell" id=`seat-${r}-${c}` tabindex=gridTabIndex(active, first, gridCell(r, c)) key=moved(r, c) press=pressed(r, c)

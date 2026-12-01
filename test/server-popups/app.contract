@@ -1,0 +1,109 @@
+use AlertDialog, Tooltip, TooltipGroup, Tooltips, tooltips, Popover, PopoverClose, Dialog, DialogClose, DialogTrigger, Menu, MenuItem, MenuSeparator, Toast, ToastQueue, ToastRegion, toastAdd, toastQueue from "exact-ui-sdk"
+use HoverCard, HoverCardGroup, HoverCards, hoverCards from "exact-ui-sdk/hover-card"
+use Drawer from "exact-ui-sdk/drawer"
+use NavigationMenu, NavigationMenuGroup, NavigationMenuItem, NavigationMenuLink, NavigationMenus, navigationMenus from "exact-ui-sdk/navigation-menu"
+use Resizable, ResizableGroup, ResizableHandle, ResizablePanel, ResizablePanelSpec, resizableGroup from "exact-ui-sdk/resizable"
+use ScrollArea, StickyScrollArea from "exact-ui-sdk/scroll-area"
+
+routes nav
+  home "/" render=request
+
+component App
+  state tips = tooltips()
+  state cards = hoverCards()
+  state menus = navigationMenus()
+  state toasts = toastQueue(3)
+  state group = resizableGroup("editor", [ResizablePanelSpec(id="sidebar", defaultSize="25", minSize="15", maxSize="40", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="main", defaultSize="", minSize="30", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10)
+  state stack = resizableGroup("stack", [ResizablePanelSpec(id="code", defaultSize="70", minSize="20", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="terminal", defaultSize="", minSize="10", maxSize="", collapsible=false, collapsedSize="")], [], "vertical", "ltr", 1, 10)
+  state name = "Ada"
+  state last = ""
+  action tipped(next: Tooltips)
+    tips = next
+  action carded(next: HoverCards)
+    cards = next
+  action navigated(next: NavigationMenus)
+    menus = next
+  action popped(next: bool)
+    last = next ? "open" : "closed"
+  action nameTo(next: string)
+    name = next
+  action closed
+    last = "closed"
+  action refused(reason: string)
+    last = reason
+  action chose
+    last = "new file"
+  action erased
+    last = "erased"
+  action kept
+    last = "kept"
+  action sent
+    toasts = toastAdd(toasts, Toast(id="saved", title="Changes saved", description="", type="success", action="", duration=0, dismissible=true), performanceNow())
+  action toastsTo(next: ToastQueue)
+    toasts = next
+  action acted(id: string, next: ToastQueue)
+    toasts = next
+  action measured(next: ResizableGroup)
+    group = next
+  action resized(next: ResizableGroup, reason: string)
+    group = next
+  action stackMeasured(next: ResizableGroup)
+    stack = next
+  action stacked(next: ResizableGroup, reason: string)
+    stack = next
+  view
+    column testId="page-root" padding=24 gap=16
+      row gap=8
+        TooltipGroup(tooltips=tips, onChange=tipped)
+        Tooltip(id="save-tip", trigger="save", label="Save your changes", tooltips=tips, side="top", delay=600, closeDelay=0, disabled=false, toggleable=false, closeOnPress=true, onChange=tipped)
+          button "Save" id="save" aria-describedby="save-tip"
+      column gap=8
+        HoverCardGroup(hoverCards=cards, onChange=carded)
+        HoverCard(id="ada", label="@ada", href="#ada-page", hoverCards=cards, side="bottom", align="center", sideOffset=4, delay=600, closeDelay=300, disabled=false, onChange=carded)
+          text "Ada Lovelace" role="paragraph"
+          link id="ada-profile" href="#ada-profile-page"
+            text "View profile"
+      Popover(id="profile", label="Profile", title="Edit profile", description="Your name appears on your posts.", side="bottom", align="center", sideOffset=8, initialFocus="profile-name", disabled=false, onOpenChange=popped)
+        text "Display name" id="profile-name-label"
+        input id="profile-name" aria-labelledby="profile-name-label" value=name input=nameTo
+        PopoverClose(id="profile-done", popover="profile", label="Done")
+      DialogTrigger(id="settings-trigger", dialog="settings", label="Edit profile")
+      Dialog(id="settings", title="Profile settings", description="Change how people see you.", closeOnOutsidePress=true, onClose=closed)
+        text "Display name" id="settings-name-label"
+        input id="settings-name" aria-labelledby="settings-name-label" value=name input=nameTo
+        DialogClose(id="settings-cancel", dialog="settings", label="Cancel")
+      DialogTrigger(id="goal-trigger", dialog="goal", label="Move goal")
+      Drawer(id="goal", title="Move goal", description="Set your daily activity goal.", side="bottom", dismissible=true, closeOnOutsidePress=true, onClose=closed, onDismissAttempt=refused)
+        DialogClose(id="goal-cancel", dialog="goal", label="Cancel")
+      button "Delete project" id="erase-open" commandfor="erase" command="show-modal"
+      AlertDialog(id="erase", title="Delete project?", description="This removes the project and its files.", confirmLabel="Delete", cancelLabel="Cancel", destructive=true, onConfirm=erased, onCancel=kept)
+      Menu(id="file", label="File", disabled=false)
+        MenuItem(id="file-new", menu="file", label="New file", disabled=false, onSelect=chose)
+        MenuSeparator()
+        MenuItem(id="file-close", menu="file", label="Close", disabled=true, onSelect=chose)
+      column
+        NavigationMenuGroup(navigationMenus=menus, onChange=navigated)
+        NavigationMenu(id="site", label="Main", items=[NavigationMenuItem(value="products", label="Products", href="", current=false, disabled=false, links=[NavigationMenuLink(label="Analytics", href="#analytics", description="See how people use your app.", current=false), NavigationMenuLink(label="Engagement", href="#engagement", description="", current=false)]), NavigationMenuItem(value="pricing", label="Pricing", href="#pricing", current=true, disabled=false, links=[])], orientation="horizontal", direction="ltr", delay=50, closeDelay=50, openOnHover=true, closeOnSelect=true, navigationMenus=menus, onChange=navigated)
+      column height=240 width=600
+        Resizable(group=group, onMeasure=measured, onChange=resized)
+          ResizablePanel(group=group, index=0, label="Sidebar")
+            text "Sidebar"
+          ResizableHandle(group=group, index=0, label="Resize sidebar", onChange=resized, onCommit=resized)
+          ResizablePanel(group=group, index=1, label="Main")
+            text "Main"
+      column height=300 width=600
+        Resizable(group=stack, onMeasure=stackMeasured, onChange=stacked)
+          ResizablePanel(group=stack, index=0, label="Code")
+            text "Code"
+          ResizableHandle(group=stack, index=0, label="Resize code", onChange=stacked, onCommit=stacked)
+          ResizablePanel(group=stack, index=1, label="Terminal")
+            text "Terminal"
+      ScrollArea(id="tags", label="Tags", type="always", height="120px", direction="ltr", hideDelay=2000)
+        for tag in range(30) key=tag
+          text `Tag ${tag + 1}` padding=4
+      StickyScrollArea(id="chat", label="Messages", type="auto", height="120px", direction="ltr", hideDelay=600, jumpLabel="Jump to latest")
+        for message in range(30) key=message
+          text `Message ${message + 1}` padding=4
+      button "Send" id="send" press=sent
+      ToastRegion(id="toasts", label="Notifications", dismissLabel="Dismiss", queue=toasts, side="bottom", align="end", shortcut="F6", onChange=toastsTo, onAction=acted)
+      text last testId="last"

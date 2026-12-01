@@ -519,10 +519,28 @@
           }
         },
         "tests/specs/accordion.ssr.spec.ts": {
-          "an accordion hydrates without mismatches": "gap: server rendering",
-          "panels open on the server are open after hydration, at full height": "gap: server rendering",
-          "panels hidden until found hydrate and stay findable": "gap: server rendering",
-          "kept panels hydrate without mismatches": "gap: server rendering"
+          "an accordion hydrates without mismatches": [
+            "Server markup of Accordion shows the open panels as regions named by their triggers, keeps a closed panel in the page, out of sight, and has the roles, tab stops and states of the browser's build",
+            "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
+          ],
+          "panels open on the server are open after hydration, at full height": [
+            "Server markup of Accordion shows the open panels as regions named by their triggers, keeps a closed panel in the page, out of sight, and has the roles, tab stops and states of the browser's build",
+            "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
+          ],
+          "panels hidden until found hydrate and stay findable": {
+            "tests": [
+              "Server markup of Accordion shows the open panels as regions named by their triggers, keeps a closed panel in the page, out of sight, and has the roles, tab stops and states of the browser's build",
+              "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
+            ],
+            "gap": [
+              "find in page and links opening a closed panel",
+              "the hidden attribute on a closed kept panel"
+            ]
+          },
+          "kept panels hydrate without mismatches": [
+            "Server markup of Accordion shows the open panels as regions named by their triggers, keeps a closed panel in the page, out of sight, and has the roles, tab stops and states of the browser's build",
+            "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
+          ]
         },
         "tests/specs/leaks.spec.ts": {
           "leaks › opening and closing an accordion 200 times, then mounting and unmounting it 200 times, leaves nothing behind": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime",
@@ -578,7 +596,9 @@
         "Accordion values with spaces and percent signs still make valid ID references",
         "Accordion page has no layout finding at the largest text size",
         "Accordion kitchen-sink page has no layout finding at the largest text size",
-        "WebKit: accordion trigger takes focus on a click, toggles on Enter and Space, and Done returns focus to it"
+        "WebKit: accordion trigger takes focus on a click, toggles on Enter and Space, and Done returns focus to it",
+        "Server markup of Accordion shows the open panels as regions named by their triggers, keeps a closed panel in the page, out of sight, and has the roles, tab stops and states of the browser's build",
+        "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
       ],
       "include": [
         "tests/docs/accordion.spec.ts: every accordion example works in react",
@@ -1032,7 +1052,9 @@
         "Alert Dialog named Delete project? closes on Escape and returns focus to its trigger",
         "Alert Dialog named Delete project? cycles Tab between its actions",
         "Alert Dialog named Delete project? reports its action and closes",
-        "Alert Dialog named Delete project? used from the keyboard moves focus through its actions and back to its trigger"
+        "Alert Dialog named Delete project? used from the keyboard moves focus through its actions and back to its trigger",
+        "Server markup of AlertDialog has its closed modal alert dialog named by its title and described by its description, with Cancel before its confirm button, and the roles and states of the browser's build",
+        "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
       ],
       "include": [
         "packages/core/test/toast.test.ts: confirm › questions the host renders wait for the one before",
@@ -1096,7 +1118,9 @@
         "Autocomplete right to left: inline completion selects the rest after the caret",
         "Autocomplete kitchen-sink cards, rendered under one for, each open on ArrowDown and close on Escape, unless disabled or read-only, with no errors",
         "Autocomplete filtering, inline completion, highlight, open state, submitted text and reported values follow upstream's autocomplete over every event sequence in the recorded corpus",
-        "WebKit: Autocomplete inline completion selects the rest after the caret, and a click on a suggestion fills it in with focus kept in the field"
+        "WebKit: Autocomplete inline completion selects the rest after the caret, and a click on a suggestion fills it in with focus kept in the field",
+        "Server markup of Autocomplete shows its text in the input, closed, and has the roles and states of the browser's build",
+        "Server pickers page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles and states, and each field, list, calendar, cropper and picker then works"
       ],
       "upstream": {
         "packages/core/test/after-mount.test.ts": {
@@ -1643,8 +1667,14 @@
           }
         },
         "tests/specs/autocomplete.ssr.spec.ts": {
-          "an async autocomplete loads its first options once, after hydration": "gap: server rendering",
-          "an autocomplete with text hydrates without mismatches, and its text submits before hydration": "gap: server rendering"
+          "an async autocomplete loads its first options once, after hydration": "gap: asynchronous results, a loading status and loading more at the end",
+          "an autocomplete with text hydrates without mismatches, and its text submits before hydration": {
+            "tests": [
+              "Server markup of Autocomplete shows its text in the input, closed, and has the roles and states of the browser's build",
+              "Server pickers page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles and states, and each field, list, calendar, cropper and picker then works"
+            ],
+            "inapplicable": "Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+          }
         },
         "tests/specs/elements.spec.ts": {
           "autocomplete: an arrow replaced by one the same size is placed, with animation: none": "gap: an arrow",
@@ -1734,12 +1764,10 @@
             ],
             "gap": "data attributes"
           },
-          "avatar › a fallback with a delay isn't rendered at first, server markup included": {
-            "tests": [
-              "AvatarDelayed renders no fallback at first, shows it once its delay passes while its image still loads or after it failed, never for an image that loads first, and leaves the other avatars as upstream exposes them"
-            ],
-            "gap": "server rendering"
-          }
+          "avatar › a fallback with a delay isn't rendered at first, server markup included": [
+            "AvatarDelayed renders no fallback at first, shows it once its delay passes while its image still loads or after it failed, never for an image that loads first, and leaves the other avatars as upstream exposes them",
+            "Server markup of Avatar shows each fallback until its image loads, and AvatarDelayed renders no fallback at first"
+          ]
         },
         "packages/core/test/leaks.test.ts": {
           "avatar › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
@@ -1867,7 +1895,10 @@
           ]
         },
         "tests/specs/avatar.ssr.spec.ts": {
-          "avatars hydrate without mismatches, and loaded images replace their fallbacks": "gap: server rendering"
+          "avatars hydrate without mismatches, and loaded images replace their fallbacks": [
+            "Server markup of Avatar shows each fallback until its image loads, and AvatarDelayed renders no fallback at first",
+            "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+          ]
         },
         "tests/specs/progress.render.spec.ts": {
           "custom rendering › an avatar's fallback reads its loading status": "gap: custom rendering"
@@ -1885,7 +1916,9 @@
         "AvatarDelayed whose image loaded keeps it while a new source loads, shows its fallback at once when its image breaks or its source is removed, and shows a new image once it loads",
         "AvatarDelayed keeps the delay it was mounted with when its fallbackDelay changes while that delay runs",
         "WebKit: avatar shows a loaded image, keeps the fallback for a missing one, and keeps the previous image while its next source loads",
-        "The fixture raises no console or page error across every check"
+        "The fixture raises no console or page error across every check",
+        "Server markup of Avatar shows each fallback until its image loads, and AvatarDelayed renders no fallback at first",
+        "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
       ],
       "include": [
         "tests/docs/avatar.spec.ts: every avatar example works in react",
@@ -2243,7 +2276,13 @@
           "custom rendering › Enter presses a button rendered as a span": "gap: rendering as another element"
         },
         "tests/specs/toggle.ssr.spec.ts": {
-          "the server disables a native button, and hydration leaves it natively disabled": "gap: server rendering",
+          "the server disables a native button, and hydration leaves it natively disabled": {
+            "tests": [
+              "Server markup of Button disables a disabled button natively and says so, and has the roles and states of the browser's build",
+              "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+            ],
+            "gap": "aria-disabled left out of a natively disabled button: it says aria-disabled true beside the native attribute"
+          },
           "the server disables a button rendered as a link, and hydration leaves it a disabled link": "gap: rendering as a link",
           "a button rendered as a link hydrates and stays a link": "gap: rendering as a link"
         }
@@ -2270,7 +2309,9 @@
         "Button with only an icon runs its action on a press, Enter and Space",
         "Button with a command opens its dialog and returns focus, and a pending or disabled one opens nothing",
         "Button with only an icon is a button named by its label, with the icon hidden from assistive technology",
-        "Button with a command names its dialog, and a pending one keeps it closed and says it is busy"
+        "Button with a command names its dialog, and a pending one keeps it closed and says it is busy",
+        "Server markup of Button disables a disabled button natively and says so, and has the roles and states of the browser's build",
+        "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
       ],
       "include": [
         "tests/docs/button.spec.ts: every button example works in react",
@@ -2348,7 +2389,9 @@
             "Calendar puts its Tab stop on the selected date, else today, else the first date that can be picked",
             "Calendar Tab stop follows upstream's preferredDate and roving stop over every calendar in the recorded corpus"
           ],
-          "calendar › server markup has one tab stop and no today, which waits for the client": "gap: server rendering",
+          "calendar › server markup has one tab stop and no today, which waits for the client": [
+            "Server markup of Calendar has one tab stop, on the chosen day or with none the month's first, names each month, marks the caller's today and none without one, and has the roles, tab stops and states of the browser's build"
+          ],
           "calendar › arrow keys move by day and week, into the next month as it renders": [
             "Calendar arrow keys move focus by day and week, and the Tab stop follows",
             "Calendar moving past the month's edge shows the next month and focuses the day there"
@@ -2785,9 +2828,15 @@
           }
         },
         "tests/specs/calendar.ssr.spec.ts": {
-          "a calendar hydrates without mismatches, with one tab stop": "gap: server rendering",
-          "a calendar showing two months hydrates without mismatches": "gap: server rendering",
-          "a calendar in another language hydrates and then reads the page's language": "gap: server rendering"
+          "a calendar hydrates without mismatches, with one tab stop": [
+            "Server markup of Calendar has one tab stop, on the chosen day or with none the month's first, names each month, marks the caller's today and none without one, and has the roles, tab stops and states of the browser's build",
+            "Server pickers page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles and states, and each field, list, calendar, cropper and picker then works"
+          ],
+          "a calendar showing two months hydrates without mismatches": [
+            "Server markup of Calendar has one tab stop, on the chosen day or with none the month's first, names each month, marks the caller's today and none without one, and has the roles, tab stops and states of the browser's build",
+            "Server pickers page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles and states, and each field, list, calendar, cropper and picker then works"
+          ],
+          "a calendar in another language hydrates and then reads the page's language": "gap: a language of its own or of the page around it, apart from the app's"
         },
         "tests/docs/calendar.spec.ts": {
           "every calendar example works in react": {
@@ -3005,7 +3054,9 @@
         "CalendarMonthSelect and CalendarYearSelect beside a MultipleCalendar or a RangeCalendar show the month of its first date",
         "CalendarMonthSelect whose month is turned down keeps showing the month picked, and picking it again asks nothing, as upstream's native select",
         "Calendar disabled keeps Previous and Next in the Tab order with aria-disabled, as upstream",
-        "Calendar with 2.5 months shows two, as upstream rounds the count down"
+        "Calendar with 2.5 months shows two, as upstream rounds the count down",
+        "Server markup of Calendar has one tab stop, on the chosen day or with none the month's first, names each month, marks the caller's today and none without one, and has the roles, tab stops and states of the browser's build",
+        "Server pickers page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles and states, and each field, list, calendar, cropper and picker then works"
       ],
       "include": [
         "tests/docs/calendar.spec.ts: every calendar example works in react",
@@ -3088,7 +3139,9 @@
         "Carousel of one page that rotates never asks to move or reports a change",
         "WebKit: Carousel reports each change only once its slide has come to rest in place, also after keys back and forth and after a change and its reversal mid-scroll, in a plain and a looping carousel",
         "A plain Carousel bundle carries no rotation, play toggle, indicators or seamless loop code",
-        "Carousel parts build and run under a root whose actions are named after builtins, commands, record fields, props and common short names"
+        "Carousel parts build and run under a root whose actions are named after builtins, commands, record fields, props and common short names",
+        "Server markup of Carousel has its slides, controls and indicators, the first page selected, and every slide shown until the browser measures them",
+        "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
       ],
       "include": [
         "tests/docs/carousel.spec.ts: every carousel example works in react",
@@ -3598,10 +3651,16 @@
           ]
         },
         "tests/specs/carousel.ssr.spec.ts": {
-          "the carousel hydrates without mismatches": "gap: server rendering",
-          "a carousel that starts on another page hydrates there": "gap: server rendering",
-          "a carousel with several slides to a view hydrates and hides the extra indicators": "gap: server rendering",
-          "a rotating carousel hydrates without mismatches": "gap: server rendering"
+          "the carousel hydrates without mismatches": {
+            "tests": [
+              "Server markup of Carousel has its slides, controls and indicators, the first page selected, and every slide shown until the browser measures them",
+              "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
+            ],
+            "gap": "slides out of view hidden, and each indicator controlling its own page, in a page rendered on the server: until the app measures the slides, every slide shows as in view and the first indicator controls them all"
+          },
+          "a carousel that starts on another page hydrates there": "gap: slides out of view hidden, and each indicator controlling its own page, in a page rendered on the server: until the app measures the slides, every slide shows as in view and the first indicator controls them all",
+          "a carousel with several slides to a view hydrates and hides the extra indicators": "gap: slides out of view hidden, and each indicator controlling its own page, in a page rendered on the server: until the app measures the slides, every slide shows as in view and the first indicator controls them all",
+          "a rotating carousel hydrates without mismatches": "gap: slides out of view hidden, and each indicator controlling its own page, in a page rendered on the server: until the app measures the slides, every slide shows as in view and the first indicator controls them all"
         },
         "tests/docs/carousel.spec.ts": {
           "every carousel example works in react": {
@@ -3915,7 +3974,9 @@
           "the browser's restore › lands on a formDisabled checkbox group": "inapplicable: tests the JavaScript primitive's form state restore, which needs a form element Contract does not have"
         },
         "packages/core/test/server-kept-work.test.ts": {
-          "checkServer passes a checkbox in plain Node": "gap: server rendering"
+          "checkServer passes a checkbox in plain Node": [
+            "Server markup of Checkbox and Switch names each by its label and checks the checked one, and has the roles and states of the browser's build"
+          ]
         },
         "packages/core/test/unchanged-render.test.ts": {
           "checkbox › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call",
@@ -4217,11 +4278,20 @@
           }
         },
         "tests/specs/forms.ssr.spec.ts": {
-          "form controls hydrate without mismatches": "gap: server rendering",
-          "form controls with values hydrate without mismatches": "gap: server rendering",
-          "the server markup submits the defaults before hydration": "gap: server rendering",
-          "the server markup validates before hydration": "gap: server rendering",
-          "controls work after hydrating late": "gap: server rendering"
+          "form controls hydrate without mismatches": [
+            "Server markup of Checkbox and Switch names each by its label and checks the checked one, and has the roles and states of the browser's build",
+            "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+          ],
+          "form controls with values hydrate without mismatches": "unrelated: is about Radio Group",
+          "the server markup submits the defaults before hydration": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "the server markup validates before hydration": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "controls work after hydrating late": {
+            "tests": [
+              "Server markup of Checkbox and Switch names each by its label and checks the checked one, and has the roles and states of the browser's build",
+              "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+            ],
+            "inapplicable": "Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+          }
         },
         "tests/specs/label.spec.ts": {
           "a label around a checkbox names it, and a press toggles it": [
@@ -4315,7 +4385,9 @@
         "Largest text size: the disabled checkboxes page has no layout finding",
         "WebKit: checkbox and option labels toggle once per touch tap, mouse click and script click",
         "WebKit: checkbox and checkbox group whose callers refuse changes keep their state after a click and Space",
-        "WebKit: checkbox group parent All toppings checks every option, then unchecks them all"
+        "WebKit: checkbox group parent All toppings checks every option, then unchecks them all",
+        "Server markup of Checkbox and Switch names each by its label and checks the checked one, and has the roles and states of the browser's build",
+        "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
       ],
       "include": [
         "tests/docs/checkbox.spec.ts: every checkbox example works in react",
@@ -4435,10 +4507,14 @@
           "Space on a collapsible trigger rendered as a link toggles it, since it's a button": "gap: custom rendering"
         },
         "packages/core/test/server-kept-work.test.ts": {
-          "checkServer passes a collapsible in plain Node": "gap: server rendering"
+          "checkServer passes a collapsible in plain Node": [
+            "Server markup of Collapsible shows the open panel, its trigger controlling it, and has the roles, tab stops and states of the browser's build"
+          ]
         },
         "packages/core/test/server-references.test.ts": {
-          "an open collapsible's trigger controls its panel in the server's HTML": "gap: server rendering",
+          "an open collapsible's trigger controls its panel in the server's HTML": [
+            "Server markup of Collapsible shows the open panel, its trigger controlling it, and has the roles, tab stops and states of the browser's build"
+          ],
           "an open collapsible without a panel controls nothing once it binds": "gap: a trigger placed apart from its panel, or without one",
           "a collapsible opened after it binds controls its panel once the panel mounts": {
             "tests": [
@@ -4695,9 +4771,24 @@
           }
         },
         "tests/specs/collapsible.ssr.spec.ts": {
-          "a collapsible hydrates without mismatches": "gap: server rendering",
-          "a panel open on the server is open after hydration, at full height": "gap: server rendering",
-          "a panel hidden until found hydrates and stays findable": "gap: server rendering"
+          "a collapsible hydrates without mismatches": [
+            "Server markup of Collapsible shows the open panel, its trigger controlling it, and has the roles, tab stops and states of the browser's build",
+            "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
+          ],
+          "a panel open on the server is open after hydration, at full height": [
+            "Server markup of Collapsible shows the open panel, its trigger controlling it, and has the roles, tab stops and states of the browser's build",
+            "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
+          ],
+          "a panel hidden until found hydrates and stays findable": {
+            "tests": [
+              "Server markup of Collapsible shows the open panel, its trigger controlling it, and has the roles, tab stops and states of the browser's build",
+              "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
+            ],
+            "gap": [
+              "find in page opening a closed panel",
+              "the hidden attribute on a closed kept panel"
+            ]
+          }
         },
         "tests/specs/leaks.spec.ts": {
           "leaks › opening and closing a collapsible 200 times, then mounting and unmounting it 200 times, leaves nothing behind": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime",
@@ -4751,7 +4842,9 @@
         "Collapsible kitchen-sink page has no layout finding at the largest text size",
         "WebKit: collapsible trigger takes focus on a click, toggles on Enter and Space, and Done returns focus to it",
         "Collapsible trigger mounts its panel and reports the opening to its caller",
-        "Collapsible Done closes the panel and focuses the trigger"
+        "Collapsible Done closes the panel and focuses the trigger",
+        "Server markup of Collapsible shows the open panel, its trigger controlling it, and has the roles, tab stops and states of the browser's build",
+        "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
       ],
       "include": [
         "tests/docs/collapsible.spec.ts: every collapsible example works in react",
@@ -4815,7 +4908,9 @@
         "OklchColorSlider a drag whose moves its caller refuses commits with the reason of the last change it kept",
         "OklchColorSwatches and OklchColorSlider keys refused and then set to the colour they asked for by the caller itself commit nothing, and Alt with an arrow is left to the browser",
         "OklchColorChannelInput focus passing through, or typing the number it shows, changes nothing at a fractional lightness",
-        "OklchColorSwatches renders the 286 colours of the Tailwind v4 palette, grows to them while mounted, and a press on each selects it and gives it the Tab stop, in sRGB and P3"
+        "OklchColorSwatches renders the 286 colours of the Tailwind v4 palette, grows to them while mounted, and a press on each selects it and gives it the Tab stop, in sRGB and P3",
+        "Server markup of ColorPicker draws its parts at the value, the hue slider at its hue, and has the roles, tab stops and states of the browser's build",
+        "Server pickers page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles and states, and each field, list, calendar, cropper and picker then works"
       ],
       "include": [
         "tests/docs/color-picker.spec.ts: every color-picker example works in react",
@@ -4986,8 +5081,13 @@
           "gamut › the canvas paints the area, with the colors outside the gamut left clear": "gap: the area canvas, which paints channels no gradient draws, such as sRGB red by green"
         },
         "tests/specs/color-picker.ssr.spec.ts": {
-          "a color picker hydrates without mismatches": "gap: server rendering",
-          "the server renders the parts at the default value": "gap: server rendering"
+          "a color picker hydrates without mismatches": [
+            "Server markup of ColorPicker draws its parts at the value, the hue slider at its hue, and has the roles, tab stops and states of the browser's build",
+            "Server pickers page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles and states, and each field, list, calendar, cropper and picker then works"
+          ],
+          "the server renders the parts at the default value": [
+            "Server markup of ColorPicker draws its parts at the value, the hue slider at its hue, and has the roles, tab stops and states of the browser's build"
+          ]
         },
         "tests/docs/color-picker.spec.ts": {
           "every color-picker example works in react": {
@@ -5111,7 +5211,9 @@
         "Combobox filtering, highlight, open state, shown text and reported values follow upstream's combobox over every event sequence in the recorded corpus",
         "WebKit: Combobox typing filters, a click on an option chooses it and keeps focus in the input, and Escape after deleting the text brings the value back",
         "WebKit: Combobox multiple taps on options toggle chips and keep the list open, with focus kept in the input",
-        "Listbox recipe: a caller that scores the options itself and passes filter none shows only those that score, best first"
+        "Listbox recipe: a caller that scores the options itself and passes filter none shows only those that score, best first",
+        "Server markup of Combobox shows the chosen option's label in the input and a chip for each chosen option, and has the roles and states of the browser's build",
+        "Server pickers page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles and states, and each field, list, calendar, cropper and picker then works"
       ],
       "upstream": {
         "packages/core/test/after-mount.test.ts": {
@@ -5949,10 +6051,22 @@
           }
         },
         "tests/specs/combobox.ssr.spec.ts": {
-          "a combobox with a value hydrates without mismatches and shows its label": "gap: server rendering",
-          "chips hydrate without mismatches": "gap: server rendering",
-          "the server markup shows the selected item's label in the input, with composed items": "gap: server rendering",
-          "the server markup shows the selected item's label in the input, with items as data": "gap: server rendering"
+          "a combobox with a value hydrates without mismatches and shows its label": [
+            "Server markup of Combobox shows the chosen option's label in the input and a chip for each chosen option, and has the roles and states of the browser's build",
+            "Server pickers page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles and states, and each field, list, calendar, cropper and picker then works"
+          ],
+          "chips hydrate without mismatches": [
+            "Server markup of Combobox shows the chosen option's label in the input and a chip for each chosen option, and has the roles and states of the browser's build",
+            "Server pickers page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles and states, and each field, list, calendar, cropper and picker then works"
+          ],
+          "the server markup shows the selected item's label in the input, with composed items": [
+            "Server markup of Combobox shows the chosen option's label in the input and a chip for each chosen option, and has the roles and states of the browser's build",
+            "Server pickers page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles and states, and each field, list, calendar, cropper and picker then works"
+          ],
+          "the server markup shows the selected item's label in the input, with items as data": [
+            "Server markup of Combobox shows the chosen option's label in the input and a chip for each chosen option, and has the roles and states of the browser's build",
+            "Server pickers page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles and states, and each field, list, calendar, cropper and picker then works"
+          ]
         },
         "tests/specs/combobox.virtual.spec.ts": {
           "virtualized › renders only the rows in view, each with its place in the whole list": "gap: a virtualized list",
@@ -6133,7 +6247,9 @@
         "WebKit: Command typing ranks and highlights the best match, ArrowDown moves the highlight, a click runs a command with focus kept in the field, and Control+B runs Billing",
         "Command helpers fuzzyScore, matchRanges and matchSegments answer upstream's examples",
         "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus",
-        "Command filtering, ranking, groups, separators, highlight, pages, text and reported changes follow upstream's command over every event sequence in the recorded corpus"
+        "Command filtering, ranking, groups, separators, highlight, pages, text and reported changes follow upstream's command over every event sequence in the recorded corpus",
+        "Server markup of Command highlights its first option and has the roles and states of the browser's build, apart from a shortcut written with Mod, which the browser resolves",
+        "Server pickers page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles and states, and each field, list, calendar, cropper and picker then works"
       ],
       "upstream": {
         "packages/core/test/after-mount.test.ts": {
@@ -6556,8 +6672,20 @@
           }
         },
         "tests/specs/command.ssr.spec.ts": {
-          "a command list hydrates without mismatches, then highlights and filters": "gap: server rendering",
-          "shortcuts render the same on the server and the client": "gap: server rendering"
+          "a command list hydrates without mismatches, then highlights and filters": {
+            "tests": [
+              "Server markup of Command highlights its first option and has the roles and states of the browser's build, apart from a shortcut written with Mod, which the browser resolves",
+              "Server pickers page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles and states, and each field, list, calendar, cropper and picker then works"
+            ],
+            "gap": "data attributes"
+          },
+          "shortcuts render the same on the server and the client": {
+            "tests": [
+              "Server markup of Command highlights its first option and has the roles and states of the browser's build, apart from a shortcut written with Mod, which the browser resolves",
+              "Server pickers page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles and states, and each field, list, calendar, cropper and picker then works"
+            ],
+            "gap": "a shortcut written with `Mod` in a page rendered on the server: Exact writes its aria-keyshortcuts once the browser gives its platform, after the app starts"
+          }
         },
         "tests/specs/command.virtual.spec.ts": {
           "virtualized › renders only the rows in view, each with its place in the whole list": "gap: a virtualized list",
@@ -6944,7 +7072,10 @@
           }
         },
         "tests/specs/date-input.ssr.spec.ts": {
-          "a date hydrates without mismatches and takes typing": "gap: server rendering"
+          "a date hydrates without mismatches and takes typing": [
+            "Server markup of DateInput and TimeInput shows each segment's value, and has the roles and states of the browser's build",
+            "Server pickers page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles and states, and each field, list, calendar, cropper and picker then works"
+          ]
         },
         "tests/docs/date-input.spec.ts": {
           "every date-input example works in react": {
@@ -7108,7 +7239,9 @@
         "TimeInput typing a time on a 24 hour clock moves on and reports it once",
         "TimeInput empty segment starts at its first value on ArrowUp and its last on ArrowDown",
         "TimeInput is invalid by the time at the precision it shows, so seconds past a max of that minute are not",
-        "TimeInput paste takes the time of an ISO date and time, and refuses a time with AM or PM, as upstream"
+        "TimeInput paste takes the time of an ISO date and time, and refuses a time with AM or PM, as upstream",
+        "Server markup of DateInput and TimeInput shows each segment's value, and has the roles and states of the browser's build",
+        "Server pickers page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles and states, and each field, list, calendar, cropper and picker then works"
       ],
       "include": [
         "tests/docs/date-input.spec.ts: every date-input example works in react",
@@ -7137,7 +7270,7 @@
           "datePicker › setOpen, close and toggle say whether it opened or closed": "gap: a controlled open state, open from the start and canceling changes"
         },
         "packages/core/test/date-picker.test.ts": {
-          "a field a framework rendered before its root read the page's language keeps its date": "gap: server rendering",
+          "a field a framework rendered before its root read the page's language keeps its date": "gap: a language of its own or of the page around it, apart from the app's",
           "datePicker › Alt+ArrowDown in the input opens the popup, and Enter commits": [
             "DatePicker opens on Alt+ArrowDown in the input with focus on today",
             "DatePicker reads a date typed in the format's order on Enter and on blur, reports it once and shows it in that format"
@@ -8059,7 +8192,7 @@
           "every kitchen sink variant responds": "unrelated: is about Command"
         },
         "tests/specs/controller-shortcuts.ssr.spec.ts": {
-          "off Apple platforms › a dialog trigger connected through a controller keeps its aria-keyshortcuts after hydration": "gap: server rendering"
+          "off Apple platforms › a dialog trigger connected through a controller keeps its aria-keyshortcuts after hydration": "gap: keyboard shortcuts on triggers"
         },
         "tests/specs/csp.spec.ts": {
           "under a policy with a nonce for styles › a modal dialog locks scrolling, and contains overscroll on iOS": "gap: scroll locking",
@@ -8409,10 +8542,13 @@
           "announcements while using the alert dialog with a keyboard": "unrelated: is about Alert Dialog"
         },
         "tests/specs/dialog.ssr.spec.ts": {
-          "a closed dialog hydrates without mismatches": "gap: server rendering",
-          "an open dialog hydrates without mismatches and then moves focus inside": "gap: server rendering",
-          "an open dialog is visible before it hydrates": "gap: server rendering",
-          "a Shortcut part in a trigger connected through a controller hydrates without mismatches, then shows the keys for this platform": "gap: server rendering"
+          "a closed dialog hydrates without mismatches": [
+            "Server markup of Dialog and Drawer has each closed modal dialog named by its title beside its trigger, and the roles and states of the browser's build",
+            "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
+          ],
+          "an open dialog hydrates without mismatches and then moves focus inside": "gap: open from the start",
+          "an open dialog is visible before it hydrates": "gap: open from the start",
+          "a Shortcut part in a trigger connected through a controller hydrates without mismatches, then shows the keys for this platform": "gap: keyboard shortcuts on triggers"
         },
         "tests/specs/leaks.spec.ts": {
           "leaks › opening and closing a dialog 200 times, then mounting and unmounting it 200 times, leaves nothing behind": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime",
@@ -8480,7 +8616,9 @@
         "Dialog Tab never leaves it",
         "Dialog whose first content is a radio group opens on its checked radio and moves Tab and Shift+Tab among its Tab stops, wrapping through the dialog itself",
         "Dialog keeps Tab and Shift+Tab among its Tab stops once a control is disabled or removed while it is open",
-        "Dialog with nothing focusable in it focuses the dialog itself and keeps Tab and Shift+Tab there"
+        "Dialog with nothing focusable in it focuses the dialog itself and keeps Tab and Shift+Tab there",
+        "Server markup of Dialog and Drawer has each closed modal dialog named by its title beside its trigger, and the roles and states of the browser's build",
+        "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
       ],
       "include": [
         "tests/docs/dialog.spec.ts: every dialog example works in react",
@@ -9051,9 +9189,12 @@
           ]
         },
         "tests/specs/drawer.ssr.spec.ts": {
-          "a closed drawer hydrates without mismatches and opens": "gap: server rendering",
-          "a drawer open from the start hydrates without mismatches and rests at its snap point without animating in": "gap: server rendering",
-          "a Shortcut part in a trigger connected through a controller hydrates without mismatches, then shows the keys for this platform": "gap: server rendering"
+          "a closed drawer hydrates without mismatches and opens": [
+            "Server markup of Dialog and Drawer has each closed modal dialog named by its title beside its trigger, and the roles and states of the browser's build",
+            "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
+          ],
+          "a drawer open from the start hydrates without mismatches and rests at its snap point without animating in": "gap: open from the start",
+          "a Shortcut part in a trigger connected through a controller hydrates without mismatches, then shows the keys for this platform": "gap: keyboard shortcuts on triggers"
         },
         "tests/specs/leaks.spec.ts": {
           "leaks › opening and closing a drawer 200 times, then mounting and unmounting it 200 times, leaves nothing behind": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime",
@@ -9100,7 +9241,9 @@
         "Drawer opened on a page scrolled down shows on the screen and leaves the page where it was",
         "Drawer closes on a press beside it only when the press also ends beside it without dragging, and reports a press beside it that closeOnOutsidePress refuses",
         "WebKit: drawer opened at the top of a page taller than the window leaves the page there, and a wheel over the page beside it scrolls nothing",
-        "WebKit: drawer stays open after a press beside it released on it within the slop, and closes on a press beside it"
+        "WebKit: drawer stays open after a press beside it released on it within the slop, and closes on a press beside it",
+        "Server markup of Dialog and Drawer has each closed modal dialog named by its title beside its trigger, and the roles and states of the browser's build",
+        "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
       ],
       "include": [
         "tests/docs/drawer.spec.ts: every drawer example works in react",
@@ -9404,10 +9547,27 @@
           }
         },
         "tests/specs/form.ssr.spec.ts": {
-          "text fields hydrate without mismatches": "gap: server rendering",
-          "errors from the server hydrate without mismatches": "gap: server rendering",
-          "the server markup shows errors from the server before hydration": "gap: server rendering",
-          "the server markup names fields and groups before hydration": "gap: server rendering",
+          "text fields hydrate without mismatches": {
+            "tests": [
+              "Server markup of Field names each field by its label, describes it by its hint and an error from the server, marks that field invalid, and has the roles and states of the browser's build",
+              "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+            ],
+            "gap": "data attributes"
+          },
+          "errors from the server hydrate without mismatches": [
+            "Server markup of Field names each field by its label, describes it by its hint and an error from the server, marks that field invalid, and has the roles and states of the browser's build",
+            "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+          ],
+          "the server markup shows errors from the server before hydration": [
+            "Server markup of Field names each field by its label, describes it by its hint and an error from the server, marks that field invalid, and has the roles and states of the browser's build",
+            "Server markup of TextareaField names the textarea, describes it by its hint and its error, marks it invalid, and has the roles and states of the browser's build"
+          ],
+          "the server markup names fields and groups before hydration": {
+            "tests": [
+              "Server markup of Field names each field by its label, describes it by its hint and an error from the server, marks that field invalid, and has the roles and states of the browser's build"
+            ],
+            "gap": "field sets"
+          },
           "a disabled fieldset disables its controls before hydration": "gap: field sets"
         },
         "tests/specs/forms.a11y.spec.ts": {
@@ -9587,7 +9747,10 @@
         "Input on the form page names its Username textbox by its label and describes it by its hint, a press on the label focuses it, and the Email textbox holds its value",
         "The fixture raises no console or page error across every check",
         "Field and Button driven by role and name submit, stay pending, ignore presses and settle",
-        "Field keeps every keystroke of its controlled value"
+        "Field keeps every keystroke of its controlled value",
+        "Server markup of Field names each field by its label, describes it by its hint and an error from the server, marks that field invalid, and has the roles and states of the browser's build",
+        "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works",
+        "Server markup of TextareaField names the textarea, describes it by its hint and its error, marks it invalid, and has the roles and states of the browser's build"
       ],
       "include": [
         "tests/specs/input.spec.ts: the label names the input and the description describes it",
@@ -9640,7 +9803,9 @@
         "FileInput bundle holds the drop, paste and removal patterns the alone fixture checks are absent from a plain trigger",
         "WebKit: FileInput a removal after focus went back to the trigger moves no focus once focus is elsewhere",
         "A FileInputTrigger alone carries none of the drop zone, page-wide zone or file list code",
-        "FileInput Space on a remove button focuses the item now in its place once the file has gone, and focus in a field whose ID starts with the list's stays there"
+        "FileInput Space on a remove button focuses the item now in its place once the file has gone, and focus in a field whose ID starts with the list's stays there",
+        "Server markup of FileInputTrigger has its button and a file input that takes several files, in its named drop zone, and has the roles and states of the browser's build",
+        "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
       ],
       "include": [
         "tests/docs/file-input.spec.ts: every file input example works in react",
@@ -10014,8 +10179,20 @@
           }
         },
         "tests/specs/file-input.ssr.spec.ts": {
-          "file inputs hydrate without mismatches": "gap: server rendering",
-          "the server markup has a named file input that submits before hydration": "gap: server rendering"
+          "file inputs hydrate without mismatches": [
+            "Server markup of FileInputTrigger has its button and a file input that takes several files, in its named drop zone, and has the roles and states of the browser's build",
+            "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+          ],
+          "the server markup has a named file input that submits before hydration": {
+            "tests": [
+              "Server markup of FileInputTrigger has its button and a file input that takes several files, in its named drop zone, and has the roles and states of the browser's build"
+            ],
+            "gap": [
+              "a name, hidden inputs and a form's submission",
+              "filtering the system picker by accept, which Contract takes only as a literal on the picker input"
+            ],
+            "inapplicable": "Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+          }
         },
         "tests/specs/web-lifecycle.spec.ts": {
           "state set from script fires no input or change events, like a native control's, and the api still does": "inapplicable: tests the custom elements of the web-components adapter",
@@ -10123,12 +10300,10 @@
           "a link preview on the hoverCard preset › each link hands the preview its page, and another link takes the open preview over": "gap: a controller with payloads and triggers outside the card",
           "a link preview on the hoverCard preset › renders on the server from state alone": {
             "tests": [
-              "HoverCard link stays a plain link without popup state, its card is out of sight and of the accessibility tree while closed, and the open card exposes its text and link"
+              "HoverCard link stays a plain link without popup state, its card is out of sight and of the accessibility tree while closed, and the open card exposes its text and link",
+              "Server markup of HoverCard has its link and its closed card with the card's link, and the roles and states of the browser's build"
             ],
-            "gap": [
-              "server rendering",
-              "open from the start"
-            ]
+            "gap": "open from the start"
           }
         },
         "packages/core/test/disabled-during-delay.test.ts": {
@@ -10448,9 +10623,12 @@
           }
         },
         "tests/specs/hover-card.ssr.spec.ts": {
-          "a closed card hydrates without mismatches": "gap: server rendering",
-          "an open card hydrates without mismatches and leaves focus alone": "gap: server rendering",
-          "an open card is visible before it hydrates": "gap: server rendering"
+          "a closed card hydrates without mismatches": [
+            "Server markup of HoverCard has its link and its closed card with the card's link, and the roles and states of the browser's build",
+            "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
+          ],
+          "an open card hydrates without mismatches and leaves focus alone": "gap: open from the start",
+          "an open card is visible before it hydrates": "gap: open from the start"
         },
         "tests/specs/hover-popups.spec.ts": {
           "a hover card opens with the event at its link, and reports the payload of the next link": "gap: a controller with payloads and triggers outside the card"
@@ -10520,7 +10698,9 @@
         "HoverCard stays closed after Escape returns focus from inside it to its link, past its delay",
         "HoverCard opens only over its link in a column that stretches it, and a press beside the link closes it",
         "HoverCard keeps its card open on a press or a tap on its text, opened by the pointer or by keyboard focus, and a tap on a link inside it follows that link",
-        "HoverCard keyboard focus on one link still opens its card when the pointer passes over another's, and a press on blank space before the delay cancels it"
+        "HoverCard keyboard focus on one link still opens its card when the pointer passes over another's, and a press on blank space before the delay cancels it",
+        "Server markup of HoverCard has its link and its closed card with the card's link, and the roles and states of the browser's build",
+        "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
       ],
       "include": [
         "tests/docs/hover-card.spec.ts: every hover card example works in react",
@@ -10590,7 +10770,9 @@
         "ImageCropper an arrow key during a drag commits once, as the key, and the drag that goes on commits nothing more",
         "FrameImageCropper works under a for over data, its wheel commits timed by one FrameImageCropperClock outside it",
         "A plain ImageCropper with its handles carries no frame panning or wheel, zoom input, rotate or flip button, grid or preview code",
-        "ImageCropper, FrameImageCropper, FrameImageCropperClock, ImageCropperZoom, ImageCropperRotate, ImageCropperFlip, ImageCropperGrid and ImageCropperPreview build and run around a root caller whose 86 actions, 85 of them bound to a part or the clock, are named as callers name theirs, such as e, next, value, frame, step, press and performanceNow, beside states named round, max, floor, parseNumber and the parts' own words"
+        "ImageCropper, FrameImageCropper, FrameImageCropperClock, ImageCropperZoom, ImageCropperRotate, ImageCropperFlip, ImageCropperGrid and ImageCropperPreview build and run around a root caller whose 86 actions, 85 of them bound to a part or the clock, are named as callers name theirs, such as e, next, value, frame, step, press and performanceNow, beside states named round, max, floor, parseNumber and the parts' own words",
+        "Server markup of ImageCropper is busy with its image and no crop, out of the tab order, until the image loads, with the parts of the browser's build",
+        "Server pickers page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles and states, and each field, list, calendar, cropper and picker then works"
       ],
       "include": [
         "tests/docs/image-cropper.spec.ts: every image-cropper example works in react",
@@ -10778,8 +10960,13 @@
           ]
         },
         "tests/specs/image-cropper.ssr.spec.ts": {
-          "an image cropper hydrates without mismatches": "gap: server rendering",
-          "the server renders the image with no crop until it loads": "gap: server rendering"
+          "an image cropper hydrates without mismatches": [
+            "Server markup of ImageCropper is busy with its image and no crop, out of the tab order, until the image loads, with the parts of the browser's build",
+            "Server pickers page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles and states, and each field, list, calendar, cropper and picker then works"
+          ],
+          "the server renders the image with no crop until it loads": [
+            "Server markup of ImageCropper is busy with its image and no crop, out of the tab order, until the image loads, with the parts of the browser's build"
+          ]
         }
       }
     },
@@ -11003,10 +11190,27 @@
           }
         },
         "tests/specs/form.ssr.spec.ts": {
-          "text fields hydrate without mismatches": "gap: server rendering",
-          "errors from the server hydrate without mismatches": "gap: server rendering",
-          "the server markup shows errors from the server before hydration": "gap: server rendering",
-          "the server markup names fields and groups before hydration": "gap: server rendering",
+          "text fields hydrate without mismatches": {
+            "tests": [
+              "Server markup of Field names each field by its label, describes it by its hint and an error from the server, marks that field invalid, and has the roles and states of the browser's build",
+              "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+            ],
+            "gap": "data attributes"
+          },
+          "errors from the server hydrate without mismatches": [
+            "Server markup of Field names each field by its label, describes it by its hint and an error from the server, marks that field invalid, and has the roles and states of the browser's build",
+            "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+          ],
+          "the server markup shows errors from the server before hydration": [
+            "Server markup of Field names each field by its label, describes it by its hint and an error from the server, marks that field invalid, and has the roles and states of the browser's build",
+            "Server markup of TextareaField names the textarea, describes it by its hint and its error, marks it invalid, and has the roles and states of the browser's build"
+          ],
+          "the server markup names fields and groups before hydration": {
+            "tests": [
+              "Server markup of Field names each field by its label, describes it by its hint and an error from the server, marks that field invalid, and has the roles and states of the browser's build"
+            ],
+            "gap": "field sets"
+          },
           "a disabled fieldset disables its controls before hydration": "gap: disabling by a field set"
         },
         "tests/specs/input.spec.ts": {
@@ -11075,7 +11279,10 @@
         "Input Clear on the form page shows only while the Website textbox holds text",
         "Input on the form page keeps every keystroke of its controlled Username and reports the change",
         "Input Clear on the form page empties the Website textbox, reports the clear and returns focus",
-        "Input, Input Clear and Label driven by role and name"
+        "Input, Input Clear and Label driven by role and name",
+        "Server markup of Field names each field by its label, describes it by its hint and an error from the server, marks that field invalid, and has the roles and states of the browser's build",
+        "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works",
+        "Server markup of TextareaField names the textarea, describes it by its hint and its error, marks it invalid, and has the roles and states of the browser's build"
       ],
       "include": [
         "tests/docs/input.spec.ts: every input example works in react",
@@ -11161,13 +11368,22 @@
           ]
         },
         "tests/specs/label.ssr.spec.ts": {
-          "labels hydrate without mismatches, and name their controls": "gap: server rendering"
+          "labels hydrate without mismatches, and name their controls": [
+            "Server markup of Label and Input names the input by its label, holds its value and its clear button, and has the roles and states of the browser's build",
+            "Server markup of RadioGroup names each group and radio by its label, checks the chosen radio, gives each group one name so the browser makes it one tab stop, and has the roles and states of the browser's build",
+            "Server markup of Slider names it by its label, places each thumb at its value, right to left too, with its value and tab stop, and has the roles and states of the browser's build",
+            "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+          ]
         }
       },
       "tests": [
         "Label on the label page names an input, a slider with its value, a radio group and its checked radio, a disabled radio group and an input rendered later",
         "Label of a Field and of an OTP Input moves focus on a touch, a mouse click or a script click with no pointer events, and not on a right click or a press that starts elsewhere",
-        "Label text is not selected by a double click"
+        "Label text is not selected by a double click",
+        "Server markup of Label and Input names the input by its label, holds its value and its clear button, and has the roles and states of the browser's build",
+        "Server markup of RadioGroup names each group and radio by its label, checks the chosen radio, gives each group one name so the browser makes it one tab stop, and has the roles and states of the browser's build",
+        "Server markup of Slider names it by its label, places each thumb at its value, right to left too, with its value and tab stop, and has the roles and states of the browser's build",
+        "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
       ],
       "include": [
         "tests/docs/label.spec.ts: every label example works in react",
@@ -11280,7 +11496,9 @@
         "Listbox under test web selects a pressed option, and the arrow keys move focus and the selection",
         "Listbox under test web selects the range from the last option chosen on a Shift press",
         "Listbox under test web joins letters typed 499 ms apart into one search",
-        "Listbox under test web starts a new search for a letter typed 500 ms after the last"
+        "Listbox under test web starts a new search for a letter typed 500 ms after the last",
+        "Server markup of Listbox has one tab stop, on the selected option or on the first with nothing selected, and the roles, tab stops and states of the browser's build",
+        "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
       ],
       "upstream": {
         "packages/core/test/after-mount.test.ts": {
@@ -12135,10 +12353,17 @@
           }
         },
         "tests/specs/listbox.ssr.spec.ts": {
-          "the listbox hydrates without mismatches and works": "gap: server rendering",
-          "the server renders one tab stop, on the selected option": "gap: server rendering",
-          "the server renders one tab stop on the first option with nothing selected": "gap: server rendering",
-          "the server markup submits the value before hydration": "gap: server rendering"
+          "the listbox hydrates without mismatches and works": [
+            "Server markup of Listbox has one tab stop, on the selected option or on the first with nothing selected, and the roles, tab stops and states of the browser's build",
+            "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
+          ],
+          "the server renders one tab stop, on the selected option": [
+            "Server markup of Listbox has one tab stop, on the selected option or on the first with nothing selected, and the roles, tab stops and states of the browser's build"
+          ],
+          "the server renders one tab stop on the first option with nothing selected": [
+            "Server markup of Listbox has one tab stop, on the selected option or on the first with nothing selected, and the roles, tab stops and states of the browser's build"
+          ],
+          "the server markup submits the value before hydration": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist"
         },
         "tests/specs/web-data-lists.spec.ts": {
           "a ui-listbox default-value set before items becomes the item's value": "inapplicable: tests upstream's web components, whose default-value attribute names items that arrive later; a Contract Listbox takes its value and its options together",
@@ -12694,9 +12919,15 @@
           "item shortcuts are announced": "gap: shortcut hints"
         },
         "tests/specs/menu.ssr.spec.ts": {
-          "a closed menu hydrates without mismatches": "gap: server rendering",
-          "an open menu hydrates without mismatches, then shows the platform's shortcuts": "gap: server rendering",
-          "an open menu is visible before it hydrates": "gap: server rendering"
+          "a closed menu hydrates without mismatches": {
+            "tests": [
+              "Server markup of Menu has its closed trigger and its menu named by the trigger, and the roles and states of the browser's build, apart from its plain items' menuitem role",
+              "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
+            ],
+            "gap": "the menuitem role on a plain item in a page rendered on the server: Exact's host gives the item its role once the app starts, while the menu is still closed"
+          },
+          "an open menu hydrates without mismatches, then shows the platform's shortcuts": "gap: open from the start",
+          "an open menu is visible before it hydrates": "gap: open from the start"
         },
         "tests/specs/menu.unmount.spec.ts": {
           "a menu whose content renders only while open opens again after each close": {
@@ -12836,7 +13067,9 @@
         "Menu hovering an item focuses it",
         "Menu stays open on an Escape keydown an input method is composing, and closes on the next Escape",
         "Menu opens below its trigger, lined up with its left edge",
-        "Menu opens again after each way it closes: its trigger, Escape and an item"
+        "Menu opens again after each way it closes: its trigger, Escape and an item",
+        "Server markup of Menu has its closed trigger and its menu named by the trigger, and the roles and states of the browser's build, apart from its plain items' menuitem role",
+        "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
       ],
       "include": [
         "packages/core/test/item-icon.test.ts: item icons › menu-item-icon is hidden from assistive technology",
@@ -12895,12 +13128,10 @@
           "orientation › a typo renders the default orientation in every component": "inapplicable: renders a misspelled orientation, which the Contract type enum<\"horizontal\", \"vertical\"> refuses when the app builds"
         },
         "packages/core/test/roving.test.ts": {
-          "servers render one tab stop › a menubar's first enabled trigger claims it": {
-            "tests": [
-              "Menubar is one Tab stop, on its first trigger, and Tab comes back to the trigger used last"
-            ],
-            "gap": "server rendering"
-          }
+          "servers render one tab stop › a menubar's first enabled trigger claims it": [
+            "Menubar is one Tab stop, on its first trigger, and Tab comes back to the trigger used last",
+            "Server markup of Menubar has one tab stop, on its first enabled trigger, and the roles, tab stops and states of the browser's build, apart from its plain items' menuitem role and a trigger's shortcut written with Mod"
+          ]
         },
         "packages/core/test/unchanged-render.test.ts": {
           "menubar › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call",
@@ -13169,13 +13400,17 @@
           }
         },
         "tests/specs/menubar.ssr.spec.ts": {
-          "the menubar hydrates without mismatches and works": "gap: server rendering",
-          "the server renders exactly one tab stop in the menubar, on its first trigger": {
+          "the menubar hydrates without mismatches and works": {
             "tests": [
-              "Menubar is one Tab stop, on its first trigger, and Tab comes back to the trigger used last"
+              "Server markup of Menubar has one tab stop, on its first enabled trigger, and the roles, tab stops and states of the browser's build, apart from its plain items' menuitem role and a trigger's shortcut written with Mod",
+              "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
             ],
-            "gap": "server rendering"
-          }
+            "gap": "the menuitem role on a plain item in a page rendered on the server: Exact's host gives the item its role once the app starts, while the menu is still closed"
+          },
+          "the server renders exactly one tab stop in the menubar, on its first trigger": [
+            "Menubar is one Tab stop, on its first trigger, and Tab comes back to the trigger used last",
+            "Server markup of Menubar has one tab stop, on its first enabled trigger, and the roles, tab stops and states of the browser's build, apart from its plain items' menuitem role and a trigger's shortcut written with Mod"
+          ]
         }
       },
       "tests": [
@@ -13214,7 +13449,9 @@
         "Menubar keeps a named group's items in one group under its name, even past an ungrouped separator, and gives the separator its item ID",
         "Menubar PageDown and PageUp in an open menu reach its last and first items",
         "Menubar trigger shortcut closes its menu when pointing opened it",
-        "Menubar in WebKit opens a menu with ArrowDown, moves to the next menu with ArrowRight and returns to its trigger with Escape"
+        "Menubar in WebKit opens a menu with ArrowDown, moves to the next menu with ArrowRight and returns to its trigger with Escape",
+        "Server markup of Menubar has one tab stop, on its first enabled trigger, and the roles, tab stops and states of the browser's build, apart from its plain items' menuitem role and a trigger's shortcut written with Mod",
+        "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
       ],
       "include": [
         "tests/docs/menubar.spec.ts: pressing another trigger switches menus in react",
@@ -13289,7 +13526,9 @@
           "meter labels › the meter stays named while any of its labels is on the page": "inapplicable: counts Label parts as they bind and unbind, where a Contract Meter draws its one label itself"
         },
         "packages/core/test/server-references.test.ts": {
-          "a meter is named by its label in the server's HTML": "gap: server rendering",
+          "a meter is named by its label in the server's HTML": [
+            "Server markup of Progress and Meter names each by its label and gives its value, and has the roles and states of the browser's build"
+          ],
           "a meter without a label points at none once it binds": "gap: a meter named by aria-label without a visible label"
         },
         "packages/core/test/unchanged-render.test.ts": {
@@ -13423,7 +13662,10 @@
           }
         },
         "tests/specs/meter.ssr.spec.ts": {
-          "meters hydrate without mismatches, and stay named": "gap: server rendering"
+          "meters hydrate without mismatches, and stay named": [
+            "Server markup of Progress and Meter names each by its label and gives its value, and has the roles and states of the browser's build",
+            "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+          ]
         }
       },
       "tests": [
@@ -13441,7 +13683,9 @@
         "Meter in a right-to-left layout fills its track from the right edge",
         "Meter value, bounds, value text, fill, shown value and percentage follow upstream's meter over every reading in the recorded corpus",
         "Meter page has no layout finding at the largest text size",
-        "WebKit: meter fills its track from the start in either direction and keeps its range attributes"
+        "WebKit: meter fills its track from the start in either direction and keeps its range attributes",
+        "Server markup of Progress and Meter names each by its label and gives its value, and has the roles and states of the browser's build",
+        "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
       ],
       "include": [
         "tests/docs/meter.spec.ts: every meter example works in react",
@@ -13775,7 +14019,7 @@
           "item icons › an item with only an icon and an aria-label doesn't warn": "gap: link icons"
         },
         "tests/specs/item-icon.ssr.spec.ts": {
-          "items with icon parts hydrate without mismatches": "gap: server rendering"
+          "items with icon parts hydrate without mismatches": "gap: link icons"
         },
         "tests/specs/navigation-menu.a11y.spec.ts": {
           "no axe violations while closed": {
@@ -14132,11 +14376,27 @@
           }
         },
         "tests/specs/navigation-menu.ssr.spec.ts": {
-          "a closed menu hydrates without mismatches": "gap: server rendering",
-          "an open menu hydrates without mismatches and leaves focus alone": "gap: server rendering",
-          "an open panel is visible before it hydrates": "gap: server rendering",
-          "closed panels kept mounted are in the server's HTML": "gap: server rendering",
-          "closed panels kept findable are in the server's HTML, and findable once hydrated": "gap: server rendering"
+          "a closed menu hydrates without mismatches": [
+            "Server markup of NavigationMenu has its closed panel's links and the current page's link, and the roles and states of the browser's build",
+            "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
+          ],
+          "an open menu hydrates without mismatches and leaves focus alone": {
+            "tests": [
+              "Server markup of a NavigationMenu and a NestedNavigationMenu open from the start says each trigger is collapsed, as each panel is closed until the app runs, and the browser's build says expanded once its panel shows",
+              "Server open menus page served by render.mjs --serve: no trigger says expanded while its panel is hidden, from the parsed markup through the takeover, and each panel opens once the app runs, keeping every element"
+            ],
+            "gap": "a panel open from the start shown before the app runs: a page rendered on the server holds every panel closed, its trigger saying it is collapsed, until the app opens it"
+          },
+          "an open panel is visible before it hydrates": "gap: a panel open from the start shown before the app runs: a page rendered on the server holds every panel closed, its trigger saying it is collapsed, until the app opens it",
+          "closed panels kept mounted are in the server's HTML": [
+            "Server markup of NavigationMenu has its closed panel's links and the current page's link, and the roles and states of the browser's build"
+          ],
+          "closed panels kept findable are in the server's HTML, and findable once hydrated": {
+            "tests": [
+              "Server markup of NavigationMenu has its closed panel's links and the current page's link, and the roles and states of the browser's build"
+            ],
+            "gap": "closed panels found by find in page"
+          }
         },
         "tests/specs/svelte-outro.spec.ts": {
           "a popup's Svelte outro stays visible until it ends": "unrelated: is about a popup's Svelte outro",
@@ -14224,7 +14484,11 @@
         "NestedNavigationMenu hands its caller a state only when it changes, over clicks, a pointer entering a submenu panel and leaving",
         "NestedNavigationMenu opens a submenu on a second ArrowRight after its caller refused the first, and moves focus into it",
         "NestedNavigationMenu followed submenu link arrives at its target in WebKit",
-        "NestedNavigationMenu fragment links all have their target in the page, and its IDs are unique"
+        "NestedNavigationMenu fragment links all have their target in the page, and its IDs are unique",
+        "Server markup of NavigationMenu has its closed panel's links and the current page's link, and the roles and states of the browser's build",
+        "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens",
+        "Server markup of a NavigationMenu and a NestedNavigationMenu open from the start says each trigger is collapsed, as each panel is closed until the app runs, and the browser's build says expanded once its panel shows",
+        "Server open menus page served by render.mjs --serve: no trigger says expanded while its panel is hidden, from the parsed markup through the takeover, and each panel opens once the app runs, keeping every element"
       ],
       "include": [
         "tests/docs/navigation-menu.spec.ts: every navigation menu example works in react",
@@ -14811,9 +15075,23 @@
           }
         },
         "tests/specs/number-input.ssr.spec.ts": {
-          "number inputs hydrate without mismatches": "gap: server rendering",
-          "the server markup shows formatted values and submits the numbers": "gap: server rendering",
-          "number inputs work after hydrating late": "gap: server rendering"
+          "number inputs hydrate without mismatches": [
+            "Server markup of NumberInput shows each value formatted, a decrement at the minimum disabled, and has the roles and states of the browser's build",
+            "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+          ],
+          "the server markup shows formatted values and submits the numbers": {
+            "tests": [
+              "Server markup of NumberInput shows each value formatted, a decrement at the minimum disabled, and has the roles and states of the browser's build"
+            ],
+            "inapplicable": "Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+          },
+          "number inputs work after hydrating late": {
+            "tests": [
+              "Server markup of NumberInput shows each value formatted, a decrement at the minimum disabled, and has the roles and states of the browser's build",
+              "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+            ],
+            "inapplicable": "Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+          }
         },
         "tests/specs/slider.render.spec.ts": {
           "custom rendering › a number input button renders from its state": "gap: custom rendering"
@@ -14918,7 +15196,9 @@
         "Number input with a built-in drag handle does nothing while the field is disabled or read-only",
         "Number input with a built-in drag handle starts a drag after a step from the stepped value",
         "Number input with a built-in drag handle starts a drag after its caller resets the value from that value, not the dropped text",
-        "WebKit: number input steps on ArrowUp and a press, refuses a letter, and formats what is typed as focus leaves"
+        "WebKit: number input steps on ArrowUp and a press, refuses a letter, and formats what is typed as focus leaves",
+        "Server markup of NumberInput shows each value formatted, a decrement at the minimum disabled, and has the roles and states of the browser's build",
+        "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
       ],
       "include": [
         "tests/docs/number-input.spec.ts: every number-input example works in react",
@@ -15353,7 +15633,7 @@
           }
         },
         "tests/specs/otp-input.ssr.spec.ts": {
-          "a code hydrates without mismatches and takes typing": "gap: server rendering"
+          "a code hydrates without mismatches and takes typing": "gap: server rendering: Exact's server render refuses a page holding the field, whose `selectionchange` handler it can't set up without a browser"
         },
         "tests/specs/web-lifecycle.spec.ts": {
           "a otp input put back on the page renders from its state again": "inapplicable: tests the custom elements of the web-components adapter"
@@ -15879,8 +16159,13 @@
           }
         },
         "tests/specs/pagination.ssr.spec.ts": {
-          "a pagination hydrates without mismatches and pages": "gap: server rendering",
-          "the server renders links with their hrefs, and the ends without": "gap: server rendering"
+          "a pagination hydrates without mismatches and pages": [
+            "Server markup of Pagination marks the current page among the pages around it, gives links their addresses and an end with nowhere to go none, and has the roles, tab stops and states of the browser's build",
+            "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
+          ],
+          "the server renders links with their hrefs, and the ends without": [
+            "Server markup of Pagination marks the current page among the pages around it, gives links their addresses and an end with nowhere to go none, and has the roles, tab stops and states of the browser's build"
+          ]
         }
       },
       "tests": [
@@ -15918,7 +16203,9 @@
         "Pagination has no layout finding at the largest text size, with buttons and with links",
         "Pagination range, clamped page and page count follow upstream's paginationRange, clampPage and pageCountOf over every case in the recorded corpus",
         "Pagination goes to a clicked page and keeps focus on Next onto the last page in WebKit",
-        "PaginationLinks fragment links all have their target in the page, and its IDs are unique"
+        "PaginationLinks fragment links all have their target in the page, and its IDs are unique",
+        "Server markup of Pagination marks the current page among the pages around it, gives links their addresses and an end with nowhere to go none, and has the roles, tab stops and states of the browser's build",
+        "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
       ],
       "include": [
         "tests/docs/pagination.spec.ts: every pagination example works in react",
@@ -16287,8 +16574,13 @@
           }
         },
         "tests/specs/password-input.ssr.spec.ts": {
-          "a password input hydrates without mismatches and works": "gap: server rendering",
-          "the server renders a password field, or a shown one": "gap: server rendering"
+          "a password input hydrates without mismatches and works": [
+            "Server markup of PasswordInput renders a hidden password as a password field and a shown one as text with its toggle pressed, and has the roles and states of the browser's build",
+            "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+          ],
+          "the server renders a password field, or a shown one": [
+            "Server markup of PasswordInput renders a hidden password as a password field and a shown one as text with its toggle pressed, and has the roles and states of the browser's build"
+          ]
         }
       },
       "tests": [
@@ -16325,7 +16617,9 @@
         "Password input a mouse press on the toggle that the window losing focus cancels leaves a later Enter on it keeping focus there",
         "WebKit: password input hidden by its caller as exactPage() reports the page going into the back-forward cache",
         "WebKit: password input a press on the toggle from elsewhere brings focus back to the field with its caret where it was",
-        "WebKit: password input shows on a press with the caret kept, and hides again"
+        "WebKit: password input shows on a press with the caret kept, and hides again",
+        "Server markup of PasswordInput renders a hidden password as a password field and a shown one as text with its toggle pressed, and has the roles and states of the browser's build",
+        "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
       ],
       "include": [
         "tests/docs/password-input.spec.ts: every password-input example works in react",
@@ -16389,7 +16683,9 @@
         "WebKit: popover opens below its trigger 8 px away, flips above it at the bottom of the window, and opens right of a trigger near the bottom-left corner that asks for its left",
         "Popover trigger opens its dialog with focus on its field and reports the opening",
         "Popover Close closes it, returns focus to the trigger and reports the closing",
-        "Popover Save runs its action and keeps the popover open"
+        "Popover Save runs its action and keeps the popover open",
+        "Server markup of Popover has its closed trigger controlling a dialog named by its title, and the roles and states of the browser's build",
+        "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
       ],
       "upstream": {
         "packages/core/test/after-mount.test.ts": {
@@ -17504,10 +17800,13 @@
           }
         },
         "tests/specs/popover.ssr.spec.ts": {
-          "a closed popover hydrates without mismatches": "gap: server rendering",
-          "shortcut parts hydrate without mismatches, then show the keys for this platform": "gap: server rendering",
-          "an open popover hydrates without mismatches and keeps focus where it was": "gap: server rendering",
-          "an open popover is visible before it hydrates": "gap: server rendering"
+          "a closed popover hydrates without mismatches": [
+            "Server markup of Popover has its closed trigger controlling a dialog named by its title, and the roles and states of the browser's build",
+            "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
+          ],
+          "shortcut parts hydrate without mismatches, then show the keys for this platform": "gap: keyboard shortcuts on triggers",
+          "an open popover hydrates without mismatches and keeps focus where it was": "gap: open from the start",
+          "an open popover is visible before it hydrates": "gap: open from the start"
         },
         "tests/specs/popup-open.counts.spec.ts": {
           "restyles to open a modal popup › a modal popover restyles the page once as it opens (n=10)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
@@ -17712,7 +18011,9 @@
           "progress › leaves nothing running after it unmounts": "inapplicable: tests that the JavaScript primitive leaves nothing running after unmount; Exact's runtime owns a component's lifetime"
         },
         "packages/core/test/server-references.test.ts": {
-          "a progress is named by its label in the server's HTML": "gap: server rendering",
+          "a progress is named by its label in the server's HTML": [
+            "Server markup of Progress and Meter names each by its label and gives its value, and has the roles and states of the browser's build"
+          ],
           "a progress without a label points at none once it binds": "gap: a bar named by aria-label without a visible label"
         },
         "packages/core/test/unchanged-render.test.ts": {
@@ -17911,7 +18212,10 @@
           }
         },
         "tests/specs/progress.ssr.spec.ts": {
-          "progress bars hydrate without mismatches, and stay named": "gap: server rendering"
+          "progress bars hydrate without mismatches, and stay named": [
+            "Server markup of Progress and Meter names each by its label and gives its value, and has the roles and states of the browser's build",
+            "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+          ]
         }
       },
       "tests": [
@@ -17932,7 +18236,9 @@
         "Progress page has no layout finding at the largest text size",
         "Progress kitchen-sink page has no layout finding at the largest text size",
         "WebKit: progress fills its track from the start in either direction and keeps its range attributes",
-        "Progress Advance and Restart move Uploading and its shown value"
+        "Progress Advance and Restart move Uploading and its shown value",
+        "Server markup of Progress and Meter names each by its label and gives its value, and has the roles and states of the browser's build",
+        "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
       ],
       "include": [
         "tests/docs/progress.spec.ts: every progress example works in react",
@@ -17990,7 +18296,10 @@
             "Radio group with Enterprise checked takes Tab on Enterprise",
             "Radio group with Pro checked takes Tab on Pro, and the next Tab leaves for the Email textbox"
           ],
-          "radio group › with nothing checked, the server renders one tab stop on the first enabled item": "gap: server rendering",
+          "radio group › with nothing checked, the server renders one tab stop on the first enabled item": [
+            "Server markup of RadioGroup names each group and radio by its label, checks the chosen radio, gives each group one name so the browser makes it one tab stop, and has the roles and states of the browser's build",
+            "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+          ],
           "radio group › disabled items and groups never select": [
             "Radio named Team, disabled, stays unchecked and reports nothing when clicked",
             "Radio group disabled takes no focus, no Tab stop and no check from a click on a radio or its label"
@@ -18188,12 +18497,24 @@
           }
         },
         "tests/specs/forms.ssr.spec.ts": {
-          "form controls hydrate without mismatches": "gap: server rendering",
-          "form controls with values hydrate without mismatches": "gap: server rendering",
-          "the server markup submits the defaults before hydration": "gap: server rendering",
-          "the server markup validates before hydration": "gap: server rendering",
-          "the server markup has one tab stop per radio group": "gap: server rendering",
-          "controls work after hydrating late": "gap: server rendering"
+          "form controls hydrate without mismatches": "unrelated: is about Checkbox",
+          "form controls with values hydrate without mismatches": [
+            "Server markup of RadioGroup names each group and radio by its label, checks the chosen radio, gives each group one name so the browser makes it one tab stop, and has the roles and states of the browser's build",
+            "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+          ],
+          "the server markup submits the defaults before hydration": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "the server markup validates before hydration": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "the server markup has one tab stop per radio group": [
+            "Server markup of RadioGroup names each group and radio by its label, checks the chosen radio, gives each group one name so the browser makes it one tab stop, and has the roles and states of the browser's build",
+            "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+          ],
+          "controls work after hydrating late": {
+            "tests": [
+              "Server markup of RadioGroup names each group and radio by its label, checks the chosen radio, gives each group one name so the browser makes it one tab stop, and has the roles and states of the browser's build",
+              "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+            ],
+            "inapplicable": "Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+          }
         },
         "tests/specs/label.spec.ts": {
           "a label names a radio group, and a press focuses its checked radio": [
@@ -18231,8 +18552,13 @@
           ]
         },
         "tests/specs/radio.field.ssr.spec.ts": {
-          "each radio is named by the label of its own field before hydration": "gap: server rendering",
-          "radios in fields of their own hydrate without mismatches": "gap: server rendering"
+          "each radio is named by the label of its own field before hydration": [
+            "Server markup of RadioGroup names each group and radio by its label, checks the chosen radio, gives each group one name so the browser makes it one tab stop, and has the roles and states of the browser's build"
+          ],
+          "radios in fields of their own hydrate without mismatches": [
+            "Server markup of RadioGroup names each group and radio by its label, checks the chosen radio, gives each group one name so the browser makes it one tab stop, and has the roles and states of the browser's build",
+            "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+          ]
         },
         "tests/specs/radio.spec.ts": {
           "selection › nothing is checked at first without a default value": [
@@ -18323,7 +18649,9 @@
         "Radio group whose caller refuses a change keeps its checked radio after a click or an arrow key",
         "Radio group with nothing checked takes Tab on its first radio, still unchecked",
         "Radio Space checks the focused radio and Enter never does",
-        "Radio arrow keys pressed in quick succession are never lost"
+        "Radio arrow keys pressed in quick succession are never lost",
+        "Server markup of RadioGroup names each group and radio by its label, checks the chosen radio, gives each group one name so the browser makes it one tab stop, and has the roles and states of the browser's build",
+        "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
       ],
       "include": [
         "tests/docs/radio.spec.ts: every radio example works in react",
@@ -18539,8 +18867,13 @@
           }
         },
         "tests/specs/rating.ssr.spec.ts": {
-          "a rating hydrates without mismatches": "gap: server rendering",
-          "the server renders each score and how full each star is": "gap: server rendering"
+          "a rating hydrates without mismatches": [
+            "Server markup of Rating checks the score, fills each star, and has the roles, tab stops and states of the browser's build",
+            "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+          ],
+          "the server renders each score and how full each star is": [
+            "Server markup of Rating checks the score, fills each star, and has the roles, tab stops and states of the browser's build"
+          ]
         }
       },
       "tests": [
@@ -18572,7 +18905,9 @@
         "Rating right to left: a half star shows the half of its glyph at its right edge",
         "Rating previews the radio under a held mouse as it moves, and the score again once it leaves the rating",
         "Rating IDs the README lists resolve as element IDs",
-        "Rating stars carry upstream's --rating-fill variable, a number from 0 to 1"
+        "Rating stars carry upstream's --rating-fill variable, a number from 0 to 1",
+        "Server markup of Rating checks the score, fills each star, and has the roles, tab stops and states of the browser's build",
+        "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
       ],
       "include": [
         "tests/docs/rating.spec.ts: every rating example works in react",
@@ -18644,7 +18979,9 @@
         "Resizable double-click collapse that the caller refuses, followed by a resize of its own before the handle settles, completes nothing",
         "Resizable Enter collapse that the caller refuses, followed by a resize of its own before the handle settles, completes nothing",
         "Resizable double-click collapse that the caller keeps, followed by a resize of its own before the handle settles, completes the collapse it asked for",
-        "Resizable Enter collapse that the caller keeps, followed by a resize of its own before the handle settles, completes the collapse it asked for"
+        "Resizable Enter collapse that the caller keeps, followed by a resize of its own before the handle settles, completes the collapse it asked for",
+        "Server markup of Resizable lays its panels out at their default sizes with each handle's value, and has the roles, tab stops and states of the browser's build",
+        "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
       ],
       "include": [
         "tests/docs/resizable.spec.ts: every resizable example works in react",
@@ -19189,10 +19526,28 @@
           }
         },
         "tests/specs/resizable.ssr.spec.ts": {
-          "groups hydrate without mismatches": "gap: server rendering",
-          "the server markup lays panels out at their default sizes before hydration": "gap: server rendering",
-          "panels barely move when the page hydrates": "gap: server rendering",
-          "the server markup has no axe violations before hydration": "gap: server rendering"
+          "groups hydrate without mismatches": [
+            "Server markup of Resizable lays its panels out at their default sizes with each handle's value, and has the roles, tab stops and states of the browser's build",
+            "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
+          ],
+          "the server markup lays panels out at their default sizes before hydration": [
+            "Server markup of Resizable lays its panels out at their default sizes with each handle's value, and has the roles, tab stops and states of the browser's build",
+            "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
+          ],
+          "panels barely move when the page hydrates": [
+            "Server markup of Resizable lays its panels out at their default sizes with each handle's value, and has the roles, tab stops and states of the browser's build",
+            "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
+          ],
+          "the server markup has no axe violations before hydration": {
+            "tests": [
+              "Server markup of Resizable lays its panels out at their default sizes with each handle's value, and has the roles, tab stops and states of the browser's build",
+              "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
+            ],
+            "inapplicable": [
+              "needs an axe audit, which Exact lacks; the tree --ax findings for unnamed controls, content exposed while hidden and content reachable outside an open modal stand in for part of it, as Exact's verify uses them",
+              "waits for the JavaScript primitive to bind before a handle takes focus, where Exact's server markup already gives each handle its value and its tab stop"
+            ]
+          }
         },
         "tests/docs/resizable.spec.ts": {
           "every resizable example works in react": {
@@ -19371,7 +19726,9 @@
         "StickyScrollArea keeps following through a wheel toward the start inside a scroller in its content and through keys a widget inside it uses",
         "WebKit: ScrollArea ignores a press on its track until the page's geometry code has loaded, then pages",
         "ScrollArea of type hover whose content stops overflowing and overflows again stays hidden, with no fade, until the pointer comes",
-        "ScrollArea under an ancestor scaled by a transform drags its thumb with the pointer and centres it on an Alt press where the pointer is"
+        "ScrollArea under an ancestor scaled by a transform drags its thumb with the pointer and centres it on an Alt press where the pointer is",
+        "Server markup of ScrollArea names each viewport, draws the always shown scrollbar and has the classes that hide the native one, and the roles and states of the browser's build",
+        "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
       ],
       "include": [
         "tests/docs/scroll-area.spec.ts: every scroll-area example works in react",
@@ -19494,7 +19851,9 @@
             ],
             "gap": "letting go of the end as input toward the start begins, rather than where the viewport comes to rest"
           },
-          "scroll area parts › the server assumes custom scrollbars, so native ones never flash": "gap: server rendering",
+          "scroll area parts › the server assumes custom scrollbars, so native ones never flash": [
+            "Server markup of ScrollArea names each viewport, draws the always shown scrollbar and has the classes that hide the native one, and the roles and states of the browser's build"
+          ],
           "scroll area parts › scrollbars are hidden from assistive technology and hidden without overflow": [
             "ScrollArea viewport is a region named by its label, with its content inside, while its scrollbars and the corner are hidden from assistive technology, and the page has no accessibility findings",
             "ScrollArea hides the native scrollbars, shows no scrollbar for content that fits, and both scrollbars with the corner between them for content that overflows both ways"
@@ -19884,8 +20243,14 @@
           }
         },
         "tests/specs/scroll-area.ssr.spec.ts": {
-          "scroll areas hydrate without mismatches, then measure and show their scrollbars": "gap: server rendering",
-          "an area sticking to the end is at the end once hydrated": "gap: server rendering"
+          "scroll areas hydrate without mismatches, then measure and show their scrollbars": [
+            "Server markup of ScrollArea names each viewport, draws the always shown scrollbar and has the classes that hide the native one, and the roles and states of the browser's build",
+            "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
+          ],
+          "an area sticking to the end is at the end once hydrated": [
+            "Server markup of ScrollArea names each viewport, draws the always shown scrollbar and has the classes that hide the native one, and the roles and states of the browser's build",
+            "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
+          ]
         },
         "tests/docs/scroll-area.spec.ts": {
           "every scroll-area example works in react": {
@@ -20194,8 +20559,13 @@
           }
         },
         "tests/specs/segmented-control.ssr.spec.ts": {
-          "a segmented control hydrates without mismatches": "gap: server rendering",
-          "the server renders the default item checked": "gap: server rendering"
+          "a segmented control hydrates without mismatches": [
+            "Server markup of SegmentedControl checks the chosen item in a vertical group, and has the roles, tab stops and states of the browser's build",
+            "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+          ],
+          "the server renders the default item checked": [
+            "Server markup of SegmentedControl checks the chosen item in a vertical group, and has the roles, tab stops and states of the browser's build"
+          ]
         }
       },
       "tests": [
@@ -20223,7 +20593,9 @@
         "Segmented control page has no layout finding at the largest text size",
         "WebKit: segmented control checks Grid on a click and Calendar on ArrowRight past Board",
         "Segmented control ArrowRight onto an item whose value needs encoding focuses and checks it",
-        "Segmented control IDs the README lists resolve as element IDs"
+        "Segmented control IDs the README lists resolve as element IDs",
+        "Server markup of SegmentedControl checks the chosen item in a vertical group, and has the roles, tab stops and states of the browser's build",
+        "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
       ],
       "include": [
         "tests/docs/segmented-control.spec.ts: every segmented-control example works in react",
@@ -20515,7 +20887,7 @@
           "select › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call"
         },
         "packages/core/test/value-label-locale.test.ts": {
-          "on a Spanish page › a Select's value joins its labels like the server's until the trigger binds, then in Spanish": "gap: server rendering"
+          "on a Spanish page › a Select's value joins its labels like the server's until the trigger binds, then in Spanish": "gap: multiple selection, select all and a summary of the chosen labels"
         },
         "tests/docs/select.spec.ts": {
           "every select example works in react": {
@@ -21222,13 +21594,25 @@
           "announcements while choosing with a keyboard": "inapplicable: needs a screen reader or its spoken log, which the Exact driver lacks"
         },
         "tests/specs/select.ssr.spec.ts": {
-          "a closed select hydrates without mismatches": "gap: server rendering",
-          "an open select hydrates without mismatches": "gap: server rendering",
-          "an open select with items as data and its own content hydrates the one list the server sent": "gap: server rendering",
-          "the server markup submits the default value before hydration": "gap: server rendering",
-          "the server markup shows the selected item's label, with composed items": "gap: server rendering",
-          "the server markup shows the selected item's label, with items as data": "gap: server rendering",
-          "a field's label points at a trigger outside its select in the server markup": "gap: server rendering"
+          "a closed select hydrates without mismatches": {
+            "tests": [
+              "Server markup of Select shows the chosen option's label, its label pointing at the select, and has the roles and states of the browser's build",
+              "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
+            ],
+            "gap": "a list exposed as a listbox, advertised by the trigger and named by the select's label"
+          },
+          "an open select hydrates without mismatches": "gap: open from the start",
+          "an open select with items as data and its own content hydrates the one list the server sent": "gap: open from the start",
+          "the server markup submits the default value before hydration": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "the server markup shows the selected item's label, with composed items": [
+            "Server markup of Select shows the chosen option's label, its label pointing at the select, and has the roles and states of the browser's build"
+          ],
+          "the server markup shows the selected item's label, with items as data": [
+            "Server markup of Select shows the chosen option's label, its label pointing at the select, and has the roles and states of the browser's build"
+          ],
+          "a field's label points at a trigger outside its select in the server markup": [
+            "Server markup of Select shows the chosen option's label, its label pointing at the select, and has the roles and states of the browser's build"
+          ]
         },
         "tests/specs/web-data-lists.spec.ts": {
           "a ui-select default-value set before items becomes the item's value": "inapplicable: tests the custom elements of the web-components adapter",
@@ -21272,7 +21656,9 @@
         "WebKit: select disabled takes no focus from Tab or its label, and a select in a field is described by its hint and error",
         "Select reports the option chosen and shows it, and its caller's own value shows from outside",
         "Select in a field shows its error until a role is chosen",
-        "The fixture raises no console or page error across every check"
+        "The fixture raises no console or page error across every check",
+        "Server markup of Select shows the chosen option's label, its label pointing at the select, and has the roles and states of the browser's build",
+        "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
       ],
       "include": [
         "tests/docs/select.spec.ts: every select example works in react",
@@ -21466,7 +21852,8 @@
         "Separator vertical one spans its row's height, and a horizontal one its column's width",
         "Separator toggle page has no layout finding at the largest text size",
         "Separator kitchen-sink page has no layout finding at the largest text size",
-        "Separator page takes Tab from Right past the vertical separator to Bold"
+        "Separator page takes Tab from Right past the vertical separator to Bold",
+        "Server markup of Separator says each rule's orientation, leaves a decorative one out of the accessibility tree, and has the roles and states of the browser's build"
       ],
       "include": [
         "tests/docs/separator.spec.ts: every separator example works in react",
@@ -22044,12 +22431,28 @@
           }
         },
         "tests/specs/slider.ssr.spec.ts": {
-          "sliders hydrate without mismatches": "gap: server rendering",
-          "right to left sliders hydrate without mismatches": "gap: server rendering",
-          "the server markup places the thumbs before hydration": "gap: server rendering",
-          "right to left, the server markup centers each thumb on its value before hydration": "gap: server rendering",
-          "the server markup submits the defaults before hydration": "gap: server rendering",
-          "sliders work after hydrating late": "gap: server rendering"
+          "sliders hydrate without mismatches": [
+            "Server markup of Slider names it by its label, places each thumb at its value, right to left too, with its value and tab stop, and has the roles and states of the browser's build",
+            "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+          ],
+          "right to left sliders hydrate without mismatches": [
+            "Server markup of Slider names it by its label, places each thumb at its value, right to left too, with its value and tab stop, and has the roles and states of the browser's build",
+            "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+          ],
+          "the server markup places the thumbs before hydration": [
+            "Server markup of Slider names it by its label, places each thumb at its value, right to left too, with its value and tab stop, and has the roles and states of the browser's build"
+          ],
+          "right to left, the server markup centers each thumb on its value before hydration": [
+            "Server markup of Slider names it by its label, places each thumb at its value, right to left too, with its value and tab stop, and has the roles and states of the browser's build"
+          ],
+          "the server markup submits the defaults before hydration": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "sliders work after hydrating late": {
+            "tests": [
+              "Server markup of Slider names it by its label, places each thumb at its value, right to left too, with its value and tab stop, and has the roles and states of the browser's build",
+              "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+            ],
+            "inapplicable": "Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+          }
         }
       },
       "tests": [
@@ -22117,7 +22520,9 @@
         "Slider a drag released on its control presses nothing around it, while a press without a drag, the next click and a drag released outside the slider do",
         "Slider a pen drag on Volume's thumb moves it and commits once",
         "Slider thumbs and indicators carry upstream's position variables and follow the value",
-        "Slider IDs the README lists resolve as element IDs"
+        "Slider IDs the README lists resolve as element IDs",
+        "Server markup of Slider names it by its label, places each thumb at its value, right to left too, with its value and tab stop, and has the roles and states of the browser's build",
+        "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
       ],
       "include": [
         "tests/docs/slider.spec.ts: every slider example works in react",
@@ -22359,11 +22764,17 @@
           "announcements while checking boxes with a keyboard": "unrelated: is about Checkbox"
         },
         "tests/specs/forms.ssr.spec.ts": {
-          "form controls hydrate without mismatches": "gap: server rendering",
-          "form controls with values hydrate without mismatches": "gap: server rendering",
-          "the server markup submits the defaults before hydration": "gap: server rendering",
-          "the server markup validates before hydration": "gap: server rendering",
-          "controls work after hydrating late": "gap: server rendering"
+          "form controls hydrate without mismatches": "unrelated: is about Checkbox",
+          "form controls with values hydrate without mismatches": "unrelated: is about Radio Group",
+          "the server markup submits the defaults before hydration": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "the server markup validates before hydration": "inapplicable: Contract has no form element, so form submission, reset, required and constraint validation do not exist",
+          "controls work after hydrating late": {
+            "tests": [
+              "Server markup of Checkbox and Switch names each by its label and checks the checked one, and has the roles and states of the browser's build",
+              "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+            ],
+            "inapplicable": "Contract has no form element, so form submission, reset, required and constraint validation do not exist"
+          }
         },
         "tests/specs/switch.spec.ts": {
           "starts in its default state": [
@@ -22433,7 +22844,9 @@
         "Switch pages have no layout finding at the largest text size",
         "Largest text size: the forms page with its switches has no layout finding",
         "WebKit: switch and its label turn on once per touch tap, mouse click and script click",
-        "WebKit: switch whose caller refuses the change stays on after a click and Space"
+        "WebKit: switch whose caller refuses the change stays on after a click and Space",
+        "Server markup of Checkbox and Switch names each by its label and checks the checked one, and has the roles and states of the browser's build",
+        "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
       ],
       "include": [
         "tests/docs/switch.spec.ts: every switch example works in react",
@@ -22484,8 +22897,10 @@
           "roving items select on the tab stop › tabs select on the selected tab too": "inapplicable: tests the JavaScript primitive's internal API, which a Contract component does not expose"
         },
         "packages/core/test/server-kept-work.test.ts": {
-          "an instance made on a server attaches no controller": "gap: server rendering",
-          "checkServer passes tabs in plain Node": "gap: server rendering"
+          "an instance made on a server attaches no controller": "gap: a controller",
+          "checkServer passes tabs in plain Node": [
+            "Server markup of Tabs selects the caller's tab, or with none the first enabled one, shows its panel alone, and has the roles, tab stops and states of the browser's build"
+          ]
         },
         "packages/core/test/slot-types.test.ts": {
           "slot names are typed, features included": "inapplicable: checks the JavaScript primitive's TypeScript types"
@@ -22503,8 +22918,8 @@
           "a tab rendered as a link drops the button type once it binds, and a button keeps it": "gap: tabs rendered as links"
         },
         "packages/core/test/tabs-streamed-default.test.ts": {
-          "a default tab the server streamed in keeps the selection until it hydrates": "gap: server rendering",
-          "without the default's tab in the page, the first tab stands in": "gap: server rendering"
+          "a default tab the server streamed in keeps the selection until it hydrates": "inapplicable: tests the JavaScript primitive binding to markup a server streamed in before it, where Exact's app takes over the markup its own server rendered",
+          "without the default's tab in the page, the first tab stands in": "inapplicable: tests the JavaScript primitive binding to markup a server streamed in before it, where Exact's app takes over the markup its own server rendered"
         },
         "packages/core/test/tabs.test.ts": {
           "keys › horizontal lists use left and right, mirrored in right-to-left layouts": [
@@ -22867,10 +23282,15 @@
           "announcements while using the tabs with a keyboard": "inapplicable: needs a screen reader or its spoken log, which the Exact driver lacks"
         },
         "tests/specs/tabs.ssr.spec.ts": {
-          "tabs hydrate without mismatches": "gap: server rendering",
-          "without a default value, the server renders the first enabled tab selected": "gap: server rendering",
-          "the indicator is in place after hydration": "gap: server rendering",
-          "tabs with kept panels hydrate without mismatches": "gap: server rendering"
+          "tabs hydrate without mismatches": [
+            "Server markup of Tabs selects the caller's tab, or with none the first enabled one, shows its panel alone, and has the roles, tab stops and states of the browser's build",
+            "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
+          ],
+          "without a default value, the server renders the first enabled tab selected": [
+            "Server markup of Tabs selects the caller's tab, or with none the first enabled one, shows its panel alone, and has the roles, tab stops and states of the browser's build"
+          ],
+          "the indicator is in place after hydration": "gap: an indicator",
+          "tabs with kept panels hydrate without mismatches": "gap: panels kept mounted while hidden"
         },
         "tests/specs/web-lifecycle.spec.ts": {
           "a part whose button arrives later binds it": "inapplicable: tests the custom elements of the web-components adapter",
@@ -22915,7 +23335,9 @@
         "Tabs select a tab that takes focus after a right click on it",
         "WebKit: tabs select a tab that takes focus after a right click on it",
         "Tabs values with spaces and percent signs still make valid ID references",
-        "ID parts: idPart answers as upstream's over every value in the recorded corpus, every character it encodes included, and no two values share a part"
+        "ID parts: idPart answers as upstream's over every value in the recorded corpus, every character it encodes included, and no two values share a part",
+        "Server markup of Tabs selects the caller's tab, or with none the first enabled one, shows its panel alone, and has the roles, tab stops and states of the browser's build",
+        "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
       ],
       "include": [
         "tests/docs/tabs.spec.ts: every tabs example works in react",
@@ -23180,10 +23602,18 @@
           }
         },
         "tests/specs/form.ssr.spec.ts": {
-          "text fields hydrate without mismatches": "gap: server rendering",
-          "errors from the server hydrate without mismatches": "gap: server rendering",
-          "the server markup shows errors from the server before hydration": "gap: server rendering",
-          "the server markup names fields and groups before hydration": "gap: server rendering",
+          "text fields hydrate without mismatches": "unrelated: is about Input",
+          "errors from the server hydrate without mismatches": "unrelated: is about Input",
+          "the server markup shows errors from the server before hydration": [
+            "Server markup of Field names each field by its label, describes it by its hint and an error from the server, marks that field invalid, and has the roles and states of the browser's build",
+            "Server markup of TextareaField names the textarea, describes it by its hint and its error, marks it invalid, and has the roles and states of the browser's build"
+          ],
+          "the server markup names fields and groups before hydration": {
+            "tests": [
+              "Server markup of Field names each field by its label, describes it by its hint and an error from the server, marks that field invalid, and has the roles and states of the browser's build"
+            ],
+            "gap": "field sets"
+          },
           "a disabled fieldset disables its controls before hydration": "gap: disabling by a field set"
         },
         "tests/specs/textarea.spec.ts": {
@@ -23269,7 +23699,9 @@
         "Textarea pages have no layout finding at the largest text size",
         "Largest text size: the textarea states page has no layout finding",
         "WebKit: textarea with auto resize grows with its text, stops and scrolls at its max height, shrinks back and keeps its minimum height",
-        "WebKit: textarea with the enter shortcut submits on Enter and starts a new line on Shift+Enter"
+        "WebKit: textarea with the enter shortcut submits on Enter and starts a new line on Shift+Enter",
+        "Server markup of Field names each field by its label, describes it by its hint and an error from the server, marks that field invalid, and has the roles and states of the browser's build",
+        "Server markup of TextareaField names the textarea, describes it by its hint and its error, marks it invalid, and has the roles and states of the browser's build"
       ],
       "include": [
         "tests/docs/textarea.spec.ts: every textarea example works in react",
@@ -23403,7 +23835,9 @@
           "roving items select on the tab stop › timeline items, whose inner parts hear none of it": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation"
         },
         "packages/core/test/server-references.test.ts": {
-          "a timeline item is named by its title in the server's HTML": "gap: server rendering",
+          "a timeline item is named by its title in the server's HTML": [
+            "Server markup of Timeline is one list with one tab stop, its current step and each item named by its title, and has the roles, tab stops and states of the browser's build"
+          ],
           "a timeline item without a title points at none once it binds": {
             "tests": [
               "Timeline writes no empty reference: an event without a title, a time or a description points only at parts in the page, and is named and described by the text it has"
@@ -23437,7 +23871,7 @@
             "Timeline is a list named Order history of one list item for each event",
             "TimelineFeed is a feed named Order history of one article for each event, not busy until told"
           ],
-          "timeline › the first item holds the tab stop before items bind": "gap: server rendering",
+          "timeline › the first item holds the tab stop before items bind": "inapplicable: tests the JavaScript primitive before its items bind, a state Exact's server markup does not have: it writes each item's tab stop where the items render, on the current event",
           "timeline › the current item says it's the current step": {
             "tests": [
               "Timeline marks the current event as the current step"
@@ -23720,8 +24154,13 @@
           ]
         },
         "tests/specs/timeline.ssr.spec.ts": {
-          "the timeline hydrates without mismatches and works": "gap: server rendering",
-          "the server renders a list with exactly one tab stop and the current step": "gap: server rendering"
+          "the timeline hydrates without mismatches and works": [
+            "Server markup of Timeline is one list with one tab stop, its current step and each item named by its title, and has the roles, tab stops and states of the browser's build",
+            "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
+          ],
+          "the server renders a list with exactly one tab stop and the current step": [
+            "Server markup of Timeline is one list with one tab stop, its current step and each item named by its title, and has the roles, tab stops and states of the browser's build"
+          ]
         }
       },
       "tests": [
@@ -23752,7 +24191,9 @@
         "Timeline and TimelineFeed focus, Tab stop and prevented keys follow upstream's timeline over every sequence in the recorded corpus, driven through the components themselves",
         "Timeline writes no empty reference: an event without a title, a time or a description points only at parts in the page, and is named and described by the text it has",
         "TimelineFeed horizontal and right to left moves to the next article with ArrowLeft, and Page Down still moves to the next",
-        "Timeline takes Tab to the current event and moves with the arrow keys in WebKit"
+        "Timeline takes Tab to the current event and moves with the arrow keys in WebKit",
+        "Server markup of Timeline is one list with one tab stop, its current step and each item named by its title, and has the roles, tab stops and states of the browser's build",
+        "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
       ],
       "include": [
         "tests/docs/timeline.spec.ts: every timeline example works in react",
@@ -24523,8 +24964,11 @@
           "announcements while reaching a toast with F6 and leaving it": "inapplicable: needs a screen reader or its spoken log, which the Exact driver lacks"
         },
         "tests/specs/toast.ssr.spec.ts": {
-          "the region hydrates without mismatches, then shows toasts": "gap: server rendering",
-          "the overlay host hydrates without mismatches, then shows toasts": "gap: server rendering"
+          "the region hydrates without mismatches, then shows toasts": [
+            "Server markup of ToastRegion has its region and its live regions, empty, and the roles and states of the browser's build",
+            "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
+          ],
+          "the overlay host hydrates without mismatches, then shows toasts": "gap: an overlay host with confirm questions"
         },
         "tests/specs/vue-updates.spec.ts": {
           "a standalone item's remove button follows the item's new file": "unrelated: is about Item",
@@ -24598,7 +25042,9 @@
         "Toast focused when the caller dismisses it moves focus to the waiting toast it reveals",
         "WebKit: toast focused when the caller adds another that pushes it out of view lets the new one expire, and one the caller dismisses hands focus to the toast it reveals",
         "WebKit: toast focused when the caller dismisses it hands focus to the next one shown",
-        "WebKit: toast announcements write three toasts added 130 ms apart one after another, and three 50 ms apart as one"
+        "WebKit: toast announcements write three toasts added 130 ms apart one after another, and three 50 ms apart as one",
+        "Server markup of ToastRegion has its region and its live regions, empty, and the roles and states of the browser's build",
+        "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
       ],
       "include": [
         "tests/docs/toast.spec.ts: every toast example works in react",
@@ -25113,8 +25559,13 @@
           }
         },
         "tests/specs/toggle.ssr.spec.ts": {
-          "toggles, groups, buttons and separators hydrate without mismatches": "gap: server rendering",
-          "the server renders one tab stop per group, on the pressed toggle": "gap: server rendering",
+          "toggles, groups, buttons and separators hydrate without mismatches": [
+            "Server markup of Toggle and ToggleGroup has one tab stop in the group, on the pressed toggle, and the roles, tab stops and states of the browser's build",
+            "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+          ],
+          "the server renders one tab stop per group, on the pressed toggle": [
+            "Server markup of Toggle and ToggleGroup has one tab stop in the group, on the pressed toggle, and the roles, tab stops and states of the browser's build"
+          ],
           "the server disables a native button, and hydration leaves it natively disabled": "unrelated: is about Button",
           "the server disables a button rendered as a link, and hydration leaves it a disabled link": "unrelated: is about Button",
           "a button rendered as a link hydrates and stays a link": "unrelated: is about Button"
@@ -25197,7 +25648,9 @@
         "Toolbar ArrowRight moves through every item, into toggle groups and out of fields",
         "Toolbar arrow keys never press a toggle, and Space and Enter do",
         "Toolbar toggle group inside it is no tab stop of its own",
-        "Toolbar toggles and toggle groups in a disabled group are disabled"
+        "Toolbar toggles and toggle groups in a disabled group are disabled",
+        "Server markup of Toggle and ToggleGroup has one tab stop in the group, on the pressed toggle, and the roles, tab stops and states of the browser's build",
+        "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
       ],
       "include": [
         "tests/docs/toggle.spec.ts: every toggle example works in react",
@@ -25349,7 +25802,7 @@
           "token ids › a token that fails to load leaves a supplied token with the id it would have generated": "gap: pending tokens and their loading state",
           "token ids › a loading token inserted with an id the value has settles itself, not the other token": "gap: pending tokens and their loading state",
           "token ids › a loading token settles itself when onValueChange replaces the value as it's inserted": "gap: pending tokens and their loading state",
-          "static markup › text that reads like the sentinel attribute stays text": "gap: server rendering"
+          "static markup › text that reads like the sentinel attribute stays text": "gap: server rendering: Exact's server render refuses a page holding the field, whose `selectionchange` handler it can't set up without a browser"
         },
         "packages/core/test/unchanged-render.test.ts": {
           "token input › does nothing when rendered again unchanged": "inapplicable: tests that a JavaScript re-render with unchanged options does no work; Contract has no re-render call"
@@ -25492,8 +25945,8 @@
           ]
         },
         "tests/specs/token-input.ssr.spec.ts": {
-          "a value with tokens shows in the server markup and hydrates without mismatches": "gap: server rendering",
-          "text typed before hydration stays, beside the tokens": "gap: server rendering"
+          "a value with tokens shows in the server markup and hydrates without mismatches": "gap: server rendering: Exact's server render refuses a page holding the field, whose `selectionchange` handler it can't set up without a browser",
+          "text typed before hydration stays, beside the tokens": "gap: server rendering: Exact's server render refuses a page holding the field, whose `selectionchange` handler it can't set up without a browser"
         },
         "tests/specs/web-lifecycle.spec.ts": {
           "a token input put back on the page renders from its state again": "inapplicable: tests the custom elements of the web-components adapter"
@@ -25649,16 +26102,18 @@
           "servers render one tab stop › the first enabled toolbar item claims it, whatever the part": {
             "tests": [
               "Toolbar Tab lands on its first item, and Tab again leaves it",
-              "Toolbar focus, tab stop, pressed toggles, field carets, followed links and reported changes follow upstream's toolbar over every event sequence in the recorded corpus"
+              "Toolbar focus, tab stop, pressed toggles, field carets, followed links and reported changes follow upstream's toolbar over every event sequence in the recorded corpus",
+              "Server markup of Toolbar has one tab stop, on its first item that takes focus, a link past a disabled button that can't take focus and is natively disabled, and the roles, tab stops and states of the browser's build"
             ],
-            "gap": "server rendering"
+            "gap": "server rendering of a toolbar that holds a text field: Exact's server render refuses a page holding the field, whose `selectionchange` handler it can't set up without a browser"
           },
           "servers render one tab stop › a disabled item that can't take focus is disabled as a button and a link, and never claims it": {
             "tests": [
               "Toolbar disabled items: a focusable one says it is disabled and its field is read only, an unfocusable one is natively disabled and the arrows pass over it",
-              "Toolbar hands its tab stop to the next item when the item focused last becomes disabled and unfocusable"
+              "Toolbar hands its tab stop to the next item when the item focused last becomes disabled and unfocusable",
+              "Server markup of Toolbar has one tab stop, on its first item that takes focus, a link past a disabled button that can't take focus and is natively disabled, and the roles, tab stops and states of the browser's build"
             ],
-            "gap": "server rendering"
+            "gap": "tabindex left out of a disabled item that can't take focus, which says tabindex -1 beside the native disabled attribute"
           }
         },
         "packages/core/test/selects.test.ts": {
@@ -26027,8 +26482,13 @@
           }
         },
         "tests/specs/toolbar.ssr.spec.ts": {
-          "the toolbar hydrates without mismatches and works": "gap: server rendering",
-          "the server renders exactly one tab stop in the toolbar, on its first item": "gap: server rendering"
+          "the toolbar hydrates without mismatches and works": [
+            "Server markup of Toolbar has one tab stop, on its first item that takes focus, a link past a disabled button that can't take focus and is natively disabled, and the roles, tab stops and states of the browser's build",
+            "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
+          ],
+          "the server renders exactly one tab stop in the toolbar, on its first item": [
+            "Server markup of Toolbar has one tab stop, on its first item that takes focus, a link past a disabled button that can't take focus and is natively disabled, and the roles, tab stops and states of the browser's build"
+          ]
         }
       },
       "tests": [
@@ -26076,7 +26536,9 @@
         "Toolbar focus, tab stop, pressed toggles, field carets, followed links and reported changes follow upstream's toolbar over every event sequence in the recorded corpus",
         "Toolbar page has no layout finding at the largest text size",
         "Toolbar vertical page has no layout finding at the largest text size",
-        "WebKit: toolbar item takes focus on a click, the arrow keys move from it and Space presses a toggle"
+        "WebKit: toolbar item takes focus on a click, the arrow keys move from it and Space presses a toggle",
+        "Server markup of Toolbar has one tab stop, on its first item that takes focus, a link past a disabled button that can't take focus and is natively disabled, and the roles, tab stops and states of the browser's build",
+        "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
       ],
       "include": [
         "tests/docs/toolbar.spec.ts: every toolbar example works in react",
@@ -26105,13 +26567,11 @@
           "tooltip › a controlled change it asked for returns true": "gap: a controller with payloads and triggers outside the tooltip"
         },
         "packages/core/test/create-popup.test.ts": {
-          "our popups on the kit › Tooltip opens at once on keyboard focus, a press closes it, and it renders on the server": {
-            "tests": [
-              "Tooltip opens at once on keyboard focus and closes when focus leaves, one at a time along a toolbar",
-              "Tooltip closes when its trigger is pressed, runs the button, and stays closed until the pointer leaves and comes back"
-            ],
-            "gap": "server rendering"
-          },
+          "our popups on the kit › Tooltip opens at once on keyboard focus, a press closes it, and it renders on the server": [
+            "Tooltip opens at once on keyboard focus and closes when focus leaves, one at a time along a toolbar",
+            "Tooltip closes when its trigger is pressed, runs the button, and stays closed until the pointer leaves and comes back",
+            "Server markup of Tooltip already describes its trigger by the closed tooltip, and has the roles and states of the browser's build"
+          ],
           "tooltips on tooltipPreset › describe their trigger, and the next opens at once while one is open, closing it": {
             "tests": [
               "Tooltip describes a trigger with a name of its own before it opens and while it is open, where it is a tooltip named by its text, and writes no open state on the trigger",
@@ -26347,7 +26807,7 @@
           }
         },
         "tests/specs/controller-shortcuts.ssr.spec.ts": {
-          "off Apple platforms › a tooltip trigger connected through a controller keeps its aria-keyshortcuts after hydration": "gap: server rendering"
+          "off Apple platforms › a tooltip trigger connected through a controller keeps its aria-keyshortcuts after hydration": "gap: a keyboard shortcut hint"
         },
         "tests/specs/hover-card.kitchen-sink.spec.ts": {
           "every kitchen sink variant opens": "unrelated: is about Hover Card"
@@ -26619,10 +27079,15 @@
           }
         },
         "tests/specs/tooltip.ssr.spec.ts": {
-          "closed tooltips hydrate without mismatches": "gap: server rendering",
-          "an open tooltip hydrates without mismatches and leaves focus alone": "gap: server rendering",
-          "server HTML already describes the trigger": "gap: server rendering",
-          "a Shortcut part in a trigger connected through a controller hydrates without mismatches, then shows the keys for this platform": "gap: server rendering"
+          "closed tooltips hydrate without mismatches": [
+            "Server markup of Tooltip already describes its trigger by the closed tooltip, and has the roles and states of the browser's build",
+            "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
+          ],
+          "an open tooltip hydrates without mismatches and leaves focus alone": "gap: open from the start",
+          "server HTML already describes the trigger": [
+            "Server markup of Tooltip already describes its trigger by the closed tooltip, and has the roles and states of the browser's build"
+          ],
+          "a Shortcut part in a trigger connected through a controller hydrates without mismatches, then shows the keys for this platform": "gap: a keyboard shortcut hint"
         },
         "tests/specs/web-popups.spec.ts": {
           "<ui-tooltip-content container> renders the open tooltip there": "gap: rendering into a container"
@@ -26668,7 +27133,9 @@
         "WebKit: tooltip on a popover trigger closes before Enter or a click opens the popover, and Tab after Enter reaches the popover's first control",
         "Tooltip that is toggleable stays closed after a press that leaves its trigger before the release, and opens and closes on its trigger's keyboard shortcut",
         "Tooltip on a link or a text area stays open on Space and while text is typed, and a toggleable one follows its trigger's activation rather than the press",
-        "WebKit: tooltip on a link or a text area stays open on Space and while text is typed, and a toggleable one follows its trigger's activation rather than the press"
+        "WebKit: tooltip on a link or a text area stays open on Space and while text is typed, and a toggleable one follows its trigger's activation rather than the press",
+        "Server markup of Tooltip already describes its trigger by the closed tooltip, and has the roles and states of the browser's build",
+        "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
       ],
       "include": [
         "tests/docs/tooltip.spec.ts: every framework has the same tooltip examples",
@@ -27172,23 +27639,28 @@
           "nothing is announced elsewhere, where screen readers read the change": "inapplicable: needs a screen reader or its spoken log, which the Exact driver lacks"
         },
         "tests/specs/tree.ssr.spec.ts": {
-          "a tree hydrates without mismatches": "gap: server rendering",
-          "the server's markup has one tab stop, on the selected item": {
-            "tests": [
-              "Tree selected item takes the tab stop"
-            ],
-            "gap": "server rendering"
-          },
+          "a tree hydrates without mismatches": [
+            "Server markup of Tree has one tab stop, on the selected item, says each item's level and which items are checked, and has the roles, tab stops and states of the browser's build",
+            "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
+          ],
+          "the server's markup has one tab stop, on the selected item": [
+            "Tree selected item takes the tab stop",
+            "Server markup of Tree has one tab stop, on the selected item, says each item's level and which items are checked, and has the roles, tab stops and states of the browser's build"
+          ],
           "levels render on the server, and positions once items are in the page": {
             "tests": [
-              "Tree every item says its level"
+              "Tree every item says its level",
+              "Server markup of Tree has one tab stop, on the selected item, says each item's level and which items are checked, and has the roles, tab stops and states of the browser's build"
             ],
-            "gap": [
-              "server rendering",
-              "each item's place among its siblings (aria-posinset and aria-setsize)"
-            ]
+            "gap": "each item's place among its siblings (aria-posinset and aria-setsize)"
           },
-          "checked branches hydrate without mismatches": "gap: server rendering"
+          "checked branches hydrate without mismatches": {
+            "tests": [
+              "Server markup of Tree has one tab stop, on the selected item, says each item's level and which items are checked, and has the roles, tab stops and states of the browser's build",
+              "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
+            ],
+            "gap": "a partly checked branch exposed as mixed to assistive technology"
+          }
         },
         "tests/specs/web-templates.spec.ts": {
           "tree › items copy the template's item and label": "inapplicable: tests the custom elements of the web-components adapter",
@@ -27243,7 +27715,9 @@
         "Tree of 3,000 items with checkboxes by independent checks everything under its root with Space and unchecks it again",
         "Tree helpers visibleTreeRows, treeCheckedStates, toggleTreeChecked and subtreeEnd answer as upstream's over every generated tree in the recorded corpus",
         "Tree focus, tab stop, reported selection, expanded branches, checks and actions follow upstream's tree over every event sequence in the recorded corpus",
-        "Tree in WebKit moves with the arrow keys, expands with ArrowRight and selects on Enter"
+        "Tree in WebKit moves with the arrow keys, expands with ArrowRight and selects on Enter",
+        "Server markup of Tree has one tab stop, on the selected item, says each item's level and which items are checked, and has the roles, tab stops and states of the browser's build",
+        "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
       ],
       "include": [
         "tests/docs/tree.spec.ts: every tree example works in react",
@@ -27801,7 +28275,7 @@
           ]
         },
         "tests/specs/trigger-menu.ssr.spec.ts": {
-          "the field hydrates without mismatches and opens the menu": "gap: server rendering"
+          "the field hydrates without mismatches and opens the menu": "gap: server rendering: Exact's server render refuses a page holding the field, whose `selectionchange` handler it can't set up without a browser"
         },
         "tests/specs/wrapped-content.spec.ts": {
           "a trigger menu finds its content inside a fragment": "inapplicable: tests that the JavaScript primitive finds a part inside an element the caller wraps around it; a Contract component renders its own parts"
@@ -27870,7 +28344,9 @@
         "Waterfall calls onHighlight before it moves focus, so a caller that moves focus as it hears the highlight is overruled, as upstream's is",
         "WebKit: Waterfall mounts without a console error, moves into a cell by keys, and moves focus to a span collapsed by its indicator or by its caller around the focused row",
         "Waterfall leaves focus alone through two collapses that follow focus leaving for nothing: a collapse around Beta, then one around Alpha, after focus left Gamma for the page",
-        "A plain Waterfall bundle carries no header row, axis, ticks or marks, and the waterfall works in it"
+        "A plain Waterfall bundle carries no header row, axis, ticks or marks, and the waterfall works in it",
+        "Server markup of Waterfall has one tab stop, on the selected row, each row's level, bar size and bar label, and the roles, tab stops and states of the browser's build",
+        "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
       ],
       "include": [
         "tests/docs/waterfall.spec.ts: every waterfall example works in react",
@@ -28096,23 +28572,22 @@
           ]
         },
         "tests/specs/waterfall.ssr.spec.ts": {
-          "a waterfall hydrates without mismatches": "gap: server rendering",
-          "the server's markup has one tab stop, on the selected row": {
-            "tests": [
-              "Waterfall selected from the start holds the Tab stop on the selected row, and has no accessibility findings with nested spans expanded, a span selected and a cell focused"
-            ],
-            "gap": "server rendering"
-          },
+          "a waterfall hydrates without mismatches": [
+            "Server markup of Waterfall has one tab stop, on the selected row, each row's level, bar size and bar label, and the roles, tab stops and states of the browser's build",
+            "Server lists page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each list, menu, tree, tab set, panel, pager and carousel then works"
+          ],
+          "the server's markup has one tab stop, on the selected row": [
+            "Waterfall selected from the start holds the Tab stop on the selected row, and has no accessibility findings with nested spans expanded, a span selected and a cell focused",
+            "Server markup of Waterfall has one tab stop, on the selected row, each row's level, bar size and bar label, and the roles, tab stops and states of the browser's build"
+          ],
           "levels, positions, bars and their labels render on the server": {
             "tests": [
               "Waterfall is a treegrid named by its label whose spans start collapsed, with only the top-level rows showing, each with its level and whether it expands",
               "Waterfall each row places its bar as a share of the range, and a range of the caller's moves every bar",
-              "Waterfall each bar tells screen readers when its span starts and how long it lasts"
+              "Waterfall each bar tells screen readers when its span starts and how long it lasts",
+              "Server markup of Waterfall has one tab stop, on the selected row, each row's level, bar size and bar label, and the roles, tab stops and states of the browser's build"
             ],
-            "gap": [
-              "server rendering",
-              "each row's place among its siblings (aria-posinset and aria-setsize)"
-            ]
+            "gap": "each row's place among its siblings (aria-posinset and aria-setsize)"
           }
         },
         "tests/docs/waterfall.spec.ts": {
@@ -28537,12 +29012,15 @@
         "Roving page has no layout finding at the largest text size",
         "WebKit: roving focus moves with the arrows, waits for an item that renders by the next task and focuses it",
         "Spatial focus moves Down from A to C, the nearest card below, and Right from C to B",
-        "WebKit: spatial focus moves Down from A to C and Right from C to B by where the cards are drawn"
+        "WebKit: spatial focus moves Down from A to C and Right from C to B by where the cards are drawn",
+        "Roving focus and grid focus on a page rendered for each request give exactly one tab stop each in the page's markup: the first tag, and the first seat that isn't taken",
+        "Roving focus and grid focus served by render.mjs --serve keep one tab stop each from the browser's first sight of them through the app's takeover, keep the focus taken before it, and then move with the arrow keys"
       ],
       "upstream": {
         "packages/core/test/building-blocks.test.ts": {
           "createRovingFocus › before items bind, one item claims the stop, so server markup has one": [
-            "Roving focus gives exactly one item the tab stop from the first render: the first enabled one, or the chosen one"
+            "Roving focus gives exactly one item the tab stop from the first render: the first enabled one, or the chosen one",
+            "Roving focus and grid focus on a page rendered for each request give exactly one tab stop each in the page's markup: the first tag, and the first seat that isn't taken"
           ],
           "createRovingFocus › once items bind, the stop goes to the preferred item, and follows focus": [
             "Roving focus puts the stop on the preferred item, and moves it with focus",
@@ -28690,7 +29168,9 @@
         "WebKit: grid focus moves by row and column, skips a taken seat and reaches the grid's corner with Control+End",
         "Grid focus moves the tab stop when the disabled cells of a mounted grid change, and the arrows start from the new stop",
         "Grid focus arrows start from the seat a press made active",
-        "Cell range keeps every cell's marks current through each change in a sequence of ranges, so no cell misses one"
+        "Cell range keeps every cell's marks current through each change in a sequence of ranges, so no cell misses one",
+        "Roving focus and grid focus on a page rendered for each request give exactly one tab stop each in the page's markup: the first tag, and the first seat that isn't taken",
+        "Roving focus and grid focus served by render.mjs --serve keep one tab stop each from the browser's first sight of them through the app's takeover, keep the focus taken before it, and then move with the arrow keys"
       ],
       "upstream": {
         "packages/core/test/editor-blocks.test.ts": {
@@ -28893,7 +29373,10 @@
         "Typeahead isTypeaheadKey and labelOf answer as upstream's over every key and label in the recorded corpus",
         "Typeahead page exposes each list as a listbox of named options with one tab stop, and has no findings",
         "Typeahead page has no layout finding at the largest text size",
-        "WebKit: typeahead steps through matches with a repeated letter and starts over after the timeout"
+        "WebKit: typeahead steps through matches with a repeated letter and starts over after the timeout",
+        "Typeahead over 16,000 items whose labels hold runs of whitespace finds the last with Z, wraps to the first with I, and steps on with I again, within Exact's evaluation budget",
+        "Typeahead in the README's example, labels worked out in the key's action, over 12,000 items whose labels hold runs of whitespace, follows Z, I and I again pressed as real keys, within Exact's evaluation budget",
+        "Typeahead with labels worked out once around the items, over 16,000 items whose labels hold runs of whitespace, follows Z, I and I again pressed as real keys, within Exact's evaluation budget"
       ],
       "upstream": {
         "packages/core/test/typeahead.test.ts": {
@@ -28902,7 +29385,7 @@
               "Typeahead helpers answer upstream's examples: case, other scripts, repeated letters, the start after the current item, a longer prefix, no highlight, a third press and Space",
               "Typeahead matches, current items and active searches follow upstream's createTypeahead over every key sequence in the recorded corpus"
             ],
-            "gap": "folding accents as the user's language does"
+            "gap": "folding accents and the letters the user's language treats alike, which needs `Intl.Collator` at base sensitivity, or at least `normalize`, neither of which Contract has"
           },
           "typeahead › matches non-Latin scripts": [
             "Typeahead helpers answer upstream's examples: case, other scripts, repeated letters, the start after the current item, a longer prefix, no highlight, a third press and Space",
@@ -29006,7 +29489,9 @@
         "WebKit: input history brings back the newest command with ArrowUp and the draft with ArrowDown",
         "Input history follows a message removed while the arrow could not move, and brings it back again once it returns",
         "Input history leaves the keys to a menu open on the textarea",
-        "Input history keyed by 10,000 entries follows a new entry with edits kept"
+        "Input history keyed by 10,000 entries follows a new entry with edits kept",
+        "Input history brings back lists of tokens kept as text, prevents the arrows it acts on, and after starting over leaves ArrowDown alone",
+        "Input history tokens: the Enter that confirms an input method's candidate adds no token and stays with the input method, and the Enter after the commit adds it"
       ],
       "upstream": {
         "packages/core/test/input-history.test.ts": {
@@ -29058,12 +29543,9 @@
           "createInputHistory in a textarea › leaves the keys to a menu open on the textarea, which marks it with data-open": [
             "Input history leaves the keys to a menu open on the textarea"
           ],
-          "createInputHistory with any value › steps through lists of tokens where its own edge says so": {
-            "tests": [
-              "Input history recalls, edits kept, refused writes, entries made again by key and resets follow upstream's createInputHistory over every sequence in the recorded corpus"
-            ],
-            "gap": "entries that are not text, such as lists of tokens"
-          },
+          "createInputHistory with any value › steps through lists of tokens where its own edge says so": [
+            "Input history brings back lists of tokens kept as text, prevents the arrows it acts on, and after starting over leaves ArrowDown alone"
+          ],
           "entries with keys › values made again from the same messages keep their place, and a new one doesn't move it": [
             "Input history keeps the message it brought back in place when messages made again by key change around it",
             "Input history recalls, edits kept, refused writes, entries made again by key and resets follow upstream's createInputHistory over every sequence in the recorded corpus",
@@ -29777,7 +30259,8 @@
         "Colour scheme recipe starts a new page of the app in the kept scheme, from Exact's script in the head",
         "Preferences pages have no findings, and no layout finding at the largest text size",
         "Colour scheme recipe on a page rendered for each request follows the system, read as light without the browser's hint",
-        "Colour scheme recipe on a page rendered for each request takes the system preference from the browser's hint, and keeps a chosen default"
+        "Colour scheme recipe on a page rendered for each request takes the system preference from the browser's hint, and keeps a chosen default",
+        "Colour scheme recipe on a page rendered for each request and served by render.mjs --serve shows the scheme the server drew, then takes the browser's own preference once the app starts"
       ],
       "upstream": {
         "packages/core/test/color-scheme-server.test.ts": {
@@ -29835,9 +30318,9 @@
           "primitives render the preseeded state, then follow the color scheme once a part binds": {
             "tests": [
               "Colour scheme recipe on a page rendered for each request takes the system preference from the browser's hint, and keeps a chosen default",
-              "Colour scheme recipe follows the browser's preference while the choice is system, and shows it"
+              "Colour scheme recipe follows the browser's preference while the choice is system, and shows it",
+              "Colour scheme recipe on a page rendered for each request and served by render.mjs --serve shows the scheme the server drew, then takes the browser's own preference once the app starts"
             ],
-            "gap": "the browser's own preference taking over from the hint a page rendered for the request was drawn with, once the app starts in the browser: not run, since the checks render that page on the server apart from a browser",
             "inapplicable": "keeps a primitive's store in step through follow, where a Contract component reads the root's state directly"
           },
           "reads a saved choice back once something subscribes, with the reason restore": {

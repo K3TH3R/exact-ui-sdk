@@ -77,8 +77,9 @@ for (const key of ['a', 'A', ' ', '1', 'Enter', 'ArrowDown', 'Ж', '😀', 'é',
 const labelRows = [];
 const PIECES = ['Copy', ' ', '  ', '\t', '\n', 'now', 'Delete', '⌘C', '', 'a b', ' '];
 const BREAKS = [...PIECES, '\r', '\r\n', '\f', '\r\r', 'Paste'];
-while (labelRows.length < 140) {
-  const text = Array.from({ length: int(0, 5) }, () => pick(labelRows.length < 80 ? PIECES : BREAKS)).join('');
+const SPACES = [...PIECES, '\v', '\u1680', '\u2000', '\u2003', '\u2007', '\u200a', '\u2028', '\u2029', '\u202f', '\u205f', '\u3000', '\ufeff', '\u200b', '\u0085', '\u180e'];
+while (labelRows.length < 200) {
+  const text = Array.from({ length: int(0, 5) }, () => pick(labelRows.length < 80 ? PIECES : labelRows.length < 140 ? BREAKS : SPACES)).join('');
   const aria = pick(['', 'Delete', 'Close dialog']);
   const el = { childNodes: [], getAttribute: (name) => (name === 'aria-label' && aria ? aria : null) };
   globalThis.document = { createTreeWalker: () => { let done = false; return { nextNode: () => (done ? false : (done = true)), currentNode: { textContent: text, parentElement: { closest: () => null } } }; } };

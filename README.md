@@ -59,7 +59,6 @@ Not implemented in `Field`:
 - required marking
 - custom rendering
 - data attributes
-- server rendering
 - errors routed by field name
 - a read-only field
 - input types other than text
@@ -82,7 +81,7 @@ Not implemented in `Button`:
 - rendering as a link
 - rendering as another element
 - an icon beside the label
-- server rendering
+- aria-disabled left out of a natively disabled button: it says aria-disabled true beside the native attribute
 - disabling by a field set
 
 ## Show a person's picture
@@ -127,7 +126,6 @@ Not implemented in `Avatar`:
 - rendering as a button or another element
 - custom rendering
 - data attributes
-- server rendering
 - a `debug` option that logs each change
 
 ## Explain a control on hover and focus
@@ -187,7 +185,6 @@ Not implemented in `Tooltip`:
 - rendering into a container
 - custom rendering
 - data attributes
-- server rendering
 - development warnings about its trigger
 - a `debug` option that logs each change
 
@@ -244,7 +241,6 @@ Not implemented in `HoverCard`:
 - rendering into a container
 - custom rendering
 - data attributes
-- server rendering
 
 ## Label a control
 
@@ -274,7 +270,6 @@ Not implemented in `Label`:
 - toggling a checkbox or switch from its label
 - wrapping a control inside a label
 - data attributes
-- server rendering
 
 Not implemented in `Input`:
 
@@ -288,7 +283,6 @@ Not implemented in `Input`:
 - custom rendering
 - right-to-left layout
 - data attributes
-- server rendering
 - disabling by a field set
 
 ## Write several lines
@@ -328,7 +322,6 @@ Not implemented in `Textarea`:
 - cancelable changes
 - custom rendering
 - data attributes
-- server rendering
 - a `debug` option that logs each change
 
 ## Enter a number
@@ -409,7 +402,6 @@ Not implemented in `NumberInput`:
 - custom rendering
 - data attributes
 - aria-disabled written false, rather than left out, on a step button that can step
-- server rendering
 
 ## Choose a value on a track
 
@@ -460,7 +452,6 @@ Not implemented in `Slider`:
 - disabling by a field set
 - custom rendering
 - data attributes
-- server rendering
 
 ## Enter a password
 
@@ -493,7 +484,6 @@ Not implemented in `PasswordInput`:
 - disabling by a field set
 - custom rendering
 - data attributes
-- server rendering
 
 ## Enter a one-time code
 
@@ -528,7 +518,7 @@ Not implemented in `OTPInput`:
 - data attributes
 - password-manager badge spacing
 - right-to-left arrows
-- server rendering
+- server rendering: Exact's server render refuses a page holding the field, whose `selectionchange` handler it can't set up without a browser
 - undo after a paste
 - a partial paste into a non-empty code that no browser insertion follows
 - disabling by a field set
@@ -610,7 +600,6 @@ Not implemented in `Dialog`:
 - hiding with a covered route
 - custom rendering
 - data attributes
-- server rendering
 - Tab and Shift+Tab wrapping straight between the last control and the first
 - keeping focus in the dialog when its focused control is disabled or removed
 - a positive tabindex in the dialog's Tab order
@@ -690,7 +679,6 @@ Not implemented in `Drawer`:
 - hiding with a covered route
 - custom rendering
 - data attributes
-- server rendering
 
 ## Edit something beside its trigger
 
@@ -754,7 +742,6 @@ Not implemented in `Popover`:
 - hiding with a covered route
 - custom rendering
 - data attributes
-- server rendering
 - a `debug` option that logs each change
 - anchoring to an element other than the trigger
 - open-change reasons and return values
@@ -812,7 +799,7 @@ Not implemented in `Menu`:
 - rendering into a container
 - custom rendering and links
 - data attributes
-- server rendering
+- the menuitem role on a plain item in a page rendered on the server: Exact's host gives the item its role once the app starts, while the menu is still closed
 - a `debug` option that logs each change
 
 ## Choose an action from a menu bar
@@ -857,12 +844,13 @@ Not implemented in `Menubar`:
 - entrance and exit animations
 - custom rendering
 - data attributes
-- server rendering
+- the menuitem role on a plain item in a page rendered on the server: Exact's host gives the item its role once the app starts, while the menu is still closed
+- a shortcut written with `Mod` in a page rendered on the server: Exact writes its aria-keyshortcuts once the browser gives its platform, after the app starts
 - a `debug` option that logs each change
 
 ## Navigate a site from a menu of links
 
-`NavigationMenu` is a navigation landmark named by `label` holding a list of the top-level `NavigationMenuItem`s of a site, as upstream's disclosure navigation is: an item with `links` is a native button that opens a panel of those links, saying whether its panel is expanded and, while it is, which panel it controls, and an item without `links` is a plain link to its `href`. Nothing in it is a menu: no element takes the `menu` or `menuitem` role, so Tab reaches every trigger and top-level link in order. A panel is a `popover="manual"` in the page from the first render, out of sight while closed, shown with its trigger as its `source`, so it follows its trigger in the Tab order: Tab from an open trigger moves into its panel, Shift+Tab from its first link returns to the trigger, Tab past its last link moves on to the next item, and Shift+Tab from the item after an open panel goes back into it. A link that is the current page, a `NavigationMenuLink` or an item with `current`, says so with `aria-current="page"`. At the largest text size Exact's layout pass reports an open panel's links as overlapping the page beneath them; that is the top layer laid over the page, as a popover is meant to be, and the checks find instead that the open panel and each of its links lie inside the window and are the element at their centre, so a press reaches them, for NavigationMenu's panels and NestedNavigationMenu's alike.
+`NavigationMenu` is a navigation landmark named by `label` holding a list of the top-level `NavigationMenuItem`s of a site, as upstream's disclosure navigation is: an item with `links` is a native button that opens a panel of those links, saying whether its panel is expanded, only while the panel is shown, and, while it is open, which panel it controls, and an item without `links` is a plain link to its `href`. Nothing in it is a menu: no element takes the `menu` or `menuitem` role, so Tab reaches every trigger and top-level link in order. A panel is a `popover="manual"` in the page from the first render, out of sight while closed, shown with its trigger as its `source`, so it follows its trigger in the Tab order: Tab from an open trigger moves into its panel, Shift+Tab from its first link returns to the trigger, Tab past its last link moves on to the next item, and Shift+Tab from the item after an open panel goes back into it. A link that is the current page, a `NavigationMenuLink` or an item with `current`, says so with `aria-current="page"`. At the largest text size Exact's layout pass reports an open panel's links as overlapping the page beneath them; that is the top layer laid over the page, as a popover is meant to be, and the checks find instead that the open panel and each of its links lie inside the window and are the element at their centre, so a press reaches them, for NavigationMenu's panels and NestedNavigationMenu's alike.
 
 The pointer resting on a trigger opens its panel after `delay` milliseconds, upstream's default being 50, and leaves focus where it was; within 300 ms of the last panel closing the next one opens at once, as upstream's does. While a panel is open, the pointer moving onto another trigger switches panels at once, unless it is crossing that trigger on its way to the open panel: from where it left the open trigger, a move toward the panel inside the triangle that spans the panel's near edge keeps the panel, and resting there for 300 ms switches, as upstream's safe area does. The pointer leaving both the trigger and its panel, or any other trigger of the menu it crossed on the way, closes a panel it opened after `closeDelay` milliseconds, 0 for at once, the pointer moving into the panel keeps it open, and the panel stays open while focus is inside it. A click on a trigger opens its panel and a second closes it; a click on a trigger whose panel the pointer opened keeps it open from then on. Enter and Space on a trigger toggle its panel and leave focus on the trigger. `openOnHover` false opens panels on a press alone. A press anywhere outside the menu closes the open panel, which the caller hears as for a hover card below, and focus moving out of the navigation closes it too; Escape closes it wherever focus is, returning focus to its trigger when it was inside the panel, though not while a text field outside the menu has focus, as the [Notifications](../knowledge/exact.md) entry says of `aria-keyshortcuts`, and a panel the pointer opened stays closed while the pointer rests on its trigger. A disabled item's trigger is natively disabled: it opens nothing, takes no focus and the arrow keys pass it by; a disabled item without links is a `text` with the `link` role and `aria-disabled`.
 
@@ -934,7 +922,7 @@ Not implemented in `NavigationMenu`:
 - rendering into a container
 - data attributes
 - custom rendering
-- server rendering
+- a panel open from the start shown before the app runs: a page rendered on the server holds every panel closed, its trigger saying it is collapsed, until the app opens it
 
 ## Choose one option
 
@@ -965,7 +953,6 @@ Not implemented in `RadioGroup`:
 - radios with content beyond a label and a description
 - custom rendering
 - data attributes
-- server rendering
 - a `debug` option that logs each change
 - checking an option by a press on its description, which upstream's choice cards do
 
@@ -999,7 +986,6 @@ Not implemented in `SegmentedControl`:
 - disabling by a field set
 - custom rendering
 - data attributes
-- server rendering
 
 ## Rate something
 
@@ -1031,7 +1017,6 @@ Not implemented in `Rating`:
 - disabling by a field set
 - custom rendering
 - data attributes
-- server rendering
 
 ## Choose one option from a list
 
@@ -1091,7 +1076,6 @@ Not implemented in `Select`:
 - focus return beyond the select
 - rendering into a container
 - data attributes
-- server rendering
 - a `debug` option that logs each change
 
 ## Choose from a list that stays in view
@@ -1164,7 +1148,6 @@ Not implemented in `Listbox`:
 - focus kept by typing to an option far out of the page of a virtualized list whose labels wrap onto a second line, where focus can fall to the page, in Chromium and WebKit 2388, at c7111804 and at the current pin
 - custom rendering
 - data attributes
-- server rendering
 - a `debug` option that logs each change
 
 ## Choose from a long list
@@ -1499,7 +1482,6 @@ Not implemented in `Pagination`:
 - the steps' and ellipses' own content
 - data attributes
 - custom rendering
-- server rendering
 
 ## Browse items in a tree
 
@@ -1554,7 +1536,6 @@ Not implemented in `Tree`:
 - moving focus to a branch the caller collapses around the focused item
 - custom rendering
 - data attributes
-- server rendering
 - a `debug` option that logs each change
 
 ## Work with a tree's shape
@@ -1655,7 +1636,6 @@ Not implemented in `Waterfall`:
 - a controller; the caller changes its own value and expanded spans, with waterfallBranches and waterfallAncestors
 - the text direction read from the page, where the caller passes it
 - custom rendering
-- server rendering
 - defaultValue and defaultExpanded, where the caller holds both
 - Page Up and Page Down moving by what the scroller around the rows shows; the caller passes `pageSize`, 10 rows by default
 - upstream's IDs, which encode a value with its `idPart`, where these use `encodeURIComponent`
@@ -1752,7 +1732,6 @@ Not implemented in `Combobox`:
 - sheet presentation
 - custom rendering
 - data attributes
-- server rendering
 - a `debug` option that logs each change
 - an input inside the popup, opened by a button that shows the chosen label
 
@@ -1820,7 +1799,6 @@ Not implemented in `Autocomplete`:
 - sheet presentation
 - custom rendering
 - data attributes
-- server rendering
 - a `debug` option that logs each change
 - a callback once the list has finished opening or closing
 - the highlighted suggestion reported to the caller
@@ -1901,7 +1879,7 @@ Not implemented in `Command`:
 - a development warning for two commands with one value
 - custom rendering
 - data attributes
-- server rendering
+- a shortcut written with `Mod` in a page rendered on the server: Exact writes its aria-keyshortcuts once the browser gives its platform, after the app starts
 - a `debug` option that logs each change
 
 Not implemented in `fuzzyScore`:
@@ -1984,7 +1962,7 @@ Not implemented in `TriggerMenu`:
 - marks on the text that matched
 - custom rendering
 - data attributes
-- server rendering
+- server rendering: Exact's server render refuses a page holding the field, whose `selectionchange` handler it can't set up without a browser
 - a `debug` option that logs each change
 - a callback once the list has finished opening or closing
 
@@ -2057,7 +2035,7 @@ Not implemented in `TokenInput`:
 - disabling by a field set
 - custom rendering
 - data attributes
-- server rendering
+- server rendering: Exact's server render refuses a page holding the field, whose `selectionchange` handler it can't set up without a browser
 
 Not implemented in `TokenInputMenu`, beyond those of `TokenInput` and `TriggerMenu`:
 
@@ -2114,7 +2092,6 @@ Not implemented in `Checkbox`:
 - disabling by a field set
 - custom rendering
 - data attributes
-- server rendering
 - a `debug` option that logs each change
 
 ## Turn a setting on or off
@@ -2145,7 +2122,6 @@ Not implemented in `Switch`:
 - disabling by a field set
 - custom rendering
 - data attributes
-- server rendering
 - a `debug` option that logs each change
 - aria-busy while the caller saves a change
 
@@ -2189,7 +2165,6 @@ Not implemented in `Toggle`:
 - aria-disabled written false, rather than left out, on enabled toggles
 - custom rendering
 - data attributes
-- server rendering
 - a `debug` option that logs each change
 
 ## Group controls in a toolbar
@@ -2237,7 +2212,8 @@ Not implemented in `Toolbar`:
 - toolbars of more than 4,500 items, of more than 3,000 in groups of four, or with more than 3,000 toggles pressed in one group
 - custom rendering
 - data attributes
-- server rendering
+- server rendering of a toolbar that holds a text field: Exact's server render refuses a page holding the field, whose `selectionchange` handler it can't set up without a browser
+- tabindex left out of a disabled item that can't take focus, which says tabindex -1 beside the native disabled attribute
 - a `debug` option that logs each change
 - a link press its caller handles in place of following the link
 
@@ -2280,7 +2256,6 @@ Not implemented in `Tabs`:
 - scrolling a tab selected from outside into view
 - custom rendering
 - data attributes
-- server rendering
 - a `debug` option that logs each change
 
 ## Show and hide a panel
@@ -2320,7 +2295,6 @@ Not implemented in `Collapsible`:
 - disabling by a field set
 - custom rendering
 - data attributes
-- server rendering
 - a `debug` option that logs each change
 
 ## Show and hide sections
@@ -2368,7 +2342,6 @@ Not implemented in `Accordion`:
 - disabling by a field set
 - custom rendering
 - data attributes
-- server rendering
 - a `debug` option that logs each change
 
 ## Show a task's progress
@@ -2398,7 +2371,6 @@ Not implemented in `Progress`:
 - the --progress-value CSS variable
 - custom rendering
 - data attributes
-- server rendering
 
 ## Show a measurement
 
@@ -2424,7 +2396,6 @@ Not implemented in `Meter`:
 - the --meter-value CSS variable
 - custom rendering
 - data attributes
-- server rendering
 
 ## Show a sequence of events
 
@@ -2456,7 +2427,6 @@ Not implemented in `Timeline`:
 - development warnings about an unnamed feed
 - data attributes
 - custom rendering
-- server rendering
 
 ## Show slides one page at a time
 
@@ -2504,7 +2474,7 @@ Each change reaches the caller as the next record, in the order upstream's callb
 
 `Carousel(value, label)` is the region around the parts, named by `label`, writing `--carousel-progress` and `--carousel-interval` on itself; `RotatingCarousel(value, label, onMeasure, onPlayingChange)` is the same root for a rotating carousel, which pauses rotation while the pointer is over it or it is out of view, by `intersect=`, and stops it, with the reason `"focus-in"`, when keyboard focus moves into it from outside, where a press inside it that moved focus stands for a pointer. `CarouselPlayToggle(id, label, value, onPlayingChange)` starts and stops rotation (`"toggle-press"`), and its content, such as `text (featured.playing ? "Stop slide rotation" : "Start slide rotation")`, says which; the slides are a polite live region only while not rotating, as the carousel pattern asks. Rotation needs a timer, which Exact refuses to a component under a `for`, so `CarouselRotation(carousels, onRotate)`, outside any `for`, keeps one clock for a list of carousels, as `TooltipGroup` does for tooltips: each rotating carousel gets its full `interval` on each page, a pause keeps the time left on the page, pauses stack (the pointer over it, the page hidden, out of view and a finger or a drag on it), and when the time is up `onRotate(index, next, change)` hands the caller the next page of carousel `index`, wrapping, with the reason `"timeout"`, in the first display frame at or after the due time; a caller with one carousel passes `[featured]`. `CarouselPrevious(id, label, value, onPageChange, onPlayingChange)` and `CarouselNext` are buttons that control the slides (`aria-controls` names the content) and say `aria-disabled` where there is no page that way, staying focusable, so Next keeps focus at the last page; they need no place inside the root, so a Next in a page header steps the same carousel. `CarouselIndicatorGroup(value, label, onPageChange, onPlayingChange)` is a `tablist` named by `label` with one Tab stop, the current page's indicator; arrow keys of both axes, mirrored right to left, move between the indicators and show their page, wrapping, and Home and End go to the ends; each `CarouselIndicator(value, page, label, onPageChange, onPlayingChange)` is a `tab` named by `label`, selected on its page, controlling that page's slides, and hidden past the page count. IDs: the root takes the record's `id`, the viewport `<id>-viewport`, the content `<id>-content`, each slide `<id>-slide-<index>` from 0, each indicator `<id>-indicator-<page>` from 1 and the group `<id>-indicators`; Previous, Next and the toggle take the `id` the caller gives them, so a second Next for the same carousel takes an ID of its own. Exact expands each part's actions into its caller's, so the parts' own names all begin with `cz`; the carousel app binds actions named `text`, `key`, `value`, `next`, `item`, `index`, `e`, `id`, `open`, `query`, `sizes`, `top` and `left` to every part from its root, and the carousel-names app binds about a hundred more, named after Contract's builtins and commands, the record's fields, the parts' props and short names such as `x`, `i` and `at`.
 
-The supported input is one `CarouselItem` for each index from 0 to `count - 1`, rendered in order inside the viewport, laid out in a row or column without overlapping, as upstream's slides are, and at most 256 slides grouped as they fit; a looping carousel goes round seamlessly up to 170 pages and 513 slides and rewinds past either, as one whose track cannot go round does: past 170 pages working out its rotation would pass Exact's evaluation budget, and past 513 slides the track's offsets are no longer exact, so the check that its slides sit where the track puts them refuses the loop (measured: 513 slides four to a page go round, 514 rewind, and 512 two or one to a page rewind at the page limit first); pages that would rest less than 1 px apart merge with the page before, where upstream merges along a run until it spans 1 px. In the driver's Chromium a carousel of 300 slides rendered and measured in under 2 s and took presses and keys, a looping one of 170 pages went round, and one of 185 rewound; one of 1,000 slides took about 14 s to render, and one of 2,000 did not render within 15 s, so 300 slides is the supported size. A field or another control that keeps its own arrow keys inside a slide keeps them when its caller stops them going further, `key=keep` with `action keep(k: string)` calling `stopPropagation()`; upstream's carousel finds such controls itself. A rotating carousel's parts and a looping viewport added tens of kilobytes to the built app a use; the measured sizes are in `CarouselParts` in the [Exact knowledge](../knowledge/exact.md). These sizes were measured at Exact c7111804 and not again at the current pin, where a further use of a component shares the code compiled for the first and costs several times less (`UseCosts` in the [Exact knowledge](../knowledge/exact.md)). Contract has no custom rendering or server rendering. Native hosts remain unverified.
+The supported input is one `CarouselItem` for each index from 0 to `count - 1`, rendered in order inside the viewport, laid out in a row or column without overlapping, as upstream's slides are, and at most 256 slides grouped as they fit; a looping carousel goes round seamlessly up to 170 pages and 513 slides and rewinds past either, as one whose track cannot go round does: past 170 pages working out its rotation would pass Exact's evaluation budget, and past 513 slides the track's offsets are no longer exact, so the check that its slides sit where the track puts them refuses the loop (measured: 513 slides four to a page go round, 514 rewind, and 512 two or one to a page rewind at the page limit first); pages that would rest less than 1 px apart merge with the page before, where upstream merges along a run until it spans 1 px. In the driver's Chromium a carousel of 300 slides rendered and measured in under 2 s and took presses and keys, a looping one of 170 pages went round, and one of 185 rewound; one of 1,000 slides took about 14 s to render, and one of 2,000 did not render within 15 s, so 300 slides is the supported size. A field or another control that keeps its own arrow keys inside a slide keeps them when its caller stops them going further, `key=keep` with `action keep(k: string)` calling `stopPropagation()`; upstream's carousel finds such controls itself. A rotating carousel's parts and a looping viewport added tens of kilobytes to the built app a use; the measured sizes are in `CarouselParts` in the [Exact knowledge](../knowledge/exact.md). These sizes were measured at Exact c7111804 and not again at the current pin, where a further use of a component shares the code compiled for the first and costs several times less (`UseCosts` in the [Exact knowledge](../knowledge/exact.md)). Contract has no custom rendering; a page Exact renders on the server holds it, as [Render on the server](#render-on-the-server) describes. Native hosts remain unverified.
 
 Not implemented in `Carousel`:
 
@@ -2528,7 +2498,7 @@ Not implemented in `Carousel`:
 - a rest found without the browser's `scrollend`, where upstream waits 120 ms with no scroll
 - the carousel's own scrolls told from the person's while they run, where a smooth scroll of its own that another interrupts and that comes to rest between pages is read as the person's scroll
 - custom rendering
-- server rendering
+- slides out of view hidden, and each indicator controlling its own page, in a page rendered on the server: until the app measures the slides, every slide shows as in view and the first indicator controls them all
 - data attributes
 
 ## Divide content
@@ -2592,7 +2562,7 @@ Each handle is a `separator` named by its `label`, running across the group, so 
 
 A caller keeps a layout between visits by keeping its sizes in a persisted root state, `state saved: number[] = [] persist`, assigning `next.sizes` to it in `onCommit`, and passing it as the starting `layout`; Exact reads the store before the first frame, so the saved layout is there as the group first lays out. A caller resizes the group itself, as upstream's controller does, with `resizableCollapse(group, index)`, `resizableExpand(group, index)`, which restores the size before the collapse, `resizableResize(group, index, size)`, with a size as text such as `"200px"`, and `resizableSetLayout(group, layout)`, each giving the next record, unchanged when nothing can move, and `resizableCollapsed(group, index)` says whether a panel is collapsed. No part keeps a task, so they render under a `for` over data, as the kitchen sink page's 16 cards do.
 
-The pure steps are exported and the resizable corpus compares them with upstream's: `resizablePercent(size, space, rem)` a size as a percentage, `resizableBoundsOf(spec, space, rem)` a panel's bounds, `resizableFit(layout, bounds)`, `resizableInitial(bounds)` and `resizableCarry(ids, sizes, nextIds, bounds)` the layouts upstream's `fitLayout`, `initialLayout` and `carryLayout` give, `resizableMove(layout, bounds, handle, delta, threshold, locked)` a handle moved, `resizableToward(layout, bounds, index, target, threshold, locked)` a panel resized toward a size, `resizableHandleView(group, index)` and `resizableToggleView(group, index)` everything a handle shows and each of its keys and its toggle would do, `resizableKeyPick(key, shift, vertical, rtl)` which key it is, `resizableToggleTarget(bounds, handle)` the panel Enter toggles, `resizableDragDelta(moved, space, rtl, vertical)` a pointer's move as a percentage, and `resizableRequest(group, next, base)` the record after a change, remembering the size of each panel it collapses. The supported input is sizes written as a decimal numeral, alone or followed by `%`, `px` or `rem`; bounds that can all hold at once at the space measured, minimums adding to at most 100% and maximums to at least 100%, where upstream gives the last panel whatever is left over; at most three collapsible panels in a group; and one handle between each pair of panels. Upstream works a move's cascade out panel by panel in a loop, and Contract has no loop, so a move here works it out in three stages, one for each panel on the side it shrinks that is collapsible or larger than its maximum, each of those panels settling as upstream's loop settles it while the panels between them give what is left down to their minimums; that is upstream's answer while the side a move shrinks holds at most three such panels, and a fourth would give the panels past it nothing. A group of 128 panels collapsible at both ends took keys and drags in the driver's Chromium; one of 144 stopped the page at its first render, past Exact's evaluation budget. Where panels are narrower than a handle's 10 px hit area, a press reaches the handle drawn above it, the next one, as it does upstream. Each group added tens of kilobytes to the built app, a `CollapsibleResizableHandle` a few more than a `ResizableHandle`; the measured sizes are in `ResizableParts` in the [Exact knowledge](../knowledge/exact.md). These sizes were measured at Exact c7111804 and not again at the current pin, where a further use of a component shares the code compiled for the first and costs several times less (`UseCosts` in the [Exact knowledge](../knowledge/exact.md)). Contract has no form element, server rendering or custom rendering. Native hosts remain unverified.
+The pure steps are exported and the resizable corpus compares them with upstream's: `resizablePercent(size, space, rem)` a size as a percentage, `resizableBoundsOf(spec, space, rem)` a panel's bounds, `resizableFit(layout, bounds)`, `resizableInitial(bounds)` and `resizableCarry(ids, sizes, nextIds, bounds)` the layouts upstream's `fitLayout`, `initialLayout` and `carryLayout` give, `resizableMove(layout, bounds, handle, delta, threshold, locked)` a handle moved, `resizableToward(layout, bounds, index, target, threshold, locked)` a panel resized toward a size, `resizableHandleView(group, index)` and `resizableToggleView(group, index)` everything a handle shows and each of its keys and its toggle would do, `resizableKeyPick(key, shift, vertical, rtl)` which key it is, `resizableToggleTarget(bounds, handle)` the panel Enter toggles, `resizableDragDelta(moved, space, rtl, vertical)` a pointer's move as a percentage, and `resizableRequest(group, next, base)` the record after a change, remembering the size of each panel it collapses. The supported input is sizes written as a decimal numeral, alone or followed by `%`, `px` or `rem`; bounds that can all hold at once at the space measured, minimums adding to at most 100% and maximums to at least 100%, where upstream gives the last panel whatever is left over; at most three collapsible panels in a group; and one handle between each pair of panels. Upstream works a move's cascade out panel by panel in a loop, and Contract has no loop, so a move here works it out in three stages, one for each panel on the side it shrinks that is collapsible or larger than its maximum, each of those panels settling as upstream's loop settles it while the panels between them give what is left down to their minimums; that is upstream's answer while the side a move shrinks holds at most three such panels, and a fourth would give the panels past it nothing. A group of 128 panels collapsible at both ends took keys and drags in the driver's Chromium; one of 144 stopped the page at its first render, past Exact's evaluation budget. Where panels are narrower than a handle's 10 px hit area, a press reaches the handle drawn above it, the next one, as it does upstream. Each group added tens of kilobytes to the built app, a `CollapsibleResizableHandle` a few more than a `ResizableHandle`; the measured sizes are in `ResizableParts` in the [Exact knowledge](../knowledge/exact.md). These sizes were measured at Exact c7111804 and not again at the current pin, where a further use of a component shares the code compiled for the first and costs several times less (`UseCosts` in the [Exact knowledge](../knowledge/exact.md)). Contract has no form element or custom rendering; a page Exact renders on the server holds it, as [Render on the server](#render-on-the-server) describes. Native hosts remain unverified.
 
 Not implemented in `Resizable`:
 
@@ -2614,7 +2584,6 @@ Not implemented in `Resizable`:
 - disabling by a field set
 - data attributes
 - custom rendering
-- server rendering
 
 ## Scroll content with styled scrollbars
 
@@ -2676,7 +2645,6 @@ Not implemented in `ScrollArea`:
 - easing to the end, where the jump button moves there at once
 - data attributes
 - custom rendering
-- server rendering
 
 Not implemented in `StickyScrollArea`, beyond those of `ScrollArea`:
 
@@ -2742,7 +2710,6 @@ Not implemented in `ToastRegion`:
 - the press source
 - custom rendering
 - data attributes
-- server rendering
 - a `debug` option that logs each change
 
 Not implemented in `@ui-sdk/core/overlays`:
@@ -2883,7 +2850,6 @@ Not implemented in `createRovingFocus`:
 - the writing direction read from the page
 - leaving alone a key a handler before it prevented
 - a move that waits for its item by itself, without the caller's timer
-- server rendering
 
 ## Move focus by where items are drawn
 
@@ -2951,12 +2917,13 @@ component Seats
 
 `gridTabIndex(active, first, cell)` is the cell's `tabindex` and `gridIsActive(active, cell)` whether it is the active one, which keeps the active cell marked once focus leaves the grid. A press on a cell that isn't disabled makes it active in the caller's own action, as `pressed` does above and upstream's grid does on a press, so the arrows start from the cell pressed. A large grid that renders only some rows reveals the target in the key's action before it calls `focus(id)`, which reaches the cell the same action renders, as upstream's `reveal` does. `gridKeyWith(active, key, ctrl, alt, shift, rtl, rows, cols, pageSize, disabled)` takes the modifiers as flags, with Command counted as Control. The supported input is a grid's size and its disabled cells as data, a list of `GridCell`s; the keys, the tab stop and the moves answer as upstream's do over a recorded corpus.
 
+A group's tab stop and a grid's are worked out where the items render, so a page Exact renders on the server writes them into its markup, as upstream's do before items bind: the focus-server app renders `Tags` and `Seats` above on a `render=request` route and finds one `tabindex="0"` in each, on the first tag and on the first seat not taken; then it opens the page Exact's `render.mjs --serve` serves in the browser and replays every change the browser records from the document's start: the two stops stay where the server put them while the app takes the page over, no change leaves a group without its stop, and between tasks each group has exactly one, while inside the takeover's task a grid's cells briefly hold a second, as [Render on the server](#render-on-the-server) describes; a tag focused before the app ran keeps focus, and the arrow keys then move both.
+
 Not implemented in `createGridFocus`:
 
-- disabled cells told by a callback rather than listed
+- disabled cells told by a callback rather than listed, since a Contract function takes no function: the caller lists them
 - the writing direction read from the page
 - leaving alone a key a handler before it prevented
-- server rendering
 
 ### Update only the cells a move reaches
 
@@ -6255,16 +6222,17 @@ component Fruits
         text f role="option" id=`fruit-${i}` tabindex=(i == 0 ? 0 : -1) key=typed(i)
 ```
 
-`isTypeaheadKey(key, e)` says whether a key types a character a search should take: one character, without Control, Command or Alt, so arrows and shortcuts stay out of it. `labelOf(text, ariaLabel)` is what someone types to find an item: its text, with runs of spaces, tabs, line breaks and no-break spaces collapsed to one space and trimmed, or its `aria-label` when it shows none, as an icon item does. Upstream reads the text from the element, skipping parts marked `aria-hidden` such as a shortcut hint; a Contract component holds its items' labels as data, so pass the text the item shows without its hints. Listbox, VirtualizedListbox, Menubar, Tree and Waterfall run this search, through typeahead.contract, with a `Typeahead` in each one's own state, and Exact's host gives an open menu's items a typeahead of its own ([MenubarTree](../knowledge/exact.md)). The supported input is labels whose letters lowercase to what upstream's folding gives: each letter folds as Unicode's default lowercase of that letter alone, as upstream's does, so a capital sigma is `σ` at the end of a word too, where lowercasing the whole word gives the final `ς`, and `ΩΣ` matches `Ω` then `Σ`; Cyrillic, Greek and other scripts without accents match as upstream's do, final sigma included, while an accented letter matches only itself, so `e` does not find `Éditer` here. The searches, `isTypeaheadKey` and `labelOf` answer as upstream's do over a recorded corpus.
+`isTypeaheadKey(key, e)` says whether a key types a character a search should take: one character, without Control, Command or Alt, so arrows and shortcuts stay out of it. `labelOf(text, ariaLabel)` is what someone types to find an item: its text, with each run of whitespace, any character JavaScript's `\s` matches, the Unicode spaces and line and paragraph separators included, collapsed to one space and trimmed, or its `aria-label` when it shows none, as an icon item does. Upstream reads the text from the element, skipping parts marked `aria-hidden` such as a shortcut hint; a Contract component holds its items' labels as data, so pass the text the item shows without its hints. Listbox, VirtualizedListbox, Menubar, Tree and Waterfall run this search, through typeahead.contract, with a `Typeahead` in each one's own state, and Exact's host gives an open menu's items a typeahead of its own ([MenubarTree](../knowledge/exact.md)). The supported input is labels whose letters lowercase to what upstream's folding gives: each letter folds as Unicode's default lowercase of that letter alone, as upstream's does, so a capital sigma is `σ` at the end of a word too, where lowercasing the whole word gives the final `ς`, and `ΩΣ` matches `Ω` then `Σ`; Cyrillic, Greek and other scripts without accents match as upstream's do, final sigma included, while an accented letter matches only itself, so `e` does not find `Éditer` here. The searches, `isTypeaheadKey` and `labelOf` answer as upstream's do over a recorded corpus.
+
+A search takes about two list steps an item, four when a repeated letter searches twice, of the 65,536 one evaluation may take (`EvaluationBudget` in the [Exact knowledge](../knowledge/exact.md)), and `labelOf` takes none, whatever runs of whitespace a label holds: it collapses each run with 32 passes of `replaceAll`, which takes no list steps, enough for any run within Exact's 64 MiB string bound. The example above works the labels out inside the key's action, a further step an item, and supports up to 12,000 items: measured in the driver's Chromium, at 14,000 a repeated letter runs past the budget, and Exact refuses the action without a word, so focus stays where it was. For up to 16,000 items, work the labels out once in a one-item `for` around the items and pass them to the key's action through its handler, `key=typed(i, labels)`, which costs the action no steps; at 17,000 a repeated letter runs past the budget in the action as above. The typeahead app checks both forms at those sizes with real key presses over labels holding runs of tabs, no-break and ideographic spaces, such as `Item \t\u{a0}   \u{3000}  0`, where Z finds the last item, I wraps to the first and I again steps on; the first form is the example above as written.
 
 Not implemented in `createTypeahead`:
 
-- folding accents as the user's language does
+- folding accents and the letters the user's language treats alike, which needs `Intl.Collator` at base sensitivity, or at least `normalize`, neither of which Contract has
 
 Not implemented in `labelOf`:
 
-- reading an element's text from the page, skipping what it hides
-- collapsing whitespace other than spaces, tabs, line breaks and no-break spaces
+- reading an element's text from the page, skipping what it hides: Contract reads no element's text, so the caller passes the text the item shows
 
 ## Give a field the right keyboard
 
@@ -6329,9 +6297,50 @@ component Composer
 
 A key handler's `KeyboardEvent` carries no selection, so the caller keeps the caret from the field's `input` and `selectionchange`, as Toolbar does. A long line wraps onto several rows, and only its first row is the edge going up: compare where `rangeFrame` puts the caret and the line's start, as above. Where `rangeFrame` has no reader, such as a browser without `createValueRange`, both answers are unavailable, so the line counts as one row. Edits to a value brought back last while the others are browsed. When the entries change, such as after a send, it starts again from the newest, and `inputHistoryReset(entries, keys)` does the same at once. Entries made again from messages keep their place when `keys` gives each one a key, such as a message's ID: the value brought back stays where it was when a message is edited or a new one arrives. A caller that refuses a value brought back, as upstream's cancelled change does, keeps the step's `synced` instead, the history brought up to date without the move, doesn't show the value and leaves the key to the field. A modifier, an input method composing, a blocked field or a key away from the edge leaves the arrows alone. `inputHistoryKeyWith` takes the modifiers and the composing flag as flags, since Contract cannot build a `KeyboardEvent` ([HelperParts](../knowledge/exact.md)). The supported input is text entries with distinct keys, or none; the recalls, the edits kept, refused writes, entries made again, removed and brought back, and resets answer as upstream's do over a recorded corpus. Following keyed entries that changed takes about six list steps an entry and edit, of the 65,536 one evaluation may take (`EvaluationBudget` in the [Exact knowledge](../knowledge/exact.md)): measured in the driver's Chromium, a history of 10,000 keyed entries with 50 values edited followed a new entry and recalled, and one of 12,000 refused the key; entries and keys a caller maps from its messages in the key's action, as above, take a further step an entry each.
 
+### Bring back entries that aren't text
+
+The history takes text, since Contract has no type parameters. Entries of another kind, such as the tokens a recipient field holds, go through it as text the caller can read back: here each list of tokens is joined with U+001F, which no token holds, and split again when a step moves. The caller's own edge stands for upstream's `atEdge`: the arrows recall only while nothing is typed.
+
+```contract
+use createInputHistory, inputHistoryKey, inputHistoryReset from "exact-ui-sdk/input-history"
+
+fn tokensText(tokens: string[]): string = tokens.join("\u{1f}")
+fn tokensOf(text: string): string[] = text == "" ? [] : text.split("\u{1f}")
+
+component Recipients
+  props
+    sent: string[][]
+  state tokens: string[] = []
+  state typing = ""
+  state history = createInputHistory()
+  action edited(next: string)
+    typing = next
+  action keyed(k: string, e: KeyboardEvent)
+    let step = inputHistoryKey(history, sent.map(t => tokensText(t)), [], tokensText(tokens), k, e, false, typing == "")
+    history = step.history
+    if step.moved
+      preventDefault()
+      tokens = tokensOf(step.value)
+    else if k == "Enter" and not e.isComposing and typing.trim() != ""
+      preventDefault()
+      tokens = tokens.concat([typing.trim()])
+      typing = ""
+  action restart()
+    history = inputHistoryReset(sent.map(t => tokensText(t)), [])
+  view
+    column gap=4
+      row gap=4 flex-wrap="wrap" testId="recipients-tokens"
+        for t, i in tokens key=i
+          text t padding=4 background-color="-exact-fill"
+      input aria-label="Recipient" testId="recipients" value=typing input=edited key=keyed
+      button "Start over" testId="recipients-reset" press=restart
+```
+
+The supported input is lists of non-empty tokens that hold no U+001F, since an empty list and a list of one empty token join to the same text. Enter adds a token only once no input method is composing, as in [Wait for an input method](#wait-for-an-input-method), so the Enter that picks a candidate stays with the input method. The input-history app checks that ArrowUp brings back the newest list and then the one before, prevents the keys it acts on, and after Start over leaves ArrowDown alone, and that an Enter while Japanese is composing adds no token and isn't prevented, and the Enter after the commit adds the committed text.
+
 Not implemented in `createInputHistory`:
 
-- entries that are not text, such as lists of tokens
+- entries kept as they are rather than as text, since Contract has no type parameters: a caller turns each entry into text it can read back, as above
 - reading the caret, the field's type and whether it is read-only or has a popup open from the key
 - leaving alone a key a handler before it prevented
 
@@ -6383,8 +6392,8 @@ Exact's own `formatNumber`, `formatDate` and the other format calls already foll
 
 Not implemented in `pageLocale`:
 
-- the language of an element's section, the nearest lang around it
-- the language app.json gives a page with no strings tables
+- the language of an element's section, the nearest lang around it: Exact writes a box's `lang=` to its element, but no action reads the language an element inherits, and a section can't hand its language to the controls its caller places in its slot through `provide`, since a slot's fill keeps its caller's providers ([BehaviorPort](../knowledge/exact.md)), so the caller that writes a section's `lang` passes the same language to what it places there
+- the language app.json gives a page with no strings tables, which Exact writes as the page's `lang` and no expression reads
 
 Not implemented in `toLocale`:
 
@@ -6594,7 +6603,7 @@ Not implemented in `preferencesScript`:
 
 ## Choose a colour scheme
 
-Exact's `setScheme("light" | "dark" | "system")` sets the app's scheme and keeps it, and `exactViewport().prefersColorScheme` is the system's preference, `"light"` or `"dark"`, which a chosen scheme leaves alone. In the browser that is the browser's own preference while app.json's `userInterfaceStyle` is `automatic`, the default, and the style app.json names otherwise, whatever the browser prefers. On a page Exact renders for each request (`render=request`) it is the request's `Sec-CH-Prefers-Color-Scheme` hint, quoted or not, and `"light"` without one, as on a page rendered at build (host/web-js/render.mjs `viewportOf`, lines 552–560). So a page can show the choice, the system's and the scheme they resolve to, as upstream's `createColorScheme` does. Keep the choice in a persisted state, so the page can show it, and set the scheme from that state in a task keyed by it, which runs as the app starts and after each change, so a choice another tab makes reaches this tab's scheme as well as its state and each choice sets the scheme once:
+Exact's `setScheme("light" | "dark" | "system")` sets the app's scheme and keeps it, and `exactViewport().prefersColorScheme` is the system's preference, `"light"` or `"dark"`, which a chosen scheme leaves alone. In the browser that is the browser's own preference while app.json's `userInterfaceStyle` is `automatic`, the default, and the style app.json names otherwise, whatever the browser prefers. On a page Exact renders for each request (`render=request`) it is the request's `Sec-CH-Prefers-Color-Scheme` hint, quoted or not, and `"light"` without one, as on a page rendered at build (host/web-js/render.mjs `viewportOf`, lines 552–560). So a page can show the choice, the system's and the scheme they resolve to, as upstream's `createColorScheme` does. Exact's server asks for the hint with `Accept-CH` in its answer (host/web-js/render.mjs), so the browser sends it from its next request on, and a first visit carries none: a page rendered for that request shows what `"light"` gives, such as the text below, until the app starts in the browser and reads the browser's own preference, measured at a first paint after 236 ms and the dark text at about 2.1 s on a visit slowed to 200 ms of latency and 250,000 bytes a second, in the driver's Chromium. Put a value that must be right from the first paint on a route rendered in the browser, Exact's default. Keep the choice in a persisted state, so the page can show it, and set the scheme from that state in a task keyed by it, which runs as the app starts and after each change, so a choice another tab makes reaches this tab's scheme as well as its state and each choice sets the scheme once:
 
 ```contract
 shape Viewport
@@ -6630,7 +6639,6 @@ Not implemented in `createColorScheme`:
 - the reason a change gives, such as item-press, restore or storage-sync, and set's answer of whether the scheme changed
 - a choice kept in a cookie, which Contract can neither read nor write, so a server could render it
 - an unknown system preference, for a browser without prefers-color-scheme or a request without the Sec-CH-Prefers-Color-Scheme hint, where Exact reads light
-- the browser's own preference taking over from the hint a page rendered for the request was drawn with, once the app starts in the browser: not run, since the checks render that page on the server apart from a browser
 - reading the store again when another tab writes it: Exact takes the value the storage event carries, so two tabs that write before either hears the other each keep the other's value, and an event that carries none reads as a removal
 - the kept choice shown on a page Exact renders ahead (`render=build`, `render=request` or `render=cached`), whose markup shows the initial value until the app starts in the browser; the scheme itself is set from Exact's script in the head
 - a kept value other than the scheme put on the markup of a page Exact renders ahead before it paints: Exact's head script sets only the scheme, and an app's own script in app.json's `host.web.head` can set `<html>`'s attributes from the store before the body, but no element's, and no Contract style reads them
@@ -7708,7 +7716,7 @@ test "Testing a mute button toggles on a press, and on Enter and Space, and leav
   expect text "mute" == "Unmute"
 ```
 
-Its check reads each button's role, name and pressed state from the tree, the findings left to right and right to left, and the layout at the largest text size. Upstream's `mount` and `settle` are the fixture app and the driver settling after each step; `checkPattern` is narrower in Exact, whose findings cover names, roles, references and states while a test presses a pattern's keys itself; `checkServer` is a route with `render=request`, which the preferences-server and popover-server apps' checks render through Exact's `pageServer`; and `checkDirection` is a component's `direction`, which this package's components that move by arrow keys take, and their tests press the keys both ways.
+Its check reads each button's role, name and pressed state from the tree, the findings left to right and right to left, and the layout at the largest text size. Upstream's `mount` and `settle` are the fixture app and the driver settling after each step; `checkPattern` is narrower in Exact, whose findings cover names, roles, references and states while a test presses a pattern's keys itself; `checkServer` is a route with `render=request`, which the server-lists, server-forms, server-popups, server-pickers, focus-server, preferences-server and popover-server apps' checks render through Exact's `pageServer` ([Render on the server](#render-on-the-server)); and `checkDirection` is a component's `direction`, which this package's components that move by arrow keys take, and their tests press the keys both ways.
 
 Not implemented in `@ui-sdk/core/testing`:
 
@@ -7716,6 +7724,26 @@ Not implemented in `@ui-sdk/core/testing`:
 - a check of a widget against its WAI-ARIA pattern's keys, roles and states in one call: Exact's findings cover names, roles, references and states, and a test presses a pattern's keys itself
 - picking the platform a test runs as, as `setPlatform` does
 - reading a part's attributes, state or presence without rendering it
+
+## Render on the server
+
+Exact renders a route declared `render=request` or `render=cached` on the server, and the app takes that markup over in the browser. The components here work out their IDs, roles, tab stops and ARIA states where they render, so a page rendered on the server already holds them: one tab stop in each toolbar, menubar, tree, waterfall, listbox, toggle group, timeline and calendar, the chosen tab and the open panels, the chosen values and their labels, slider thumbs at their values, an error from the server on its field, and closed popups beside their triggers, each trigger saying it is collapsed. A page of the components here, without a `portal` and without the four controls below, is taken over in place: the app keeps every element the server sent, with an ID or without one, and with them the focus and the text typed before it ran, and changes only what it works out in the browser, listed below. Exact replays the presses and edits made before the app ran on those same elements ([ServerRender](../knowledge/exact.md)).
+
+The server-lists, server-forms, server-popups and server-pickers apps put every component but the four controls below on a `render=request` route, and the server-open app a NavigationMenu and a NestedNavigationMenu open from the start. Their checks render each page through Exact's host/web-js/render.mjs `pageServer`, compare each component's server markup with the browser's build by ID, role, tab stop and ARIA state, and check what upstream's server tests check of it. One check in each app opens the page `render.mjs --serve` serves in the browser, finds every element the server sent, with an ID or without one, still in place after the app takes over and its roles, tab stops and states unchanged, apart from the differences below, and then uses each component a person can act on and checks what that use changes: a key or a press moves its value, its selection, its focus or its page, opens or closes its popup, or reaches its caller, so a control whose caller ignores its change fails. The focus-server app checks that a roving group and a grid hold one tab stop each after every change the browser makes from the first element parsed through the takeover, apart from the moment inside one task described below, and that focus taken before the app runs stays.
+
+What differs in a page rendered on the server ([ServerRender](../knowledge/exact.md)):
+
+- OTPInput, TriggerMenu, TokenInput and a Toolbar that holds a text field can't be rendered on the server: Exact's server render refuses the whole page, as it does any field with a `selectionchange` handler, so put them on a route rendered in the browser, Exact's default. Rendering a copy without the handler on the server and the control in the browser would keep what was typed before the app ran, but not the focus, since the control is a new element ([Requests for the Exact team](exact-requests.md)).
+- A page that holds a `portal` anywhere is built again in the browser: the server leaves the element a `portal` places out of its markup, and Exact can't take over such a page, so it replaces every element the server sent, and focus taken before the app ran goes to the page's body ([Requests for the Exact team](exact-requests.md)). No component here uses `portal`.
+- A plain `MenuItem` in a `Menu` or a `Menubar` gets its `menuitem` role when the app starts, while its menu is still closed.
+- A shortcut written with `Mod`, which `Command` and `Menubar` take, gets its `aria-keyshortcuts` once the app starts and the browser gives its platform.
+- A Carousel shows every slide as in view, and its first indicator controlling them all, until the app measures the slides.
+- An Avatar shows its fallback until its image loads in the browser, which removes it, and an AvatarDelayed adds its fallback once its delay has passed, as upstream's do. An ImageCropper is busy, with no crop and its handles out of the tab order, until its image loads; it then places its image again, a new element.
+- A Waterfall holds a hidden marker of its tab stop that it removes once the browser reports the marker seen.
+- A popup, dialog or panel open from the start opens once the app runs, since HTML has no attribute that shows a popover or opens a modal dialog; until then its trigger says it is collapsed.
+- Calendar and DatePicker mark the `today` their caller passes, which a server works out from its own clock.
+- A value an expression works out from the browser, such as `exactViewport().prefersColorScheme`, is the request's on the server: a dark browser's first visit without the `Sec-CH-Prefers-Color-Scheme` hint shows what the light scheme gives until the app starts ([Choose a colour scheme](#choose-a-colour-scheme)).
+- While the app takes a page over, Exact writes `tabindex="0"` on each element with a `press` or `key` handler and a bound `tabindex`, and then the bound value, in one task, so a grid's cells hold the tab stop one after another before the browser paints; between tasks, and so at every paint and to assistive technology, each group holds one ([Requests for the Exact team](exact-requests.md)).
 
 ## Build a popup of your own
 
@@ -8158,7 +8186,7 @@ Not implemented in `Calendar`:
 - disabling by a field set
 - data attributes
 - custom rendering
-- server rendering
+- today left out of a page rendered on the server until the browser's own date is known: the calendar marks the `today` its caller passes, which on a server comes from the server's clock
 
 ## Type a date
 
@@ -8207,7 +8235,6 @@ Not implemented in `DateInput`:
 - required marking
 - a controller
 - data attributes
-- server rendering
 
 ## Type a time
 
@@ -8240,7 +8267,6 @@ Not implemented in `TimeInput`:
 - required marking
 - a controller
 - data attributes
-- server rendering
 
 ## Pick a date in a field
 
@@ -8320,7 +8346,7 @@ Not implemented in `DatePicker`:
 - entrance and exit animations
 - data attributes
 - custom rendering
-- server rendering
+- today left out of a page rendered on the server until the browser's own date is known: the calendar marks the `today` its caller passes, which on a server comes from the server's clock
 
 ## Attach files
 
@@ -8355,7 +8381,7 @@ What Exact gives for each file: a file chosen in the picker arrives as a copy un
 
 `FileInputList` is one Tab stop, the item focused last or else the first; ArrowDown and ArrowRight move to the next item and ArrowUp and ArrowLeft to the one before, ArrowLeft and ArrowRight swapped when `direction` is `"rtl"`, which the list writes as its own CSS direction, Home and End to the ends, without wrapping, and Backspace or Delete removes the focused file, with Alt, Control or Command left to the browser. Each item shows the file's name and, when known, its size, and holds a remove button named `Remove <name>`, in English as upstream's, out of the Tab order. After a removal by key, or by a press while focus was in the list, focus goes to the item now at the removed one's place, which is the next file, or the one before when the last was removed, or the trigger whose ID `trigger` names when none is left, through a hidden element after the last item that passes focus on; after a press it goes once the file has left the list, as upstream's does, which the list learns as a hidden element it shows when the file has gone is first laid out (its `resize`), so a removal the caller refuses leaves the item and focus where they were, on the remove button after a press or Space there. Focus is in the list while it is on one of its items, remove buttons or that hidden element, by their IDs, so a field whose ID only begins with the list's ID is outside it. The items take the IDs `<id>-item-<n>` from 0, the names `<id>-name-<n>`, the sizes `<id>-size-<n>`, the remove buttons `<id>-remove-<n>` and that hidden element `<id>-item-<count>`; the trigger's hidden input is `<id>-input` and the row around both `<id>-root`, the page zone's overlay `<id>-overlay` and a zone's drag label the test ID `<id>-dragging`. Exact expands each part's actions into its caller's, so the parts' own names begin with `fi`, and the file-input-alone app binds actions named `e` and `key` from its root. No part keeps a task, so all of them render under a `for` over data.
 
-The pure steps are exported and the file input corpus compares them with upstream's: `fileInputReceive` against upstream's `addFiles` over 1,500 generated batches, `fileInputRemove` over 200 removals, `fileInputAnnouncement` against `describeChange` over 300 changes, `fileInputSize` against `formatFileSize` in en-US over 400 sizes and `fileInputAccepts` against `acceptsFile` over 600 files, 3,000 distinct cases. The supported input is files with a known size, as upstream's always have, rules whose `maxFiles` is a whole number of at least 0, and the app's `en` number format for sizes. A trigger costs about 11 KB of the built app a use, a drop zone about 32 KB, a page-wide zone about 12 KB and a list about 16 KB, measured in `FileInputParts` in the [Exact knowledge](../knowledge/exact.md). These sizes were measured at Exact c7111804 and not again at the current pin, where a further use of a component shares the code compiled for the first and costs several times less (`UseCosts` in the [Exact knowledge](../knowledge/exact.md)). Contract has no form element, server rendering or custom rendering. Native hosts remain unverified.
+The pure steps are exported and the file input corpus compares them with upstream's: `fileInputReceive` against upstream's `addFiles` over 1,500 generated batches, `fileInputRemove` over 200 removals, `fileInputAnnouncement` against `describeChange` over 300 changes, `fileInputSize` against `formatFileSize` in en-US over 400 sizes and `fileInputAccepts` against `acceptsFile` over 600 files, 3,000 distinct cases. The supported input is files with a known size, as upstream's always have, rules whose `maxFiles` is a whole number of at least 0, and the app's `en` number format for sizes. A trigger costs about 11 KB of the built app a use, a drop zone about 32 KB, a page-wide zone about 12 KB and a list about 16 KB, measured in `FileInputParts` in the [Exact knowledge](../knowledge/exact.md). These sizes were measured at Exact c7111804 and not again at the current pin, where a further use of a component shares the code compiled for the first and costs several times less (`UseCosts` in the [Exact knowledge](../knowledge/exact.md)). Contract has no form element or custom rendering; a page Exact renders on the server holds it, as [Render on the server](#render-on-the-server) describes. Native hosts remain unverified.
 
 The list below covers every file input part, `FileInputTrigger`, `ImageFileInputTrigger`, `FileInputDropzone`, `FileInputPageDropzone` and `FileInputList`, under the name of the first.
 
@@ -8379,7 +8405,6 @@ Not implemented in `FileInputTrigger`:
 - disabling by a field set
 - data attributes
 - custom rendering
-- server rendering
 
 ## Crop an image
 
@@ -8419,7 +8444,7 @@ Each part hands the caller `onChange(next, reason)` and `onCommit(value, reason)
 
 An `image`'s `load` carries no size, so each cropper also holds a hidden copy of its image at its natural size, which it reads with `resize=` and with `frame` as it loads: the natural size in CSS pixels, which is a raster image's own pixels and an SVG's `width` and `height`. Inside a scaled ancestor `frame` gives the copy's size on the screen, so the cropper divides it by its viewport's scale, its `frame` over its measured size, and reads an image that loads before the viewport is measured only from the copy's `resize`. A part learns that its change was kept from a 1 px transparent image it shows with each change it holds, whose `load` comes once the caller's record has rendered, which is when it commits. A drag in a box marks a box around the viewport `disabled`, so the click its release ends with presses nothing, and lifts it with another such image once the drag is over. A drag follows the pointer off the cropper, as Exact's pointer hold carries it, and keeps the crop inside the image; that hold ends as a lift when a mouse leaves the window, and a cancel the browser sends arrives as a lift too, so the drag commits where it got to (SliderParts in the [Exact knowledge](../knowledge/exact.md)); Exact hands a component only the first pointer of several, so a second finger does nothing. The parts take the IDs `<id>`, `<id>-viewport`, `<id>-measure`, `<id>-selection` and `<id>-handle-<position>`, and the test IDs `<id>-image`, `<id>-parts` and `<id>-escape`; `ImageCropperZoom`, `ImageCropperRotate`, `ImageCropperFlip` and `ImageCropperPreview` take the `id` they are given, the preview's picture the test ID `<id>-picture`, and `ImageCropperGrid` the test ID `<id>-grid`. Exact expands each part's actions into its caller's, so the parts' own names begin with `ic`, and the image cropper app binds actions named `text`, `key`, `value`, `next`, `item`, `index`, `e`, `id`, `query`, `sizes`, `top` and `left` from its root, and the image-cropper-names app 85 actions more, from `e`, `next` and `value` to `frame`, `step`, `press` and `performanceNow`, to every part and the clock. Every part is free of tasks and renders under a `for` over data, two `FrameImageCropper`s among them in the image cropper app; only `FrameImageCropperClock` keeps a task, which is why it stands outside the `for` (`Notifications` in the [Exact knowledge](../knowledge/exact.md)).
 
-The geometry and the steps are exported, and the image cropper corpus compares them with upstream's: `imageCropperInitial`, `imageCropperResize`, `imageCropperZoom`, `imageCropperRotate`, `imageCropperFlip`, `imageCropperFit`, `imageCropperLayout`, `imageCropperZoomAt` and `imageCropperSmallest` against upstream's geometry, the zoom input's step and the caller's functions against upstream's primitive, and the keys, the wheels and the sliders' values the croppers themselves show, each case's cropper rendered and sent its key or wheel, against upstream's primitive, with `cropImageEdit` against upstream's `cropImage`, 7,800 distinct cases. The supported input is an image that loads with a natural size of at least 1 by 1 px, a crop inside the image as it shows once turned, an `aspectRatio` above 0 or none, minimums of at least 1 and a `maxZoom` of at least 1, and one pointer at a time. A plain `ImageCropper` with its handles costs about 55 KB of the built app a further use, whatever handles it draws, `FrameImageCropper` about 55 KB, `FrameImageCropperClock` 5 KB, `ImageCropperZoom` about 6 KB, `ImageCropperRotate` 6 KB, `ImageCropperFlip` 4 KB, `ImageCropperPreview` 5 KB and `ImageCropperGrid` under 1 KB, measured in `ImageCropperParts` in the [Exact knowledge](../knowledge/exact.md). These sizes were measured at Exact c7111804 and not again at the current pin, where a further use of a component shares the code compiled for the first and costs several times less (`UseCosts` in the [Exact knowledge](../knowledge/exact.md)). Contract has no form element, server rendering or custom rendering. Native hosts remain unverified.
+The geometry and the steps are exported, and the image cropper corpus compares them with upstream's: `imageCropperInitial`, `imageCropperResize`, `imageCropperZoom`, `imageCropperRotate`, `imageCropperFlip`, `imageCropperFit`, `imageCropperLayout`, `imageCropperZoomAt` and `imageCropperSmallest` against upstream's geometry, the zoom input's step and the caller's functions against upstream's primitive, and the keys, the wheels and the sliders' values the croppers themselves show, each case's cropper rendered and sent its key or wheel, against upstream's primitive, with `cropImageEdit` against upstream's `cropImage`, 7,800 distinct cases. The supported input is an image that loads with a natural size of at least 1 by 1 px, a crop inside the image as it shows once turned, an `aspectRatio` above 0 or none, minimums of at least 1 and a `maxZoom` of at least 1, and one pointer at a time. A plain `ImageCropper` with its handles costs about 55 KB of the built app a further use, whatever handles it draws, `FrameImageCropper` about 55 KB, `FrameImageCropperClock` 5 KB, `ImageCropperZoom` about 6 KB, `ImageCropperRotate` 6 KB, `ImageCropperFlip` 4 KB, `ImageCropperPreview` 5 KB and `ImageCropperGrid` under 1 KB, measured in `ImageCropperParts` in the [Exact knowledge](../knowledge/exact.md). These sizes were measured at Exact c7111804 and not again at the current pin, where a further use of a component shares the code compiled for the first and costs several times less (`UseCosts` in the [Exact knowledge](../knowledge/exact.md)). Contract has no form element or custom rendering; a page Exact renders on the server holds it, as [Render on the server](#render-on-the-server) describes. Native hosts remain unverified.
 
 The list below covers every image cropper part, under the name of the first.
 
@@ -8438,7 +8463,6 @@ Not implemented in `ImageCropper`:
 - aria-busy left out once the image has loaded, where it is written as false
 - data attributes
 - custom rendering
-- server rendering
 
 Not implemented in `FrameImageCropper`, beyond those of `ImageCropper`:
 
@@ -8527,7 +8551,7 @@ Each part hands the caller a new record, in upstream's order: `onChange(next, re
 
 `ColorInput` is a text field named by `label` showing the value, or what is typed until it commits: Return or focus leaving reads the text as a colour, which joins the picker's space, and text that is no colour goes back to the value, as does Escape. `ColorChannelInput` is a number field named by `label`, else the channel's English name, from 0 to the channel's maximum in the units people read it in, 0 to 255 for red and percentages for saturation and alpha, which sets its channel on Return, focus leaving or a step of its arrows once its text differs from the number it shows, so focus passing through it, or typing the number it shows, changes nothing at a value it rounds, such as an alpha of 50.4 %, as upstream's input hears no `change` then; a number past the range is clamped and an empty field goes back. `ColorSwatches` lists `items`, each a `ColorSwatchItem` with a colour `value` and a `label`, as option buttons, the one whose colour the picker shows selected, whatever either is written in: the list is one Tab stop, the selected swatch or else the first, arrows move between them, swapped right to left, without wrapping, Home and End to the ends, and Return, Space or a press picks one; an arrow with Alt is left to the browser, as upstream's roving focus leaves it, while one with Control or Command moves as upstream's does. A swatch is selected when its colour lies within 0.002 of the picker's in Oklab, upstream's ΔEOK, and within 0.005 in alpha, as upstream's `isSameColor` decides. A swatch is named by its `label`, else by its colour as upstream's `describeColor` names one, such as `"vivid red"` or `"dark grayish blue, 50% opaque"`, in English; one whose value is no colour is named by its value, selects nothing and paints no colour. `ColorSwatch` is an image of the colour named by `label`, else by the value; `NamedColorSwatch` names it, else, by its colour as upstream's swatch does, and costs the Oklab conversion that naming needs. `ColorPicker` and `ColorSwatch` write the colour as `--color-picker-color`, in HSL for an HSV picker as upstream's, each swatch of a list writes its own value there, and the area's thumb is filled with the colour. A popover picker is a [`Popover`](#edit-something-beside-its-trigger) holding the parts, with a `ColorSwatch` beside its trigger; the parts' IDs start with the popover's own ID and a dash, which the popover needs to tell focus moving inside it. The area and its thumb take `<id>` and `<id>-thumb`, its pointer surface `<id>-control`; a slider the same; a swatch list's swatches `<id>-<n>` from 0. Exact expands each part's actions into its caller's, so the parts' own names begin with `cp`, and the color-picker-alone app binds actions named `e`, `next` and `k` from its root. No part keeps a task, so they render under a `for` over data.
 
-The pure steps are exported and the color picker corpus compares them with upstream's colour functions and its `colorPicker` primitive: `colorParse` with `colorIn` and `colorFormat` against `parseColor`, `colorIn` and `formatColor` over 1,502 texts in every space and format; `colorFormat` over 600 colours and `colorConvert` against `convertColor` over 400 between HSV, HSL, sRGB and HWB; 1,600 sequences of one or two keys, swatches, typed texts, channel numbers and values from the caller against the primitive's own handlers, reading the value, the callbacks and the thumb; 500 presses and drags; 800 slider and area gradients; 900 swatch selections, 707 of them pairs whose bytes differ by one (232), two (194) or three (191) 8-bit steps in a channel, sometimes with a second channel a step off, or not at all (90), 123 of them with alphas 0.003 to 0.007 apart, each with the swatch's name; 3,000 names of swatches with no label and 400 of `NamedColorSwatch`; and, for the OKLCH parts, 500 starting records, 1,500 sequences, 500 presses and drags, 600 swatches, chosen or not, and 300 gradients, in every format and gamut, 13,102 distinct cases. The supported input of the HSV, HSL and sRGB parts is CSS text in hex, the named colours, `transparent`, `rgb()` and `rgba()`, `hsl()` and `hsla()`, `hwb()` and `color(srgb …)`, in their modern and legacy syntaxes, with `none` only for the first channel, and colours inside sRGB; the OKLCH parts take any CSS colour upstream reads, an area whose two axes are different channels, and a colour whose OKLCH chroma is at most 3.2767 (`@ui-sdk/core/color`'s gamut search, [Work with colours](#work-with-colours)); both read texts of up to 1,000 characters whose numbers a double holds, as [Work with colours](#work-with-colours) says; the corpus checks no other. Upstream's hue value text says `"1 degrees"` at 1; this package says `"1 degree"`, which the corpus check allows. A part costs kilobytes of the built app a use, measured with three uses: an area about 47 KB, a slider about 42 KB, a swatch list about 49 KB, a text input about 59 KB, a channel input about 31 KB, a swatch and the group about 7 KB each, a `NamedColorSwatch` about 17 KB, and each `colorPickerValue` a caller makes about 21 KB; the OKLCH parts cost more, since every move works out the gamut-mapped colour and its text, which Contract expands at each call site: an `OklchColorArea` about 146 KB, an `OklchColorSlider` about 138 KB, an `OklchColorSwatches` about 145 KB, which maps a colour both in its view, for the selection, and in its press, an `OklchColorInput` about 92 KB, an `OklchColorChannelInput` about 66 KB, an `OklchColorSwatch` about 6 KB, an `OklchColorPicker` about 5 KB and each `oklchColorPickerValue` about 88 KB. A component's actions and view are expanded once for each use in the caller's view, not for each item of a `for`, so sliders written under one `for` over their channels, as `for channel in ["hue", "chroma", "alpha"] key=channel`, cost one slider: a picker of an area, three sliders, a channel input, a text input, a swatch list and a swatch built to about 682 KB a use that way and about 955 KB with the three sliders written out. These sizes were measured at Exact c7111804 and not again at the current pin, where a further use of a component shares the code compiled for the first and costs several times less (`UseCosts` in the [Exact knowledge](../knowledge/exact.md)). A picker with an area, a slider and a swatch carries none of the OKLCH, wide-format, gamut-mapping or colour-name code, which `test/color-picker-alone` checks in its bundle. The measured sizes are in `ColorPickerParts` in the [Exact knowledge](../knowledge/exact.md). Contract has no form element, server rendering or custom rendering. Native hosts remain unverified.
+The pure steps are exported and the color picker corpus compares them with upstream's colour functions and its `colorPicker` primitive: `colorParse` with `colorIn` and `colorFormat` against `parseColor`, `colorIn` and `formatColor` over 1,502 texts in every space and format; `colorFormat` over 600 colours and `colorConvert` against `convertColor` over 400 between HSV, HSL, sRGB and HWB; 1,600 sequences of one or two keys, swatches, typed texts, channel numbers and values from the caller against the primitive's own handlers, reading the value, the callbacks and the thumb; 500 presses and drags; 800 slider and area gradients; 900 swatch selections, 707 of them pairs whose bytes differ by one (232), two (194) or three (191) 8-bit steps in a channel, sometimes with a second channel a step off, or not at all (90), 123 of them with alphas 0.003 to 0.007 apart, each with the swatch's name; 3,000 names of swatches with no label and 400 of `NamedColorSwatch`; and, for the OKLCH parts, 500 starting records, 1,500 sequences, 500 presses and drags, 600 swatches, chosen or not, and 300 gradients, in every format and gamut, 13,102 distinct cases. The supported input of the HSV, HSL and sRGB parts is CSS text in hex, the named colours, `transparent`, `rgb()` and `rgba()`, `hsl()` and `hsla()`, `hwb()` and `color(srgb …)`, in their modern and legacy syntaxes, with `none` only for the first channel, and colours inside sRGB; the OKLCH parts take any CSS colour upstream reads, an area whose two axes are different channels, and a colour whose OKLCH chroma is at most 3.2767 (`@ui-sdk/core/color`'s gamut search, [Work with colours](#work-with-colours)); both read texts of up to 1,000 characters whose numbers a double holds, as [Work with colours](#work-with-colours) says; the corpus checks no other. Upstream's hue value text says `"1 degrees"` at 1; this package says `"1 degree"`, which the corpus check allows. A part costs kilobytes of the built app a use, measured with three uses: an area about 47 KB, a slider about 42 KB, a swatch list about 49 KB, a text input about 59 KB, a channel input about 31 KB, a swatch and the group about 7 KB each, a `NamedColorSwatch` about 17 KB, and each `colorPickerValue` a caller makes about 21 KB; the OKLCH parts cost more, since every move works out the gamut-mapped colour and its text, which Contract expands at each call site: an `OklchColorArea` about 146 KB, an `OklchColorSlider` about 138 KB, an `OklchColorSwatches` about 145 KB, which maps a colour both in its view, for the selection, and in its press, an `OklchColorInput` about 92 KB, an `OklchColorChannelInput` about 66 KB, an `OklchColorSwatch` about 6 KB, an `OklchColorPicker` about 5 KB and each `oklchColorPickerValue` about 88 KB. A component's actions and view are expanded once for each use in the caller's view, not for each item of a `for`, so sliders written under one `for` over their channels, as `for channel in ["hue", "chroma", "alpha"] key=channel`, cost one slider: a picker of an area, three sliders, a channel input, a text input, a swatch list and a swatch built to about 682 KB a use that way and about 955 KB with the three sliders written out. These sizes were measured at Exact c7111804 and not again at the current pin, where a further use of a component shares the code compiled for the first and costs several times less (`UseCosts` in the [Exact knowledge](../knowledge/exact.md)). A picker with an area, a slider and a swatch carries none of the OKLCH, wide-format, gamut-mapping or colour-name code, which `test/color-picker-alone` checks in its bundle. The measured sizes are in `ColorPickerParts` in the [Exact knowledge](../knowledge/exact.md). Contract has no form element or custom rendering; a page Exact renders on the server holds it, as [Render on the server](#render-on-the-server) describes. Native hosts remain unverified.
 
 Not implemented in `ColorPicker`:
 
@@ -8550,7 +8574,6 @@ Not implemented in `ColorPicker`:
 - disabling by a field set
 - data attributes
 - custom rendering
-- server rendering
 
 ## Work with colours
 
@@ -8666,7 +8689,7 @@ pnpm --filter @musefunnel/calliope run test:web
 
 For a standalone SDK checkout, set `EXACT` to the prepared Expo Exact checkout and run `bun test-web.mjs` from the package directory. Each fixture imports its subject by package name in an isolated temporary app. The harness writes the app's app.json; a fixture that holds an app.json of its own gives it its `data` list, the `data-*` words its pages write, as the attrs app's does, and its `intents`, the faces of its tools, as the agent app's does. `--fixture <directory>` names the app to run, a directory holding `app.contract`, and defaults to `test`; a directory without one runs, in name order, each directory in it that has one, so the SDK's `test:web` runs every app under [test/](test) and Calliope's runs its one `test` app.
 
-The SDK's tests live in one small Exact app for each component or helper file, `test/<file>/` (accordion, alert-dialog, announce, area, attrs, auto-scroll, autocomplete, avatar, button, calendar, carousel, cell-range, change, checkbox, collapsible, color-math, color-picker, combobox, command, connect, date, date-input, date-picker, dialog, drag, drawer, field, file-input, focus, grid-focus, history, hold, hover-card, image-cropper, input, input-hints, input-history, label, lasso, listbox, locale, menu, menubar, meter, move, navigation-menu, nested-navigation-menu, number, number-input, otp-input, pagination, password-input, popover, preferences, progress, radio, rating, reorder, resizable, resize, roving, scroll-area, segmented-control, select, selection, separator, shortcuts, slider, spans, spatial, swipe-actions, switch, tabs, text-match, textarea, time-input, timeline, toast, toggle, token-input, toolbar, tooltip, transfer, tree, tree-collection, tree-reorder, trigger-menu, typeahead, undo, viewport and waterfall), and in `test/together/`; `test/preferences-server/` holds the colour scheme recipe and `test/popover-server/` the sheet recipe, each on a `render=request` route, which their checks render on the server through Exact's host/web-js/render.mjs `pageServer`, apart from the browser; `test/popup-recipes/` holds the popup, backdrop, position, arrow and layer recipes and `test/popup-reasons/` the task and people recipes, whose callers hear each change with its reason, apart from the popover app so that each app's files stay small; `test/long-lists/` holds the virtualized list and log recipes, `test/listbox-recipes/` the highlight recipe over Combobox, Listbox and VirtualizedListbox, `test/list-editing/` the wheel and editing recipes, `test/drag-preview/` the recipe of a dragged copy, `test/preview/` the recipe of a preview before a choice, `test/observe/` the recipe of a log of a page's changes, `test/history-corpus/` the history's corpus and the sizes it is checked at, `test/agent/` the recipe of the tools an agent calls, which its checks call through the agent door with the harness's `callTool`, through the browser's own `document.modelContext` in a Chromium check that names `features: ['WebMCP']`, for which the harness launches the pinned Chromium with `--enable-features=WebMCP`, and through a stand-in `document.modelContext` in WebKit, `test/agent-wait/` the recipe of a tool that waits for the person, with the data source in its `app.ts`, `test/agent-controls/` the recipe that names a control by the words of its label, queries and edits several controls in one call and disables a region, and `test/testing/` the recipe of testing a component. Each app has its own root component holding only its pages' state and their own timers, such as the toast pages' promise that settles after 300 ms, while the SDK's ToastRegion, Announcements, TooltipGroup, HoverCardGroup, NavigationMenuGroup and NavigationSubmenuGroup run their own clocks, plus its web tests in `app.test.contract`, its accessibility checks in `app.ax.mjs` and only the assets, string tables and corpora they use. The apps import the SDK through package subpaths, `exact-ui-sdk/<file>` from the `exports` in [package.json](package.json), so each compiles only the files it reaches; `together` imports 310 names, at least one from every file, from `exact-ui-sdk` itself, so index.contract compiles there and a re-export dropped from among them breaks its build. A test or check lives in the app of the component, helper or entry point that compatibility.json lists it under, or that its name starts with when none does; a recipe's live in the app of the file its section works with, input-history for `isComposing`, grid-focus for `byCell` and locale for `pageLocale` and `userLocale`, preferences for the storage, preference, colour scheme, viewport and pointer kind recipes, attrs for the component, element, live state, direct attribute and CSS recipes, whose examples use attrs.contract's helpers, change for the change, commit, dispatch, source and controller recipes, popup-recipes for the popup, backdrop, position, arrow and layer recipes and popup-reasons for the task and people recipes, whose examples use popover.contract's placement functions, popover-server for the sheet recipe's page rendered for each request, cell-range for `byCellRange`, long-lists for `createVirtualizer` and `createStickToBottom`, listbox-recipes for `createListbox`, list-editing for `bindScrollPicker` and `createInlineEdit`, reorder for `settleDraft`, drag-preview for `bindDragPreview` and preview for `createPreview`; one listed under several lives in the app of the one whose file imports the others' files, as Field imports Input, or in the app of the file that defines them all, and otherwise in `together`. An app holds every page its tests open and compiles whatever those pages render, so toast's app also compiles Dialog and Button, dialog's holds fields, radio groups, alert dialogs and OTP inputs in its dialogs, and the alert-dialog, button, field, input, label and otp-input apps, whose tests start on the first page, render it whole as the single fixture did: every page button, then a question queue, a sign-in form with its dialogs and command buttons, code inputs and labelled controls, then the last action; so those six apps compile the same six files, alert-dialog, button, field, input, label and otp-input, and the field app Radio too. The other apps' first page holds only their own page buttons and the last action. Only the toast app and `together` render the toast region, empty until a toast is shown; the checks and tests of the other apps were read for any outcome an empty region could change (a lookup, a count, a findings or tree read, a Tab sequence or a live-region query), and none was found. `together` holds what reads several components' pages at once: the same whole first page, for the at-rest accessibility check, the largest-text check over it, the Field and OTP Input label checks and Field and Button driven by role; the dialog opened from a menu; and the check of console and page errors. A check's `wait(ms)` moves the driver's clock 16 ms at a time, so successive ticks of one frame task, 1000/60 ms apart, fall in separate steps and reach the page in tasks of their own, as a browser's frames do; writes that different tasks or timers make within one 16 ms step still share a task. One `clock +<ms>` jump commits every tick inside it in one task unless a request in flight makes it wait, as Exact's agent docs say, so a page's MutationObserver sees only the last of the writes within it: with the whole jump taken at once, the toast app's announcement checks, whose region one frame task clears and writes again 100 ms later, heard only the last text, and carousel and waterfall checks failed too (`AgentClockFrames` in the [Exact knowledge](../knowledge/exact.md)).
+The SDK's tests live in one small Exact app for each component or helper file, `test/<file>/` (accordion, alert-dialog, announce, area, attrs, auto-scroll, autocomplete, avatar, button, calendar, carousel, cell-range, change, checkbox, collapsible, color-math, color-picker, combobox, command, connect, date, date-input, date-picker, dialog, drag, drawer, field, file-input, focus, grid-focus, history, hold, hover-card, image-cropper, input, input-hints, input-history, label, lasso, listbox, locale, menu, menubar, meter, move, navigation-menu, nested-navigation-menu, number, number-input, otp-input, pagination, password-input, popover, preferences, progress, radio, rating, reorder, resizable, resize, roving, scroll-area, segmented-control, select, selection, separator, shortcuts, slider, spans, spatial, swipe-actions, switch, tabs, text-match, textarea, time-input, timeline, toast, toggle, token-input, toolbar, tooltip, transfer, tree, tree-collection, tree-reorder, trigger-menu, typeahead, undo, viewport and waterfall), and in `test/together/`; `test/preferences-server/` holds the colour scheme recipe, `test/popover-server/` the sheet recipe and `test/focus-server/` the roving and grid examples, each on a `render=request` route, which their checks render on the server through Exact's host/web-js/render.mjs `pageServer`, apart from the browser, and focus-server's and preferences-server's also in the page `render.mjs --serve` serves, as the app takes it over; `test/server-lists/`, `test/server-forms/`, `test/server-popups/` and `test/server-pickers/` hold every component on such a route, in four groups, and `test/server-open/` the navigation menus open from the start, and check them as [Render on the server](#render-on-the-server) describes; `test/popup-recipes/` holds the popup, backdrop, position, arrow and layer recipes and `test/popup-reasons/` the task and people recipes, whose callers hear each change with its reason, apart from the popover app so that each app's files stay small; `test/long-lists/` holds the virtualized list and log recipes, `test/listbox-recipes/` the highlight recipe over Combobox, Listbox and VirtualizedListbox, `test/list-editing/` the wheel and editing recipes, `test/drag-preview/` the recipe of a dragged copy, `test/preview/` the recipe of a preview before a choice, `test/observe/` the recipe of a log of a page's changes, `test/history-corpus/` the history's corpus and the sizes it is checked at, `test/agent/` the recipe of the tools an agent calls, which its checks call through the agent door with the harness's `callTool`, through the browser's own `document.modelContext` in a Chromium check that names `features: ['WebMCP']`, for which the harness launches the pinned Chromium with `--enable-features=WebMCP`, and through a stand-in `document.modelContext` in WebKit, `test/agent-wait/` the recipe of a tool that waits for the person, with the data source in its `app.ts`, `test/agent-controls/` the recipe that names a control by the words of its label, queries and edits several controls in one call and disables a region, and `test/testing/` the recipe of testing a component. Each app has its own root component holding only its pages' state and their own timers, such as the toast pages' promise that settles after 300 ms, while the SDK's ToastRegion, Announcements, TooltipGroup, HoverCardGroup, NavigationMenuGroup and NavigationSubmenuGroup run their own clocks, plus its web tests in `app.test.contract`, its accessibility checks in `app.ax.mjs` and only the assets, string tables and corpora they use. The apps import the SDK through package subpaths, `exact-ui-sdk/<file>` from the `exports` in [package.json](package.json), so each compiles only the files it reaches; `together` imports 310 names, at least one from every file, from `exact-ui-sdk` itself, so index.contract compiles there and a re-export dropped from among them breaks its build. A test or check lives in the app of the component, helper or entry point that compatibility.json lists it under, or that its name starts with when none does; a recipe's live in the app of the file its section works with, input-history for `isComposing`, grid-focus for `byCell` and locale for `pageLocale` and `userLocale`, preferences for the storage, preference, colour scheme, viewport and pointer kind recipes, attrs for the component, element, live state, direct attribute and CSS recipes, whose examples use attrs.contract's helpers, change for the change, commit, dispatch, source and controller recipes, popup-recipes for the popup, backdrop, position, arrow and layer recipes and popup-reasons for the task and people recipes, whose examples use popover.contract's placement functions, popover-server for the sheet recipe's page rendered for each request, focus-server for the roving and grid examples' page rendered for each request, cell-range for `byCellRange`, long-lists for `createVirtualizer` and `createStickToBottom`, listbox-recipes for `createListbox`, list-editing for `bindScrollPicker` and `createInlineEdit`, reorder for `settleDraft`, drag-preview for `bindDragPreview` and preview for `createPreview`; one listed under several lives in the app of the one whose file imports the others' files, as Field imports Input, or in the app of the file that defines them all, and otherwise in `together`. An app holds every page its tests open and compiles whatever those pages render, so toast's app also compiles Dialog and Button, dialog's holds fields, radio groups, alert dialogs and OTP inputs in its dialogs, and the alert-dialog, button, field, input, label and otp-input apps, whose tests start on the first page, render it whole as the single fixture did: every page button, then a question queue, a sign-in form with its dialogs and command buttons, code inputs and labelled controls, then the last action; so those six apps compile the same six files, alert-dialog, button, field, input, label and otp-input, and the field app Radio too. The other apps' first page holds only their own page buttons and the last action. Only the toast app and `together` render the toast region, empty until a toast is shown; the checks and tests of the other apps were read for any outcome an empty region could change (a lookup, a count, a findings or tree read, a Tab sequence or a live-region query), and none was found. `together` holds what reads several components' pages at once: the same whole first page, for the at-rest accessibility check, the largest-text check over it, the Field and OTP Input label checks and Field and Button driven by role; the dialog opened from a menu; and the check of console and page errors. A check's `wait(ms)` moves the driver's clock 16 ms at a time, so successive ticks of one frame task, 1000/60 ms apart, fall in separate steps and reach the page in tasks of their own, as a browser's frames do; writes that different tasks or timers make within one 16 ms step still share a task. One `clock +<ms>` jump commits every tick inside it in one task unless a request in flight makes it wait, as Exact's agent docs say, so a page's MutationObserver sees only the last of the writes within it: with the whole jump taken at once, the toast app's announcement checks, whose region one frame task clears and writes again 100 ms later, heard only the last text, and carousel and waterfall checks failed too (`AgentClockFrames` in the [Exact knowledge](../knowledge/exact.md)).
 
 Some examples in this README are checked as written: an app whose directory holds a `readme-snippets.json`, a list of `{ "section", "block" }` naming a section's heading and the example's place among its `contract` examples from 0, holds each such example's lines, apart from its `use` lines, unchanged in its `app.contract`, or for a web test in its `app.test.contract`, as whole top-level items, so the line after them starts another or ends the file and an example that stops early differs, with every name the example's `use` lines import, and the example imports every name its app imports that it calls or names as a type; an entry with `"lang"` and `"file"`, such as `{ "section", "block", "lang": "ts", "file": "app.ts" }`, holds that language's example whole in that file. An empty example fails, and `catalog:check` refuses a README or an app in which they differ ([readme-snippets.mjs](readme-snippets.mjs)). `test/readme-lists/` holds this way the examples of editing in place, the wheel, a log that follows its end, selection, the lasso, the cell range and copying and pasting cells, and its checks drive them; the drag, reorder, tree-reorder, transfer, auto-scroll, drag-preview, move, resize, swipe-actions, area, spans and preview apps hold the example of their own section, and the hold app those of pressing and holding and of repeating while held, and drive them.
 
@@ -8938,7 +8961,7 @@ pnpm run grid-focus:update /path/to/vercel-labs-ui
 pnpm run grid-focus:check /path/to/vercel-labs-ui
 ```
 
-The typeahead corpus, [test/typeahead/typeahead-corpus.json](test/typeahead/typeahead-corpus.json), comes from the same clone the same way: `typeahead-corpus.mjs` loads upstream's `createTypeahead`, `isTypeaheadKey` and `labelOf` with the match locale set to `en-US` and a virtual clock in place of `setTimeout`, and records 400 sequences of one to eight keys on lists of up to nine labels, English words, Cyrillic ones, repeated letters, a leading space and empty labels among them, from no item or a current one, with timeouts of 120, 500 and 1500 ms and gaps of 0 to 2000 ms between keys, exactly the timeout among them: letters of the labels, repeated keys, Space, letters in upper case, characters no label holds and keys that type nothing. After each key it records the match, the current item and whether a search is in progress. It adds 44 keys with and without Control, Command or Alt for `isTypeaheadKey`, and 80 texts of words, spaces, tabs, line breaks and no-break spaces, with and without an `aria-label`, for `labelOf`. The typeahead app's corpus page folds each sequence through `typeaheadSearch` at the recorded times, one key a stage, and its checks compare every step. Regenerate it, or check that it still matches, with:
+The typeahead corpus, [test/typeahead/typeahead-corpus.json](test/typeahead/typeahead-corpus.json), comes from the same clone the same way: `typeahead-corpus.mjs` loads upstream's `createTypeahead`, `isTypeaheadKey` and `labelOf` with the match locale set to `en-US` and a virtual clock in place of `setTimeout`, and records 400 sequences of one to eight keys on lists of up to nine labels, English words, Cyrillic ones, repeated letters, a leading space and empty labels among them, from no item or a current one, with timeouts of 120, 500 and 1500 ms and gaps of 0 to 2000 ms between keys, exactly the timeout among them: letters of the labels, repeated keys, Space, letters in upper case, characters no label holds and keys that type nothing. It adds 8 sequences over Greek labels, capital sigma and final sigma among them. After each key it records the match, the current item and whether a search is in progress. It adds 44 keys with and without Control, Command or Alt for `isTypeaheadKey`, and 200 texts of words, spaces, tabs, line breaks, carriage returns, form feeds, no-break spaces and the other whitespace JavaScript's `\s` matches, with zero-width spaces, U+0085 and U+180E, which it doesn't, with and without an `aria-label`, for `labelOf`. The typeahead app's corpus page folds each sequence through `typeaheadSearch` at the recorded times, one key a stage, and its checks compare every step. Regenerate it, or check that it still matches, with:
 
 ```sh
 pnpm run typeahead:update /path/to/vercel-labs-ui

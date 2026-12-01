@@ -1,0 +1,77 @@
+use Autocomplete, Combobox, ComboboxOption, Command, CommandItem, ListboxGroup from "exact-ui-sdk"
+use Calendar, calendarLabels from "exact-ui-sdk/calendar"
+use DateInput, dateInputEnglishLabels, localeDateInputFormat from "exact-ui-sdk/date-input"
+use TimeInput from "exact-ui-sdk/time-input"
+use DatePicker, datePickerHint, datePickerLabels from "exact-ui-sdk/date-picker"
+use ImageCropper, ImageCropperValue, imageCropperValue from "exact-ui-sdk/image-cropper"
+use ColorArea, ColorInput, ColorPicker, ColorPickerValue, ColorSlider, colorPickerValue from "exact-ui-sdk/color-picker"
+
+routes nav
+  home "/" render=request
+
+fn squares(): string = "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22400%22%20height%3D%22300%22%3E%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%233b82f6%22%2F%3E%3C%2Fsvg%3E"
+
+component App
+  state country: string[] = ["fr"]
+  state visited: string[] = ["br", "fr"]
+  state fruit = "Mango"
+  state day = "2026-10-20"
+  state month = ""
+  state start = "2026-11-02"
+  state time = "14:30"
+  state due = "2026-10-21"
+  state cropper = imageCropperValue(squares(), 1, 64, 64, 10, "rectangle", false)
+  state picker = colorPickerValue("#0ea5e9", "hsv", "", false, false, "ltr")
+  state format = localeDateInputFormat(dateInputEnglishLabels())
+  state last = ""
+  action countryTo(next: string[])
+    country = next
+  action visitedTo(next: string[])
+    visited = next
+  action queried(text: string)
+    last = text
+  action opened(open: bool)
+    last = open ? "open" : "closed"
+  action fruitTo(next: string)
+    fruit = next
+  action ran(value: string)
+    last = value
+  action heard(value: string)
+    last = value
+  action paged(pages: string[])
+    last = pages.join(",")
+  action dayTo(next: string, reason: string)
+    day = next
+  action monthTo(next: string, reason: string)
+    month = next
+  action startTo(next: string, reason: string)
+    start = next
+  action timeTo(next: string, reason: string)
+    time = next
+  action dueTo(next: string, reason: string)
+    due = next
+  action pickerOpened(open: bool, reason: string)
+    last = reason
+  action cropped(next: ImageCropperValue, reason: string)
+    cropper = next
+  action colored(next: ColorPickerValue, reason: string)
+    picker = next
+  action moved(next: ColorPickerValue)
+    picker = next
+  view
+    column testId="page-root" padding=24 gap=16
+      Combobox(id="ship-to", label="Country", placeholder="", value=country, options=[ComboboxOption(value="fr", label="France", keywords=[], disabled=false, group=""), ComboboxOption(value="de", label="Germany", keywords=[], disabled=false, group=""), ComboboxOption(value="br", label="Brazil", keywords=[], disabled=false, group="")], groups=[], multiple=false, filter="contains", autoHighlight="none", loop=true, keepQuery=false, maxSelected=0, disabled=false, readOnly=false, direction="ltr", empty="No countries found", triggerLabel="Show countries", clearLabel="Clear", indicator="✓", side="bottom", align="start", maxHeight="240px", onChange=countryTo, onQueryChange=queried, onOpenChange=opened)
+      Combobox(id="visited", label="Visited", placeholder="", value=visited, options=[ComboboxOption(value="fr", label="France", keywords=[], disabled=false, group=""), ComboboxOption(value="br", label="Brazil", keywords=[], disabled=false, group="")], groups=[], multiple=true, filter="contains", autoHighlight="none", loop=true, keepQuery=false, maxSelected=0, disabled=false, readOnly=false, direction="ltr", empty="No countries found", triggerLabel="Show countries", clearLabel="Clear", indicator="✓", side="bottom", align="start", maxHeight="240px", onChange=visitedTo, onQueryChange=queried, onOpenChange=opened)
+      Autocomplete(id="fruit", label="Fruit", placeholder="", value=fruit, options=[ComboboxOption(value="grape", label="Grape", keywords=[], disabled=false, group=""), ComboboxOption(value="mango", label="Mango", keywords=[], disabled=false, group="")], groups=[], filter="contains", autoHighlight=false, inlineComplete=false, openOnFocus=false, submitOnSelect=false, loop=true, disabled=false, readOnly=false, empty="No fruits found", triggerLabel="Show fruits", clearLabel="Clear", side="bottom", align="start", maxHeight="240px", onChange=fruitTo, onSubmit=heard, onOpenChange=opened)
+      Command(id="commands", label="Search commands", placeholder="Type a command", items=[CommandItem(value="calendar", label="Calendar", keywords=[], disabled=false, group="", shortcut="", page=""), CommandItem(value="billing", label="Billing", keywords=[], disabled=false, group="settings", shortcut="", page=""), CommandItem(value="profile", label="Profile", keywords=[], disabled=false, group="settings", shortcut="Mod+P", page="")], groups=[ListboxGroup(value="settings", label="Settings")], filter="fuzzy", autoHighlight=true, loop=true, defaultValue="", empty="No results found.", direction="ltr", maxHeight="320px", onAction=ran, onHighlight=heard, onQueryChange=heard, onPagesChange=paged)
+      Calendar(id="booking", value=day, month=month, today="2026-10-01", min="", max="", unavailable=[], weekStartsOn=0, months=1, pageBy="month", fixedWeeks=false, showOutsideDays=true, disabled=false, readOnly=false, deselectable=false, labels=calendarLabels("Previous month", "Next month", ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]), direction="ltr", headingLevel=2, onValueChange=dayTo, onMonthChange=monthTo)
+      Calendar(id="trip", value="", month="2026-10", today="", min="", max="", unavailable=[], weekStartsOn=0, months=2, pageBy="month", fixedWeeks=false, showOutsideDays=true, disabled=false, readOnly=false, deselectable=false, labels=calendarLabels("Previous month", "Next month", ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]), direction="ltr", headingLevel=2, onValueChange=dayTo, onMonthChange=monthTo)
+      DateInput(id="start", label="Start date", value=start, format=format, today="2026-10-01", min="", max="", unavailable=[], disabled=false, readOnly=false, required=false, direction="ltr", onChange=startTo)
+      TimeInput(id="time", label="Meeting time", value=time, granularity="minute", format=format, min="", max="", disabled=false, readOnly=false, required=false, direction="ltr", onChange=timeTo)
+      DatePicker(id="due", label="Due date", value=due, today="2026-10-01", min="", max="", unavailable=[], format=format, hint=datePickerHint(format), weekStartsOn=0, months=1, pageBy="month", fixedWeeks=false, showOutsideDays=true, disabled=false, readOnly=false, closeOnSelect=true, labels=datePickerLabels("Choose date", "to", calendarLabels("Previous month", "Next month", ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])), direction="ltr", headingLevel=2, side="bottom", align="start", sideOffset=4, onValueChange=dueTo, onMonthChange=monthTo, onOpenChange=pickerOpened)
+      ImageCropper(id="photo", label="Photo", cropLabel="", alt="The photo to crop", value=cropper, width="24rem", height="", handles=["nw", "n", "ne", "e", "se", "s", "sw", "w"], handleLabels=[], onChange=cropped, onCommit=cropped, onLoad=cropped)
+      ColorPicker(id="brand-picker", picker=picker, label="Brand color")
+        ColorArea(id="brand-area", picker=picker, x="", y="", label="", onChange=colored, onColorChange=moved, onCommit=colored)
+        ColorSlider(id="brand-hue", picker=picker, channel="hue", orientation="horizontal", label="", onChange=colored, onColorChange=moved, onCommit=colored)
+        ColorInput(id="brand-input", picker=picker, label="Hex", onChange=colored, onColorChange=moved, onCommit=colored)
+      text last testId="last"

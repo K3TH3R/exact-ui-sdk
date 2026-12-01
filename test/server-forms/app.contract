@@ -1,0 +1,130 @@
+use Button, Field, Checkbox, Switch, RadioGroup, RadioOption, Avatar, AvatarDelayed, Input, InputClear, Label, TextareaField, Progress, Toggle, ToggleGroup, ToggleItem from "exact-ui-sdk"
+use Slider, RangeSlider from "exact-ui-sdk/slider"
+use Meter from "exact-ui-sdk/meter"
+use NumberInput from "exact-ui-sdk/number-input"
+use PasswordInput from "exact-ui-sdk/password-input"
+use Rating from "exact-ui-sdk/rating"
+use SegmentedControl, SegmentedItem from "exact-ui-sdk/segmented-control"
+use FileInputChange, FileInputDropzone, FileInputFile, FileInputList, FileInputRejection, FileInputTrigger, fileInputRules from "exact-ui-sdk/file-input"
+
+routes nav
+  home "/" render=request
+
+fn pixel(): string = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+
+component App
+  state username = "ada"
+  state email = "ada@example"
+  state website = "https://example.com"
+  state message = "Hello"
+  state quantity: option<number> = some(1)
+  state amount: option<number> = some(1234.5)
+  state secret = ""
+  state shown = false
+  state revealed = true
+  state terms = false
+  state wifi = true
+  state plan = "pro"
+  state volume = 50
+  state price: number[] = [20, 80]
+  state quality: option<number> = some(3)
+  state layout = "list"
+  state starred = false
+  state align: string[] = ["right"]
+  state used = 40
+  state files: FileInputFile[] = []
+  state last = ""
+  action usernameTo(next: string)
+    username = next
+  action emailTo(next: string)
+    email = next
+  action websiteTo(next: string)
+    website = next
+  action cleared
+    website = ""
+  action messageTo(next: string)
+    message = next
+  action quantityTo(next: option<number>)
+    quantity = next
+  action amountTo(next: option<number>)
+    amount = next
+  action saved(next: option<number>)
+    last = "saved"
+  action secretTo(next: string)
+    secret = next
+  action shownTo(next: bool)
+    shown = next
+  action revealedTo(next: bool)
+    revealed = next
+  action submitted
+    last = "submitted"
+  action sent(text: string)
+    last = text
+  action termsTo(next: bool)
+    terms = next
+  action wifiTo(next: bool)
+    wifi = next
+  action planTo(next: string)
+    plan = next
+  action volumeTo(next: number)
+    volume = next
+  action priceTo(next: number[])
+    price = next
+  action qualityTo(next: option<number>)
+    quality = next
+  action layoutTo(next: string)
+    layout = next
+  action starTo(next: bool)
+    starred = next
+  action alignTo(next: string[])
+    align = next
+  action fill
+    used = 80
+  action photo(status: string)
+    last = status
+  action filesTo(next: FileInputFile[], change: FileInputChange)
+    files = next
+    last = change.reason
+  action refused(list: FileInputRejection[], reason: string, together: bool)
+    last = reason
+  view
+    column testId="page-root" padding=24 gap=16
+      Field(id="username", label="Username", hint="Letters and digits.", error="", value=username, autocomplete="username", inputMode="text", onInput=usernameTo, onSubmit=submitted)
+      Field(id="email", label="Email", hint="", error="This email bounced.", value=email, autocomplete="email", inputMode="email", onInput=emailTo, onSubmit=submitted)
+      Button(id="save", label="Save", icon="", command="", commandfor="", disabled=false, pending=false, onPress=submitted)
+      Button(id="delete", label="Delete", icon="", command="", commandfor="", disabled=true, pending=false, onPress=submitted)
+      column
+        Label(id="website-label", control="website", label="Website", disabled=false)
+        row
+          Input(id="website", value=website, type="url", autocomplete="url", inputMode="url", labelledBy="website-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=websiteTo, onSubmit=submitted)
+          InputClear(id="website-clear", control="website", value=website, label="Clear website", disabled=false, readOnly=false, onClear=cleared)
+      TextareaField(id="message", label="Message", hint="We read every note.", error="Too long. No links allowed.", value=message, rows=2, autoResize=true, minHeight="", maxHeight="12rem", submitShortcut="mod+enter", disabled=false, onInput=messageTo, onSubmit=sent)
+      NumberInput(id="quantity", label="Quantity", hint="", error="", value=quantity, min=some(1), max=some(99), step=0, largeStep=0, smallStep=0, format="decimal", wheel=false, disabled=false, readOnly=false, decrementLabel="Decrease quantity", incrementLabel="Increase quantity", decrementDisabled=false, incrementDisabled=false, onChange=quantityTo, onCommit=saved)
+      NumberInput(id="amount", label="Amount", hint="", error="", value=amount, min=some(0), max=none, step=0.01, largeStep=0, smallStep=0, format="USD", wheel=false, disabled=false, readOnly=false, decrementLabel="Decrease amount", incrementLabel="Increase amount", decrementDisabled=false, incrementDisabled=false, onChange=amountTo, onCommit=saved)
+      PasswordInput(id="password", label="Password", hint="", error="", value=secret, visible=shown, toggleLabel="Show password", autocomplete="current-password", disabled=false, readOnly=false, onInput=secretTo, onVisibleChange=shownTo, onSubmit=submitted)
+      PasswordInput(id="recovery", label="Recovery code", hint="", error="", value="abc", visible=revealed, toggleLabel="Show recovery code", autocomplete="off", disabled=false, readOnly=false, onInput=secretTo, onVisibleChange=revealedTo, onSubmit=submitted)
+      Checkbox(id="terms", label="Accept the terms", hint="", error="", checked=terms, disabled=false, onChange=termsTo)
+      Switch(id="wifi", label="Wi-Fi", hint="", error="", checked=wifi, disabled=false, onChange=wifiTo)
+      RadioGroup(id="plan", label="Plan", hint="", value=plan, options=[RadioOption(value="free", label="Free", description="", disabled=false), RadioOption(value="pro", label="Pro", description="", disabled=false)], disabled=false, onChange=planTo)
+      RadioGroup(id="size", label="Size", hint="", value="", options=[RadioOption(value="small", label="Small", description="", disabled=true), RadioOption(value="medium", label="Medium", description="", disabled=false), RadioOption(value="large", label="Large", description="", disabled=false)], disabled=false, onChange=planTo)
+      Slider(id="volume", label="Volume", hint="", value=volume, min=0, max=100, step=1, largeStep=0, format="decimal", orientation="horizontal", direction="ltr", disabled=false, readOnly=false, onChange=volumeTo, onCommit=volumeTo)
+      RangeSlider(id="price", label="Price", hint="", value=price, thumbs=["Minimum price", "Maximum price"], min=0, max=100, step=1, largeStep=0, minStepsBetweenThumbs=0, format="decimal", orientation="horizontal", direction="rtl", disabled=false, readOnly=false, onChange=priceTo, onCommit=priceTo)
+      Rating(id="quality", label="Quality", value=quality, max=5, step=1, deselectable=true, disabled=false, readOnly=false, loop=false, direction="ltr", labels=[], valueLabel="", onValueChange=qualityTo)
+      Rating(id="average", label="", value=some(4.2), max=5, step=1, deselectable=false, disabled=false, readOnly=true, loop=false, direction="ltr", labels=[], valueLabel="Average rating: 4.2 out of 5", onValueChange=qualityTo)
+      Rating(id="service", label="Service", value=none, max=5, step=1, deselectable=true, disabled=false, readOnly=false, loop=false, direction="ltr", labels=[], valueLabel="", onValueChange=qualityTo)
+      SegmentedControl(id="layout", label="Layout", value=layout, items=[SegmentedItem(value="list", label="List", disabled=false), SegmentedItem(value="grid", label="Grid", disabled=false)], orientation="vertical", direction="ltr", loop=true, disabled=false, readOnly=false, onValueChange=layoutTo)
+      row gap=8
+        Toggle(id="bookmark", label="Bookmark", pressed=starred, disabled=false, focusableWhenDisabled=false, onPressedChange=starTo)
+        ToggleGroup(id="alignment", label="Text alignment", value=align, toggles=[ToggleItem(value="left", label="Left", disabled=false), ToggleItem(value="center", label="Center", disabled=false), ToggleItem(value="right", label="Right", disabled=false)], multiple=false, deselectable=false, disabled=false, orientation="horizontal", direction="ltr", loop=true, onValueChange=alignTo)
+      Avatar(id="ada", src=pixel(), alt="Ada Lovelace", fallback="AL", size="2.5rem", onStatus=photo)
+      Avatar(id="grace", src="", alt="Grace Hopper", fallback="GH", size="2.5rem", onStatus=photo)
+      AvatarDelayed(id="alan", src="", alt="Alan Turing", fallback="AT", size="2.5rem", fallbackDelay=600, onStatus=photo)
+      Progress(id="upload", label="Uploading", value=some(used), min=0, max=100, text="", valueLabel="")
+      Meter(id="storage", label="Storage", value=used, min=0, max=100, text="", valueLabel="")
+      button "Fill" id="fill" press=fill
+      column gap=8
+        FileInputDropzone(id="attachments-zone", label="Attachments drop zone", dragLabel="Release to add", value=files, rules=fileInputRules("image/*,.pdf", true, some(3), some(5000000), none), disabled=false, onChange=filesTo, onReject=refused)
+          text "Drop files here"
+          FileInputTrigger(id="attachments-browse", label="Browse files", value=files, rules=fileInputRules("image/*,.pdf", true, some(3), some(5000000), none), disabled=false, onChange=filesTo, onReject=refused)
+        FileInputList(id="attachments-list", label="Attached files", value=files, trigger="attachments-browse", disabled=false, direction="ltr", onChange=filesTo)
+      text last testId="last"

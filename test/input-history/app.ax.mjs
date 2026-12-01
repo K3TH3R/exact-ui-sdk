@@ -127,4 +127,44 @@ export default [
       equal(await page.locator('[data-testid="command"]').inputValue(), 'd', 'the field after ArrowDown');
     },
   },
+  {
+    name: 'Input history brings back lists of tokens kept as text, prevents the arrows it acts on, and after starting over leaves ArrowDown alone',
+    async run({ tap, type, key, evaluate, equal }) {
+      const tokens = () => evaluate(`[...document.querySelector('[data-testid="recipients-tokens"]').children].map((el) => el.textContent)`);
+      await tap('page-input-history-tokens');
+      await evaluate(`(() => { window.__prevented = []; window.addEventListener('keydown', (e) => window.__prevented.push(e.key + ':' + e.defaultPrevented)); })()`);
+      await tap('recipients');
+      await key('recipients', 'ArrowUp');
+      equal(await tokens(), ['linus'], 'the tokens after ArrowUp');
+      await key('recipients', 'ArrowUp');
+      equal(await tokens(), ['ada', 'grace'], 'the tokens after ArrowUp again');
+      await key('recipients', 'ArrowUp');
+      equal(await tokens(), ['ada', 'grace'], 'the tokens after ArrowUp at the oldest');
+      await tap('recipients-reset');
+      await key('recipients', 'ArrowDown');
+      equal(await tokens(), ['ada', 'grace'], 'the tokens after starting over and ArrowDown');
+      await type('recipients', 'x');
+      await key('recipients', 'ArrowUp');
+      equal(await tokens(), ['ada', 'grace'], 'the tokens after ArrowUp with text typed, away from the caller\'s edge');
+      equal(await evaluate('window.__prevented'), ['ArrowUp:true', 'ArrowUp:true', 'ArrowUp:false', 'ArrowDown:false', 'ArrowUp:false'], 'the keys and whether each was prevented');
+    },
+  },
+  {
+    name: 'Input history tokens: the Enter that confirms an input method\'s candidate adds no token and stays with the input method, and the Enter after the commit adds it',
+    async run({ tap, focus, compose, insertText, carrierCall, evaluate, value, equal }) {
+      const tokens = () => evaluate(`[...document.querySelector('[data-testid="recipients-tokens"]').children].map((el) => el.textContent)`);
+      await tap('page-input-history-tokens');
+      await evaluate(`(() => { window.__enters = []; window.addEventListener('keydown', (e) => { if (e.key === 'Enter') window.__enters.push([e.isComposing, e.defaultPrevented]); }); })()`);
+      await focus('recipients');
+      await compose('にほん');
+      await carrierCall('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 229, nativeVirtualKeyCode: 229 });
+      await carrierCall('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 229, nativeVirtualKeyCode: 229 });
+      equal([await tokens(), await value('recipients')], [[], 'にほん'], 'the tokens and the field after Enter during the composition');
+      await insertText('日本');
+      await carrierCall('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+      await carrierCall('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+      equal([await tokens(), await value('recipients')], [['日本'], ''], 'the tokens and the field after Enter once the input method committed');
+      equal(await evaluate('window.__enters'), [[true, false], [false, true]], 'whether each Enter was composing and was prevented');
+    },
+  },
 ];

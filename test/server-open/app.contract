@@ -1,0 +1,26 @@
+use NavigationMenu, NavigationMenuGroup, NavigationMenuItem, NavigationMenuLink, NavigationMenus, navigationMenuOpen, navigationMenus from "exact-ui-sdk/navigation-menu"
+use NavigationSubmenu, NavigationSubmenuGroup, NavigationSubmenus, NestedNavigationMenu, NestedNavigationMenuItem, navigationSubmenuOpen, navigationSubmenus from "exact-ui-sdk/nested-navigation-menu"
+
+routes nav
+  home "/" render=request
+
+component App
+  state menus = navigationMenuOpen(navigationMenus(), "site", "products", "keyboard", "trigger-press")
+  state docs = navigationMenuOpen(navigationMenus(), "docs", "resources", "keyboard", "trigger-press")
+  state subs = navigationSubmenuOpen(navigationSubmenus(), "docs", "resources", "learn", "keyboard")
+  action navigated(next: NavigationMenus)
+    menus = next
+  action docsTo(next: NavigationMenus)
+    docs = next
+  action subsTo(next: NavigationSubmenus)
+    subs = next
+  view
+    column testId="page-root" padding=24 gap=16
+      button "Before" id="before"
+      column height=240
+        NavigationMenuGroup(navigationMenus=menus, onChange=navigated)
+        NavigationMenu(id="site", label="Main", items=[NavigationMenuItem(value="products", label="Products", href="", current=false, disabled=false, links=[NavigationMenuLink(label="Analytics", href="#analytics", description="See how people use your app.", current=false), NavigationMenuLink(label="Engagement", href="#engagement", description="", current=false)]), NavigationMenuItem(value="pricing", label="Pricing", href="#pricing", current=true, disabled=false, links=[])], orientation="horizontal", direction="ltr", delay=50, closeDelay=50, openOnHover=true, closeOnSelect=true, navigationMenus=menus, onChange=navigated)
+      column height=240
+        NavigationMenuGroup(navigationMenus=docs, onChange=docsTo)
+        NavigationSubmenuGroup(navigationSubmenus=subs, navigationMenus=docs, onChange=subsTo)
+        NestedNavigationMenu(id="docs", label="Docs", items=[NestedNavigationMenuItem(value="resources", label="Resources", href="", current=false, disabled=false, links=[NavigationMenuLink(label="Blog", href="#blog", description="", current=false)], submenus=[NavigationSubmenu(value="learn", label="Learn", href="", current=false, disabled=false, links=[NavigationMenuLink(label="Tutorials", href="#tutorials", description="", current=false)])])], orientation="horizontal", direction="ltr", delay=50, closeDelay=50, openOnHover=true, closeOnSelect=true, navigationMenus=docs, onChange=docsTo, navigationSubmenus=subs, onSubmenusChange=subsTo)

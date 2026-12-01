@@ -1,0 +1,134 @@
+use Tabs, TabsPanel, TabsTab, tabsSelected, Toolbar, ToolbarGroup, ToolbarItem, Menubar, MenubarItem, MenubarMenu, Tree, TreeItem, Accordion, AccordionItem, AccordionState, Collapsible, Listbox, ListboxGroup, ListboxOption, Select, SelectOption from "exact-ui-sdk"
+use Waterfall, WaterfallItem, waterfallFormat from "exact-ui-sdk/waterfall"
+use Timeline, TimelineEvent from "exact-ui-sdk/timeline"
+use Pagination, PaginationLinks from "exact-ui-sdk/pagination"
+use Separator from "exact-ui-sdk/separator"
+use Carousel, CarouselChange, CarouselIndicator, CarouselIndicatorGroup, CarouselItem, CarouselNext, CarouselPrevious, CarouselValue, CarouselViewport, carouselValue from "exact-ui-sdk/carousel"
+
+routes nav
+  home "/" render=request
+
+component App
+  state tab = "invitations"
+  state formats: string[] = ["italic"]
+  state chosen: string[] = ["index.ts"]
+  state open: string[] = ["src"]
+  state checks: string[] = ["index.ts"]
+  state spans: string[] = ["document"]
+  state span = "styles"
+  state faq: string[] = ["shipping", "support"]
+  state details = true
+  state toppings: string[] = ["onion"]
+  state herbs: string[] = []
+  state fruit = "banana"
+  state page = 5
+  state linked = 1
+  state setting = ""
+  state featured: CarouselValue = CarouselValue(carouselValue("featured", 5), align="start")
+  state last = ""
+  action tabTo(next: string)
+    tab = next
+  action formatsTo(group: string, next: string[])
+    formats = next
+  action command(v: string)
+    last = v
+  action toggled(v: string, on: bool)
+    last = v
+  action picked(group: string, value: string)
+    last = value
+  action typed(k: string, t: string)
+    last = t
+  action choose(next: string[])
+    chosen = next
+  action openTo(next: string[])
+    open = next
+  action checkTo(next: string[])
+    checks = next
+  action spansTo(next: string[])
+    spans = next
+  action spanTo(next: string)
+    span = next
+  action lit(value: string, index: number)
+    last = value
+  action faqTo(next: string[])
+    faq = next
+  action detailsTo(next: bool)
+    details = next
+  action toppingsTo(next: string[])
+    toppings = next
+  action herbsTo(next: string[])
+    herbs = next
+  action fruitTo(next: string)
+    fruit = next
+  action paged(next: number, reason: string)
+    page = next
+  action linkedTo(next: number, reason: string)
+    linked = next
+  action settingTo(next: string)
+    setting = next
+  action measured(next: CarouselValue)
+    featured = next
+  action slid(next: CarouselValue, change: CarouselChange)
+    featured = next
+  action played(next: CarouselValue, reason: string)
+    featured = next
+  action settled(at: number)
+    last = `settled ${at}`
+  derive tabs = [TabsTab(value="people", label="People", disabled=false), TabsTab(value="invitations", label="Pending invitations", disabled=false)]
+  derive settings = [TabsTab(value="account", label="Account", disabled=false), TabsTab(value="password", label="Password", disabled=false)]
+  derive faqState = AccordionState(value=faq, multiple=true, collapsible=true, disabled=false, keepMounted=true)
+  view
+    column testId="page-root" padding=24 gap=16
+      button "Before" id="before"
+      Toolbar(id="editor", label="Formatting", items=[ToolbarItem(value="cut", kind="button", label="Cut", disabled=true, focusableWhenDisabled=false, pressed=false, group="", href="", text=""), ToolbarItem(value="docs", kind="link", label="Docs", disabled=false, focusableWhenDisabled=true, pressed=false, group="", href="#docs", text=""), ToolbarItem(value="italic", kind="toggle", label="Italic", disabled=false, focusableWhenDisabled=true, pressed=formats.includes("italic"), group="style", href="", text="")], groups=[ToolbarGroup(value="style", label="Text style", disabled=false, toggles="multiple", deselectable=true)], orientation="horizontal", direction="ltr", loop=true, disabled=false, onPress=command, onPressedChange=toggled, onValueChange=formatsTo, onInput=typed)
+      Menubar(id="menus", label="Editor", menus=[MenubarMenu(value="edit", label="Edit", disabled=true, shortcut="", items=[MenubarItem(value="undo", kind="item", label="Undo", disabled=false, checked=false, group="")]), MenubarMenu(value="file", label="File", disabled=false, shortcut="Mod+Shift+F", items=[MenubarItem(value="new", kind="item", label="New Tab", disabled=false, checked=false, group="")]), MenubarMenu(value="view", label="View", disabled=false, shortcut="", items=[MenubarItem(value="wrap", kind="checkbox", label="Wrap lines", disabled=false, checked=false, group="")])], groups=[], orientation="horizontal", direction="ltr", loop=true, disabled=false, onSelect=command, onCheckedChange=toggled, onValueChange=picked)
+      Tree(id="files", label="Files", items=[TreeItem(value="src", label="src", level=1, branch=true, disabled=false, href=""), TreeItem(value="index.ts", label="index.ts", level=2, branch=false, disabled=false, href=""), TreeItem(value="legacy.ts", label="legacy.ts", level=2, branch=false, disabled=false, href=""), TreeItem(value="docs", label="docs", level=1, branch=true, disabled=false, href=""), TreeItem(value="intro.md", label="intro.md", level=2, branch=false, disabled=false, href="")], mode="single", value=chosen, expanded=open, checkable=false, checked=[], checkStrategy="leaf", activation="manual", expandOnPress=true, current="", disabled=false, focusableWhenDisabled=true, direction="ltr", onValueChange=choose, onExpandedChange=openTo, onCheckedChange=choose, onAction=command)
+      Tree(id="picks", label="Picks", items=[TreeItem(value="src", label="src", level=1, branch=true, disabled=false, href=""), TreeItem(value="index.ts", label="index.ts", level=2, branch=false, disabled=false, href=""), TreeItem(value="main.ts", label="main.ts", level=2, branch=false, disabled=false, href="")], mode="none", value=[], expanded=["src"], checkable=true, checked=checks, checkStrategy="leaf", activation="manual", expandOnPress=true, current="", disabled=false, focusableWhenDisabled=true, direction="ltr", onValueChange=choose, onExpandedChange=openTo, onCheckedChange=checkTo, onAction=command)
+      Waterfall(id="requests", label="Requests", items=[WaterfallItem(value="document", label="GET /", start=0, duration=1000, level=1, branch=false, cells=["200"], barLabel=""), WaterfallItem(value="styles", label="GET /app.css", start=100, duration=200, level=2, branch=false, cells=["200"], barLabel=""), WaterfallItem(value="script", label="GET /app.js", start=120, duration=480, level=2, branch=true, cells=["200"], barLabel=""), WaterfallItem(value="user", label="GET /api/user", start=600, duration=200, level=3, branch=false, cells=["200"], barLabel="")], range=[0, 2000], value=span, expanded=spans, format=waterfallFormat(), template="9rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=spanTo, onExpandedChange=spansTo, onHighlight=lit)
+      Tabs(id="members", label="Members", value=tab, tabs=tabs, orientation="horizontal", activation="automatic", onChange=tabTo)
+        TabsPanel(tabs="members", value="people", selected=tabsSelected(tabs, tab), tabStop=true)
+          text "Everyone in this organization."
+        TabsPanel(tabs="members", value="invitations", selected=tabsSelected(tabs, tab), tabStop=true)
+          text "Invitations not yet accepted."
+      Tabs(id="settings", label="Settings", value=setting, tabs=settings, orientation="horizontal", activation="automatic", onChange=settingTo)
+        TabsPanel(tabs="settings", value="account", selected=tabsSelected(settings, setting), tabStop=true)
+          text "Manage your account details."
+        TabsPanel(tabs="settings", value="password", selected=tabsSelected(settings, setting), tabStop=true)
+          text "Change your password."
+      Accordion(id="faq")
+        AccordionItem(accordion="faq", value="shipping", label="Shipping", level=3, state=faqState, disabled=false, onValueChange=faqTo)
+          text "We ship worldwide." role="paragraph"
+        AccordionItem(accordion="faq", value="returns", label="Returns", level=3, state=faqState, disabled=false, onValueChange=faqTo)
+          text "Send it back within 30 days." role="paragraph"
+        AccordionItem(accordion="faq", value="support", label="Support", level=3, state=faqState, disabled=false, onValueChange=faqTo)
+          text "Write to us any time." role="paragraph"
+      Collapsible(id="order", label="Order details", open=details, disabled=false, keepMounted=false, onOpenChange=detailsTo)
+        text "Shipped on March 3." role="paragraph"
+      Listbox(id="toppings", label="Toppings", value=toppings, options=[ListboxOption(value="cheese", label="Cheese", disabled=false, group=""), ListboxOption(value="onion", label="Onion", disabled=false, group=""), ListboxOption(value="olive", label="Olive", disabled=true, group="")], groups=[], multiple=false, activation="manual", orientation="vertical", direction="ltr", loop=true, deselectable=false, virtualFocus=false, disabled=false, indicator="✓", maxHeight="320px", onChange=toppingsTo)
+      Listbox(id="herbs", label="Herbs", value=herbs, options=[ListboxOption(value="basil", label="Basil", disabled=false, group="green"), ListboxOption(value="pepper", label="Pepper", disabled=false, group="spice")], groups=[ListboxGroup(value="green", label="Green"), ListboxGroup(value="spice", label="Spice")], multiple=true, activation="manual", orientation="vertical", direction="ltr", loop=true, deselectable=false, virtualFocus=false, disabled=false, indicator="✓", maxHeight="320px", onChange=herbsTo)
+      Select(id="fruit", label="Fruit", hint="", error="", placeholder="Choose a fruit", value=fruit, options=[SelectOption(value="apple", label="Apple", disabled=false), SelectOption(value="banana", label="Banana", disabled=false)], disabled=false, onChange=fruitTo)
+      Pagination(id="results", label="Results pages", page=page, pageCount=10, siblings=1, boundaries=1, disabled=false, firstLabel="First page", previousLabel="Previous page", nextLabel="Next page", lastLabel="Last page", onChange=paged)
+      PaginationLinks(id="pages", label="Pages", page=linked, pageCount=10, siblings=1, boundaries=1, disabled=false, hrefPrefix="#page-", firstLabel="", previousLabel="Previous page", nextLabel="Next page", lastLabel="", onChange=linkedTo)
+      Timeline(id="orders", label="Order history", events=[TimelineEvent(value="placed", title="Order placed", time="Nov 1", description="We received your order.", status="complete", linkLabel="", linkHref=""), TimelineEvent(value="packed", title="Packed", time="Nov 2", description="", status="complete", linkLabel="", linkHref=""), TimelineEvent(value="shipped", title="Shipped", time="Nov 3", description="On its way.", status="current", linkLabel="", linkHref=""), TimelineEvent(value="delivered", title="Delivered", time="Nov 5", description="", status="upcoming", linkLabel="", linkHref="")], orientation="vertical", direction="ltr", loop=true)
+      Separator(id="rule", orientation="horizontal", decorative=false)
+      row height=24 gap=8
+        text "Left"
+        Separator(id="rule-vertical", orientation="vertical", decorative=false)
+        text "Right"
+      Separator(id="rule-decorative", orientation="horizontal", decorative=true)
+      column width=300 gap=8
+        Carousel(value=featured, label="Featured products")
+          CarouselViewport(value=featured, gap=8, height="160px", onMeasure=measured, onPageChange=slid, onPlayingChange=played, onPageChangeComplete=settled)
+            for n in range(5) key=n
+              CarouselItem(value=featured, index=n, label="", basis="80%", onMeasure=measured)
+                text `Product ${n + 1}` height=120
+          row gap=4
+            CarouselPrevious(id="featured-previous", label="Previous slide", value=featured, onPageChange=slid, onPlayingChange=played)
+              text "‹"
+            CarouselNext(id="featured-next", label="Next slide", value=featured, onPageChange=slid, onPlayingChange=played)
+              text "›"
+          CarouselIndicatorGroup(value=featured, label="Choose slide", onPageChange=slid, onPlayingChange=played)
+            for n in range(5) key=n
+              CarouselIndicator(value=featured, page=n + 1, label=`Slide ${n + 1}`, onPageChange=slid, onPlayingChange=played)
+                text `${n + 1}`
+      text last testId="last"

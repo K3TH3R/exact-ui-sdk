@@ -14,11 +14,14 @@ component Fixture
         EdgePage()
       else if page == "input-history-scale"
         ScalePage()
+      else if page == "input-history-tokens"
+        TokenPage()
       else
         button "Input history page" testId="page-input-history" press=showPage("input-history")
         button "Input history corpus page" testId="page-input-history-corpus" press=showPage("input-history-corpus")
         button "Input history edge corpus page" testId="page-input-history-edges" press=showPage("input-history-edges")
         button "Input history scale page" testId="page-input-history-scale" press=showPage("input-history-scale")
+        button "Input history tokens page" testId="page-input-history-tokens" press=showPage("input-history-tokens")
 
 shape Message
   id: string
@@ -249,3 +252,39 @@ component ScalePage
       button "Recall" testId="scale-recall" press=scRecall
       button "Add an entry" testId="scale-append" press=scAppend
       text scValue testId="scale-value"
+
+fn tokensText(tokens: string[]): string = tokens.join("\u{1f}")
+fn tokensOf(text: string): string[] = text == "" ? [] : text.split("\u{1f}")
+
+component Recipients
+  props
+    sent: string[][]
+  state tokens: string[] = []
+  state typing = ""
+  state history = createInputHistory()
+  action edited(next: string)
+    typing = next
+  action keyed(k: string, e: KeyboardEvent)
+    let step = inputHistoryKey(history, sent.map(t => tokensText(t)), [], tokensText(tokens), k, e, false, typing == "")
+    history = step.history
+    if step.moved
+      preventDefault()
+      tokens = tokensOf(step.value)
+    else if k == "Enter" and not e.isComposing and typing.trim() != ""
+      preventDefault()
+      tokens = tokens.concat([typing.trim()])
+      typing = ""
+  action restart()
+    history = inputHistoryReset(sent.map(t => tokensText(t)), [])
+  view
+    column gap=4
+      row gap=4 flex-wrap="wrap" testId="recipients-tokens"
+        for t, i in tokens key=i
+          text t padding=4 background-color="-exact-fill"
+      input aria-label="Recipient" testId="recipients" value=typing input=edited key=keyed
+      button "Start over" testId="recipients-reset" press=restart
+
+component TokenPage
+  view
+    column gap=8
+      Recipients(sent=[["ada", "grace"], ["linus"]])

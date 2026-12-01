@@ -28,6 +28,10 @@ fn typeaheadFind(t: Typeahead, labels: string[], current: number): number = t.st
 fn typeaheadMatched(t: Typeahead, labels: string[], current: number): TypeaheadMatch = TypeaheadMatch(typeahead=t, index=typeaheadFind(t, labels, current))
 fn typeaheadSearch(t: Typeahead, k: string, labels: string[], current: number, now: number): TypeaheadMatch = k.length != 1 or (k == " " and not typeaheadActive(t, now)) ? TypeaheadMatch(typeahead=t, index=-1) : typeaheadMatched(typeaheadTyped(typeaheadLive(t, now), typeaheadChar(k), now), labels, current)
 
-fn labelSpaced(text: string): string = text.replaceAll("\t", " ").replaceAll("\n", " ").replaceAll("\u{d}", " ").replaceAll("\u{c}", " ").replaceAll("\u{a0}", " ")
+fn labelSpaced(text: string): string = text.replaceAll("\t", " ").replaceAll("\n", " ").replaceAll("\u{d}", " ").replaceAll("\u{c}", " ").replaceAll("\u{a0}", " ").replaceAll("\u{b}", " ").replaceAll("\u{1680}", " ").replaceAll("\u{2000}", " ").replaceAll("\u{2001}", " ").replaceAll("\u{2002}", " ").replaceAll("\u{2003}", " ").replaceAll("\u{2004}", " ").replaceAll("\u{2005}", " ").replaceAll("\u{2006}", " ").replaceAll("\u{2007}", " ").replaceAll("\u{2008}", " ").replaceAll("\u{2009}", " ").replaceAll("\u{200a}", " ").replaceAll("\u{2028}", " ").replaceAll("\u{2029}", " ").replaceAll("\u{202f}", " ").replaceAll("\u{205f}", " ").replaceAll("\u{3000}", " ").replaceAll("\u{feff}", " ")
 fn labelOr(collapsed: string, ariaLabel: string): string = collapsed != "" ? collapsed : ariaLabel
-fn labelOf(text: string, ariaLabel: string): string = labelOr(labelSpaced(text).split(" ").filter(w => w.trim() != "").join(" "), ariaLabel)
+fn labelPairs(text: string): string = text.replaceAll("  ", " ")
+fn labelPairs4(text: string): string = labelPairs(labelPairs(labelPairs(labelPairs(text))))
+fn labelPairs16(text: string): string = labelPairs4(labelPairs4(labelPairs4(labelPairs4(text))))
+fn labelRuns(spaced: string): string = labelPairs16(labelPairs16(spaced))
+fn labelOf(text: string, ariaLabel: string): string = labelOr(labelRuns(labelSpaced(text)).trim(), ariaLabel)

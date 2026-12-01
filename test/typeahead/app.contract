@@ -11,9 +11,15 @@ component Fixture
         TypeaheadPage()
       else if page == "typeahead-corpus"
         CorpusPage()
+      else if page == "typeahead-scale"
+        ScalePage()
+      else if page == "typeahead-inline"
+        InlinePage()
       else
         button "Typeahead page" testId="page-typeahead" press=showPage("typeahead")
         button "Typeahead corpus page" testId="page-typeahead-corpus" press=showPage("typeahead-corpus")
+        button "Typeahead scale page" testId="page-typeahead-scale" press=showPage("typeahead-scale")
+        button "Typeahead inline page" testId="page-typeahead-inline" press=showPage("typeahead-inline")
 
 shape Fruit
   key: string
@@ -147,3 +153,56 @@ component CorpusPage
       textarea id="typeahead-label-corpus" testId="typeahead-label-corpus" aria-label="Label corpus" value=labels input=feedLabels width="100%" min-width=0 box-sizing="border-box"
       for line, i in corpusList(labels, "\u{1c}") key=i
         text corpusLabelRow(line) testId=`typeahead-labels-${i}` white-space="pre"
+
+fn scaleText(size: number, i: number): string = i == size - 1 ? "Zebra \t\u{a0}  crossing" : `Item \t\u{a0}   \u{3000}  ${i}`
+
+component ScalePage
+  state scSize = 16000
+  state scSearch = createTypeahead(500)
+  state scReport = ""
+  action scKey(at: number, scLabels: string[], k: string, e: KeyboardEvent)
+    if isTypeaheadKey(k, e)
+      let scMatch = typeaheadSearch(scSearch, k, scLabels, at, performanceNow())
+      scSearch = scMatch.typeahead
+      scReport = `${k}:${scMatch.index}`
+      if scMatch.index != -1
+        preventDefault()
+        focus(`scale-${scMatch.index}`)
+  view
+    column gap=4
+      text scReport testId="scale-report"
+      for scLabels in [range(scSize).map(i => labelOf(scaleText(scSize, i), ""))] key=scSize
+        column role="listbox" aria-label="Many items" height="12rem" overflow="auto"
+          for i in range(scSize) key=i
+            text scaleText(scSize, i) role="option" id=`scale-${i}` testId=`scale-${i}` tabindex=(i == 0 ? 0 : -1) key=scKey(i, scLabels)
+
+component Fruits
+  props
+    fruits: string[]
+    onPick: action
+  state typeahead = createTypeahead(500)
+  action typed(at: number, k: string, e: KeyboardEvent)
+    if k == "Enter" or (k == " " and not typeaheadActive(typeahead, performanceNow()))
+      preventDefault()
+      onPick(at)
+    else if isTypeaheadKey(k, e)
+      if k == " "
+        preventDefault()
+      let found = typeaheadSearch(typeahead, k, fruits.map(f => labelOf(f, "")), at, performanceNow())
+      typeahead = found.typeahead
+      if found.index != -1
+        focus(`fruit-${found.index}`)
+  view
+    column role="listbox" aria-label="Fruit"
+      for f, i in fruits key=f
+        text f role="option" id=`fruit-${i}` tabindex=(i == 0 ? 0 : -1) key=typed(i)
+
+component InlinePage
+  state inFruits = range(12000).map(i => scaleText(12000, i))
+  state inPicked = -1
+  action inPick(at: number)
+    inPicked = at
+  view
+    column gap=4 height="12rem" overflow="auto"
+      text `${inPicked}` testId="inline-picked"
+      Fruits(fruits=inFruits, onPick=inPick)
