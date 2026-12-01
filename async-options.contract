@@ -1,0 +1,25 @@
+shape AsyncOptions
+  query: string
+  items: string[]
+  status: string
+  error: string
+  hasMore: bool
+  page: number
+  ask: number
+  waiting: bool
+  running: bool
+  minLength: number
+
+fn asyncOptions(query: string, minLength: number): AsyncOptions = AsyncOptions(query=query, items=[], status="idle", error="", hasMore=false, page=0, ask=0, waiting=false, running=false, minLength=minLength)
+fn asyncOptionsShort(options: AsyncOptions, text: string): bool = text.trim().length < options.minLength
+fn asyncOptionsCleared(options: AsyncOptions, text: string): AsyncOptions = AsyncOptions(options, query=text, items=[], status="idle", error="", hasMore=false, waiting=false, running=false)
+fn asyncOptionsRun(options: AsyncOptions, page: number): AsyncOptions = asyncOptionsShort(options, options.query) ? asyncOptionsCleared(options, options.query) : AsyncOptions(options, page=page, ask=options.ask + 1, running=true, status="loading", error="")
+fn asyncOptionsStart(options: AsyncOptions): AsyncOptions = asyncOptionsRun(options, 0)
+fn asyncOptionsSetQuery(options: AsyncOptions, next: string): AsyncOptions = next == options.query and (options.status == "loading" or options.waiting) ? options : asyncOptionsShort(options, next) ? asyncOptionsCleared(options, next) : AsyncOptions(options, query=next, status="loading", error="", waiting=true, running=false)
+fn asyncOptionsFire(options: AsyncOptions): AsyncOptions = options.waiting ? asyncOptionsRun(AsyncOptions(options, waiting=false), 0) : options
+fn asyncOptionsReload(options: AsyncOptions): AsyncOptions = asyncOptionsRun(AsyncOptions(options, waiting=false, running=false), 0)
+fn asyncOptionsLoadMore(options: AsyncOptions): AsyncOptions = options.status == "loading" or not options.hasMore ? options : asyncOptionsRun(options, options.page + 1)
+fn asyncOptionsCancel(options: AsyncOptions): AsyncOptions = AsyncOptions(options, waiting=false, running=false, status=(options.status == "loading" ? "idle" : options.status))
+fn asyncOptionsAnswers(options: AsyncOptions, ask: number): bool = options.running and ask == options.ask
+fn asyncOptionsLoaded(options: AsyncOptions, ask: number, items: string[], hasMore: bool): AsyncOptions = asyncOptionsAnswers(options, ask) ? AsyncOptions(options, running=false, items=(options.page == 0 ? items : options.items.concat(items)), status="idle", hasMore=hasMore) : options
+fn asyncOptionsFailed(options: AsyncOptions, ask: number, error: string): AsyncOptions = asyncOptionsAnswers(options, ask) ? AsyncOptions(options, running=false, status="error", error=error) : options

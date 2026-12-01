@@ -29772,7 +29772,8 @@
     "isRTL": {
       "recipe": "read-the-writing-direction",
       "tests": [
-        "Direction recipe passes the page's direction down from the strings table Exact shows, right to left for Arabic"
+        "Direction recipe passes the page's direction down from the strings table Exact shows, right to left for Arabic",
+        "Direction recipe isRTL answers as upstream's computed-style read in a key handler, for a direction inherited from a section and from the document, as either changes, and the arrows follow it"
       ],
       "upstream": {}
     },
@@ -30106,7 +30107,7 @@
       "gap": "keep-a-setting-between-visits",
       "upstream": {
         "packages/core/test/color-scheme-server.test.ts": {
-          "renders the choice a cookie keeps, from the request's header": "gap: reading the request's Cookie header on the server, so the first render shows the value"
+          "renders the choice a cookie keeps, from the request's header": "gap: reading the request's Cookie header on the server, so the first render shows the value: Exact renders a page for each request without the request's cookies (host/web-js/render.mjs)"
         },
         "packages/core/test/color-scheme.test.ts": {
           "a cookie starts the choice right away, since the server reads it too": "gap: keeping a value in a cookie, which Contract can neither read nor write"
@@ -30117,11 +30118,11 @@
           "the script and the storage read the same cookie when two share a name": "gap: keeping a value in a cookie, which Contract can neither read nor write"
         },
         "packages/core/test/storage-script.test.ts": {
-          "a cookie needs no script, since the server renders its value": "gap: reading the request's Cookie header on the server, so the first render shows the value"
+          "a cookie needs no script, since the server renders its value": "gap: reading the request's Cookie header on the server, so the first render shows the value: Exact renders a page for each request without the request's cookies (host/web-js/render.mjs)"
         },
         "packages/core/test/storage-server.test.ts": {
-          "a cookie reads the request's Cookie header on the server": "gap: reading the request's Cookie header on the server, so the first render shows the value",
-          "a cookie without the request's header reads nothing": "gap: reading the request's Cookie header on the server, so the first render shows the value"
+          "a cookie reads the request's Cookie header on the server": "gap: reading the request's Cookie header on the server, so the first render shows the value: Exact renders a page for each request without the request's cookies (host/web-js/render.mjs)",
+          "a cookie without the request's header reads nothing": "gap: reading the request's Cookie header on the server, so the first render shows the value: Exact renders a page for each request without the request's cookies (host/web-js/render.mjs)"
         },
         "packages/core/test/storage.test.ts": {
           "keeps a value in a cookie, encoded, and removes it": "gap: keeping a value in a cookie, which Contract can neither read nor write"
@@ -31332,6 +31333,8 @@
         "Task recipe opened from the start is open and focused on its field as the page appears, and closes by Escape with focus on its trigger",
         "WebKit: the task recipe plays its exit after Escape, modal or not, and a press on the page under it while it leaves reaches the page",
         "Task recipe page has no findings, closed or open, and no layout finding at the largest text size",
+        "Document lock recipe: the document scrolls, keeps its place under the modal filters while they are open, whose stylesheet hides its overflow, and scrolls again once they close",
+        "Document lock recipe page has no findings, closed or open",
         "People recipe: one popup for two triggers opens on the trigger the pointer rests on, after its delay, with that person in it and beside that trigger, and a press keeps it open after the pointer leaves",
         "People recipe: the popup closes when the window loses focus, and its caller hears why, and hears no reason for Escape, which the browser handles",
         "People recipe page has no findings, closed or open, and no layout finding at the largest text size",
@@ -31396,7 +31399,7 @@
             "tests": [
               "Task recipe: its modality changes while it is open, keeping focus where it was, making the page inert, stopping its scroll and taking presses outside only while modal, and keeping Tab inside while modal or trapping focus"
             ],
-            "gap": "hiding the document's own overflow while modal, as upstream does: Task stops the scroll of the page it wraps"
+            "gap": "hiding the document's own overflow off the web, in a browser without `:has()`, for a popup whose `id` is not known when the app is built, or as a popup's modality changes while it is open: [Lock the document's scroll](#lock-the-documents-scroll) does it on the web for a named popup while it is open, and Task, whose modality changes, stops the scroll of the page it wraps"
           },
           "a shown popup's modal effects › a custom popup follows modal from undefined to trap-focus while open": [
             "Task recipe: its modality changes while it is open, keeping focus where it was, making the page inert, stopping its scroll and taking presses outside only while modal, and keeping Tab inside while modal or trapping focus"
@@ -31406,7 +31409,7 @@
             "tests": [
               "Task recipe: its modality changes while it is open, keeping focus where it was, making the page inert, stopping its scroll and taking presses outside only while modal, and keeping Tab inside while modal or trapping focus"
             ],
-            "gap": "hiding the document's own overflow while modal, as upstream does: Task stops the scroll of the page it wraps"
+            "gap": "hiding the document's own overflow off the web, in a browser without `:has()`, for a popup whose `id` is not known when the app is built, or as a popup's modality changes while it is open: [Lock the document's scroll](#lock-the-documents-scroll) does it on the web for a named popup while it is open, and Task, whose modality changes, stops the scroll of the page it wraps"
           },
           "a shown popup's modal effects › a custom popup follows modal from false to trap-focus while open": [
             "Task recipe: its modality changes while it is open, keeping focus where it was, making the page inert, stopping its scroll and taking presses outside only while modal, and keeping Tab inside while modal or trapping focus"
@@ -31430,7 +31433,7 @@
             "tests": [
               "Task recipe: its modality changes while it is open, keeping focus where it was, making the page inert, stopping its scroll and taking presses outside only while modal, and keeping Tab inside while modal or trapping focus"
             ],
-            "gap": "hiding the document's own overflow while modal, as upstream does: Task stops the scroll of the page it wraps"
+            "gap": "hiding the document's own overflow off the web, in a browser without `:has()`, for a popup whose `id` is not known when the app is built, or as a popup's modality changes while it is open: [Lock the document's scroll](#lock-the-documents-scroll) does it on the web for a named popup while it is open, and Task, whose modality changes, stops the scroll of the page it wraps"
           }
         },
         "packages/core/test/popup-presets.test.ts": {
@@ -31677,7 +31680,12 @@
       }
     },
     "supportsTopLayer": {
-      "gap": "build-a-popup-of-your-own"
+      "recipe": "ask-whether-popups-use-the-top-layer",
+      "tests": [
+        "Top layer recipe: a probe popover shown as the page mounts tells it that popups use the top layer, and closes, leaving no popover open and nothing in the accessibility tree",
+        "Top layer recipe: in a browser without showPopover, the probe hears nothing and the page shows its popups in the page"
+      ],
+      "upstream": {}
     },
     "position": {
       "recipe": "place-a-popup",
@@ -31695,7 +31703,8 @@
         "Layer recipe: a press outside every layer closes the menu and the popup it opened in, and a press in the popup closes only the menu",
         "Layer recipe page has no findings, closed or with its menu open, and no layout finding at the largest text size",
         "Backdrop recipe: a modal dialog over a coloured backdrop holds focus away from the page, a press on the backdrop closes it without reaching the page, the next press reaches the page, and Enter and Escape open and close it",
-        "Task recipe: its caller hears each change it asks for with its reason, a press of the trigger, Done, Escape and a press outside, and a caller that refuses keeps it closed"
+        "Task recipe: its caller hears each change it asks for with its reason, a press of the trigger, Done, Escape and a press outside, and a caller that refuses keeps it closed",
+        "Player recipe: Escape closes the open task once, from the player as from inside the task, and leaves a queue opened over it to the browser"
       ],
       "upstream": {
         "packages/core/test/experiment-blocks.test.ts": {
@@ -31703,7 +31712,8 @@
             "tests": [
               "Layer recipe: Escape closes a menu opened inside a popup and then the popup, and a choice in the menu closes it alone",
               "Layer recipe: a press outside every layer closes the menu and the popup it opened in, and a press in the popup closes only the menu",
-              "Task recipe: its caller hears each change it asks for with its reason, a press of the trigger, Done, Escape and a press outside, and a caller that refuses keeps it closed"
+              "Task recipe: its caller hears each change it asks for with its reason, a press of the trigger, Done, Escape and a press outside, and a caller that refuses keeps it closed",
+              "Player recipe: Escape closes the open task once, from the player as from inside the task, and leaves a queue opened over it to the browser"
             ],
             "gap": "the reason the browser closes a `popover=\"auto\"` layer, Escape or a press outside: its `toggle` hears only its new state; a layer that closes only by its own actions names them, as Task does"
           },
@@ -31718,7 +31728,13 @@
       }
     },
     "bindPersistentLayer": {
-      "gap": "make-a-layer-of-your-own"
+      "recipe": "make-a-layer-of-your-own",
+      "tests": [
+        "Player recipe: a player outside a modal task stays usable while the task is open, in the accessibility tree and above its backdrop, a press on it reaches it without closing the task, and verify finds it outside the dialog marked aria-modal",
+        "Player recipe: a player shown again as a window-sized popover opens stays uppermost above it, and a press on it plays and closes that popover",
+        "Player recipe: Escape closes the open task once, from the player as from inside the task, and leaves a queue opened over it to the browser"
+      ],
+      "upstream": {}
     },
     "isDismissal": {
       "implementation": "change.contract",
@@ -35122,6 +35138,59 @@
           "confirm › questions the host renders wait for the one before": "gap: a registry shared by the page that code outside any component opens overlays into, as `toast()` and `confirm()` do, and one host that renders each by its type: a page keeps a `ToastQueue` in a component's state and renders its `ToastRegion`, and shows an `AlertDialog` itself",
           "buttons › a press that succeeds leaves no entry, and a failed one goes with its toast": "unrelated: a case of toast, about the toast queue, which the Toast catalog entry maps",
           "debug › an action going pending and failing logs, like a change": "unrelated: a case of toast, about the toast queue, which the Toast catalog entry maps"
+        }
+      }
+    },
+    "./async-options": {
+      "implementation": "async-options.contract",
+      "tests": [
+        "Async options set the text, wait, load, land, fail, reload, load more and cancel as upstream's createAsyncOptions over every sequence in the recorded corpus",
+        "Async options recipe waits for typing to pause, asks once for the text typed then, and lands only the newest answer, even when an older one arrives after it",
+        "Async options recipe asks nothing for text shorter than two letters, clears the options, and drops a load in flight when the text gets that short",
+        "Async options recipe keeps the last options while the next load runs, says a load failed, tries again, and adds each further page",
+        "Async options recipe ends the request in flight when the text gets too short, so a failure answering it later reaches nothing and logs nothing",
+        "Async options recipe tries again from the keyboard: Shift+Tab from the field reaches Try again, which leaving the field keeps with the last search, and Enter on it asks once and puts focus back in the field",
+        "Async options recipe loads the next page from the keyboard: Shift+Tab from the field reaches More movies, which leaving the field keeps with the last search, and Enter on it asks once and puts focus back in the field",
+        "Async options recipe announces each status once through one polite status region: the results, loading again with the last results kept, and a failure",
+        "Async options recipe says a load failed when the source answers nothing, which does not have the answer's shape",
+        "Async options recipe chooses a found movie with the keys, and choosing it searches for its title",
+        "Async options recipe page has no findings while loading and with options shown, and no layout finding at the largest text size"
+      ],
+      "upstream": {
+        "packages/core/test/async-options-empty-result.test.ts": {
+          "a loader that resolves to nothing leaves no items and stops loading": {
+            "tests": [
+              "Async options set the text, wait, load, land, fail, reload, load more and cancel as upstream's createAsyncOptions over every sequence in the recorded corpus"
+            ],
+            "gap": "an answer of nothing ending the load with no items: a data source's reply must have its shape, so Exact fails it"
+          }
+        },
+        "packages/core/test/async-options-min-length.test.ts": {
+          "text shorter than minLength loads nothing and clears the items": [
+            "Async options set the text, wait, load, land, fail, reload, load more and cancel as upstream's createAsyncOptions over every sequence in the recorded corpus",
+            "Async options recipe asks nothing for text shorter than two letters, clears the options, and drops a load in flight when the text gets that short"
+          ],
+          "going below minLength aborts a load in flight": [
+            "Async options set the text, wait, load, land, fail, reload, load more and cancel as upstream's createAsyncOptions over every sequence in the recorded corpus",
+            "Async options recipe ends the request in flight when the text gets too short, so a failure answering it later reaches nothing and logs nothing"
+          ],
+          "an immediate load or a reload for short text loads nothing": [
+            "Async options set the text, wait, load, land, fail, reload, load more and cancel as upstream's createAsyncOptions over every sequence in the recorded corpus"
+          ]
+        },
+        "packages/core/test/listbox.test.ts": {
+          "async options › waits for typing to pause and lands only the latest answer": [
+            "Async options set the text, wait, load, land, fail, reload, load more and cancel as upstream's createAsyncOptions over every sequence in the recorded corpus",
+            "Async options recipe waits for typing to pause, asks once for the text typed then, and lands only the newest answer, even when an older one arrives after it"
+          ],
+          "async options › reports loading while typing pauses, before the load starts": [
+            "Async options set the text, wait, load, land, fail, reload, load more and cancel as upstream's createAsyncOptions over every sequence in the recorded corpus",
+            "Async options recipe waits for typing to pause, asks once for the text typed then, and lands only the newest answer, even when an older one arrives after it"
+          ],
+          "async options › keeps the last items while loading, reports errors, and loads more pages": [
+            "Async options set the text, wait, load, land, fail, reload, load more and cancel as upstream's createAsyncOptions over every sequence in the recorded corpus",
+            "Async options recipe keeps the last options while the next load runs, says a load failed, tries again, and adds each further page"
+          ]
         }
       }
     },

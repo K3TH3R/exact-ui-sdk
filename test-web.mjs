@@ -94,7 +94,7 @@ function fixture(appDir) {
   const source = process.env.TEST_TARGET ? declaredCopy() : subject;
   symlinkSync(source, dependency, 'dir');
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fixture', private: true, dependencies: { [name]: 'file:' + source } }));
-  writeFileSync(join(dir, 'app.json'), JSON.stringify({ name: 'Controls', app: { id: 'dev.example.controls', name: 'Controls' }, host: { web: {} }, ...(existsSync(join(appDir, 'app.json')) ? (({ data, intents }) => ({ data, intents }))(JSON.parse(readFileSync(join(appDir, 'app.json'), 'utf8'))) : {}) }));
+  writeFileSync(join(dir, 'app.json'), JSON.stringify({ name: 'Controls', app: { id: 'dev.example.controls', name: 'Controls' }, host: { web: {} }, ...(existsSync(join(appDir, 'app.json')) ? (({ data, intents, host }) => ({ data, intents, host: { web: { head: host?.web?.head } } }))(JSON.parse(readFileSync(join(appDir, 'app.json'), 'utf8'))) : {}) }));
   return dir;
 }
 
@@ -618,7 +618,7 @@ async function runChecks(dir, webDist, checks, webkitChecks) {
         failed += 1;
         console.log(`check "${check.name}": FAIL\n  ${error.message}`);
       } finally {
-        const errors = await hostErrors(s);
+        const errors = (await hostErrors(s)).filter((line) => !(check.expectedErrors ?? []).includes(line.replace(/^(console\.error|exception|error): (exact: request \d+ )?/, '')));
         pageErrors.push(...errors.map((line) => `${check.name}: ${line}`));
         if (passed && errors.length) {
           failed += 1;

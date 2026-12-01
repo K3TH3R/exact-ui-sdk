@@ -14,9 +14,12 @@ component Fixture
         LocalePage()
       else if page == "locale-corpus"
         CorpusPage()
+      else if page == "locale-direction"
+        DirectionPage()
       else
         button "Locale page" testId="page-locale" press=showPage("locale")
         button "Locale corpus page" testId="page-locale-corpus" press=showPage("locale-corpus")
+        button "Direction page" testId="page-locale-direction" press=showPage("locale-direction")
 
 fn userLocaleOf(time: Time): string = toLocale(time.locale)
 fn localeOr(page: string, user: string): string = page != "" ? page : user
@@ -60,3 +63,42 @@ component Steps
     direction: string
   view
     text (direction == "rtl" ? "ArrowLeft goes on" : "ArrowRight goes on") testId="page-direction"
+
+fn isRTL(start: Geometry, end: Geometry): bool = not start.unavailable and not end.unavailable and start.x > end.x
+
+component Stepper
+  props
+    id: string
+  state step = 0
+  state rtl = false
+  action keyed(k: string)
+    let backwards = isRTL(frame(`${id}-start`), frame(`${id}-end`))
+    rtl = backwards
+    if k == (backwards ? "ArrowLeft" : "ArrowRight")
+      step = step + 1
+    else if k == (backwards ? "ArrowRight" : "ArrowLeft")
+      step = step - 1
+  view
+    column gap=4
+      row aria-hidden=true width=2 height=1 opacity=0 pointer-events="none"
+        box id=`${id}-start` width=1 height=1
+        box id=`${id}-end` width=1 height=1
+      button `Step ${step}` id=id testId=id key=keyed
+      text (rtl ? "rtl" : "ltr") testId=`${id}-read`
+
+component DirectionPage
+  state outer = "rtl"
+  action flip
+    outer = outer == "rtl" ? "ltr" : "rtl"
+  action choose(tag: string)
+    setLocale(tag)
+  view
+    column gap=8 testId="direction-page"
+      row gap=8 flex-wrap="wrap"
+        button "Flip the section" testId="direction-flip" press=flip
+        button "Arabic" testId="direction-ar" press=choose("ar")
+        button "System" testId="direction-system" press=choose("")
+      column direction=outer
+        column
+          Stepper(id="section-stepper")
+      Stepper(id="page-stepper")

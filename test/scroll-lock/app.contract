@@ -1,0 +1,29 @@
+routes nav
+  home "/" render=build
+
+component App
+  view
+    scroll document flex=1 min-height=0
+      FiltersPage()
+
+component FiltersPage
+  state open = false
+  action show
+    open = true
+    showPopover("filters")
+    focus("filters-done")
+  action done
+    open = false
+    hidePopover("filters")
+    focus("filters-trigger")
+  action keys(k: string)
+    if k == "Escape" and open
+      done()
+  view
+    column keycapture=keys
+      column gap=8 padding=24 inert=open
+        button "Filters" id="filters-trigger" testId="filters-trigger" aria-haspopup="dialog" aria-expanded=open aria-controls="filters" press=show
+        box height="300vh"
+      column id="filters" testId="filters" popover="manual" role="dialog" aria-modal=true aria-labelledby="filters-title" padding=16 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background"
+        text "Filters" id="filters-title" role="heading" aria-level=2 font="-exact-headline"
+        button "Done" id="filters-done" testId="filters-done" press=done

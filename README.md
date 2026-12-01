@@ -1803,6 +1803,85 @@ Not implemented in `Autocomplete`:
 - a callback once the list has finished opening or closing
 - the highlighted suggestion reported to the caller
 
+## Load options as someone types
+
+[async-options.contract](async-options.contract) ports upstream's `createAsyncOptions`, from `@ui-sdk/core/async-options`, as a value a component keeps in state and steps through pure functions, and the component asks its data source for each load. `asyncOptions(query, minLength)` starts it. `AsyncOptions` holds what upstream's state does, `query`, `items`, `status` (`"idle"`, `"loading"` or `"error"`), `error` and `hasMore`, and what upstream keeps in its closure: the `page` being loaded, `ask`, which counts the loads asked for, `waiting`, true while typing must pause before a load starts, and `running`, true while a load is out. `asyncOptionsSetQuery(options, text)` takes typed text: it says `"loading"` from the first key and sets `waiting`, keeping the last items, and text whose trimmed length is under `minLength` clears the items and asks nothing; the same text again while a load waits or runs changes nothing. `asyncOptionsFire` starts the load once typing has paused, `asyncOptionsStart` starts one at once, as upstream's `immediate` does, `asyncOptionsReload` loads the current text again from its first page, `asyncOptionsLoadMore` loads the next page while the last answer said there is more and nothing is loading, and `asyncOptionsCancel` stops a load. Each that starts a load adds one to `ask`, so the component sends a request whenever `ask` grows, for `query` and `page`. `asyncOptionsLoaded(options, ask, items, hasMore)` lands the answer to that load, replacing the items for the first page and adding them for the next, and `asyncOptionsFailed(options, ask, error)` keeps the items and says the load failed; an answer to any load other than the one running changes nothing, as upstream's aborted load lands nothing. They answer as upstream's do over a recorded corpus of typing, pauses, answers in any order, failures, reloads, pages and cancels ([Check compatibility](#check-compatibility)).
+
+MovieSearch below serves a `Combobox` with `filter="none"` from a data source, `searchMovies`, as upstream's movie search does. A task gated on `waiting` and keyed by the text waits out the pause with `after(200, …)`, typing again starting it afresh. The request is a newest-wins mutation, so a newer send drops the reply of the one before, and `typed` sets the mutation to `none` when new text stops the load running, which drops its reply too, as upstream aborts it; `then` hands each reply to `asyncOptionsLoaded`, the reply naming the load it answers, and a task keyed on `failed(searched)` hands a failure to `asyncOptionsFailed`. A resource asked with `movies` does not serve here: a `change` task keyed on its answer that lands the answer in `movies` is refused (`analyze-change-cycle`), since that action writes what the resource is asked with. The status line says what the options are, loading, failed or how many, in a polite `status` region, so a screen reader hears each change once, as upstream's movie search puts its status in one; the combobox's own empty message is left empty, since it would say the same while the list is open with nothing in it. Try again and More movies keep focus in the field, `retainFocus`, so the list stays open, and sit above it, where the list does not cover them. Someone using the keyboard reaches them by Shift+Tab, which closes the list, and Combobox then puts its text back to the chosen option's, empty while none is chosen; `typed` keeps the last search for empty text, its status, options and buttons, so the button is still there when focus arrives, and either button puts focus back in the field, which a press there leaves where it was:
+
+```contract
+use AsyncOptions, asyncOptions, asyncOptionsFailed, asyncOptionsFire, asyncOptionsLoadMore, asyncOptionsLoaded, asyncOptionsReload, asyncOptionsSetQuery from "exact-ui-sdk/async-options"
+use Combobox, ComboboxOption from "exact-ui-sdk/combobox"
+
+shape MoviePage
+  ask: number
+  titles: string[]
+  more: bool
+
+fn movieStatus(movies: AsyncOptions): string = movies.status == "error" ? movies.error : movies.query.trim().length < movies.minLength ? "Type two letters to search." : movies.status == "loading" ? "Loading movies…" : `${movies.items.length} ${movies.items.length == 1 ? "movie" : "movies"}`
+
+component MovieSearch
+  state movies = asyncOptions("", 2)
+  state picked: string[] = []
+  state listOpen = false
+  mutation searched as shape MoviePage then landed
+  action asked(next: AsyncOptions)
+    if next.ask != movies.ask
+      send searched = searchMovies(next.query, next.page, next.ask)
+    movies = next
+  action typed(text: string)
+    let next = text == "" ? movies : asyncOptionsSetQuery(movies, text)
+    if movies.running and not next.running
+      searched = none
+    movies = next
+  action paused
+    asked(asyncOptionsFire(movies))
+  action retried
+    asked(asyncOptionsReload(movies))
+    focus("movie")
+  action more
+    asked(asyncOptionsLoadMore(movies))
+    focus("movie")
+  action landed
+    movies = match searched { case some(p) => asyncOptionsLoaded(movies, p.ask, p.titles, p.more), case none => movies }
+  action lost
+    if failed(searched)
+      movies = asyncOptionsFailed(movies, movies.ask, "Couldn't load movies.")
+  action chose(next: string[])
+    picked = next
+  action opened(open: bool)
+    listOpen = open
+  task pause when movies.waiting key=movies.query
+    after(200, paused)
+  task failing key=failed(searched)
+    change(lost)
+  view
+    column gap=8
+      row gap=8 flex-wrap="wrap" align-items="center"
+        text movieStatus(movies) testId="movie-status" role="status" aria-live="polite" aria-atomic=true
+        if movies.status == "error"
+          button "Try again" testId="movie-retry" retainFocus=true press=retried
+        if movies.hasMore and movies.status == "idle"
+          button "More movies" testId="movie-more" retainFocus=true press=more
+      Combobox(id="movie", label="Movie", placeholder="Search movies", value=picked, options=movies.items.map(t => ComboboxOption(value=t, label=t, keywords=[], disabled=false, group="")), groups=[], multiple=false, filter="none", autoHighlight="none", loop=true, keepQuery=false, maxSelected=0, disabled=false, readOnly=false, direction="ltr", empty="", triggerLabel="", clearLabel="", indicator="", side="bottom", align="start", maxHeight="240px", onChange=chose, onQueryChange=typed, onOpenChange=opened)
+```
+
+The app's data module answers `searchMovies(query, page, ask)` with `{ ask, titles, more }`, three titles a page, and fails by throwing. The async-options app holds MovieSearch above buttons that answer, or fail, the newest or the oldest request its data module holds back. Its checks find the status saying it loads from the first key; one request for `al` once typing paused and one for `alie`, none for `ali` typed 100 ms before it; the options for `alie` once that answer lands and still after the answer for `al` arrives late; nothing asked for one letter, and one letter clearing the options and dropping the load for `ja` running before it; the options kept while the next text loads and after its load fails, Try again loading it again, and More movies adding the second and third page with the list open and leaving once the last is in; a movie chosen with ArrowDown and Enter, whose title Combobox hands back as the text, asked for once; the request for `ja` ended once the text is `j`, so its failure arriving later changes nothing and logs nothing, which fails once `typed` stops setting the mutation to `none`; after a failed search and after a first page with more, Shift+Tab from the field reaching Try again or More movies with the status unchanged, and Enter on it asking once and putting focus back in the field; and, of every live region on the page, only the status line holding text, which says "Loading movies…", "3 movies", "Loading movies…" and "Couldn't load movies." once each over a search and a second one that fails. A source that answers nothing, `null`, fails, since its reply lacks the shape, and the recipe says the load failed, where upstream's ends idle with no items. Exact logs each failed request on a development page's console (host/web-js/resources.js), which those checks expect, each by its whole message, so any other failure still fails them.
+
+Building MovieSearch prints three `analyze-read-after-assign` warnings on `typed`, one for each place it reads `movies`, which it assigns. Combobox's `commit` calls `onQueryChange` in two places, before `onChange` when its result's `queryFirst` is set and after it when not, and the compiler counts the second call as reading what the first wrote. The two conditions, `r.queryFirst and r.queried` and `r.queried and not r.queryFirst`, exclude each other, so `typed` runs at most once in an action and reads `movies` as the action found it, and the warnings are harmless. Moving `typed`'s work to a task keyed on the text would quiet them, but would apply the text a step after the key that typed it.
+
+The options are strings: a caller keeps its records by them, such as an ID, and maps each to a `ComboboxOption`; the supported size is `Combobox`'s ([Search a list and choose](#search-a-list-and-choose)).
+
+Not implemented in `@ui-sdk/core/async-options`:
+
+- options of any type: they are strings, since Contract has no type parameters
+- the pause as an option: the caller writes it in its task's `after`, which takes a literal number of milliseconds
+- the value a failed load threw: the caller stores the text it chooses
+- an answer of nothing ending the load with no items: a data source's reply must have its shape, so Exact fails it
+- loading the next page as scrolling or the highlight reaches the last option: Combobox reports neither, so the recipe's More movies button loads it, which a person reaching by Tab leaves the field for, closing the list and putting its text back
+- emptying the field to start over: since the field's text goes back to empty whenever it closes without a choice, `typed` can't tell that from someone deleting the text, so empty text keeps the last search's status and options until the next text is typed, where upstream's movie search loads again for an empty query
+- `subscribe`: a component renders from its state
+
 ## Search and run commands
 
 `Command` is a search field over a list of commands that stays open, for a command palette or a launcher, as upstream's `Command` is. The field is a `combobox` named by `label` through `aria-label`, which always says it is expanded and controls the list, a `listbox` named by the same label rather than by the text typed. Focus stays in the field while the keys move a highlight, which the field names with `aria-activedescendant` and which is the list's selected option, as the APG's list autocomplete marks it. Each `CommandItem` is an `option` named by its `label`, and a disabled command has `aria-disabled`. Commands that share a `group` sit together in a `group` named by its `ListboxGroup` label, and a line hidden from the accessibility tree divides each section from the one before it. While nothing matches, `empty` shows in a `status` region.
@@ -6510,7 +6589,35 @@ Not implemented in `@ui-sdk/core/shortcuts`:
 
 ## Read the writing direction
 
-Upstream's `isRTL(el)` reads the direction an element lays out in from its computed style. A Contract component can't read the direction an element inherits, so this package's components take a `direction` prop from their caller, `"ltr"` or `"rtl"` ([Requests for the Exact team](exact-requests.md)).
+Upstream's `isRTL(el)` reads the direction an element lays out in from its computed style, and its components call it as a key arrives, to know which arrow goes on. Contract has no computed-style read, so this package's components take a `direction` prop from their caller, `"ltr"` or `"rtl"` ([Requests for the Exact team](exact-requests.md)).
+
+A component that wants the direction it inherits reads it from layout instead. It renders a row of two one-pixel boxes, hidden from the accessibility tree and from the pointer, which a row lays out from its start edge: in a right-to-left context the first box sits to the right of the second. `isRTL` compares their `frame()`s, which only an action reads, so the component asks as upstream's components do, in the handler that needs the answer. Stepper below steps on with the arrow that points along its text, whatever direction a section or the document gives it:
+
+```contract
+fn isRTL(start: Geometry, end: Geometry): bool = not start.unavailable and not end.unavailable and start.x > end.x
+
+component Stepper
+  props
+    id: string
+  state step = 0
+  state rtl = false
+  action keyed(k: string)
+    let backwards = isRTL(frame(`${id}-start`), frame(`${id}-end`))
+    rtl = backwards
+    if k == (backwards ? "ArrowLeft" : "ArrowRight")
+      step = step + 1
+    else if k == (backwards ? "ArrowRight" : "ArrowLeft")
+      step = step - 1
+  view
+    column gap=4
+      row aria-hidden=true width=2 height=1 opacity=0 pointer-events="none"
+        box id=`${id}-start` width=1 height=1
+        box id=`${id}-end` width=1 height=1
+      button `Step ${step}` id=id testId=id key=keyed
+      text (rtl ? "rtl" : "ltr") testId=`${id}-read`
+```
+
+The locale app puts one Stepper under a section whose `direction` a button flips and another under the document alone, whose `dir` an Arabic table turns right to left. A check presses ArrowLeft on each as the section goes right to left, left to right and back, and the table from the base one to Arabic and back, and finds the recipe's answer equal each time to the computed `direction` upstream's `isRTL` reads, and ArrowLeft stepping on only when it is right to left. The supported input is an answer asked for in an action once the component has been laid out, by a component that renders the two boxes inside the element whose direction it wants; before the first layout `frame()` is `unavailable`, and `isRTL` answers left to right.
 
 The page's own direction is within a root's reach. Exact sets the document's `dir` from the strings table the app shows, right to left for a table whose language CLDR writes that way, and `exactTime().resolvedLocale` names that table, so a root that knows which of its own tables are right to left can pass the page's `direction` down:
 
@@ -6532,11 +6639,12 @@ component Steps
     text direction == "rtl" ? "ArrowLeft goes on" : "ArrowRight goes on"
 ```
 
-A check gives the locale test app an Arabic table and finds the document's `dir` and the direction its component is given turn to `rtl` once `setLocale("ar")` shows it. That gives the page's direction, not an element's: a section with a `dir` of its own, or an app with no strings tables, still needs its caller to say so. This package doesn't ship `pageDirection`, because upstream keeps no list of right-to-left languages to check one against, and matching Exact's rule for every tag would mean carrying CLDR's likely scripts; Exact's runner already works the direction out (`direction` in runner/src/runner/time.rs), and the requests ask for `exactTime()` to answer it ([Requests for the Exact team](exact-requests.md)).
+A check gives the locale test app an Arabic table and finds the document's `dir` and the direction its component is given turn to `rtl` once `setLocale("ar")` shows it. That gives the page's direction, not an element's, but it is there for the first frame's view; a section with a `dir` of its own, or an app with no strings tables, is the measuring recipe's to read. This package doesn't ship `pageDirection`, because upstream keeps no list of right-to-left languages to check one against, and matching Exact's rule for every tag would mean carrying CLDR's likely scripts; Exact's runner already works the direction out (`direction` in runner/src/runner/time.rs), and the requests ask for `exactTime()` to answer it ([Requests for the Exact team](exact-requests.md)).
 
 Not implemented in `isRTL`:
 
-- reading the direction an element lays out in, from its computed style
+- asking about any element: the recipe reads the direction where its two boxes are laid out, so a component asks only about the elements it renders the boxes in
+- an answer in a view expression or before the first layout: `frame()` is read only in actions, and is `unavailable` until the boxes are laid out; a view that must follow the direction keeps an action's answer in state, as Stepper's `rtl` does, or takes a `direction` prop
 
 ## Keep a setting between visits
 
@@ -6586,7 +6694,7 @@ Not implemented in `createSessionStorage`:
 Not implemented in `createCookieStorage`:
 
 - keeping a value in a cookie, which Contract can neither read nor write
-- reading the request's Cookie header on the server, so the first render shows the value
+- reading the request's Cookie header on the server, so the first render shows the value: Exact renders a page for each request without the request's cookies (host/web-js/render.mjs)
 
 Not implemented in `createPreference`:
 
@@ -6603,7 +6711,7 @@ Not implemented in `preferencesScript`:
 
 ## Choose a colour scheme
 
-Exact's `setScheme("light" | "dark" | "system")` sets the app's scheme and keeps it, and `exactViewport().prefersColorScheme` is the system's preference, `"light"` or `"dark"`, which a chosen scheme leaves alone. In the browser that is the browser's own preference while app.json's `userInterfaceStyle` is `automatic`, the default, and the style app.json names otherwise, whatever the browser prefers. On a page Exact renders for each request (`render=request`) it is the request's `Sec-CH-Prefers-Color-Scheme` hint, quoted or not, and `"light"` without one, as on a page rendered at build (host/web-js/render.mjs `viewportOf`, lines 552–560). So a page can show the choice, the system's and the scheme they resolve to, as upstream's `createColorScheme` does. Exact's server asks for the hint with `Accept-CH` in its answer (host/web-js/render.mjs), so the browser sends it from its next request on, and a first visit carries none: a page rendered for that request shows what `"light"` gives, such as the text below, until the app starts in the browser and reads the browser's own preference, measured at a first paint after 236 ms and the dark text at about 2.1 s on a visit slowed to 200 ms of latency and 250,000 bytes a second, in the driver's Chromium. Put a value that must be right from the first paint on a route rendered in the browser, Exact's default. Keep the choice in a persisted state, so the page can show it, and set the scheme from that state in a task keyed by it, which runs as the app starts and after each change, so a choice another tab makes reaches this tab's scheme as well as its state and each choice sets the scheme once:
+Exact's `setScheme("light" | "dark" | "system")` sets the app's scheme and keeps it, and `exactViewport().prefersColorScheme` is the system's preference, `"light"` or `"dark"`, which a chosen scheme leaves alone. In the browser that is the browser's own preference while app.json's `userInterfaceStyle` is `automatic`, the default, and the style app.json names otherwise, whatever the browser prefers. On a page Exact renders for each request (`render=request`) it is the request's `Sec-CH-Prefers-Color-Scheme` hint, quoted or not, and `"light"` without one, as on a page rendered at build (host/web-js/render.mjs `viewportOf`, lines 552–560). So a page can show the choice, the system's and the scheme they resolve to, as upstream's `createColorScheme` does. Exact's server asks for the hint with `Accept-CH` in its answer (host/web-js/render.mjs), so the browser sends it from its next request on, and a first visit carries none: a page rendered for that request shows what `"light"` gives, such as the text below, until the app starts in the browser and reads the browser's own preference, measured at a first paint after 236 ms and the dark text at about 2.1 s on a visit slowed to 200 ms of latency and 250,000 bytes a second, in the driver's Chromium. Put a value that must be right from the first paint on a route rendered in the browser, Exact's default. For a first visit to carry the hint, Exact's server would also have to answer with `Critical-CH: Sec-CH-Prefers-Color-Scheme`, which makes Chromium ask again with the hint before it shows the page, as a probe server found ([Requests for the Exact team](exact-requests.md)). Keep the choice in a persisted state, so the page can show it, and set the scheme from that state in a task keyed by it, which runs as the app starts and after each change, so a choice another tab makes reaches this tab's scheme as well as its state and each choice sets the scheme once:
 
 ```contract
 shape Viewport
@@ -8052,14 +8160,103 @@ Not implemented in `createPopup`:
 - a press that reaches the page while a modal `dialog`'s exit animation plays, and the close heard as the exit starts: Exact keeps the dialog modal and the page inert until the exit ends, and runs its `close` action then; Task's modal popover lets the press through
 - an exit animation when the browser hides a popover, by Escape, a press outside, an invoker or `hidePopover`: it hides at once, so a popup animates out only when its own action removes it, as Task's does
 - the reason for a change the browser makes itself: a popover's `toggle` hears only its new state, so Invite's caller hears none and People's hears `""` for Escape and a press outside; Task, which opens and closes only by its own actions, names each, and a change its caller makes through `open` comes with none, where upstream's `setOpen` and `close` report `imperative`
-- hiding the document's own overflow while modal, as upstream does: Task stops the scroll of the page it wraps
+- hiding the document's own overflow off the web, in a browser without `:has()`, for a popup whose `id` is not known when the app is built, or as a popup's modality changes while it is open: [Lock the document's scroll](#lock-the-documents-scroll) does it on the web for a named popup while it is open, and Task, whose modality changes, stops the scroll of the page it wraps
 - naming an untitled dialog the way the SDK's `Dialog` does: Shortcuts takes its trigger's text as an `aria-label`, where `Dialog` with an empty `title` keeps an `aria-labelledby` naming its `<id>-title` and writes no `aria-label`
 - a popup the pointer opened closing when another popup of one's own opens by hover: People's triggers share one popup, and the SDK's `HoverCard`s in a list open one at a time
 - a controller that opens a popup from code and waits for its result
 
+### Lock the document's scroll
+
+Upstream's modal popup stops the document scrolling while it is open, keeping a classic scrollbar's gutter so the page does not shift, and contains a touch scroll inside the popup. Task stops the scroll of a page it wraps; a page that scrolls as the document, `scroll document`, has no element of its own to stop. On the web a stylesheet does it: the app's `app.json` loads one into the page's head through `host.web.head`, as Exact's docs site loads its own, and a rule keyed on the popup being open hides the document's overflow while it is. FiltersPage below opens a modal popup named `filters` over a page that scrolls as the document:
+
+```contract
+component FiltersPage
+  state open = false
+  action show
+    open = true
+    showPopover("filters")
+    focus("filters-done")
+  action done
+    open = false
+    hidePopover("filters")
+    focus("filters-trigger")
+  action keys(k: string)
+    if k == "Escape" and open
+      done()
+  view
+    column keycapture=keys
+      column gap=8 padding=24 inert=open
+        button "Filters" id="filters-trigger" testId="filters-trigger" aria-haspopup="dialog" aria-expanded=open aria-controls="filters" press=show
+        box height="300vh"
+      column id="filters" testId="filters" popover="manual" role="dialog" aria-modal=true aria-labelledby="filters-title" padding=16 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background"
+        text "Filters" id="filters-title" role="heading" aria-level=2 font="-exact-headline"
+        button "Done" id="filters-done" testId="filters-done" press=done
+```
+
+The app's `app.json` names the stylesheet, which the build copies from the app's `assets/`:
+
+```json
+{
+  "host": {
+    "web": {
+      "head": [
+        { "link": { "rel": "stylesheet", "href": "/assets/scroll-lock.css" } }
+      ]
+    }
+  }
+}
+```
+
+and `assets/scroll-lock.css` hides the document's overflow while `#filters` is open, keeps the scrollbar's gutter and contains a scroll that starts in the popup:
+
+```css
+html:has(#filters:popover-open) {
+  overflow: hidden !important;
+  scrollbar-gutter: stable;
+}
+
+#filters {
+  overscroll-behavior: contain;
+}
+```
+
+The scroll-lock app is FiltersPage on a route whose page scrolls as the document, with that `app.json` and stylesheet; the test harness keeps a test app's `host.web.head` when it builds it. Its check scrolls the document with the wheel, opens the filters and finds the document's overflow hidden and a wheel leaving it where it was, closes them with Escape, focus going back to Filters, and finds a wheel scrolling it again; without the stylesheet the wheel scrolls the document under the open filters. The supported input is a web page whose popup has an `id` the stylesheet names, in a browser with `:has()`: a stylesheet is the web host's, so the other targets have no counterpart, and the rule follows only whether that popup is open, so a popup whose modality changes while it is open, as Task's does, leaves it to the popup's own rule, as Task stops the scroll of the page it wraps.
+
+### Ask whether popups use the top layer
+
+Upstream's `supportsTopLayer()` says whether the browser has `showPopover`, so popups render in the top layer, and its adapters portal them to the body where it doesn't. Exact's web host shows a popover by calling the element's `showPopover`, and when there is none it refuses the call and the popover's `toggle` never comes (host/web/navigation/popover.js `popoverCommand`). So a component asks by showing a probe popover of its own as it mounts: TopLayerProbe hands its caller `true` once the probe's `toggle` says it opened, and hides it again; the probe is 1 px, transparent, takes no presses and is hidden from the accessibility tree. A caller that has not heard `true` shows its popups in the page:
+
+```contract
+component TopLayerProbe
+  props
+    id: string
+    onAnswer: action
+  action ask
+    showPopover(id)
+  action toggled(e: ToggleEvent)
+    if e.newState == "open"
+      hidePopover(id)
+      onAnswer(true)
+  task asking key=true
+    change(ask)
+  view
+    column id=id testId=id popover="manual" aria-hidden=true toggle=toggled width=1 height=1 padding=0 border-width=0 opacity=0 pointer-events="none"
+
+component TopLayerPage
+  state topLayer = false
+  action answered(yes: bool)
+    topLayer = yes
+  view
+    column gap=8
+      TopLayerProbe(id="top-layer-probe", onAnswer=answered)
+      text (topLayer ? "Popups use the top layer." : "Popups show in the page.") testId="top-layer"
+```
+
+The popup-recipes app's checks find the answer `true` and the probe closed once the page has mounted, with no findings, and, with `HTMLElement.prototype.showPopover` deleted before the page mounts, the answer staying `false`. The answer comes after the first frame, where upstream's comes at once.
+
 Not implemented in `supportsTopLayer`:
 
-- asking whether the browser has the top layer, as an app with a fallback for browsers without one would: Exact's web host puts every popover and modal dialog in the top layer
+- an answer before the component's first frame: the probe's `toggle` comes after it
 
 ### Place a popup
 
@@ -8118,7 +8315,59 @@ Not implemented in `position`:
 
 Upstream's `bindLayer` puts an element of your own in the stack its popups share: Escape asks the topmost layer to close, a press outside every layer closes them from the top, and a popup opened from inside a layer counts as inside it. Exact's `popover="auto"` elements are that stack in the browser. A popover opened from a control inside another, as by a `popovertarget` button there, is nested in it, so Escape closes the inner one first, with focus back on its invoker, and then the outer one; a choice that hides the inner one leaves the outer one open, a press inside the outer one closes only the inner one, and a press outside both closes both. The popup-recipes app's layer page, a Share popover holding an Access menu, a `popover="auto" role="menu"` of `button`s whose `popovertargetaction="hide"` closes it, checks each of these. For a layer whose outside presses must not reach the page, a modal `dialog` with `closedby="any"` takes them, as the Rename dialog above shows, and makes the page inert as well, as Task's backdrop does while it is modal. A layer that closes when the window loses focus hears `exactPage().hasFocus`, as People does.
 
-Upstream's `bindPersistentLayer` keeps an element usable across layers, such as a toast region or a player that stays usable while a modal popup is open.
+Upstream's `bindPersistentLayer` keeps an element usable across layers, such as a toast region or a player that stays usable while a modal popup is open, and a press in it dismisses no layer. A popup whose modality its component decides, as Task's does, makes inert only the page it wraps, so an element outside it is such a layer: it stays usable, in the accessibility tree, while Task is modal, a press on it reaches it, and Task, which closes on a press on the page it wraps, stays open. To stay above popups opened after it, the element is a `popover="manual"` that shows itself again whenever another popup opens, as upstream shows its persistent layers again: the top layer stacks popovers in the order they were shown. PlayerPage below puts a Player pinned to the bottom of the window beside a modal Task and a window-sized Queue popover, and counts each opening it hears, from Task's `onOpenChange` and the Queue's `toggle`, in `raised`; the Player hides and shows itself each time that count changes, and once as it mounts:
+
+```contract
+component Player
+  props
+    id: string
+    raised: number
+  state playing = false
+  action toggled
+    playing = not playing
+  action raise
+    hidePopover(id)
+    showPopover(id)
+  task raising key=raised
+    change(raise)
+  view
+    row id=id testId=id popover="manual" role="region" aria-label="Player" margin=0 top="auto" left=0 right=0 bottom=0 width="100%" box-sizing="border-box" gap=8 align-items="center" padding=8 border-width=0 border-top-width=1 border-style="solid" border-color="-exact-separator" background-color="-exact-background"
+      text (playing ? "Playing" : "Paused") testId=`${id}-state`
+      button (playing ? "Pause" : "Play") id=`${id}-play` testId=`${id}-play` press=toggled
+
+component PlayerPage
+  state open = false
+  state heard = ""
+  state queued = false
+  state raised = 0
+  action changed(next: bool, reason: string)
+    heard = `${heard}${next ? "open" : "closed"} ${reason};`
+    open = next
+    if next
+      raised = raised + 1
+  action queueToggled(e: ToggleEvent)
+    queued = e.newState == "open"
+    if e.newState == "open"
+      raised = raised + 1
+  action escaped(k: string)
+    if k == "Escape" and open and not queued
+      changed(false, "escape-key")
+  view
+    column position="relative" height="100vh" overflow="hidden" key=escaped
+      Task(id="listen", open=open, modal="modal", onOpenChange=changed)
+        text heard testId="listen-heard" aria-label="Task changes"
+        button "Queue" id="queue-trigger" testId="queue-trigger" aria-haspopup="dialog" aria-expanded=queued popovertarget="queue"
+      column id="queue" testId="queue" popover="auto" role="dialog" aria-labelledby="queue-title" toggle=queueToggled margin=0 width="100%" height="100%" box-sizing="border-box" padding=16 gap=8 background-color="-exact-background"
+        text "Up next" id="queue-title" role="heading" aria-level=2 font="-exact-headline"
+        button "Close" testId="queue-close" popovertarget="queue" popovertargetaction="hide"
+      Player(id="player", raised=raised)
+```
+
+An action that counts an opening tests the new state it was handed, `next` or `e.newState`, rather than the state it has just assigned, which reads its value from before the action.
+
+Upstream's stack hears Escape on the document and closes the topmost layer wherever focus is, so Escape on the player closes Task. Task hears keys only from inside what it wraps, so PlayerPage hears Escape as it bubbles from the player, `key`, and closes Task with `escape-key`, unless the Queue is open over it, which the browser closes first. Escape from inside Task reaches Task's own handler first, which closes it; PlayerPage's handler then runs as a later action, reads `open` already false and does nothing, so the caller hears one close.
+
+The popup-reasons app's checks open Task and find the page it wraps inert and the player not, the player's button uppermost at its middle and in the accessibility tree, and a press on it playing with Task still open and its caller hearing nothing after the opening; press Escape on Play and in Task's field and find Task closed and its caller hearing `escape-key` once each time, focus staying on Play, and with the Queue shown over Task, Escape on Play closing only the Queue; and open the Queue, which covers the window, and find the player's button uppermost above it. The second check fails for a player placed in the page, `position="absolute"` without `popover`, and for a count raised only as a popup closes. Task's content is marked `aria-modal` while it is modal, as upstream's modal popups are, so a screen reader that honours it leaves the player out, and Exact's accessibility findings name each of the player's nodes `outside-modal`, which the first check expects.
 
 Not implemented in `bindLayer`:
 
@@ -8126,10 +8375,14 @@ Not implemented in `bindLayer`:
 - a modal layer that only stops presses outside it from reaching the page: a modal `dialog` with `closedby="any"` stops them, and also makes the page inert
 - a layer that is not a popover, such as an element in the page
 - elements counted as inside the layer by a function, beyond the popovers opened from inside it
+- Escape reaching a layer of one's own from where no handler of the page hears keys, such as the document's body once focus is lost: upstream's stack listens on the document, and PlayerPage hears Escape only from inside its own column
 
 Not implemented in `bindPersistentLayer`:
 
-- an element outside a modal dialog that stays usable while it is open, such as a toast region or a player: a popover shown before the dialog opens lies under its backdrop, and one shown after paints above the backdrop, but a press on either reaches the dialog and neither is in the accessibility tree while the dialog is open (`Notifications` in the [Exact knowledge](../knowledge/exact.md))
+- an element outside a modal `dialog`, such as the SDK's `Dialog`, `AlertDialog` or `Drawer`, that stays usable while it is open: a popover shown before the dialog opens lies under its backdrop, and one shown after paints above the backdrop, but a press on either reaches the dialog and neither is in the accessibility tree while the dialog is open (`Notifications` in the [Exact knowledge](../knowledge/exact.md))
+- a press on it leaving a `popover="auto"` layer open: the browser closes one on a press outside it, as the layer recipe's checks and the Player's second check find
+- staying above a popup its page does not hear open, such as the list a `Combobox` inside it shows: the page raises the count only for the openings it hears, and upstream's layers report every opening to the persistent one
+- staying above the Queue for the frames in which it opens: the player shows itself again once the Queue's `toggle` reaches PlayerPage, which Chromium delivers after the Queue is painted, so the Queue covers the player's button for the first few frames, three or four in Chromium samples, where upstream raises its persistent layers as the popup opens
 
 ### Tell a dismissal from a choice
 
@@ -8689,7 +8942,7 @@ pnpm --filter @musefunnel/calliope run test:web
 
 For a standalone SDK checkout, set `EXACT` to the prepared Expo Exact checkout and run `bun test-web.mjs` from the package directory. Each fixture imports its subject by package name in an isolated temporary app. The harness writes the app's app.json; a fixture that holds an app.json of its own gives it its `data` list, the `data-*` words its pages write, as the attrs app's does, and its `intents`, the faces of its tools, as the agent app's does. `--fixture <directory>` names the app to run, a directory holding `app.contract`, and defaults to `test`; a directory without one runs, in name order, each directory in it that has one, so the SDK's `test:web` runs every app under [test/](test) and Calliope's runs its one `test` app.
 
-The SDK's tests live in one small Exact app for each component or helper file, `test/<file>/` (accordion, alert-dialog, announce, area, attrs, auto-scroll, autocomplete, avatar, button, calendar, carousel, cell-range, change, checkbox, collapsible, color-math, color-picker, combobox, command, connect, date, date-input, date-picker, dialog, drag, drawer, field, file-input, focus, grid-focus, history, hold, hover-card, image-cropper, input, input-hints, input-history, label, lasso, listbox, locale, menu, menubar, meter, move, navigation-menu, nested-navigation-menu, number, number-input, otp-input, pagination, password-input, popover, preferences, progress, radio, rating, reorder, resizable, resize, roving, scroll-area, segmented-control, select, selection, separator, shortcuts, slider, spans, spatial, swipe-actions, switch, tabs, text-match, textarea, time-input, timeline, toast, toggle, token-input, toolbar, tooltip, transfer, tree, tree-collection, tree-reorder, trigger-menu, typeahead, undo, viewport and waterfall), and in `test/together/`; `test/preferences-server/` holds the colour scheme recipe, `test/popover-server/` the sheet recipe and `test/focus-server/` the roving and grid examples, each on a `render=request` route, which their checks render on the server through Exact's host/web-js/render.mjs `pageServer`, apart from the browser, and focus-server's and preferences-server's also in the page `render.mjs --serve` serves, as the app takes it over; `test/server-lists/`, `test/server-forms/`, `test/server-popups/` and `test/server-pickers/` hold every component on such a route, in four groups, and `test/server-open/` the navigation menus open from the start, and check them as [Render on the server](#render-on-the-server) describes; `test/popup-recipes/` holds the popup, backdrop, position, arrow and layer recipes and `test/popup-reasons/` the task and people recipes, whose callers hear each change with its reason, apart from the popover app so that each app's files stay small; `test/long-lists/` holds the virtualized list and log recipes, `test/listbox-recipes/` the highlight recipe over Combobox, Listbox and VirtualizedListbox, `test/list-editing/` the wheel and editing recipes, `test/drag-preview/` the recipe of a dragged copy, `test/preview/` the recipe of a preview before a choice, `test/observe/` the recipe of a log of a page's changes, `test/history-corpus/` the history's corpus and the sizes it is checked at, `test/agent/` the recipe of the tools an agent calls, which its checks call through the agent door with the harness's `callTool`, through the browser's own `document.modelContext` in a Chromium check that names `features: ['WebMCP']`, for which the harness launches the pinned Chromium with `--enable-features=WebMCP`, and through a stand-in `document.modelContext` in WebKit, `test/agent-wait/` the recipe of a tool that waits for the person, with the data source in its `app.ts`, `test/agent-controls/` the recipe that names a control by the words of its label, queries and edits several controls in one call and disables a region, and `test/testing/` the recipe of testing a component. Each app has its own root component holding only its pages' state and their own timers, such as the toast pages' promise that settles after 300 ms, while the SDK's ToastRegion, Announcements, TooltipGroup, HoverCardGroup, NavigationMenuGroup and NavigationSubmenuGroup run their own clocks, plus its web tests in `app.test.contract`, its accessibility checks in `app.ax.mjs` and only the assets, string tables and corpora they use. The apps import the SDK through package subpaths, `exact-ui-sdk/<file>` from the `exports` in [package.json](package.json), so each compiles only the files it reaches; `together` imports 310 names, at least one from every file, from `exact-ui-sdk` itself, so index.contract compiles there and a re-export dropped from among them breaks its build. A test or check lives in the app of the component, helper or entry point that compatibility.json lists it under, or that its name starts with when none does; a recipe's live in the app of the file its section works with, input-history for `isComposing`, grid-focus for `byCell` and locale for `pageLocale` and `userLocale`, preferences for the storage, preference, colour scheme, viewport and pointer kind recipes, attrs for the component, element, live state, direct attribute and CSS recipes, whose examples use attrs.contract's helpers, change for the change, commit, dispatch, source and controller recipes, popup-recipes for the popup, backdrop, position, arrow and layer recipes and popup-reasons for the task and people recipes, whose examples use popover.contract's placement functions, popover-server for the sheet recipe's page rendered for each request, focus-server for the roving and grid examples' page rendered for each request, cell-range for `byCellRange`, long-lists for `createVirtualizer` and `createStickToBottom`, listbox-recipes for `createListbox`, list-editing for `bindScrollPicker` and `createInlineEdit`, reorder for `settleDraft`, drag-preview for `bindDragPreview` and preview for `createPreview`; one listed under several lives in the app of the one whose file imports the others' files, as Field imports Input, or in the app of the file that defines them all, and otherwise in `together`. An app holds every page its tests open and compiles whatever those pages render, so toast's app also compiles Dialog and Button, dialog's holds fields, radio groups, alert dialogs and OTP inputs in its dialogs, and the alert-dialog, button, field, input, label and otp-input apps, whose tests start on the first page, render it whole as the single fixture did: every page button, then a question queue, a sign-in form with its dialogs and command buttons, code inputs and labelled controls, then the last action; so those six apps compile the same six files, alert-dialog, button, field, input, label and otp-input, and the field app Radio too. The other apps' first page holds only their own page buttons and the last action. Only the toast app and `together` render the toast region, empty until a toast is shown; the checks and tests of the other apps were read for any outcome an empty region could change (a lookup, a count, a findings or tree read, a Tab sequence or a live-region query), and none was found. `together` holds what reads several components' pages at once: the same whole first page, for the at-rest accessibility check, the largest-text check over it, the Field and OTP Input label checks and Field and Button driven by role; the dialog opened from a menu; and the check of console and page errors. A check's `wait(ms)` moves the driver's clock 16 ms at a time, so successive ticks of one frame task, 1000/60 ms apart, fall in separate steps and reach the page in tasks of their own, as a browser's frames do; writes that different tasks or timers make within one 16 ms step still share a task. One `clock +<ms>` jump commits every tick inside it in one task unless a request in flight makes it wait, as Exact's agent docs say, so a page's MutationObserver sees only the last of the writes within it: with the whole jump taken at once, the toast app's announcement checks, whose region one frame task clears and writes again 100 ms later, heard only the last text, and carousel and waterfall checks failed too (`AgentClockFrames` in the [Exact knowledge](../knowledge/exact.md)).
+The SDK's tests live in one small Exact app for each component or helper file, `test/<file>/` (accordion, alert-dialog, announce, area, async-options, attrs, auto-scroll, autocomplete, avatar, button, calendar, carousel, cell-range, change, checkbox, collapsible, color-math, color-picker, combobox, command, connect, date, date-input, date-picker, dialog, drag, drawer, field, file-input, focus, grid-focus, history, hold, hover-card, image-cropper, input, input-hints, input-history, label, lasso, listbox, locale, menu, menubar, meter, move, navigation-menu, nested-navigation-menu, number, number-input, otp-input, pagination, password-input, popover, preferences, progress, radio, rating, reorder, resizable, resize, roving, scroll-area, segmented-control, select, selection, separator, shortcuts, slider, spans, spatial, swipe-actions, switch, tabs, text-match, textarea, time-input, timeline, toast, toggle, token-input, toolbar, tooltip, transfer, tree, tree-collection, tree-reorder, trigger-menu, typeahead, undo, viewport and waterfall), and in `test/together/`; `test/preferences-server/` holds the colour scheme recipe, `test/popover-server/` the sheet recipe and `test/focus-server/` the roving and grid examples, each on a `render=request` route, which their checks render on the server through Exact's host/web-js/render.mjs `pageServer`, apart from the browser, and focus-server's and preferences-server's also in the page `render.mjs --serve` serves, as the app takes it over; `test/server-lists/`, `test/server-forms/`, `test/server-popups/` and `test/server-pickers/` hold every component on such a route, in four groups, and `test/server-open/` the navigation menus open from the start, and check them as [Render on the server](#render-on-the-server) describes; `test/popup-recipes/` holds the popup, backdrop, position, arrow, layer and top layer recipes and `test/popup-reasons/` the task, people and player recipes, whose callers hear each change with its reason, apart from the popover app so that each app's files stay small; `test/scroll-lock/` the document lock recipe on a page that scrolls as the document, whose `app.json` loads its stylesheet through `host.web.head`, which the harness keeps; `test/long-lists/` holds the virtualized list and log recipes, `test/listbox-recipes/` the highlight recipe over Combobox, Listbox and VirtualizedListbox, `test/list-editing/` the wheel and editing recipes, `test/drag-preview/` the recipe of a dragged copy, `test/preview/` the recipe of a preview before a choice, `test/observe/` the recipe of a log of a page's changes, `test/history-corpus/` the history's corpus and the sizes it is checked at, `test/agent/` the recipe of the tools an agent calls, which its checks call through the agent door with the harness's `callTool`, through the browser's own `document.modelContext` in a Chromium check that names `features: ['WebMCP']`, for which the harness launches the pinned Chromium with `--enable-features=WebMCP`, and through a stand-in `document.modelContext` in WebKit, `test/agent-wait/` the recipe of a tool that waits for the person, with the data source in its `app.ts`, `test/async-options/` the recipe of options loaded as someone types, whose `app.ts` holds each search back until a check answers it, `test/agent-controls/` the recipe that names a control by the words of its label, queries and edits several controls in one call and disables a region, and `test/testing/` the recipe of testing a component. Each app has its own root component holding only its pages' state and their own timers, such as the toast pages' promise that settles after 300 ms, while the SDK's ToastRegion, Announcements, TooltipGroup, HoverCardGroup, NavigationMenuGroup and NavigationSubmenuGroup run their own clocks, plus its web tests in `app.test.contract`, its accessibility checks in `app.ax.mjs` and only the assets, string tables and corpora they use. The apps import the SDK through package subpaths, `exact-ui-sdk/<file>` from the `exports` in [package.json](package.json), so each compiles only the files it reaches; `together` imports 312 names, at least one from every file, from `exact-ui-sdk` itself, so index.contract compiles there and a re-export dropped from among them breaks its build. A test or check lives in the app of the component, helper or entry point that compatibility.json lists it under, or that its name starts with when none does; a recipe's live in the app of the file its section works with, input-history for `isComposing`, grid-focus for `byCell` and locale for `pageLocale` and `userLocale`, preferences for the storage, preference, colour scheme, viewport and pointer kind recipes, attrs for the component, element, live state, direct attribute and CSS recipes, whose examples use attrs.contract's helpers, change for the change, commit, dispatch, source and controller recipes, popup-recipes for the popup, backdrop, position, arrow, layer and top layer recipes and popup-reasons for the task, people and player recipes, whose examples use popover.contract's placement functions, scroll-lock for the document lock recipe, popover-server for the sheet recipe's page rendered for each request, focus-server for the roving and grid examples' page rendered for each request, cell-range for `byCellRange`, long-lists for `createVirtualizer` and `createStickToBottom`, listbox-recipes for `createListbox`, list-editing for `bindScrollPicker` and `createInlineEdit`, reorder for `settleDraft`, drag-preview for `bindDragPreview` and preview for `createPreview`; one listed under several lives in the app of the one whose file imports the others' files, as Field imports Input, or in the app of the file that defines them all, and otherwise in `together`. An app holds every page its tests open and compiles whatever those pages render, so toast's app also compiles Dialog and Button, dialog's holds fields, radio groups, alert dialogs and OTP inputs in its dialogs, and the alert-dialog, button, field, input, label and otp-input apps, whose tests start on the first page, render it whole as the single fixture did: every page button, then a question queue, a sign-in form with its dialogs and command buttons, code inputs and labelled controls, then the last action; so those six apps compile the same six files, alert-dialog, button, field, input, label and otp-input, and the field app Radio too. The other apps' first page holds only their own page buttons and the last action. Only the toast app and `together` render the toast region, empty until a toast is shown; the checks and tests of the other apps were read for any outcome an empty region could change (a lookup, a count, a findings or tree read, a Tab sequence or a live-region query), and none was found. `together` holds what reads several components' pages at once: the same whole first page, for the at-rest accessibility check, the largest-text check over it, the Field and OTP Input label checks and Field and Button driven by role; the dialog opened from a menu; and the check of console and page errors. A check fails on any console error or page error its session logged, apart from those whose whole message equals one in its `expectedErrors`, the message being the line after its `console.error: `, `exception: ` or `error: ` and Exact's `exact: request <n> `, as the async-options app's checks of a failed load expect Exact's line for the failed request; a message with anything added, before or after, still fails the check. A check's `wait(ms)` moves the driver's clock 16 ms at a time, so successive ticks of one frame task, 1000/60 ms apart, fall in separate steps and reach the page in tasks of their own, as a browser's frames do; writes that different tasks or timers make within one 16 ms step still share a task. One `clock +<ms>` jump commits every tick inside it in one task unless a request in flight makes it wait, as Exact's agent docs say, so a page's MutationObserver sees only the last of the writes within it: with the whole jump taken at once, the toast app's announcement checks, whose region one frame task clears and writes again 100 ms later, heard only the last text, and carousel and waterfall checks failed too (`AgentClockFrames` in the [Exact knowledge](../knowledge/exact.md)).
 
 Some examples in this README are checked as written: an app whose directory holds a `readme-snippets.json`, a list of `{ "section", "block" }` naming a section's heading and the example's place among its `contract` examples from 0, holds each such example's lines, apart from its `use` lines, unchanged in its `app.contract`, or for a web test in its `app.test.contract`, as whole top-level items, so the line after them starts another or ends the file and an example that stops early differs, with every name the example's `use` lines import, and the example imports every name its app imports that it calls or names as a type; an entry with `"lang"` and `"file"`, such as `{ "section", "block", "lang": "ts", "file": "app.ts" }`, holds that language's example whole in that file. An empty example fails, and `catalog:check` refuses a README or an app in which they differ ([readme-snippets.mjs](readme-snippets.mjs)). `test/readme-lists/` holds this way the examples of editing in place, the wheel, a log that follows its end, selection, the lasso, the cell range and copying and pasting cells, and its checks drive them; the drag, reorder, tree-reorder, transfer, auto-scroll, drag-preview, move, resize, swipe-actions, area, spans and preview apps hold the example of their own section, and the hold app those of pressing and holding and of repeating while held, and drive them.
 

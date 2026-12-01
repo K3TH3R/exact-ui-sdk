@@ -1,0 +1,128 @@
+use AsyncOptions, asyncOptions, asyncOptionsCancel, asyncOptionsFailed, asyncOptionsFire, asyncOptionsLoadMore, asyncOptionsLoaded, asyncOptionsReload, asyncOptionsSetQuery, asyncOptionsStart from "exact-ui-sdk/async-options"
+use Combobox, ComboboxOption from "exact-ui-sdk/combobox"
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "async-options"
+        MoviesPage()
+      else if page == "async-options-corpus"
+        CorpusPage()
+      else
+        button "Async options search page" testId="page-async-options" press=showPage("async-options")
+        button "Async options corpus page" testId="page-async-options-corpus" press=showPage("async-options-corpus")
+
+shape MoviePage
+  ask: number
+  titles: string[]
+  more: bool
+
+fn movieStatus(movies: AsyncOptions): string = movies.status == "error" ? movies.error : movies.query.trim().length < movies.minLength ? "Type two letters to search." : movies.status == "loading" ? "Loading movies…" : `${movies.items.length} ${movies.items.length == 1 ? "movie" : "movies"}`
+
+component MovieSearch
+  state movies = asyncOptions("", 2)
+  state picked: string[] = []
+  state listOpen = false
+  mutation searched as shape MoviePage then landed
+  action asked(next: AsyncOptions)
+    if next.ask != movies.ask
+      send searched = searchMovies(next.query, next.page, next.ask)
+    movies = next
+  action typed(text: string)
+    let next = text == "" ? movies : asyncOptionsSetQuery(movies, text)
+    if movies.running and not next.running
+      searched = none
+    movies = next
+  action paused
+    asked(asyncOptionsFire(movies))
+  action retried
+    asked(asyncOptionsReload(movies))
+    focus("movie")
+  action more
+    asked(asyncOptionsLoadMore(movies))
+    focus("movie")
+  action landed
+    movies = match searched { case some(p) => asyncOptionsLoaded(movies, p.ask, p.titles, p.more), case none => movies }
+  action lost
+    if failed(searched)
+      movies = asyncOptionsFailed(movies, movies.ask, "Couldn't load movies.")
+  action chose(next: string[])
+    picked = next
+  action opened(open: bool)
+    listOpen = open
+  task pause when movies.waiting key=movies.query
+    after(200, paused)
+  task failing key=failed(searched)
+    change(lost)
+  view
+    column gap=8
+      row gap=8 flex-wrap="wrap" align-items="center"
+        text movieStatus(movies) testId="movie-status" role="status" aria-live="polite" aria-atomic=true
+        if movies.status == "error"
+          button "Try again" testId="movie-retry" retainFocus=true press=retried
+        if movies.hasMore and movies.status == "idle"
+          button "More movies" testId="movie-more" retainFocus=true press=more
+      Combobox(id="movie", label="Movie", placeholder="Search movies", value=picked, options=movies.items.map(t => ComboboxOption(value=t, label=t, keywords=[], disabled=false, group="")), groups=[], multiple=false, filter="none", autoHighlight="none", loop=true, keepQuery=false, maxSelected=0, disabled=false, readOnly=false, direction="ltr", empty="", triggerLabel="", clearLabel="", indicator="", side="bottom", align="start", maxHeight="240px", onChange=chose, onQueryChange=typed, onOpenChange=opened)
+
+shape Released
+  asked: string
+
+component MoviesPage
+  mutation released as shape Released
+  action release(which: string, how: string)
+    send released = releaseSearch(which, how)
+  view
+    column gap=8 testId="async-options-page"
+      MovieSearch()
+      row gap=8 flex-wrap="wrap"
+        button "Answer the newest" testId="release" retainFocus=true press=release("newest", "answer")
+        button "Answer the oldest" testId="release-oldest" retainFocus=true press=release("oldest", "answer")
+        button "Fail the newest" testId="release-fail" retainFocus=true press=release("newest", "fail")
+        button "Answer the newest with nothing" testId="release-nothing" retainFocus=true press=release("newest", "nothing")
+      text (match released { case some(r) => r.asked, case none => "" }) testId="asked"
+
+fn corpusField(line: string, k: number): string = match line.split("\u{1f}").at(k) { case some(f) => f, case none => "" }
+fn corpusPart(step: string, k: number): string = match step.split(".").at(k) { case some(f) => f, case none => "" }
+fn corpusNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn corpusItems(text: string): string[] = text == "" ? [] : text.split(",")
+
+shape CorpusRun
+  options: AsyncOptions
+  out: string[]
+  asked: string[]
+
+fn corpusStart(line: string): AsyncOptions = corpusField(line, 2) == "1" ? asyncOptionsStart(asyncOptions(corpusField(line, 0), corpusNumber(corpusField(line, 1)))) : asyncOptions(corpusField(line, 0), corpusNumber(corpusField(line, 1)))
+fn corpusAsk(step: string): number = corpusNumber(corpusPart(step, 1)) + 1
+fn corpusNext(o: AsyncOptions, step: string): AsyncOptions = step.startsWith("q.") ? asyncOptionsSetQuery(o, step.slice(2)) : step == "t" ? asyncOptionsFire(o) : step.startsWith("a.") ? asyncOptionsLoaded(o, corpusAsk(step), corpusItems(corpusPart(step, 2)), false) : step.startsWith("p.") ? asyncOptionsLoaded(o, corpusAsk(step), corpusItems(corpusPart(step, 3)), corpusPart(step, 2) == "1") : step.startsWith("n.") ? asyncOptionsLoaded(o, corpusAsk(step), [], false) : step.startsWith("f.") ? asyncOptionsFailed(o, corpusAsk(step), step.split(".").slice(2).join(".")) : step == "r" ? asyncOptionsReload(o) : step == "m" ? asyncOptionsLoadMore(o) : asyncOptionsCancel(o)
+fn corpusShown(o: AsyncOptions): string = [o.query, o.items.join(","), o.status, o.error, o.hasMore ? "1" : "0", `${o.ask}`].join("|")
+fn corpusAsked(r: CorpusRun, next: AsyncOptions): string[] = next.ask > r.options.ask ? r.asked.concat([`${next.query}@${next.page}`]) : r.asked
+fn corpusApply(r: CorpusRun, next: AsyncOptions): CorpusRun = CorpusRun(options=next, out=r.out.concat([corpusShown(next)]), asked=corpusAsked(r, next))
+fn corpusStep(line: string, r: CorpusRun, k: number): CorpusRun = match corpusField(line, 3).split("~").at(k) { case some(step) => corpusApply(r, corpusNext(r.options, step)), case none => r }
+fn corpusFirst(line: string): CorpusRun = CorpusRun(options=corpusStart(line), out=[], asked=corpusStart(line).ask > 0 ? [`${corpusField(line, 0)}@0`] : [])
+fn corpusAnswer(r: CorpusRun): string = [r.out.join("~"), r.asked.join("~")].join("\u{1f}")
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="async-options-corpus" testId="async-options-corpus" aria-label="Async options corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+        for r0 in [corpusFirst(line)] key=i
+          for r1 in [corpusStep(line, r0, 0)] key=i
+            for r2 in [corpusStep(line, r1, 1)] key=i
+              for r3 in [corpusStep(line, r2, 2)] key=i
+                for r4 in [corpusStep(line, r3, 3)] key=i
+                  for r5 in [corpusStep(line, r4, 4)] key=i
+                    for r6 in [corpusStep(line, r5, 5)] key=i
+                      for r7 in [corpusStep(line, r6, 6)] key=i
+                        for r8 in [corpusStep(line, r7, 7)] key=i
+                          for r9 in [corpusStep(line, r8, 8)] key=i
+                            for r10 in [corpusStep(line, r9, 9)] key=i
+                              for r11 in [corpusStep(line, r10, 10)] key=i
+                                for r12 in [corpusStep(line, r11, 11)] key=i
+                                  text corpusAnswer(r12) testId=`async-options-corpus-${i}`

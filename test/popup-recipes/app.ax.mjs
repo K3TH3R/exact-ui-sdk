@@ -339,4 +339,22 @@ export default [
       equal(await findings(), [], 'findings with the Share popup and its menu open');
     },
   },
+  {
+    name: 'Top layer recipe: a probe popover shown as the page mounts tells it that popups use the top layer, and closes, leaving no popover open and nothing in the accessibility tree',
+    async run({ tap, wait, text, evaluate, findings, equal }) {
+      await tap('page-popup-top-layer');
+      await wait(32);
+      equal([await text('top-layer'), await evaluate(`document.getElementById('top-layer-probe').matches(':popover-open')`)], ['Popups use the top layer.', false], 'the answer and the probe once the page has mounted');
+      equal(await findings(), [], 'findings on the top layer recipe page');
+    },
+  },
+  {
+    name: 'Top layer recipe: in a browser without showPopover, the probe hears nothing and the page shows its popups in the page',
+    async run({ tap, wait, text, evaluate, equal }) {
+      await evaluate(`delete HTMLElement.prototype.showPopover; typeof HTMLElement.prototype.showPopover`);
+      await tap('page-popup-top-layer');
+      await wait(32);
+      equal(await text('top-layer'), 'Popups show in the page.', 'the answer once the page has mounted');
+    },
+  },
 ];

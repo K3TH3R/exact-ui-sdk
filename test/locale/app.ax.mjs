@@ -50,6 +50,28 @@ export default [
     },
   },
   {
+    name: 'Direction recipe isRTL answers as upstream\'s computed-style read in a key handler, for a direction inherited from a section and from the document, as either changes, and the arrows follow it',
+    async run({ tap, focus, keyAtFocus, text, evaluate, equal }) {
+      await tap('page-locale-direction');
+      const step = async (id) => {
+        await focus(id);
+        const before = Number((await text(id)).replace('Step ', ''));
+        await keyAtFocus('ArrowLeft');
+        const after = Number((await text(id)).replace('Step ', ''));
+        return [await evaluate(`getComputedStyle(document.getElementById('${id}')).direction`), await text(`${id}-read`), after - before];
+      };
+      const seen = [];
+      seen.push(await step('section-stepper'), await step('page-stepper'));
+      await tap('direction-flip');
+      await tap('direction-ar');
+      seen.push(await step('section-stepper'), await step('page-stepper'));
+      await tap('direction-flip');
+      await tap('direction-system');
+      seen.push(await step('section-stepper'), await step('page-stepper'));
+      equal(seen, [['rtl', 'rtl', 1], ['ltr', 'ltr', -1], ['ltr', 'ltr', -1], ['rtl', 'rtl', 1], ['rtl', 'rtl', 1], ['ltr', 'ltr', -1]], 'for each stepper, the computed direction upstream\'s isRTL reads, the recipe\'s answer, and the step ArrowLeft takes: an rtl section and the base table, then an ltr section and Arabic, then an rtl section and the base table again');
+    },
+  },
+  {
     name: 'Locale page has no layout finding at the largest text size',
     async run({ tap, largestText, equal }) {
       await tap('page-locale');

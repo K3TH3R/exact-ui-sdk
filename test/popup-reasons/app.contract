@@ -21,10 +21,13 @@ component Fixture
         TaskPage(startOpen=true)
       else if page == "popup-people"
         PeoplePage()
+      else if page == "popup-player"
+        PlayerPage()
       else
         button "Task recipe page" testId="page-popup-task" press=showPage("popup-task")
         button "Task recipe page open from the start" testId="page-popup-task-open" press=showPage("popup-task-open")
         button "People recipe page" testId="page-popup-people" press=showPage("popup-people")
+        button "Player recipe page" testId="page-popup-player" press=showPage("popup-player")
 
 component Task
   props
@@ -118,6 +121,50 @@ component TaskPage
         text heard testId="task-heard" aria-label="Task changes"
         text `${hits}` testId="task-hits" aria-label="Presses on the page button"
         box min-height="160vh"
+
+component Player
+  props
+    id: string
+    raised: number
+  state playing = false
+  action toggled
+    playing = not playing
+  action raise
+    hidePopover(id)
+    showPopover(id)
+  task raising key=raised
+    change(raise)
+  view
+    row id=id testId=id popover="manual" role="region" aria-label="Player" margin=0 top="auto" left=0 right=0 bottom=0 width="100%" box-sizing="border-box" gap=8 align-items="center" padding=8 border-width=0 border-top-width=1 border-style="solid" border-color="-exact-separator" background-color="-exact-background"
+      text (playing ? "Playing" : "Paused") testId=`${id}-state`
+      button (playing ? "Pause" : "Play") id=`${id}-play` testId=`${id}-play` press=toggled
+
+component PlayerPage
+  state open = false
+  state heard = ""
+  state queued = false
+  state raised = 0
+  action changed(next: bool, reason: string)
+    heard = `${heard}${next ? "open" : "closed"} ${reason};`
+    open = next
+    if next
+      raised = raised + 1
+  action queueToggled(e: ToggleEvent)
+    queued = e.newState == "open"
+    if e.newState == "open"
+      raised = raised + 1
+  action escaped(k: string)
+    if k == "Escape" and open and not queued
+      changed(false, "escape-key")
+  view
+    column position="relative" height="100vh" overflow="hidden" key=escaped
+      Task(id="listen", open=open, modal="modal", onOpenChange=changed)
+        text heard testId="listen-heard" aria-label="Task changes"
+        button "Queue" id="queue-trigger" testId="queue-trigger" aria-haspopup="dialog" aria-expanded=queued popovertarget="queue"
+      column id="queue" testId="queue" popover="auto" role="dialog" aria-labelledby="queue-title" toggle=queueToggled margin=0 width="100%" height="100%" box-sizing="border-box" padding=16 gap=8 background-color="-exact-background"
+        text "Up next" id="queue-title" role="heading" aria-level=2 font="-exact-headline"
+        button "Close" testId="queue-close" popovertarget="queue" popovertargetaction="hide"
+      Player(id="player", raised=raised)
 
 component People
   props

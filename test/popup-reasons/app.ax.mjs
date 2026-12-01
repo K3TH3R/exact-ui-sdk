@@ -162,6 +162,51 @@ export default [
     },
   },
   {
+    name: 'Player recipe: a player outside a modal task stays usable while the task is open, in the accessibility tree and above its backdrop, a press on it reaches it without closing the task, and verify finds it outside the dialog marked aria-modal',
+    async run({ tap, mouseClickOn, evaluate, visible, text, ax, findings, equal }) {
+      await tap('page-popup-player');
+      await mouseClickOn('listen-trigger');
+      equal([await visible('listen-content'), await evaluate(`document.getElementById('listen-page').inert`), await evaluate(`document.getElementById('player').closest('[inert]') === null`)], [true, true, true], 'the task open, the page it wraps inert and the player not');
+      equal(await evaluate(`(() => { const box = document.getElementById('player-play').getBoundingClientRect(); return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.closest('#player-play') !== null; })()`), true, 'the player\'s button uppermost at its middle, above the backdrop');
+      const play = await ax('player-play');
+      equal([play.role, play.name], ['button', 'Play'], 'the player\'s button in the accessibility tree while the task is modal');
+      await mouseClickOn('player-play');
+      equal([await text('player-state'), await visible('listen-content'), await text('listen-heard')], ['Playing', true, 'open trigger-press;'], 'the player, the task and what the task\'s caller heard after a press on the player');
+      const found = await findings();
+      equal(found.map((finding) => `${finding.kind} ${finding.detail}`), ['outside-modal region "Player"', 'outside-modal generic ""', 'outside-modal StaticText "Playing"', 'outside-modal button "Pause"', 'outside-modal StaticText "Pause"'], 'the findings with the task open: the player, outside the dialog marked aria-modal, and nothing else');
+    },
+  },
+  {
+    name: 'Player recipe: Escape closes the open task once, from the player as from inside the task, and leaves a queue opened over it to the browser',
+    async run({ tap, mouseClickOn, keyAtFocus, focus, evaluate, visible, text, equal }) {
+      await tap('page-popup-player');
+      await mouseClickOn('listen-trigger');
+      await mouseClickOn('player-play');
+      equal([await evaluate('document.activeElement.id'), await visible('listen-content')], ['player-play', true], 'the focus on Play and the task open after a press on Play');
+      await keyAtFocus('Escape');
+      equal([await visible('listen-content'), await evaluate('document.activeElement.id'), await text('listen-heard')], [false, 'player-play', 'open trigger-press;closed escape-key;'], 'the task, the focus and what the task\'s caller heard after Escape on Play');
+      await mouseClickOn('listen-trigger');
+      await keyAtFocus('Escape');
+      equal([await visible('listen-content'), await text('listen-heard')], [false, 'open trigger-press;closed escape-key;open trigger-press;closed escape-key;'], 'the task and what its caller heard after Escape in its field');
+      await mouseClickOn('listen-trigger');
+      await evaluate(`document.getElementById('queue').showPopover()`);
+      await focus('player-play');
+      await keyAtFocus('Escape');
+      equal([await evaluate(`document.getElementById('queue').matches(':popover-open')`), await visible('listen-content'), (await text('listen-heard')).endsWith('closed escape-key;open trigger-press;')], [false, true, true], 'the queue, the task and what its caller heard after Escape on Play with the queue open over the task');
+    },
+  },
+  {
+    name: 'Player recipe: a player shown again as a window-sized popover opens stays uppermost above it, and a press on it plays and closes that popover',
+    async run({ tap, mouseClickOn, evaluate, visible, text, equal }) {
+      await tap('page-popup-player');
+      await mouseClickOn('queue-trigger');
+      equal([await visible('queue'), await evaluate(`document.getElementById('queue').matches(':popover-open')`)], [true, true], 'the queue open in the top layer');
+      equal(await evaluate(`(() => { const box = document.getElementById('player-play').getBoundingClientRect(); return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.closest('#player-play') !== null; })()`), true, 'the player\'s button uppermost at its middle, above the queue opened after it');
+      await mouseClickOn('player-play');
+      equal([await text('player-state'), await evaluate(`document.getElementById('queue').matches(':popover-open')`)], ['Playing', false], 'the player plays, and the browser closes the queue on the press outside it');
+    },
+  },
+  {
     name: 'People recipe page has no findings, closed or open, and no layout finding at the largest text size',
     async run({ tap, mouseClickOn, findings, largestText, equal }) {
       await tap('page-popup-people');

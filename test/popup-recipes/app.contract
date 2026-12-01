@@ -18,10 +18,37 @@ component Fixture
         PinPage()
       else if page == "popup-layer"
         LayerPage()
+      else if page == "popup-top-layer"
+        TopLayerPage()
       else
         button "Popup recipe page" testId="page-popup-own" press=showPage("popup-own")
         button "Position recipe page" testId="page-popup-pin" press=showPage("popup-pin")
         button "Layer recipe page" testId="page-popup-layer" press=showPage("popup-layer")
+        button "Top layer recipe page" testId="page-popup-top-layer" press=showPage("popup-top-layer")
+
+component TopLayerProbe
+  props
+    id: string
+    onAnswer: action
+  action ask
+    showPopover(id)
+  action toggled(e: ToggleEvent)
+    if e.newState == "open"
+      hidePopover(id)
+      onAnswer(true)
+  task asking key=true
+    change(ask)
+  view
+    column id=id testId=id popover="manual" aria-hidden=true toggle=toggled width=1 height=1 padding=0 border-width=0 opacity=0 pointer-events="none"
+
+component TopLayerPage
+  state topLayer = false
+  action answered(yes: bool)
+    topLayer = yes
+  view
+    column gap=8
+      TopLayerProbe(id="top-layer-probe", onAnswer=answered)
+      text (topLayer ? "Popups use the top layer." : "Popups show in the page.") testId="top-layer"
 
 component Invite
   props

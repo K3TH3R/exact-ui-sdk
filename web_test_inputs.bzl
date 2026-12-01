@@ -42,6 +42,14 @@ WEB_TEST_CONTRACTS = {
         "drag.contract",
         "number.contract",
     ],
+    "async-options": [
+        "async-options.contract",
+        "combobox.contract",
+        "label.contract",
+        "listbox.contract",
+        "popover.contract",
+        "typeahead.contract",
+    ],
     "attrs": [
         "attrs.contract",
     ],
@@ -468,6 +476,8 @@ WEB_TEST_CONTRACTS = {
     "scroll-area-horizontal-alone": [
         "scroll-area.contract",
     ],
+    "scroll-lock": [
+    ],
     "segmented-control": [
         "roving.contract",
         "segmented-control.contract",
@@ -489,6 +499,7 @@ WEB_TEST_CONTRACTS = {
         "alert-dialog.contract",
         "announce.contract",
         "area.contract",
+        "async-options.contract",
         "attrs.contract",
         "auto-scroll.contract",
         "autocomplete.contract",
@@ -585,6 +596,7 @@ WEB_TEST_CONTRACTS = {
         "alert-dialog.contract",
         "announce.contract",
         "area.contract",
+        "async-options.contract",
         "attrs.contract",
         "auto-scroll.contract",
         "autocomplete.contract",
@@ -685,6 +697,7 @@ WEB_TEST_CONTRACTS = {
         "alert-dialog.contract",
         "announce.contract",
         "area.contract",
+        "async-options.contract",
         "attrs.contract",
         "auto-scroll.contract",
         "autocomplete.contract",
@@ -781,6 +794,7 @@ WEB_TEST_CONTRACTS = {
         "alert-dialog.contract",
         "announce.contract",
         "area.contract",
+        "async-options.contract",
         "attrs.contract",
         "auto-scroll.contract",
         "autocomplete.contract",
@@ -944,6 +958,7 @@ WEB_TEST_CONTRACTS = {
         "alert-dialog.contract",
         "announce.contract",
         "area.contract",
+        "async-options.contract",
         "attrs.contract",
         "auto-scroll.contract",
         "autocomplete.contract",
