@@ -8,6 +8,22 @@ WEB_TEST_CONTRACTS = {
         "input.contract",
         "label.contract",
     ],
+    "agent": [
+        "field.contract",
+        "input.contract",
+        "label.contract",
+        "password-input.contract",
+        "select.contract",
+    ],
+    "agent-controls": [
+        "field.contract",
+        "history.contract",
+        "input.contract",
+        "label.contract",
+        "select.contract",
+    ],
+    "agent-wait": [
+    ],
     "alert-dialog": [
         "alert-dialog.contract",
         "button.contract",
@@ -228,6 +244,17 @@ WEB_TEST_CONTRACTS = {
     ],
     "grid-focus": [
         "grid-focus.contract",
+    ],
+    "history": [
+        "checkbox.contract",
+        "field.contract",
+        "history.contract",
+        "input.contract",
+        "label.contract",
+        "password-input.contract",
+    ],
+    "history-corpus": [
+        "history.contract",
     ],
     "hold": [
         "hold.contract",
@@ -489,6 +516,8 @@ WEB_TEST_CONTRACTS = {
         "label.contract",
         "tabs.contract",
     ],
+    "testing": [
+    ],
     "text-match": [
         "text-match.contract",
     ],
@@ -550,6 +579,7 @@ WEB_TEST_CONTRACTS = {
         "focus.contract",
         "gesture.contract",
         "grid-focus.contract",
+        "history.contract",
         "hold.contract",
         "hover-card.contract",
         "image-cropper.contract",

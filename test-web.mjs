@@ -94,7 +94,7 @@ function fixture(appDir) {
   const source = process.env.TEST_TARGET ? declaredCopy() : subject;
   symlinkSync(source, dependency, 'dir');
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fixture', private: true, dependencies: { [name]: 'file:' + source } }));
-  writeFileSync(join(dir, 'app.json'), JSON.stringify({ name: 'Controls', app: { id: 'dev.example.controls', name: 'Controls' }, host: { web: {} }, ...(existsSync(join(appDir, 'app.json')) ? { data: JSON.parse(readFileSync(join(appDir, 'app.json'), 'utf8')).data } : {}) }));
+  writeFileSync(join(dir, 'app.json'), JSON.stringify({ name: 'Controls', app: { id: 'dev.example.controls', name: 'Controls' }, host: { web: {} }, ...(existsSync(join(appDir, 'app.json')) ? (({ data, intents }) => ({ data, intents }))(JSON.parse(readFileSync(join(appDir, 'app.json'), 'utf8'))) : {}) }));
   return dir;
 }
 
@@ -221,7 +221,7 @@ function session(s) {
       await settle();
     },
     evaluate: (expression) => s.carrier.evaluate(expression),
-    carrierCall: (method, params) => s.carrier.call(method, params),
+    carrierCall: (method, params) => s.carrier.call(method, params), async callTool(tool, args = {}) { const reply = await s.op({ op: 'call', tool, args: JSON.stringify(args), door: 'agent' }); await settle(); return { reply, intents: (await s.state()).intents }; },
     focusWithin: (role) => s.carrier.evaluate(`Boolean(document.activeElement?.closest(${JSON.stringify(`[role="${role}"]`)}))`),
     boxOf: (testId) => s.carrier.evaluate(`((el) => { if (el.getBoundingClientRect().bottom < 0 || el.getBoundingClientRect().top > innerHeight) el.scrollIntoView({ block: 'center' }); const { left, top, width, height } = el.getBoundingClientRect(); return { x: left, y: top, width, height }; })(${query(testId)})`),
     mouseAt: async (x, y, { button = 'left', steps = 1, to = null } = {}) => {
@@ -517,10 +517,10 @@ function webkitSession(browser, url) {
   };
   const contexts = [];
   const errors = [];
-  const pageAt = async (button, { touch = false, clock = 'agent' } = {}) => {
+  const pageAt = async (button, { touch = false, clock = 'agent', init = '' } = {}) => {
     if (!['agent', 'playwright', 'real'].includes(clock)) throw new Error(`pageAt: clock ${JSON.stringify(clock)} is none of 'agent', 'playwright' and 'real'`);
     const context = await browser.newContext({ hasTouch: touch, viewport: { width: 1000, height: 900 } });
-    contexts.push(context);
+    contexts.push(context); await context.addInitScript(init);
     const address = new URL(url);
     if (clock === 'real') address.searchParams.delete('agent');
     if (clock === 'playwright') {
@@ -600,6 +600,7 @@ function runWebTests(authoredTests, dir, webDist) {
   return failed;
 }
 
+const withFeatures = async (features, start) => { if (!features?.length) return start(); const before = process.env.CHROME, { chromium } = await import(pathToFileURL(join(exact, 'scripts/agent-launch.mjs')).href), wrapper = join(mkdtempSync(join(tmpdir(), 'exact-ui-sdk-chrome-')), 'chrome'); dirs.push(dirname(wrapper)); writeFileSync(wrapper, `#!/bin/sh\nexec ${JSON.stringify(chromium().executable)} --enable-features=${features.join(',')} "$@"\n`, { mode: 0o755 }); process.env.CHROME = wrapper; try { return await start(); } finally { if (before === undefined) delete process.env.CHROME; else process.env.CHROME = before; } };
 async function runChecks(dir, webDist, checks, webkitChecks) {
   pageErrors.length = 0;
   const previousAppDir = process.env.EXACT_APP_DIR;
@@ -608,8 +609,7 @@ async function runChecks(dir, webDist, checks, webkitChecks) {
     const { open } = await import(pathToFileURL(join(exact, 'scripts/agent.mjs')).href);
     let failed = 0;
     for (const check of checks) {
-      const s = await open({ host: 'web', app: 'controls', webDist });
-      let passed = false;
+      const s = await withFeatures(check.features, () => open({ host: 'web', app: 'controls', webDist })); let passed = false;
       try {
         await s.clock('settle');
         await check.run(session(s));

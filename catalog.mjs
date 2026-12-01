@@ -226,6 +226,8 @@ const readme = readFileSync(join(dir, 'README.md'), 'utf8');
 function readmeGaps(componentName) {
   const lines = readme.split('\n');
   const start = lines.indexOf(`Not implemented in \`${componentName}\`:`);
+  const shared = lines.find((line) => line.startsWith(`Not implemented in \`${componentName}\`: the lists of `));
+  if (start === -1 && shared) return [...shared.matchAll(/`([^`]+)`/g)].slice(1).flatMap(([, name]) => readmeGaps(name) ?? []);
   if (start === -1) return null;
   const items = [];
   for (let k = start + 1; k < lines.length; k += 1) {
@@ -322,8 +324,22 @@ function gapCells(entry, component, unit) {
   const named = tests.map((name) => `[${name}](${testFile(name)})`).join('<br>');
   return `[Gap](README.md#${entry.gap}) | ${named || '—'}`;
 }
+const anchorOf = (line) => line.replace(/^#+ /, '').trim().toLowerCase().replace(/[^\p{L}\p{N} -]/gu, '').replaceAll(' ', '-');
+function sectionText(anchor) {
+  const lines = readme.split('\n');
+  const start = lines.findIndex((line) => /^#{1,6} /.test(line) && anchorOf(line) === anchor);
+  const end = lines.findIndex((line, at) => at > start && /^#{1,6} /.test(line));
+  return start < 0 ? '' : lines.slice(start, end < 0 ? undefined : end).join('\n');
+}
+function inapplicableCells(entry, component, unit) {
+  if (!unit || ['implementation', 'recipe', 'gap', 'tests'].some((key) => key in entry)) throw new Error(`${component}: inapplicable stands alone, for an entry point with no implementation, recipe, gap or tests`);
+  if (!sectionText(entry.inapplicable).includes('`' + unit + '`')) throw new Error(`${component}: its inapplicable names ${entry.inapplicable}, which is no section of the README that names \`${unit}\``);
+  unitCoverage.push([unit, mappedCases(component, entry, unit)]);
+  return `[Inapplicable](README.md#${entry.inapplicable}) | —`;
+}
 function evidenceCells(entry, component, unit = null) {
   if (!entry) return '— | —';
+  if ('inapplicable' in entry) return inapplicableCells(entry, component, unit);
   if ('recipe' in entry && (!unit || 'implementation' in entry)) {
     throw new Error(`${component}: a recipe stands for a helper or an entry point without an implementation`);
   }

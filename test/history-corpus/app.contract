@@ -1,0 +1,173 @@
+use HistoryChange, HistoryEntry, HistoryLog, HistoryStep, historyAnswers, historyPut, historyChange, StageChange, StageControl, StageField, StagedChange, StagedChanges, describeEntry, history, historyAnswer, historyBusy, historyClear, historyCommit, historyLive, historyList, historyNumber, historyRecord, historyResult, historySeek, historyStep, historyUndoSource, historyValueOf, historyWanted, historyWith, stageApplied, stageChanges, stageNamed, stageRevert, stageReverted from "exact-ui-sdk/history"
+
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root"
+      if page == "history-corpus"
+        CorpusPage()
+      else if page == "history-sizes"
+        SizesPage()
+      else
+        button "History corpus page" testId="page-history-corpus" press=showPage("history-corpus")
+        button "History sizes page" testId="page-history-sizes" press=showPage("history-sizes")
+
+shape SimValue
+  ref: string
+  key: string
+  value: string
+
+shape SimControl
+  ref: string
+  label: string
+  secret: bool
+
+shape SimPolicy
+  ref: string
+  key: string
+  mode: string
+
+shape HistorySim
+  log: HistoryLog
+  controls: SimControl[]
+  values: SimValue[]
+  gone: string
+  policies: SimPolicy[]
+  held: SimValue[]
+  waiting: bool
+  out: string[]
+
+fn simField(text: string, sep: string, k: number): string = match text.split(sep).at(k) { case some(v) => v, case none => "" }
+fn simValueOf(values: SimValue[], ref: string, key: string): string = match first(values.filter(v => v.ref == ref and v.key == key)) { case some(v) => v.value, case none => "" }
+fn simSet(values: SimValue[], ref: string, key: string, value: string): SimValue[] = values.map(v => v.ref == ref and v.key == key ? SimValue(v, value=value) : v)
+fn simControlOf(sim: HistorySim, ref: string): SimControl = match first(sim.controls.filter(c => c.ref == ref)) { case some(c) => c, case none => SimControl(ref=ref, label=ref, secret=false) }
+fn simModeOf(sim: HistorySim, ref: string, key: string): string = match first(sim.policies.filter(p => p.ref == ref and p.key == key)) { case some(p) => p.mode, case none => "ok" }
+fn simControl(text: string): SimControl = SimControl(ref=simField(text, "\u{1d}", 0), label=simField(text, "\u{1d}", 1), secret=simField(text, "\u{1d}", 2) == "1")
+fn simValues(text: string): SimValue[] = [SimValue(ref=simField(text, "\u{1d}", 0), key="checked", value=simField(text, "\u{1d}", 4)), SimValue(ref=simField(text, "\u{1d}", 0), key="open", value=simField(text, "\u{1d}", 5)), SimValue(ref=simField(text, "\u{1d}", 0), key="value", value=simField(text, "\u{1d}", 3))]
+fn simStart(setup: string): HistorySim = HistorySim(log=historyWith(simField(setup, "\u{1f}", 0).split("\u{1d}"), simField(setup, "\u{1f}", 1) == "1"), controls=setup.split("\u{1f}").slice(2).map(t => simControl(t)), values=setup.split("\u{1f}").slice(2).map(t => simValues(t)).flat(), gone="", policies=[], held=[], waiting=false, out=[])
+
+fn simEntryText(e: HistoryEntry): string = [e.id, e.ref, e.key, e.value, e.previous, e.source, e.reason, e.reverted ? "R" : "", e.redacted ? "X" : "", describeEntry(e)].join(",")
+fn simStepText(s: HistoryStep): string = `${s.ref}.${s.key}=${s.value}`
+fn simSnapshot(sim: HistorySim): string = [`${sim.log.position}`, historyBusy(sim.log) ? (sim.waiting ? "W" : "B") : "", `${sim.log.finished}`, historyResult(sim.log).map(s => simStepText(s)).join(" "), sim.values.map(v => `${v.ref}.${v.key}=${v.value}`).join(" "), sim.log.entries.map(e => simEntryText(e)).join(";")].join("|")
+
+fn simAnswered(sim: HistorySim, done: bool): HistorySim = HistorySim(sim, log=historyAnswer(sim.log, done))
+fn simWrite(sim: HistorySim, step: HistoryStep): HistorySim = HistorySim(sim, values=simSet(sim.values, step.ref, step.key, step.value), log=historyAnswer(sim.log, true))
+fn simTry(sim: HistorySim, step: HistoryStep, mode: string): HistorySim = mode == "refuse" ? simAnswered(sim, false) : mode == "wait" ? HistorySim(sim, waiting=true) : mode == "cancel" ? simAnswered(sim, simValueOf(sim.values, step.ref, step.key) == step.value) : simWrite(sim, step)
+fn simStepOn(sim: HistorySim, step: HistoryStep): HistorySim = not historyWanted(sim.log, step) ? simAnswered(sim, true) : sim.gone.includes(`|${step.ref}|`) ? simAnswered(sim, false) : simTry(sim, step, simModeOf(sim, step.ref, step.key))
+fn simOne(sim: HistorySim): HistorySim = sim.waiting ? sim : (match historyStep(sim.log) { case some(step) => simStepOn(sim, step), case none => sim })
+fn simResolve(sim: HistorySim, yes: bool): HistorySim = match historyStep(sim.log) { case some(step) => (yes and historyWanted(sim.log, step) ? simWrite(HistorySim(sim, waiting=false), step) : simAnswered(HistorySim(sim, waiting=false), false)), case none => sim }
+
+fn simChange(sim: HistorySim, ref: string, key: string, value: string, previous: string, source: string, reason: string): HistoryChange = HistoryChange(ref=ref, label=simControlOf(sim, ref).label, key=key, value=value, previous=previous, source=source, reason=reason, secret=simControlOf(sim, ref).secret)
+fn simPlain(sim: HistorySim, a: string[]): HistorySim = HistorySim(sim, values=simSet(sim.values, simAt(a, 1), simAt(a, 2), simAt(a, 3)), log=historyRecord(sim.log, simChange(sim, simAt(a, 1), simAt(a, 2), simAt(a, 3), simValueOf(sim.values, simAt(a, 1), simAt(a, 2)), simAt(a, 4), simAt(a, 5))))
+fn simHeld(sim: HistorySim, ref: string, key: string): SimValue[] = sim.held.filter(h => h.ref == ref and h.key == key).length > 0 ? sim.held : sim.held.concat([SimValue(ref=ref, key=key, value=simValueOf(sim.values, ref, key))])
+fn simLive(sim: HistorySim, a: string[]): HistorySim = HistorySim(sim, held=simHeld(sim, simAt(a, 1), simAt(a, 2)), values=simSet(sim.values, simAt(a, 1), simAt(a, 2), simAt(a, 3)), log=historyLive(sim.log, simChange(sim, simAt(a, 1), simAt(a, 2), simAt(a, 3), simValueOf(sim.values, simAt(a, 1), simAt(a, 2)), simAt(a, 4), simAt(a, 5))))
+fn simCommit(sim: HistorySim, a: string[]): HistorySim = HistorySim(sim, held=sim.held.filter(h => not (h.ref == simAt(a, 1) and h.key == simAt(a, 2))), log=historyCommit(sim.log, simChange(sim, simAt(a, 1), simAt(a, 2), simValueOf(sim.values, simAt(a, 1), simAt(a, 2)), simValueOf(sim.held, simAt(a, 1), simAt(a, 2)), simAt(a, 3), simAt(a, 4))))
+fn simAt(a: string[], k: number): string = match a.at(k) { case some(v) => v, case none => "" }
+fn simPolicy(sim: HistorySim, a: string[]): HistorySim = HistorySim(sim, policies=sim.policies.filter(p => not (p.ref == simAt(a, 1) and p.key == simAt(a, 2))).concat([SimPolicy(ref=simAt(a, 1), key=simAt(a, 2), mode=simAt(a, 3))]))
+fn simApply(sim: HistorySim, a: string[]): HistorySim = simAt(a, 0) == "c" ? simPlain(sim, a) : simAt(a, 0) == "l" ? simLive(sim, a) : simAt(a, 0) == "m" ? simCommit(sim, a) : simAt(a, 0) == "s" ? HistorySim(sim, log=historySeek(sim.log, simNumber(simAt(a, 1)))) : simAt(a, 0) == "u" ? HistorySim(sim, log=historyUndoSource(sim.log, simAt(a, 1))) : simAt(a, 0) == "x" ? HistorySim(sim, log=historyClear(sim.log)) : simAt(a, 0) == "g" ? HistorySim(sim, gone=`${sim.gone}|${simAt(a, 1)}|`) : simAt(a, 0) == "b" ? HistorySim(sim, gone=sim.gone.replaceAll(`|${simAt(a, 1)}|`, "")) : simAt(a, 0) == "p" ? simPolicy(sim, a) : simAt(a, 0) == "r" ? simResolve(sim, simAt(a, 1) == "yes") : sim
+fn simNumber(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn simApplyAt(sim: HistorySim, ops: string, k: number): HistorySim = k >= ops.split("\u{1e}").length ? sim : simApply(sim, simField(ops, "\u{1e}", k).split("\u{1f}"))
+fn simRecorded(sim: HistorySim, ops: string, k: number): HistorySim = k >= ops.split("\u{1e}").length ? sim : HistorySim(sim, out=sim.out.concat([simSnapshot(sim)]))
+
+fn stageControlText(text: string): StageControl = StageControl(ref=simField(text, "\u{1d}", 0), label=simField(text, "\u{1d}", 1), secret=simField(text, "\u{1d}", 2) == "1", fields=simField(text, "\u{1d}", 5).split(" ").filter(k => k != "").map(k => StageField(key=k, value=(k == "checked" ? simField(text, "\u{1d}", 4) : simField(text, "\u{1d}", 3)))))
+fn stageValuesText(text: string): SimValue[] = [SimValue(ref=simField(text, "\u{1d}", 0), key="checked", value=simField(text, "\u{1d}", 4)), SimValue(ref=simField(text, "\u{1d}", 0), key="value", value=simField(text, "\u{1d}", 3))]
+fn stageChangeText(text: string): StageChange = StageChange(ref=simField(text, "\u{1d}", 0), key=simField(text, "\u{1d}", 1), value=simField(text, "\u{1d}", 2))
+fn stageStepText(s: StagedChange): string = `${s.ref}.${s.key}:${s.before}>${s.value}`
+fn stageOk(refused: string, s: StagedChange): bool = not ` ${refused} `.includes(` ${s.ref}:${s.key} `)
+fn stageWrite(values: SimValue[], writes: StagedChange[], before: bool): SimValue[] = values.map(v => match first(sortBy(writes.filter(w => w.ref == v.ref and w.key == v.key), (w, i) => i, "desc")) { case some(w) => SimValue(v, value=(before ? w.before : w.value)), case none => v })
+fn stageRun(row: string): string = stageRunWith(row, stageChanges(simField(row, "\u{3}", 1).split("\u{1f}").map(t => stageControlText(t)), simField(row, "\u{3}", 2).split("\u{1f}").map(t => stageChangeText(t))))
+fn stageRunWith(row: string, staged: StagedChanges): string = stageRunApplied(row, stageApplied(staged, staged.steps.map(s => stageOk(simField(row, "\u{3}", 3), s))))
+fn stageRunApplied(row: string, applied: StagedChanges): string = stageRunReverted(row, applied, stageRevert(applied))
+fn stageRunReverted(row: string, applied: StagedChanges, back: StagedChanges): string = stageRunDone(row, applied, stageReverted(back, back.back.map(s => stageOk(simField(row, "\u{3}", 4), s))))
+fn stageRunDone(row: string, applied: StagedChanges, done: StagedChanges): string = [applied.applied.map(s => stageStepText(s)).join(" "), done.failed.map(s => stageStepText(s)).join(" "), stageRevert(done).back.map(s => stageStepText(s)).join(" "), stageWrite(stageWrite(simField(row, "\u{3}", 1).split("\u{1f}").map(t => stageValuesText(t)).flat(), applied.applied, false), done.back.filter(s => stageOk(simField(row, "\u{3}", 4), s) and not (s.before == "[redacted]" and s.secret)), true).map(v => `${v.ref}.${v.key}=${v.value}`).join(" ")].join("|")
+
+fn describeRun(row: string): string = simField(row, "\u{3}", 0) == "n" ? describeEntry(describeOf(simField(row, "\u{3}", 1), "L", historyNumber(simNumber(simField(row, "\u{3}", 2))))) : simField(row, "\u{3}", 0) == "l" ? describeEntry(describeOf("agent", "Tags", historyList(simNumber(simField(row, "\u{3}", 2)) == 0 ? [] : simField(row, "\u{3}", 1).split("\u{1d}")))) : describeEntry(describeOf(simField(row, "\u{3}", 1), "Project name", simField(row, "\u{3}", 2)))
+fn stageNamedRun(row: string): string = stageNamed(simField(row, "\u{3}", 1).split("\u{1f}").map(t => stageControlText(t)), simField(row, "\u{3}", 2)).map(c => c.ref).join(" ")
+fn describeOf(source: string, label: string, value: string): HistoryEntry = HistoryEntry(id="e1", ref="c1", label=label, key="value", value=value, previous="", source=source, reason="", reverted=false, redacted=false, version=1)
+
+component CorpusPage
+  state corpus = ""
+  action feed(text: string)
+    corpus = text
+  view
+    column gap=4
+      textarea id="history-corpus" testId="history-corpus" aria-label="History corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
+      for row, i in (corpus == "" ? [] : corpus.split("\u{2}")) key=i
+        if simField(row, "\u{3}", 0) == "h"
+          for s0 in [simStart(simField(row, "\u{3}", 1))] key=i
+            for s1 in [simRecorded(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simApplyAt(s0, simField(row, "\u{3}", 2), 0))))))))))))))))), simField(row, "\u{3}", 2), 0)] key=i
+              for s2 in [simRecorded(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simApplyAt(s1, simField(row, "\u{3}", 2), 1))))))))))))))))), simField(row, "\u{3}", 2), 1)] key=i
+                for s3 in [simRecorded(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simApplyAt(s2, simField(row, "\u{3}", 2), 2))))))))))))))))), simField(row, "\u{3}", 2), 2)] key=i
+                  for s4 in [simRecorded(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simApplyAt(s3, simField(row, "\u{3}", 2), 3))))))))))))))))), simField(row, "\u{3}", 2), 3)] key=i
+                    for s5 in [simRecorded(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simApplyAt(s4, simField(row, "\u{3}", 2), 4))))))))))))))))), simField(row, "\u{3}", 2), 4)] key=i
+                      for s6 in [simRecorded(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simApplyAt(s5, simField(row, "\u{3}", 2), 5))))))))))))))))), simField(row, "\u{3}", 2), 5)] key=i
+                        for s7 in [simRecorded(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simApplyAt(s6, simField(row, "\u{3}", 2), 6))))))))))))))))), simField(row, "\u{3}", 2), 6)] key=i
+                          for s8 in [simRecorded(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simApplyAt(s7, simField(row, "\u{3}", 2), 7))))))))))))))))), simField(row, "\u{3}", 2), 7)] key=i
+                            for s9 in [simRecorded(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simApplyAt(s8, simField(row, "\u{3}", 2), 8))))))))))))))))), simField(row, "\u{3}", 2), 8)] key=i
+                              for s10 in [simRecorded(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simApplyAt(s9, simField(row, "\u{3}", 2), 9))))))))))))))))), simField(row, "\u{3}", 2), 9)] key=i
+                                for s11 in [simRecorded(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simApplyAt(s10, simField(row, "\u{3}", 2), 10))))))))))))))))), simField(row, "\u{3}", 2), 10)] key=i
+                                  for s12 in [simRecorded(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simApplyAt(s11, simField(row, "\u{3}", 2), 11))))))))))))))))), simField(row, "\u{3}", 2), 11)] key=i
+                                    for s13 in [simRecorded(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simApplyAt(s12, simField(row, "\u{3}", 2), 12))))))))))))))))), simField(row, "\u{3}", 2), 12)] key=i
+                                      for s14 in [simRecorded(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simOne(simApplyAt(s13, simField(row, "\u{3}", 2), 13))))))))))))))))), simField(row, "\u{3}", 2), 13)] key=i
+                                        text s14.out.join("\u{1c}") testId=`history-corpus-${i}`
+        else if simField(row, "\u{3}", 0) == "s"
+          text stageRun(row) testId=`history-corpus-${i}`
+        else if simField(row, "\u{3}", 0) == "w"
+          text stageNamedRun(row) testId=`history-corpus-${i}`
+        else
+          text describeRun(row) testId=`history-corpus-${i}`
+
+fn sizeEntry(i: number, refs: number): HistoryEntry = HistoryEntry(id=`e${i + 1}`, ref=`c${i % refs}`, label=`Control ${i % refs}`, key="value", value=`${i}`, previous=(i < refs ? "" : `${i - refs}`), source=(i % 3 == 0 ? "agent" : "keyboard"), reason="input", reverted=false, redacted=false, version=i + 1)
+fn sizeKey(k: number, keys: number): string = keys == 1 or k % 3 == 0 ? "value" : k % 3 == 1 ? "checked" : "pressed"
+fn sizeSpread(e: HistoryEntry, i: number, refs: number, keys: number, agent: bool): HistoryEntry = HistoryEntry((keys == 1 ? e : HistoryEntry(e, key=sizeKey(floor(i / refs), keys), previous=(i < refs * keys ? "" : `${i - refs * keys}`))), source=(agent ? "agent" : e.source))
+fn sizeLog(n: number, refs: number, keys: number, agent: bool): HistoryLog = HistoryLog(history(), entries=range(n).map(i => sizeSpread(sizeEntry(i, refs), i, refs, keys, agent)), position=n, count=n)
+
+fn sizeLooked(next: HistoryLog, values: HistoryStep[]): HistoryStep[] = values.map(v => HistoryStep(v, value=historyValueOf(next, v.ref, v.key, v.value)))
+fn sizeWritten(next: HistoryLog, values: HistoryStep[], lookup: bool): HistoryStep[] = lookup ? sizeLooked(next, values) : historyPut(next, values)
+
+component SizesPage
+  state log = history()
+  state values: HistoryStep[] = []
+  state lookup = false
+  state n = "1000"
+  state refs = "10"
+  state keys = "1"
+  state agentOnly = false
+  action nTyped(next: string)
+    n = next
+  action refsTyped(next: string)
+    refs = next
+  action keysTyped(next: string)
+    keys = next
+  action agentToggled()
+    agentOnly = not agentOnly
+  action lookupToggled()
+    lookup = not lookup
+  action filled()
+    log = sizeLog(simNumber(n), simNumber(refs), simNumber(keys), agentOnly)
+    values = simNumber(keys) == 1 ? range(simNumber(refs)).map(i => HistoryStep(ref=`c${i}`, key="value", value="now")) : range(simNumber(refs) * 3).map(i => HistoryStep(ref=`c${i % simNumber(refs)}`, key=sizeKey(floor(i / simNumber(refs)), 3), value="now"))
+  action sought()
+    let next = historySeek(log, 0)
+    values = sizeWritten(next, values, lookup)
+    log = historyAnswers(next, next.steps.map(s => true))
+  action undone()
+    let next = historyUndoSource(log, "agent")
+    values = sizeWritten(next, values, lookup)
+    log = historyAnswers(next, next.steps.map(s => true))
+  action recorded()
+    log = historyRecord(log, historyChange("c0", "Control 0", "value", "x", "y", "mouse", "press", false))
+  view
+    column gap=4
+      input aria-label="Entries" testId="size-n" value=n input=nTyped
+      input aria-label="Controls" testId="size-refs" value=refs input=refsTyped
+      input aria-label="Keys" testId="size-keys" value=keys input=keysTyped
+      button (agentOnly ? "Mix the sources" : "Make every entry the agent's") testId="size-agent" press=agentToggled
+      button (lookup ? "Write back with historyPut" : "Look each control up") testId="size-lookup" press=lookupToggled
+      button "Fill" testId="size-fill" press=filled
+      button "Seek to the start" testId="size-seek" press=sought
+      button "Undo the agent" testId="size-undo" press=undone
+      button "Record" testId="size-record" press=recorded
+      text `${log.entries.length} ${log.position} ${log.finished} ${historyResult(log).length} ${log.entries.filter(e => e.reverted).length} ${values.filter(v => v.value == "now").length}` testId="size-state"

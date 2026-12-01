@@ -1,0 +1,33 @@
+shape PurchaseAnswer
+  yes: bool
+
+component Credits
+  state asking = false
+  state declined = false
+  state credits = 0
+  mutation purchase as shape PurchaseAnswer then purchased
+  mutation answer as shape PurchaseAnswer
+  tool askToBuyCredits writes closed "Ask the person to buy 1,000 credits, which charges $20 to their card, and wait for their answer. Fails when they decline." = agentAsked
+    returns `Credits: ${credits}`
+    fails when declined
+  action agentAsked()
+    declined = false
+    asking = true
+    send purchase = personDecides()
+  action confirmed(yes: bool)
+    if asking
+      asking = false
+      send answer = personAnswered(yes)
+  action purchased
+    let yes = match purchase { case some(a) => a.yes, case none => false }
+    declined = not yes
+    if yes
+      credits = credits + 1000
+  view
+    column gap=8 role="group" aria-label="Credits" testId="page-root"
+      text `${credits} ${credits == 1 ? "credit" : "credits"}` testId="agent-credits"
+      if asking
+        row gap=8 flex-wrap="wrap" role="group" aria-label="The assistant asks to buy credits"
+          text "Buy 1,000 credits? This charges $20 to your card." testId="agent-question"
+          button "Buy" testId="agent-buy" press=confirmed(true)
+          button "Don't buy" testId="agent-decline" press=confirmed(false)

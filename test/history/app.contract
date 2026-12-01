@@ -1,0 +1,119 @@
+use Checkbox from "exact-ui-sdk/checkbox"
+use Field from "exact-ui-sdk/field"
+use PasswordInput from "exact-ui-sdk/password-input"
+use HistoryChange, HistoryLog, HistoryStep, StageChange, StageControl, StageField, StagedChange, StagedChanges, describeEntry, history, historyAnswers, historyBusy, historyChange, historyRecord, historyResult, historySeek, historyUndoSource, historyValueOf, stageApplied, stageChanges, stageRevert, stageReverted, stageWanted from "exact-ui-sdk/history"
+
+fn settingsTakes(locked: bool, off: string[], s: HistoryStep): bool = not (locked and s.ref == "name") and not off.includes(s.ref)
+fn settingsStep(log: HistoryLog, locked: bool, off: string[], ref: string, key: string, current: string): string = settingsTakes(locked, off, HistoryStep(ref=ref, key=key, value=current)) ? historyValueOf(log, ref, key, current) : current
+fn settingsControls(name: string, wifi: bool, pin: string): StageControl[] = [StageControl(ref="name", label="Project name", secret=false, fields=[StageField(key="value", value=name)]), StageControl(ref="wifi", label="Wi-Fi", secret=false, fields=[StageField(key="checked", value=`${wifi}`)]), StageControl(ref="pin", label="PIN", secret=true, fields=[StageField(key="value", value=pin)])]
+fn settingsStaged(changes: StagedChange[], ref: string, current: string, before: bool): string = match first(sortBy(changes.filter(c => c.ref == ref and (not before or stageWanted(c))), (c, i) => i, "desc")) { case some(c) => (before ? c.before : c.value), case none => current }
+fn settingsRecord(log: HistoryLog, c: HistoryChange): HistoryLog = c.value == c.previous ? log : historyRecord(log, c)
+fn settingsNotBack(log: HistoryLog): string = log.finished == 0 ? "" : historyResult(log).length == 0 ? "Everything went back." : `Not put back: ${historyResult(log).map(s => s.ref).join(", ")}.`
+
+component Settings
+  state name = "Apollo"
+  state wifi = false
+  state pin = ""
+  state revealed = false
+  state locked = false
+  state ask = false
+  state off: string[] = []
+  state log = history()
+  state staged = stageChanges([], [])
+  tool readSettings reads "The project name and whether Wi-Fi is on." = readSettings
+    returns `Project name: ${name}. Wi-Fi: ${wifi ? "on" : "off"}.`
+  tool rename writes idempotent closed "Rename the project." = agentRenamed
+    returns name
+  tool setWifi writes idempotent closed "Turn Wi-Fi on or off." = agentWifi
+    returns wifi
+  action readSettings
+  action submitted
+  action agentRenamed(value: string)
+    log = settingsRecord(log, historyChange("name", "Project name", "value", value, name, "agent", "imperative", false))
+    name = value
+  action agentWifi(on: bool)
+    log = settingsRecord(log, historyChange("wifi", "Wi-Fi", "checked", `${on}`, `${wifi}`, "agent", "imperative", false))
+    wifi = on
+  action typed(next: string)
+    log = settingsRecord(log, historyChange("name", "Project name", "value", next, name, "keyboard", "input", false))
+    name = next
+  action wifiPressed(next: bool)
+    log = settingsRecord(log, historyChange("wifi", "Wi-Fi", "checked", `${next}`, `${wifi}`, "", "press", false))
+    wifi = next
+  action pinTyped(next: string)
+    log = settingsRecord(log, historyChange("pin", "PIN", "value", next, pin, "keyboard", "input", true))
+    pin = next
+  action restore(next: HistoryLog)
+    off = []
+    if ask
+      log = next
+    else
+      wrote(next, [])
+  action wrote(next: HistoryLog, keep: string[])
+    name = settingsStep(next, locked, keep, "name", "value", name)
+    wifi = settingsStep(next, locked, keep, "wifi", "checked", `${wifi}`) == "true"
+    log = historyAnswers(next, next.steps.slice(next.at).map(s => settingsTakes(locked, keep, s)))
+  action undid()
+    restore(historySeek(log, log.position - 1))
+  action redid()
+    restore(historySeek(log, log.position + 1))
+  action agentUndone()
+    restore(historyUndoSource(log, "agent"))
+  action wentTo(i: number)
+    restore(historySeek(log, i + 1))
+  action answered()
+    wrote(log, off)
+  action declined()
+    log = historyAnswers(log, [])
+  action stepToggled(ref: string)
+    off = off.includes(ref) ? off.filter(r => r != ref) : off.concat([ref])
+  action tried()
+    let next = stageChanges(settingsControls(name, wifi, pin), [StageChange(ref="Project name", key="", value="Atlas"), StageChange(ref="wifi", key="checked", value="true")])
+    log = settingsRecord(settingsRecord(log, historyChange("name", "Project name", "value", settingsStaged(next.steps, "name", name, false), name, "agent", "imperative", false)), historyChange("wifi", "Wi-Fi", "checked", settingsStaged(next.steps, "wifi", `${wifi}`, false), `${wifi}`, "agent", "imperative", false))
+    name = settingsStaged(next.steps, "name", name, false)
+    wifi = settingsStaged(next.steps, "wifi", `${wifi}`, false) == "true"
+    staged = stageApplied(next, next.steps.map(s => true))
+  action putBack()
+    let back = stageRevert(staged)
+    log = settingsRecord(settingsRecord(log, historyChange("name", "Project name", "value", settingsStaged(back.back, "name", name, true), name, "agent", "imperative", false)), historyChange("wifi", "Wi-Fi", "checked", settingsStaged(back.back, "wifi", `${wifi}`, true), `${wifi}`, "agent", "imperative", false))
+    name = settingsStaged(back.back, "name", name, true)
+    wifi = settingsStaged(back.back, "wifi", `${wifi}`, true) == "true"
+    staged = stageReverted(back, back.back.map(s => true))
+  action kept()
+    staged = stageChanges([], [])
+  action revealedChanged(next: bool)
+    revealed = next
+  action lockToggled()
+    locked = not locked
+  action askToggled()
+    ask = not ask
+  view
+    column gap=12 testId="page-root"
+      column gap=8 role="group" aria-label="Settings"
+        Field(id="name", label="Project name", hint="", error="", value=name, autocomplete="off", inputMode="text", onInput=typed, onSubmit=submitted)
+        Checkbox(id="wifi", label="Wi-Fi", hint="", error="", checked=wifi, disabled=false, onChange=wifiPressed)
+        PasswordInput(id="pin", label="PIN", hint="", error="", value=pin, visible=revealed, toggleLabel="Show PIN", autocomplete="off", disabled=false, readOnly=false, onInput=pinTyped, onVisibleChange=revealedChanged, onSubmit=submitted)
+      row gap=8 flex-wrap="wrap"
+        button "Undo" testId="history-undo" disabled=(log.position == 0 or historyBusy(log)) press=undid
+        button "Redo" testId="history-redo" disabled=(log.position == log.entries.length or historyBusy(log)) press=redid
+        button "Undo the agent's changes" testId="history-undo-agent" disabled=historyBusy(log) press=agentUndone
+        button (locked ? "Let the name go back" : "Keep the name as it is") testId="history-lock" press=lockToggled
+        button (ask ? "Put values back without asking" : "Ask before putting a value back") testId="history-ask" press=askToggled
+      row gap=8 flex-wrap="wrap"
+        button "Try the suggested settings" testId="history-try" disabled=(staged.steps.length > 0 and not staged.reverted) press=tried
+        button "Keep them" testId="history-keep" disabled=(staged.applied.length == 0 or staged.reverted) press=kept
+        button "Put them back" testId="history-put-back" disabled=(staged.applied.length == 0 or staged.reverted) press=putBack
+      column gap=4 role="list" aria-label="History" testId="history-list"
+        for e, i in log.entries key=e.id
+          row gap=8 role="listitem"
+            text `${describeEntry(e)}${e.reverted ? " (undone)" : ""}${i >= log.position ? " (redo)" : ""}` testId=`history-entry-${i}`
+            button "Go here" aria-label=`Go to after: ${describeEntry(e)}` testId=`history-go-${i}` disabled=historyBusy(log) press=wentTo(i)
+      if historyBusy(log)
+        column gap=8 role="group" aria-label="Put values back"
+          for s, i in log.steps.slice(log.at) key=s.ref
+            button `Put ${s.ref} back to ${s.value}` aria-pressed=(not off.includes(s.ref)) testId=`history-step-${i}` press=stepToggled(s.ref)
+          row gap=8 flex-wrap="wrap"
+            button "Put back" testId="history-yes" press=answered
+            button "Keep them all" testId="history-no" press=declined
+      else
+        text settingsNotBack(log) role="status" testId="history-status"

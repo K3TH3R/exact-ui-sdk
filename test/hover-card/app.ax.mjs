@@ -54,6 +54,8 @@ export default [
       await s.hover('ada-trigger');
       await s.wait(150);
       s.equal([await shown(s), await s.focusedId()], [[true, true], 'before'], 'the card and the focus after the pointer rested on @ada');
+      await s.keyAtPage('Escape');
+      s.equal([await shown(s), await s.focusedId()], [[false, false], 'before'], 'Escape closes the card the pointer opened and leaves focus where it was');
     },
   },
   {

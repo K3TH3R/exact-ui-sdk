@@ -1,0 +1,149 @@
+shape HistoryEntry
+  id: string
+  ref: string
+  label: string
+  key: string
+  value: string
+  previous: string
+  source: string
+  reason: string
+  reverted: bool
+  redacted: bool
+  version: number
+
+shape HistoryChange
+  ref: string
+  label: string
+  key: string
+  value: string
+  previous: string
+  source: string
+  reason: string
+  secret: bool
+
+shape HistoryStep
+  ref: string
+  key: string
+  value: string
+
+shape HistoryLog
+  entries: HistoryEntry[]
+  position: number
+  count: number
+  keys: string[]
+  coalesce: bool
+  limit: number
+  edition: number
+  running: string
+  steps: HistoryStep[]
+  at: number
+  failed: HistoryStep[]
+  from: number
+  start: number
+  counted: number
+  index: string
+  restoring: string
+  hidden: string
+  undone: string
+  result: HistoryStep[]
+  finished: number
+
+shape StageField
+  key: string
+  value: string
+
+shape StageControl
+  ref: string
+  label: string
+  secret: bool
+  fields: StageField[]
+
+shape StageChange
+  ref: string
+  key: string
+  value: string
+
+shape StagedChange
+  ref: string
+  key: string
+  before: string
+  value: string
+  secret: bool
+
+shape StagedChanges
+  steps: StagedChange[]
+  applied: StagedChange[]
+  reverted: bool
+  back: StagedChange[]
+  failed: StagedChange[]
+
+fn history(): HistoryLog = historyWith(["value", "checked", "pressed"], true)
+fn historyWith(keys: string[], coalesce: bool): HistoryLog = HistoryLog(entries=[], position=0, count=0, keys=keys, coalesce=coalesce, limit=5000, edition=0, running="", steps=[], at=0, failed=[], from=0, start=0, counted=0, index="", restoring="", hidden="", undone="", result=[], finished=0)
+fn historyChange(ref: string, label: string, key: string, value: string, previous: string, source: string, reason: string, secret: bool): HistoryChange = HistoryChange(ref=ref, label=label, key=key, value=value, previous=previous, source=source, reason=reason, secret=secret)
+fn historyIdOf(ref: string, key: string): string = `${encodeURIComponent(ref)}:${encodeURIComponent(key)}`
+fn historyMark(ref: string, key: string): string = `|${historyIdOf(ref, key)}|`
+fn historyBusy(log: HistoryLog): bool = log.running != ""
+fn historyResult(log: HistoryLog): HistoryStep[] = log.result
+fn historyClear(log: HistoryLog): HistoryLog = HistoryLog(log, entries=[], position=0, edition=log.edition + 1)
+fn historySkips(log: HistoryLog, c: HistoryChange): bool = not log.keys.includes(c.key) or (c.source == "agent" and log.restoring.includes(historyMark(c.ref, c.key)))
+fn historyEntry(c: HistoryChange, count: number): HistoryEntry = HistoryEntry(id=`e${count}`, ref=c.ref, label=c.label, key=c.key, value=(c.secret ? "[redacted]" : c.value), previous=(c.secret ? "[redacted]" : c.previous), source=c.source, reason=c.reason, reverted=false, redacted=c.secret, version=count)
+fn historyJoins(log: HistoryLog, last: HistoryEntry, e: HistoryEntry): bool = log.coalesce and not last.reverted and last.ref == e.ref and last.key == e.key and last.source == e.source and last.reason == e.reason and e.reason != "item-press" and e.reason != "imperative"
+fn historyKept(log: HistoryLog, kept: HistoryEntry[], e: HistoryEntry): HistoryEntry[] = match kept.at(kept.length - 1) { case some(last) => (historyJoins(log, last, e) ? kept.slice(0, kept.length - 1).concat([HistoryEntry(last, value=e.value, version=e.version)]) : kept.concat([e])), case none => [e] }
+fn historyAdded(log: HistoryLog, kept: HistoryEntry[], c: HistoryChange): HistoryLog = HistoryLog(log, entries=kept, position=kept.length, count=log.count + 1, edition=log.edition + 1, restoring=log.restoring.replaceAll(historyMark(c.ref, c.key), ""))
+fn historyCapped(log: HistoryLog, kept: HistoryEntry[]): HistoryEntry[] = kept.length > log.limit ? kept.slice(kept.length - log.limit) : kept
+fn historyHeard(log: HistoryLog, c: HistoryChange): HistoryLog = historyAdded(log, historyCapped(log, historyKept(log, log.entries.slice(0, log.position), historyEntry(c, log.count + 1))), c)
+fn historyRecord(log: HistoryLog, c: HistoryChange): HistoryLog = historySkips(log, c) ? log : historyHeard(log, c)
+fn historyGuard(log: HistoryLog, c: HistoryChange): HistoryLog = c.source == "agent" ? log : HistoryLog(log, restoring=log.restoring.replaceAll(historyMark(c.ref, c.key), ""))
+fn historyLive(log: HistoryLog, c: HistoryChange): HistoryLog = log.coalesce ? historyGuard(log, c) : historyRecord(log, c)
+fn historyCommit(log: HistoryLog, c: HistoryChange): HistoryLog = log.coalesce ? historyRecord(log, c) : log
+
+fn historyIsLater(e: HistoryEntry, source: string, cut: number): bool = not e.reverted and (cut < 0 ? e.source != source : e.version <= cut)
+fn historyOrder(e: HistoryEntry, i: number, later: bool): string = later ? `${historyIdOf(e.ref, e.key)}\u{2}${1000000000 + i}` : `${historyIdOf(e.ref, e.key)}\u{1}${1999999999 - i}`
+fn historyEnds(sorted: HistoryEntry[], k: number, e: HistoryEntry): bool = match sorted.at(k + 1) { case some(n) => n.ref != e.ref or n.key != e.key, case none => true }
+fn historyPlanSorted(sorted: HistoryEntry[], marks: string, source: string, cut: number): HistoryStep[] = sortBy(sorted.filter((e, k) => historyEnds(sorted, k, e) and marks.includes(historyMark(e.ref, e.key))).map(e => HistoryStep(ref=e.ref, key=e.key, value=(historyIsLater(e, source, cut) ? e.value : e.previous))), s => marks.indexOf(historyMark(s.ref, s.key)))
+fn historyPlan(es: HistoryEntry[], marks: string, source: string, cut: number): HistoryStep[] = historyPlanSorted(sortBy(es, (e, i) => historyOrder(e, i, historyIsLater(e, source, cut))), marks, source, cut)
+fn historyCut(es: HistoryEntry[], target: number): number = target == 0 ? 0 : (match es.at(target - 1) { case some(e) => e.version, case none => 0 })
+fn historySeekSteps(es: HistoryEntry[], from: number, target: number): HistoryStep[] = historyPlan(es, es.slice(min(from, target), max(from, target)).map(e => historyMark(e.ref, e.key)).join(""), "", historyCut(es, target))
+fn historyMarks(steps: HistoryStep[]): string = steps.map(s => historyMark(s.ref, s.key)).join("")
+fn historyHidden(es: HistoryEntry[]): string = es.filter(e => e.redacted).map(e => historyMark(e.ref, e.key)).join("")
+fn historyBegin(log: HistoryLog, kind: string, steps: HistoryStep[], target: number, undone: string): HistoryLog = steps.length == 0 ? HistoryLog(log, result=[], finished=log.finished + 1) : HistoryLog(log, position=target, running=kind, steps=steps, at=0, failed=[], from=log.position, start=log.edition, counted=log.count, index=steps.map((s, j) => `${historyMark(s.ref, s.key)}${1000000 + j}`).join(""), restoring=historyMarks(steps), hidden=historyHidden(log.entries), undone=undone)
+fn historyTarget(log: HistoryLog, to: number): number = max(0, min(log.entries.length, to))
+fn historySeekFrom(log: HistoryLog, target: number): HistoryLog = target == log.position ? HistoryLog(log, result=[], finished=log.finished + 1) : historyBegin(log, "seek", historySeekSteps(log.entries, log.position, target), target, "")
+fn historySeek(log: HistoryLog, to: number): HistoryLog = historyBusy(log) ? log : historySeekFrom(log, historyTarget(log, to))
+fn historyUndoFrom(log: HistoryLog, es: HistoryEntry[], source: string): HistoryLog = historyBegin(log, "undo", historyPlan(es, es.filter(e => not e.reverted and e.source == source).map(e => historyMark(e.ref, e.key)).join(""), source, -1), log.position, source)
+fn historyUndoSource(log: HistoryLog, source: string): HistoryLog = historyBusy(log) ? log : historyUndoFrom(log, (log.position == log.entries.length ? log.entries : log.entries.slice(0, log.position)), source)
+
+fn historyStep(log: HistoryLog): option<HistoryStep> = historyBusy(log) ? log.steps.at(log.at) : none
+fn historyWanted(log: HistoryLog, step: HistoryStep): bool = log.restoring.includes(historyMark(step.ref, step.key)) and not log.hidden.includes(historyMark(step.ref, step.key))
+fn historyStayed(log: HistoryLog, stayed: string): HistoryEntry[] = log.entries.map((e, i) => i < log.position and e.version <= log.counted and not e.reverted and e.source == log.undone and not stayed.includes(historyMark(e.ref, e.key)) ? HistoryEntry(e, reverted=true) : e)
+fn historyEnded(log: HistoryLog, failed: HistoryStep[]): HistoryLog = log.running == "seek" ? HistoryLog(log, position=(failed.length == log.steps.length and log.edition == log.start ? log.from : log.position)) : HistoryLog(log, entries=historyStayed(log, historyMarks(failed)), edition=log.edition + 1)
+fn historyFinish(log: HistoryLog, failed: HistoryStep[]): HistoryLog = HistoryLog(historyEnded(log, failed), running="", steps=[], at=0, failed=[], index="", restoring="", hidden="", undone="", result=failed, finished=log.finished + 1)
+fn historyAnswered(log: HistoryLog, failed: HistoryStep[], at: number): HistoryLog = at >= log.steps.length ? historyFinish(log, failed) : HistoryLog(log, failed=failed, at=at)
+fn historyAnswerStep(log: HistoryLog, step: HistoryStep, done: bool): HistoryLog = historyAnswered(log, (done and historyWanted(log, step)) ? log.failed : log.failed.concat([step]), log.at + 1)
+fn historyAnswer(log: HistoryLog, done: bool): HistoryLog = match historyStep(log) { case some(step) => historyAnswerStep(log, step, done), case none => log }
+fn historyAnswers(log: HistoryLog, done: bool[]): HistoryLog = historyBusy(log) ? historyFinish(log, log.failed.concat(log.steps.slice(log.at).filter((s, i) => not (done.at(i) == some(true) and historyWanted(log, s))))) : log
+
+fn historyValueStep(log: HistoryLog, current: string, j: option<number>): string = match j { case some(n) => (match log.steps.at(n - 1000000) { case some(s) => (n - 1000000 >= log.at and historyWanted(log, s) ? s.value : current), case none => current }), case none => current }
+fn historyValueAt(log: HistoryLog, mark: string, current: string, at: number): string = at < 0 ? current : historyValueStep(log, current, parseNumber(log.index.slice(at + mark.length, at + mark.length + 7)))
+fn historyValueOf(log: HistoryLog, ref: string, key: string, current: string): string = historyBusy(log) ? historyValueAt(log, historyMark(ref, key), current, log.index.indexOf(historyMark(ref, key))) : current
+fn historyPut(log: HistoryLog, values: HistoryStep[]): HistoryStep[] = historyBusy(log) ? values.map(v => HistoryStep(v, value=historyValueOf(log, v.ref, v.key, v.value))) : values
+
+fn historyNumber(n: number): string = `${round(n * 100) / 100}`
+fn historyList(values: string[]): string = values.join(", ") == "" ? "none" : values.join(", ")
+fn describeEntry(e: HistoryEntry): string = `${e.source == "agent" ? "Agent" : "You"} set ${e.label} to ${e.value}`
+
+fn stageByRef(controls: StageControl[], ref: string): option<StageControl> = first(controls.filter(c => c.ref == ref))
+fn stageControlOf(controls: StageControl[], ref: string): option<StageControl> = match stageByRef(controls, ref) { case some(c) => some(c), case none => first(controls.filter(c => c.label == ref)) }
+fn stageSpaced(text: string): string = text.toLowerCase().replaceAll("\u{9}", " ").replaceAll("\u{a}", " ").replaceAll("\u{d}", " ").replaceAll("!", " ").replaceAll("\"", " ").replaceAll("#", " ").replaceAll("$", " ").replaceAll("%", " ").replaceAll("&", " ").replaceAll("'", " ").replaceAll("(", " ").replaceAll(")", " ").replaceAll("*", " ").replaceAll("+", " ").replaceAll(",", " ").replaceAll("-", " ").replaceAll(".", " ").replaceAll("/", " ").replaceAll(":", " ").replaceAll(";", " ").replaceAll("<", " ").replaceAll("=", " ").replaceAll(">", " ").replaceAll("?", " ").replaceAll("@", " ").replaceAll("[", " ").replaceAll("\\", " ").replaceAll("]", " ").replaceAll("^", " ").replaceAll("_", " ").replaceAll("`", " ").replaceAll("{", " ").replaceAll("|", " ").replaceAll("}", " ").replaceAll("~", " ")
+fn stageWords(text: string): string = ` ${stageSpaced(text).split(" ").filter(w => w != "").join(" ")} `
+fn stageNamedBy(controls: StageControl[], words: string): StageControl[] = words.trim() == "" ? [] : controls.filter(c => stageWords(c.label).includes(words))
+fn stageNamed(controls: StageControl[], name: string): StageControl[] = match stageByRef(controls, name) { case some(c) => [c], case none => stageNamedBy(controls, stageWords(name)) }
+fn stageKey(key: string): string = key == "" ? "value" : key
+fn stageBefore(c: StageControl, f: StageField): string = c.secret and f.value != "" ? "[redacted]" : f.value
+fn stageStepOf(c: StageControl, change: StageChange): StagedChange[] = c.fields.filter(f => f.key == stageKey(change.key)).slice(0, 1).map(f => StagedChange(ref=c.ref, key=f.key, before=stageBefore(c, f), value=change.value, secret=c.secret))
+fn stageStep(controls: StageControl[], change: StageChange): StagedChange[] = match stageControlOf(controls, change.ref) { case some(c) => stageStepOf(c, change), case none => [] }
+fn stageChanges(controls: StageControl[], changes: StageChange[]): StagedChanges = StagedChanges(steps=changes.map(change => stageStep(controls, change)).flat(), applied=[], reverted=false, back=[], failed=[])
+fn stageApplied(staged: StagedChanges, oks: bool[]): StagedChanges = StagedChanges(staged, applied=staged.steps.filter((s, i) => oks.at(i) == some(true)))
+fn stageWanted(change: StagedChange): bool = not (change.before == "[redacted]" and change.secret)
+fn stageRevert(staged: StagedChanges): StagedChanges = staged.reverted ? StagedChanges(staged, back=[], failed=[]) : StagedChanges(staged, reverted=true, back=sortBy(staged.applied, (s, i) => i, "desc"), failed=[])
+fn stageReverted(staged: StagedChanges, oks: bool[]): StagedChanges = StagedChanges(staged, failed=staged.back.filter((s, i) => not (stageWanted(s) and oks.at(i) == some(true))))
