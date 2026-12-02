@@ -2,7 +2,7 @@
 
 A workspace package for developers building [UI SDK](https://ui-sdk.dev/) interactions in Expo Exact. Look up an upstream name in the [compatibility catalog](CATALOG.md) to find its Contract implementation or native recipe and the specific interactions tested on web.
 
-Changes to Exact that would close this package's gaps are listed in [Requests for the Exact team](exact-requests.md), to be filed upstream together once the primitives are done.
+Changes to Exact that would close this package's gaps are listed in [Requests for the Exact team](exact-requests.md), with the upstream issue each was filed in.
 
 ## Submit a text field
 
