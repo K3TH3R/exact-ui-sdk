@@ -5,7 +5,7 @@ These are changes to Exact that would close gaps in this SDK and in the apps bui
 How to use this list:
 - When a batch finds an Exact limit that a change to Exact would remove, add a row here in the same change.
 - The explanation lives in its [knowledge entry](../knowledge/exact.md) or its README section. Link to it, and don't repeat it here.
-- Delete a row once it is filed, refused or no longer needed. A filed row moves to "Filed" with its link until upstream resolves it. The pre-push hook refuses a push while a row under "Filed" links a closed issue or pull request ([upstream-issues.mjs](../../tooling/upstream-issues.mjs)).
+- Delete a row once it is filed, refused or no longer needed. A filed row moves to "Filed" with its link until upstream resolves it. The pre-push hook refuses a push while a row under "Filed" links a closed issue or pull request ([upstream-issues.mjs](../../tooling/upstream-issues.ts)).
 - When Exact provides what a row asks for, move it to "Resolved upstream" with the Exact commit, and delete it once the SDK uses what Exact provides.
 - Keep anything about this repository, its product or its people out of what is filed.
 - File each issue with a standalone reproduction, as [UpstreamReports](../../AGENTS.md) requires.
