@@ -281,7 +281,7 @@ export default [
         t.equal(await page.q(`[$('quality-radio-4').getAttribute('aria-checked'), $('layout-item-grid').getAttribute('aria-checked'), $('alignment-toggle-center').getAttribute('aria-pressed'), $('bookmark').getAttribute('aria-pressed')]`), ['true', 'true', 'true', 'true'], 'a press on a star, a segment and toggles');
         await page.press('fill');
         t.equal(await page.q(`[$('upload').getAttribute('aria-valuenow'), $('storage').getAttribute('aria-valuenow')]`), ['80', '80'], 'the bars follow their value');
-        await page.q(`(() => { const zone = $('attachments-zone'); for (const type of ['dragenter', 'dragover', 'drop']) { const data = new DataTransfer(); data.items.add(new File(['x'], 'a.png', { type: 'image/png' })); zone.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data })); } })()`);
+        await page.q(`(() => { const zone = $('attachments-zone'); for (const type of ['dragenter', 'dragover', 'drop']) { const data = new DataTransfer(); Object.defineProperty(data, 'effectAllowed', { value: 'copy' }); data.items.add(new File(['x'], 'a.png', { type: 'image/png' })); zone.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data })); } })()`);
         await page.wait(400);
         t.equal(await page.q(`[$('attachments-list').textContent.includes('a.png'), $$('[data-testid="last"]')[0].textContent]`), [true, 'drop'], 'a dropped file joins the list, and the change says it came from a drop');
         t.equal(await page.errors(), [], 'errors on the served page');

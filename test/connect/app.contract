@@ -75,7 +75,7 @@ component Wires
       wiRole = next
   action wiDown(p: WirePort, e: PointerEvent)
     let at = viewportToCanvas(view, viewportBox(frame(id)), e.clientX, e.clientY)
-    if e.button == 0 and (match wiDraft { case some(d) => d.keyboard or e.pointerType == wiKind, case none => true })
+    if e.button == 0 and (match wiDraft { case some(d) => d.keyboard or (e.pointerType == wiKind and e.pointerType != "touch"), case none => true })
       let targets = ports.filter(t => wireCan(p, t))
       preventDefault()
       stopPropagation()

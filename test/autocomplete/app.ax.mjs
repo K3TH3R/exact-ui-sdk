@@ -347,7 +347,7 @@ export default [
       await scriptClick(t, 'replace');
       await expectOpen(t, true, 'after the replace');
       t.equal(await highlighted(t), null, 'the highlight after its suggestion left');
-      t.equal(await t.attribute(INPUT, 'aria-activedescendant'), '', 'aria-activedescendant after its suggestion left');
+      t.equal(await t.attribute(INPUT, 'aria-activedescendant'), null, 'aria-activedescendant after its suggestion left');
       await focused(t, INPUT, 'focus after the replace');
       await t.keyAtFocus('ArrowDown');
       t.equal(await highlighted(t), 'Peach', 'the highlight after ArrowDown');

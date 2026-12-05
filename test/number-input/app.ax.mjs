@@ -614,7 +614,7 @@ export default [
           if (after === before) throw new Error(`the ${id} card did not step up from ${JSON.stringify(before)}`);
           if ((await s.text(`ks-${id}-commit`)) === 'none') throw new Error(`the ${id} card committed nothing after ArrowUp`);
         }
-        await s.tap(`ks-${id}-reset`);
+        await s.evaluate(`document.querySelector('[data-testid="ks-${id}-reset"]').scrollIntoView({ block: 'center', behavior: 'instant' })`); await s.tap(`ks-${id}-reset`);
       }
       s.equal(await s.pageErrors(), [], 'errors in the page');
     },

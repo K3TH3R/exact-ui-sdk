@@ -564,9 +564,9 @@ export default [
     async run({ tap, evaluate, mouseClickOn, visible, keyAtPage, attribute, equal }) {
       await tap('page-popover-corpus');
       await evaluate(`((el, value) => { el.value = value; el.dispatchEvent(new InputEvent('input', { inputType: 'insertText', bubbles: true })); })(document.querySelector('[data-testid="popover-corpus"]'), ${JSON.stringify(CORPUS.cases.map((row) => row[0]).join('\n'))})`);
-      equal(await attribute('corpus-0-content', 'aria-describedby'), '', 'aria-describedby on a popover without a description');
+      equal(await attribute('corpus-0-content', 'aria-describedby'), null, 'aria-describedby on a popover without a description');
       for (const [i, row] of CORPUS.cases.entries()) {
-        const id = `corpus-${i}`;
+        const id = `corpus-${i}`; await evaluate(`document.querySelector('[data-testid="${id}-trigger"]').scrollIntoView({ block: 'center', behavior: 'instant' })`);
         for (const step of row[1]) {
           if (step === 'T') await mouseClickOn(`${id}-trigger`);
           else if (await visible(`${id}-content`)) await mouseClickOn(`${id}-close`);

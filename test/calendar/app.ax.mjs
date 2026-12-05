@@ -52,7 +52,7 @@ export default [
       equal(await headers(evaluate), [['Sun', 'Sunday'], ['Mon', 'Monday'], ['Tue', 'Tuesday'], ['Wed', 'Wednesday'], ['Thu', 'Thursday'], ['Fri', 'Friday'], ['Sat', 'Saturday']], 'each column header\'s text and name');
       equal(await evaluate(`document.querySelectorAll('[data-testid="cal-grid-0"] [role="row"]').length`), 6, 'the rows: the weekday headers and five weeks');
       equal([await text(day('2026-10-16')), await attribute(day('2026-10-16'), 'aria-label'), (await ax(day('2026-10-16')))?.name], ['16', 'Oct 16, 2026', 'Oct 16, 2026'], 'the text, label and accessible name of October 16');
-      equal([await attribute(day('2026-10-16'), 'aria-current'), await attribute(day('2026-10-17'), 'aria-current')], ['date', ''], 'aria-current on today and on the day after');
+      equal([await attribute(day('2026-10-16'), 'aria-current'), await attribute(day('2026-10-17'), 'aria-current')], ['date', null], 'aria-current on today and on the day after');
       equal([await text(day('2026-09-27')), await attribute(day('2026-09-27'), 'tabindex'), await attribute(day('2026-09-27'), 'aria-selected')], ['27', '-1', null], 'the outside day September 27: shown, out of the Tab order, with no aria-selected');
     },
   },

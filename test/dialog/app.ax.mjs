@@ -389,7 +389,7 @@ export default [
       };
       await openNested();
       equal([await one('button', 'Done'), await focusedId()], ['advanced-done', 'advanced-done'], 'the button named Done in the nested dialog');
-      equal([await attribute('advanced', 'aria-describedby'), (await ax('advanced')).description ?? ''], ['', ''], 'aria-describedby and the description of the nested dialog, which has none');
+      equal([await attribute('advanced', 'aria-describedby'), (await ax('advanced')).description ?? ''], [null, ''], 'aria-describedby and the description of the nested dialog, which has none');
       equal(await findings(), [], 'findings while the nested dialog is open');
       await keyAtFocus('Tab');
       equal(await focusedId(), 'advanced', 'the nested dialog itself after Tab');

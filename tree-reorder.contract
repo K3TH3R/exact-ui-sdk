@@ -46,8 +46,8 @@ fn treeReorderKeyAt(rows: TreeReorderRow[], i: number): string = i < 0 ? "" : ma
 fn treeReorderIndex(rows: TreeReorderRow[], key: string): number = rows.map(r => r.key).indexOf(key)
 fn treeReorderEndFrom(rows: TreeReorderRow[], index: number, depth: number): number = match range(rows.length).slice(index + 1).filter(i => treeReorderDepth(rows, i) <= depth).at(0) { case some(i) => i, case none => rows.length }
 fn treeReorderEnd(rows: TreeReorderRow[], index: number): number = treeReorderEndFrom(rows, index, treeReorderDepth(rows, index))
-fn treeReorderParentIn(rows: TreeReorderRow[], index: number, depth: number): number = match range(index).filter(i => treeReorderDepth(rows, i) < depth).at(0 - 1) { case some(i) => i, case none => 0 - 1 }
-fn treeReorderPlaceIn(rows: TreeReorderRow[], index: number, depth: number, parent: number): TreeReorderPlace = TreeReorderPlace(parent=parent, position=range(index).slice(parent + 1).filter(i => treeReorderDepth(rows, i) == depth).length)
+fn treeReorderParentIn(rows: TreeReorderRow[], index: number, depth: number): number = index <= 0 ? 0 - 1 : match range(index).filter(i => treeReorderDepth(rows, i) < depth).at(0 - 1) { case some(i) => i, case none => 0 - 1 }
+fn treeReorderPlaceIn(rows: TreeReorderRow[], index: number, depth: number, parent: number): TreeReorderPlace = TreeReorderPlace(parent=parent, position=(index <= 0 ? 0 : range(index).slice(parent + 1).filter(i => treeReorderDepth(rows, i) == depth).length))
 fn treeReorderPlaceOf(rows: TreeReorderRow[], index: number): TreeReorderPlace = treeReorderPlaceIn(rows, index, treeReorderDepth(rows, index), treeReorderParentIn(rows, index, treeReorderDepth(rows, index)))
 fn treeReorderRange(above: number, below: number, maxDepth: number): TreeReorderRange = TreeReorderRange(min=min(max(below, 0), (maxDepth < 0 ? above + 1 : min(maxDepth, above + 1))), max=(maxDepth < 0 ? above + 1 : min(maxDepth, above + 1)))
 fn treeReorderFit(range: TreeReorderRange, depth: number): number = max(range.min, min(range.max, depth))

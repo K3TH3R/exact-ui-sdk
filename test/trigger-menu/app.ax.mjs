@@ -348,11 +348,11 @@ export default [
       await open(t);
       await t.focus(FIELD);
       await type(t, '@a');
-      t.equal([await highlighted(t), await t.attribute(FIELD, 'aria-activedescendant')], ['Alice Smith', ''], 'the highlight and aria-activedescendant after @a');
+      t.equal([await highlighted(t), await t.attribute(FIELD, 'aria-activedescendant')], ['Alice Smith', null], 'the highlight and aria-activedescendant after @a');
       await t.keyAtFocus('ArrowDown');
       t.equal(await t.attribute(FIELD, 'aria-activedescendant'), 'message-option-carol', 'aria-activedescendant after ArrowDown');
       await type(t, 'r');
-      t.equal(await t.attribute(FIELD, 'aria-activedescendant'), '', 'aria-activedescendant after typing r');
+      t.equal(await t.attribute(FIELD, 'aria-activedescendant'), null, 'aria-activedescendant after typing r');
     },
   },
   {

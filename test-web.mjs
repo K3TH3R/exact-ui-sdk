@@ -533,7 +533,7 @@ function webkitSession(browser, url) {
     if (clock === 'playwright') stepped.add(page);
     page.on('pageerror', (error) => errors.push(`exception: ${error.message}`));
     page.on('console', (message) => message.type() === 'error' && errors.push(`console.error: ${message.text()}`));
-    await page.goto(address.href);
+    await page.goto(address.href); await settle(page);
     await page.locator('[data-testid="page-root"]').waitFor();
     await settle(page);
     if (button) { await page.locator(`[data-testid="${button}"]`).click(); await settle(page); }

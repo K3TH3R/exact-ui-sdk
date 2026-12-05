@@ -81,7 +81,12 @@ component Chapters
     over = ""
     hidePopover("bookmark-copy")
   action ended(e: PointerEvent)
-    canceled()
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          canceled()
+      case none
+        drag = none
   action tick()
     let g = frame("chapters")
     let t = autoScrollTick((elementsFromPoint(x, y).includes("chapters") ? [autoScrollPort("chapters", g.x, g.y, g.width, g.height, 0, top, 0, content, 0, port)] : []), x, y, 48, 16)

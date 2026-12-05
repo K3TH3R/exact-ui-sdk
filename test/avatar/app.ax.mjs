@@ -27,17 +27,19 @@ const pick = (element, keys) => element && Object.fromEntries(keys.map((key) => 
 const HOLD_MS = 600000;
 const AVATARS = ['avatar-ada', 'avatar-grace', 'avatar-alan', 'avatar-katherine', 'avatar-hedy'];
 const UNHELD_DELAYS = ['delayed-ada', 'delayed-grace', 'delayed-alan', 'delayed-hedy', 'delay-0', 'delay-300', 'delay-1000', 'delay-loaded', 'delay-late', 'delay-sources', 'delay-prop'];
+const stripHash = (src) => src ? src.replace(/-[A-Za-z0-9_-]{8}(\.[^.]+)$/, '$1') : src;
+const assetGlob = (file) => file === '*' ? '*' : file.replace(/(\.[^.]+)$/, '*$1');
 const images = ({ evaluate, carrierCall, until }) => ({
   hold: async (files) => {
     await carrierCall('Network.enable', {});
-    await carrierCall('Network.emulateNetworkConditionsByRule', { offline: false, matchedNetworkConditions: files.map((file) => ({ urlPattern: `http://127.0.0.1:*/*/assets/avatars/${file}`, latency: HOLD_MS, downloadThroughput: -1, uploadThroughput: -1 })) });
+    await carrierCall('Network.emulateNetworkConditionsByRule', { offline: false, matchedNetworkConditions: files.map((file) => ({ urlPattern: `http://127.0.0.1:*/*/assets/avatars/${assetGlob(file)}`, latency: HOLD_MS, downloadThroughput: -1, uploadThroughput: -1 })) });
   },
   listen: () => evaluate(`(() => {
     window.__heard ??= (() => { const heard = []; for (const type of ['load', 'error']) document.addEventListener(type, (event) => { if (event.target instanceof HTMLImageElement) heard.push([event.target.dataset.testid, event.target.getAttribute('src')]); }, true); return heard; })();
     window.__heard.length = 0;
   })()`),
   settled: (avatars) => until(() => evaluate(`((ids) => ids.filter((id) => { const img = document.querySelector('[data-testid="' + id + '-image"]'); return !img || !window.__heard.some(([heard, src]) => heard === id + '-image' && src === img.getAttribute('src')); }))(${JSON.stringify(avatars)})`), [], 'the avatars whose image has heard no load or error for its source since the last input'),
-  loading: (avatar, src) => until(() => evaluate(`(() => { const img = document.querySelector('[data-testid="${avatar}-image"]'); return img ? [img.getAttribute('src'), img.complete] : null; })()`), [src, false], `the source of ${avatar}'s image and whether it completed, while that source is held`),
+  loading: (avatar, src) => until(() => evaluate(`(() => { const img = document.querySelector('[data-testid="${avatar}-image"]'); return img ? [(img.getAttribute('src') ?? '').replace(/-[A-Za-z0-9_-]{8}(\\.[^.]+)$/, '$1'), img.complete] : null; })()`), [src, false], `the source of ${avatar}'s image and whether it completed, while that source is held`),
 });
 
 export default [
@@ -90,13 +92,13 @@ export default [
       await tap('page-avatar');
       await settled(['avatar-ada']);
       await wait(20);
-      equal(await evaluate(`performance.getEntriesByType('resource').filter((entry) => entry.name.endsWith('/assets/avatars/ada.png')).length`), 1, 'the requests for ada.png once it showed');
+      equal(await evaluate(`performance.getEntriesByType('resource').filter((entry) => /\\/assets\\/avatars\\/ada(?:-[A-Za-z0-9_-]{8})?\\.png$/.test(entry.name)).length`), 1, 'the requests for ada.png once it showed');
       await hold(['ada-2.png']);
       await tap('avatar-change');
       await loading('avatar-ada', 'assets/avatars/ada-2.png');
       for (let read = 1; read <= 3; read += 1) {
         if (read > 1) await realWait(200);
-        equal([await exposed('avatar-ada-image'), await exposed('avatar-ada-fallback'), await attribute('avatar-ada-image', 'src'), await pixel()], [true, false, 'assets/avatars/ada-2.png', [51, 102, 153]], `the image, the fallback, the source and the colour drawn at read ${read} of 3, 200 ms apart, while the next source is held`);
+        equal([await exposed('avatar-ada-image'), await exposed('avatar-ada-fallback'), stripHash(await attribute('avatar-ada-image', 'src')), await pixel()], [true, false, 'assets/avatars/ada-2.png', [51, 102, 153]], `the image, the fallback, the source and the colour drawn at read ${read} of 3, 200 ms apart, while the next source is held`);
       }
       await listen();
       await hold([]);
@@ -164,7 +166,7 @@ export default [
       const { hold, listen, settled, loading } = images(session);
       await hold(['slow.png']);
       const card = async () => [await exposed('delay-sources-image'), await count('[data-testid="delay-sources-fallback"]')];
-      const requested = () => evaluate(`document.querySelector('[data-testid="delay-sources-image"]').getAttribute('src')`);
+      const requested = () => evaluate(`(document.querySelector('[data-testid="delay-sources-image"]').getAttribute('src') ?? '').replace(/-[A-Za-z0-9_-]{8}(\\.[^.]+)$/, '$1')`);
       const settledAfter = async (button) => { await listen(); await tap(button); await settled(['delay-sources']); await wait(20); };
       await settledAfter('page-avatar-delays');
       await wait(700);
@@ -216,14 +218,14 @@ export default [
       const page = await pageAt(null);
       let release;
       const held = new Promise((resolve) => { release = resolve; });
-      await page.route('**/assets/avatars/ada-2.png', async (route) => { await held; await route.continue(); });
+      await page.route('**/assets/avatars/ada-2*.png', async (route) => { await held; await route.continue(); });
       try {
         await click(page, 'page-avatar');
         const firstLoaded = async () => [await page.locator('[data-testid="avatar-ada-image"]').isVisible(), await page.locator('[data-testid="avatar-ada-fallback"]').count()];
         for (let tries = 0; tries < 50 && !isDeepStrictEqual(await firstLoaded(), [true, 0]); tries += 1) await page.waitForTimeout(100);
         const shown = (testId) => page.locator(`[data-testid="${testId}"]`).isVisible();
         equal([await shown('avatar-ada-image'), await page.locator('[data-testid="avatar-ada-fallback"]').count(), await shown('avatar-grace-fallback'), await shown('avatar-alan-fallback')], [true, 0, true, true], 'the loaded image, its fallback, and the fallbacks of the missing and the empty images');
-        const asked = page.waitForRequest('**/assets/avatars/ada-2.png', { timeout: 5000 });
+        const asked = page.waitForRequest('**/assets/avatars/ada-2*.png', { timeout: 5000 });
         await click(page, 'avatar-change');
         await asked;
         const pixel = async () => {

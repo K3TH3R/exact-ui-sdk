@@ -47,6 +47,13 @@ component Splitter
   action canceled()
     drag = none
     draft = -1
+  action ended(e: PointerEvent)
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          canceled()
+      case none
+        drag = none
   action keyed(k: string, e: KeyboardEvent)
     if k == "ArrowLeft" or k == "ArrowRight"
       preventDefault()
@@ -54,7 +61,7 @@ component Splitter
   view
     row height=120 position="relative"
       column width=(draft >= 0 ? draft : width) testId="splitter-panel" aria-hidden=true background-color="-exact-fill"
-      column id="splitter" testId="splitter" role="separator" aria-label="Sidebar width" aria-orientation="vertical" aria-valuenow=round(draft >= 0 ? draft : width) aria-valuemin=120 aria-valuemax=300 tabindex=0 width=8 align-self="stretch" background-color="-exact-separator" touch-action="none" user-select="none" pointerdown=down pointermove=moved pointerup=lifted pointercancel=canceled key=keyed
+      column id="splitter" testId="splitter" role="separator" aria-label="Sidebar width" aria-orientation="vertical" aria-valuenow=round(draft >= 0 ? draft : width) aria-valuemin=120 aria-valuemax=300 tabindex=0 width=8 align-self="stretch" background-color="-exact-separator" touch-action="none" user-select="none" pointerdown=down pointermove=moved pointerup=lifted pointercancel=ended key=keyed
       if (match drag { case some(d) => dragListens(d), case none => false })
         button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
 
@@ -95,8 +102,13 @@ component DragCard
         case none
           cdDrag = none
   action cdEnded(e: PointerEvent)
-    cdDrag = none
-    cdLeft = 0
+    match cdDrag
+      case some(cdD)
+        if dragOwns(cdD, e.pointerId)
+          cdDrag = none
+          cdLeft = 0
+      case none
+        cdDrag = none
     if e.pointerId == cdCanceled
       cdCanceled = 0 - 1
   action cdEscaped()

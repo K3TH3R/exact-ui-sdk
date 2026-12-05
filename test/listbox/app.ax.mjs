@@ -667,10 +667,10 @@ export default [
       await t.focus('toppings-before');
       const box = await t.boxOf('toppings');
       await t.mouseAt(box.x + box.width / 2, box.y + box.height - 2);
-      t.equal(await t.attribute('toppings', 'aria-activedescendant'), '', 'aria-activedescendant after a mouse press on the empty space of the list');
+      t.equal(await t.attribute('toppings', 'aria-activedescendant'), null, 'aria-activedescendant after a mouse press on the empty space of the list');
       await t.hover(option('garlic'));
       await t.hover(option('onion'));
-      t.equal([await t.attribute('toppings', 'aria-activedescendant'), await t.statusText('Asks')], ['', '0'], 'aria-activedescendant and the changes reported after the pointer moves over Garlic and Onion');
+      t.equal([await t.attribute('toppings', 'aria-activedescendant'), await t.statusText('Asks')], [null, '0'], 'aria-activedescendant and the changes reported after the pointer moves over Garlic and Onion');
     },
   },
   {
@@ -859,7 +859,7 @@ export default [
       t.equal(await pointsAt(t), 'Cheese', 'the option the list points at after ArrowDown');
       await scriptClick(t, 'toppings-without-cheese');
       await focused(t, 'toppings', 'focus after the caller removed Cheese');
-      t.equal(await t.attribute('toppings', 'aria-activedescendant'), '', 'aria-activedescendant once Cheese is gone');
+      t.equal(await t.attribute('toppings', 'aria-activedescendant'), null, 'aria-activedescendant once Cheese is gone');
       await t.keyAtFocus('Enter');
       t.equal(await t.lastAction(), 'value:basil', 'the last action after Enter');
     },
@@ -930,7 +930,7 @@ export default [
       await t.keyAtFocus('Enter');
       await expectSelected(t, ['Garlic'], 'the selection after Enter');
       await t.focus('toppings-after');
-      t.equal(await t.attribute('toppings', 'aria-activedescendant'), '', 'aria-activedescendant once focus left the list');
+      t.equal(await t.attribute('toppings', 'aria-activedescendant'), null, 'aria-activedescendant once focus left the list');
     },
   },
   {
@@ -966,7 +966,7 @@ export default [
       await t.focus(option('basil'));
       await t.keyAtFocus('ArrowDown');
       await focused(t, option('cheese'), 'focus after ArrowDown');
-      t.equal(await t.attribute('toppings', 'aria-activedescendant'), '', 'aria-activedescendant');
+      t.equal(await t.attribute('toppings', 'aria-activedescendant'), null, 'aria-activedescendant');
     },
   },
   {
@@ -1059,10 +1059,10 @@ export default [
       await t.focus('toppings-before');
       const port = await t.boxOf('toppings-list');
       await t.mouseAt(port.x + port.width / 2, port.y + port.height - 5);
-      t.equal(await t.attribute('toppings', 'aria-activedescendant'), '', 'aria-activedescendant after a mouse press on the empty space of the list');
+      t.equal(await t.attribute('toppings', 'aria-activedescendant'), null, 'aria-activedescendant after a mouse press on the empty space of the list');
       await t.hover(option('garlic'));
       await t.hover(option('onion'));
-      t.equal([await t.attribute('toppings', 'aria-activedescendant'), await t.statusText('Reports'), await t.statusText('Highlighted'), await t.lastAction()], ['', '0', '', ''], 'aria-activedescendant, the highlights reported and the value after the pointer moved over Garlic and Onion');
+      t.equal([await t.attribute('toppings', 'aria-activedescendant'), await t.statusText('Reports'), await t.statusText('Highlighted'), await t.lastAction()], [null, '0', '', ''], 'aria-activedescendant, the highlights reported and the value after the pointer moved over Garlic and Onion');
     },
   },
   {
@@ -1230,9 +1230,9 @@ export default [
     async run(t) {
       await t.tap(virtualPage('virtual small multiple'));
       const rows = () => t.evaluate(`[...document.querySelectorAll('[data-testid="toppings"] [role="option"]')].map((el) => [el.dataset.testid.replace('toppings-option-', ''), el.getAttribute('aria-selected'), el.getAttribute('aria-disabled'), el.closest('[role="listbox"]')?.dataset.testid ?? null, el.parentElement.getAttribute('role'), el.parentElement.parentElement.getAttribute('role')])`);
-      t.equal(await rows(), ['basil', 'garlic', 'mushroom', 'onion', 'pepper', 'olive'].map((value) => [value, 'false', value === 'olive' ? 'true' : 'false', 'toppings', 'listitem', 'none']), 'each option in the listbox in list order, groups left out, inside the row wrapper and list Exact writes');
+      t.equal(await rows(), ['basil', 'garlic', 'mushroom', 'onion', 'pepper', 'olive'].map((value) => [value, 'false', value === 'olive' ? 'true' : 'false', 'toppings', 'presentation', 'none']), 'each option in the listbox in list order, groups left out, inside the row wrapper and list Exact writes');
       const exposed = (await t.elements()).filter((element) => element.role === 'listbox' || element.testId?.startsWith('toppings-option-')).map((element) => [element.role, element.name, element.testId ?? null, element.states?.disabled === true]);
-      t.equal(exposed, [['listbox', 'Toppings', 'toppings', false], ...['basil', 'garlic', 'mushroom', 'onion', 'pepper', 'olive'].map((value) => ['generic', '', `toppings-option-${value}`, value === 'olive'])], 'the listbox and its options as Chrome exposes them: the row wrappers Exact writes leave the options generic, the documented gap');
+      t.equal(exposed, [['listbox', 'Toppings', 'toppings', false], ...[['basil', 'Basil'], ['garlic', 'Garlic'], ['mushroom', 'Mushroom'], ['onion', 'Onion'], ['pepper', 'Pepper'], ['olive', 'Olive']].map(([value, label]) => ['option', label, `toppings-option-${value}`, value === 'olive'])], 'the listbox and its options as Chrome exposes them');
       t.equal(await t.findings(), [], 'tree --ax findings');
       await t.tap(option('garlic'));
       await t.tap(option('pepper'));

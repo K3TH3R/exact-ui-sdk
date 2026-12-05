@@ -327,12 +327,13 @@ component CarouselViewport
     let czPh = czPortH
     let czPortLen = czVertical ? czPh : czPw
     let czFrame = frame(`${value.id}-viewport`)
+    let czContent = frame(`${value.id}-content`)
     let czBoxes = range(value.count).map(czI => frame(carouselSlideId(value.id, czI)))
-    if czFrame.unavailable or czFrame.provisional or czBoxes.filter(czB => czB.unavailable or czB.provisional).length > 0
+    if czFrame.unavailable or czFrame.provisional or czContent.unavailable or czContent.provisional or czBoxes.filter(czB => czB.unavailable or czB.provisional).length > 0
       czTries = czTries + 1
     else if czPortLen > 0 and czDrag.phase == "idle"
       let czScale = czVertical ? (czFrame.height > 0 ? czFrame.height / czPh : 1) : (czFrame.width > 0 ? czFrame.width / czPw : 1)
-      let czS = czBoxes.map(czB => (czVertical ? czB.y - czFrame.y : czRtl ? czFrame.x + czFrame.width - czB.x - czB.width : czB.x - czFrame.x) / czScale + czLeft)
+      let czS = czBoxes.map(czB => (czVertical ? czB.y - czContent.y : czRtl ? czContent.x + czContent.width - czB.x - czB.width : czB.x - czContent.x) / czScale)
       let czZ = czBoxes.map(czB => (czVertical ? czB.height : czB.width) / czScale)
       let czM = max(0, carouselMaxOf(carouselEnds(czS, czZ)) - czPortLen)
       let czLay = carouselPages(czS, czZ, czPortLen, 0, czM, value.align, value.perPage)
@@ -561,12 +562,13 @@ component LoopCarouselViewport
     let czPh = czPortH
     let czPortLen = czVertical ? czPh : czPw
     let czFrame = frame(`${value.id}-viewport`)
+    let czContent = frame(`${value.id}-content`)
     let czBoxes = range(value.count).map(czI => frame(carouselSlideId(value.id, czI)))
-    if czFrame.unavailable or czFrame.provisional or czBoxes.filter(czB => czB.unavailable or czB.provisional).length > 0
+    if czFrame.unavailable or czFrame.provisional or czContent.unavailable or czContent.provisional or czBoxes.filter(czB => czB.unavailable or czB.provisional).length > 0
       czTries = czTries + 1
     else if czPortLen > 0 and czDrag.phase == "idle"
       let czScale = czVertical ? (czFrame.height > 0 ? czFrame.height / czPh : 1) : (czFrame.width > 0 ? czFrame.width / czPw : 1)
-      let czS = czBoxes.map(czB => (czVertical ? czB.y - czFrame.y : czRtl ? czFrame.x + czFrame.width - czB.x - czB.width : czB.x - czFrame.x) / czScale + czLeft)
+      let czS = czBoxes.map(czB => (czVertical ? czB.y - czContent.y : czRtl ? czContent.x + czContent.width - czB.x - czB.width : czB.x - czContent.x) / czScale)
       let czZ = czBoxes.map(czB => (czVertical ? czB.height : czB.width) / czScale)
       let czM = max(0, carouselMaxOf(carouselEnds(czS, czZ)) - czPortLen)
       let czT = carouselTrack(czS, czZ, value.first)

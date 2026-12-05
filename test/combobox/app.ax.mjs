@@ -46,7 +46,7 @@ export default [
       const input = await t.ax(INPUT);
       t.equal([input.role, input.name, input.states.expanded], ['combobox', 'Country', false], 'the input in the accessibility tree');
       t.equal(await t.attribute(INPUT, 'aria-labelledby'), 'country-label', 'the input labelled by the label');
-      t.equal(await t.attribute(INPUT, 'aria-activedescendant'), '', 'nothing active while closed');
+      t.equal(await t.attribute(INPUT, 'aria-activedescendant'), null, 'nothing active while closed');
       await fill(t, 'a');
       await expectOpen(t, true, 'after typing a');
       t.equal(await t.attribute(INPUT, 'aria-controls'), await t.evaluate(`document.querySelector('[role="listbox"]').id`), 'aria-controls names the listbox');
@@ -600,7 +600,7 @@ export default [
       await scriptClick(t, 'replace');
       await expectOpen(t, true, 'after the replace removed Australia');
       await focused(t, INPUT, 'focus after the replace');
-      t.equal(await t.attribute(INPUT, 'aria-activedescendant'), '', 'aria-activedescendant after the highlighted option left');
+      t.equal(await t.attribute(INPUT, 'aria-activedescendant'), null, 'aria-activedescendant after the highlighted option left');
       await t.keyAtFocus('ArrowDown');
       t.equal(await highlighted(t), 'Spain', 'the highlight after ArrowDown');
       await highlight(t, 'Italy');

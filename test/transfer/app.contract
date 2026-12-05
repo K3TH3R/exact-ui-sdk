@@ -136,7 +136,7 @@ component Board
     let started = match drag { case some(p) => p.started, case none => false }
     let hit = match elementFromPoint(e.clientX, e.clientY) { case some(h) => h, case none => "" }
     let k = match lists.map(l => l.items).flat().filter(c => `${boardId(id, c)}-handle` == hit).at(0) { case some(c) => c, case none => "" }
-    if e.button == 0 and k != ""
+    if e.button == 0 and drag == none and k != ""
       if cur == none or started
         let at = frame(boardId(id, k))
         match cur

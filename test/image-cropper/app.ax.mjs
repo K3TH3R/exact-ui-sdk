@@ -121,7 +121,7 @@ export default [
     name: 'ImageCropper shows no crop while a new image loads, then starts the new image its own crop, and a given crop is kept with no change',
     async run(s) {
       await s.carrierCall('Network.enable', {});
-      await s.carrierCall('Network.emulateNetworkConditionsByRule', { offline: false, matchedNetworkConditions: [{ urlPattern: 'http://127.0.0.1:*/*/assets/wide.svg', latency: HOLD_MS, downloadThroughput: -1, uploadThroughput: -1 }] });
+      await s.carrierCall('Network.emulateNetworkConditionsByRule', { offline: false, matchedNetworkConditions: [{ urlPattern: 'http://127.0.0.1:*/*/assets/wide*.svg', latency: HOLD_MS, downloadThroughput: -1, uploadThroughput: -1 }] });
       await open(s, 'page-given');
       s.equal([await last(s), await committed(s), await counts(s), await valueText(s)], ['', '', '0 changes, 0 commits, 1 loads', '100 by 100 pixels, at 100, 50'], 'a given crop loads with no change and no commit, and the load reported once');
       await s.tap('other-image');
@@ -643,7 +643,7 @@ export default [
     name: 'ImageCropper app bundle holds the frame cropper\'s wheel, the zoom input, rotate and flip buttons, the grid and the preview, which the image-cropper-alone check finds absent from a plain cropper',
     async run(s) {
       const text = await bundle(s);
-      s.equal([text.length > 200000, ...['wheel', 'zoom-input', 'rotate-press', 'flip-press', '33.333,66.667', '-picture'].map((pattern) => text.split(pattern).length - 1 > 0)], [true, true, true, true, true, true, true], 'the bundle was read, and each pattern is in it');
+      s.equal([text.length > 200000, ...['wheel', 'zoom-input', 'rotate-press', 'flip-press', '33.333,66.667', '-picture'].map((pattern) => text.replaceAll('data-exact-picture', '').split(pattern).length - 1 > 0)], [true, true, true, true, true, true, true], 'the bundle was read, and each pattern is in it');
     },
   },
   {

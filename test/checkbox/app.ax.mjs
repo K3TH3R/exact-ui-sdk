@@ -166,9 +166,9 @@ export default [
       await mouseClickOn('toppings-option-mushrooms');
       equal(await summary(), ['2 of 3 selected', 'toppings-all-summary', '2 of 3 selected'], 'the summary with Cheese and Mushrooms checked');
       await mouseClickOn('toppings-option-olives');
-      equal(await summary(), ['', '', null], 'the summary with every topping checked');
+      equal(await summary(), ['', null, null], 'the summary with every topping checked');
       await mouseClickOn('toppings-all');
-      equal(await summary(), ['', '', null], 'the summary with no topping checked');
+      equal(await summary(), ['', null, null], 'the summary with no topping checked');
     },
   },
   {

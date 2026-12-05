@@ -409,7 +409,7 @@ export default [
     async run({ pageAt, equal }) {
       const page = await pageAt('page-attachments');
       const fire = (type, names) => page.locator('[data-testid="zone"]').evaluate((el, [type, names]) => {
-        const data = new DataTransfer();
+        const data = Object.defineProperty(new DataTransfer(), 'effectAllowed', { value: 'copy' });
         for (const name of names) data.items.add(new File(['xxxxxxxxxx'], name, { type: name.endsWith('.png') ? 'image/png' : 'text/plain' }));
         el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }));
       }, [type, names]);
@@ -437,9 +437,9 @@ export default [
       await s.tap('page-page-zone');
       await s.dragFilesOver('zone', files('a.png'));
       await s.dropFiles('zone', files('a.png'));
-      s.equal(await s.exposed('anywhere-overlay'), true, 'the overlay is still up right after the inner drop');
+      s.equal(await s.exposed('anywhere-overlay'), false, 'the overlay hides right after the inner drop');
       await s.focus('before');
-      s.equal(await s.exposed('anywhere-overlay'), false, 'focus moving inside the page hides it');
+      s.equal(await s.exposed('anywhere-overlay'), false, 'focus moving inside the page keeps it hidden');
       await s.dragFilesOver('zone', files('a.png'));
       await s.dropFiles('zone', files('a.png'));
       const box = await s.boxOf('before');
@@ -506,7 +506,7 @@ export default [
       const page = await pageAt('page-attachments');
       const drop = (names) => page.locator('[data-testid="zone"]').evaluate((el, names) => {
         for (const type of ['dragenter', 'dragover', 'drop']) {
-          const data = new DataTransfer();
+          const data = Object.defineProperty(new DataTransfer(), 'effectAllowed', { value: 'copy' });
           for (const name of names) data.items.add(new File(['xxxxxxxxxx'], name, { type: 'image/png' }));
           el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }));
         }

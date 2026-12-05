@@ -6,7 +6,7 @@ export default [
     name: 'Listbox recipe: options carry their IDs, role and tab index once the list shows, a disabled one says so, and the input names no highlight before one moves',
     async run({ tap, attribute, focus, key, equal }) {
       await tap('page-listbox-search');
-      equal(await attribute('fruit', 'aria-activedescendant'), '', 'the input before any highlight, written empty');
+      equal(await attribute('fruit', 'aria-activedescendant'), null, 'the input before any highlight, omitted');
       await focus('fruit');
       await key('fruit', 'ArrowDown');
       equal([await attribute('fruit-option-apple', 'role'), await attribute('fruit-option-apple', 'tabindex'), await attribute('fruit-option-apple', 'id')], ['option', '-1', 'fruit-option-apple'], 'the first option');
@@ -57,13 +57,13 @@ export default [
       equal(await highlighted(attribute), 'fruit-option-apple', 'the highlight before typing');
       await type('fruit', 'an');
       equal(await shown(evaluate, 'fruit-list'), ['Banana'], 'the options that match an');
-      equal(await highlighted(attribute), '', 'no highlight once its option is filtered out');
+      equal(await highlighted(attribute), null, 'no highlight once its option is filtered out');
       await key('fruit', 'ArrowDown');
       equal(await highlighted(attribute), 'fruit-option-banana', 'ArrowDown highlights the one match');
       await type('fruit', '');
       equal(await shown(evaluate, 'fruit-list'), ['Apple', 'Banana', 'Cherry', 'Date'], 'every option once the query is cleared');
       await type('fruit', 'zz');
-      equal(await highlighted(attribute), '', 'no highlight for a query that matches nothing');
+      equal(await highlighted(attribute), null, 'no highlight for a query that matches nothing');
       await key('fruit', 'Enter');
       equal(await text('fruit-value'), '', 'Enter chose nothing');
     },

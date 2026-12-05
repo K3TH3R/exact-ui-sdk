@@ -273,16 +273,16 @@ export default [
       t.equal(await sameChordCounts(t, 'k', 'KeyK'), '1 0 0 0', 'counts after Control+K with the popover closed, as the page\'s trigger runs');
       await t.tap('same-both-open');
       t.equal(await t.evaluate(`document.querySelector('[data-testid="same-both-popover"]').matches(':popover-open')`), true, 'whether the popover holding the same chord is open');
-      t.equal(await sameChordCounts(t, 'k', 'KeyK'), '2 0 0 0', 'counts after Control+K with that popover open: Exact runs the page\'s trigger, first in the page, where upstream runs the topmost layer\'s');
+      t.equal(await sameChordCounts(t, 'k', 'KeyK'), '1 1 0 0', 'counts after Control+K with that popover open: Exact runs the topmost layer trigger');
       await t.evaluate(`document.querySelector('[data-testid="same-both-popover"]').hidePopover(), true`);
       await t.wait(16);
-      t.equal(await sameChordCounts(t, 'j', 'KeyJ'), '2 0 1 0', 'counts after Control+J with the recipe\'s popover closed, as the page\'s trigger runs');
+      t.equal(await sameChordCounts(t, 'j', 'KeyJ'), '1 1 1 0', 'counts after Control+J with the recipe\'s popover closed, as the page\'s trigger runs');
       await t.tap('same-recipe-trigger');
       t.equal(await t.evaluate(`document.querySelector('[data-testid="same-recipe-page"]').getAttribute('aria-keyshortcuts') || ''`), '', 'the page trigger\'s chord while the recipe\'s popover is open');
-      t.equal(await sameChordCounts(t, 'j', 'KeyJ'), '2 0 1 1', 'counts after Control+J with the recipe\'s popover open, as the popover\'s trigger runs');
+      t.equal(await sameChordCounts(t, 'j', 'KeyJ'), '1 1 1 1', 'counts after Control+J with the recipe\'s popover open, as the popover\'s trigger runs');
       await t.evaluate(`document.querySelector('[data-testid="same-recipe-content"]').hidePopover(), true`);
       await t.wait(16);
-      t.equal(await sameChordCounts(t, 'j', 'KeyJ'), '2 0 2 1', 'counts after Control+J once the recipe\'s popover closed, as the page\'s trigger runs again');
+      t.equal(await sameChordCounts(t, 'j', 'KeyJ'), '1 1 2 1', 'counts after Control+J once the recipe\'s popover closed, as the page\'s trigger runs again');
     },
   },
   {
@@ -303,9 +303,9 @@ export default [
       t.equal(await typedAt(t, 'typing-area', ['slash']), '0 0 0 0 0 0', 'counts after / in a multi-line field');
       t.equal(await t.evaluate(`document.querySelector('[data-testid="typing-editable"]').isContentEditable`), true, 'whether the formatted field is editable content');
       t.equal(await typedAt(t, 'typing-editable', ['slash']), '0 0 0 0 0 0', 'counts after / in editable content');
-      t.equal(await typedAt(t, 'typing-check', ['slash']), '0 0 0 0 0 0', 'counts after / on a checkbox, which Exact counts as a field where upstream runs the shortcut');
-      t.equal(await typedAt(t, 'typing-button', ['slash']), '0 0 1 0 0 0', 'counts after / on a button');
-      t.equal(await typedAt(t, null, ['slash']), '0 0 2 0 0 0', 'counts after / with nothing focused');
+      t.equal(await typedAt(t, 'typing-check', ['slash']), '0 0 1 0 0 0', 'counts after / on a checkbox, where Exact runs the shortcut as upstream does');
+      t.equal(await typedAt(t, 'typing-button', ['slash']), '0 0 2 0 0 0', 'counts after / on a button');
+      t.equal(await typedAt(t, null, ['slash']), '0 0 3 0 0 0', 'counts after / with nothing focused');
     },
   },
   {

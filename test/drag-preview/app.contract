@@ -70,7 +70,12 @@ component TagNote
     over = false
     hidePopover("tag-copy")
   action ended(e: PointerEvent)
-    canceled()
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          canceled()
+      case none
+        drag = none
   action keyed(k: string, name: string, e: KeyboardEvent)
     if name == "Enter" or name == " "
       preventDefault()
@@ -167,7 +172,12 @@ component Playlist
     draft = none
     hidePopover("track-copy")
   action ended(e: PointerEvent)
-    canceled()
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId)
+          canceled()
+      case none
+        drag = none
   view
     column gap=4 position="relative"
       for run in [reorderOrder(draft, value)] key=0

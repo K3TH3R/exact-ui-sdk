@@ -151,6 +151,9 @@ component NavigationMenu
       aimFrom = ""
       pending = ""
     emit(navigationMenuPanelHover(navigationMenus, id, value, over, closeDelay, performanceNow()))
+  action triggerDown(value: string, e: PointerEvent)
+    if e.pointerType == "touch"
+      hovered = value
   action down(e: PointerEvent)
     emit(navigationMenuPressed(navigationMenus, id, (e.pointerType == "touch" ? hovered : ""), performanceNow()))
   action pressed(item: NavigationMenuItem, e: MouseEvent)
@@ -222,7 +225,7 @@ component NavigationMenu
         for item in items key=item.value
           row role="listitem"
             if item.links.length > 0
-              button id=`${id}-trigger-${encodeURIComponent(item.value)}` testId=`${id}-trigger-${encodeURIComponent(item.value)}` aria-expanded=(navigationMenuIs(navigationMenus, id, item.value) and shownPanel == item.value) aria-controls=(navigationMenuIs(navigationMenus, id, item.value) ? `${id}-content-${encodeURIComponent(item.value)}` : "") disabled=item.disabled hover=triggerHovered(item) pointermove=moved(item) press=pressed(item) key=topKeyed(item) focus=triggerFocused(item.value) padding-top=6 padding-bottom=6 padding-left=10 padding-right=10
+              button id=`${id}-trigger-${encodeURIComponent(item.value)}` testId=`${id}-trigger-${encodeURIComponent(item.value)}` aria-expanded=(navigationMenuIs(navigationMenus, id, item.value) and shownPanel == item.value) aria-controls=(navigationMenuIs(navigationMenus, id, item.value) ? `${id}-content-${encodeURIComponent(item.value)}` : "") disabled=item.disabled hover=triggerHovered(item) pointerdown=triggerDown(item.value) pointermove=moved(item) press=pressed(item) key=topKeyed(item) focus=triggerFocused(item.value) padding-top=6 padding-bottom=6 padding-left=10 padding-right=10
                 text item.label
               column id=`${id}-content-${encodeURIComponent(item.value)}` testId=`${id}-content-${encodeURIComponent(item.value)}` popover="manual" tabindex=-1 hover=panelHovered(item.value) focusin=panelEntered(item.value) toggle=panelToggled(item.value) position-area=navigationMenuArea(vertical, rtl) position-try-fallbacks=(vertical ? "flip-inline" : "flip-block") margin=0 padding-top=(vertical ? 0 : 4) padding-left=(vertical and not rtl ? 4 : 0) padding-right=(vertical and rtl ? 4 : 0) border-width=0 background-color="transparent" overflow="visible"
                 column testId=`${id}-panel-${encodeURIComponent(item.value)}` role="list" padding=8 gap=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" box-sizing="border-box" min-width="min(12rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch"

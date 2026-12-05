@@ -48,7 +48,7 @@ component Board
   state bdEnded = 0
   action bdDown(e: PointerEvent)
     let bdSurface = frame(id)
-    if e.button == 0 and elementFromPoint(e.clientX, e.clientY) == some(id)
+    if e.button == 0 and bdDrag == none and elementFromPoint(e.clientX, e.clientY) == some(id)
       bdDrag = some(lassoStart(e.clientX - bdSurface.x, e.clientY - bdSurface.y, e.pointerId, (e.shiftKey ? value : []), cards.map(c => frame(`${id}-${c.key}`)).map((g, i) => lassoItem(match cards.at(i) { case some(c) => c.key, case none => "" }, g.x - bdSurface.x, g.y - bdSurface.y, g.width, g.height)), locked))
       bdDraft = none
       focus(id)

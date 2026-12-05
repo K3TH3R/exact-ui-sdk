@@ -105,6 +105,7 @@ component SliderOne
     onChange: action
     onCommit: action
   state dragging = false
+  state pointer = 0 - 1
   state offset = 0
   state origin = 0
   state left = 0
@@ -116,13 +117,14 @@ component SliderOne
   state startY = 0
   state swallow = false
   action pressed(e: PointerEvent)
-    swallow = false
-    if e.button == 0 and not disabled and not readOnly
+    if e.button == 0 and not dragging and not disabled and not readOnly
+      swallow = false
       preventDefault()
       let box = frame(`${id}-track`)
       if not box.unavailable and not box.provisional
         let hold = sliderHoldAt(value, sliderValueAt(sliderFraction(e.clientX, e.clientY, box.x, box.y, box.width, box.height, direction == "rtl", orientation == "vertical"), r), elementFromPoint(e.clientX, e.clientY) == some(`${id}-thumb`), r)
         dragging = true
+        pointer = e.pointerId
         startX = e.clientX
         startY = e.clientY
         left = box.x
@@ -135,15 +137,19 @@ component SliderOne
         if hold.value != value
           onChange(hold.value)
   action moved(e: PointerEvent)
-    if dragging and not swallow and (sliderDistance(e.clientX, startX) >= 3 or sliderDistance(e.clientY, startY) >= 3)
+    if dragging and e.pointerId == pointer and not swallow and (sliderDistance(e.clientX, startX) >= 3 or sliderDistance(e.clientY, startY) >= 3)
       swallow = true
-    if dragging and not disabled and not readOnly
+    if dragging and e.pointerId == pointer and not disabled and not readOnly
       let next = sliderHoldTo(offset, sliderValueAt(sliderFraction(e.clientX, e.clientY, left, top, width, height, direction == "rtl", orientation == "vertical"), r), r)
       if next != value
         onChange(next)
+  action pointerEnded(e: PointerEvent)
+    if dragging and e.pointerId == pointer
+      ended()
   action ended
     if dragging
       dragging = false
+      pointer = 0 - 1
       if value != origin
         onCommit(value)
   action keyed(k: string, e: KeyboardEvent)
@@ -170,7 +176,7 @@ component SliderOne
       row gap=8 justify-content="space-between" align-items="center" flex-wrap="wrap"
         Label(id=`${id}-label`, control=`${id}-thumb`, label=label, disabled=disabled)
         text text id=`${id}-value` testId=`${id}-value` role="status" aria-live="off" font-variant-numeric="tabular-nums"
-      SliderControl(id=id, vertical=(orientation == "vertical"), swallow=swallow, onPress=pressed, onMove=moved, onEnd=ended)
+      SliderControl(id=id, vertical=(orientation == "vertical"), swallow=swallow, onPress=pressed, onMove=moved, onEnd=pointerEnded)
         SliderIndicator(id=id, start=0, end=sliderPercent(value, r), rtl=(direction == "rtl"), vertical=(orientation == "vertical"))
         if dragging and (disabled or readOnly)
           image sliderBlank() alt="" aria-hidden=true load=ended position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
@@ -277,6 +283,7 @@ component RangeSliderBody
     onChange: action
     onCommit: action
   state dragging = false
+  state pointer = 0 - 1
   state index = 0
   state stack: number[] = []
   state offset = 0
@@ -291,13 +298,14 @@ component RangeSliderBody
   state startY = 0
   state swallow = false
   action pressed(e: PointerEvent)
-    swallow = false
-    if e.button == 0 and not disabled and not readOnly and values.length > 0
+    if e.button == 0 and not dragging and not disabled and not readOnly and values.length > 0
+      swallow = false
       preventDefault()
       let box = frame(`${id}-track`)
       if not box.unavailable and not box.provisional
         let g = sliderGrab(values, sliderValueAt(sliderFraction(e.clientX, e.clientY, box.x, box.y, box.width, box.height, direction == "rtl", orientation == "vertical"), r), sliderHit(elementFromPoint(e.clientX, e.clientY), `${id}-thumb-`), r)
         dragging = true
+        pointer = e.pointerId
         startX = e.clientX
         startY = e.clientY
         left = box.x
@@ -313,9 +321,9 @@ component RangeSliderBody
           last = g.index
           onChange(g.values)
   action moved(e: PointerEvent)
-    if dragging and not swallow and (sliderDistance(e.clientX, startX) >= 3 or sliderDistance(e.clientY, startY) >= 3)
+    if dragging and e.pointerId == pointer and not swallow and (sliderDistance(e.clientX, startX) >= 3 or sliderDistance(e.clientY, startY) >= 3)
       swallow = true
-    if dragging and not disabled and not readOnly
+    if dragging and e.pointerId == pointer and not disabled and not readOnly
       let g = sliderDragTo(values, index, stack, offset, sliderValueAt(sliderFraction(e.clientX, e.clientY, left, top, width, height, direction == "rtl", orientation == "vertical"), r), r)
       if g.index >= 0 and index < 0
         index = g.index
@@ -323,9 +331,13 @@ component RangeSliderBody
       if g.values != values
         last = g.index
         onChange(g.values)
+  action pointerEnded(e: PointerEvent)
+    if dragging and e.pointerId == pointer
+      ended()
   action ended
     if dragging
       dragging = false
+      pointer = 0 - 1
       index = 0
       if values != origin
         onCommit(values)
@@ -354,7 +366,7 @@ component RangeSliderBody
       row gap=8 justify-content="space-between" align-items="center" flex-wrap="wrap"
         Label(id=`${id}-label`, control=`${id}-thumb-0`, label=label, disabled=disabled)
         text texts.join(" – ") id=`${id}-value` testId=`${id}-value` role="status" aria-live="off" font-variant-numeric="tabular-nums"
-      SliderControl(id=id, vertical=(orientation == "vertical"), swallow=swallow, onPress=pressed, onMove=moved, onEnd=ended)
+      SliderControl(id=id, vertical=(orientation == "vertical"), swallow=swallow, onPress=pressed, onMove=moved, onEnd=pointerEnded)
         SliderIndicator(id=id, start=(values.length > 1 ? sliderPercent(sliderAt(values, 0), r) : 0), end=sliderPercent(sliderAt(values, values.length - 1), r), rtl=(direction == "rtl"), vertical=(orientation == "vertical"))
         if dragging and (disabled or readOnly)
           image sliderBlank() alt="" aria-hidden=true load=ended position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"

@@ -17,10 +17,10 @@ export default [
     name: 'Input hints give a code field a number pad and the code from a message, a search field a search Return key and a message field send with corrections on',
     async run({ tap, evaluate, equal }) {
       await tap('page-input-hints');
-      equal((await written(evaluate, 'hint-one-time-code')).slice(0, 3), ['numeric', '', 'one-time-code'], 'the code field\'s inputmode, enterkeyhint and autocomplete');
+      equal((await written(evaluate, 'hint-one-time-code')).slice(0, 3), ['numeric', null, 'one-time-code'], 'the code field\'s inputmode, enterkeyhint and autocomplete');
       equal((await written(evaluate, 'hint-search'))[1], 'search', 'the search field\'s enterkeyhint');
-      equal(await written(evaluate, 'hint-message'), ['', 'send', 'off', 'sentences', 'on', 'true'], 'the message field\'s hints');
-      equal(await written(evaluate, 'hint-postal-code'), ['', 'done', 'postal-code', 'characters', 'off', 'false'], 'the postal code field\'s hints');
+      equal(await written(evaluate, 'hint-message'), [null, 'send', 'off', 'sentences', 'on', 'true'], 'the message field\'s hints');
+      equal(await written(evaluate, 'hint-postal-code'), [null, 'done', 'postal-code', 'characters', 'off', 'false'], 'the postal code field\'s hints');
     },
   },
   {

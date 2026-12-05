@@ -3286,6 +3286,13 @@ component Splitter
   action canceled()
     drag = none
     draft = -1
+  action ended(e: PointerEvent)
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          canceled()
+      case none
+        drag = none
   action keyed(k: string, e: KeyboardEvent)
     if k == "ArrowLeft" or k == "ArrowRight"
       preventDefault()
@@ -3293,7 +3300,7 @@ component Splitter
   view
     row height=120 position="relative"
       column width=(draft >= 0 ? draft : width) testId="splitter-panel" aria-hidden=true background-color="-exact-fill"
-      column id="splitter" testId="splitter" role="separator" aria-label="Sidebar width" aria-orientation="vertical" aria-valuenow=round(draft >= 0 ? draft : width) aria-valuemin=120 aria-valuemax=300 tabindex=0 width=8 align-self="stretch" background-color="-exact-separator" touch-action="none" user-select="none" pointerdown=down pointermove=moved pointerup=lifted pointercancel=canceled key=keyed
+      column id="splitter" testId="splitter" role="separator" aria-label="Sidebar width" aria-orientation="vertical" aria-valuenow=round(draft >= 0 ? draft : width) aria-valuemin=120 aria-valuemax=300 tabindex=0 width=8 align-self="stretch" background-color="-exact-separator" touch-action="none" user-select="none" pointerdown=down pointermove=moved pointerup=lifted pointercancel=ended key=keyed
       if (match drag { case some(d) => dragListens(d), case none => false })
         button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
 ```
@@ -3917,7 +3924,7 @@ component Board
     let started = match drag { case some(p) => p.started, case none => false }
     let hit = match elementFromPoint(e.clientX, e.clientY) { case some(h) => h, case none => "" }
     let k = match lists.map(l => l.items).flat().filter(c => `${boardId(id, c)}-handle` == hit).at(0) { case some(c) => c, case none => "" }
-    if e.button == 0 and k != ""
+    if e.button == 0 and drag == none and k != ""
       if cur == none or started
         let at = frame(boardId(id, k))
         match cur
@@ -4112,7 +4119,12 @@ component TagNote
     over = false
     hidePopover("tag-copy")
   action ended(e: PointerEvent)
-    canceled()
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          canceled()
+      case none
+        drag = none
   action keyed(k: string, name: string, e: KeyboardEvent)
     if name == "Enter" or name == " "
       preventDefault()
@@ -4205,7 +4217,12 @@ component Chapters
     over = ""
     hidePopover("bookmark-copy")
   action ended(e: PointerEvent)
-    canceled()
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          canceled()
+      case none
+        drag = none
   action tick()
     let g = frame("chapters")
     let t = autoScrollTick((elementsFromPoint(x, y).includes("chapters") ? [autoScrollPort("chapters", g.x, g.y, g.width, g.height, 0, top, 0, content, 0, port)] : []), x, y, 48, 16)
@@ -5278,7 +5295,7 @@ component Board
     if next != view
       onView(next, reason)
   action bdDown(e: PointerEvent)
-    if (e.pointerType != "mouse" or e.button == 0 or e.button == 1) and elementFromPoint(e.clientX, e.clientY) == some(id)
+    if (e.pointerType != "mouse" or e.button == 0 or e.button == 1) and bdFrom == none and elementFromPoint(e.clientX, e.clientY) == some(id)
       preventDefault()
       bdFrom = some(view)
       bdX = e.clientX
@@ -5466,7 +5483,7 @@ component Wires
       wiRole = next
   action wiDown(p: WirePort, e: PointerEvent)
     let at = viewportToCanvas(view, viewportBox(frame(id)), e.clientX, e.clientY)
-    if e.button == 0 and (match wiDraft { case some(d) => d.keyboard or e.pointerType == wiKind, case none => true })
+    if e.button == 0 and (match wiDraft { case some(d) => d.keyboard or (e.pointerType == wiKind and e.pointerType != "touch"), case none => true })
       let targets = ports.filter(t => wireCan(p, t))
       preventDefault()
       stopPropagation()

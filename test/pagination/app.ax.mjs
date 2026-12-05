@@ -25,7 +25,7 @@ export default [
     async run({ tap, evaluate, attribute, equal }) {
       await tap('page-pagination');
       equal(await current(evaluate), ['1'], 'the current page on the first page');
-      equal(await attribute('results-page-2', 'aria-current'), '', 'aria-current on page 2');
+      equal(await attribute('results-page-2', 'aria-current'), null, 'aria-current on page 2');
       await tap('pagination-back');
       await tap('page-pagination-5');
       equal(await current(evaluate), ['5'], 'the current page when the caller starts on page 5');
@@ -332,7 +332,7 @@ export default [
       equal(found, ['navigation Results pages', 'list', 'button First page', 'button Previous page', 'button 1', 'button 4', 'button 5', 'button 6', 'button 10', 'button Next page', 'button Last page'], 'the navigation, the list and its buttons');
       const items = (await elements()).filter((element) => element.via === 'self' && element.role === 'listitem').length;
       equal(items, 11 + 5, 'the list items Chrome exposes, eleven in Results pages and five in Step pages, an ellipsis\'s item included');
-      equal([await attribute('results-page-5', 'aria-current'), await attribute('results-page-4', 'aria-current')], ['page', ''], 'aria-current on page 5 and on page 4');
+      equal([await attribute('results-page-5', 'aria-current'), await attribute('results-page-4', 'aria-current')], ['page', null], 'aria-current on page 5 and on page 4');
       equal(await findings(), [], 'tree --ax findings');
     },
   },

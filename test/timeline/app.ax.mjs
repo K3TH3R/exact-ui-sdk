@@ -46,7 +46,7 @@ export default [
     name: 'Timeline marks the current event as the current step',
     async run({ tap, attribute, equal }) {
       await tap('page-timeline');
-      equal([await attribute(item('shipped'), 'aria-current'), await attribute(item('packed'), 'aria-current')], ['step', ''], 'aria-current on Shipped and on Packed');
+      equal([await attribute(item('shipped'), 'aria-current'), await attribute(item('packed'), 'aria-current')], ['step', null], 'aria-current on Shipped and on Packed');
     },
   },
   {
