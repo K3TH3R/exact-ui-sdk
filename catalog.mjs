@@ -17,6 +17,28 @@ const TEST_FILE = /^(tests\/specs\/.+\.spec\.tsx?|packages\/core\/test\/.+\.test
 const SPEC = /^tests\/specs\//;
 const DOCS_SPEC = /^tests\/docs\/([^/]+)\.spec\.ts$/;
 
+function readEntry(upstream, read, path, file) {
+  const text = read(file);
+  const names = new Set();
+  const from = new Map();
+  for (const [, list, specifier] of text.matchAll(/export\s*\{([^}]*)\}(?:\s*from\s*["']([^"']+)["'])?/g)) {
+    const source = specifier ? upstream.resolve(file, specifier) : file;
+    if (!source) continue;
+    for (const item of list.split(',').map((part) => part.trim()).filter((part) => part && !part.startsWith('type '))) {
+      const [original, exported = original] = item.split(/\s+as\s+/);
+      names.add(exported);
+      if (!from.has(source)) from.set(source, new Set());
+      from.get(source).add(source === file ? exported : original);
+    }
+  }
+  for (const [, name] of text.matchAll(/^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+(\w+)/gm)) {
+    if (!from.has(file)) from.set(file, new Set());
+    from.get(file).add(name);
+  }
+  if (/^export\s*\*/m.test(text)) throw new Error(`${file} re-exports with *; teach the entry reader in catalog.mjs to follow it`);
+  upstream.entries.push([path, { file, names: new Set([...names, ...(from.get(file) ?? [])]), from }]);
+}
+
 async function readUpstream() {
   const { Upstream, fixtureComponentsOf } = await import('./upstream-cases.mjs');
   const git = (...args) => execFileSync('git', ['-C', checkout, ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -55,25 +77,7 @@ async function readUpstream() {
   for (const [path, target] of Object.entries(otherExports)) {
     const file = 'packages/core/' + target.replace(/^\.\//, '');
     if (path === '.' || file.includes('*') || !file.endsWith('.ts')) continue;
-    const text = read(file);
-    const names = new Set();
-    const from = new Map();
-    for (const [, list, specifier] of text.matchAll(/export\s*\{([^}]*)\}(?:\s*from\s*["']([^"']+)["'])?/g)) {
-      const source = specifier ? upstream.resolve(file, specifier) : file;
-      if (!source) continue;
-      for (const item of list.split(',').map((part) => part.trim()).filter((part) => part && !part.startsWith('type '))) {
-        const [original, exported = original] = item.split(/\s+as\s+/);
-        names.add(exported);
-        if (!from.has(source)) from.set(source, new Set());
-        from.get(source).add(source === file ? exported : original);
-      }
-    }
-    for (const [, name] of text.matchAll(/^export\s+(?:async\s+)?(?:function\*?|const|let|class)\s+(\w+)/gm)) {
-      if (!from.has(file)) from.set(file, new Set());
-      from.get(file).add(name);
-    }
-    if (/^export\s*\*/m.test(text)) throw new Error(`${file} re-exports with *; teach the entry reader in catalog.mjs to follow it`);
-    upstream.entries.push([path, { file, names: new Set([...names, ...(from.get(file) ?? [])]), from }]);
+    readEntry(upstream, read, path, file);
   }
   const fixtureComponents = fixtureComponentsOf({ read, list: () => all, components });
   const byFile = {};
