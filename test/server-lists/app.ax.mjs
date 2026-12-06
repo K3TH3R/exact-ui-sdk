@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -44,13 +45,30 @@ const RECORDER = `(() => {
 const KEYS = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Enter: 13, ' ': 32, Home: 36, End: 35, PageDown: 34, PageUp: 33, Escape: 27, Tab: 9 };
 const codeOf = (key) => (key.length === 1 ? `Key${key.toUpperCase()}` : key);
 const keyCodeOf = (key) => KEYS[key] ?? key.toUpperCase().charCodeAt(0);
+function allocatePort() {
+  return new Promise((resolve, reject) => {
+    const srv = createServer();
+    srv.once('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address();
+      const port = typeof addr === 'object' && addr ? addr.port : 0;
+      srv.close((err) => (err ? reject(err) : resolve(port)));
+    });
+  });
+}
 async function startServer() {
-  const port = 40000 + Math.floor(Math.random() * 20000);
+  const port = await allocatePort();
   const child = spawn(process.execPath, [join(process.env.EXACT, 'host/web-js/render.mjs'), dist(), '--serve', '--port', String(port)], { stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
+  let exited = null;
   child.stdout.on('data', (d) => { out += d; });
   child.stderr.on('data', (d) => { out += d; });
-  for (let i = 0; i < 100 && !out.includes(`:${port}/`); i += 1) await sleep(100);
+  child.once('exit', (code, signal) => { exited = { code, signal }; });
+  for (let i = 0; i < 300 && !out.includes(`:${port}/`) && !exited; i += 1) await sleep(100);
+  if (!out.includes(`:${port}/`)) {
+    child.kill();
+    throw new Error(`render.mjs --serve failed to listen on :${port} (exited=${JSON.stringify(exited)}): ${out.trim()}`);
+  }
   return { child, url: `http://127.0.0.1:${port}/` };
 }
 function evaluator(carrierCall) {
@@ -62,7 +80,11 @@ function evaluator(carrierCall) {
 }
 async function ready(ev, url, agent) {
   const check = `location.href === ${JSON.stringify(url)} && document.readyState === "complete" && typeof window.exact === "object" && ${agent ? 'typeof exact.agentSettled === "function"' : 'true'}`;
-  for (let i = 0; i < 100 && (await ev(check).catch(() => false)) !== true; i += 1) await sleep(100);
+  for (let i = 0; i < 300; i += 1) {
+    if ((await ev(check).catch(() => false)) === true) return;
+    await sleep(100);
+  }
+  throw new Error(`page did not become ready at ${url}`);
 }
 function inputs(carrierCall, ev) {
   const at = (id) => ev(`(() => { const el = document.getElementById(${JSON.stringify(id)}); el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
