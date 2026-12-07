@@ -41,7 +41,7 @@ const geometry = await import(src('components/image-cropper/image-cropper-geomet
 const { imageCropper } = await import(src('components/image-cropper/image-cropper.ts'));
 const { bind, liveAttrs } = await import(src('foundation/kernel/part.ts'));
 const { cropImage } = await import(src('foundation/image/crop.ts'));
-const exactCheckout = process.env.EXACT ?? execFileSync('node', [join(dir, '../../tooling/exact.mjs'), 'path'], { encoding: 'utf8' }).trim();
+const exactCheckout = process.env.EXACT ?? execFileSync('node', [join(dir, '../../tooling/exact.ts'), 'path'], { encoding: 'utf8' }).trim();
 const exactImage = await import(pathToFileURL(join(exactCheckout, 'host/web/storage-image.js')).href);
 const { initialCrop, resizeCrop, zoomCrop, rotateCrop, flipCrop, fitCrop, layoutOf, zoomOf, smallest, shownSize } = geometry;
 
