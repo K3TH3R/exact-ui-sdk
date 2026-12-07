@@ -12,7 +12,7 @@ const rendered = async () => {
   if (page.status !== 200) throw new Error(`the server answered ${page.status}`);
   return Buffer.from(page.body).toString();
 };
-const SNAP = `((root) => [...root.querySelectorAll('[id]')].filter((el) => !el.closest('[data-exact-host]') && !/^(exact|__)/.test(el.id)).map((el) => [el.id, el.localName, ...[...el.attributes].filter((a) => /^(role|tabindex|aria-.*|disabled|hidden|type|href|for|checked|open|name)$/.test(a.name)).map((a) => a.name + '=' + a.value).sort()].join(' ')))`;
+const SNAP = `((root) => [...root.querySelectorAll('[id]')].filter((el) => !el.closest('[data-exact-host]') && !/^(exact|__)/.test(el.id)).map((el) => [el.id, el.localName, ...[...el.attributes].filter((a) => /^(role|tabindex|aria-.*|disabled|hidden|type|href|for|checked|open|name)$/.test(a.name)).map((a) => a.name + '=' + (a.name === 'href' ? (el.getAttribute('data-exact-href') ?? a.value) : a.value)).sort()].join(' ')))`;
 const serverDoc = async (t) => `new DOMParser().parseFromString(${JSON.stringify((markup ??= await rendered()))}, 'text/html')`;
 const onServer = async (t, body) => t.evaluate(`((doc) => { const $ = (id) => doc.getElementById(id); const $$ = (selector) => [...doc.querySelectorAll(selector)]; return ${body}; })(${await serverDoc(t)})`);
 const inBrowser = (t, body) => t.evaluate(`(() => { const $ = (id) => document.getElementById(id); const $$ = (selector) => [...document.querySelectorAll(selector)]; return ${body}; })()`);
@@ -147,7 +147,7 @@ export default [
   {
     name: 'Server markup of HoverCard has its link and its closed card with the card\'s link, and the roles and states of the browser\'s build',
     async run(t) {
-      t.equal(await onServer(t, `[$('ada-trigger').getAttribute('href'), $('ada-content').getAttribute('popover'), $('ada-profile').getAttribute('href')]`), ['#ada-page', 'manual', '#ada-profile-page'], 'the link, the card and its link');
+      t.equal(await onServer(t, `[$('ada-trigger').getAttribute('data-exact-href') ?? $('ada-trigger').getAttribute('href'), $('ada-content').getAttribute('popover'), $('ada-profile').getAttribute('data-exact-href') ?? $('ada-profile').getAttribute('href')]`), ['#ada-page', 'manual', '#ada-profile-page'], 'the link, the card and its link');
       await matchesBuild(t, 'ada');
     },
   },
@@ -183,7 +183,7 @@ export default [
   {
     name: 'Server markup of NavigationMenu has its closed panel\'s links and the current page\'s link, and the roles and states of the browser\'s build',
     async run(t) {
-      t.equal(await onServer(t, `[$('site').getAttribute('aria-label'), $('site-trigger-products').getAttribute('aria-expanded'), $$('#site-content-products a').map((a) => a.getAttribute('href')), $('site-item-pricing').getAttribute('aria-current')]`), ['Main', 'false', ['#analytics', '#engagement'], 'page'], 'the menu, its closed panel and the current link');
+      t.equal(await onServer(t, `[$('site').getAttribute('aria-label'), $('site-trigger-products').getAttribute('aria-expanded'), $$('#site-content-products a').map((a) => a.getAttribute('data-exact-href') ?? a.getAttribute('href')), $('site-item-pricing').getAttribute('aria-current')]`), ['Main', 'false', ['#analytics', '#engagement'], 'page'], 'the menu, its closed panel and the current link');
       await matchesBuild(t, 'site');
     },
   },

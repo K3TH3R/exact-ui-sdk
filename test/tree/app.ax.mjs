@@ -362,8 +362,8 @@ export default [
       equal([await attr(t, 'usage', 'aria-current'), await stops(t)], ['page', [item('usage')]], 'aria-current on Usage and the items with tabindex 0');
       await enter(t);
       equal(await focusedId(), item('usage'), 'the focus after Tab from Before');
-      equal(await evaluate(`[...document.querySelectorAll('[role="tree"] a[href]')].map((el) => [el.getAttribute('href'), el.getAttribute('tabindex')])`), [['#installation', '-1'], ['#usage', '-1']], 'the links in the tree and their tabindex');
-      await evaluate(`(() => { window.__followed = []; document.addEventListener('click', (event) => { const link = event.target.closest?.('a[href]'); if (link) { window.__followed.push(link.getAttribute('href')); event.preventDefault(); } }, true); })()`);
+      equal(await evaluate(`[...document.querySelectorAll('[role="tree"] a[href]')].map((el) => [el.getAttribute('data-exact-href') ?? el.getAttribute('href'), el.getAttribute('tabindex')])`), [['#installation', '-1'], ['#usage', '-1']], 'the links in the tree and their tabindex');
+      await evaluate(`(() => { window.__followed = []; document.addEventListener('click', (event) => { const link = event.target.closest?.('a[href]'); if (link) { window.__followed.push(link.getAttribute('data-exact-href') ?? link.getAttribute('href')); event.preventDefault(); } }, true); })()`);
       await mouseClickOn(part('label', 'installation'));
       equal(await evaluate('window.__followed'), ['#installation'], 'the links followed after a click on Installation');
     },

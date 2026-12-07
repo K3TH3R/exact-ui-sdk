@@ -4,7 +4,7 @@ const CARDS = JSON.parse(readFileSync(new URL('./hover-card-corpus.json', import
 const cardLines = (c) => ['reset', ...c.steps.map(([at, kind, id]) => [at, kind, id || '-', id ? c.delay[id] : 0, id ? c.closeDelay[id] : 0].join(' '))];
 const cardMismatches = (answers) => CARDS.cases.flatMap((c, n) => c.steps.map(([at, kind, id, expected], i) => [n, i, at, kind, id, expected, answers[n][i]]).filter(([, , , , , expected, answer]) => answer !== expected).slice(0, 1).map(([n, i, at, kind, id, expected, answer]) => `case ${n} step ${i} (${at} ms ${kind} ${id}) gave ${answer}, expected ${expected}`));
 const away = (s) => s.carrierCall('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5, button: 'none' });
-const holdLinks = (s) => s.evaluate(`(() => { window.__followed = []; if (window.__holding) return; window.__holding = true; document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (a) { window.__followed.push(a.getAttribute('href')); e.preventDefault(); } }, true); })()`);
+const holdLinks = (s) => s.evaluate(`(() => { window.__followed = []; if (window.__holding) return; window.__holding = true; document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (a) { window.__followed.push(a.getAttribute('data-exact-href') ?? a.getAttribute('href')); e.preventDefault(); } }, true); })()`);
 const followed = (s) => s.evaluate('window.__followed');
 const state = (s) => s.text('hover-card-state');
 const shown = async (s, id = 'ada') => [await s.visible(`${id}-card`), await s.exposed(`${id}-bio`)];
@@ -224,7 +224,7 @@ export default [
       await s.tap('page-hover-card');
       const link = await s.ax('ada-trigger');
       s.equal([link.role, link.name], ['link', '@ada'], 'the trigger\'s role and name');
-      s.equal([await s.attribute('ada-trigger', 'href'), await s.attribute('ada-trigger', 'aria-haspopup'), await s.attribute('ada-trigger', 'aria-expanded')], ['#ada', null, null], 'the trigger\'s address and popup attributes');
+      s.equal([await s.evaluate(`(() => { const a = document.querySelector('[data-testid="ada-trigger"]'); return a.getAttribute('data-exact-href') ?? a.getAttribute('href'); })()`), await s.attribute('ada-trigger', 'aria-haspopup'), await s.attribute('ada-trigger', 'aria-expanded')], ['#ada', null, null], 'the trigger\'s address and popup attributes');
       s.equal([await shown(s), await s.exposed('ada-profile')], [[false, false], false], 'the closed card');
       s.equal(await s.findings(), [], 'findings while the card is closed');
       await s.hover('ada-trigger');

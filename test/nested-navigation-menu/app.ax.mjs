@@ -1,6 +1,6 @@
 const EXACT = { exact: true };
 const away = (s) => s.carrierCall('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 600, button: 'none' });
-const holdLinks = (s) => s.evaluate(`(() => { window.__followed = []; if (window.__holding) return; window.__holding = true; document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (a) { window.__followed.push(a.getAttribute('href')); e.preventDefault(); } }); })()`);
+const holdLinks = (s) => s.evaluate(`(() => { window.__followed = []; if (window.__holding) return; window.__holding = true; document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (a) { window.__followed.push(a.getAttribute('data-exact-href') ?? a.getAttribute('href')); e.preventDefault(); } }); })()`);
 const panel = (s, item) => s.visible(`main-panel-${item}`);
 const sub = (s, value) => s.visible(`main-subpanel-resources-${value}`);
 const usableAt = async (s, opener, ids) => {

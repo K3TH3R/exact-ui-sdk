@@ -5706,12 +5706,13 @@ component PreviewPicker
     if target != "" and not disabled.includes(target)
       onChoose(target)
     pvClear("item-press")
-  action pvDown(key: string, e: PointerEvent)
+  action pvDown(e: PointerEvent)
+    let key = previewUnder(id, options, elementFromPoint(e.clientX, e.clientY))
     pvReleased = false
     pvSwallow = false
     if e.pointerId == pvEscapedPointer
       pvEscapedPointer = 0 - 1
-    if e.button == 0 and dragTakes(pvDrag, e.pointerId, e.pointerType)
+    if key != "" and e.button == 0 and dragTakes(pvDrag, e.pointerId, e.pointerType)
       pvDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, 0, false))
       pvKey = key
       pvShow(key, "item-hover")
@@ -5785,6 +5786,11 @@ component PreviewPicker
     if pvDrag == none and not (match e.relatedTarget { case some(t) => t.startsWith(`${id}-`), case none => false })
       pvClear("focus-out")
   action pvDropped()
+    match pvDrag
+      case some(d)
+        pvEscapedPointer = d.pointer
+      case none
+        pvEscapedPointer = 0 - 1
     pvDrag = none
     pvClear("focus-out")
   action pvForget()
@@ -5797,9 +5803,9 @@ component PreviewPicker
   task pvGone when pvDrag != none and not options.includes(pvKey)
     after(1, pvDropped)
   view
-    row id=id role="radiogroup" aria-label=label gap=4 flex-wrap="wrap" position="relative" touch-action="none"
+    row id=id role="radiogroup" aria-label=label gap=4 flex-wrap="wrap" position="relative" touch-action="none" pointerdown=pvDown pointermove=pvMoved pointerup=pvLifted pointercancel=pvCanceled
       for o in options key=o
-        button o id=previewId(id, o) testId=previewId(id, o) role="radio" aria-checked=(o == value) aria-disabled=disabled.includes(o) tabindex=(o == rovingStop(options.map(p => RovingItem(key=p, disabled=false, focusable=true, preferred=(p == value))), pvFocused) ? 0 : -1) user-select="none" pointerdown=pvDown(o) pointermove=pvMoved pointerup=pvLifted pointercancel=pvCanceled key=pvKeyed(o) press=pvPressed(o) hover=pvHovered(o) focusout=pvLeft
+        button o id=previewId(id, o) testId=previewId(id, o) role="radio" aria-checked=(o == value) aria-disabled=disabled.includes(o) tabindex=(o == rovingStop(options.map(p => RovingItem(key=p, disabled=false, focusable=true, preferred=(p == value))), pvFocused) ? 0 : -1) user-select="none" key=pvKeyed(o) press=pvPressed(o) hover=pvHovered(o) focusout=pvLeft
       if pvDrag != none
         button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=pvEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
 ```

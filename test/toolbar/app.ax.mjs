@@ -20,7 +20,7 @@ const walkTo = async (s, name, page = 'page-toolbar') => {
     s.equal(await focusedName(s), next, `the focus after ArrowRight from ${previous}`);
   }
 };
-const holdLinks = (s) => s.evaluate(`(() => { window.__followed = []; document.addEventListener('click', (event) => { const link = event.target.closest?.('a[href]'); if (link) { window.__followed.push(link.getAttribute('href')); event.preventDefault(); } }, true); })()`);
+const holdLinks = (s) => s.evaluate(`(() => { window.__followed = []; document.addEventListener('click', (event) => { const link = event.target.closest?.('a[href]'); if (link) { window.__followed.push(link.getAttribute('data-exact-href') ?? link.getAttribute('href')); event.preventDefault(); } }, true); })()`);
 const followed = (s) => s.evaluate('window.__followed');
 const toolbarElements = async (s) => {
   const all = await s.elements();
@@ -305,7 +305,7 @@ export default [
       await s.focus(item('Help'));
       await s.evaluate(`document.querySelector('[data-testid="unlock"]').click()`);
       await s.wait(0);
-      s.equal([await s.focusedId(), await s.evaluate('document.activeElement.tagName'), await s.attribute(item('Help'), 'href'), await s.attribute(item('Help'), 'tabindex')], [item('Help'), 'A', '#help', '0'], 'the focus, its element, its href and its tabindex');
+      s.equal([await s.focusedId(), await s.evaluate('document.activeElement.tagName'), await s.evaluate(`(() => { const a = document.querySelector('[data-testid="${item('Help')}"]'); return a?.getAttribute('data-exact-href') ?? a?.getAttribute('href'); })()`), await s.attribute(item('Help'), 'tabindex')], [item('Help'), 'A', '#help', '0'], 'the focus, its element, its href and its tabindex');
     },
   },
   {

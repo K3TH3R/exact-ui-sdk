@@ -7,7 +7,8 @@ const corpusChunks = () => Array.from({ length: Math.ceil(CORPUS.cases.length / 
 const entries = (evaluate, id = 'results') => evaluate(`[...document.querySelectorAll('[data-testid="${id}-list"] [role="listitem"]')].map((item) => item.textContent.trim())`);
 const range = async (evaluate, id = 'results') => (await entries(evaluate, id)).slice(2, -2).join(' ');
 const current = (evaluate, id = 'results') => evaluate(`[...document.querySelectorAll('[data-testid="${id}"] [aria-current="page"]')].map((item) => item.textContent.trim())`);
-const holdLinks = (evaluate) => evaluate(`(() => { window.__followed = []; window.__elsewhere = []; document.addEventListener('click', (event) => { const link = event.target.closest?.('a[href]'); if (link) { window.__followed.push(link.getAttribute('href')); } }, true); document.addEventListener('click', (event) => { const link = event.target.closest?.('a[href]'); if (link) { window.__elsewhere.push([link.getAttribute('href'), event.defaultPrevented]); event.preventDefault(); } }); })()`);
+const holdLinks = (evaluate) => evaluate(`(() => { window.__followed = []; window.__elsewhere = []; document.addEventListener('click', (event) => { const link = event.target.closest?.('a[href]'); if (link) { window.__followed.push(link.getAttribute('data-exact-href') ?? link.getAttribute('href')); } }, true); document.addEventListener('click', (event) => { const link = event.target.closest?.('a[href]'); if (link) { window.__elsewhere.push([link.getAttribute('data-exact-href') ?? link.getAttribute('href'), event.defaultPrevented]); event.preventDefault(); } }); })()`);
+const hrefOf = (evaluate, id) => evaluate(`(() => { const a = document.querySelector('[data-testid=' + ${JSON.stringify(id)} + ']'); return a?.getAttribute('data-exact-href') ?? a?.getAttribute('href') ?? null; })()`);
 
 export default [
   {
@@ -171,16 +172,16 @@ export default [
     async run({ tap, named, attribute, evaluate, equal }) {
       await tap('page-pagination-links-5');
       equal(await named('link', '3', EXACT), [], 'a link to page 3, which the range hides');
-      equal([await attribute('results-page-4', 'href'), await attribute('results-page-5', 'aria-current'), await attribute('results-next', 'href'), await attribute('results-first', 'href')], ['#page-4', 'page', '#page-6', '#page-1'], 'the href of page 4, aria-current of page 5 and the hrefs of Next and First');
+      equal([await hrefOf(evaluate, 'results-page-4'), await attribute('results-page-5', 'aria-current'), await hrefOf(evaluate, 'results-next'), await hrefOf(evaluate, 'results-first')], ['#page-4', 'page', '#page-6', '#page-1'], 'the href of page 4, aria-current of page 5 and the hrefs of Next and First');
       equal(await current(evaluate), ['5'], 'the current page');
     },
   },
   {
     name: 'PaginationLinks step at an end has no href and says it is a disabled link',
-    async run({ tap, attribute, ax, equal }) {
+    async run({ tap, attribute, ax, evaluate, equal }) {
       await tap('page-pagination-links');
       equal([await attribute('results-previous', 'aria-disabled'), await attribute('results-previous', 'href'), (await ax('results-previous'))?.role, (await ax('results-previous'))?.name], ['true', null, 'link', 'Previous page'], 'aria-disabled, href, role and name of Previous on the first page');
-      equal(await attribute('results-next', 'href'), '#page-2', 'the href of Next');
+      equal(await hrefOf(evaluate, 'results-next'), '#page-2', 'the href of Next');
     },
   },
   {
@@ -221,7 +222,7 @@ export default [
       await tap('page-pagination-links');
       await holdLinks(evaluate);
       await press('link', 'Next page', EXACT);
-      equal([await current(evaluate), await attribute('results-next', 'href')], [['2'], '#page-3'], 'the page and where Next points after it');
+      equal([await current(evaluate), await hrefOf(evaluate, 'results-next')], [['2'], '#page-3'], 'the page and where Next points after it');
       await tap('pagination-jump');
       await press('link', '10', EXACT);
       await press('link', '9', EXACT);

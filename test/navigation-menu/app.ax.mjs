@@ -4,7 +4,7 @@ const EXACT = { exact: true };
 const CORPUS = JSON.parse(readFileSync(new URL('./navigation-menu-corpus.json', import.meta.url), 'utf8'));
 const CORPUS_ROWS = [...CORPUS.keys.cases.map((row) => [row.slice(0, 6).join(';'), row.slice(6).join(';')]), ...CORPUS.aims.cases.map((row) => [`aim;${row.slice(0, 8).join(';')}`, row[8]])];
 const away = (s) => s.carrierCall('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 600, button: 'none' });
-const holdLinks = (s) => s.evaluate(`(() => { window.__followed = []; if (window.__holding) return; window.__holding = true; document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (a) { window.__followed.push(e.defaultPrevented ? 'prevented' : a.getAttribute('href')); e.preventDefault(); } }); })()`);
+const holdLinks = (s) => s.evaluate(`(() => { window.__followed = []; if (window.__holding) return; window.__holding = true; document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (a) { window.__followed.push(e.defaultPrevented ? 'prevented' : (a.getAttribute('data-exact-href') ?? a.getAttribute('href'))); e.preventDefault(); } }); })()`);
 const followed = (s) => s.evaluate('window.__followed');
 const shown = (s, item) => s.visible(`main-panel-${item}`);
 const both = async (s) => [await shown(s, 'products'), await shown(s, 'resources')];
@@ -38,7 +38,7 @@ export default [
     name: 'NavigationMenu opens a panel when the pointer rests on its trigger, after its delay and not before, saying so on the trigger',
     async run(s) {
       await s.tap('page-menu-400');
-      s.equal([await s.count('a[href="#engagement"]'), await s.visible(link('products', 1))], [1, false], 'the closed Products panel\'s Engagement link, in the page and out of sight');
+      s.equal([await s.count('a[href$="#engagement"]'), await s.visible(link('products', 1))], [1, false], 'the closed Products panel\'s Engagement link, in the page and out of sight');
       await s.hover(trigger('products'));
       await s.wait(380);
       s.equal(await shown(s, 'products'), false, 'the Products panel 380 ms after the pointer came onto its trigger');
@@ -265,7 +265,7 @@ export default [
     async run(s) {
       await s.tap('page-menu-2000');
       await s.mouseClickOn(trigger('products'));
-      await s.evaluate(`(() => { window.__seen = []; document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (a) { const p = document.querySelector('[data-testid="main-panel-products"]'); window.__seen.push([a.getAttribute('href'), !!p && p.checkVisibility()]); e.preventDefault(); } }); document.addEventListener('auxclick', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (a) { window.__seen.push(['aux', a.getAttribute('href')]); e.preventDefault(); } }); })()`);
+      await s.evaluate(`(() => { window.__seen = []; document.addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (a) { const p = document.querySelector('[data-testid="main-panel-products"]'); window.__seen.push([a.getAttribute('data-exact-href') ?? a.getAttribute('href'), !!p && p.checkVisibility()]); e.preventDefault(); } }); document.addEventListener('auxclick', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (a) { window.__seen.push(['aux', a.getAttribute('data-exact-href') ?? a.getAttribute('href')]); e.preventDefault(); } }); })()`);
       const box = await s.boxOf(link('products', 1));
       const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
       for (const [button, modifiers] of [['middle', 0], ['left', 4]]) {

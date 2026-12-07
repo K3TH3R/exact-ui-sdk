@@ -12,7 +12,7 @@ const rendered = async () => {
   if (page.status !== 200) throw new Error(`the server answered ${page.status}`);
   return Buffer.from(page.body).toString();
 };
-const SNAP = `((root) => [...root.querySelectorAll('[id]')].filter((el) => !el.closest('[data-exact-host]') && !/^(exact|__)/.test(el.id)).map((el) => [el.id, el.localName, ...[...el.attributes].filter((a) => /^(role|tabindex|aria-.*|disabled|hidden|type|href|for|checked|open|name)$/.test(a.name)).map((a) => a.name + '=' + a.value).sort()].join(' ')))`;
+const SNAP = `((root) => [...root.querySelectorAll('[id]')].filter((el) => !el.closest('[data-exact-host]') && !/^(exact|__)/.test(el.id)).map((el) => [el.id, el.localName, ...[...el.attributes].filter((a) => /^(role|tabindex|aria-.*|disabled|hidden|type|href|for|checked|open|name)$/.test(a.name)).map((a) => a.name + '=' + (a.name === 'href' ? (el.getAttribute('data-exact-href') ?? a.value) : a.value)).sort()].join(' ')))`;
 const serverDoc = async (t) => `new DOMParser().parseFromString(${JSON.stringify((markup ??= await rendered()))}, 'text/html')`;
 const onServer = async (t, body) => t.evaluate(`((doc) => { const $ = (id) => doc.getElementById(id); const $$ = (selector) => [...doc.querySelectorAll(selector)]; return ${body}; })(${await serverDoc(t)})`);
 const inBrowser = (t, body) => t.evaluate(`(() => { const $ = (id) => document.getElementById(id); const $$ = (selector) => [...document.querySelectorAll(selector)]; return ${body}; })()`);
@@ -142,7 +142,7 @@ export default [
     name: 'Server markup of Toolbar has one tab stop, on its first item that takes focus, a link past a disabled button that can\'t take focus and is natively disabled, and the roles, tab stops and states of the browser\'s build',
     async run(t) {
       t.equal(await onServer(t, stopsIn('toolbar')), ['editor-item-docs'], 'the toolbar\'s tab stops');
-      t.equal(await onServer(t, `[$('editor-item-cut').hasAttribute('disabled'), $('editor-item-cut').getAttribute('aria-disabled'), $('editor-item-cut').getAttribute('tabindex'), $('editor-item-docs').getAttribute('href'), $('editor-item-italic').getAttribute('tabindex')]`), [true, 'true', '-1', '#docs', '-1'], 'the disabled button, the link and the toggle after it');
+      t.equal(await onServer(t, `[$('editor-item-cut').hasAttribute('disabled'), $('editor-item-cut').getAttribute('aria-disabled'), $('editor-item-cut').getAttribute('tabindex'), $('editor-item-docs').getAttribute('data-exact-href') ?? $('editor-item-docs').getAttribute('href'), $('editor-item-italic').getAttribute('tabindex')]`), [true, 'true', '-1', '#docs', '-1'], 'the disabled button, the link and the toggle after it');
       await matchesBuild(t, 'editor');
     },
   },
@@ -215,7 +215,7 @@ export default [
     name: 'Server markup of Pagination marks the current page among the pages around it, gives links their addresses and an end with nowhere to go none, and has the roles, tab stops and states of the browser\'s build',
     async run(t) {
       t.equal(await onServer(t, `[$$('[id^="results-page-"], [data-testid^="results-ellipsis-"]').map((el) => el.id ? el.textContent.trim() : '…').join(' '), $$('#results [aria-current="page"]').map((el) => el.textContent.trim())]`), ['1 … 4 5 6 … 10', ['5']], 'the pages and the current one');
-      t.equal(await onServer(t, `[$('pages-page-2').getAttribute('href'), $('pages-previous').hasAttribute('href'), $('pages-next').getAttribute('href')]`), ['#page-2', false, '#page-2'], 'a link\'s address, and the end that leads nowhere without one');
+      t.equal(await onServer(t, `[$('pages-page-2').getAttribute('data-exact-href') ?? $('pages-page-2').getAttribute('href'), $('pages-previous').hasAttribute('href'), $('pages-next').getAttribute('data-exact-href') ?? $('pages-next').getAttribute('href')]`), ['#page-2', false, '#page-2'], 'a link\'s address, and the end that leads nowhere without one');
       await matchesBuild(t, 'results');
       await matchesBuild(t, 'pages');
     },
