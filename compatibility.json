@@ -29839,6 +29839,7 @@
       "recipe": "fit-the-keyboard-the-screen-and-the-pointer",
       "tests": [
         "Pointer kind recipe reads a finger without hover, then a mouse with it",
+        "Viewport recipe reads how much the software keyboard covers, and lifts the composer by it",
         "Preferences pages have no findings, and no layout finding at the largest text size"
       ],
       "upstream": {
@@ -29852,9 +29853,10 @@
           },
           "createPointerKind › hears a trackpad attached to a tablet, sharing one set of listeners between kinds": {
             "tests": [
-              "Pointer kind recipe reads a finger without hover, then a mouse with it"
+              "Pointer kind recipe reads a finger without hover, then a mouse with it",
+              "Viewport recipe reads how much the software keyboard covers, and lifts the composer by it"
             ],
-            "gap": "anyPointer and anyHover, the device's other pointers",
+            "gap": "`anyPointer` and `anyHover` for secondary input devices on Linux and Windows (landed on web, iPad, and Android)",
             "inapplicable": "counts media queries, listeners, measurements or style writes, which Exact's host keeps to itself"
           },
           "createPointerKind › reads unknown where the browser doesn't know the features": "gap: unknown for a browser that knows neither media feature, where Exact reads fine and hover"
@@ -30024,9 +30026,8 @@
               "Preference recipe keeps its value in localStorage, and hears another tab write and remove it, but not another key or sessionStorage"
             ],
             "gap": [
-              "a value kept under a key of the caller's choosing: a persisted state is kept as JSON under `exact.state.` and its own name, which a release build shares with every Exact app on the origin",
-              "a write that reports whether it went through, or whether storage is available: Exact keeps the state and logs a failed write",
-              "removing the kept value, so that a read finds nothing: a persisted state keeps its initial value in the store in place of a removed one"
+              "a value kept under a key of the caller's choosing: a persisted state is kept as JSON under `exact.app/<app id>/state.<name>` in release builds",
+              "a write that reports whether it went through, or whether storage is available: Exact keeps the state and logs a failed write"
             ]
           },
           "localStorage and sessionStorage keep separate values": [
@@ -30039,12 +30040,9 @@
             ],
             "inapplicable": "two storages on one page, where a Contract app keeps one root state that every component reads"
           },
-          "hears another tab's write through the storage event": {
-            "tests": [
-              "Preference recipe keeps its value in localStorage, and hears another tab write and remove it, but not another key or sessionStorage"
-            ],
-            "gap": "reading the store again when another tab writes it: Exact takes the value the storage event carries, so two tabs that write before either hears the other each keep the other's value, and an event that carries none reads as a removal"
-          },
+          "hears another tab's write through the storage event": [
+            "Preference recipe keeps its value in localStorage, and hears another tab write and remove it, but not another key or sessionStorage"
+          ],
           "a blocked storage reads null and writes nothing": {
             "tests": [
               "Preference recipe shows a chosen value when the browser refuses to save it",
@@ -30335,10 +30333,7 @@
             "tests": [
               "Colour scheme recipe puts the chosen scheme on the page and keeps it, and follows a choice another tab makes"
             ],
-            "gap": [
-              "the reason a change gives, such as item-press, restore or storage-sync, and set's answer of whether the scheme changed",
-              "reading the store again when another tab writes it: Exact takes the value the storage event carries, so two tabs that write before either hears the other each keep the other's value, and an event that carries none reads as a removal"
-            ]
+            "gap": "the reason a change gives, such as item-press, restore or storage-sync, and set's answer of whether the scheme changed"
           },
           "ignores a saved value that isn't a scheme": [
             "Colour scheme recipe ignores a saved value that isn't a scheme",

@@ -30,7 +30,7 @@ const fill = async (s, id, text) => {
   await s.insertText(text);
 };
 const worded = (expected) => expected.replace(/(^|[^0-9.])1 degrees/g, '$11 degree');
-const WIDE = ['`magenta`', '% opaque`', '`display-p3`', '`oklch`', '281474976710656', '1.0001706246042001'];
+const WIDE = ['`magenta`', '% opaque`', '`display-p3`', '`oklch`', 'Math.cbrt', '1.0001706246042001'];
 
 export default [
   {

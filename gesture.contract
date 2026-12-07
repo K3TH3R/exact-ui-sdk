@@ -1,4 +1,4 @@
-use colorAtan2, colorPi, colorSqrt from "./color-math.contract"
+use colorPi, colorSqrt from "./color-math.contract"
 
 shape VelocitySample
   t: number
@@ -54,7 +54,7 @@ fn rubberBand(overshoot: number, dimension: number): number = rubberBandWith(ove
 fn rubberBandWith(overshoot: number, dimension: number, coefficient: number): number = overshoot <= 0 ? 0 : (1 - 1 / ((overshoot * coefficient) / dimension + 1)) * dimension
 
 fn sectorOf(dx: number, dy: number, count: number): number = sectorOfWith(dx, dy, count, 18, 0)
-fn sectorOfWith(dx: number, dy: number, count: number, deadZone: number, start: number): number = count < 1 or dx * dx + dy * dy < (deadZone > 0 ? deadZone * deadZone : 0) ? 0 - 1 : round(((((dx == 0 and dy == 0 ? colorPi() : colorAtan2(dx, 0 - dy)) / (2 * colorPi()) - start + 2) % 1)) * count) % count
+fn sectorOfWith(dx: number, dy: number, count: number, deadZone: number, start: number): number = count < 1 or dx * dx + dy * dy < (deadZone > 0 ? deadZone * deadZone : 0) ? 0 - 1 : round(((((dx == 0 and dy == 0 ? colorPi() : atan2(dx, 0 - dy)) / (2 * colorPi()) - start + 2) % 1)) * count) % count
 
 fn gestureTaylor(r: number): number = 1 + r * (1 + r * (0.5 + r * (0.16666666666666666 + r * (0.041666666666666664 + r * (0.008333333333333333 + r * (0.001388888888888889 + r * (0.0001984126984126984 + r * (0.0000248015873015873 + r * (0.0000027557319223985893 + r * (0.0000002755731922398589 + r * (0.00000002505210838544172 + r * (0.00000000208767569878681 + r * 0.00000000016059043836821613))))))))))))
 fn gestureBit(n: number, place: number, factor: number): number = floor(n / place) % 2 == 1 ? factor : 1

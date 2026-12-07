@@ -67,6 +67,11 @@ export default [
       await otherTab(evaluate, 'localStorage', key, null);
       await wait(16);
       equal(await text('tone-shown'), 'default', 'the tone after another tab removed it');
+      await tap('tone-dark');
+      equal(await evaluate(`localStorage.getItem(${JSON.stringify(key)})`), '"dark"', 'the kept skin tone before forget');
+      await tap('tone-forget');
+      equal(await text('tone-shown'), 'default', 'the tone after forget');
+      equal(await evaluate(`localStorage.getItem(${JSON.stringify(key)})`), null, 'the storage key removed by forget');
     },
   },
   {
@@ -151,6 +156,7 @@ export default [
     async run({ tap, text, evaluate, wait, equal }) {
       await tap('page-viewport');
       equal(await text('viewport-keyboard'), '0', 'the keyboard height with no keyboard');
+      equal(await text('viewport-any-pointer'), 'fine hover', 'anyPointer and anyHover on the desktop browser');
       const bottoms = () => evaluate(`({ window: innerHeight, message: document.querySelector('[data-testid="viewport-message"]').getBoundingClientRect().bottom, toolbar: document.querySelector('[data-testid="viewport-toolbar"]').getBoundingClientRect().bottom })`);
       const before = await bottoms();
       equal(before.toolbar <= before.window && before.toolbar > before.window - 80, true, `whether the toolbar sits at the window's bottom before the keyboard: ${JSON.stringify(before)}`);

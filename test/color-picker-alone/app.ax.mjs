@@ -15,7 +15,7 @@ export default [
     name: 'A ColorPicker with an area, a slider and a swatch carries none of the OKLCH, wide-format, gamut-mapping or colour-name code',
     async run({ evaluate, equal }) {
       const text = await bundle(evaluate);
-      const wide = ['`magenta`', '% opaque`', '`display-p3`', '`oklch`', '281474976710656', '1.0001706246042001'];
+      const wide = ['`magenta`', '% opaque`', '`display-p3`', '`oklch`', 'Math.cbrt', '1.0001706246042001'];
       equal([text.length > 50000, count(text, 'step-key') > 0], [true, true], 'the app bundle was read, and it holds the parts');
       equal(wide.map((pattern) => text.split(pattern).length - 1), wide.map(() => 0), 'the hue-name and opacity words of colour names, the display-p3 and oklch spaces, the cube root\'s range reduction and the gamut search\'s linear bound, which the color-picker app\'s bundle check finds in a bundle that holds them');
     },

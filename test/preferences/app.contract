@@ -3,6 +3,8 @@ use PointerGuess, colorSchemeOf, pointerKindOf from "exact-ui-sdk/preferences"
 shape Viewport
   pointer: string
   hover: string
+  anyPointer: string[]
+  anyHover: string
   prefersColorScheme: string
   keyboardHeight: number
   safeAreaTop: number
@@ -36,7 +38,7 @@ component Fixture
     if tones().includes(next)
       skinTone = next
   action forgetTone
-    skinTone = "default"
+    forget skinTone
   action writeDraft(text: string)
     draft = text
   task followScheme key=scheme
@@ -127,6 +129,7 @@ component ViewportPage
     column height="100dvh" testId="viewport-page"
       column flex=1 min-height=0 overflow="auto" gap=8 testId="viewport-conversation"
         text `${viewport.pointer} ${viewport.hover}` testId="viewport-pointer"
+        text `${viewport.anyPointer.join(",")} ${viewport.anyHover}` testId="viewport-any-pointer"
         text `${viewport.safeAreaTop} ${viewport.safeAreaRight} ${viewport.safeAreaBottom} ${viewport.safeAreaLeft}` testId="viewport-safe-area"
         text `${viewport.keyboardHeight}` testId="viewport-keyboard"
         if viewport.pointer == "coarse"

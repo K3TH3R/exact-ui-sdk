@@ -80,13 +80,33 @@ component ScrollArea
   action settled
     scrolling = false
   action portSized(w: number, h: number)
-    client = h
-    if max(content, h) - h < 1
-      fading = false
+    match scrollMetrics(`${id}-viewport`)
+      case some(m)
+        client = m.clientHeight
+        content = m.scrollHeight
+        sideLeft = m.scrollLeft
+        sideClient = m.clientWidth
+        sideScroll = m.scrollWidth
+        if max(m.scrollHeight, m.clientHeight) - m.clientHeight < 1
+          fading = false
+      case none
+        client = h
+        if max(content, h) - h < 1
+          fading = false
   action contentSized(w: number, h: number)
-    content = h
-    if max(h, client) - client < 1
-      fading = false
+    match scrollMetrics(`${id}-viewport`)
+      case some(m)
+        client = m.clientHeight
+        content = m.scrollHeight
+        sideLeft = m.scrollLeft
+        sideClient = m.clientWidth
+        sideScroll = m.scrollWidth
+        if max(m.scrollHeight, m.clientHeight) - m.clientHeight < 1
+          fading = false
+      case none
+        content = h
+        if max(h, client) - client < 1
+          fading = false
   action trackSized(w: number, h: number)
     track = h
   action hovered(on: bool)
@@ -192,13 +212,33 @@ component StickyScrollArea
   action settled
     scrolling = false
   action portSized(w: number, h: number)
-    client = h
-    if max(content, h) - h < 1
-      fading = false
+    match scrollMetrics(`${id}-viewport`)
+      case some(m)
+        client = m.clientHeight
+        content = m.scrollHeight
+        sideLeft = m.scrollLeft
+        sideClient = m.clientWidth
+        sideScroll = m.scrollWidth
+        if max(m.scrollHeight, m.clientHeight) - m.clientHeight < 1
+          fading = false
+      case none
+        client = h
+        if max(content, h) - h < 1
+          fading = false
   action contentSized(w: number, h: number)
-    content = h
-    if max(h, client) - client < 1
-      fading = false
+    match scrollMetrics(`${id}-viewport`)
+      case some(m)
+        client = m.clientHeight
+        content = m.scrollHeight
+        sideLeft = m.scrollLeft
+        sideClient = m.clientWidth
+        sideScroll = m.scrollWidth
+        if max(m.scrollHeight, m.clientHeight) - m.clientHeight < 1
+          fading = false
+      case none
+        content = h
+        if max(h, client) - client < 1
+          fading = false
   action trackSized(w: number, h: number)
     track = h
   action hovered(on: bool)
@@ -309,13 +349,33 @@ component HorizontalScrollArea
   action settled
     scrollingX = false
   action portSized(w: number, h: number)
-    clientX = w
-    if max(contentX, w) - w < 1
-      fadingX = false
+    match scrollMetrics(`${id}-viewport`)
+      case some(m)
+        clientX = m.clientWidth
+        contentX = m.scrollWidth
+        sideTop = m.scrollTop
+        sideClient = m.clientHeight
+        sideScroll = m.scrollHeight
+        if max(m.scrollWidth, m.clientWidth) - m.clientWidth < 1
+          fadingX = false
+      case none
+        clientX = w
+        if max(contentX, w) - w < 1
+          fadingX = false
   action contentSized(w: number, h: number)
-    contentX = w
-    if max(w, clientX) - clientX < 1
-      fadingX = false
+    match scrollMetrics(`${id}-viewport`)
+      case some(m)
+        clientX = m.clientWidth
+        contentX = m.scrollWidth
+        sideTop = m.scrollTop
+        sideClient = m.clientHeight
+        sideScroll = m.scrollHeight
+        if max(m.scrollWidth, m.clientWidth) - m.clientWidth < 1
+          fadingX = false
+      case none
+        contentX = w
+        if max(w, clientX) - clientX < 1
+          fadingX = false
   action trackXSized(w: number, h: number)
     trackX = w
   action hovered(on: bool)
@@ -438,19 +498,41 @@ component BothAxesScrollArea
     scrollingX = false
     scrollingY = false
   action portSized(w: number, h: number)
-    clientX = w
-    clientY = h
-    if max(contentX, w) - w < 1
-      fadingX = false
-    if max(contentY, h) - h < 1
-      fadingY = false
+    match scrollMetrics(`${id}-viewport`)
+      case some(m)
+        clientX = m.clientWidth
+        clientY = m.clientHeight
+        contentX = m.scrollWidth
+        contentY = m.scrollHeight
+        if max(m.scrollWidth, m.clientWidth) - m.clientWidth < 1
+          fadingX = false
+        if max(m.scrollHeight, m.clientHeight) - m.clientHeight < 1
+          fadingY = false
+      case none
+        clientX = w
+        clientY = h
+        if max(contentX, w) - w < 1
+          fadingX = false
+        if max(contentY, h) - h < 1
+          fadingY = false
   action contentSized(w: number, h: number)
-    contentX = w
-    contentY = h
-    if max(w, clientX) - clientX < 1
-      fadingX = false
-    if max(h, clientY) - clientY < 1
-      fadingY = false
+    match scrollMetrics(`${id}-viewport`)
+      case some(m)
+        clientX = m.clientWidth
+        clientY = m.clientHeight
+        contentX = m.scrollWidth
+        contentY = m.scrollHeight
+        if max(m.scrollWidth, m.clientWidth) - m.clientWidth < 1
+          fadingX = false
+        if max(m.scrollHeight, m.clientHeight) - m.clientHeight < 1
+          fadingY = false
+      case none
+        contentX = w
+        contentY = h
+        if max(w, clientX) - clientX < 1
+          fadingX = false
+        if max(h, clientY) - clientY < 1
+          fadingY = false
   action trackXSized(w: number, h: number)
     trackX = w
   action trackYSized(w: number, h: number)
