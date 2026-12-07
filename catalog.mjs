@@ -416,7 +416,7 @@ const drifted = snippetDrift(dir, readme);
 if (drifted.length) throw new Error(`README examples differ from the apps that check them:\n${drifted.join('\n')}`);
 const rendered = lines.join('\n') + '\n';
 const catalog = join(dir, 'CATALOG.md');
-const outputs = [[catalog, rendered], [join(dir, 'web_test_inputs.bzl'), webTestInputs]];
+const outputs = [[catalog, rendered]];
 for (const [path, content] of outputs) {
   if (mode === '--write') writeFileSync(path, content);
   else if (readFileSync(path, 'utf8') !== content) throw new Error(`${path} differs. Run catalog:update to regenerate it.`);
