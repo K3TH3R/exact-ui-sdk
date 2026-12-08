@@ -7,15 +7,15 @@ Changes to Exact that would close this package's gaps are listed in [Requests fo
 ## Install
 
 ```bash
-npm install exact-ui-sdk
+npm install @k3th3r/exact-ui-sdk
 # or
-pnpm add exact-ui-sdk
+pnpm add @k3th3r/exact-ui-sdk
 ```
 
 Then import components directly in your `.contract` files:
 
 ```contract
-use Button from "exact-ui-sdk"
+use Button from "@k3th3r/exact-ui-sdk"
 ```
 
 ## Submit a text field
@@ -23,8 +23,8 @@ use Button from "exact-ui-sdk"
 `Field` composes `Label` and `Input` into a controlled text field with a visible label and a description. Pressing the label focuses the input. A validation error marks the input invalid and joins the hint in its accessible description. `Button` uses a native button and disables activation when either `disabled` or `pending` is true. While pending, the button keeps keyboard focus and exposes its busy state. Contract binds `aria-busy` and `aria-disabled` as booleans, so once the request settles they read `false` where upstream removes them. Keep its label stable and announce progress in a separate status region. The caller owns request state, so a failed request leaves no error state on the button. Give each control a unique ID.
 
 ```contract
-use Button from "exact-ui-sdk"
-use Field from "exact-ui-sdk"
+use Button from "@k3th3r/exact-ui-sdk"
+use Field from "@k3th3r/exact-ui-sdk"
 
 component Search
   props
@@ -47,7 +47,7 @@ Both Return and the button call `submit`. The caller owns the field value, valid
 `Button` shows `label` as its text. With `icon` set to a symbol, such as `symbol:pencil`, it shows the icon alone and `label` becomes its `aria-label`, which names the button; the symbol adds nothing to that name and is not exposed on its own. An image file as `icon` is shown too, but without the native look, and Chromium exposes it as an unnamed image beside the button's name. `command` and `commandfor` are HTML's invoker command and its target's ID, as upstream passes native button props through: `command="show-modal"` with a dialog's ID opens that dialog when pressed, and the dialog returns focus to the button when it closes. A pending button's `commandfor` is empty, so it opens nothing and keeps focus, and once it settles the command works again; a disabled one is natively disabled. Pass `""` for no icon and no command; a button with no command has no `command` or `commandfor` attribute, while a pending one with a command has an empty `commandfor`, which Contract writes rather than leaving out. Exact gives a `button` its native look only when its content is one plain `text` or `image` and `command` and `commandfor` are bound to a prop or a derive rather than an inline condition, so `Button` renders text and icon forms, with a command or without, as buttons of their own. Changing `pending` or `disabled` keeps the same button, while changing `icon`, `command` or `commandfor` between empty and set replaces it, so a focused button loses focus.
 
 ```contract
-use AlertDialog, Button from "exact-ui-sdk"
+use AlertDialog, Button from "@k3th3r/exact-ui-sdk"
 
 component SessionRow
   props
@@ -103,7 +103,7 @@ Not implemented in `Button`:
 `Avatar` shows a picture of a person or a team in a circle `size` across, such as `"2.5rem"`, and its `fallback` text, such as initials, while no picture shows. The picture is a native `img` from the first render, named by `alt` once it has loaded. Until then it is out of sight, 1 px, transparent and absolutely placed, and out of the accessibility tree, and the fallback shows and is read as its text. The image's `load` and `error` events, which Exact sends on every host, decide what shows: a source that loads replaces the fallback, one that fails keeps it, and `""` shows only the fallback. A new source after one that loaded keeps the loaded picture until the new one loads, as browsers draw it, so the fallback does not flash, and if the new source fails the fallback returns. A source given after the caller removed the image shows the fallback until it loads: while the source is `""` the image holds a 1×1 transparent picture, whose `load` tells the avatar the previous picture is gone. `onStatus` receives `"loaded"` or `"error"` each time a source loads or fails. Avatar keeps no task of its own that watches its image source, so a new source starting to load and the image's removal report nothing; a `change` task keyed on the source would make it refused inside a `for` over data, where avatars render.
 
 ```contract
-use Avatar from "exact-ui-sdk"
+use Avatar from "@k3th3r/exact-ui-sdk"
 
 component Member
   props
@@ -118,7 +118,7 @@ Give `alt` the person's name. The fallback is read as its text, so when a visibl
 `AvatarDelayed` takes Avatar's props and `fallbackDelay`, the milliseconds to wait before the fallback shows, as upstream's fallback `delay` does, so an image that loads fast appears without the initials flashing first. Until the delay has passed since the avatar mounted, it renders no fallback, whether its image is loading, failed or has no source; after it, it shows what `Avatar` shows, as both draw through one internal view. A `fallbackDelay` of 0 or less shows the fallback at once. The delay runs once per mount and is read as the avatar mounts, as upstream reads it: a later change to `fallbackDelay` moves no deadline, except that a delay of 0 or less shows the fallback at once, and once it has passed, the fallback shows at once whenever `Avatar` would show it, as after the source fails or is removed, rather than waiting again, while a new source after a loaded image keeps that image until it loads, as `Avatar` does; an avatar mounted again waits again. Its clock is a task, as `after` takes only a literal number: it ticks every frame from the mount until the delay has passed, comparing `performanceNow()` with it, and then stops. So use it at a bounded place, such as a profile header or an account menu, never under a `for` over data or in a virtualized list, where Exact refuses it (`type-child-resource`); a list of people renders `Avatar`, whose fallback shows at once.
 
 ```contract
-use AvatarDelayed from "exact-ui-sdk"
+use AvatarDelayed from "@k3th3r/exact-ui-sdk"
 
 component AccountHeader
   props
@@ -151,7 +151,7 @@ Only one tooltip is open at a time. While one is open, or for 400 ms after the l
 The tooltips of a screen share one `Tooltips` state, which the caller keeps, as it keeps a `ToastQueue`, and one `TooltipGroup` showing that state. Exact refuses a component that owns a task under a `for` over data (`type-child-resource`), where triggers often render, so `Tooltip` owns no task and `TooltipGroup` does: it runs the clock that opens a tooltip after its delay and closes it after its close delay, and shows and hides the content in the top layer whenever the open tooltip, or how it opened, changes, reporting each change through `onChange`. Render the group once, outside any `for` over data, where it stays mounted as long as its tooltips do; it draws nothing. A group that mounts again shows the tooltip `tips.open` names at once, before the clock moves, and opens one whose delay was running when its screen left once that delay ends, counted from when the pointer came onto its trigger, so when the screen holding the tooltips goes away while the state stays, as on a route change with the pointer still on a trigger, set `tips = tooltips()` as it leaves, or keep the state beside the group. The caller hears every press in the page through `pointerdown` on its outermost element, which `tooltipOutside` turns into closing a tooltip a press opened. A toggleable trigger stops its own press there. `now` is always `performanceNow()`.
 
 ```contract
-use Tooltip, TooltipGroup, Tooltips, tooltipOutside, tooltips from "exact-ui-sdk"
+use Tooltip, TooltipGroup, Tooltips, tooltipOutside, tooltips from "@k3th3r/exact-ui-sdk"
 
 component App
   state tips = tooltips()
@@ -207,7 +207,7 @@ Not implemented in `Tooltip`:
 `HoverCard` renders a text link showing `label` that follows `href`, and a card of its content beside it in the top layer: a `popover="manual"` that is in the page from the first render, out of sight and out of the accessibility tree while closed, with no role of its own, so what it holds is read as it is. The link stays a plain link, with no popup or open state of its own, and a click, a tap or Enter on it follows it as any link does. The card opens when the pointer rests on the link for `delay` milliseconds, or when keyboard focus stays on it that long, whatever the pointer does over this link or another meanwhile, focus leaving the link, to another element or to the page, cancelling that opening; it never takes focus, so opening on hover leaves focus where it was; a click that focuses the link opens nothing from that focus, and focus leaving the link before the delay ends opens nothing. The pointer leaving both the link and the card closes it after `closeDelay`, 0 for at once, so the pointer may move from the link into the card, and the card stays open while focus is inside it, whatever the pointer does; keyboard focus reaching the link during the close delay keeps the card open as one focus opened, where upstream's closes it and opens it again after its delay. Once open, the card follows its link in the Tab order: Tab from the link moves into it, Shift+Tab from its first control returns to the link, and Tab past its last control moves on to what follows the link and closes it. Focus moving anywhere else closes a card that focus opened or that focus was in. Escape closes the open card, with focus on its link, inside it or on the page, returning focus to the link when it was in the card without opening it again, though not while a text field outside the card has focus, as the Notifications entry says of `aria-keyshortcuts`; so does a press anywhere outside the link and the card, which the caller hears as for a tooltip below; a press on the link or inside the card keeps it open. A tap on the link on a touch screen follows it without opening the card, and a hover in the second after a tap on that link opens nothing, so the mouse events a browser sends after a tap do not open it; a tap or a press inside the open card, on its text or on a link in it, keeps it open and reaches what it hits. Only the link and the card hear the pointer: in a column or row that stretches the component, the space beside the link opens nothing, and a press there is outside. `disabled` stops the card from opening on hover or focus, while its link keeps working. Upstream's defaults are a `delay` of 600 and a `closeDelay` of 300.
 
 ```contract
-use HoverCard, HoverCardGroup, HoverCards, hoverCardOutside, hoverCards from "exact-ui-sdk/hover-card"
+use HoverCard, HoverCardGroup, HoverCards, hoverCardOutside, hoverCards from "@k3th3r/exact-ui-sdk/hover-card"
 
 component Feed
   state cards = hoverCards()
@@ -261,7 +261,7 @@ Not implemented in `HoverCard`:
 `Label` names a control by its ID. Put the label's ID in the control's `aria-labelledby`. Pressing the label focuses the control, whether by a tap, a mouse click or a click with no pointer events, such as a script's `click()`; a right click or a press that starts elsewhere does not, and each tap acts once. The label acts on the `click` a press delivers. The checks verify a tap under emulated touch in Chromium and in Playwright's pinned WebKit 2388. In WebKit 2370 a tap on a label delivers no `click`, so it does nothing. Physical iOS Safari is unverified, so a tap there is a known risk; verifying it on a real iOS device is a follow-up. The label is focusable without being a Tab stop, so when something focuses the label itself, as a dialog opening on it does, it passes the focus on to the control. A pressable label is at least 24 px tall, the smallest target `verify` accepts. Pass the control's disabled state as `disabled`: a disabled label is plain text that takes no focus and moves none, so a dialog opening on a disabled control focuses the next one instead of the label. Pressing the label of a disabled control leaves focus where it was. Because the label looks up the control when pressed, the control may render after it. For a radio group, pass the checked radio's ID so that the press reaches it. `Input` is a controlled native input that takes its name, description, invalid state, `disabled` and `readOnly` from the caller. `InputClear` appears while its input holds text and is neither disabled nor read-only. Pressing it calls `onClear` and returns focus to the input.
 
 ```contract
-use Input, InputClear, Label from "exact-ui-sdk"
+use Input, InputClear, Label from "@k3th3r/exact-ui-sdk"
 
 component Website
   props
@@ -304,7 +304,7 @@ Not implemented in `Input`:
 `Textarea` is a controlled native multi-line text field that takes its name, description, invalid state, `disabled` and `readOnly` from the caller, as `Input` does; it stays a `textbox`, and Enter breaks the line. `TextareaField` composes `Label`, `Textarea` and the hint and error of a `Field`: the label names the textarea and focuses it when pressed, the hint describes it, and a validation error marks it invalid and joins the hint in its description. Its `disabled` disables the textarea and makes its label plain text.
 
 ```contract
-use TextareaField from "exact-ui-sdk"
+use TextareaField from "@k3th3r/exact-ui-sdk"
 
 component Feedback
   props
@@ -343,7 +343,7 @@ Not implemented in `Textarea`:
 `NumberInput` is a text field for a number with a visible `label`, a `hint`, an `error`, and a decrement and an increment button on either side of it, inside a `group`, as upstream's parts are laid out in its fixtures. The caller owns the number: `value` is `some(n)`, or `none` while the field is empty, and `onChange` receives each new value, as a typed number becomes valid within the bounds and on every step, while `onCommit` receives the value once an interaction that changed it ends, as upstream's `onValueCommit` does: typed text committed by Enter or by focus leaving, an arrow key coming up, a step button released, a scrub ending, and the wheel's steps when focus leaves. A caller that keeps its value refuses the change.
 
 ```contract
-use NumberInput from "exact-ui-sdk/number-input"
+use NumberInput from "@k3th3r/exact-ui-sdk/number-input"
 
 component Order
   props
@@ -367,7 +367,7 @@ ArrowUp and ArrowDown step from the typed number, or from `value`, and from 0 wi
 `NumberScrubArea` is a drag area for a number, such as a letter beside a field or a table header, that a caller places anywhere and drives with the same value, bounds and steps as its `NumberInput`, so any number of them drive one field. Dragging steps by distance, one step for each `pixelsPerStep` CSS pixels moved (`0` for 2), counted across moves so a slow drag steps as far as a fast one; rightward and upward increase, with `orientation` `"horizontal"` or `"vertical"`. Shift takes the large step and Alt the small one, and the drag commits once, as it ends. A press does not move focus or select text; a press that does not move 3 px focuses the field named by `control` with its text selected, ready to type. A disabled or read-only area does nothing. Contract has no pointer lock, so a drag that reaches the edge of the screen stops stepping there, as upstream's does where the browser refuses the lock.
 
 ```contract
-use NumberInput, NumberScrubArea from "exact-ui-sdk/number-input"
+use NumberInput, NumberScrubArea from "@k3th3r/exact-ui-sdk/number-input"
 
 component Width
   props
@@ -383,7 +383,7 @@ component Width
 `NumberInputScrubbed` is a `NumberInput` with a drag handle of its own just above its label, as upstream's fixtures place a scrub area before the field's group, named by `scrubLabel`, such as `Drag to adjust`, with `scrubOrientation` and `pixelsPerStep` as `NumberScrubArea` takes them. The field tells the component around it, after each edit, step and commit and as it drops typed text, which text it holds, so a drag starts from the text typed into it, as upstream's starts from the field's text: typed `1010` in a field bounded to 1000 and dragged 20 px left at 2 px a step commits 1000. Otherwise it is the same drag area, through the same code, kept out of the parts `NumberInput` shares so a plain `NumberInput` carries none of it: it steps by distance, Shift and Alt take the large and small steps, a press that does not move focuses the field with its text selected, it commits once as the drag ends, it follows a touch or a pen as a mouse, and it does nothing while the field is disabled or read-only. A standalone `NumberScrubArea` starts from the caller's value, since Contract lets no component read another's typed text; a caller that wants the text's start uses `NumberInputScrubbed`.
 
 ```contract
-use NumberInputScrubbed from "exact-ui-sdk/number-input"
+use NumberInputScrubbed from "@k3th3r/exact-ui-sdk/number-input"
 
 component Amount
   props
@@ -422,7 +422,7 @@ Not implemented in `NumberInput`:
 `Slider` is a drawn `slider` on a track, named by its visible `label` and described by its `hint`, with the value it shows beside the label, inside a `group`, as upstream's fixture lays out a field around its parts. `RangeSlider` is the same slider with one thumb for each number in `value`, such as a price from 20 to 80, each named by its entry in `thumbs`, inside a `group` named by the label; its value part joins the thumbs' values with an en dash. The caller owns the value: `onChange` receives each new value, on every step of a drag or a key, and `onCommit` receives it once the interaction that changed it ends, as upstream's `onValueCommit` does: the pointer lifting, or cancelled, after a drag or a press on the track, or the key coming up, or focus leaving while it is held. A drag its caller makes read-only or disabled ends while the pointer is still down and commits where it got to, as upstream's does: a component hears no change of its props, so the slider shows a 1 px blank image while a locked slider is still held, and the image's `load`, which the browser sends a task after the render that shows it, ends the drag; moves after it change nothing, and the lift commits nothing more. A lock its caller lifts again before that `load` arrives, which takes the image away, leaves the drag going on. A press on a thumb that does not move commits nothing. A caller that keeps its value refuses the change.
 
 ```contract
-use RangeSlider, Slider from "exact-ui-sdk/slider"
+use RangeSlider, Slider from "@k3th3r/exact-ui-sdk/slider"
 
 component Room
   props
@@ -472,7 +472,7 @@ Not implemented in `Slider`:
 `PasswordInput` is a password field with a visible `label`, a `hint`, an `error` and a toggle button after it that shows the password as text and hides it again. The field is a native `input` whose `type` is `password` while hidden and `text` while shown, with `autocomplete` `"current-password"` for signing in or `"new-password"` for choosing one, and with spellcheck, autocorrect and autocapitalization turned off, so a shown password is never sent to a spellchecker or corrected. The toggle is a `button` named by `toggleLabel`, such as `Show password`, which keeps its name while the password shows and says whether it is shown with `aria-pressed`, as upstream's toggle button does; it points at the field with `aria-controls`. The caller owns `value`, which `onInput` receives on every edit, and `visible`, which `onVisibleChange` receives with the new visibility on each press; a caller that keeps `visible` refuses the change, and a caller that sets it from elsewhere shows or hides the password, as upstream's controller does. Enter in the field calls `onSubmit`, and never presses the toggle.
 
 ```contract
-use PasswordInput from "exact-ui-sdk/password-input"
+use PasswordInput from "@k3th3r/exact-ui-sdk/password-input"
 
 component SignIn
   props
@@ -504,7 +504,7 @@ Not implemented in `PasswordInput`:
 `OTPInput` shows one slot per character. The slots draw the value of a single native input with `autocomplete="one-time-code"` and a numeric keyboard for digits. Assistive technology meets one text box named by the visible label, and the slots are hidden from it. The code takes one tab stop. `length` is required because Contract props have no defaults. It is rounded down, and a value below 1 counts as 1. Typing fills the slots in order, and the input drops characters that `pattern` (`digits`, `letters` or `alphanumeric`) rejects. Pasting `123-456`, or inserting a whole code at once as autofill does, removes whitespace (including thin and no-break spaces) and dashes, turns full-width letters and digits into ASCII, and fills the slots. A paste is applied at the `beforeinput` the browser sends for it, from that event's selection and text, as upstream's `insertCode` computes it, so a selection a `selectionchange` has not reported yet still counts. A paste that leaves the code unchanged writes nothing and keeps the selection and its direction; one that changes it reaches `onChange` once, already cleaned and cut to `length`, with at most one `onComplete`, and no `input` listener sees a longer or unclean value. A paste whose result does not depend on the selection, a code at least `length` long, any code into an empty field, or text the pattern rejects, is applied at the paste event itself, which also covers a paste a script dispatches and one an earlier listener cancels but lets through; the browser's insertion is cancelled, so it is applied once; a synthetic `insertFromPaste` a script sends after it, which no browser does, counts as a second paste. Contract gives a paste event no selection, and OTPInput keeps no task of its own that defers a paste (one would make it refused inside a `for` over data), so a shorter code pasted into a non-empty field waits for the browser's `beforeinput`: when none follows, because a script dispatched the paste or an earlier listener cancelled it, it inserts nothing, where upstream inserts it at the selection. While an input method composes, Exact holds a written value until the composition ends, so the field shows the composing text until then. The Exact driver's `type <id> paste <text>` inserts the text after an uncancelled paste event, which the component takes as an insertion of several characters. A paste holding any other character changes nothing. The arrow keys, Home and End move between slots. When the browser collapses the selection to a caret inside the code, the slot after it is selected, or the one before it when the caret moved back from a selected slot, with that selection direction, as upstream does. Pressing a slot selects it. Typing replaces the selected character, including in a full code. Backspace deletes. While the code has focus, the active slot draws an outline, and an empty active slot also draws a caret. The slots and the native field show `value` filtered by `pattern` and cut to `length`, as upstream does, without calling the caller back. If the caller changes `value`, the active slot moves to the end of the new code. While an input method composes, a candidate that already fits the pattern is accepted at once and can complete the code before the composition ends, as upstream does. A candidate that needs cleaning, such as full-width digits, reaches `onChange` cleaned at once, and `onComplete` waits until the composition ends or a fitting candidate replaces it. A cancelled composition does not complete. Pressing a disabled code moves no focus, and a disabled code refuses every paste, insertion and `input`.
 
 ```contract
-use OTPInput from "exact-ui-sdk"
+use OTPInput from "@k3th3r/exact-ui-sdk"
 
 component Verify
   props
@@ -541,10 +541,10 @@ Normalization covers only full-width ASCII letters and digits, because Contract 
 
 ## Use a confirmation dialog
 
-Declare `exact-ui-sdk` as a dependency. Within this workspace the version is `workspace:*`. The caller owns the session and the action that ends it.
+Declare `@k3th3r/exact-ui-sdk` as a dependency. The caller owns the session and the action that ends it.
 
 ```contract
-use AlertDialog from "exact-ui-sdk"
+use AlertDialog from "@k3th3r/exact-ui-sdk"
 
 component ConfirmationExample
   state answer = ""
@@ -576,7 +576,7 @@ Not implemented in `AlertDialog`:
 `Dialog` is a modal dialog around any content: a field, an `OTPInput`, a `RadioGroup` or another `Dialog`. It is a native modal `dialog` with the `dialog` role and `aria-modal`, named by its title and described by its description. `DialogTrigger` opens it and says it has a dialog popup, with no `aria-expanded`; an action can open it with `showModal(id)` instead. Opening focuses the first focusable element in it, as the browser does: a `Label` there passes that focus on to its control, so a `RadioGroup` opens on its checked radio, and a dialog with nothing focusable focuses itself. While it is open the rest of the page leaves the accessibility tree. Tab and Shift+Tab move through its controls in the browser's order, and at either end they move to the dialog itself, which is focusable but no Tab stop, and from there on to the other end, a checked radio included, passing over disabled and removed controls; Tab and Shift+Tab never take focus out of it. A focused control that is disabled or removed while the dialog is open leaves focus on the page, as the browser does, and no event reaches the dialog until focus comes back. After a removal, the next Tab or Shift+Tab continues from where the control was, in Chromium and WebKit alike. After disabling, Chromium also continues from where the control was, so after the last control the first Tab leaves focus on the page and the second reaches the first control, and before the first Shift+Tab does the same in reverse, while WebKit's next Tab reaches the first control and its next Shift+Tab the last, wherever the disabled control was. A caller that disables the focused control, such as an `OTPInput` while a code is checked, can call `focus(id)` to place focus itself. Escape and `DialogClose` close it, and so does a press outside when `closeOnOutsidePress` is true; a press that starts or ends inside it, a right click, or an Escape an input method is composing leaves it open. Focus returns to the trigger, or to whatever had focus when an action opened it.
 
 ```contract
-use Dialog, DialogClose, DialogTrigger, OTPInput from "exact-ui-sdk"
+use Dialog, DialogClose, DialogTrigger, OTPInput from "@k3th3r/exact-ui-sdk"
 
 component Confirm
   props
@@ -631,8 +631,8 @@ Not implemented in `Dialog`:
 `Drawer` is a modal dialog presented as a sheet against an edge of the screen, its `side`, `bottom`, `top`, `left` or `right`, which a drag moves and a drag toward that edge dismisses. It is a native modal `dialog` with the `dialog` role and `aria-modal`, named by its title and described by its description, around any content, as `Dialog` is: `DialogTrigger` opens it and says it has a dialog popup, `DialogClose` closes it, and an action can open it with `showModal(id)` and close it with `close(id)`. Opening focuses the drawer's own backdrop, `<id>-backdrop`, which is focusable but no Tab stop, rather than its first control, since focusing a control the drawer has not yet risen to would scroll the page to it; the first Tab reaches the first control. While it is open the rest of the page leaves the accessibility tree; Tab and Shift+Tab stay inside it, reaching the drawer itself at either end as `Dialog`'s do. Escape and `DialogClose` close it, and so does a primary press that starts and ends on the page beside it, moving no more than 8 px, when `closeOnOutsidePress` is true; a press that ends on the drawer, or a drag across the page beside it, closes nothing. Focus returns to the trigger, or to whatever had focus when an action opened it, and `onClose` runs once it has closed and focus has returned, however it closed. The `dialog` covers the window, transparent and clipping what it holds, over the browser's dim, and the drawer itself is its panel, `<id>-panel`, against the edge, so the part of the panel a snap point leaves below the edge is cut off rather than spilling past the window: on a page at its top, however tall, opening, resting at any snap point, dragging and closing leave the page's styles and scroll as they were, and a wheel or a touch drag over the page beside the drawer or over its title scrolls nothing, while one over its content scrolls the content, which keeps the scroll from passing to the page. At the current Exact pin an open modal `dialog` is `position: fixed`, so it lies against the window wherever the page is scrolled: a drawer or a `Dialog` opened on a page scrolled down to 800 px shows on the screen and leaves the page at 800 px (`DrawerParts` in the Exact knowledge). A bottom or top drawer is as wide as the window and as tall as its content, at most the window less 48 px, where its content scrolls; a left or right one is as tall as the window and `min(20rem, 100% - 48px)` wide. It rises from its edge with a spring as it opens, and follows its content as the content grows.
 
 ```contract
-use DialogClose, DialogTrigger from "exact-ui-sdk/dialog"
-use Drawer, SnapDrawer from "exact-ui-sdk/drawer"
+use DialogClose, DialogTrigger from "@k3th3r/exact-ui-sdk/dialog"
+use Drawer, SnapDrawer from "@k3th3r/exact-ui-sdk/drawer"
 
 component Goals
   props
@@ -699,7 +699,7 @@ Not implemented in `Drawer`:
 `Popover` renders its trigger, a native button showing `label` that says it has a dialog popup, whether it is expanded and which dialog it controls, and its content, a native `popover="auto"` with the `dialog` role, never modal, named by its `title`, or by its trigger while `title` is `""`, and described by its `description`. A click or tap on the trigger, Enter or Space opens it, and the same again closes it. Opening by a click, a key, a script's or screen reader's click or from an action moves focus to the element whose ID is `initialFocus`, where upstream finds the first focusable element itself, and selects a field's text there, so typing replaces it, as upstream does; `""` focuses the content, and the trigger's own ID leaves focus where it is, as upstream's `"none"` does. A touch press focuses the content itself, so no on-screen keyboard appears. The content follows its trigger in the Tab order: Tab from the trigger enters it, Tab past its last control moves on to what follows the trigger, and Shift+Tab before its first returns to the trigger with the popover still open, since the trigger counts as part of it, as upstream's does. Focus leaving both, by those keys or any other way, closes it, as upstream's non-modal popover does, under the ID rule below: so a further Shift+Tab from the trigger to what comes before it closes it. Escape closes it, and so do a `PopoverClose`, a press outside it, which reaches what it hits, and a second press of its trigger, a script's click included. Escape, a `PopoverClose` and a press on empty space return focus to the trigger when focus was in the popover and the trigger opened it. One opened from an action returns focus, on Escape or a `PopoverClose`, to what had it, as the browser does; after a press on empty space it returns focus to the element focus moved from as the popover took it, when that element has an ID, and otherwise to the trigger. A press on a control outside leaves focus on that control. A press or a click on anything inside keeps it open and reaches what it hits, a button, a `Button` or a link of the caller's whatever its ID, by a mouse or a touch, apart from the presses that move focus a second time listed below, and so does the window losing focus.
 
 ```contract
-use Popover, PopoverClose from "exact-ui-sdk"
+use Popover, PopoverClose from "@k3th3r/exact-ui-sdk"
 
 component Profile
   props
@@ -765,7 +765,7 @@ Not implemented in `Popover`:
 `Menu` renders its trigger, a button that says it has a menu popup and whether it is expanded, and a native popover with the `menu` role named by the trigger, below the trigger and lined up with its left edge. Put `MenuItem`, `MenuCheckboxItem`, `MenuRadioItem`, `MenuGroup` and `MenuSeparator` inside. Exact's web host gives the rows the `menuitem` role, focuses the first item as the menu opens and returns focus to the trigger as it closes, moves between items with the arrow keys, wrapping, and with Home and End, skipping group labels and separators, and moves to the next item whose name starts with what was typed. Enter, Space and ArrowDown on the trigger open the menu on its first item, and ArrowUp on its last. Escape, a press outside, a second press on the trigger, Tab and Shift+Tab close it. Escape returns focus to the trigger, Tab and Shift+Tab then move on from it, and a press outside leaves focus where the press put it.
 
 ```contract
-use Menu, MenuItem, MenuSeparator from "exact-ui-sdk"
+use Menu, MenuItem, MenuSeparator from "@k3th3r/exact-ui-sdk"
 
 component RowActions
   props
@@ -821,7 +821,7 @@ Not implemented in `Menu`:
 `Menubar` is a `menubar` named by `label`, with its `aria-orientation`, holding one trigger for each `MenubarMenu`: a native button with the `menuitem` role that says it has a menu popup, whether that menu is open and which menu it controls, and the menu itself, a native popover with the `menu` role named by its trigger. Each menu holds the `MenubarItem`s of its menu: an `item` the caller hears in `onSelect(item)`, a `checkbox` whose new state reaches `onCheckedChange(item, checked)`, a `radio` whose choice reaches `onValueChange(group, value)`, or a `separator`. Items that share a `group` sit together in one `group`, placed where the first of them is and holding them all in their order, named by the label its `MenubarGroup` gives, which may be empty, as upstream's radio group is; a separator is an `hr` with the item's ID. The other rows are `Menu`'s own `MenuItem`, `MenuCheckboxItem`, `MenuRadioItem` and `MenuGroup`, so choosing an item, its focus and what checkbox and radio items show behave as in [Choose an action from a menu](#choose-an-action-from-a-menu): choosing an item closes the menu and then reports it, once focus is back on the trigger, and checkbox and radio items keep the menu open and show what the caller holds.
 
 ```contract
-use Menubar, MenubarGroup, MenubarItem, MenubarMenu from "exact-ui-sdk"
+use Menubar, MenubarGroup, MenubarItem, MenubarMenu from "@k3th3r/exact-ui-sdk"
 
 component EditorMenus
   props
@@ -871,7 +871,7 @@ The pointer resting on a trigger opens its panel after `delay` milliseconds, ups
 The arrow keys follow upstream's table, never wrapping, and leave a key with Alt, Control, Meta or Shift to the browser. On a top-level item of a horizontal menu, ArrowRight and ArrowLeft move to the next and previous items, mirrored when `direction` is `"rtl"`, Home and End to the first and last, and ArrowDown opens the trigger's panel and moves focus to its first link; in a vertical menu ArrowDown and ArrowUp move along it and the arrow toward the inline end opens the panel. Inside a panel, ArrowDown and the inline end's arrow move to the next link, ArrowUp and the other to the previous one, and Home and End to the first and last. Panels open below a horizontal menu lined up with their trigger's start, `left` in a left-to-right flow and `right` in a right-to-left one, and beside a vertical menu on its inline end, flipping to the other side when there is no room, with 4 px of transparent space between, part of the panel's box, so the pointer crossing it stays over the panel. A click, a tap or Enter on a link follows its `href` as any link does, the browser's or the app's routes', and closes the menu in the frame after, once the click has reached every handler, returning focus to the trigger when it was inside the panel; `closeOnSelect` false keeps it open, and a click with a modifier key or the middle button, which opens elsewhere, leaves it open.
 
 ```contract
-use NavigationMenu, NavigationMenuGroup, NavigationMenuItem, NavigationMenuLink, NavigationMenus, navigationMenuOutside, navigationMenus from "exact-ui-sdk/navigation-menu"
+use NavigationMenu, NavigationMenuGroup, NavigationMenuItem, NavigationMenuLink, NavigationMenus, navigationMenuOutside, navigationMenus from "@k3th3r/exact-ui-sdk/navigation-menu"
 
 component SiteHeader
   state menus = navigationMenus()
@@ -894,8 +894,8 @@ The menu takes the ID `id` and its parts IDs that start with `<id>-`, reserved a
 `NestedNavigationMenu` takes NavigationMenu's props with `NestedNavigationMenuItem`s, whose panels hold their `links` and then their `submenus`, `NavigationSubmenu`s, as upstream's menu nested inside a panel is: a submenu with `links` is a button inside the panel that opens a panel of its own at its inline end, the right in a left-to-right flow and the left in a right-to-left one, flipping when there is no room, shown with the submenu's trigger as its `source`, so it follows its trigger in the Tab order, and a submenu without `links` is a link to its `href`. The nested menu adds no second navigation landmark, and nothing in it takes a menu role. A submenu's panel opens on a click on its trigger, which a second click closes, on Enter or Space, and after `delay` when the pointer rests on its trigger, switching at once to another submenu of the same panel unless the pointer is crossing it on its way to the open one, with the same safe area as the outer menu; the pointer leaving the submenu's trigger and panel closes one the pointer opened after `closeDelay`. On a submenu trigger ArrowDown, ArrowUp, Home and End move along the panel's links and submenus, and the arrow toward the inline end opens its panel and moves focus to its first link; inside a submenu's panel the arrows move between its links as in any panel. Escape closes only the submenu's panel, returning focus to its trigger when focus was inside, and then the outer one; a link in a submenu's panel closes every menu, as a press outside does, and a submenu's panel closes as its outer menu switches to another item or closes.
 
 ```contract
-use NavigationMenuGroup, NavigationMenuLink, NavigationMenus, navigationMenuOutside, navigationMenus from "exact-ui-sdk/navigation-menu"
-use NavigationSubmenu, NavigationSubmenuGroup, NavigationSubmenus, NestedNavigationMenu, NestedNavigationMenuItem, navigationSubmenus from "exact-ui-sdk/nested-navigation-menu"
+use NavigationMenuGroup, NavigationMenuLink, NavigationMenus, navigationMenuOutside, navigationMenus from "@k3th3r/exact-ui-sdk/navigation-menu"
+use NavigationSubmenu, NavigationSubmenuGroup, NavigationSubmenus, NestedNavigationMenu, NestedNavigationMenuItem, navigationSubmenus from "@k3th3r/exact-ui-sdk/nested-navigation-menu"
 
 component DocsHeader
   state menus = navigationMenus()
@@ -943,7 +943,7 @@ Not implemented in `NavigationMenu`:
 `RadioGroup` is a labelled `radiogroup` of native radios, one per `RadioOption`, each named by its own label and described by its description when it has one. The group is described by its hint. The browser gives the group one Tab stop: its checked radio, or with nothing checked its first enabled radio when Tab enters the group and its last when Shift+Tab does. A checked radio that is disabled leaves the group's keyboard order, and the enabled radios are then a group with nothing checked, so they keep the Tab stop in Chromium and WebKit alike; the arrow keys move to the next or previous enabled radio and check it, wrapping, with Left and Right mirrored right to left; Space checks the focused radio and Enter checks nothing. Pressing an option's label checks it and focuses its radio, and pressing the group's label focuses the checked radio, or the first enabled one.
 
 ```contract
-use RadioGroup, RadioOption from "exact-ui-sdk"
+use RadioGroup, RadioOption from "@k3th3r/exact-ui-sdk"
 
 component InviteRole
   props
@@ -975,7 +975,7 @@ Not implemented in `RadioGroup`:
 `SegmentedControl` is a `radiogroup` named by `label`, with `aria-orientation`, drawn as a row of buttons, one `radio` for each `SegmentedItem`, named by its label, and an indicator behind the checked one. The caller owns `value`, the checked item's value or `""` for none, and receives each choice in `onValueChange`; a caller that keeps the old value refuses it. A click or tap checks an item, and a press on the checked one changes nothing.
 
 ```contract
-use SegmentedControl, SegmentedItem from "exact-ui-sdk/segmented-control"
+use SegmentedControl, SegmentedItem from "@k3th3r/exact-ui-sdk/segmented-control"
 
 component Views
   props
@@ -1006,7 +1006,7 @@ Not implemented in `SegmentedControl`:
 `Rating` is a `radiogroup` named by `label`, with a star for each point of `max`, `0` for 5, and one `radio` for each score a star holds: one per star, or with `step` 0.5 two halves side by side, each its own radio, as upstream splits a star, so 2.5 is the first half of the third star. Each radio is named by its score, `1 star` or `2.5 stars`, or by the entry of `labels` at its place among the scores, lowest first, for a caller that names them in its own words; `ratingScores(max, step)` lists the scores and `ratingItemValues(index, step)` those of one star. The caller owns `value`, `some(score)` or `none` before anyone rates, and receives each new score in `onValueChange`; a caller that keeps its value refuses it. A star is drawn full up to the score and partly filled where the score ends inside it. With `deselectable`, a press on the checked radio, or Space on it, clears the score.
 
 ```contract
-use Rating from "exact-ui-sdk/rating"
+use Rating from "@k3th3r/exact-ui-sdk/rating"
 
 component Review
   props
@@ -1037,7 +1037,7 @@ Not implemented in `Rating`:
 `Select` is Exact's native `select`: a combobox named by its visible `Label` that shows the chosen option's label, with one option for each `SelectOption`. It is the host's own picker, so how it looks and opens follows each host: on the web the browser's select and its popup list, on iOS and macOS a pop-up button with its menu, as Exact draws a `select` there. This package builds it on that picker, not on a popup list of its own like `Menu`, because the ordinary job, one value from a short list by mouse, keyboard, touch or a screen reader, is what every host's picker already does, accessibly, and a list of this package's own would rebuild that on each host. What upstream adds beyond such a picker is listed below.
 
 ```contract
-use Select, SelectOption from "exact-ui-sdk"
+use Select, SelectOption from "@k3th3r/exact-ui-sdk"
 
 component InviteRole
   props
@@ -1097,7 +1097,7 @@ Not implemented in `Select`:
 `Listbox` is a list of options that stays in view, for choosing one or several, as upstream's `Listbox` is: a `listbox` named by `label`, with one `option` for each `ListboxOption`, named by its label. Options that share a `group` sit together in a `group` named by the label its `ListboxGroup` gives, shown above them, and a line with the `none` role, hidden from the accessibility tree as upstream's separator is, divides each run of options from the one before. Each option says whether it is selected with `aria-selected` `true` or `false`, and a disabled option, or every option of a disabled list, has `aria-disabled`. `indicator`, such as `"✓"`, shows beside each selected option, hidden from the accessibility tree, so it stays out of the option's name; `""` shows none.
 
 ```contract
-use Listbox, ListboxGroup, ListboxOption from "exact-ui-sdk"
+use Listbox, ListboxGroup, ListboxOption from "@k3th3r/exact-ui-sdk"
 
 component Toppings
   props
@@ -1169,7 +1169,7 @@ Not implemented in `Listbox`:
 `VirtualizedListbox` is `Listbox` for long lists, as upstream's `Listbox` is with `items`, `onHighlight` and each item's `index`: the caller passes every option as data, and the component puts its options in Exact's virtualized `list`, which mounts only the rows near the list's port, so a list of 10,000 options holds about 24 in the page, while the keys, typeahead and selection reach every option.
 
 ```contract
-use VirtualizedListbox, ListboxOption from "exact-ui-sdk"
+use VirtualizedListbox, ListboxOption from "@k3th3r/exact-ui-sdk"
 
 component Recipients
   props
@@ -1288,7 +1288,7 @@ Not implemented in `createStickToBottom`:
 Upstream's `createListbox` is the behaviour under its Listbox and Combobox: one highlighted option, the arrows and Page keys moving it, typing filtering the options or finding one. In this SDK that is [Combobox](#search-a-list-and-choose), whose input keeps focus and names the highlighted option with `aria-activedescendant` while its `filter` matches the options by their labels as someone types, [Listbox](#choose-from-a-list-that-stays-in-view), whose options take real focus and whose Home, End and typing find options, and [VirtualizedListbox](#choose-from-a-long-list), whose `onHighlight` reports each highlight with its index, so a caller loads the next page once the index is the last option's, as upstream's `onEnd` does. Choosing the highlighted option is each component's, where upstream leaves it to the caller. Upstream's filter function, which scores each option and hides those scoring 0, is the caller's own in Exact: it works its options out from the query that `onQueryChange` reports, scored, filtered and sorted best first with `sortBy(…, score, "desc")`, and passes them to Combobox with `filter="none"`, which shows them as given.
 
 ```contract
-use ListboxOption, VirtualizedListbox from "exact-ui-sdk/listbox"
+use ListboxOption, VirtualizedListbox from "@k3th3r/exact-ui-sdk/listbox"
 
 fn items(count: number): ListboxOption[] = range(count).map(i => ListboxOption(value=`item-${i}`, label=`Item ${i + 1}`, disabled=false, group=""))
 
@@ -1457,7 +1457,7 @@ Not implemented in `createInlineEdit`:
 `Pagination` is a navigation landmark named by `label` holding a list of the pages around the current one, as native buttons, between First and Previous steps before them and Next and Last steps after, each step a button named by its label (`firstLabel`, `previousLabel`, `nextLabel`, `lastLabel`) showing «, ‹, › or », and each gap an ellipsis hidden from assistive technology. The caller keeps the page: `page` is the current page, brought within 1 and `pageCount` as upstream's `clampPage` does, and the current page's button says so with `aria-current="page"`. A press on a page or a step, by a click, a tap, Enter or Space, calls `onChange(page, reason)` once with the page it goes to and why, `item-press`, `previous-press`, `next-press`, `first-press` or `last-press`, as upstream's reasons are; the caller moves there by setting `page`, or refuses the change by leaving `page` as it is. A press on the current page, on a step at its end or on any part while `disabled` calls nothing. A step at its end says it is disabled with `aria-disabled` and stays in the Tab order, and `disabled` makes every page and step say so, while the caller can still set `page`. A step whose label is `""` is left out, so `firstLabel=""` and `lastLabel=""` give Previous and Next alone.
 
 ```contract
-use Pagination from "exact-ui-sdk/pagination"
+use Pagination from "@k3th3r/exact-ui-sdk/pagination"
 
 component Results
   state page = 1
@@ -1472,7 +1472,7 @@ The pages shown are upstream's `paginationRange`, which `paginationRange(page, p
 `UncontrolledPagination` takes Pagination's props with `defaultPage` in place of `page`: it keeps its page itself, starting on `defaultPage` as it mounts, as upstream's uncontrolled pagination does, and on each press it moves to the page and then calls `onChange(page, reason)`, which can't refuse it. `PaginationLinks` takes Pagination's props and `hrefPrefix`, and renders its pages and steps as links to `<hrefPrefix><page>`, as upstream's `getHref` does, so a page opens in a new tab with a modifier key or the middle button, which calls nothing and leaves the page as it is. Exact makes a link with a press the app's own navigation: a plain click, a tap or Enter calls `onChange` and the browser follows nothing, so the caller moves its router to the page, `nav = push(nav, …)`, or refuses by doing nothing. A step at its end, and every part while `disabled`, is a `text` with the `link` role, `aria-disabled` and no `href`, out of the Tab order, as upstream's link loses its `href`; when a focused step link becomes disabled, Chromium moves focus to the element that replaces it, and WebKit 2388 leaves focus on the page.
 
 ```contract
-use PaginationLinks from "exact-ui-sdk/pagination"
+use PaginationLinks from "@k3th3r/exact-ui-sdk/pagination"
 
 component SearchPages
   props
@@ -1502,7 +1502,7 @@ Not implemented in `Pagination`:
 `Tree` is a `tree` named by `label`, holding a `treeitem` for each of its `items` that shows: a top-level item, or one whose ancestors are all in `expanded`. A Contract shape cannot hold itself, so a tree's items are not nested data as upstream's are but its outline: every item in reading order, parents before their children, each with its `level` from 1, as upstream's `visibleTreeRows` lists them and its tree reorder reads them. An item is a branch when the item after it is deeper, or when its `branch` is true, for a branch whose children are not known yet; give every top-level item level 1, let each level rise by at most one from the item before it, give items distinct values, and make each value well-formed text, which `encodeURIComponent` takes, since the IDs and `visibleTreeRows` encode values with it. Each item shows an indicator when it is a branch, a checkbox with `checkable`, and its `label`, which is a link to its `href` when that is not empty. The caller owns `value`, `expanded` and `checked`, and hears their changes in `onValueChange(value)`, `onExpandedChange(expanded)` and `onCheckedChange(checked)`, so a caller that keeps the old lists refuses the change; `onAction(item)` hears an item pressed or Enter on it, after its selection and expansion.
 
 ```contract
-use Tree, TreeItem from "exact-ui-sdk"
+use Tree, TreeItem from "@k3th3r/exact-ui-sdk"
 
 component Files
   props
@@ -1557,8 +1557,8 @@ Not implemented in `Tree`:
 [tree-collection.contract](tree-collection.contract) is upstream's `createTreeCollection` as a value. `createTreeCollection(nodes)` takes `TreeNode`s, each a `key`, its `parent` (`none` at the top) and `branch`, true for an empty folder or children loaded later, and answers a `TreeCollection`. The first node of each key counts, children may come before their parent, and a node whose parent the collection doesn't hold sits at the top. `treeCollectionParent`, `treeCollectionChildren` (`none` for the top level), `treeCollectionLevel` and `treeCollectionPosition`, both counted from one as `aria-level`, `aria-posinset` and `aria-setsize` count, `treeCollectionAncestors` from the outermost in, `treeCollectionDescendants`, `treeCollectionIsBranch`, `treeCollectionHas`, `treeCollectionSize` and `treeCollectionKeys`, every key in tree order, read it, and `treeCollectionVisible(collection, expanded)` lists the keys whose ancestors are all expanded. An unknown key answers no parent, no children, level 1 and place 0 of 0. The collection's `outline` is the same tree as [Tree](#browse-items-in-a-tree) takes it, every node in tree order with its level, so it renders a `Tree` and goes to `treeCheckedStates` and `toggleTreeChecked` as it is.
 
 ```contract
-use Tree from "exact-ui-sdk/tree"
-use TreeNode, createTreeCollection, treeCollectionLevel, treeCollectionVisible from "exact-ui-sdk/tree-collection"
+use Tree from "@k3th3r/exact-ui-sdk/tree"
+use TreeNode, createTreeCollection, treeCollectionLevel, treeCollectionVisible from "@k3th3r/exact-ui-sdk/tree-collection"
 
 fn node(key: string, parent: string, branch: bool): TreeNode = TreeNode(key=key, parent=(parent == "" ? none : some(parent)), branch=branch)
 
@@ -1602,7 +1602,7 @@ Not implemented in `treeFromPaths`:
 `Waterfall` shows a trace or a page's requests as rows of spans on one time axis, as upstream's `Waterfall` does: a WAI-ARIA `treegrid` named by its `label`, holding a `row` for each span that shows, with a `rowheader` naming the span, a `gridcell` for each of the caller's cells and a `gridcell` holding the span's bar. Upstream's Waterfall is this trace waterfall, not a masonry layout. A Contract shape cannot hold itself, so the spans are not nested data as upstream's are but their outline, as `Tree`'s items are: every `WaterfallItem` in reading order, parents before their children, each with its `level` from 1. A span is a branch when the span after it is deeper, or when its `branch` is true, as upstream's is when it has `children`, even none. Give every top-level span level 1, let each level rise by at most one from the span before it, and give spans distinct values.
 
 ```contract
-use Waterfall, WaterfallAxis, WaterfallHeaderRow, WaterfallItem, WaterfallMark, waterfallFormat, waterfallRange from "exact-ui-sdk/waterfall"
+use Waterfall, WaterfallAxis, WaterfallHeaderRow, WaterfallItem, WaterfallMark, waterfallFormat, waterfallRange from "@k3th3r/exact-ui-sdk/waterfall"
 
 component Requests
   state spans = [WaterfallItem(value="document", label="GET /", start=0, duration=1000, level=1, branch=false, cells=["200"], barLabel=""), WaterfallItem(value="styles", label="GET /app.css", start=120, duration=340, level=2, branch=false, cells=["200"], barLabel=""), WaterfallItem(value="font", label="GET /font.woff2", start=1000, duration=1000, level=1, branch=false, cells=["200"], barLabel="")]
@@ -1665,7 +1665,7 @@ Not implemented in `Waterfall`:
 `Combobox` is a text input that narrows a list of options as someone types, for choosing one option or, with `multiple`, several, as upstream's `Combobox` is. The input has the `combobox` role and is named by its visible `Label`; it says whether its list is expanded, controls the list, a `listbox` named by the same label, and, while the list is open, names the highlighted option with `aria-activedescendant`, so focus stays in the input while the arrow keys move the highlight. Each `ComboboxOption` is an `option` named by its `label` that says whether it is selected, and a disabled option, or any option a full `maxSelected` blocks, has `aria-disabled`; `indicator`, such as `"✓"`, shows beside each selected option, hidden from the accessibility tree. Options that share a `group` sit in a `group` named by its `ListboxGroup` label, as in `Listbox`, and a group with no match hides while filtering. While nothing matches, `empty` shows in a `status` region in the list.
 
 ```contract
-use Combobox, ComboboxOption from "exact-ui-sdk"
+use Combobox, ComboboxOption from "@k3th3r/exact-ui-sdk"
 
 component ShipTo
   props
@@ -1754,7 +1754,7 @@ Not implemented in `Combobox`:
 `Autocomplete` is a text field with suggestions, as upstream's `Autocomplete` is: the text is the value, and a suggestion only fills it in, so any text is valid. The field has the `combobox` role and is named by its visible `Label`, and its suggestions are a `listbox` named by the same label, in the same top-layer list as `Combobox`'s, with the same keys, pointer, groups, empty message, trigger, Clear button, placement, IDs and supported input; the highlighted suggestion is the selected one, as the APG's list autocomplete marks it.
 
 ```contract
-use Autocomplete, ComboboxOption from "exact-ui-sdk"
+use Autocomplete, ComboboxOption from "@k3th3r/exact-ui-sdk"
 
 component FruitSearch
   props
@@ -1824,8 +1824,8 @@ Not implemented in `Autocomplete`:
 MovieSearch below serves a `Combobox` with `filter="none"` from a data source, `searchMovies`, as upstream's movie search does. A task gated on `waiting` and keyed by the text waits out the pause with `after(200, …)`, typing again starting it afresh. The request is a newest-wins mutation, so a newer send drops the reply of the one before, and `typed` sets the mutation to `none` when new text stops the load running, which drops its reply too, as upstream aborts it; `then` hands each reply to `asyncOptionsLoaded`, the reply naming the load it answers, and a task keyed on `failed(searched)` hands a failure to `asyncOptionsFailed`. A resource asked with `movies` does not serve here: a `change` task keyed on its answer that lands the answer in `movies` is refused (`analyze-change-cycle`), since that action writes what the resource is asked with. The status line says what the options are, loading, failed or how many, in a polite `status` region, so a screen reader hears each change once, as upstream's movie search puts its status in one; the combobox's own empty message is left empty, since it would say the same while the list is open with nothing in it. Try again and More movies keep focus in the field, `retainFocus`, so the list stays open, and sit above it, where the list does not cover them. Someone using the keyboard reaches them by Shift+Tab, which closes the list, and Combobox then puts its text back to the chosen option's, empty while none is chosen; `typed` keeps the last search for empty text, its status, options and buttons, so the button is still there when focus arrives, and either button puts focus back in the field, which a press there leaves where it was:
 
 ```contract
-use AsyncOptions, asyncOptions, asyncOptionsFailed, asyncOptionsFire, asyncOptionsLoadMore, asyncOptionsLoaded, asyncOptionsReload, asyncOptionsSetQuery from "exact-ui-sdk/async-options"
-use Combobox, ComboboxOption from "exact-ui-sdk/combobox"
+use AsyncOptions, asyncOptions, asyncOptionsFailed, asyncOptionsFire, asyncOptionsLoadMore, asyncOptionsLoaded, asyncOptionsReload, asyncOptionsSetQuery from "@k3th3r/exact-ui-sdk/async-options"
+use Combobox, ComboboxOption from "@k3th3r/exact-ui-sdk/combobox"
 
 shape MoviePage
   ask: number
@@ -1901,7 +1901,7 @@ Not implemented in `@ui-sdk/core/async-options`:
 `Command` is a search field over a list of commands that stays open, for a command palette or a launcher, as upstream's `Command` is. The field is a `combobox` named by `label` through `aria-label`, which always says it is expanded and controls the list, a `listbox` named by the same label rather than by the text typed. Focus stays in the field while the keys move a highlight, which the field names with `aria-activedescendant` and which is the list's selected option, as the APG's list autocomplete marks it. Each `CommandItem` is an `option` named by its `label`, and a disabled command has `aria-disabled`. Commands that share a `group` sit together in a `group` named by its `ListboxGroup` label, and a line hidden from the accessibility tree divides each section from the one before it. While nothing matches, `empty` shows in a `status` region.
 
 ```contract
-use Command, CommandItem, Dialog, DialogTrigger, ListboxGroup from "exact-ui-sdk"
+use Command, CommandItem, Dialog, DialogTrigger, ListboxGroup from "@k3th3r/exact-ui-sdk"
 
 component Palette
   props
@@ -1990,7 +1990,7 @@ Not implemented in `matchRanges`:
 `TriggerMenu` is a text field that suggests what to insert after a trigger, such as `@` for people, `/` for commands or `#` for channels, as upstream's `TriggerMenu` is. The field is a `textarea` with `multiline`, which stays a textbox, says it has a `listbox` popup and controls the list while it is open, or else an `input` with the `combobox` role, which says whether its list is expanded; either is named by its visible `Label`. The list is a `listbox` named by the same label, in a manual popover, and each `TriggerMenuItem` is an `option` named by its label, the highlighted one selected; items that share a `group` sit in a `group` named by its `ListboxGroup` label.
 
 ```contract
-use ListboxGroup, TriggerMenu, TriggerMenuItem, TriggerRule from "exact-ui-sdk"
+use ListboxGroup, TriggerMenu, TriggerMenuItem, TriggerRule from "@k3th3r/exact-ui-sdk"
 
 component Composer
   props
@@ -2064,8 +2064,8 @@ Not implemented in `TriggerMenu`:
 `TokenInput` is upstream's Token Input: a text field that holds tokens alongside the text, such as the files attached to a prompt, each of which moves, deletes and copies as one piece. It is Exact's Markdown editor, a `textarea` with `markup="markdown"`, which the web draws as a `textbox` with `aria-multiline`, its `placeholder` as `aria-placeholder`, named by its visible `Label`, as upstream's editor is. Its value is the text upstream's default codec writes, `[@label](type:value)` for a token and the text around it as it is, so `Summarize [@a.ts](file:src/a.ts) please` holds one file token; that is what upstream's form submits and its clipboard carries. Each token is one of Exact's inline atoms: a pill showing its label, named by its label and its type, `a.ts file`, which a caret never enters. `TokenInputMenu` is the same field with a [Trigger Menu](#suggest-text-after-a-trigger) inside it, as upstream composes them: typing a trigger such as `@` lists the items for that trigger, and choosing one inserts it as a token and a space. `UncontrolledTokenInput` keeps its own value, starting at `defaultValue`.
 
 ```contract
-use TokenInput, TokenInputMenu, TokenTrigger, UncontrolledTokenInput from "exact-ui-sdk/token-input"
-use TriggerMenuItem, TriggerRule from "exact-ui-sdk/trigger-menu"
+use TokenInput, TokenInputMenu, TokenTrigger, UncontrolledTokenInput from "@k3th3r/exact-ui-sdk/token-input"
+use TriggerMenuItem, TriggerRule from "@k3th3r/exact-ui-sdk/trigger-menu"
 
 component Composer
   state prompt = "Summarize [@a.ts](file:src/a.ts) please"
@@ -2140,7 +2140,7 @@ Not implemented in `TokenInputMenu`, beyond those of `TokenInput` and `TriggerMe
 `Checkbox` is a native checkbox named by its own `label`, beside it, and described by its `hint` and then its `error`, as a `Field` describes its input; an error also marks it invalid. A click or tap on the box, Space while it has focus, or a press on its label toggles it, and a press on the label also focuses it; Enter toggles nothing. The caller owns `checked` and receives each change in `onChange`. A caller that keeps the old value keeps the box as it was: Exact puts a native checkbox's state back when its bound value does not change, in Chromium and WebKit 2388 alike. `disabled` disables the box, which is then no Tab stop and ignores presses, and its label becomes plain text that moves no focus.
 
 ```contract
-use Checkbox from "exact-ui-sdk"
+use Checkbox from "@k3th3r/exact-ui-sdk"
 
 component Terms
   props
@@ -2154,7 +2154,7 @@ component Terms
 `CheckboxGroup` keeps one list of checked values: a `group` named by its visible `label` and described by its `hint`, with one native checkbox for each `CheckboxOption`, named by the option's label and described by its description when it has one. A press on an option, on its label or Space on it reports through `onChange` the value with that option added or removed, in the order of `options`, followed by any value no option has, as upstream's group orders its value. With `parentLabel` set, a parent checkbox comes first: it is checked while every option is checked; a press on it checks every enabled option, or unchecks every enabled one once they are all checked, and a disabled option keeps its state either way. It points at the options with `aria-controls` and has no value of its own. `disabled` disables every checkbox in the group, the parent included, and marks the group itself `aria-disabled`, and an option's `disabled` disables that checkbox alone. A press that would leave the value as it is reports nothing. As with `Checkbox`, a caller that keeps the old value keeps every box as it was.
 
 ```contract
-use CheckboxGroup, CheckboxOption from "exact-ui-sdk"
+use CheckboxGroup, CheckboxOption from "@k3th3r/exact-ui-sdk"
 
 component Toppings
   props
@@ -2192,7 +2192,7 @@ Not implemented in `Checkbox`:
 `Switch` is a native switch, `input type="checkbox" switch`, which Exact gives the `switch` role, named by its own `label` beside it and described by its `hint` and `error` as a `Checkbox` is. A click or tap on it, Space while it has focus, or a press on its label turns it on or off, and a press on the label also focuses it; Enter does nothing. The caller owns `checked` and receives each change in `onChange`; a caller that keeps the old value keeps the switch as it was, as with `Checkbox`. `disabled` disables it and makes its label plain text. On the web Exact draws the switch, its track and thumb, in Chromium and WebKit alike (`host/web/neutral.css` at the Exact pin), except in a route presented as a modal sheet (`navigationPresentation="modal"`), where Exact draws it as a checkbox before its label; this package's `Dialog` is not such a sheet. Under forced colours it is the browser's own control.
 
 ```contract
-use Switch from "exact-ui-sdk"
+use Switch from "@k3th3r/exact-ui-sdk"
 
 component Connectivity
   props
@@ -2225,7 +2225,7 @@ Not implemented in `Switch`:
 `ToggleGroup` is a `group` named by `label` holding one toggle for each `ToggleItem`, named by its label. The caller owns `value`, the values of the pressed toggles, and receives each new value in `onValueChange`; a caller that keeps the old value refuses the change. Without `multiple`, a press makes the value that toggle alone, and a press on the pressed toggle empties it unless `deselectable` is false, which keeps one toggle pressed once any is. With `multiple`, a press adds or removes its toggle, and the value lists the pressed toggles in the order the toggles appear, with values no toggle has kept at the end, as upstream's is. A disabled toggle, or every toggle of a `disabled` group, has `aria-disabled`, stays reachable with the arrow keys and ignores presses. `toggleGroupSet(value, multiple, order)` gives the value that upstream's controller's `setValue` sets: the first value alone without `multiple`, and with it the values in the order of `order`, the toggles' values, with values no toggle has kept at the end; the toggle corpus compares it with upstream's. Contract writes `aria-disabled="false"` on an enabled toggle, where upstream leaves it out.
 
 ```contract
-use Toggle, ToggleGroup, ToggleItem from "exact-ui-sdk"
+use Toggle, ToggleGroup, ToggleItem from "@k3th3r/exact-ui-sdk"
 
 component Formatting
   props
@@ -2265,7 +2265,7 @@ Not implemented in `Toggle`:
 `Toolbar` is a `toolbar` named by `label`, with its `aria-orientation`, holding one control for each `ToolbarItem`, in order: a `button` the caller hears in `onPress`, a `toggle`, a `link` to its `href`, a text `input` showing its `text` whose edits reach `onInput`, or a `separator`, which runs across the toolbar. Items that share a `group` sit together in a `group` named by the label its `ToolbarGroup` gives. A group whose `toggles` is `"single"` or `"multiple"` is a toggle group, and a press on one of its toggles reports the group's new value through `onValueChange(group, value)`, by `ToggleGroup`'s rules, its `deselectable` included; any other toggle reports its new state through `onPressedChange(item, pressed)`. The caller owns every `pressed` and every `text`, so a caller that keeps them refuses the change. A field shows its caller's `text`: after each edit the toolbar compares the field with the text its caller then holds, through the `input` that a `setRangeText` of nothing at the caret fires once the caller's action has committed, and writes the caller's text into the field with `setRangeText` when they differ, putting the caret at its end, so an edit the caller refuses leaves the old text and one it normalises shows the caller's form; an edit an input method is still composing is left as typed until the field's next edit. Items keep their elements, and so their focus, when the caller adds or removes other items beside them, since each group is keyed by its value and each run of items outside groups by the group that follows it; a group the caller adds or removes renders the run of items before it anew.
 
 ```contract
-use Toolbar, ToolbarGroup, ToolbarItem from "exact-ui-sdk"
+use Toolbar, ToolbarGroup, ToolbarItem from "@k3th3r/exact-ui-sdk"
 
 component EditorBar
   props
@@ -2315,7 +2315,7 @@ Not implemented in `Toolbar`:
 `Tabs` renders a `tablist` named by `label`, with one `tab` for each `TabsTab`, and its slot holds a `TabsPanel` for each tab. The caller owns `value` and receives each choice in `onChange`; `tabsSelected(tabs, value)` is the tab shown, `value` when it names an enabled tab and otherwise the first enabled one, so pass it to each panel as `selected`. Only the selected panel renders. Each tab's ID is `<id>-tab-<part>` and its panel's `<id>-panel-<part>`, where `<part>` is `idPart(value)` ([Make an ID from a value](#make-an-id-from-a-value)), so the value `100%` makes `members-tab-100%25` and `two words` makes `members-tab-two%20words`; a value with no `%` and no white space is its own part. The tab labels its panel. Only the selected tab names its panel in `aria-controls`, since only that panel is in the page; the others have an empty `aria-controls`, which Contract writes rather than leaving out. The keys are Exact's web host's: the tab list is one Tab stop, the selected tab, and the arrow keys move focus along it, Left and Right (mirrored right to left), or Up and Down with `orientation="vertical"`, wrapping at both ends, with Home and End to the ends. With `activation="automatic"` a tab that takes focus is selected, as upstream selects on the arrow keys, and a pointer press that focuses a tab asks once, for the press, so each choice reaches `onChange` once, refused or not; with `"manual"` the arrow keys only move focus and Enter or Space selects. A disabled tab has `aria-disabled`, and a press on it does nothing; Exact's arrow keys pass over it, where upstream lets it take focus. Exact also moves focus on Shift with an arrow key, where upstream leaves an arrow key with a modifier to the browser; an arrow key with Alt is left to it. A panel with `tabStop` true is a Tab stop after the tab list; pass false for a panel that holds a control, so Tab goes to the control, as upstream decides by itself. Native hosts remain unverified.
 
 ```contract
-use Tabs, TabsPanel, TabsTab, tabsSelected from "exact-ui-sdk"
+use Tabs, TabsPanel, TabsTab, tabsSelected from "@k3th3r/exact-ui-sdk"
 
 component Members
   props
@@ -2356,7 +2356,7 @@ Not implemented in `Tabs`:
 `Collapsible` is a disclosure: a native button, its trigger, that shows and hides the panel its slot holds. The trigger shows `label`, says whether the panel is open through `aria-expanded`, and names the panel in `aria-controls` while the panel is in the page. A click or tap on the trigger, or Enter or Space while it has focus, reports the other state through `onOpenChange`, and focus stays on the trigger: the press focuses it, as upstream does because Safari does not focus a button it clicks. The caller owns `open`, so a caller that keeps the old value refuses the change, as upstream's canceled one, and any other control that changes `open` opens or closes it, as upstream's controller does. A closed panel leaves the page, so Tab skips what it holds and state kept by a component inside it starts again when it reopens; a field whose value the caller holds, as most do, reopens showing that value. With `keepMounted` the closed panel stays in the page as `display: none`, out of sight, out of the accessibility tree and out of the Tab order, and keeps what it holds; the display is the element's own inline style, so a page rule that sets the panel's display does not show it while it is closed unless the rule is `!important`, which shows it and puts what it holds back in the accessibility tree and the Tab order, where upstream's rule for its `hidden` panel still hides it. `disabled` stops the trigger from opening or closing the panel while it stays a Tab stop and reports `aria-disabled`, and the caller can still change `open`.
 
 ```contract
-use Collapsible, CollapsibleClose from "exact-ui-sdk"
+use Collapsible, CollapsibleClose from "@k3th3r/exact-ui-sdk"
 
 component Order
   props
@@ -2395,7 +2395,7 @@ Not implemented in `Collapsible`:
 `Accordion` holds the `AccordionItem`s its slot holds. Each item renders a heading at its `level` holding its trigger, a native button showing `label` that says whether its panel is open with `aria-expanded` and names the panel in `aria-controls` while the panel is in the page, and then its panel, a `region` labelled by the trigger that holds the item's slot. The caller owns the open items' values and hands every item the same `AccordionState`, the values with `multiple`, `collapsible`, `disabled` and `keepMounted`. A click or tap on a trigger, or Enter or Space while it has focus, reports the new values through the item's `onValueChange` and focuses the trigger, as upstream's does because Safari does not focus a button it clicks: without `multiple` opening an item closes the others and pressing the open one closes it; with `multiple` an opened item goes at the end of the values and a closed one leaves them. A caller that keeps the old values refuses the change, and any other control that changes them opens or closes items, as upstream's controller does.
 
 ```contract
-use Accordion, AccordionClose, AccordionItem, AccordionState from "exact-ui-sdk"
+use Accordion, AccordionClose, AccordionItem, AccordionState from "@k3th3r/exact-ui-sdk"
 
 component Questions
   props
@@ -2442,7 +2442,7 @@ Not implemented in `Accordion`:
 `Progress` draws a bar with the `progressbar` role, named by its visible `label` through `aria-labelledby`, with the value it shows beside the label and a track the indicator fills from its start, the right edge in a right-to-left layout. `value` is `some(n)` for a task under way and `none` while how far it has come is unknown, which makes the bar indeterminate. `min` and `max` bound it, and a `max` below `min` counts as `min`; a value outside them is clamped for the fill, the percentage and `aria-valuenow`. The bar carries `aria-valuemin`, `aria-valuemax`, `aria-valuenow` and `aria-valuetext`, which Exact writes on a drawn `role="progressbar"`, so all four are upstream's; an indeterminate bar has no `aria-valuenow`, and no `aria-valuetext` unless `valueLabel` gives one, so a screen reader announces it busy in its own words. The label and the shown value sit inside the bar, as upstream's parts do; ARIA makes a progress bar's content presentational, though Chrome still lists that text in its accessibility tree, and what a screen reader speaks is unverified.
 
 ```contract
-use Progress from "exact-ui-sdk"
+use Progress from "@k3th3r/exact-ui-sdk"
 
 component Upload
   props
@@ -2470,7 +2470,7 @@ Not implemented in `Progress`:
 `Meter` draws a reading within known bounds, such as storage used or a score, with the `meter` role, named by its visible `label` through `aria-labelledby`, with the value it shows beside the label and a track the indicator fills from its start, the right edge in a right-to-left layout. It is `Progress`'s bar for a value that is not a task's progress, as upstream builds both on one gauge: `value` is always a number, so there is no indeterminate state, and a value that is not a finite number reads as `min`. `min` and `max` bound it, a `max` below `min` counts as `min`, and a value outside them is clamped for the fill, the percentage and `aria-valuenow`. The meter carries `aria-valuemin`, `aria-valuemax`, `aria-valuenow` and `aria-valuetext`, which Chrome exposes as the meter's value and bounds. Upstream's meter has no low, high or optimum regions, so neither does this one; a caller that colours a reading by its region compares the value it holds.
 
 ```contract
-use Meter from "exact-ui-sdk/meter"
+use Meter from "@k3th3r/exact-ui-sdk/meter"
 
 component Storage
   props
@@ -2495,7 +2495,7 @@ Not implemented in `Meter`:
 `Timeline` shows `events`, a list of `TimelineEvent`s, as a list named by `label` with one list item for each event: a marker and a connector to the next event, both hidden from assistive technology, its `title`, its `time`, its `description` and, when `linkHref` is not `""`, one link showing `linkLabel`. Each event is named by its title and described by its time and its description, as upstream's are, pointing at its title, time and description parts whether or not they hold text, so it writes no empty reference: an event without a title is named by nothing, and one without a time or description is described by what it has, and its `status`, `"complete"`, `"current"`, `"upcoming"` or `""`, shows in its marker, filled once complete or current and hollow while upcoming; the current event says it is the current step with `aria-current="step"`. The connector is drawn after every event but the last, so it follows the events as they are added or change places. The events are one Tab stop, as upstream's roving focus is: Tab reaches the current event until focus has been inside the timeline, then the event focused last, and then the link inside it, if any. On an event, ArrowDown and ArrowUp move between events in a vertical timeline and ArrowRight and ArrowLeft in a horizontal one, mirrored when `direction` is `"rtl"`, Home and End move to the first and last events, and `loop` true wraps from either end; a key with Alt, Control, Meta or Shift is left to the browser, and keys on the link inside an event are the link's.
 
 ```contract
-use Timeline, TimelineEvent from "exact-ui-sdk/timeline"
+use Timeline, TimelineEvent from "@k3th3r/exact-ui-sdk/timeline"
 
 component OrderHistory
   view
@@ -2526,7 +2526,7 @@ Not implemented in `Timeline`:
 `Carousel` shows one page of slides at a time in a native scroller with CSS scroll snap, as upstream's `Carousel` does: `CarouselViewport` is the scroller, each `CarouselItem` one slide holding the caller's content, `CarouselPrevious` and `CarouselNext` the buttons that page it, and `CarouselIndicatorGroup` with one `CarouselIndicator` for each page its tablist. `LoopCarouselViewport` is the viewport of a carousel that goes round, seamlessly, by laying its slides out again with CSS `order`; `RotatingCarousel`, `CarouselPlayToggle` and `CarouselRotation` add rotation. Each is a component of its own, so a carousel without them carries none of their code. Contract slots do not forward, so the parts cannot share their state among themselves: the caller keeps the carousel as a `CarouselValue` record, made by `carouselValue`, passes it to every part, and keeps each new record they hand back.
 
 ```contract
-use Carousel, CarouselChange, CarouselIndicator, CarouselIndicatorGroup, CarouselItem, CarouselNext, CarouselPrevious, CarouselValue, CarouselViewport, carouselValue from "exact-ui-sdk/carousel"
+use Carousel, CarouselChange, CarouselIndicator, CarouselIndicatorGroup, CarouselItem, CarouselNext, CarouselPrevious, CarouselValue, CarouselViewport, carouselValue from "@k3th3r/exact-ui-sdk/carousel"
 
 component Featured
   state featured: CarouselValue = CarouselValue(carouselValue("featured", 5), align="center")
@@ -2599,7 +2599,7 @@ Not implemented in `Carousel`:
 `Separator` draws a hairline in Exact's separator colour between groups of content: across its column, or with `orientation="vertical"` down its row at the row's full height. It has the `separator` role and its `aria-orientation`, and it never takes focus, so Tab passes it. With `decorative` it is a line alone, `role="none"` with no `aria-orientation`, which assistive technology skips; use it only where the content around it already says the groups are apart, such as the word "or" between two ways to sign in.
 
 ```contract
-use Separator from "exact-ui-sdk"
+use Separator from "@k3th3r/exact-ui-sdk"
 
 component Links
   view
@@ -2621,7 +2621,7 @@ Not implemented in `Separator`:
 `Resizable` lays a group of panels out in a row, or a column when its `orientation` is `"vertical"`, as upstream's `Resizable` does: each `ResizablePanel` is one panel, holding the caller's content, and each `ResizableHandle` between two panels is a drawn `separator` that moves the edge between them with the pointer and with the keys of the WAI-ARIA window splitter. `CollapsibleResizableHandle` is the same handle that also collapses and restores a collapsible panel beside it with Enter or a double-click; it is a component of its own so that a group without collapsing carries none of that code. Contract slots do not forward, so the parts cannot share a layout among themselves: the caller keeps the group as a `ResizableGroup` record, made by `resizableGroup`, passes it to every part, and keeps each new record they hand back.
 
 ```contract
-use CollapsibleResizableHandle, Resizable, ResizableGroup, ResizableHandle, ResizablePanel, ResizablePanelSpec, resizableGroup from "exact-ui-sdk/resizable"
+use CollapsibleResizableHandle, Resizable, ResizableGroup, ResizableHandle, ResizablePanel, ResizablePanelSpec, resizableGroup from "@k3th3r/exact-ui-sdk/resizable"
 
 component Editor
   state group = resizableGroup("editor", [ResizablePanelSpec(id="files", defaultSize="25", minSize="15", maxSize="40", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="code", defaultSize="", minSize="30", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="outline", defaultSize="", minSize="120px", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10)
@@ -2683,7 +2683,7 @@ Not implemented in `Resizable`:
 `ScrollArea` is a native scroll container with a scrollbar of its own drawn over its edge, as upstream's `ScrollArea` is: its viewport is a `region` named by `label`, holding the component's content, and the browser still does the scrolling, so the wheel, touch, keys and find in page scroll it as they would any scroller. `height` sizes it and the content scrolls inside. Its native scrollbar is hidden with `scrollbar-width: none`, and its own vertical scrollbar, hidden from assistive technology with its thumb, sits along its right edge, or its left one when `direction` is `"rtl"`. `HorizontalScrollArea` is the same area with a scrollbar along its bottom edge for content wider than it, such as a row of swatches, whose content grows as wide as it needs instead of wrapping; `BothAxesScrollArea` has both scrollbars, each stopping short of the corner where they meet while both show, which a corner box hidden from assistive technology fills. `StickyScrollArea` is a vertical area that keeps its end in view as its content grows, like a chat or streamed output, upstream's `stickToEnd`, with a jump button labelled `jumpLabel`, `""` for none, upstream's `ScrollAreaScrollToEnd`.
 
 ```contract
-use BothAxesScrollArea, HorizontalScrollArea, ScrollArea, StickyScrollArea from "exact-ui-sdk/scroll-area"
+use BothAxesScrollArea, HorizontalScrollArea, ScrollArea, StickyScrollArea from "@k3th3r/exact-ui-sdk/scroll-area"
 
 component Inbox
   props
@@ -2760,7 +2760,7 @@ Not implemented in `HorizontalScrollArea` and `BothAxesScrollArea`, beyond those
 `ToastRegion` runs the queue's clock and reports each step through `onChange`: while a toast counts down or an announcement waits (`toastRunning`) it ticks every frame, as `after` takes only a literal number, and expires the toasts and writes the announcements that `toastDue` says are due, through `toastExpire`; it tells the queue whether the window has focus and the page is visible, from `exactPage()`, through `toastAway`; and it shows itself in the top layer once, as it mounts. So it is used outside any `for` over data (`type-child-resource`), and the caller writes no task for it. Render one region per queue: Exact keeps a covered screen or a hidden tab mounted, so a region in each tab on one queue runs two clocks and repeats the toasts' IDs. A region that mounts again clears the hover and focus its last instance left in the queue, keeping each toast's remaining time and the page-away pause, so a toast its old instance paused under the pointer runs again. The region expires a toast in its own frame task: in one probe at Exact c7111804 an app frame task that read `toastHas` at a toast's deadline still saw it, the region expiring it later that frame, so an app reading the queue at a deadline may see a toast one frame longer than the region shows it. Its clock runs only while the region is mounted, so keep it mounted while its toasts should count down: a region that mounts again closes at once a toast whose time ran out while it was gone, through the time its mount hands `toastElapse`, before the clock moves and without waiting for a frame; its first render still holds that toast for one commit, which a mutation watcher in the page saw inserted before that report removed it. `now` is always `performanceNow()`.
 
 ```contract
-use Toast, ToastQueue, ToastRegion, toastAdd, toastQueue from "exact-ui-sdk"
+use Toast, ToastQueue, ToastRegion, toastAdd, toastQueue from "@k3th3r/exact-ui-sdk"
 
 component App
   state toasts = toastQueue(3)
@@ -2814,7 +2814,7 @@ Not implemented in `@ui-sdk/core/overlays`:
 `announce(announcer, text, priority, now)` asks screen readers to read `text`, politely once they are idle, or at once with `"assertive"`, as upstream's `announce` does. The caller keeps an `Announcer` from `announcer()` in its state. `Announcements` renders its two visually hidden live regions, a polite `status` and an assertive `alert`, both atomic. They are there from the first render, which is what upstream's `prepareAnnouncements` makes sure of. `announce` empties that priority's region and writes the text 100 ms later, so the same text twice is read twice. A newer text at the same priority replaces one still waiting and starts the 100 ms again, and an empty text changes nothing. `Announcements` runs the clock, as `ToastRegion` does: while a text waits (`announcing`) it ticks every frame and reports through `onChange` the announcer with what `announceDue` says is due written by `announceWrite`. So it is used outside any `for` over data (`type-child-resource`), and the caller writes no task for it. `now` is always `performanceNow()`.
 
 ```contract
-use Announcements, Announcer, announce, announcer from "exact-ui-sdk"
+use Announcements, Announcer, announce, announcer from "@k3th3r/exact-ui-sdk"
 
 component App
   state said = announcer()
@@ -2866,7 +2866,7 @@ The root binds `onSay` to an action that calls `announce(said, text, (error ? "a
 `FocusRecoveryPart` wraps each part that may leave the page while it holds focus, such as a row, and keeps the caller's `FocusRecovery`, from `focusRecovery()`, naming the part that holds focus. `ids` lists the IDs of the part's own elements that take focus. Focus entering the part reports through `onChange` that the part holds focus, focus leaving it reports that none does, and focus moving between two elements in `ids` reports nothing. A Contract focus handler learns only the other element's ID, not whether the part contains it, so a move between an element in `ids` and one of the part's elements left out of it reports that focus left and came back. Any string is a key, `""` included; give each part its own. FocusRecoveryPart keeps no task of its own that watches its key, so a part whose key changes while it holds focus stays the holder under its old key. A `change` task keyed on a prop, as TooltipGroup keys one, would watch it, but a component with a task is refused under a `for` over data (`type-child-resource`), where parts render as rows: the action that changes the key calls `focusRekey(recovery, from, to)`. If the change also gives the part's `for` item a new `key`, Exact renders that item anew and its focused control loses focus, so that action also calls `focus(id)` with the replacement control's ID. In the action that removes a part, `focusHeld(recovery, key)` says whether that part holds focus. If it does, call `focus(id)` with the element to focus instead, as upstream's `fallback` chooses one. `focusReplacement(keys, key)` picks the part that takes its place in `keys`, the parts before the removal, or else the new last part, and gives `none` when no part remains. `focus(id)` runs after the render that removes the part. When focus moved elsewhere first, `focusHeld` is false and focus stays where it is.
 
 ```contract
-use FocusRecovery, FocusRecoveryPart, focusHeld, focusRecovery, focusReplacement from "exact-ui-sdk"
+use FocusRecovery, FocusRecoveryPart, focusHeld, focusRecovery, focusReplacement from "@k3th3r/exact-ui-sdk"
 
 component Devices
   state sessions = ["laptop", "phone", "tablet"]
@@ -2912,7 +2912,7 @@ Not implemented in `keepFocus`:
 [roving.contract](roving.contract) gives a group one tab stop and moves focus between its items with the arrow keys, Home and End, as upstream's `createRovingFocus` does. The group's items are the caller's data, one `RovingItem` each, with its `key`, whether it is `disabled` (it can still take focus, but the stop goes to an enabled item first), `focusable` (an item that can't take focus is skipped) and `preferred` (the selected tab or the checked radio). `rovingStop(items, remembered)` is the item with the stop: the remembered one while it can take focus, else the first preferred enabled one, else the first enabled one, else the first, else `""`. `rovingKey(items, from, key, orientation, rtl, loop, alt, mod)` is where a key moves focus from the item `from`, or `""` for a key the group leaves alone: `orientation` is `"vertical"` for Up and Down, `"horizontal"` for Left and Right, swapped when `rtl`, or `"both"` for all four, `loop` wraps past either end, and Alt, Control or Command leaves every key alone. A caller that wants another shape, such as a grid or a page turn, works its target out itself and moves focus the same way.
 
 ```contract
-use RovingItem, rovingKey, rovingStop from "exact-ui-sdk/roving"
+use RovingItem, rovingKey, rovingStop from "@k3th3r/exact-ui-sdk/roving"
 
 component Tags
   props
@@ -2949,7 +2949,7 @@ Not implemented in `createRovingFocus`:
 [spatial.contract](spatial.contract) moves focus to the nearest item on screen in an arrow's direction, as upstream's `spatialMove` does, for a board of cards placed anywhere, a ring of actions or a dashboard. `spatialMove(key, e, from, items)` takes each item's key and its box, a `SpatialItem` with a `SpatialRect`, and gives the key to focus, or `none` to leave the key alone: an arrow goes to the nearest box in its direction, Home and End to the first and last item, and Alt, Control or Command with any key does nothing. Directions are as drawn, so Left is left in either reading direction. Read the boxes in the key's action with `frame(id)`, which `spatialRectOf` turns into a `SpatialRect`:
 
 ```contract
-use SpatialItem, spatialMove, spatialRectOf from "exact-ui-sdk/spatial"
+use SpatialItem, spatialMove, spatialRectOf from "@k3th3r/exact-ui-sdk/spatial"
 
 shape Card
   name: string
@@ -2983,7 +2983,7 @@ Not implemented in `spatialMove`:
 [grid-focus.contract](grid-focus.contract) gives a grid one tab stop and moves it by row and column, as upstream's `createGridFocus` does. A `GridCell` is a zero-based `row` and `col`. `gridKey(active, key, e, rtl, rows, cols, pageSize, disabled)` answers a key pressed in the grid with a `GridMove`: `handled` when the key is the grid's, so the caller prevents its default, and `moves` with the cell `to` focus when that cell can take it, and `shift` when Shift was held, so a grid can extend a range from its anchor. `active` is `none` before the grid is entered, and the keys then start from `gridFirst(rows, cols, disabled)`, the first cell that isn't disabled, row by row, which also has the tab stop until then. Arrows move a cell, past disabled cells and with Left and Right swapped when `rtl`; Home and End go to the row's ends, and with Control or Command to the first cell of the first column and the last of the last column that can take focus; Page Up and Page Down move `pageSize` rows; Alt leaves every key alone.
 
 ```contract
-use GridCell, gridCell, gridFirst, gridKey, gridTabIndex from "exact-ui-sdk/grid-focus"
+use GridCell, gridCell, gridFirst, gridKey, gridTabIndex from "@k3th3r/exact-ui-sdk/grid-focus"
 
 component Seats
   props
@@ -3027,7 +3027,7 @@ Upstream's `byCell` lets a move notify only the cell it leaves and the one it la
 [selection.contract](selection.contract) is upstream's `createSelection` as values: choosing one item, toggling one, a Shift range from an anchor and selecting everything, over a value of keys the caller owns. Keep a `SelectionState` from `selectionFresh()` beside the value. Each call takes the value and that state and answers a `SelectionStep`: the `value` to ask for, the `selection` to keep, and `changed`, whether to ask at all, since upstream asks for no change that keeps the keys as they are. `selectionChoose(value, selection, key, locked)` selects only `key`; `selectionToggle(value, selection, key, multiple, locked)` adds or removes it, and in single mode chooses it or clears it; `selectionExtend(value, selection, key, from, additive, multiple, order, locked)` selects from the anchor to `key` in `order`, keeping what was selected when the anchor was set unless `additive` is false, starting at `from`, the item focus was on, when there is no anchor, and in single mode chooses `key`; `selectionToggleAll(value, selection, multiple, order, locked)` selects every key in `order` that isn't `locked`, or clears them once they all are, and leaves the locked ones as they were. `locked` lists the keys that can't be chosen, toggled or added to a range. Every choice without Shift moves the anchor, and `selectionSetAnchor(selection, value, key)` moves it without selecting, for arrows that move focus alone, or clears it with `none`; `selectionAnchorKey(selection, value)` is the anchor's key.
 
 ```contract
-use SelectionState, SelectionStep, selectionChoose, selectionExtend, selectionFresh, selectionMarked, selectionToggle, selectionToggleAll from "exact-ui-sdk/selection"
+use SelectionState, SelectionStep, selectionChoose, selectionExtend, selectionFresh, selectionMarked, selectionToggle, selectionToggleAll from "@k3th3r/exact-ui-sdk/selection"
 
 component Files
   props
@@ -3080,7 +3080,7 @@ Not implemented in `createSelection`:
 [lasso.contract](lasso.contract) selects the items a rectangle drawn on a surface touches, as upstream's `createLasso` does. On the surface's `pointerdown`, when the press lands on the surface itself, start a `LassoDrag` with `lassoStart(x, y, pointerId, base, items, locked)`: the point from the surface's corner, the pointer, the keys Shift adds to (the selection, or none), and each item as a `LassoItem` from `lassoItem(key, left, top, width, height)`, its box from the surface's corner, read once with `frame()` as upstream reads each box once. On each `pointermove` of that pointer, `lassoPast(drag, x, y)` says whether it has moved 3 px either way, upstream's `dragThreshold`; from then on, keep `lassoMoved(drag)` and the `LassoDraft` of `lassoDraft(drag, x, y)`: the rectangle from the press to the pointer and the keys it touches, after the base, each once. `lassoTouched(draft, key)` marks an item the rectangle touches, for a `data-lassoed` highlight. On the lift, ask for the draft's keys once, and once the caller keeps them announce `lassoMessage(count)`, upstream's English text, or a text of the caller's own. Escape before the lift, wherever focus is, or a `pointercancel`, lets go and keeps the selection: while a rectangle is drawn the surface renders a hidden button with `aria-keyshortcuts="Escape"`, which Exact's web host presses for Escape wherever focus is in the page, unless a modal dialog the surface is not inside is open, as upstream's listens on the document during a drag, and which takes the key, so nothing around the surface hears it.
 
 ```contract
-use LassoDraft, LassoDrag, lassoDraft, lassoItem, lassoMoved, lassoPast, lassoStart, lassoTouched from "exact-ui-sdk/lasso"
+use LassoDraft, LassoDrag, lassoDraft, lassoItem, lassoMoved, lassoPast, lassoStart, lassoTouched from "@k3th3r/exact-ui-sdk/lasso"
 
 component Board
   props
@@ -3139,8 +3139,8 @@ Not implemented in `createLasso`:
 `cellRangeBounds(range, active)` is the selected rows and columns as `CellBounds`, inclusive from 0, the active cell's alone without a range, `none` before the grid is entered; `cellRangeContains(range, active, cell)` reads the same rule. `cellRangeAttrs(range, cell)` gives a cell's `selected`, for `aria-selected`, `marked` for `data-selected`, and `edge`, the sides of the range the cell sits on, such as `top left`, for `data-range-edge`. `cellRangeSelect(range, next, rows, cols)` selects a range from code, kept inside the grid, `cellRangeRows`, `cellRangeColumns` and `cellRangeAll` select whole rows, columns or every cell, and each answers a `CellRangeChange`, which changes nothing when the range is the same. On a cell's `pointerdown`, `cellRangePressed(range, active, cell, shift)` stretches the range from the active cell with Shift, with `prevent` saying to prevent the press's default so focus stays on the active cell, or makes the pressed cell active and starts a drag, and on each `pointermove` the cell under the pointer, from `elementFromPoint`, gives `cellRangePainted(range, start, hit)`.
 
 ```contract
-use GridCell, gridCell, gridFirst, gridTabIndex from "exact-ui-sdk/grid-focus"
-use CellRange, cellRangeAttrs, cellRangeKey, cellRangePainted, cellRangePressed from "exact-ui-sdk/cell-range"
+use GridCell, gridCell, gridFirst, gridTabIndex from "@k3th3r/exact-ui-sdk/grid-focus"
+use CellRange, cellRangeAttrs, cellRangeKey, cellRangePainted, cellRangePressed from "@k3th3r/exact-ui-sdk/cell-range"
 
 fn cellOf(hit: option<string>): option<GridCell> = match hit { case some(h) => (h.startsWith("cell-") ? some(gridCell(match parseNumber(match h.split("-").at(1) { case some(r) => r, case none => "" }) { case some(r) => r, case none => -1 }, match parseNumber(match h.split("-").at(2) { case some(c) => c, case none => "" }) { case some(c) => c, case none => -1 })) : none), case none => none }
 
@@ -3213,8 +3213,8 @@ Upstream's `byCellRange` lets a range change reach only the cells that join or l
 `cellRangeText(range, active, cells)` is the selected cells as text with tabs between cells and newlines between rows, quoting a value that holds a tab, a newline, a carriage return or a quote, as spreadsheets copy it; `cells` is the grid's values, a `string[]` a row. Write it to the clipboard with `copyText` in the grid's `copy` action, and in its `paste` action read the `ClipboardEvent`'s `text` with `textToCells(text)`, the rows of cells it holds, and write them into the grid from the range's top left cell, stopping at the grid's edges. `cellsToText(rows)` is the text of any rows, a whole sheet's say. Copy and paste work from the active cell and the range, so the grid keeps both: focus reaching a cell, by a press or the keyboard, makes it active, and a press with Shift stretches the range from it, as above.
 
 ```contract
-use CellBounds, CellRange, cellRangeBounds, cellRangePressed, cellRangeText, textToCells from "exact-ui-sdk/cell-range"
-use GridCell, gridCell from "exact-ui-sdk/grid-focus"
+use CellBounds, CellRange, cellRangeBounds, cellRangePressed, cellRangeText, textToCells from "@k3th3r/exact-ui-sdk/cell-range"
+use GridCell, gridCell from "@k3th3r/exact-ui-sdk/grid-focus"
 
 fn cellAt(rows: string[][], r: number, c: number): string = match rows.at(r) { case some(row) => (match row.at(c) { case some(v) => v, case none => "" }), case none => "" }
 fn widthAt(rows: string[][], r: number): number = match rows.at(r) { case some(row) => row.length, case none => 0 }
@@ -3265,7 +3265,7 @@ Not implemented in `textToCells`:
 [drag.contract](drag.contract) follows the pointer that pressed an element, as upstream's `bindDrag` does while the pointer stays in the window, as a value the component keeps in state. On the element's `pointerdown`, keep `dragPress(x, y, pointerId, pointerType, threshold, checked)`, a `DragPointer`: where the press was, and `threshold`, how far the pointer moves along either axis before the drag starts, `dragThreshold()` (3 px, upstream's) or 0 to start at once; `checked` is true when the component decides at the start, as upstream's `onStart` does, so the first move past the threshold is `dragStarts(d, x, y)` and the component may let the drag go there. Exact gives the moves to the element that heard the press wherever the pointer goes in the window (docs/contract-grammar.md, Pointer): the first move of a frame at once, then the latest of the rest at the next frame, or before the lift when it comes first, so a frame can bring two reports where upstream's `onMove` brings one, the latest, at the frame (DragHelpers); on each `pointermove` of the same pointer, `dragOwns(d, pointerId)`, `dragReaches(d, x, y)` says whether the drag has started or passes the threshold now, `dragMovementX` and `dragMovementY` the movement since the last report, and `dragFollowed(d, x, y)` is the `DragPointer` from then on, `dragged` once it has moved 3 px from the press, upstream's `isDrag`. A mouse move with no button held, `dragLost(pointerType, buttons)`, is a lift the page missed, which upstream also ends the drag at. While an element holds a pointer, Exact's web host hands it no other pointer's press, lift or cancel (DragHelpers), so a second finger or a pointer of another kind leaves its drag alone, as upstream's drag session refuses them, and the splitter, which one element holds, needs nothing more. Where each part hears its own presses, as a list's rows do, another pointer's press or cancel on another part reaches the component, so it asks `dragTakes(drag, pointerId, pointerType)` at a press, true when nothing is held, for the pointer it holds, and for a new mouse or pen press, which upstream also takes as a missed lift, and ends a drag at a `pointercancel` only for `dragOwns`. The lift is `pointerup`; an end that is not a lift, a cancel, the window's `blur`, the pointer leaving the window or a lost capture, comes to `pointercancel` (PointerEnds), so a drag binds both. Once the drag listens, `dragListens(d)`, Escape ends it as cancelled: while it does, the component renders a hidden button with `aria-keyshortcuts="Escape"`, as [Select with a rectangle](#select-with-a-rectangle) does, which takes the key wherever focus is, so nothing around it hears that Escape.
 
 ```contract
-use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragThreshold from "exact-ui-sdk/drag"
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
 
 component Splitter
   props
@@ -3333,9 +3333,9 @@ Not implemented in `bindDrag`:
 [reorder.contract](reorder.contract) is upstream's `createReorder` as values: a list of keys the caller owns, a `ReorderDraft` the component keeps while an item moves, and pure steps. `reorderGrab(value, key, group, disabled, pointer)` picks up an item, `none` for one that isn't in the value or is disabled, with every key of `group` that isn't disabled gathered into one block where the item is, in list order: pass the selection when it holds the item, else `[key]`, as upstream's `group` does. The draft's `order` is the order to render while it moves, `keys` the keys that move, `pointer` whether a pointer drags it, `moved` whether a move has changed its order and `base` the value it was taken from. `reorderTo(draft, index)` moves the block to `index` among the other items. `reorderKey(draft, key, modified, orientation, rtl, columns)` says what a key does, as upstream's `keydown` does: `kind` is `"pass"` for a key the roving focus takes, `"grab"` for Space or Enter on an item nothing holds, then `"move"` to `index` for the arrows, Home and End (Left and Right in a horizontal list, swapped right to left, and a row of `columns` for Up and Down in a grid, where a row past either end stays), `"drop"` for Space or Enter, `"cancel"` for Escape, `"tab"` for Tab, which puts the item back and lets focus move on, and `"stay"` for every other key, which nothing else hears while an item is up; `prevent` says whether to prevent the key. `reorderColumns(tops)` counts a grid's columns from its items' tops. For a pointer, `reorderIndexAt(rects, x, y, orientation, rtl)` is where the block goes among the other items, `ReorderRect`s read with `frame()`: after every item whose middle it has passed, or in a grid after every row above it and the passed middles on its row. `reorderCurrent(draft, value)` and `reorderOrder(draft, value)` hold the draft against the caller's value: one that changed mid-move takes the item from it again, keeps a moved item where the user put it among the owner's items, and lets go when the item is gone, as upstream's draft follows its value. `reorderMove(value, key, index)` is a move from code, such as Move to top, `none` where nothing would change. `reorderPlaces(value, order)` is where each key of `value` stands in `order`, for drawing an order without moving the elements, as a pointer's drag below does. `reorderSaid(type, key, label, order, count)` is the `ReorderMessage` for a pickup, a move, a drop or a return, and `reorderMessage(message)` upstream's English text for it; a caller with its own words writes them from the record, as upstream's `message` does.
 
 ```contract
-use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragStarts, dragTakes, dragThreshold from "exact-ui-sdk/drag"
-use ReorderDraft, ReorderRect, reorderColumns, reorderCurrent, reorderGrab, reorderHas, reorderIndexAt, reorderKey, reorderMarks, reorderMessage, reorderNumberAt, reorderOrder, reorderPlaces, reorderSaid, reorderTo from "exact-ui-sdk/reorder"
-use RovingItem, rovingKey, rovingStop from "exact-ui-sdk/roving"
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragStarts, dragTakes, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
+use ReorderDraft, ReorderRect, reorderColumns, reorderCurrent, reorderGrab, reorderHas, reorderIndexAt, reorderKey, reorderMarks, reorderMessage, reorderNumberAt, reorderOrder, reorderPlaces, reorderSaid, reorderTo from "@k3th3r/exact-ui-sdk/reorder"
+use RovingItem, rovingKey, rovingStop from "@k3th3r/exact-ui-sdk/roving"
 
 shape SortableRun
   order: string[]
@@ -3602,10 +3602,10 @@ Not implemented in `createReorder`:
 [tree-reorder.contract](tree-reorder.contract) is upstream's `createTreeReorder` over an outline of `TreeReorderRow`s, `treeReorderRow(key, depth)` with the depth from 0, in reading order, a row's children the deeper rows after it. `treeReorderGrab(rows, key, disabled, pointer)` picks up a row with every row under it, `treeReorderPlace(draft, slot, depth, hidden, maxDepth)` moves the block to `slot` among the other rows on screen, the rows `hidden` under closed branches skipped, as near `depth` as the rows around allow: no deeper than a child of the row above, and no shallower than the row below, which would adopt it, nor past `maxDepth` with the rows under it (-1 for no limit). `treeReorderKey(draft, key, modified, rtl, hidden, aim)` says what a key does, as upstream's `keydown`: Up and Down to the next slot at the depth the keyboard aims for, `aim`, which is where the row started or where Left and Right last put it (`aims` says to update it to `treeReorderAim(next)`), so a pass through a deeper branch comes back out; Left and Right a level out and in, swapped right to left; Home and End; Space, Enter, Escape and Tab as a list's. A drag's slot is `reorderDropIndex` of the other rows' middles, and `treeReorderSideways(startDepth, dx, rtl, indent)` its depth, a level for every `indent` it goes sideways. `treeReorderCurrent(draft, rows, maxDepth)` and `treeReorderRows` hold the draft against the owner's rows, and `treeReorderRebase(draft, rows, maxDepth)` is that hold done now, which upstream does after every move too. `treeReorderMove(rows, key, before, depth, maxDepth)` is a move from code before the row `before` (`none` for the end), `treeReorderParent` and `treeReorderPosition` the new parent and place a change reports, `treeReorderPlaceOf(rows, index)` upstream's `placeOf`, `treeReorderEnd(rows, index)` the row past a row's branch, as `subtreeEnd` is for a [Tree](#browse-items-in-a-tree)'s outline, and `treeReorderSaid(type, key, rows)` the `TreeReorderMessage`, with keys as names, that `treeReorderMessage` reads in upstream's English; a caller with other names writes them into the record first.
 
 ```contract
-use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragStarts, dragTakes, dragThreshold from "exact-ui-sdk/drag"
-use reorderDropIndex, reorderHas, reorderMarks, reorderNumberAt, reorderPlaces from "exact-ui-sdk/reorder"
-use TreeReorderDraft, TreeReorderMessage, TreeReorderRow, treeReorderAim, treeReorderCurrent, treeReorderGrab, treeReorderIndex, treeReorderKey, treeReorderMessage, treeReorderParent, treeReorderPlace, treeReorderPosition, treeReorderRebase, treeReorderRows, treeReorderSaid, treeReorderSideways, treeReorderSlots from "exact-ui-sdk/tree-reorder"
-use RovingItem, rovingKey, rovingStop from "exact-ui-sdk/roving"
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragStarts, dragTakes, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
+use reorderDropIndex, reorderHas, reorderMarks, reorderNumberAt, reorderPlaces from "@k3th3r/exact-ui-sdk/reorder"
+use TreeReorderDraft, TreeReorderMessage, TreeReorderRow, treeReorderAim, treeReorderCurrent, treeReorderGrab, treeReorderIndex, treeReorderKey, treeReorderMessage, treeReorderParent, treeReorderPlace, treeReorderPosition, treeReorderRebase, treeReorderRows, treeReorderSaid, treeReorderSideways, treeReorderSlots from "@k3th3r/exact-ui-sdk/tree-reorder"
+use RovingItem, rovingKey, rovingStop from "@k3th3r/exact-ui-sdk/roving"
 
 shape OutlineRun
   rows: TreeReorderRow[]
@@ -3827,9 +3827,9 @@ Not implemented in `createTreeReorder`:
 [transfer.contract](transfer.contract) is upstream's `createTransfer` over `TransferList`s, `transferList(key, items)` each, in the order Left and Right go through them, every item key in one list. `transferGrab(lists, key, disabled, pointer)` picks up an item, `transferMoveTo(draft, list, index, accepting)` moves it to `index` in `list` when the list is the one it is in or among `accepting`, the lists that take it now, which the caller works out from its own rule, as upstream's `accepts` answers, `none` where nothing would change. `transferKey(draft, key, modified, rtl, order, accepting)` says what a key does: Up, Down, Home and End within the list, Left and Right to the next list in `order` that takes it at about the same place, swapped right to left, and Space, Enter, Escape and Tab as a list's. `transferListAt(rects, x, y)` is the list under a pointer, or the nearest one across. `transferCurrent(draft, lists, accepting)` and `transferLists` hold the draft against the owner's lists: a card the owner deletes, or a list it fills so that it no longer takes the card, ends the move. `transferMove(lists, key, list, index, accepts)` is a move from code, into a list the lists lack too, which it adds after them, as upstream's `move` does, `transferTo` and `transferIndex` the list and place a drop reports, and `transferSaid(type, key, lists)` the `TransferMessage`, with keys as names, that `transferMessage` reads in upstream's English.
 
 ```contract
-use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragStarts, dragThreshold from "exact-ui-sdk/drag"
-use reorderDropIndex from "exact-ui-sdk/reorder"
-use TransferDraft, TransferList, TransferRect, transferCurrent, transferGrab, transferIn, transferIndex, transferInserted, transferItems, transferKey, transferListAt, transferListWith, transferLists, transferMessage, transferMoveTo, transferSaid, transferTo from "exact-ui-sdk/transfer"
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragStarts, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
+use reorderDropIndex from "@k3th3r/exact-ui-sdk/reorder"
+use TransferDraft, TransferList, TransferRect, transferCurrent, transferGrab, transferIn, transferIndex, transferInserted, transferItems, transferKey, transferListAt, transferListWith, transferLists, transferMessage, transferMoveTo, transferSaid, transferTo from "@k3th3r/exact-ui-sdk/transfer"
 
 fn boardId(id: string, key: string): string = `${id}-${encodeURIComponent(key)}`
 fn boardAccepting(lists: TransferList[], key: string, limited: string[], limit: number): string[] = lists.filter(l => not limited.includes(l.key) or l.items.filter(k => k != key).length < limit).map(l => l.key)
@@ -4076,7 +4076,7 @@ Not implemented in `createTransfer`:
 Upstream's `bindDragPreview` clones an element into the page's top layer and moves it with the pointer while the element stays where it would drop. In Exact the copy is a box the component draws from its own data: a `popover="manual"` that the action whose move starts the drag shows with `showPopover` and the end hides, at the element's `frame()` with its width (`box-sizing="border-box"`), moved by `translate` as far as the pointer moved, `aria-hidden`, `inert` and `pointer-events="none"`, so assistive technology skips it and `elementFromPoint` and `elementsFromPoint` see through it to what lies under the pointer. Exact refuses `position="fixed"` (`lower-attr-value`), and the top layer, which a popover joins, places the box against the viewport, outside the boxes around it (DragHelpers).
 
 ```contract
-use DragPointer, dragFollowed, dragListens, dragOwns, dragPress, dragReaches, dragThreshold from "exact-ui-sdk/drag"
+use DragPointer, dragFollowed, dragListens, dragOwns, dragPress, dragReaches, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
 
 fn tagId(k: string): string = `tag-${encodeURIComponent(k)}`
 
@@ -4168,8 +4168,8 @@ Not implemented in `bindDragPreview`:
 [auto-scroll.contract](auto-scroll.contract) is upstream's `createAutoScroll` as a step a frame task takes. While a drag runs, an `every(frame, …)` task works out `autoScrollTick(ports, x, y, edge, speed)`: `ports` are the caller's scrollers under the pointer, innermost first, each `autoScrollPort(id, left, top, width, height, scrollLeft, scrollTop, scrollWidth, scrollHeight, clientWidth, clientHeight)` from its `frame()` and what its `scroll` and `resize` events last said, and the tick names, for each axis, the first that would move and by how much, as upstream walks out from the element under the pointer: `edge` px from an edge it starts (48 upstream), as fast as `speed` px a frame at the edge itself (18 upstream), slower further in, and a scroller already at its end leaves the axis to the next. A right-to-left scroller, whose `scrollLeft` runs from its negative end to 0, is `autoScrollRtl(port)`. The tick works in whole pixels: it rounds where a scroller would go as Chromium sets an offset at a device pixel ratio of 1, so a step under half a pixel, which leaves the scroller where it was, leaves the axis to the next, as upstream, which sees the offset stay, does. `scrollBy(id, dx, dy)` with `autoScrollDx` and `autoScrollDy` applies it; when `autoScrollMoves(tick)` is false nothing would move, so the task stops until the pointer moves again. The scroller's `scroll` event finds the target under the pointer again, as upstream's `onScroll` does. `autoScrollVelocity(at, start, end, edge, speed)` is one axis's speed.
 
 ```contract
-use DragPointer, dragFollowed, dragListens, dragOwns, dragPress, dragReaches, dragThreshold from "exact-ui-sdk/drag"
-use autoScrollDy, autoScrollMoves, autoScrollPort, autoScrollTick from "exact-ui-sdk/auto-scroll"
+use DragPointer, dragFollowed, dragListens, dragOwns, dragPress, dragReaches, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
+use autoScrollDy, autoScrollMoves, autoScrollPort, autoScrollTick from "@k3th3r/exact-ui-sdk/auto-scroll"
 
 fn chapterId(c: string): string = `chapter-${encodeURIComponent(c)}`
 
@@ -4284,8 +4284,8 @@ Not implemented in `createAutoScroll`:
 [move.contract](move.contract) is upstream's `createMove` as values: the caller owns its items' places, a list of `MovePoint`s (`key`, `x`, `y`) in its own units, and the component keeps a `MoveDraft` (the keys that move and their offset) while a pointer drags. `moveBy(points, keys, dx, dy, grid, bounds)` moves the points of `keys` by the offset, each landing on `grid` as upstream's does (`round(v / grid) * grid`: 1 for keys and code, the step for a drop) and held inside its `MoveBounds`: `moveBoundsFor(key, minX, minY, maxX, maxY)` for one key, `moveBounds(minX, minY, maxX, maxY)` for every key, a key's own winning, as upstream's `bounds(key)` gives each key its box; a move finds each key's bounds in one text of the bounds' keys it joins once. A key the points lack joins them at the end, placed from 0, 0 plus the offset, as upstream's `moveBy` starts a missing key at the origin. A move that changes nothing returns an equal list, so the caller asks only when `next != points`, as upstream reports nothing then; `moveTo(points, key, x, y, bounds)` moves one point to a place, on no grid, and adds a key the points lack there. `moveGroup(key, selected, disabled)` is what moves together, upstream's `group`: the selection when it holds the key, else the key, less the disabled keys. `moveNudge(key, altKey, shiftKey, step, largeStep, disabled)` is Alt with an arrow, a step, with Shift `largeStep` (0 for ten steps), refused for a disabled key. A drag follows drag.contract's press past `dragThreshold()`: `moveDraftAt(keys, startX, startY, x, y, scale)` is the offset from the press in the items' units, divided by `scale`, such as a canvas's zoom, `moveTranslate(draft, key)` the `translate` a moving item draws with, `none` for the others, as upstream's `style` gives them none, and at the lift `moveDrops(draft)` says whether it moved, `moveBy(…, step, bounds)` where it lands. `moveMessage(count, label, x, y)` is upstream's `moveMessage` ("Cactus moved to 64, 52.", "2 items moved to 44, 68."), and `moveMessageOf(points, keys, label)` words it from the first key's new place. `moveMoved(before, after, keys)` says whether any of `keys` changed place between two lists of points.
 
 ```contract
-use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragTakes, dragThreshold from "exact-ui-sdk/drag"
-use MoveBounds, MoveDraft, MoveNudge, MovePoint, moveBy, moveDraftAt, moveDrops, moveGroup, moveMessageOf, moveMoved, moveNudge, moveTranslate from "exact-ui-sdk/move"
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragTakes, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
+use MoveBounds, MoveDraft, MoveNudge, MovePoint, moveBy, moveDraftAt, moveDrops, moveGroup, moveMessageOf, moveMoved, moveNudge, moveTranslate from "@k3th3r/exact-ui-sdk/move"
 
 fn stickerId(key: string): string = `sticker-${encodeURIComponent(key)}`
 fn stickerFace(key: string): string = key == "Cactus" ? "🌵" : key == "Lemon" ? "🍋" : key == "Rocket" ? "🚀" : key == "Anchor" ? "⚓" : key.slice(0, 1)
@@ -4432,8 +4432,8 @@ Not implemented in `createMove`:
 [resize.contract](resize.contract) is upstream's `createResize` and `resizeBox` as values: a `ResizeBox` (`x`, `y`, `width`, `height`), `ResizeItem`s (`key`, `box`) the caller owns, and a `ResizeDraft` (the key, the handle and the box shown) while a pointer drags. `resizeBox(from, handle, dx, dy, limits)` moves a box's edges by a handle, `n`, `e`, `s`, `w`, `ne`, `nw`, `se` or `sw`, or the whole box by `move`, inside `ResizeLimits`: `resizeLimits(minWidth, minHeight)`, then `resizeWithin(limits, left, top, right, bottom)`, `resizeAtMost(limits, maxWidth, maxHeight)` and `resizeKeeping(limits, aspect)`, width over height. With an aspect a corner follows the edge that moved further and an edge sets the other side about the box's middle, within the room there and the size limits, as upstream's does. `resizeFitted(from, handle, dx, dy, limits, keepRatio)` keeps the box's own ratio when no aspect is set and `keepRatio` holds, Shift on a drag; `resizeDraftOf(key, handle, from, startX, startY, x, y, scale, limits, shiftKey)` is the draft for a pointer at `x`, `y`, its offset divided by `scale`; `resizeSnapped(box, step)` rounds a dropped box to the step. `resizeNudge(key, handle, shiftKey, altKey, ctrlKey, metaKey, step, largeStep)` is an arrow on a handle, an edge handle along its own axis only. `resizeOf`, `resizeSet` and `resizeShown(draft, key, box)` read and write the keyed boxes, `resizeSet` adding a key the boxes lack, as upstream's `resizeTo` does, `resizeDragging(draft, key)` the handle in use, `resizeCursor(handle)` upstream's cursor, and `resizeMessage(label, handle, box)` upstream's message ("Frame resized to 188 by 84.", "Frame moved to 132, 40.").
 
 ```contract
-use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragTakes, dragThreshold from "exact-ui-sdk/drag"
-use ResizeBox, ResizeDraft, ResizeItem, ResizeLimits, resizeBoxOf, resizeCursor, resizeDraftOf, resizeDragging, resizeFitted, resizeMessage, resizeNudge, resizeOf, resizeSet, resizeShown, resizeSnapped from "exact-ui-sdk/resize"
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragTakes, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
+use ResizeBox, ResizeDraft, ResizeItem, ResizeLimits, resizeBoxOf, resizeCursor, resizeDraftOf, resizeDragging, resizeFitted, resizeMessage, resizeNudge, resizeOf, resizeSet, resizeShown, resizeSnapped from "@k3th3r/exact-ui-sdk/resize"
 
 fn frameId(key: string): string = `frame-${encodeURIComponent(key)}`
 fn frameHandles(): string[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"]
@@ -4565,7 +4565,7 @@ Not implemented in `createResize`:
 [swipe-actions.contract](swipe-actions.contract) is upstream's `createSwipeActions` as values: the open row, a `SwipeOpen` (its key and side), and a `SwipeDraft` (the row's offset, the side it shows and whether a release would run its full swipe) while a pointer swipes. `swipeRoom(start, end, row)` holds the widths of the row's start and end actions and of the row, which the component measures with `frame()` at the press. `swipePicks(dx, dy)` waits until the press has moved 8 px and then takes a horizontal move as a swipe and a vertical one as a scroll. `swipePlaced(key, from, dx, room, rtl, fullSwipes, fraction)` places the row from where it started: within its actions it follows the pointer, and past them it moves on toward a full swipe, past `fraction` of the row's width (0.6 upstream), or resists, by UIScrollView's rubber band. `swipeSampled(samples, t, x)` and `swipeVelocity(samples, now)` are upstream's velocity tracker with its defaults, a least-squares fit of the last 70 ms that is quadratic from four samples, stale after 40 ms and held within 8 px/ms, which `swipeVelocity` reads through [gesture.contract](#throw-and-settle-with-a-spring); Contract's `PointerEvent` has no `timeStamp`, so the component samples `performanceNow()` in each action. `swipeSettles(draft, speed, room)` is the release: a flick of 0.3 px/ms or more opens or closes the row the way it went, and slower, past half its actions keeps them open. `swipeRunsFull(draft, canceled, fullSwipes)` says whether the release runs the full swipe. `swipeKey(key, shiftKey, altKey, ctrlKey, metaKey, row, open, at, count, room, rtl, disabled)` is the keyboard: from the row, Left and Right open the actions on that side and focus their first, among them they move focus and back toward the row's content close them, and Escape closes them with focus on the row. `swipeOffset`, `swipeOpenOffset`, `swipeSign`, `swipeSideOf` and `swipeWidth` place a row; `start` actions show when a row moves toward its end, to the right in left to right and to the left in right to left.
 
 ```contract
-use SwipeDraft, SwipeOpen, SwipeSample, swipeCanStart, swipeKey, swipeOffset, swipeOpenOffset, swipePicks, swipePlaced, swipeRoom, swipeRunsFull, swipeSampled, swipeSettles, swipeSideOf, swipeVelocity, swipeWidth from "exact-ui-sdk/swipe-actions"
+use SwipeDraft, SwipeOpen, SwipeSample, swipeCanStart, swipeKey, swipeOffset, swipeOpenOffset, swipePicks, swipePlaced, swipeRoom, swipeRunsFull, swipeSampled, swipeSettles, swipeSideOf, swipeVelocity, swipeWidth from "@k3th3r/exact-ui-sdk/swipe-actions"
 
 shape Message
   key: string
@@ -4727,7 +4727,7 @@ Not implemented in `createSwipeActions`:
 [hold.contract](hold.contract) is upstream's `bindHold` as a `HoldState` and transitions, each a `HoldStep` holding the next state and at most one effect: `press`, `hold` with its count, `end` with whether the press was held or cancelled, or `end-click`, a short key press, which clicks as upstream's `el.click()` does. `holdDown(state, button, pointerId, pointerType, x, y, now, allowed)` starts a pointer press with the primary button, `allowed` being the caller's choice by input, as upstream's `onPress`; `holdMove(state, pointerId, pointerType, buttons, x, y, tolerance)` cancels a press that moves more than `tolerance` px before it is held (`holdTolerance()`, 10) and ends one whose mouse came up outside the page; `holdUp` and `holdCancel` end it at a lift or a cancel from the browser; `holdKeyDown(state, key, keys, repeat, altKey, ctrlKey, metaKey, now, allowed)` and `holdKeyUp(state, key)` press with `holdKeys()`, Space and Enter, but not a key's repeats or a key with a modifier; `holdCanceled(state)` is Escape, focus leaving the element or the window losing focus. `holdTick(state, now, delay, repeat, allowed)` holds the press once it has lasted `delay` ms (`holdDelay()`, 500) and then every `repeat` ms, 0 for once; a tick that `allowed` refuses, as a disabled element's, stops the press's holds. `holdSwallows(state)` is upstream's click guard: the click a held pointer press's release sends, or the later release of a pointer whose press was cancelled while it was down, is taken, and `holdSwallowed(state)` takes it.
 
 ```contract
-use HoldStep, holdCancel, holdCanceled, holdDown, holdHeld, holdIdle, holdInput, holdKeyDown, holdKeys, holdKeyTakes, holdKeyUp, holdMove, holdSwallowed, holdSwallows, holdTick, holdTicking, holdTolerance, holdUp from "exact-ui-sdk/hold"
+use HoldStep, holdCancel, holdCanceled, holdDown, holdHeld, holdIdle, holdInput, holdKeyDown, holdKeys, holdKeyTakes, holdKeyUp, holdMove, holdSwallowed, holdSwallows, holdTick, holdTicking, holdTolerance, holdUp from "@k3th3r/exact-ui-sdk/hold"
 
 shape HoldPageFacts
   hasFocus: bool
@@ -4839,7 +4839,7 @@ Not implemented in `bindHold`:
 hold.contract holds upstream's `bindRepeat` too, as a `RepeatState` over the hold's and transitions that give a `RepeatStep` with its effect, `step`, `end`, `step-end` or `click`, and the count. `repeatDown(state, button, pointerId, pointerType, x, y, now, allowed, bounds)` steps at once for a mouse and waits for a finger or a pen, which step at their lift or once held, so a scroll that starts on the button never steps; `bounds` is the button's `frame()` at the press, from `holdBounds(left, top, width, height)`, and `repeatMove` keeps the repeats waiting while the pointer is off it. `repeatTick(state, now, delay, interval, allowed)` steps once the press has lasted `delay` ms (`repeatDelay()`, 400) and then every `interval` ms (`repeatInterval()`, 60). `repeatKeyDown` steps at once for Space and Enter and repeats at the same pace however fast the keyboard repeats them; `repeatKeyUp`, `repeatUp`, `repeatCancel` and `repeatCanceled` end the press. `repeatClick(state, allowed)` steps once for a press with no pointer or key press behind it, such as a screen reader's or a script's; Contract's press has no `detail`, so `repeatDown` marks a pointer press and the click its release sends doesn't step again, and `repeatForget` clears the mark a task after the release.
 
 ```contract
-use RepeatState, RepeatStep, holdBounds, holdKeys, holdSwallowed, holdTicking, repeatCancel, repeatCanceled, repeatClick, repeatDown, repeatForget, repeatIdle, repeatKeyDown, repeatKeyUp, repeatMove, repeatTick, repeatUp, holdHeld, holdSwallows from "exact-ui-sdk/hold"
+use RepeatState, RepeatStep, holdBounds, holdKeys, holdSwallowed, holdTicking, repeatCancel, repeatCanceled, repeatClick, repeatDown, repeatForget, repeatIdle, repeatKeyDown, repeatKeyUp, repeatMove, repeatTick, repeatUp, holdHeld, holdSwallows from "@k3th3r/exact-ui-sdk/hold"
 
 component RepeatButton
   props
@@ -4927,8 +4927,8 @@ Not implemented in `bindRepeat`:
 [area.contract](area.contract) is upstream's `createArea` as values: an `AreaValue` (`x`, `y`) the caller owns and an `AreaAxis` (`min`, `max`, `step`, `label`) for each axis, `areaUnit(label)` for upstream's default of 0 to 1 in steps of 0.01. `areaAt(clientX, clientY, left, top, width, height, rtl, x, y)` is the value under a point on the pad, with y from the bottom and x following the writing direction; `areaSnapped(value, x, y)` holds it on each axis's grid without floating point noise, through number.contract's `snapToStep`. `areaKey(key, shiftKey, altKey, ctrlKey, metaKey, rtl, value, x, y)` is the keyboard's target: the arrows step each axis, Shift ten steps, Page Up and Page Down move y by a tenth of its range, and Home and End go to x's ends. `areaFraction(n, axis)` is a value's place on its axis, `areaStart` and `areaTop` the thumb's place as percentages, and `areaText(value, x, y)` upstream's value text, such as "Warmth 30%, Energy 80%".
 
 ```contract
-use DragPointer, dragOwns, dragPress, dragTakes from "exact-ui-sdk/drag"
-use AreaAxis, AreaValue, areaAt, areaFraction, areaKey, areaSnapped, areaStart, areaText, areaTop from "exact-ui-sdk/area"
+use DragPointer, dragOwns, dragPress, dragTakes from "@k3th3r/exact-ui-sdk/drag"
+use AreaAxis, AreaValue, areaAt, areaFraction, areaKey, areaSnapped, areaStart, areaText, areaTop from "@k3th3r/exact-ui-sdk/area"
 
 component Pad
   props
@@ -5028,8 +5028,8 @@ Not implemented in `createArea`:
 [spans.contract](spans.contract) is upstream's `createSpans`, `isSpanFree` and `spansMessage` as values: the caller owns its ranges, `Span`s (`id`, `track`, `start`, `end`) in its own units, such as minutes from midnight, and the component keeps a `SpansDraft` (the id, the action, `draw`, `move` or `resize`, and the spans to show) while a pointer drags. `spansGrid(min, max, step, minSize, maxSize)` holds the range, its step, and the shortest and longest span, at least a step and at most the range for 0. `spansSnap(n, grid, mode)` puts a value on the step grid from `min`, by `round`, `floor` or `ceil`, without floating point noise; `spansFit(span, keep, grid)` holds a span in the range and the sizes, keeping its `start`, its `end` or its `size`. `isSpanFree(spans, span)` says whether a span overlaps none other on its track, and `spansAllowed(spans, span, overlap)` whether it may go there. `spansValueAt(frame, axis, rtl, x, y, grid)` is the value under a point on a track, from the track's `SpanTrackFrame`, along `y` or `x`, `x` from the right in right to left, and `spansTrackAt(frames, axis, x, y)` the track under a point, else the nearest across. A draw starts in the slot pressed, `spansDrawStart`, and `spansDrawn(base, at, v, grid)` follows the pointer from there either way; a press with no drag makes a span of the caller's size, `spansClicked`; a move keeps the offset where the span was grabbed, `spansMoved(span, track, v, grabbed, grid)`, and an edge resizes, `spansResized(span, edge, v, grid)`. `spansDrafted(draft, span, overlap)` puts a span in the draft, `none` when it would overlap another, so the draft stays where it was. `spansRebased(draft, now, moved, overlap)` is upstream's answer to the owner changing its spans mid-drag: the held span on the owner's spans, or `none`, ending the drag, when the owner removed it or put another where it would drop. `spansKey(span, key, shiftKey, altKey, ctrlKey, metaKey, axis, rtl, tracks, grid)` is the keyboard: along the track the arrows move a span a step and Shift with them moves its end, across they move it to the track before or after in `tracks`, and Delete or Backspace removes it; `spansKeyMoves` says whether a step changed it. `spanStyle(span, grid, axis, lane, lanes)` is upstream's style text, and `spanAlong`, `spanLength`, `spanAcross` and `spanBreadth` its parts as percentages; `spansLabel(span)` is upstream's default label and `spansMessage(type, label)` its messages ("Added …", "Deleted …", "Put back …").
 
 ```contract
-use DragPointer, dragFollowed, dragListens, dragOwns, dragPress, dragReaches, dragTakes, dragThreshold from "exact-ui-sdk/drag"
-use Span, SpanTrackFrame, SpansDraft, SpansGrid, span, spanAlong, spanLength, spanTrackFrame, spansAllowed, spansClicked, spansDrafted, spansDrawStart, spansDrawn, spansFrameOf, spansKey, spansKeyMoves, spansMessage, spansMoved, spansOf, spansRebased, spansReplaced, spansResized, spansShown, spansTrackAt, spansValueAt, spansHas from "exact-ui-sdk/spans"
+use DragPointer, dragFollowed, dragListens, dragOwns, dragPress, dragReaches, dragTakes, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
+use Span, SpanTrackFrame, SpansDraft, SpansGrid, span, spanAlong, spanLength, spanTrackFrame, spansAllowed, spansClicked, spansDrafted, spansDrawStart, spansDrawn, spansFrameOf, spansKey, spansKeyMoves, spansMessage, spansMoved, spansOf, spansRebased, spansReplaced, spansResized, spansShown, spansTrackAt, spansValueAt, spansHas from "@k3th3r/exact-ui-sdk/spans"
 
 fn bookingId(id: string, s: string): string = `${id}-${encodeURIComponent(s)}`
 fn bookingClock(m: number): string = `${floor(m / 60)}:${m - floor(m / 60) * 60 < 10 ? "0" : ""}${m - floor(m / 60) * 60}`
@@ -5227,7 +5227,7 @@ Not implemented in `createSpans`:
 Upstream's `stackSpans` lays overlapping spans side by side: each span takes the lowest lane free at its start, in order of start and, at one start, longest first, so a span that starts where another ends takes its lane, and the spans that overlap one another, directly or through others, share a lane count. Contract has no fold or recursion, so spans.contract works the lanes out in one-item `for` stages, one evaluation each: `spansStack(spans)` sorts the spans by track, start and length, each `spansStackLane(stack, lane)` places one lane, the chain of spans no lower lane takes, found by sorting and pointer jumping, and `spansStacked(stack)` gives each span its `SpanLane` (`id`, `lane`, `lanes`), in the order of the spans given, which `spanLaneAt(lanes, i)` reads and `spanStyle`, `spanAcross` and `spanBreadth` take. `Agenda` draws spans in their lanes that way:
 
 ```contract
-use Span, SpansGrid, spanAlong, spanLaneAt, spanLength, spansStack, spansStackLane, spansStacked from "exact-ui-sdk/spans"
+use Span, SpansGrid, spanAlong, spanLaneAt, spanLength, spansStack, spansStackLane, spansStacked from "@k3th3r/exact-ui-sdk/spans"
 
 fn agendaId(id: string, s: string): string = `${id}-${encodeURIComponent(s)}`
 fn agendaLeft(tracks: string[], track: string, lane: number, lanes: number): string = `${(max(0, tracks.indexOf(track)) + (lanes > 0 ? lane / lanes : 0)) * 100 / max(1, tracks.length)}%`
@@ -5276,8 +5276,8 @@ The supported input is up to 12 lanes on a track, one stage each, and up to 1,40
 A step that changes nothing returns an equal viewport, so a component asks only when `next != view`, as upstream's `setViewport` reports nothing then. The functions answer as upstream's do over a recorded corpus of 906 conversions, sets, pans, zooms, fits, reveals, one of a box exactly as wide as the view less its padding among them, wheel turns, keys and drags, with frames placed anywhere and bounds of their own; a wheel's zoom agrees to within a billionth, since `exp` is built from arithmetic.
 
 ```contract
-use CanvasPoint, Viewport, viewport, viewportBox, viewportDrag, viewportKey, viewportMaxZoom, viewportMessage, viewportMinZoom, viewportPanBy, viewportRectOf, viewportReveal, viewportToCanvas, viewportTranslate, viewportWheel from "exact-ui-sdk/viewport"
-use idPart from "exact-ui-sdk/attrs"
+use CanvasPoint, Viewport, viewport, viewportBox, viewportDrag, viewportKey, viewportMaxZoom, viewportMessage, viewportMinZoom, viewportPanBy, viewportRectOf, viewportReveal, viewportToCanvas, viewportTranslate, viewportWheel from "@k3th3r/exact-ui-sdk/viewport"
+use idPart from "@k3th3r/exact-ui-sdk/attrs"
 
 shape Sight
   key: string
@@ -5383,8 +5383,8 @@ The reasons are upstream's `wheel`, `drag`, `zoom-key`, `focus-in` and `imperati
 Find in page reveals a match by scrolling, so upstream's `bindFindable` turns the browser's scrolls in a pane into pans. In Exact the pane is a `scroll` that fills the frame, with `overflow="scroll"`, since upstream notes that find in page doesn't scroll a pane a user can't, no scrollbars and no pointer events, resting 100,000 px from its origin through `scrollLeft=` and `scrollTop=`, at −100,000 across right to left, with a hidden 1 px box twice as far out to make room and the world offset by the rest. A `scroll` away from the rest pans by the difference and `scrollBy` puts the pane back, whose own scroll then pans nothing; one back at the origin, as a pane that lost its rest reports, goes back to rest without a pan; and the first frame after focus moves into the pane reports its pans as `focus-in`, every other as `find-in-page`. A pane hidden when it mounts, such as in a closed tab, has no layout to rest in, so its frame's `resize`, which runs once the frame has a size, scrolls the pane by the world's displacement from where the view puts it, read from `frame()`, which puts it at rest without a pan, as upstream's pane rests once it resizes; at rest that displacement is 0, so a later resize scrolls nothing.
 
 ```contract
-use Viewport, viewportPanBy from "exact-ui-sdk/viewport"
-use idPart from "exact-ui-sdk/attrs"
+use Viewport, viewportPanBy from "@k3th3r/exact-ui-sdk/viewport"
+use idPart from "@k3th3r/exact-ui-sdk/attrs"
 
 fn findRest(): number = 100000
 
@@ -5441,9 +5441,9 @@ Not implemented in `createViewport`:
 - `connectMessage(message, fromLabel, toLabel)` is upstream's English for a `ConnectMessage` that `connectMessageOf(type, from, to)` makes, `start`, `target`, `connect` or `cancel`, given the ports' labels.
 
 ```contract
-use ConnectDraft, ConnectKey, ConnectPort, connectArrowX, connectArrowY, connectCanStart, connectKey, connectMarked, connectMessage, connectMessageOf, connectMoved, connectPick, connectPortAt, connectPress, connectRadius, connectScore, connectStart, connectTarget, connectTargetNone from "exact-ui-sdk/connect"
-use Viewport, viewportBox, viewportToCanvas from "exact-ui-sdk/viewport"
-use idPart from "exact-ui-sdk/attrs"
+use ConnectDraft, ConnectKey, ConnectPort, connectArrowX, connectArrowY, connectCanStart, connectKey, connectMarked, connectMessage, connectMessageOf, connectMoved, connectPick, connectPortAt, connectPress, connectRadius, connectScore, connectStart, connectTarget, connectTargetNone from "@k3th3r/exact-ui-sdk/connect"
+use Viewport, viewportBox, viewportToCanvas from "@k3th3r/exact-ui-sdk/viewport"
+use idPart from "@k3th3r/exact-ui-sdk/attrs"
 
 shape WirePort
   key: string
@@ -5675,8 +5675,8 @@ Not implemented in `createConnect`:
 Upstream's `createPreview` keeps a preview beside the chosen value, so the page shows the preview while there is one and the value otherwise, and choosing is a step of its own. In Exact the caller keeps both, and a component reports each preview through an action prop, as `PreviewPicker` does for a group of radio buttons: `previewShows(key, value, disabled)` is upstream's rule, nothing for the chosen option or a disabled one.
 
 ```contract
-use DragPointer, dragOwns, dragPress, dragTakes from "exact-ui-sdk/drag"
-use RovingItem, rovingKey, rovingStop from "exact-ui-sdk/roving"
+use DragPointer, dragOwns, dragPress, dragTakes from "@k3th3r/exact-ui-sdk/drag"
+use RovingItem, rovingKey, rovingStop from "@k3th3r/exact-ui-sdk/roving"
 
 fn previewId(id: string, key: string): string = `${id}-${encodeURIComponent(key)}`
 fn previewShows(key: string, value: string, disabled: string[]): string = key != "" and not disabled.includes(key) and key != value ? key : ""
@@ -5884,7 +5884,7 @@ Not implemented in `animateOut`:
 Upstream's `bindPanel` animates a panel's height between 0 and its content as it opens and closes, keeps it in the page while it closes and moves focus out of a panel that closes around it. In Exact a panel that stays in the page does that with a `transition` on its `height`, the one layout property Exact's transitions animate, between pixel heights, as upstream hands its `size` the measured height while the panel animates and `auto` once it is open: WebKit 2388 runs no transition to `auto`, even with `interpolate-size`. The Faq draws each panel's height from the open keys it last saw, not from `expanded` itself, and a keyed `change` task runs after each commit that changes `expanded`, from the Faq's own request or from the caller, and starts the change of each panel whose key moved: a panel that opens has its `height` bound to its content's height, read with `frame()`, and to `"auto"` once the transition has run, so the open panel follows its content; one that closes has it bound to the panel's own height, read the same way, and a frame later to `"0px"`, so the transition runs from where the panel is, an opening cut short included. So a change the caller makes itself, such as closing every panel from elsewhere, animates and settles as a press does. The panel has `box-sizing="border-box"`, `overflow="hidden"` and a `transition` of `height`, and is `inert` as soon as the caller holds it closed, which takes what it holds out of the Tab order, the accessibility tree and find in page at once, as upstream's `inert` and then its `hidden` do.
 
 ```contract
-use idPart from "exact-ui-sdk/attrs"
+use idPart from "@k3th3r/exact-ui-sdk/attrs"
 
 shape Question
   key: string
@@ -6014,8 +6014,8 @@ Not implemented in `supportsHiddenUntilFound`:
 [gesture.contract](gesture.contract) is upstream's `@ui-sdk/core/gesture` as values and pure functions. `createVelocityTracker()` is a `VelocityTracker` with upstream's defaults, a 70 ms horizon, stale after 40 ms, at most 8 px/ms either way and 20 samples, and `velocityTracker(horizon, staleAfter, maxSpeed, capacity)` one with others. `velocityAdd(tracker, time, position)` keeps a sample, dropping one no later than the newest, as upstream's `add` does; `velocityOf(tracker, now)` is upstream's `velocity`, the speed at `now` in px/ms: the slope at the newest sample of a least-squares fit of the samples within the horizon, quadratic from four samples and linear below, held within `maxSpeed`, and 0 once the newest is older than `staleAfter`, so a pointer held still before it lifts reads 0; `velocityReset(tracker)` is `reset`, and `velocityFit(samples)` the fit alone. Contract's `PointerEvent` has no `timeStamp`, so a component samples `performanceNow()` in each action (DirectManipulation); [swipe-actions.contract](swipe-actions.contract) reads its swipes' speed with the same fit. `projectDistance(velocity, rate)` is how far a throw at `velocity` px/ms travels as it slows by `rate` each millisecond. `solveSpring(response, dampingRatio, displacement, velocity)` is a `Spring`, upstream's analytic damped spring with `response` in seconds, 1 for no bounce and less to bounce: `springPosition(spring, t)` and `springVelocity(spring, t)` at `t` ms after its start, and `springAt(spring, t)` a `SpringAt` of both and `rest`, true within 0.5 px and 0.02 px/ms, the tolerances of upstream's `settleTime`, from one evaluation of each exponential.
 
 ```contract
-use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragThreshold from "exact-ui-sdk/drag"
-use SpringAt, createVelocityTracker, projectDistance, solveSpring, springAt, velocityAdd, velocityOf, velocityReset from "exact-ui-sdk/gesture"
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
+use SpringAt, createVelocityTracker, projectDistance, solveSpring, springAt, velocityAdd, velocityOf, velocityReset from "@k3th3r/exact-ui-sdk/gesture"
 
 shape GestureMotion
   prefersReducedMotion: bool
@@ -6130,8 +6130,8 @@ Contract has no `exp`, so gesture.contract builds it from arithmetic, a Taylor p
 `rubberBand(overshoot, dimension)` is how far a pull `overshoot` px past an edge shows, UIScrollView's rubber band with upstream's coefficient of 0.55, which nears `dimension` and never reaches it, and `rubberBandWith(overshoot, dimension, coefficient)` the same with another coefficient.
 
 ```contract
-use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragThreshold from "exact-ui-sdk/drag"
-use SpringAt, rubberBand, solveSpring, springAt, velocityAdd, velocityOf, velocityReset, velocityTracker from "exact-ui-sdk/gesture"
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
+use SpringAt, rubberBand, solveSpring, springAt, velocityAdd, velocityOf, velocityReset, velocityTracker from "@k3th3r/exact-ui-sdk/gesture"
 
 fn inboxHold(): number = 48
 
@@ -6239,8 +6239,8 @@ component Inbox
 `sectorOf(dx, dy, count)` is the wedge a stroke points into, from 0 to `count - 1` clockwise from the top, each wedge centred on its direction, or −1 within 18 px of where it started, and `sectorOfWith(dx, dy, count, deadZone, start)` the same with another dead zone and the wedges turned by `start` turns.
 
 ```contract
-use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragThreshold from "exact-ui-sdk/drag"
-use sectorOfWith from "exact-ui-sdk/gesture"
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
+use sectorOfWith from "@k3th3r/exact-ui-sdk/gesture"
 
 fn reactionNames(): string[] = ["Like", "Celebrate", "Laugh", "Fire", "Sad", "Love"]
 fn reactionGlyphs(): string[] = ["👍", "🎉", "😂", "🔥", "😢", "❤️"]
@@ -6314,7 +6314,7 @@ Not implemented in `solveSpring`:
 [typeahead.contract](typeahead.contract) finds an item as someone types, as upstream's `createTypeahead` does: typed characters build a query, and the next item whose label starts with it is the match. Pressing the same character again steps through the items that start with it, unless a label starts with the repeated characters, such as `Llama` for `ll`. Keep a `Typeahead` from `createTypeahead(timeout)` in state, 500 ms in upstream's default. In the key's action, `typeaheadSearch(typeahead, key, labels, current, performanceNow())` gives a `TypeaheadMatch`, the next `typeahead` to keep and the `index` of the match in `labels`, or -1; `current` is the index of the item focus is on, or -1. The search needs no timer: it compares each key's time with the last one's, so a query has ended once `timeout` has passed (ListboxKeys). `typeaheadActive(typeahead, performanceNow())` says whether a query is in progress, so Space continues it rather than activating the item, and `typeaheadReset(typeahead)` ends it, for Escape.
 
 ```contract
-use createTypeahead, isTypeaheadKey, labelOf, typeaheadActive, typeaheadSearch from "exact-ui-sdk/typeahead"
+use createTypeahead, isTypeaheadKey, labelOf, typeaheadActive, typeaheadSearch from "@k3th3r/exact-ui-sdk/typeahead"
 
 component Fruits
   props
@@ -6355,7 +6355,7 @@ Not implemented in `labelOf`:
 [input-hints.contract](input-hints.contract) gives the attributes that suit a kind of field, as upstream's `inputHints` does: a phone's keys and Return key, autofill, and whether to capitalize, correct and mark spelling. `inputHints(kind, enter)` takes one of `"search"`, `"email"`, `"tel"`, `"url"`, `"one-time-code"`, `"numeric"`, `"decimal"`, `"name"`, `"username"`, `"current-password"`, `"new-password"`, `"postal-code"` and `"message"`, and the Return key's label, such as `"next"` while more fields follow and `"done"` on the last one, or `""` for the kind's own. Each field of the `InputHints` it gives is an attribute's value, `""` for one the kind doesn't set:
 
 ```contract
-use inputHints from "exact-ui-sdk/input-hints"
+use inputHints from "@k3th3r/exact-ui-sdk/input-hints"
 
 component EmailField
   state email = ""
@@ -6378,7 +6378,7 @@ Not implemented in `inputHints`:
 [input-history.contract](input-history.contract) steps through what someone sent before with the arrow keys, as upstream's `createInputHistory` does for a terminal or a chat box: ArrowUp brings back the previous entry, ArrowDown the next one, and ArrowDown past the newest brings back what was being typed. Keep an `InputHistory` from `createInputHistory()` in state. In the field's key action, `inputHistoryKey(history, entries, keys, value, key, e, blocked, atEdge)` gives an `InputHistoryStep`. Keep its `history` after every key, moved or not, since a key that moves nothing still brings the history up to date with the entries, as upstream's does; when it has `moved`, also prevent the key, show its `value` and put the caret at the value's end with `setSelectionRange`. `entries` are the earlier values, oldest first, `value` what the field shows now, `blocked` true while the field is read-only or a popup it opened, such as a suggestion menu, has the arrows, and `atEdge` whether the arrow may leave the text: `inputHistoryRecallable(type)` for an input, which recalls in a `text`, `search`, `url` or `tel` field and leaves a number field its steps, and for a textarea `inputHistoryTextareaEdge(up, value, start, end, sameRow)`, true only on the first line going up or the last going down, with no text selected.
 
 ```contract
-use createInputHistory, inputHistoryKey, inputHistoryTextareaEdge from "exact-ui-sdk/input-history"
+use createInputHistory, inputHistoryKey, inputHistoryTextareaEdge from "@k3th3r/exact-ui-sdk/input-history"
 
 component Composer
   props
@@ -6418,7 +6418,7 @@ A key handler's `KeyboardEvent` carries no selection, so the caller keeps the ca
 The history takes text, since Contract has no type parameters. Entries of another kind, such as the tokens a recipient field holds, go through it as text the caller can read back: here each list of tokens is joined with U+001F, which no token holds, and split again when a step moves. The caller's own edge stands for upstream's `atEdge`: the arrows recall only while nothing is typed.
 
 ```contract
-use createInputHistory, inputHistoryKey, inputHistoryReset from "exact-ui-sdk/input-history"
+use createInputHistory, inputHistoryKey, inputHistoryReset from "@k3th3r/exact-ui-sdk/input-history"
 
 fn tokensText(tokens: string[]): string = tokens.join("\u{1f}")
 fn tokensOf(text: string): string[] = text == "" ? [] : text.split("\u{1f}")
@@ -6488,7 +6488,7 @@ Not implemented in `isComposing`:
 Exact gives what upstream's `userLocale` and `pageLocale` read. `exactTime().locale` is the user's first preferred language, and `exactTime().resolvedLocale` is the language of the strings table the app shows, which `setLocale` moves and which Exact also writes as the page's `lang`, `""` for an app with no tables. [locale.contract](locale.contract) gives `toLocale(tag)`, which turns a tag from elsewhere, such as `en_US` or `de_DE.UTF-8@euro`, into one `Intl` accepts, `en-US` and `de-DE`, or `""` for a tag it rejects, as upstream's does. Read the user's language through it, since a browser can report a POSIX tag such as `en-US@posix`, and fall back to the user's when the page has none or `toLocale` rejects it, as upstream does:
 
 ```contract
-use toLocale from "exact-ui-sdk/locale"
+use toLocale from "@k3th3r/exact-ui-sdk/locale"
 
 shape Time
   locale: string
@@ -6521,7 +6521,7 @@ Not implemented in `toLocale`:
 [text-match.contract](text-match.contract) is upstream's `@ui-sdk/core/text-match`: `fuzzyScore`, `matchRanges` and `matchSegments`, which [Search and run commands](#search-and-run-commands) describes and Command uses. Keep the items scoring above zero and put the best first, then mark what matched in the original text:
 
 ```contract
-use fuzzyScore, matchRanges, matchSegments from "exact-ui-sdk/text-match"
+use fuzzyScore, matchRanges, matchSegments from "@k3th3r/exact-ui-sdk/text-match"
 
 shape Ranked
   text: string
@@ -6561,8 +6561,8 @@ An `aria-keyshortcuts` button matches its chord by the key value the key types, 
 A button that takes a page-wide shortcut while it is rendered, as upstream's part `shortcut` registers one with its shortcut manager, is Exact's `aria-keyshortcuts` with that chord: it takes none while the chord is `""`, the new chord once a render changes it, and none once the page removes it or while the popover holding it is closed; while a modal is open, only the chords in the frontmost modal and in popovers opened above it run, as upstream's do. Two buttons with the same chord differ from upstream's manager, which runs the one in the topmost layer: Exact runs the first in the page's order (host/web/input-glue.js lines 242–253), so a page's button runs before a button in a popover opened over it. Give the page's button no chord while the popover is open, from the popover's `onOpenChange`, and the popover's runs:
 
 ```contract
-use Popover from "exact-ui-sdk"
-use exactShortcut from "exact-ui-sdk/shortcuts"
+use Popover from "@k3th3r/exact-ui-sdk"
+use exactShortcut from "@k3th3r/exact-ui-sdk/shortcuts"
 
 component Finder
   props
@@ -6587,7 +6587,7 @@ While someone types it differs from upstream's manager, by Exact's rule in host/
 Match a shortcut only while focus is in a component with `matchesShortcut` in the component's key handler. Each call compiles the whole matcher where it stands, about 3.9 KB of plan code for the first and 3.3 KB for each more, so match several shortcuts in one `filter` over a list of them, which compiles it once:
 
 ```contract
-use exactShortcut, matchesShortcut, shortcutApple, shortcutLabel from "exact-ui-sdk/shortcuts"
+use exactShortcut, matchesShortcut, shortcutApple, shortcutLabel from "@k3th3r/exact-ui-sdk/shortcuts"
 
 component Composer
   props
@@ -6850,7 +6850,7 @@ Upstream's `definePrimitive` puts a component's options, state, methods and part
 The disclosure upstream builds as a primitive, with its trigger, its panel present while open and the IDs that tie them, is this component:
 
 ```contract
-use openAttrs from "exact-ui-sdk/attrs"
+use openAttrs from "@k3th3r/exact-ui-sdk/attrs"
 
 component Disclosure
   props
@@ -6876,7 +6876,7 @@ The supported input is a component written as Contract, with the slots, handlers
 Upstream's `elements(context, slot)` lists a slot's bound parts in page order, so a method can find one without an index of its own. A Contract component renders its parts from the caller's data, which is already in page order, so an action finds the part in the data and moves focus to it by the id it renders with, as the attrs app's fields page does for upstream's first-empty-field example:
 
 ```contract
-use idPart from "exact-ui-sdk/attrs"
+use idPart from "@k3th3r/exact-ui-sdk/attrs"
 
 shape FieldEntry
   name: string
@@ -6912,7 +6912,7 @@ Not implemented in `elements`:
 Upstream's `live` writes a frequently changing key's attributes straight to the elements, `selects` tells a part only of the changes to the values it compares with its own key, and `direct` keeps chosen attributes from `attrs` current without rendering the part again. Exact needs none of them: a commit evaluates again only the bindings that read state it changed, and writes only the attributes whose values changed, so a text that reads one counter is not evaluated when another counter changes, and a part that compares state with its own item changes only when that comparison does. Rows of a `for` that each compare one shared value with their own item, such as `stHovered == seat`, all read that value, so a commit that changes it evaluates every row's binding, and writes only the rows whose comparison changed. In the attrs app's seats, the pointer moving from one seat to the next changes only those two seats' `data-hovered` and the label that names the seat under the pointer, and choosing a seat changes only that seat's `aria-pressed`, the one chosen before and the status. A filter that hides items by `display` keeps each item's element as it types, and a list its caller starts filtered hides the items that don't match from its first frame:
 
 ```contract
-use idPart from "exact-ui-sdk/attrs"
+use idPart from "@k3th3r/exact-ui-sdk/attrs"
 
 component Seats
   props
@@ -6960,7 +6960,7 @@ The supported input is a part marked open or closed, and checked, unchecked or p
 Upstream's `createChange` makes the `change(key, value, details)` an api calls: it reports the next value through `on<Key>Change` with a `details` record and writes it unless the app controls the key or cancels. This package's components leave the value to their caller, who passes it as a prop and receives each next value through an action prop; a caller that keeps its value refuses the change, and one that writes another, such as a clamp, puts that in its place. [change.contract](change.contract) gives the record such a call carries: `changeDetails(reason, eventSource, cause)` is a `ChangeDetails` of upstream's `reason` and `source`, which `changeSource(reason, eventSource, cause)` works out as upstream's does. A reason upstream's vocabulary calls programmatic, such as `"timeout"` or `"imperative"`, reports `"programmatic"`; otherwise the source of the event behind it, `""` for none, or, without one, `cause`, the source of the change whose callback made this one, else `"programmatic"`; and a cause of `"agent"` reports `"agent"` whatever else holds. Exact has no page-wide cause as upstream's `withSource` keeps, so a callback that changes something in turn passes its details' `source` as `cause`.
 
 ```contract
-use ChangeDetails, changeDetails, pressInput, pressKeyDown, pressPointerDown, pressSource from "exact-ui-sdk/change"
+use ChangeDetails, changeDetails, pressInput, pressKeyDown, pressPointerDown, pressSource from "@k3th3r/exact-ui-sdk/change"
 
 component MuteButton
   props
@@ -7011,7 +7011,7 @@ Upstream's `sourceOf(event)` says whether a mouse, a finger, a pen, the keyboard
 - `InputModality` is how someone is working now: a root's `keycapture` calls `inputKeyDown(modality, key, e)`, its `pointerdown` `inputPointerDown(modality, e.pointerType)`, and a `task … when not page.hasFocus` with `after(1, …)` `inputWindowLeft(modality)`; `inputSourceNow(modality)` is upstream's `sourceOf()` without an event, and `isFocusFromKeyboard(modality)` its check, which a `focusin` action reads, false once the window lost focus until the next key or pointer; a `focusout` action clears what the `focusin` one showed. Contract has no capture-phase `pointerdown`, so the root hears a pointer only through the bubbling one, and a child whose `pointerdown` calls `stopPropagation()`, as DateInput's segments do, hides that pointer from it: after the keyboard, a press on such a child still reads as the keyboard and focus it takes as from the keyboard, where upstream's capture-phase listener hears the pointer first.
 
 ```contract
-use InputModality, inputKeyDown, inputModality, inputPointerDown, inputWindowLeft, isFocusFromKeyboard from "exact-ui-sdk/change"
+use InputModality, inputKeyDown, inputModality, inputPointerDown, inputWindowLeft, isFocusFromKeyboard from "@k3th3r/exact-ui-sdk/change"
 
 shape PageFacts
   hasFocus: bool
@@ -7062,11 +7062,11 @@ Upstream's `createController` is a handle, made outside any component and passed
 Upstream's `observe` reports every change to a ui-sdk component on the page in one stream, from a registry its components join as they are made, with the component, its label, the key, the value before and after, the reason and the source. A Contract page hears its components' changes through the action props it binds, so a log is the page's own: each handler writes an `Observed` record before it keeps the value. A handler that refuses a change writes nothing, as upstream leaves out a change the app cancels, and one for a component its caller controls writes when the change is asked for. A slider's drag is one record when it commits, logged from `onCommit` with the value last committed, and every step is a record when the page logs from `onChange` instead, without its commit, as upstream's `live` does. A value set from code is a record as it changes, from the value the slider shows then, and a set to the value it already has is none; the next commit starts from it, and is a record only if a step came before it, as upstream's registry settles only the steps it holds: an arrow held from 20 to 21, a set to 50 and the arrow's lift are the records 21 to 50 and 50 to 50, while a set with no step around it is the one record. The page writes `"[redacted]"` for a password field's value, and for every value of a field inside a region it marks secret: `TaxRegion` stands for upstream's `data-agent-secret` region: it provides `secretRegion` to the field it renders, whose `inject` hands it to the handler, so the same field logs its values once the region is unmarked. Exact resolves an `inject` from the component that writes the use, so a region provides it to the fields in its own view, not to a slot's, and its element needs no mark, since Exact's agent reads none; a page that wants upstream's attribute on it declares `agent-secret` among its app.json `data` words and writes it. The page logs only the handlers it chooses, such as those of one panel, and stops by a state it keeps. This package's components pass their next value alone, so a record has a reason and a source only for a component that passes `changeDetails` (change.contract), as `PressButton` does. A change an agent makes through one of the page's tools reaches the page's action with the source the tool passes, `agent` ([Let an agent use the page](#let-an-agent-use-the-page)), while one an agent makes by pressing the page's controls, as the driver does, reaches it as a person's.
 
 ```contract
-use Checkbox from "exact-ui-sdk/checkbox"
-use Slider from "exact-ui-sdk/slider"
-use PasswordInput from "exact-ui-sdk/password-input"
-use Label from "exact-ui-sdk/label"
-use ChangeDetails, PressInput, changeDetails, changeSource, pressInput, pressKeyDown, pressPointerDown, pressSource from "exact-ui-sdk/change"
+use Checkbox from "@k3th3r/exact-ui-sdk/checkbox"
+use Slider from "@k3th3r/exact-ui-sdk/slider"
+use PasswordInput from "@k3th3r/exact-ui-sdk/password-input"
+use Label from "@k3th3r/exact-ui-sdk/label"
+use ChangeDetails, PressInput, changeDetails, changeSource, pressInput, pressKeyDown, pressPointerDown, pressSource from "@k3th3r/exact-ui-sdk/change"
 
 shape Observed
   at: number
@@ -7269,8 +7269,8 @@ Not implemented in `@ui-sdk/core/observe`:
 [undo.contract](undo.contract) is upstream's `createUndoStack` as values. An `UndoStack` holds its steps, the one shown and the group of the last edit; `undoStack(initial)` starts one, `undoRecord(stack, state, group, time)` records the state after an edit with upstream's defaults, a limit of 100 steps and a group delay of 500 ms, and `undoRecordWith(stack, state, group, time, limit, groupDelay)` with the caller's, which it reads at each edit, as upstream's options given as a getter are. Edits of one `group` join a step while each comes less than `groupDelay` milliseconds after the last, an edit with the group `""` is a step of its own, and the limit drops the oldest steps. `undoSeal(stack)` ends the group, as a caller does when focus leaves the field; `undoUndo(stack)` and `undoRedo(stack)` step back and forward, and `undoShown(stack)` is the state to show; `undoCanUndo(stack)` and `undoCanRedo(stack)` say whether there is a step to go to, so a caller disables its buttons by them and shows `undoShown` only after a step it could take, as upstream's `undo()` returns `undefined` at the first step. A new edit after undoing drops what was undone. Upstream's `map(update)` is the caller's own copy, `UndoStack(stack, entries=stack.entries.map(e => …))`, which adds no step, and `reset(state)` is `undoStack(state)`.
 
 ```contract
-use UndoStack, undoCanRedo, undoCanUndo, undoRecordWith, undoRedo, undoSeal, undoShown, undoStack, undoUndo from "exact-ui-sdk/undo"
-use matchesShortcut, shortcutApple from "exact-ui-sdk/shortcuts"
+use UndoStack, undoCanRedo, undoCanUndo, undoRecordWith, undoRedo, undoSeal, undoShown, undoStack, undoUndo from "@k3th3r/exact-ui-sdk/undo"
+use matchesShortcut, shortcutApple from "@k3th3r/exact-ui-sdk/shortcuts"
 
 component Notes
   state notes = undoStack("")
@@ -7315,10 +7315,10 @@ Upstream's `createHistory` hears every component's changes on the page through `
 `historySeek(log, to)` plans the page as it was after `to` entries, clamped to the history, and `historyUndoSource(log, source)` plans every applied change of one source undone, each control and key going back to its latest value from another source, else to the value before its first entry. Each answers a log that waits while `historyBusy(log)` is true, with `historyStep(log)` the next `HistoryStep`, a control's `ref`, its `key` and the `value` to put back, and `historyWanted(log, step)` whether it should still go back: never for a redacted field, whose original the history never saw, and no longer for one someone other than the agent changed since the plan began, whose change stays. The page writes each wanted step, or asks first, and answers `historyAnswer(log, done)`, where `done` says it wrote the value and now holds it, false for one it refused; `historyAnswers(log, done)` answers every remaining step at once, one `bool` a step, `historyValueOf(log, ref, key, current)` gives the value a remaining wanted step puts back into one control's key, else `current`, and `historyPut(log, values)` serves a page that keeps its controls' values as a list of `HistoryStep`s: it gives those values back with every remaining wanted step put in, for the page to keep before it answers. Once the last is answered, `historyResult(log)` lists the steps that didn't go back, as upstream's `seek` and `undoSource` resolve with them: a seek that put nothing back while nothing new was recorded stays at the position it left, and an undo marks reverted the entries whose values went back, which later seeks skip. While the log waits, the agent's change to a key it is putting back counts as the history's own write and records nothing, as upstream's history treats the bridge's writes. `historyClear(log)` forgets every entry and keeps the page as it is, and a page stops recording by not calling `historyRecord`, which is upstream's `destroy`.
 
 ```contract
-use Checkbox from "exact-ui-sdk/checkbox"
-use Field from "exact-ui-sdk/field"
-use PasswordInput from "exact-ui-sdk/password-input"
-use HistoryChange, HistoryLog, HistoryStep, StageChange, StageControl, StageField, StagedChange, StagedChanges, describeEntry, history, historyAnswers, historyBusy, historyChange, historyRecord, historyResult, historySeek, historyUndoSource, historyValueOf, stageApplied, stageChanges, stageRevert, stageReverted, stageWanted from "exact-ui-sdk/history"
+use Checkbox from "@k3th3r/exact-ui-sdk/checkbox"
+use Field from "@k3th3r/exact-ui-sdk/field"
+use PasswordInput from "@k3th3r/exact-ui-sdk/password-input"
+use HistoryChange, HistoryLog, HistoryStep, StageChange, StageControl, StageField, StagedChange, StagedChanges, describeEntry, history, historyAnswers, historyBusy, historyChange, historyRecord, historyResult, historySeek, historyUndoSource, historyValueOf, stageApplied, stageChanges, stageRevert, stageReverted, stageWanted from "@k3th3r/exact-ui-sdk/history"
 
 fn settingsTakes(locked: bool, off: string[], s: HistoryStep): bool = not (locked and s.ref == "name") and not off.includes(s.ref)
 fn settingsStep(log: HistoryLog, locked: bool, off: string[], ref: string, key: string, current: string): string = settingsTakes(locked, off, HistoryStep(ref=ref, key=key, value=current)) ? historyValueOf(log, ref, key, current) : current
@@ -7464,9 +7464,9 @@ Not implemented in `stageChanges`:
 Upstream's `createAgent` is a bridge that finds every ui-sdk component on the page, so an agent can read their state with `snapshot` and `query` and call their actions with `act`, under the app's `allow` callback, the marks the app writes, such as `data-agent-confirm`, and change callbacks that hear `source: "agent"`. Exact gives an app its own doors for this: a `tool` line offers a root action to the agent driver, to Siri and Shortcuts and to a browser's agent through WebMCP, as `reads`, `writes` or `destroys`, with what it `returns`, when it `fails` and when it is `available` (Exact's docs/recipes/tools.md and docs/contract-for-agents.md "Tools: what a call answers", at the pin). So a page declares, in its root component, a tool that reads it and a tool for each thing an agent may do, and runs each through the action a person's input runs, passing `"agent"` as its source:
 
 ```contract
-use Field from "exact-ui-sdk/field"
-use PasswordInput from "exact-ui-sdk/password-input"
-use Select, SelectOption from "exact-ui-sdk/select"
+use Field from "@k3th3r/exact-ui-sdk/field"
+use PasswordInput from "@k3th3r/exact-ui-sdk/password-input"
+use Select, SelectOption from "@k3th3r/exact-ui-sdk/select"
 
 fn regionLabel(value: string): string = value == "north-america" ? "North America" : value == "asia-pacific" ? "Asia Pacific" : "Europe"
 fn regionValue(label: string): string = label == "North America" ? "north-america" : label == "Asia Pacific" ? "asia-pacific" : "europe"
@@ -7668,9 +7668,9 @@ Not implemented in `createAgent`:
 Upstream's bridge lets an agent name a component by its ref or by whole words of its label, without regard to case or accents, so "name" finds "Display name" but not "Username", and refuses a name two components share with both refs, since a label is page text that people other than the user can write; `snapshot` lists every component with what it takes now, and a component inside a disabled fieldset reads disabled with no actions. A page that keeps its controls as the `StageControl`s [Try a suggestion on the controls](#try-a-suggestion-on-the-controls) takes can offer one `setValue` tool for all of them: `stageNamed(controls, name)` from `exact-ui-sdk/history` gives the control whose ref is `name`, else every control whose label holds `name`'s words, whole and in order, without regard to case, with ASCII punctuation and spaces between words read as one space, and the page refuses a name that gives none or several, then plans the write with `stageChanges`, which matches the ref. Contract has no `fieldset` (Exact refuses one, `lower-unknown-tag`), so a page disables a region by making a `role="group"` column `inert`, which a person's presses, typing and focus no longer reach and which leaves the accessibility tree, and its tools read the same state, as this page's `setValue` refuses a control in the locked Billing group and its `snapshot` lists those controls as disabled:
 
 ```contract
-use Field from "exact-ui-sdk/field"
-use Select, SelectOption from "exact-ui-sdk/select"
-use StageChange, StageControl, StageField, stageChanges, stageNamed, stageWords from "exact-ui-sdk/history"
+use Field from "@k3th3r/exact-ui-sdk/field"
+use Select, SelectOption from "@k3th3r/exact-ui-sdk/select"
+use StageChange, StageControl, StageField, stageChanges, stageNamed, stageWords from "@k3th3r/exact-ui-sdk/history"
 
 shape ProfileEdit
   target: string
@@ -7907,7 +7907,7 @@ A preset picks the interaction, and in Exact the element does: `popover="auto"` 
 Upstream's invite popover, with its title, description, field and Done button, is this component:
 
 ```contract
-use popoverArea, popoverFlips, popoverMarginBottom, popoverMarginLeft, popoverMarginRight, popoverMarginTop from "exact-ui-sdk/popover"
+use popoverArea, popoverFlips, popoverMarginBottom, popoverMarginLeft, popoverMarginRight, popoverMarginTop from "@k3th3r/exact-ui-sdk/popover"
 
 component Invite
   props
@@ -8019,7 +8019,7 @@ The popup-recipes app holds the three side by side. Its checks open the Invite p
 A popup whose modality, reasons and exit its component decides shows a `popover="manual"` itself. A popover an `if` removes plays its `-exact-exit-animation` and stays in the top layer while it plays, taking no presses, so a press on it reaches the page under it, as upstream's popup animating out lets one through; the browser's own hiding, by Escape, a press outside or an invoker of a `popover="auto"`, or `hidePopover`, hides a popover at once. Task renders its content while its `open` prop is true, and a task keyed on `open` shows it with its trigger as the source and focuses its field. It asks its caller to open or close through `onOpenChange` with a reason, `trigger-press`, `close-press`, `escape-key` or `outside-press`, and changes only as `open` does, so a caller that keeps `open` refuses the change, as upstream's controlled popup's owner does, a caller that starts with `open` true has it open from the start, and a component that needs more details passes its action prop more arguments, as Task passes its reason. Its `modal` prop, `"none"`, `"modal"` or `"trap"`, may change while it is open, and focus stays where it was. While it is `"modal"` the page it wraps, its slot and its trigger, is inert and its scroll stops, its content is `aria-modal`, and a backdrop takes a press outside, which closes it without reaching the page; while it is `"modal"` or `"trap"`, Shift+Tab on its field and Tab on Done keep focus inside; while it is `"none"` or `"trap"`, a press on the page closes it and reaches what it pressed:
 
 ```contract
-use popoverArea, popoverFlips, popoverMarginBottom, popoverMarginLeft, popoverMarginRight, popoverMarginTop from "exact-ui-sdk/popover"
+use popoverArea, popoverFlips, popoverMarginBottom, popoverMarginLeft, popoverMarginRight, popoverMarginTop from "@k3th3r/exact-ui-sdk/popover"
 
 keyframes popupIn
   from opacity=0 scale=0.96
@@ -8095,7 +8095,7 @@ component Task
 One popup can serve several triggers, each handing it its own content: People below opens one card beside the trigger the pointer rests on for 300 ms, with that person's name in it, moves it to another trigger the pointer rests on, and closes it 300 ms after the pointer leaves both; a press on a trigger keeps it open after the pointer leaves, and a second press closes it. It closes when the window loses focus, which `exactPage().hasFocus` turning false tells it, and tells its caller each change it makes with `trigger-hover`, `trigger-press` or `window-blur`; Escape and a press outside, which the browser handles for a `popover="auto"`, reach its `toggle` with no reason, so its caller hears `""`, as the checks find for Escape:
 
 ```contract
-use popoverArea, popoverFlips, popoverMarginBottom, popoverMarginLeft, popoverMarginRight, popoverMarginTop from "exact-ui-sdk/popover"
+use popoverArea, popoverFlips, popoverMarginBottom, popoverMarginLeft, popoverMarginRight, popoverMarginTop from "@k3th3r/exact-ui-sdk/popover"
 
 shape PopupAttention
   hasFocus: bool
@@ -8299,7 +8299,7 @@ Not implemented in `supportsTopLayer`:
 Upstream's `position` places an element beside an anchor, an element, a point or anything with a rectangle, and flips it to the other side when there is no room. Exact places a popover against its invoker, the button whose `popovertarget` opened it or the `source` of `showPopover(id, source=…)`, by its `position-area`, and `position-try-fallbacks` moves it to the other side when there is no room. `popoverArea`, `popoverFlips` and the `popoverMargin…` functions of `exact-ui-sdk/popover` give the area, the fallbacks and the margins `Popover` uses for a `side`, an `align` and a gap, which keep it 8 px from the window's edges; [Edit something beside its trigger](#edit-something-beside-its-trigger) says where that placement differs from upstream's. For a point, such as where a press landed on a map, put a 1 px element at the point with `position="absolute"` inside a box with `position="relative"`, and open the popover with that element as its `source`, as `TriggerMenu` does at the caret. Enter or Space on the map gives no pointer location, `clientX` and `clientY` 0, so PinPage below pins the map's centre then:
 
 ```contract
-use popoverArea, popoverFlips, popoverMarginBottom, popoverMarginLeft, popoverMarginRight, popoverMarginTop from "exact-ui-sdk/popover"
+use popoverArea, popoverFlips, popoverMarginBottom, popoverMarginLeft, popoverMarginRight, popoverMarginTop from "@k3th3r/exact-ui-sdk/popover"
 
 component PinPage
   state x = 0
@@ -8431,8 +8431,8 @@ Not implemented in `bindPersistentLayer`:
 The caller holds the value and the month: `value` is an ISO date or `""`, `month` is `YYYY-MM` or `""` for the selected date's month, else `today`'s within `min` and `max`, and a caller that keeps its value or month refuses the change, which the next press or key asks for again, apart from a month or year select's. `UncontrolledCalendar` takes `defaultValue` and `defaultMonth` and holds both itself, still reporting every change. `months` shows that many months side by side, rounded down as upstream's are, and one for a number below 1 or not finite, each its own grid, with the days of the months around them only at the outer edges, so a date shows once, and the heading names the first and last. `MultipleCalendar` selects any number of dates, each press adding or removing one, and reports them sorted. `RangeCalendar` selects a `[start, end]` range in two presses or Enters: the first starts it, a pointer resting on a day, past `min` or `max` too, or a key moving focus previews the end, and the second ends it on either side of its start, which then becomes its end, or on the start itself for a range of one day; Escape drops the start before it closes anything. `minDays` and `maxDays` bound the range's length counting both ends, 0 for no bound, and no range may hold an `unavailable` date unless `allowUnavailable` is true; while a range is being picked, the days that can't end it read as disabled, and a press on one keeps the start. `UncontrolledMultipleCalendar` and `UncontrolledRangeCalendar` hold their values as `UncontrolledCalendar` does. Every variant reports `[]` or `""` for nothing selected. `CalendarMonthSelect` and `CalendarYearSelect` are upstream's month and year selects, apart from the calendar so a plain one pays nothing for them: each is the package's `Select`, the host's own picker with a visible `label`, showing the `month` the calendar shows and asking for another through `onMonthChange(month, "select-change")`, kept between `min` and `max` as upstream's are. The month select offers the twelve `names` its caller passes, January first, and turns off those of the year shown that lie past `min` or `max`; the year select offers the years from `min` to `max`, or ten either side of the year shown without them. Each takes the month the calendar shows, which reads a `month` of `""` as the calendar does: `calendarMonthShown(month, value, today, min, max)` beside a `Calendar`, `calendarMultipleMonthShown` with the same arguments beside a `MultipleCalendar` and `calendarRangeMonthShown` beside a `RangeCalendar`. A select whose month the caller turns down keeps showing the option picked, as the native select upstream's uses does, so picking that option again asks nothing. The selects can't drive an uncontrolled calendar, which keeps its month to itself, so a calendar with selects is one whose caller holds the month.
 
 ```contract
-use Calendar, calendarLabels from "exact-ui-sdk/calendar"
-use matchWeekdays from "exact-ui-sdk/date"
+use Calendar, calendarLabels from "@k3th3r/exact-ui-sdk/calendar"
+use matchWeekdays from "@k3th3r/exact-ui-sdk/date"
 
 component Booking
   props
@@ -8484,8 +8484,8 @@ Not implemented in `Calendar`:
 The caller holds the value, an ISO date such as `2026-11-02`, a date and time such as `2026-11-02T14:30`, or `""` while any segment is empty: `onChange(value, reason)` reports it once every segment holds something and again with `""` when one is emptied, with the reason `"input-change"`, `"step-key"` or `"paste"`, and never an unchanged value, so typing a year reports 2026 once, not 2, 20 and 202. A value is read in the input's shape, a date and time cut to its smallest unit, so `2026-11-02T14:30` in a date input reads as `2026-11-02`. A caller that keeps its value turns the change down, and the segments go back to what it holds. `UncontrolledDateInput` and `UncontrolledDateTimeInput` take `defaultValue` and hold the value themselves. A value before `min`, after `max` or on an `unavailable` date marks every segment `aria-invalid`; a bound with a date alone takes the whole day. The value is checked as the input shows it, so `14:30:45` in an input to the minute is `14:30`, and a date alone in a `DateTimeInput` is midnight. Every segment writes `aria-invalid` and `aria-required` as `true` or `false`, where upstream leaves out a false one, since Exact writes a bound true-or-false attribute either way. `readOnly` takes focus but changes nothing, and `disabled` disables every segment.
 
 ```contract
-use DateInput, dateInputEnglishLabels, dateInputFirstSegmentId, localeDateInputFormat from "exact-ui-sdk/date-input"
-use Label from "exact-ui-sdk/label"
+use DateInput, dateInputEnglishLabels, dateInputFirstSegmentId, localeDateInputFormat from "@k3th3r/exact-ui-sdk/date-input"
+use Label from "@k3th3r/exact-ui-sdk/label"
 
 component StartDate
   props
@@ -8530,8 +8530,8 @@ Not implemented in `DateInput`:
 `TimeInput` is `DateInput` with a time alone, upstream's Time Input: hours and minutes, seconds when `granularity` is `"second"`, the hour alone when it is `"hour"`, and an AM/PM segment on a 12 hour clock, in the order and with the separators its `format` gives, so `localeDateInputFormat` puts AM/PM before the hour in Korean. The value is a time such as `"14:30"` or `"14:30:15"`, or `""`; `min` and `max` are times, and a time outside them is invalid. Typing, keys, paste and the caller's value work as in a date input: `930` on a 24 hour clock is 09:30, `230p` on a 12 hour clock is 14:30, a minute past 59 wraps to 0 without moving the hour, Page Up and Page Down step 3 hours, 15 minutes or 15 seconds, and an empty hour starts at its first value on ArrowUp and its last on ArrowDown. `UncontrolledTimeInput` takes `defaultValue`. Its segments take the IDs `<id>-hour`, `<id>-minute`, `<id>-second` and `<id>-dayPeriod`, and `timeInputFirstSegmentId(id, format)` names the first, `<id>-dayPeriod` where AM/PM comes before the hour.
 
 ```contract
-use dateInputEnglishLabels, localeDateInputFormat from "exact-ui-sdk/date-input"
-use TimeInput from "exact-ui-sdk/time-input"
+use dateInputEnglishLabels, localeDateInputFormat from "@k3th3r/exact-ui-sdk/date-input"
+use TimeInput from "@k3th3r/exact-ui-sdk/time-input"
 
 component MeetingTime
   state time = ""
@@ -8564,9 +8564,9 @@ Not implemented in `TimeInput`:
 The button is named by `labels.choose` and the date chosen (`Choose date, Oct 20, 2026`, `Choose dates, Oct 20, 2026 to Oct 23, 2026`), says it opens a `dialog` (`aria-haspopup`), whether it is open (`aria-expanded`) and which dialog it controls. A click, a tap, Enter or Space on it, or Alt+ArrowDown in a field, opens the dialog, named by `labels.choose`, on the month of the selected date, kept between `min` and `max`, or with none on the month the picker started on, and moves focus into the calendar on its Tab stop: the selected date, else `today`, else the first date that can be picked, as upstream's does; a touch focuses the dialog itself, so no on-screen keyboard appears. The calendar is the package's `CalendarFrame`, so its keys, months, `min`, `max`, `unavailable` and range picking are `Calendar`'s and `RangeCalendar`'s ([Pick a date from a calendar](#pick-a-date-from-a-calendar)). A press or Enter on a day selects it, `onValueChange(date, "item-press")` unless it is already selected, closes the dialog and returns focus to the button, unless `closeOnSelect` is false. In `DateRangePicker` the first press starts a range and shows its start in the start field, a pointer resting on a day previews it, the second ends it, either way round, and then the dialog closes; `minDays`, `maxDays` and `allowUnavailable` work as `RangeCalendar`'s, and Escape drops a start being picked before it closes anything. A typed start waits in the calendar for its end, and a range typed into the fields is reported once both ends are set; an end before its start, or a range the rules refuse, marks the field typed invalid. Escape closes the dialog and returns focus to the button, and so does a press on empty space; a press on a control outside closes it and leaves focus on that control, the fields included, and Tab out of it closes it, as upstream's non-modal dialog does; a second press on the button closes it. `disabled` disables the fields, the button and the calendar; `readOnly` makes the fields read-only and opens a calendar that picks nothing.
 
 ```contract
-use DatePicker, DatePickerClear, datePickerHint, datePickerLabels from "exact-ui-sdk/date-picker"
-use calendarLabels from "exact-ui-sdk/calendar"
-use dateInputEnglishLabels, localeDateInputFormat from "exact-ui-sdk/date-input"
+use DatePicker, DatePickerClear, datePickerHint, datePickerLabels from "@k3th3r/exact-ui-sdk/date-picker"
+use calendarLabels from "@k3th3r/exact-ui-sdk/calendar"
+use dateInputEnglishLabels, localeDateInputFormat from "@k3th3r/exact-ui-sdk/date-input"
 
 component DueDate
   props
@@ -8642,7 +8642,7 @@ Not implemented in `DatePicker`:
 A file input holds the files a person chooses, drops or pastes, checks them against the caller's rules and hands each change to the caller, as upstream's `FileInput` does; uploading them is the app's. Its parts are separate components, so an upload button carries no drop zone or list: `FileInputTrigger` is a native button that opens the system file picker; `FileInputDropzone` is a `group` named by `label` around the caller's content, which takes files dropped on it and files pasted while focus is inside it; `FileInputPageDropzone` wraps the caller's page and takes files dropped anywhere on it, with an overlay while they are over it; and `FileInputList` is a `list` named by `label`, with an item for each file and a remove button in each. Contract slots do not forward, so the parts share nothing among themselves: the caller keeps the files as a `FileInputFile[]` in its state, passes it as `value` to every part, and keeps each new list they hand back, which is upstream's controlled file input; an uncontrolled one is the caller's `state files: FileInputFile[] = []`, its starting value upstream's `defaultValue`.
 
 ```contract
-use FileInputChange, FileInputDropzone, FileInputFile, FileInputList, FileInputRejection, FileInputTrigger, fileInputRules from "exact-ui-sdk/file-input"
+use FileInputChange, FileInputDropzone, FileInputFile, FileInputList, FileInputRejection, FileInputTrigger, fileInputRules from "@k3th3r/exact-ui-sdk/file-input"
 
 component Attachments
   state files: FileInputFile[] = []
@@ -8700,7 +8700,7 @@ Not implemented in `FileInputTrigger`:
 An image cropper shows one image and the part of it a person keeps, as upstream's `ImageCropper` does; making the cropped file is the app's. `ImageCropper` is upstream's box mode: the whole image with a selection over it that a pointer drags and the arrow keys move, and handles on its edges and corners that resize it. `FrameImageCropper` is upstream's frame mode, for an avatar: the selection stays as large as it fits and a drag pans the image under it, the wheel zooming it. Their optional parts are components of their own, so a cropper carries only what it shows: `ImageCropperZoom` is a range input for the zoom, `ImageCropperRotate` and `ImageCropperFlip` are buttons that turn the image a quarter clockwise and mirror it, `ImageCropperGrid`, placed in a cropper's slot, draws lines across the selection in thirds while a drag lasts, and `ImageCropperPreview` shows the crop as a picture of its own. Contract slots do not forward, so the parts share nothing among themselves: the caller keeps the cropper as an `ImageCropperValue` record, made by `imageCropperValue`, passes it to every part and keeps each new record they hand back, which is upstream's controlled crop; an uncontrolled one is the caller's `state`, its starting crop upstream's `defaultCrop`.
 
 ```contract
-use ImageCropper, ImageCropperFlip, ImageCropperGrid, ImageCropperRotate, ImageCropperValue, ImageCropperZoom, imageCropperSetAspectRatio, imageCropperValue from "exact-ui-sdk/image-cropper"
+use ImageCropper, ImageCropperFlip, ImageCropperGrid, ImageCropperRotate, ImageCropperValue, ImageCropperZoom, imageCropperSetAspectRatio, imageCropperValue from "@k3th3r/exact-ui-sdk/image-cropper"
 
 component PhotoEditor
   state cropper = imageCropperValue("assets/photo.jpg", 0, 64, 64, 10, "rectangle", false)
@@ -8792,7 +8792,7 @@ Not implemented in `@ui-sdk/core/image`:
 A colour picker edits one colour, written as CSS text, through any of its parts, as upstream's `ColorPicker` does: `ColorArea` edits two channels on a surface, saturation across and brightness up by default, with a thumb that is a `slider`; `ColorSlider` edits one `channel` along a track, such as `"hue"` or `"alpha"`; `ColorInput` reads any CSS colour typed into it; `ColorChannelInput` edits one channel as a number; `ColorSwatch` shows the colour; `ColorSwatches` is a `listbox` of preset colours; `ColorPicker` is a `group` named by `label` around the caller's parts; and `NamedColorSwatch` is a `ColorSwatch` named by its colour. An OKLCH picker uses the parts of the same names with an `Oklch` prefix, `OklchColorPicker`, `OklchColorArea`, `OklchColorSlider`, `OklchColorInput`, `OklchColorChannelInput`, `OklchColorSwatch` and `OklchColorSwatches`, described below. Each part is its own component, so a picker carries only the parts it uses. Contract slots do not forward, so the parts share nothing among themselves: the caller keeps the picker as a `ColorPickerValue` record, made by `colorPickerValue`, passes it to every part, and keeps each new record they hand back. The record holds the colour the parts edit in the picker's space beside the text it is written as, so a hue survives a trip through gray and back, as upstream's does.
 
 ```contract
-use ColorArea, ColorInput, ColorPicker, ColorPickerValue, ColorSlider, ColorSwatchItem, ColorSwatches, colorPickerValue from "exact-ui-sdk/color-picker"
+use ColorArea, ColorInput, ColorPicker, ColorPickerValue, ColorSlider, ColorSwatchItem, ColorSwatches, colorPickerValue from "@k3th3r/exact-ui-sdk/color-picker"
 
 component BrandColor
   state picker = colorPickerValue("#0ea5e9", "hsv", "", false, false, "ltr")
@@ -8817,7 +8817,7 @@ component BrandColor
 An OKLCH picker, upstream's `space: "oklch"`, keeps its picker as an `OklchColorPickerValue` record, made by `oklchColorPickerValue(text, format, gamut, disabled, readOnly, direction)`, and passes it to the `Oklch` parts, which hand back new records with the same `onChange`, `onColorChange` and `onCommit` as the other parts, the same keys, presses, drags, held commits and `direction`. Its channels are upstream's: lightness from 0 to 100 % in steps of 0.1, chroma from 0 to 0.4 in steps of 0.001, hue in degrees and alpha. `OklchColorArea` draws chroma across and lightness up by default and its thumb is a `slider` named `"Chroma and lightness"`, with `aria-valuetext` such as `"Chroma 0.19, Lightness 62%"`; it draws no background, since upstream paints that area on a canvas. `OklchColorSlider` draws its channel with upstream's gradient in `oklch()`. `OklchColorInput` reads any CSS colour, `lab()`, `lch()`, `oklab()`, `oklch()` and `color()` in srgb, srgb-linear, display-p3 and xyz included. `OklchColorChannelInput` shows lightness to a tenth and chroma to a thousandth. `OklchColorSwatch` and `OklchColorSwatches` name a colour as upstream's `describeColor` does, and select a swatch as `ColorSwatches` does. `OklchColorSwatches` works out every swatch's name and whether it is selected in one evaluation and maps into the gamut only a swatch outside it whose lightness lies within 0.03 of the picker's colour and whose line from gray to its chroma at its hue passes within 0.03 of it, as a mapped colour within 0.002 of the picker's must, at an estimated 2,500 list steps each, and maps the swatch pressed in its press. Its supported size, measured in Chromium: the 286 colours of the Tailwind v4 palette, each of them chosen in sRGB and in P3, which `test/color-picker` checks, and about 500 swatches written as `oklch()` while the picker's colour lies far from them, 550 stopping the page (EvaluationBudget in the Exact knowledge); each swatch outside the gamut near the picker's colour takes the room of about 25 others, and 400 swatches, the palette with its first 114 repeated, stopped the page with the picker at a gray of their lightness. `format` is `""` or `"oklch"` for `oklch()`, the default, or `"oklab"`, `"hex"`, `"srgb"`, `"hsl"`, `"hwb"` or `"display-p3"`. `gamut` is `""` or `"srgb"`, the default, `"p3"`, or `"none"` for upstream's `gamut: false`: the value is the colour fitted into the gamut by upstream's `toGamut`, CSS Color 4's binary search for the chroma that keeps lightness and hue, while the parts may hold a colour outside it during a drag; the record's `out` is true then, where upstream writes `data-out-of-gamut`, and the drag fits the colour as the pointer lifts, as a key, a swatch, typed text and a channel number fit it at once. `shown` holds the fitted colour and `oklchColorPickerCss(picker)` writes it as `oklch()`. `oklchColorPickerSetValue` and `oklchColorPickerSetFormat` work as the HSV ones do.
 
 ```contract
-use OklchColorArea, OklchColorInput, OklchColorPicker, OklchColorPickerValue, OklchColorSlider, OklchColorSwatch, oklchColorPickerValue from "exact-ui-sdk/color-picker"
+use OklchColorArea, OklchColorInput, OklchColorPicker, OklchColorPickerValue, OklchColorSlider, OklchColorSwatch, oklchColorPickerValue from "@k3th3r/exact-ui-sdk/color-picker"
 
 component Accent
   state picker = oklchColorPickerValue("oklch(0.62 0.19 259)", "", "", false, false, "ltr")
