@@ -325,6 +325,7 @@ export default [
       await tap('page-tree-src');
       equal([await attr(t, 'src', 'aria-level'), await attr(t, 'legacy.ts', 'aria-level')], ['1', '2'], 'aria-level on src and legacy.ts');
       equal([(await ax(item('src'))).states.level, (await ax(item('legacy.ts'))).states.level], [1, 2], 'the level exposed for src and legacy.ts');
+      equal(await Promise.all(['src', 'docs', 'package.json', 'components', 'index.ts', 'legacy.ts'].map(async (k) => [await attr(t, k, 'aria-posinset'), await attr(t, k, 'aria-setsize')])), [['1', '3'], ['2', '3'], ['3', '3'], ['1', '3'], ['2', '3'], ['3', '3']], 'aria-posinset and aria-setsize at root and nested levels');
     },
   },
   {

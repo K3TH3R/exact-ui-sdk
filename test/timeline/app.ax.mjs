@@ -204,6 +204,7 @@ export default [
       equal(await named('article', ''), VALUES.map(item), 'its articles');
       equal(await named('article', 'Shipped', EXACT), [item('shipped')], 'the article named Shipped');
       equal(await attribute('orders', 'aria-busy'), 'false', 'aria-busy on the feed');
+      equal(await Promise.all(VALUES.map(async (v) => [await attribute(item(v), 'aria-posinset'), await attribute(item(v), 'aria-setsize')])), [['1', '4'], ['2', '4'], ['3', '4'], ['4', '4']], 'aria-posinset and aria-setsize on every feed article');
     },
   },
   {

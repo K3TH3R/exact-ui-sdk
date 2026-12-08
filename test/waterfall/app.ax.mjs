@@ -68,6 +68,7 @@ export default [
       await tap('page-waterfall');
       equal(await one('treegrid', 'Requests', EXACT), 'requests', 'the treegrid named Requests');
       equal([await attribute(row('document'), 'aria-expanded'), await attribute(row('font'), 'aria-expanded'), await attribute(row('document'), 'aria-level'), await attribute(row('document'), 'role')], ['false', null, '1', 'row'], 'aria-expanded on GET / and GET /font.woff2, and the level and role of GET /');
+      equal(await Promise.all(['document', 'font'].map(async (k) => [await attribute(row(k), 'aria-posinset'), await attribute(row(k), 'aria-setsize')])), [['1', '2'], ['2', '2']], 'aria-posinset and aria-setsize on top-level rows');
       equal(await shown(t), ['GET /', 'GET /font.woff2'], 'the rows that show');
     },
   },
@@ -77,7 +78,8 @@ export default [
       const { tap, mouseClickOn, attribute, lastAction, focusedId, equal } = t;
       await tap('page-waterfall');
       await mouseClickOn(indicator('document'));
-      equal([await attribute(row('document'), 'aria-expanded'), await attribute(row('document'), 'aria-selected'), await attribute(row('script'), 'aria-level'), await lastAction(), await focusedId()], ['true', 'false', '2', 'expanded document', row('document')], 'GET /, GET /app.js, the last action and the focus after a click on the indicator');
+      equal([await attribute(row('document'), 'aria-expanded'), await attribute(row('document'), 'aria-selected'), await attribute(row('script'), 'aria-level'), await lastAction(), await focusedId()], ['true', null, '2', 'expanded document', row('document')], 'GET /, GET /app.js, the last action and the focus after a click on the indicator');
+      equal(await Promise.all(['styles', 'script'].map(async (k) => [await attribute(row(k), 'aria-posinset'), await attribute(row(k), 'aria-setsize')])), [['1', '2'], ['2', '2']], 'aria-posinset and aria-setsize on expanded child rows');
       equal(await shown(t), ['GET /', 'GET /app.css', 'GET /app.js', 'GET /font.woff2'], 'the rows that show');
     },
   },
@@ -87,7 +89,7 @@ export default [
       const { tap, mouseClickOn, attribute, lastAction, focusedId, equal } = t;
       await tap('page-waterfall');
       await mouseClickOn(bar('font'));
-      equal([await focusedId(), await attribute(row('font'), 'aria-selected'), await attribute(row('document'), 'aria-selected'), await lastAction()], [bar('font'), 'true', 'false', 'selected font'], 'the focus, the selection and the last action after a click on the bar of GET /font.woff2');
+      equal([await focusedId(), await attribute(row('font'), 'aria-selected'), await attribute(row('document'), 'aria-selected'), await lastAction()], [bar('font'), 'true', null, 'selected font'], 'the focus, the selection and the last action after a click on the bar of GET /font.woff2');
       await mouseClickOn(cell('document', 2));
       equal([await focusedId(), await attribute(row('document'), 'aria-selected'), await lastAction()], [cell('document', 2), 'true', 'selected document'], 'after a click on the status of GET /');
     },
@@ -234,7 +236,7 @@ export default [
       equal(await attribute(row('styles'), 'aria-selected'), 'true', 'GET /app.css after Enter');
       await keys(t, ['ArrowDown', 'ArrowRight', 'ArrowRight']);
       await keyAtFocus(' ');
-      equal([await attribute(row('script'), 'aria-selected'), await attribute(row('styles'), 'aria-selected'), await lastAction()], ['true', 'false', 'selected script'], 'GET /app.js, GET /app.css and the last action after Space in a cell of GET /app.js');
+      equal([await attribute(row('script'), 'aria-selected'), await attribute(row('styles'), 'aria-selected'), await lastAction()], ['true', null, 'selected script'], 'GET /app.js, GET /app.css and the last action after Space in a cell of GET /app.js');
     },
   },
   {
@@ -312,10 +314,10 @@ export default [
       const summary = under(grid).map((r) => [r.role, r.name, r.states.level ?? null, r.states.expanded ?? null, r.states.selected ?? null, under(r).map((c) => `${c.role} ${c.name}`)]);
       equal(summary, [
         ['row', 'Name Status Timeline', null, null, null, ['columnheader Name', 'columnheader Status', 'columnheader Timeline']],
-        ['row', 'GET / 200 Starts at 0 ms, lasts 1 sec', 1, true, false, ['rowheader GET /', 'gridcell 200', 'gridcell Starts at 0 ms, lasts 1 sec']],
+        ['row', 'GET / 200 Starts at 0 ms, lasts 1 sec', 1, true, null, ['rowheader GET /', 'gridcell 200', 'gridcell Starts at 0 ms, lasts 1 sec']],
         ['row', 'GET /app.css 200 Starts at 120 ms, lasts 340 ms', 2, null, true, ['rowheader GET /app.css', 'gridcell 200', 'gridcell Starts at 120 ms, lasts 340 ms']],
-        ['row', 'GET /app.js 200 Starts at 120 ms, lasts 480 ms', 2, false, false, ['rowheader GET /app.js', 'gridcell 200', 'gridcell Starts at 120 ms, lasts 480 ms']],
-        ['row', 'GET /font.woff2 200 Starts at 1 sec, lasts 1 sec', 1, null, false, ['rowheader GET /font.woff2', 'gridcell 200', 'gridcell Starts at 1 sec, lasts 1 sec']],
+        ['row', 'GET /app.js 200 Starts at 120 ms, lasts 480 ms', 2, false, null, ['rowheader GET /app.js', 'gridcell 200', 'gridcell Starts at 120 ms, lasts 480 ms']],
+        ['row', 'GET /font.woff2 200 Starts at 1 sec, lasts 1 sec', 1, null, null, ['rowheader GET /font.woff2', 'gridcell 200', 'gridcell Starts at 1 sec, lasts 1 sec']],
       ], 'the treegrid\'s rows and their cells');
       equal(await findings(), [], 'accessibility findings');
     },

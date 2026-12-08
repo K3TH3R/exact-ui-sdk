@@ -1531,7 +1531,6 @@ Not implemented in `Tree`:
 - items composed as nested parts rather than given as data
 - items from file paths (`treeFromPaths`)
 - groups around a branch's children, kept mounted or findable while collapsed
-- each item's place among its siblings (aria-posinset and aria-setsize)
 - a partly checked branch exposed as mixed to assistive technology
 - telling assistive technology a tree takes several choices (aria-multiselectable)
 - expanding the current page's ancestors on its own, where the caller expands them with `treeAncestors`
@@ -1629,7 +1628,7 @@ The caller owns `value`, the selected span or `""` for none, and `expanded`, the
 
 The waterfall is one Tab stop: the row or the cell focused last while it shows, else the selected row, else the first. When the caller collapses the span around the row with the stop, the stop goes to the outermost collapsed span around it, and focus with it when focus was in that row, as upstream's does: a component hears no change of its props, so a 1 px box the waterfall shows while the stop's row is hidden tells it, from its `intersect=` handler, once the browser first reports the box (`WaterfallParts` in the Exact knowledge). Before anything has had focus the stop is the selected row, else the first, and the waterfall records it the same way, so a caller's collapse around the selected row then also moves the stop to the collapsed span, as upstream's remembered stop does. A row removed with focus and a row that focus left for nothing, as a script's `blur()` or a press on the page where nothing takes focus leaves it, both give the waterfall a `focusout` with no other element, so it takes the second for the first when the collapse comes within 100 ms of it and moves focus to the collapsed span then; a collapse later than that leaves focus where it is, and so does every later collapse until focus comes back into the waterfall. The 100 ms run from focus leaving to the browser's first report of the loss box, not to the removal itself, so a report delayed past them, by a long task or a throttled observer, leaves focus on the page's body after a removal too in Chromium (200 ms delays in the round-2 review's probes); WebKit fires no `focusout` for a removed row and moves focus however late the report comes. A caller expands every span with `waterfallBranches(items)`, collapses them all with `[]`, and reveals a span by adding `waterfallAncestors(items, value)` to `expanded` and focusing `waterfallRowId(id, value)` in the same action, where upstream's controller's `expandAll`, `collapseAll` and `reveal` do. `visibleWaterfallRows(items, expanded)` lists the rows that show, each with its parent, level and place, as upstream's does over nested data.
 
-The parts' IDs are `<id>-row-<value>` for a row, `<id>-cell-<value>-<n>` for its cells, the row header first at 1, the caller's cells after it and the bar last, and `<id>-indicator-<value>` for a branch's indicator, each value percent-encoded by `encodeURIComponent`, so distinct values give distinct IDs, where upstream's encodes them with its own `idPart`; `waterfallRowId` and `waterfallCellId` write them. The names the waterfall binds inside its actions, which Exact expands into its caller's (`ResizableParts` in the Exact knowledge), all begin with `wfall`, so a caller's actions may take any name that does not. Rows inside a collapsed span leave the page rather than staying with `hidden`, and every row says whether it is selected, `aria-selected` false where upstream leaves the attribute out, along with `aria-posinset` and `aria-setsize` among its siblings.
+The parts' IDs are `<id>-row-<value>` for a row, `<id>-cell-<value>-<n>` for its cells, the row header first at 1, the caller's cells after it and the bar last, and `<id>-indicator-<value>` for a branch's indicator, each value percent-encoded by `encodeURIComponent`, so distinct values give distinct IDs, where upstream's encodes them with its own `idPart`; `waterfallRowId` and `waterfallCellId` write them. The names the waterfall binds inside its actions, which Exact expands into its caller's (`ResizableParts` in the Exact knowledge), all begin with `wfall`, so a caller's actions may take any name that does not. Rows inside a collapsed span leave the page rather than staying with `hidden`, `aria-selected` is written only on the selected row, and every row carries `aria-posinset` and `aria-setsize` among its siblings.
 
 `WaterfallHeaderRow(template, columns, timeline)`, placed in the waterfall's slot, is the row of column headers: one for each of `columns`, and a last one named `timeline` that holds its own slot, where `WaterfallAxis(range, maxTicks, format, direction)` shows ticks at round times, at most `maxTicks` of them, hidden from screen readers, each setting `--waterfall-tick`, and `WaterfallMark(time, range, label, direction)` shows a moment such as DOMContentLoaded, setting `--waterfall-mark`; a caller that renders ticks of its own lists them with `waterfallTicks(range, maxTicks, format)`, as upstream's `WaterfallAxis` takes a function of its ticks. They are components of their own, so a waterfall without them carries none of their code, which `test/waterfall-alone` checks in its bundle. Their range is the waterfall's: pass the same `range`, or `waterfallRange(items)` for `[]`. Up to 64 ticks are placed as upstream's running sum of steps places them; past 64 their times are worked out by multiplication, which can differ from upstream's in the last bits.
 
@@ -1642,9 +1641,7 @@ Not implemented in `Waterfall`:
 - unit names in the locale's own words, which the caller passes, English by default
 - a locale of its own or the page's language; times format in the app's locale
 - a bar label function; each span's barLabel holds the caller's text
-- each row's place among its siblings (aria-posinset and aria-setsize)
 - rendering only the rows in view, with the rows' count and each row's index in the whole trace (aria-rowcount and aria-rowindex), for traces of more than 6,000 spans
-- aria-selected left out of rows that are not selected, where every row says whether it is selected
 - rows inside a collapsed span kept in the page with hidden, where they leave it
 - arrow keys and selection that do no work growing with the span count; each key renders every row's Tab stop again
 - a controller; the caller changes its own value and expanded spans, with waterfallBranches and waterfallAncestors
@@ -2510,7 +2507,6 @@ An event takes the ID `<id>-item-<value>`, its title `<id>-title-<value>`, its t
 
 Not implemented in `Timeline`:
 
-- a feed's article positions, `aria-posinset` and `aria-setsize`, which Exact does not map
 - each event's place as CSS custom properties
 - a machine-readable date on an event's time
 - content other than a title, a time, a description and one link in an event
@@ -2574,7 +2570,6 @@ Not implemented in `Carousel`:
 - aria-roledescription, which Contract refuses
 - the springs that carry the slides after a press, a key or a drag, where the browser's smooth scroll carries them
 - a drag that catches the slides while they move, where a drag starts from where they are
-- starting rotation, and paging without motion, by the person's reduced-motion preference
 - a field or a composite widget inside a slide keeping its arrow keys without its caller stopping them
 - the text direction read from the page, where the caller passes it
 - the viewport as a Tab stop of its own when its slides hold nothing focusable

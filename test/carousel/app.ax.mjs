@@ -549,6 +549,23 @@ export default [
     },
   },
   {
+    name: 'Carousel with reduced motion pauses rotation and pages without smooth motion',
+    async run(s) {
+      await s.prefer({ 'prefers-reduced-motion': 'reduce' });
+      try {
+        await open(s, 'page-carousel-playing');
+        await s.wait(1600);
+        s.equal(await last(s), '', 'rotation does not advance under reduced motion');
+        await expectShown(s, [0], 'still on slide 1 under reduced motion');
+        await s.press('button', 'Next slide');
+        s.equal(await s.evaluate(`getComputedStyle(document.querySelector('[data-testid="featured-viewport"]')).scrollBehavior`), 'auto', 'scroll-behavior stays auto under reduced motion');
+        await expectShown(s, [1], 'after Next under reduced motion');
+      } finally {
+        await s.prefer({ 'prefers-reduced-motion': 'no-preference' });
+      }
+    },
+  },
+  {
     name: 'Carousel looping: Next on the last slide shows the first, Previous on the first the last, and neither is ever disabled',
     async run(s) {
       await open(s, 'page-carousel-loop');
