@@ -90,7 +90,7 @@ export default [
       await s.dropFiles('zone', files('a.png', 'b.pdf', 'c.txt'));
       s.equal(await last(s), 'attachments:drop:a.png,b.pdf|c.txt(file-type)', 'the last change and its rejections');
       s.equal(await items(s), ['a.png', 'b.pdf'], 'the files in the list, in order');
-      s.equal(await s.exposed('attached-size-0'), false, 'a dropped file shows no size, which a drop does not carry');
+      s.equal(await s.exposed('attached-size-0'), true, 'a dropped file shows its size directly from DragEvent.files');
     },
   },
   {
@@ -477,9 +477,7 @@ export default [
     async run(s) {
       await s.tap('page-attachments-one');
       await s.dropFiles('zone', files('big.png', 'a.png'));
-      s.equal([await items(s), await last(s)], [['big.png'], 'attachments:drop:big.png|a.png(too-many-files)'], 'a drop carries no size, so big.png joins and a.png is past maxFiles');
-      await s.tap('learn-sizes');
-      s.equal([await items(s), await last(s)], [['a.png'], 'attachments:drop:a.png,-big.png|big.png(file-too-large)'], 'the size the caller learned rejects big.png and a.png takes its place, as upstream, which knows the sizes, accepts it');
+      s.equal([await items(s), await last(s)], [['a.png'], 'attachments:drop:a.png|big.png(file-too-large)'], 'a drop carries sizes directly via Picked[], so big.png is rejected as file-too-large and a.png joins immediately');
     },
   },
   {

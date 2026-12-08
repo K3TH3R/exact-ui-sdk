@@ -1,4 +1,4 @@
-use FileInputChange, FileInputDropzone, FileInputResult, ImageFileInputTrigger, fileInputBatch, fileInputResized, FileInputFile, FileInputList, FileInputPageDropzone, FileInputRejection, FileInputRules, FileInputTrigger, fileInputAccepts, fileInputAnnouncement, fileInputFromHandles, fileInputReceive, fileInputRemove, fileInputRules, fileInputSize, fileInputTypeOf from "@k3th3r/exact-ui-sdk/file-input"
+use FileInputChange, FileInputDropzone, FileInputResult, ImageFileInputTrigger, fileInputBatch, fileInputResized, FileInputFile, FileInputList, FileInputPageDropzone, FileInputRejection, FileInputRules, FileInputTrigger, fileInputAccepts, fileInputAnnouncement, fileInputFromHandles, fileInputFromPicked, fileInputReceive, fileInputRemove, fileInputRules, fileInputSize, fileInputTypeOf from "@k3th3r/exact-ui-sdk/file-input"
 use Announcements, Announcer, announce, announcer from "@k3th3r/exact-ui-sdk/announce"
 
 fn cell(c: string[], at: number): string = match c.at(at) { case some(x) => x, case none => "" }
@@ -106,7 +106,7 @@ component AttachmentsPage
   action notePasted(e: ClipboardEvent)
     if e.files.length > 0 and mode != "disabled"
       preventDefault()
-      let r = fileInputReceive(files, fileInputFromHandles(e.files), "paste", fileInputRules("image/*,.pdf", multiple, maxFiles, some(1000), some(1)))
+      let r = fileInputReceive(files, fileInputFromPicked(e.files), "paste", fileInputRules("image/*,.pdf", multiple, maxFiles, some(1000), some(1)))
       if r.changed
         changed(r.value, r.change)
       else if r.change.rejected.length > 0

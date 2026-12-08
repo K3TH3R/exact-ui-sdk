@@ -20,5 +20,6 @@ if (!existsSync(join(target, '.git'))) {
 }
 run('git', ['fetch', 'origin', commit], target);
 run('git', ['checkout', '--detach', commit], target);
+run('bun', ['install', '--frozen-lockfile'], target);
 console.log(`Exact checkout ready at ${target} (${commit.slice(0, 9)})`);
 console.log(`Run tests with: EXACT=${target} bun test-web.mjs --fixture test/button`);

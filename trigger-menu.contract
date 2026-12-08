@@ -114,7 +114,7 @@ fn triggerMatchBefore(text: string, caret: number, rules: TriggerRule[]): Trigge
 fn mapDismissed(d: TriggerDismissed, from: number, to: number, inserted: number): option<TriggerDismissed> = to <= d.start ? some(TriggerDismissed(d, start=d.start + inserted - (to - from), end=d.end + inserted - (to - from))) : from < d.start + d.trigger.length ? none : from <= d.end ? some(TriggerDismissed(d, end=max(d.start + d.trigger.length, d.end + inserted - (to - from)))) : some(d)
 fn triggerInsertText(trigger: string, label: string): string = `${trigger}${label} `
 
-fn triggerFold(text: string): string = text.toLowerCase()
+fn triggerFold(text: string): string = foldAccents(text).toLowerCase()
 fn triggerTextMatches(text: string, needle: string, mode: string): bool = mode == "startsWith" ? triggerFold(text).trim().startsWith(needle) : triggerFold(text).includes(needle)
 fn triggerMatches(o: TriggerMenuItem, needle: string, mode: string): bool = triggerTextMatches(o.label, needle, mode) or (o.keywords.length > 0 and o.keywords.filter(k => triggerTextMatches(k, needle, mode)).length > 0)
 fn triggerRuleFilter(rules: TriggerRule[], ri: number): string = match rules.at(ri) { case some(r) => r.filter, case none => "contains" }

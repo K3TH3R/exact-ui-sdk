@@ -103,7 +103,6 @@ component Drawer
   state downOutside = false
   state downX = 0
   state downY = 0
-  state refused = false
   state drag = drawerIdle()
   state moveX = 0
   state moveY = 0
@@ -115,7 +114,9 @@ component Drawer
       back = true
       focus(`${id}-end`)
   action cancelled
-    refused = not dismissible
+    if not dismissible
+      preventDefault()
+      onDismissAttempt("escape-key")
   action entered(e: FocusEvent)
     if e.target != `${id}-end`
       focused = e.target
@@ -193,14 +194,7 @@ component Drawer
       else if result.outcome == "attempt"
         onDismissAttempt("swipe")
   action closed
-    if refused
-      refused = false
-      showModal(id)
-      if focused != ""
-        focus(focused)
-      onDismissAttempt("escape-key")
-    else
-      reset()
+    reset()
   action reset
     focused = ""
     tabbing = false
@@ -254,7 +248,6 @@ component SnapDrawer
   state downOutside = false
   state downX = 0
   state downY = 0
-  state refused = false
   state drag = drawerIdle()
   state moveX = 0
   state moveY = 0
@@ -266,7 +259,9 @@ component SnapDrawer
       back = true
       focus(`${id}-end`)
   action cancelled
-    refused = not dismissible
+    if not dismissible
+      preventDefault()
+      onDismissAttempt("escape-key")
   action entered(e: FocusEvent)
     if e.target != `${id}-end`
       focused = e.target
@@ -369,14 +364,7 @@ component SnapDrawer
           snap = next
           onSnapPointChange(next)
   action closed
-    if refused
-      refused = false
-      showModal(id)
-      if focused != ""
-        focus(focused)
-      onDismissAttempt("escape-key")
-    else
-      reset()
+    reset()
   action reset
     focused = ""
     tabbing = false

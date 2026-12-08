@@ -208,7 +208,7 @@ export default [
       await t.evaluate(`document.getElementById('order-log').value = ''`);
       await t.mouseClickOn('message-option-bob');
       t.equal(await t.value('order-log'), 'open:false;change:hi @Bob Jones ;select:bob;', 'the callbacks the caller heard, in the order their commands ran');
-      t.equal([await t.value(FIELD), await shown(t), await t.statusText('Open'), await t.text('open-count'), await optionNames(t), await t.attribute(FIELD, 'aria-controls')], ['hi @Bob Jones ', false, 'false', '2', [], ''], 'the text, the list, the reported closing, reported once, the options and the field\'s list reference after the click');
+      t.equal([await t.value(FIELD), await shown(t), await t.statusText('Open'), await t.text('open-count'), await optionNames(t), await t.attribute(FIELD, 'aria-controls')], ['hi @Bob Jones ', false, 'false', '2', [], null], 'the text, the list, the reported closing, reported once, the options and the field\'s list reference after the click');
       await type(t, '@ca');
       t.equal([await shown(t), await t.statusText('Open'), await t.statusText('Query'), await optionNames(t)], [true, 'true', 'ca', ['Carol White']], 'the list, the reported opening, the query and the options of the next trigger');
     },
@@ -336,7 +336,7 @@ export default [
       await open(t);
       const field = await t.ax(FIELD);
       t.equal([field.role, field.name, field.states.expanded ?? null], ['textbox', 'Message', null], 'the textarea at first');
-      t.equal([await t.attribute(FIELD, 'aria-haspopup'), await t.attribute(FIELD, 'aria-expanded'), await t.attribute(FIELD, 'aria-controls'), await t.attribute(FIELD, 'role')], ['listbox', null, '', null], 'the attributes while closed');
+      t.equal([await t.attribute(FIELD, 'aria-haspopup'), await t.attribute(FIELD, 'aria-expanded'), await t.attribute(FIELD, 'aria-controls'), await t.attribute(FIELD, 'role')], ['listbox', null, null, null], 'the attributes while closed');
       await t.focus(FIELD);
       await type(t, '@a');
       t.equal(await t.attribute(FIELD, 'aria-controls'), 'message-list', 'aria-controls while open');
@@ -363,7 +363,7 @@ export default [
       await type(t, '@a');
       await t.keyAtFocus('ArrowDown');
       const ids = await t.evaluate(`[...document.querySelectorAll('[id]')].map((el) => el.id)`);
-      t.equal([new Set(ids).size, await t.attribute('second', 'aria-controls'), await t.attribute(FIELD, 'aria-controls'), await shown(t, 'second')], [ids.length, 'second-list', '', true], 'unique IDs and the fields\' aria-controls');
+      t.equal([new Set(ids).size, await t.attribute('second', 'aria-controls'), await t.attribute(FIELD, 'aria-controls'), await shown(t, 'second')], [ids.length, 'second-list', null, true], 'unique IDs and the fields\' aria-controls');
       t.equal((await t.elements()).filter((element) => element.role === 'listbox' && element.name === 'Second').length, 1, 'a listbox named Second');
     },
   },

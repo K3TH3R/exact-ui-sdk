@@ -15,7 +15,7 @@ fn typeaheadActive(t: Typeahead, now: number): bool = t.query != "" and now - t.
 fn isTypeaheadKeyWith(k: string, ctrl: bool, meta: bool, alt: bool): bool = k.length == 1 and not ctrl and not meta and not alt
 fn isTypeaheadKey(k: string, e: KeyboardEvent): bool = isTypeaheadKeyWith(k, e.ctrlKey, e.metaKey, e.altKey)
 
-fn typeaheadNormal(text: string): string = text.replaceAll("Σ", "σ").toLowerCase().trim()
+fn typeaheadNormal(text: string): string = foldAccents(text.replaceAll("Σ", "σ")).toLowerCase().trim()
 fn typeaheadChar(k: string): string = typeaheadNormal(k) == "" ? k : typeaheadNormal(k)
 fn typeaheadLabelAt(labels: string[], at: number): string = match labels.at(at) { case some(l) => l, case none => "" }
 fn typeaheadWrapped(at: number, count: number): number = (at % count + count) % count

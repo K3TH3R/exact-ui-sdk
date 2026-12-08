@@ -152,11 +152,11 @@ component FileInputDropzone
   action fiMoved
     if fiOver
       fiOver = false
-  action fiTake(fiDropped: bool, fiHandles: string[])
+  action fiTake(fiDropped: bool, fiFiles: Picked[])
     if fiDropped
       fiOver = false
-    if not disabled and fiHandles.length > 0
-      let fiResult = fileInputReceive(value, fileInputFromHandles(fiHandles), fiDropped ? "drop" : "paste", rules)
+    if not disabled and fiFiles.length > 0
+      let fiResult = fileInputReceive(value, fileInputFromPicked(fiFiles), fiDropped ? "drop" : "paste", rules)
       if not fiDropped
         preventDefault()
       if fiResult.changed
@@ -195,7 +195,7 @@ component FileInputPageDropzone
   action fiDrop(fiEvent: DragEvent)
     fiOver = false
     if not disabled and fiEvent.files.length > 0
-      let fiResult = fileInputReceive(value, fileInputFromHandles(fiEvent.files), "drop", rules)
+      let fiResult = fileInputReceive(value, fileInputFromPicked(fiEvent.files), "drop", rules)
       if fiResult.changed
         onChange(fiResult.value, fiResult.change)
       if fiResult.change.rejected.length > 0

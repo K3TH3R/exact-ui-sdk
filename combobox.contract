@@ -73,7 +73,7 @@ shape ComboboxHead
   active: string
   count: number
 
-fn comboboxFold(text: string): string = text.toLowerCase()
+fn comboboxFold(text: string): string = foldAccents(text).toLowerCase()
 fn comboboxNeedle(query: string): string = comboboxFold(query.trim())
 fn comboboxTextMatches(text: string, needle: string, mode: string): bool = mode == "startsWith" ? comboboxFold(text).trim().startsWith(needle) : comboboxFold(text).includes(needle)
 fn comboboxMatches(o: ComboboxOption, needle: string, mode: string): bool = comboboxTextMatches(o.label, needle, mode) or (o.keywords.length > 0 and o.keywords.filter(k => comboboxTextMatches(k, needle, mode)).length > 0)
