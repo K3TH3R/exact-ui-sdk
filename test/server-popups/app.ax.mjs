@@ -106,7 +106,7 @@ function reads(ev) {
     parsed: () => ev('window.__served.parsed'),
     moved: (ids) => ev(`${JSON.stringify(ids)}.map((id) => { const r = document.getElementById(id).getBoundingClientRect(); return Math.max(...[r.left, r.top, r.width, r.height].map((v, i) => Math.abs(v - window.__served.boxes[id][i]))); })`),
     now: () => ev(`${SNAP}(document)`),
-    rebuilt: () => ev(`[...document.body.querySelectorAll('*')].filter((el) => !el.__fromServer && !el.closest('[data-exact-host]')).map(${DESCRIBE})`),
+    rebuilt: () => ev(`[...(document.getElementById('exact-root') ?? document.body).querySelectorAll('*')].filter((el) => !el.__fromServer && !el.closest('[data-exact-host]')).map(${DESCRIBE})`),
     detached: () => ev('window.__served.described.filter((_, i) => !window.__served.marked[i].isConnected)'),
     errors: () => ev('window.__served.errors'),
   };
@@ -174,10 +174,10 @@ export default [
     },
   },
   {
-    name: 'Server markup of Menu has its closed trigger and its menu named by the trigger, and the roles and states of the browser\'s build, apart from its plain items\' menuitem role',
+    name: 'Server markup of Menu has its closed trigger and its menu named by the trigger, and the roles and states of the browser\'s build',
     async run(t) {
-      t.equal(await onServer(t, `[$('file-trigger').getAttribute('aria-haspopup'), $('file-trigger').getAttribute('aria-expanded'), $('file').getAttribute('role'), $('file').getAttribute('aria-labelledby'), $$('#file button').map((el) => [el.textContent.trim(), el.getAttribute('role'), el.getAttribute('aria-disabled')])]`), ['menu', 'false', 'menu', 'file-trigger', [['New file', null, 'false'], ['Close', null, 'true']]], 'the trigger, the menu and its items');
-      await matchesBuild(t, 'file', ['file-new button aria-disabled=false type=button => file-new button aria-disabled=false role=menuitem type=button', 'file-close button aria-disabled=true type=button => file-close button aria-disabled=true role=menuitem type=button']);
+      t.equal(await onServer(t, `[$('file-trigger').getAttribute('aria-haspopup'), $('file-trigger').getAttribute('aria-expanded'), $('file').getAttribute('role'), $('file').getAttribute('aria-labelledby'), $$('#file button').map((el) => [el.textContent.trim(), el.getAttribute('role'), el.getAttribute('aria-disabled')])]`), ['menu', 'false', 'menu', 'file-trigger', [['New file', 'menuitem', 'false'], ['Close', 'menuitem', 'true']]], 'the trigger, the menu and its items');
+      await matchesBuild(t, 'file');
     },
   },
   {

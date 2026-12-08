@@ -1,4 +1,4 @@
-use TreeItem, TreeSettings, TreeShape, TreeSight, TreeVisibleRow, treeAncestorsFound, treeBranches, treeFlagAt, treeLevelOf, treeNumAt, treeOffs, treeOpenOf, treeShape, treeShapeInverted, treeShownFrom, treeSight, treeSightOpen, treeStopMarked, treeUp, visibleTreeRows from "./tree.contract"
+use TreeItem, TreeSettings, TreeShape, TreeSiblings, TreeSight, TreeVisibleRow, treeAncestorsFound, treeBranches, treeFlagAt, treeLevelOf, treeNumAt, treeOffs, treeOpenOf, treeShape, treeShapeInverted, treeShownFrom, treeSiblingSpots, treeSiblingsWith, treeSight, treeSightOpen, treeSpanEnds, treeSpans, treeStopMarked, treeUp, visibleTreeRows from "./tree.contract"
 use ListboxMemory, listboxAt, listboxFresh, listboxLive, listboxMatch, listboxTyped from "./listbox.contract"
 use clamp, numberDigitsText from "./number.contract"
 
@@ -55,11 +55,13 @@ shape WaterfallRowView
   part: string
   label: string
   level: number
+  pos: number
+  size: number
   branch: bool
   expanded: bool
   selected: bool
   start: number
-  size: number
+  sizeBar: number
   barLabel: string
   cells: WaterfallCellView[]
   last: number
@@ -160,9 +162,9 @@ fn wfallLostTo(s: TreeShape, v: TreeSight, candidate: string): string = candidat
 fn waterfallSight(items: WaterfallItem[], expanded: string[], value: string, fs: WaterfallFocus): WaterfallSight = wfallSightShaped(items, expanded, value, fs, treeShape(wfallTree(items)))
 fn wfallSightShaped(items: WaterfallItem[], expanded: string[], value: string, fs: WaterfallFocus, s: TreeShape): WaterfallSight = wfallSightOf(items, expanded, value, fs.remembered, fs.lastStop, s, treeSight(wfallSettings(), s, expanded))
 
-fn wfallRowAt(w: WaterfallSight, at: number, range: number[], f: WaterfallFormat): WaterfallRowView = match w.items.at(treeNumAt(w.tree.orderIx, at)) { case some(i) => wfallRowFor(w, i, at, waterfallPlacement(i.start, i.duration, range), f), case none => WaterfallRowView(value="", part="", label="", level=1, branch=false, expanded=false, selected=false, start=0, size=0, barLabel="", cells=[], last=2, index=at) }
-fn wfallRowFor(w: WaterfallSight, i: WaterfallItem, at: number, p: WaterfallPlacement, f: WaterfallFormat): WaterfallRowView = WaterfallRowView(value=i.value, part=encodeURIComponent(i.value), label=i.label, level=treeNumAt(w.shape.levels, treeNumAt(w.tree.orderIx, at)), branch=treeFlagAt(w.branch, at), expanded=treeFlagAt(w.open, at), selected=(i.value == w.value), start=p.start, size=p.size, barLabel=waterfallBarText(i.barLabel, i.start, i.duration, f), cells=i.cells.map((c, n) => WaterfallCellView(text=c, n=n + 2)), last=i.cells.length + 2, index=at)
-fn waterfallRows(w: WaterfallSight, range: number[], f: WaterfallFormat): WaterfallRowView[] = range(w.order.length).map(at => wfallRowAt(w, at, range, f))
+fn wfallRowAt(w: WaterfallSight, sibs: TreeSiblings, at: number, range: number[], f: WaterfallFormat): WaterfallRowView = match w.items.at(treeNumAt(w.tree.orderIx, at)) { case some(i) => wfallRowFor(w, sibs, i, at, waterfallPlacement(i.start, i.duration, range), f), case none => WaterfallRowView(value="", part="", label="", level=1, pos=1, size=1, branch=false, expanded=false, selected=false, start=0, sizeBar=0, barLabel="", cells=[], last=2, index=at) }
+fn wfallRowFor(w: WaterfallSight, sibs: TreeSiblings, i: WaterfallItem, at: number, p: WaterfallPlacement, f: WaterfallFormat): WaterfallRowView = WaterfallRowView(value=i.value, part=encodeURIComponent(i.value), label=i.label, level=treeNumAt(w.shape.levels, treeNumAt(w.tree.orderIx, at)), pos=treeNumAt(sibs.pos, treeNumAt(w.tree.orderIx, at)), size=treeNumAt(sibs.size, treeNumAt(w.tree.orderIx, at)), branch=treeFlagAt(w.branch, at), expanded=treeFlagAt(w.open, at), selected=(i.value == w.value), start=p.start, sizeBar=p.size, barLabel=waterfallBarText(i.barLabel, i.start, i.duration, f), cells=i.cells.map((c, n) => WaterfallCellView(text=c, n=n + 2)), last=i.cells.length + 2, index=at)
+fn waterfallRows(w: WaterfallSight, sibs: TreeSiblings, range: number[], f: WaterfallFormat): WaterfallRowView[] = range(w.order.length).map(at => wfallRowAt(w, sibs, at, range, f))
 
 fn wfallIdle(m: ListboxMemory, w: WaterfallSight): WaterfallResult = WaterfallResult(memory=m, prevent=false, focusKey="", focusCol=0, highlight=false, index=-1, reportValue=false, value=w.value, reportExpanded=false, expanded=w.expanded)
 fn wfallPrevented(r: WaterfallResult): WaterfallResult = WaterfallResult(r, prevent=true)
@@ -260,19 +262,23 @@ component Waterfall
           for wfallByLevel in [sortBy(range(wfallLevels.length), i => treeNumAt(wfallLevels, i))] key=id
             for wfallInverse in [sortBy(range(wfallByLevel.length), k => treeNumAt(wfallByLevel, k))] key=id
               for wfallShape in [treeShapeInverted(wfallTrees, wfallLevels, wfallByLevel, wfallInverse)] key=id
-                for wfallOpen in [treeOpenOf(wfallShape, expanded)] key=id
-                  for wfallShownRows in [wfallShown(wfallShape, wfallOpen)] key=id
-                    for wfallView in [treeSightOpen(wfallSettings(), wfallShape, expanded, wfallOpen, wfallShownRows, treeOffs(wfallShape.items, false))] key=id
-                      for wfallBase in [wfallSightBase(items, expanded, value, wfallShape, wfallView)] key=id
-                        for wfallRows in [waterfallRows(wfallBase, wfallRange, format)] key=id
-                          for wfallSight in [wfallSightStopped(wfallBase, wfallFocus.remembered, wfallFocus.lastStop)] key=id
-                            for wfallRow in wfallRows key=wfallRow.value
-                              WaterfallRowPart(row=wfallRow, stop=wfallSight.stop, prefix=id, template=template, rtl=(direction == "rtl"), cellRow=wfallFocus.cellRow, cellCol=wfallFocus.cellCol, pressed=wfallPressed(wfallRow.value), keyed=wfallKeyed(wfallSight, wfallRow.value), focused=wfallFocused(wfallRow.value, wfallRow.part, wfallRow.last), left=wfallLeft(wfallRow.value, wfallRow.part, wfallRow.last), indicated=wfallIndicated(wfallRow.value))
-                            if wfallSight.lostTo != ""
-                              box aria-hidden=true intersect=wfallRecovered(wfallSight.lostTo) width=1 height=1 opacity=0 pointer-events="none"
-                            if wfallFocus.remembered == "" and wfallSight.lostTo == "" and wfallSight.stop != wfallFocus.lastStop
-                              for wfallStop in [wfallSight.stop] key=wfallStop
-                                box aria-hidden=true intersect=wfallStopped(wfallStop) width=1 height=1 opacity=0 pointer-events="none"
+                for wfallSibSpots in [treeSiblingSpots(wfallShape)] key=id
+                  for wfallSibStarts in [treeSpans(wfallSibSpots, wfallShape.byLevel.length)] key=id
+                    for wfallSibEnds in [treeSpanEnds(wfallSibSpots, wfallShape.byLevel.length)] key=id
+                      for wfallSibs in [treeSiblingsWith(wfallShape.inverse, wfallSibStarts, wfallSibEnds)] key=id
+                        for wfallOpen in [treeOpenOf(wfallShape, expanded)] key=id
+                          for wfallShownRows in [wfallShown(wfallShape, wfallOpen)] key=id
+                            for wfallView in [treeSightOpen(wfallSettings(), wfallShape, expanded, wfallOpen, wfallShownRows, treeOffs(wfallShape.items, false))] key=id
+                              for wfallBase in [wfallSightBase(items, expanded, value, wfallShape, wfallView)] key=id
+                                for wfallRows in [waterfallRows(wfallBase, wfallSibs, wfallRange, format)] key=id
+                                  for wfallSight in [wfallSightStopped(wfallBase, wfallFocus.remembered, wfallFocus.lastStop)] key=id
+                                    for wfallRow in wfallRows key=wfallRow.value
+                                      WaterfallRowPart(row=wfallRow, stop=wfallSight.stop, prefix=id, template=template, rtl=(direction == "rtl"), cellRow=wfallFocus.cellRow, cellCol=wfallFocus.cellCol, pressed=wfallPressed(wfallRow.value), keyed=wfallKeyed(wfallSight, wfallRow.value), focused=wfallFocused(wfallRow.value, wfallRow.part, wfallRow.last), left=wfallLeft(wfallRow.value, wfallRow.part, wfallRow.last), indicated=wfallIndicated(wfallRow.value))
+                                    if wfallSight.lostTo != ""
+                                      box aria-hidden=true intersect=wfallRecovered(wfallSight.lostTo) width=1 height=1 opacity=0 pointer-events="none"
+                                    if wfallFocus.remembered == "" and wfallSight.lostTo == "" and wfallSight.stop != wfallFocus.lastStop
+                                      for wfallStop in [wfallSight.stop] key=wfallStop
+                                        box aria-hidden=true intersect=wfallStopped(wfallStop) width=1 height=1 opacity=0 pointer-events="none"
 
 component WaterfallRowPart
   props
@@ -289,25 +295,16 @@ component WaterfallRowPart
     left: action
     indicated: action
   view
-    if row.branch
-      row id=`${prefix}-row-${row.part}` testId=`${prefix}-row-${row.part}` role="row" aria-level=row.level aria-expanded=row.expanded aria-selected=row.selected tabindex=((row.value == stop and cellRow != row.value) ? 0 : -1) press=pressed key=keyed focusin=focused focusout=left display="grid" grid-template-columns=template align-items="center" min-height=28 background-color=(row.selected ? "-exact-separator" : "transparent") --waterfall-level=`${row.level}` --waterfall-start=`${row.start}%` --waterfall-size=`${row.size}%`
-        row id=`${prefix}-cell-${row.part}-1` testId=`${prefix}-cell-${row.part}-1` role="rowheader" tabindex=((row.value == stop and cellRow == row.value and cellCol == 1) ? 0 : -1) align-items="center" gap=4 min-width=0 padding-left=(rtl ? 4 : (row.level - 1) * 16 + 4) padding-right=(rtl ? (row.level - 1) * 16 + 4 : 4)
+    row id=`${prefix}-row-${row.part}` testId=`${prefix}-row-${row.part}` role="row" aria-level=row.level aria-posinset=row.pos aria-setsize=row.size aria-expanded=(row.branch ? some(row.expanded) : none) aria-selected=row.selected tabindex=((row.value == stop and cellRow != row.value) ? 0 : -1) press=pressed key=keyed focusin=focused focusout=left display="grid" grid-template-columns=template align-items="center" min-height=28 background-color=(row.selected ? "-exact-separator" : "transparent") --waterfall-level=`${row.level}` --waterfall-start=`${row.start}%` --waterfall-size=`${row.sizeBar}%`
+      row id=`${prefix}-cell-${row.part}-1` testId=`${prefix}-cell-${row.part}-1` role="rowheader" tabindex=((row.value == stop and cellRow == row.value and cellCol == 1) ? 0 : -1) align-items="center" gap=4 min-width=0 padding-inline-start=(row.branch ? (row.level - 1) * 16 + 4 : (row.level - 1) * 16 + 24) padding-inline-end=4
+        if row.branch
           text (row.expanded ? "▾" : "▸") id=`${prefix}-indicator-${row.part}` testId=`${prefix}-indicator-${row.part}` aria-hidden=true tabindex=-1 press=indicated width="1rem" flex-shrink=0 text-align="center"
-          text row.label min-width=0 overflow-wrap="anywhere"
-        for cell in row.cells key=cell.n
-          box id=`${prefix}-cell-${row.part}-${cell.n}` testId=`${prefix}-cell-${row.part}-${cell.n}` role="gridcell" tabindex=((row.value == stop and cellRow == row.value and cellCol == cell.n) ? 0 : -1) min-width=0 padding-left=4 padding-right=4
-            text cell.text min-width=0 overflow-wrap="anywhere"
-        box id=`${prefix}-cell-${row.part}-${row.last}` testId=`${prefix}-cell-${row.part}-${row.last}` role="gridcell" aria-label=row.barLabel tabindex=((row.value == stop and cellRow == row.value and cellCol == row.last) ? 0 : -1) position="relative" height=20 min-width=0
-          box aria-hidden=true position="absolute" top=4 bottom=4 left=(rtl ? "auto" : `${row.start}%`) right=(rtl ? `${row.start}%` : "auto") width=`${row.size}%` min-width=1 background-color="AccentColor" border-radius=2
-    else
-      row id=`${prefix}-row-${row.part}` testId=`${prefix}-row-${row.part}` role="row" aria-level=row.level aria-selected=row.selected tabindex=((row.value == stop and cellRow != row.value) ? 0 : -1) press=pressed key=keyed focusin=focused focusout=left display="grid" grid-template-columns=template align-items="center" min-height=28 background-color=(row.selected ? "-exact-separator" : "transparent") --waterfall-level=`${row.level}` --waterfall-start=`${row.start}%` --waterfall-size=`${row.size}%`
-        row id=`${prefix}-cell-${row.part}-1` testId=`${prefix}-cell-${row.part}-1` role="rowheader" tabindex=((row.value == stop and cellRow == row.value and cellCol == 1) ? 0 : -1) align-items="center" gap=4 min-width=0 padding-left=(rtl ? 4 : (row.level - 1) * 16 + 4 + 20) padding-right=(rtl ? (row.level - 1) * 16 + 4 + 20 : 4)
-          text row.label min-width=0 overflow-wrap="anywhere"
-        for cell in row.cells key=cell.n
-          box id=`${prefix}-cell-${row.part}-${cell.n}` testId=`${prefix}-cell-${row.part}-${cell.n}` role="gridcell" tabindex=((row.value == stop and cellRow == row.value and cellCol == cell.n) ? 0 : -1) min-width=0 padding-left=4 padding-right=4
-            text cell.text min-width=0 overflow-wrap="anywhere"
-        box id=`${prefix}-cell-${row.part}-${row.last}` testId=`${prefix}-cell-${row.part}-${row.last}` role="gridcell" aria-label=row.barLabel tabindex=((row.value == stop and cellRow == row.value and cellCol == row.last) ? 0 : -1) position="relative" height=20 min-width=0
-          box aria-hidden=true position="absolute" top=4 bottom=4 left=(rtl ? "auto" : `${row.start}%`) right=(rtl ? `${row.start}%` : "auto") width=`${row.size}%` min-width=1 background-color="AccentColor" border-radius=2
+        text row.label min-width=0 overflow-wrap="anywhere"
+      for cell in row.cells key=cell.n
+        box id=`${prefix}-cell-${row.part}-${cell.n}` testId=`${prefix}-cell-${row.part}-${cell.n}` role="gridcell" tabindex=((row.value == stop and cellRow == row.value and cellCol == cell.n) ? 0 : -1) min-width=0 padding-inline=4
+          text cell.text min-width=0 overflow-wrap="anywhere"
+      box id=`${prefix}-cell-${row.part}-${row.last}` testId=`${prefix}-cell-${row.part}-${row.last}` role="gridcell" aria-label=row.barLabel tabindex=((row.value == stop and cellRow == row.value and cellCol == row.last) ? 0 : -1) position="relative" height=20 min-width=0
+        box aria-hidden=true position="absolute" top=4 bottom=4 left=(rtl ? "auto" : `${row.start}%`) right=(rtl ? `${row.start}%` : "auto") width=`${row.sizeBar}%` min-width=1 background-color="AccentColor" border-radius=2
 
 component WaterfallHeaderRow
   props
@@ -318,7 +315,7 @@ component WaterfallHeaderRow
   view
     row role="row" display="grid" grid-template-columns=template align-items="end" min-height=28
       for c in columns key=c
-        box role="columnheader" min-width=0 padding-left=4 padding-right=4
+        box role="columnheader" min-width=0 padding-inline=4
           text c min-width=0 overflow-wrap="anywhere"
       column role="columnheader" aria-label=timeline position="relative" min-width=0
         children

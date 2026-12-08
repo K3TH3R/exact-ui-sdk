@@ -106,7 +106,7 @@ function reads(ev) {
     parsed: () => ev('window.__served.parsed'),
     moved: (ids) => ev(`${JSON.stringify(ids)}.map((id) => { const r = document.getElementById(id).getBoundingClientRect(); return Math.max(...[r.left, r.top, r.width, r.height].map((v, i) => Math.abs(v - window.__served.boxes[id][i]))); })`),
     now: () => ev(`${SNAP}(document)`),
-    rebuilt: () => ev(`[...document.body.querySelectorAll('*')].filter((el) => !el.__fromServer && !el.closest('[data-exact-host]')).map(${DESCRIBE})`),
+    rebuilt: () => ev(`[...(document.getElementById('exact-root') ?? document.body).querySelectorAll('*')].filter((el) => !el.__fromServer && !el.closest('[data-exact-host]')).map(${DESCRIBE})`),
     detached: () => ev('window.__served.described.filter((_, i) => !window.__served.marked[i].isConnected)'),
     errors: () => ev('window.__served.errors'),
   };
@@ -153,7 +153,7 @@ export default [
       t.equal(await onServer(t, `['edit', 'file', 'view'].map((m) => [$('menus-trigger-' + m).getAttribute('role'), $('menus-trigger-' + m).getAttribute('tabindex'), $('menus-trigger-' + m).getAttribute('aria-disabled')])`), [['menuitem', '-1', 'true'], ['menuitem', '0', 'false'], ['menuitem', '-1', 'false']], 'the triggers, the disabled first one passed over');
       t.equal(await onServer(t, `$('menus-trigger-file').hasAttribute('aria-keyshortcuts')`), false, 'a shortcut written with Mod, which the browser resolves');
       t.equal(await t.evaluate(`document.getElementById('menus-trigger-file').getAttribute('aria-keyshortcuts')`), 'Control+Shift+F', 'the shortcut once the app runs');
-      await matchesBuild(t, 'menus', ['menus-item-new button aria-disabled=false type=button => menus-item-new button aria-disabled=false role=menuitem type=button', 'menus-item-undo button aria-disabled=false type=button => menus-item-undo button aria-disabled=false role=menuitem type=button', 'menus-trigger-file button aria-controls=menus-menu-file aria-disabled=false aria-expanded=false aria-haspopup=menu role=menuitem tabindex=0 type=button => menus-trigger-file button aria-controls=menus-menu-file aria-disabled=false aria-expanded=false aria-haspopup=menu aria-keyshortcuts=Control+Shift+F role=menuitem tabindex=0 type=button']);
+      await matchesBuild(t, 'menus', ['menus-trigger-file button aria-controls=menus-menu-file aria-disabled=false aria-expanded=false aria-haspopup=menu role=menuitem tabindex=0 type=button => menus-trigger-file button aria-controls=menus-menu-file aria-disabled=false aria-expanded=false aria-haspopup=menu aria-keyshortcuts=Control+Shift+F role=menuitem tabindex=0 type=button']);
     },
   },
   {
@@ -233,7 +233,7 @@ export default [
       t.equal(await onServer(t, `[$$('[role="group"][aria-roledescription="slide"], [id^="featured-slide-"]').length, $$('[id^="featured-indicator-"][aria-selected="true"]').map((el) => el.id), $$('[id^="featured-slide-"][aria-hidden="true"]').length]`), [5, ['featured-indicator-1'], 0], 'the slides, the selected indicator and the hidden slides');
       await matchesBuild(t, 'featured', [
         'featured-indicator-1 button aria-controls=featured-slide-0 featured-slide-1 featured-slide-2 featured-slide-3 featured-slide-4 aria-label=Slide 1 aria-selected=true role=tab tabindex=0 type=button => featured-indicator-1 button aria-controls=featured-slide-0 aria-label=Slide 1 aria-selected=true role=tab tabindex=0 type=button',
-        ...[2, 3, 4, 5].map((n) => `featured-indicator-${n} button aria-controls= aria-label=Slide ${n} aria-selected=false role=tab tabindex=-1 type=button => featured-indicator-${n} button aria-controls=featured-slide-${n - 1} aria-label=Slide ${n} aria-selected=false role=tab tabindex=-1 type=button`),
+        ...[2, 3, 4, 5].map((n) => `featured-indicator-${n} button aria-label=Slide ${n} aria-selected=false role=tab tabindex=-1 type=button => featured-indicator-${n} button aria-controls=featured-slide-${n - 1} aria-label=Slide ${n} aria-selected=false role=tab tabindex=-1 type=button`),
         ...[1, 2, 3, 4].map((n) => `featured-slide-${n} div aria-hidden=false aria-label=${n + 1} of 5 role=group tabindex=-1 => featured-slide-${n} div aria-hidden=true aria-label=${n + 1} of 5 role=group tabindex=-1`),
       ]);
     },

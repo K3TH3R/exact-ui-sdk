@@ -275,6 +275,7 @@ component CarouselViewport
     onPlayingChange: action
     onPageChangeComplete: action
   slot
+  resource czViewport = exactViewport() as shape CarouselViewportFacts
   state czLeft = 0
   state czShown = 0
   state czPortW = 0
@@ -311,7 +312,7 @@ component CarouselViewport
     let czTo = carouselClamp(carouselAt(czPos, czIndex), 0, czMax)
     let czMoves = carouselAbs(czTo - czLeft) >= 1
     let czHere = carouselAbs(czTo - czSeen) < 1
-    czInstant = not czSmooth
+    czInstant = not czSmooth or czViewport.prefersReducedMotion
     czSnapping = not czMoves
     czLeft = czTo
     czShown = czIndex + 1
@@ -503,6 +504,7 @@ component LoopCarouselViewport
     onPlayingChange: action
     onPageChangeComplete: action
   slot
+  resource czViewport = exactViewport() as shape CarouselViewportFacts
   state czLeft = 0
   state czShown = 0
   state czPortW = 0
@@ -546,7 +548,7 @@ component LoopCarouselViewport
     let czTo = carouselClamp(carouselAt(czPos, czIndex), 0, czMax)
     let czMoves = carouselAbs(czTo - czLeft) >= 1
     let czHere = carouselAbs(czTo - czSeen) < 1
-    czInstant = not czSmooth
+    czInstant = not czSmooth or czViewport.prefersReducedMotion
     czSnapping = not czMoves
     czLeft = czTo
     czShown = czIndex + 1
@@ -898,11 +900,12 @@ component CarouselRotation
     carousels: CarouselValue[]
     onRotate: action
   resource czPage = exactPage() as shape CarouselPageState
+  resource czViewport = exactViewport() as shape CarouselViewportFacts
   state czTimers: CarouselTimer[] = []
   state czPages: number[] = []
   action czSync
     let czNow = performanceNow()
-    let czHidden = czPage.visibilityState == "hidden"
+    let czHidden = czPage.visibilityState == "hidden" or czViewport.prefersReducedMotion
     czTimers = range(carousels.length).map(czI => carouselTimerSync(match czTimers.at(czI) { case some(czT) => czT, case none => carouselTimer() }, match carousels.at(czI) { case some(czV) => czV, case none => carouselValue("", 0) }, czHidden, carouselAt(czPages, czI) != (match carousels.at(czI) { case some(czV) => czV.page, case none => 0 }), czNow))
     czPages = carousels.map(czV => czV.page)
   action czTick
@@ -913,15 +916,16 @@ component CarouselRotation
       czTimers = czTimers.map((czT, czK) => czK == czI ? carouselTimerTick(czT, czV.interval, czNow) : czT)
       if czV.pageCount > 0 and carouselRotated(czV).page != czV.page
         onRotate(czI, carouselRotated(czV), CarouselChange(page=carouselRotated(czV).page, from=czV.page, reason="timeout"))
-  action czKick(czW: number, czH: number)
-    czTick()
   task czClock when czTimers.filter(czT => czT.armed).length > 0
     every(frame, czTick)
-  task czWatch key=carousels.map(czV => `${czV.page}|${czV.playing}|${czV.interval}|${czV.hovered}|${czV.held}|${czV.offscreen}|${czPage.visibilityState}`).join(",")
+  task czWatch key=carousels.map(czV => `${czV.page}|${czV.playing}|${czV.interval}|${czV.hovered}|${czV.held}|${czV.offscreen}|${czPage.visibilityState}|${czViewport.prefersReducedMotion}`).join(",")
     change(czSync)
   view
-    column display="none" resize=czKick
+    column display="none"
 
 shape CarouselPageState
   hasFocus: bool
   visibilityState: string
+
+shape CarouselViewportFacts
+  prefersReducedMotion: bool

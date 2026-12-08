@@ -216,7 +216,7 @@ component NestedNavigationMenu
             if nestedMenuCount(item) > 0
               button id=`${id}-trigger-${encodeURIComponent(item.value)}` testId=`${id}-trigger-${encodeURIComponent(item.value)}` aria-expanded=(navigationMenuIs(navigationMenus, id, item.value) and shownPanel == item.value) aria-controls=(navigationMenuIs(navigationMenus, id, item.value) ? `${id}-content-${encodeURIComponent(item.value)}` : "") disabled=item.disabled hover=triggerHovered(item) pointermove=moved(item) press=pressed(item) key=topKeyed(item) focus=triggerFocused(item.value) padding-top=6 padding-bottom=6 padding-left=10 padding-right=10
                 text item.label
-              column id=`${id}-content-${encodeURIComponent(item.value)}` testId=`${id}-content-${encodeURIComponent(item.value)}` popover="manual" tabindex=-1 hover=panelHovered(item.value) focusin=panelEntered(item.value) toggle=panelToggled(item) position-area=navigationMenuArea(vertical, rtl) position-try-fallbacks=(vertical ? "flip-inline" : "flip-block") margin=0 padding-top=(vertical ? 0 : 4) padding-left=(vertical and not rtl ? 4 : 0) padding-right=(vertical and rtl ? 4 : 0) border-width=0 background-color="transparent" overflow="visible"
+              column id=`${id}-content-${encodeURIComponent(item.value)}` testId=`${id}-content-${encodeURIComponent(item.value)}` popover="manual" tabindex=-1 hover=panelHovered(item.value) focusin=panelEntered(item.value) toggle=panelToggled(item) position-area=navigationMenuArea(vertical, rtl) position-try-fallbacks=(vertical ? "flip-inline" : "flip-block") margin=0 padding-top=(vertical ? 0 : 4) padding-bottom=0 padding-inline-start=(vertical ? 4 : 0) padding-inline-end=0 border-width=0 background-color="transparent" overflow="visible"
                 column testId=`${id}-panel-${encodeURIComponent(item.value)}` role="list" padding=8 gap=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" box-sizing="border-box" min-width="min(12rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch"
                   for link, at in item.links key=link.href
                     row role="listitem"
@@ -229,10 +229,8 @@ component NestedNavigationMenu
                       NestedSubmenuPart(id=id, parent=item.value, sub=sub, at=nestedMenuEntries(id, item).indexOf(nestedMenuSubId(id, item.value, sub)), entries=nestedMenuEntries(id, item), rtl=rtl, delay=delay, closeDelay=closeDelay, openOnHover=openOnHover, closeOnSelect=closeOnSelect, navigationMenus=navigationMenus, onChange=onChange, navigationSubmenus=navigationSubmenus, onSubmenusChange=onSubmenusChange)
                 if navigationMenuIs(navigationMenus, id, item.value) and not navigationSubmenuOpenIn(navigationSubmenus, id, item.value)
                   button testId=`${id}-escape` aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
-            else if item.disabled
-              text item.label id=`${id}-item-${encodeURIComponent(item.value)}` testId=`${id}-item-${encodeURIComponent(item.value)}` role="link" aria-disabled=true opacity=0.5 padding-top=6 padding-bottom=6 padding-left=10 padding-right=10
             else
-              link id=`${id}-item-${encodeURIComponent(item.value)}` testId=`${id}-item-${encodeURIComponent(item.value)}` href=item.href aria-current=(item.current ? "page" : "") key=topKeyed(item) pointerup=released pointercancel=released focus=triggerFocused(item.value) padding-top=6 padding-bottom=6 padding-left=10 padding-right=10
+              link id=`${id}-item-${encodeURIComponent(item.value)}` testId=`${id}-item-${encodeURIComponent(item.value)}` role="link" href=(item.disabled ? "" : item.href) aria-disabled=(item.disabled ? some(true) : none) aria-current=(item.disabled or not item.current ? "" : "page") key=topKeyed(item) pointerup=released pointercancel=released focus=triggerFocused(item.value) opacity=(item.disabled ? 0.5 : 1) padding-top=6 padding-bottom=6 padding-inline=10
                 text item.label
 
 component NestedSubmenuPart
@@ -362,7 +360,7 @@ component NestedSubmenuPart
     if sub.links.length > 0
       button id=`${id}-subtrigger-${key}` testId=`${id}-subtrigger-${key}` aria-expanded=(here and shown) aria-controls=(here ? `${id}-subcontent-${key}` : "") disabled=sub.disabled hover=hovered pointermove=moved pointerdown=down press=pressed key=keyed focusout=left padding-top=6 padding-bottom=6 padding-left=10 padding-right=10
         text sub.label
-      column id=`${id}-subcontent-${key}` testId=`${id}-subcontent-${key}` popover="manual" tabindex=-1 hover=panelHovered focusin=entered focusout=left toggle=toggled position-area=(rtl ? "left span-bottom" : "right span-bottom") position-try-fallbacks=(rtl ? "flip-inline, flip-inline flip-block flip-start" : "flip-inline, flip-start") margin=0 padding-left=(rtl ? 0 : 4) padding-right=(rtl ? 4 : 0) border-width=0 background-color="transparent" overflow="visible"
+      column id=`${id}-subcontent-${key}` testId=`${id}-subcontent-${key}` popover="manual" tabindex=-1 hover=panelHovered focusin=entered focusout=left toggle=toggled position-area=(rtl ? "left span-bottom" : "right span-bottom") position-try-fallbacks=(rtl ? "flip-inline, flip-inline flip-block flip-start" : "flip-inline, flip-start") margin=0 padding-top=0 padding-bottom=0 padding-inline-start=4 padding-inline-end=0 border-width=0 background-color="transparent" overflow="visible"
         column testId=`${id}-subpanel-${key}` role="list" padding=8 gap=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" box-sizing="border-box" min-width="min(12rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch"
           for link, n in sub.links key=link.href
             row role="listitem"
@@ -372,10 +370,8 @@ component NestedSubmenuPart
                   text link.description color="-exact-secondary-label"
         if here
           button testId=`${id}-subescape` aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
-    else if sub.disabled
-      text sub.label id=`${id}-subitem-${key}` testId=`${id}-subitem-${key}` role="link" aria-disabled=true opacity=0.5 padding=4
     else
-      link id=`${id}-subitem-${key}` testId=`${id}-subitem-${key}` href=sub.href aria-current=(sub.current ? "page" : "") key=keyed pointerup=released pointercancel=released padding=4
+      link id=`${id}-subitem-${key}` testId=`${id}-subitem-${key}` role="link" href=(sub.disabled ? "" : sub.href) aria-disabled=(sub.disabled ? some(true) : none) aria-current=(sub.disabled or not sub.current ? "" : "page") key=keyed pointerup=released pointercancel=released opacity=(sub.disabled ? 0.5 : 1) padding=4
         text sub.label
 
 component NavigationSubmenuGroup

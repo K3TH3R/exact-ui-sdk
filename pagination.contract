@@ -99,32 +99,28 @@ component PaginationLinks
   action go(step: string, target: number)
     if not disabled and target != current
       onChange(target, step == "page" ? "item-press" : `${step}-press`)
-  action kept(part: string)
-    focus(part)
   view
     nav id=id testId=id aria-label=label
       row id=`${id}-list` testId=`${id}-list` role="list" flex-wrap="wrap" align-items="center" gap=4
         if firstLabel != ""
           row role="listitem"
-            PaginationStepLink(id=`${id}-first`, glyph="«", label=firstLabel, href=`${hrefPrefix}${paginationStepPage(current, count, "first")}`, off=(disabled or paginationAtEnd(current, count, "first")), onPress=go("first", paginationStepPage(current, count, "first")), onLost=kept(`${id}-first`))
+            PaginationStepLink(id=`${id}-first`, glyph="«", label=firstLabel, href=`${hrefPrefix}${paginationStepPage(current, count, "first")}`, off=(disabled or paginationAtEnd(current, count, "first")), onPress=go("first", paginationStepPage(current, count, "first")))
         if previousLabel != ""
           row role="listitem"
-            PaginationStepLink(id=`${id}-previous`, glyph="‹", label=previousLabel, href=`${hrefPrefix}${paginationStepPage(current, count, "previous")}`, off=(disabled or paginationAtEnd(current, count, "previous")), onPress=go("previous", paginationStepPage(current, count, "previous")), onLost=kept(`${id}-previous`))
+            PaginationStepLink(id=`${id}-previous`, glyph="‹", label=previousLabel, href=`${hrefPrefix}${paginationStepPage(current, count, "previous")}`, off=(disabled or paginationAtEnd(current, count, "previous")), onPress=go("previous", paginationStepPage(current, count, "previous")))
         for entry in paginationRange(current, count, siblings, boundaries) key=entry.key
           row role="listitem"
             if entry.page == 0
               text "…" testId=`${id}-${entry.key}` aria-hidden=true
-            else if disabled
-              text `${entry.page}` id=`${id}-page-${entry.page}` testId=`${id}-page-${entry.page}` role="link" aria-disabled=true aria-current=(entry.page == current ? "page" : "") tabindex=-1 opacity=0.5
             else
-              link id=`${id}-page-${entry.page}` testId=`${id}-page-${entry.page}` href=`${hrefPrefix}${entry.page}` aria-current=(entry.page == current ? "page" : "") press=go("page", entry.page)
+              link id=`${id}-page-${entry.page}` testId=`${id}-page-${entry.page}` role="link" href=(disabled ? "" : `${hrefPrefix}${entry.page}`) aria-disabled=(disabled ? some(true) : none) aria-current=(entry.page == current ? "page" : "") tabindex=(disabled ? -1 : 0) press=go("page", entry.page) opacity=(disabled ? 0.5 : 1)
                 text `${entry.page}` font-weight=(entry.page == current ? 700 : 400)
         if nextLabel != ""
           row role="listitem"
-            PaginationStepLink(id=`${id}-next`, glyph="›", label=nextLabel, href=`${hrefPrefix}${paginationStepPage(current, count, "next")}`, off=(disabled or paginationAtEnd(current, count, "next")), onPress=go("next", paginationStepPage(current, count, "next")), onLost=kept(`${id}-next`))
+            PaginationStepLink(id=`${id}-next`, glyph="›", label=nextLabel, href=`${hrefPrefix}${paginationStepPage(current, count, "next")}`, off=(disabled or paginationAtEnd(current, count, "next")), onPress=go("next", paginationStepPage(current, count, "next")))
         if lastLabel != ""
           row role="listitem"
-            PaginationStepLink(id=`${id}-last`, glyph="»", label=lastLabel, href=`${hrefPrefix}${paginationStepPage(current, count, "last")}`, off=(disabled or paginationAtEnd(current, count, "last")), onPress=go("last", paginationStepPage(current, count, "last")), onLost=kept(`${id}-last`))
+            PaginationStepLink(id=`${id}-last`, glyph="»", label=lastLabel, href=`${hrefPrefix}${paginationStepPage(current, count, "last")}`, off=(disabled or paginationAtEnd(current, count, "last")), onPress=go("last", paginationStepPage(current, count, "last")))
 
 component PaginationStepLink
   props
@@ -134,18 +130,6 @@ component PaginationStepLink
     href: string
     off: bool
     onPress: action
-    onLost: action
-  action lost(was: bool, e: FocusEvent)
-    if was != off
-      match e.relatedTarget
-        case some(other)
-          if other == ""
-            onLost()
-        case none
-          onLost()
   view
-    if off
-      text glyph id=id testId=id role="link" aria-label=label aria-disabled=true tabindex=-1 focusout=lost(true) opacity=0.5
-    else
-      link id=id testId=id href=href aria-label=label press=onPress focusout=lost(false)
-        text glyph
+    link id=id testId=id role="link" href=(off ? "" : href) aria-label=label aria-disabled=(off ? some(true) : none) tabindex=(off ? -1 : 0) press=onPress opacity=(off ? 0.5 : 1)
+      text glyph

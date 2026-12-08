@@ -181,6 +181,9 @@ component ResizablePanel
     column id=resizablePanelId(group, index) testId=resizablePanelId(group, index) role="group" aria-label=label flex-grow=resizableAt(group.sizes, index) flex-shrink=1 flex-basis="0px" min-width=0 min-height=0 overflow="hidden" inert=(resizableCollapsed(group, index) and resizableAt(group.sizes, index) < 0.000001) --resizable-panel-size=`${resizableAt(group.sizes, index)}%`
       children
 
+shape ResizableViewport
+  pointer: string
+
 component ResizableHandle
   props
     group: ResizableGroup
@@ -189,6 +192,7 @@ component ResizableHandle
     onChange: action
     onCommit: action
   slot
+  resource rzViewport = exactViewport() as shape ResizableViewport
   state dragging = false
   state base: number[] = []
   state origin = 0
@@ -239,7 +243,7 @@ component ResizableHandle
         keyStart = none
   view
     for rzView in [resizableHandleView(group, index)] key="view"
-      box id=`${group.id}-handle-${index}` testId=`${group.id}-handle-${index}` role="separator" aria-label=label tabindex=(rzView.active ? 0 : -1) aria-orientation=(group.orientation == "vertical" ? "horizontal" : "vertical") aria-valuenow=round(rzView.now) aria-valuemin=round(rzView.min) aria-valuemax=round(rzView.max) aria-controls=rzView.panel aria-disabled=(not rzView.active) key=keyed(rzView) keyup=lifted focusout=released pointerdown=pressed pointermove=moved pointerup=ended pointercancel=ended touch-action="none" user-select="none" flex-grow=0 flex-shrink=0 width=(group.orientation == "vertical" ? "auto" : "1px") height=(group.orientation == "vertical" ? "1px" : "auto") align-self="stretch" background-color="-exact-separator" cursor=resizableCursor(rzView, group.orientation == "vertical", group.direction == "rtl") -exact-hit-slop=(group.orientation == "vertical" ? "4.5px 0px" : "0px 4.5px") position="relative" z-index=1
+      box id=`${group.id}-handle-${index}` testId=`${group.id}-handle-${index}` role="separator" aria-label=label tabindex=(rzView.active ? 0 : -1) aria-orientation=(group.orientation == "vertical" ? "horizontal" : "vertical") aria-valuenow=round(rzView.now) aria-valuemin=round(rzView.min) aria-valuemax=round(rzView.max) aria-controls=rzView.panel aria-disabled=(not rzView.active) key=keyed(rzView) keyup=lifted focusout=released pointerdown=pressed pointermove=moved pointerup=ended pointercancel=ended touch-action="none" user-select="none" flex-grow=0 flex-shrink=0 width=(group.orientation == "vertical" ? "auto" : "1px") height=(group.orientation == "vertical" ? "1px" : "auto") align-self="stretch" background-color="-exact-separator" cursor=resizableCursor(rzView, group.orientation == "vertical", group.direction == "rtl") -exact-hit-slop=(group.orientation == "vertical" ? (rzViewport.pointer == "coarse" ? "11.5px 0px" : "4.5px 0px") : (rzViewport.pointer == "coarse" ? "0px 11.5px" : "0px 4.5px")) position="relative" z-index=1
         children
         if dragging and (group.disabled or resizableLockedAt(group.locked, index))
           image resizableBlank() alt="" aria-hidden=true load=ended position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
@@ -254,6 +258,7 @@ component CollapsibleResizableHandle
     onChange: action
     onCommit: action
   slot
+  resource rzViewport = exactViewport() as shape ResizableViewport
   state dragging = false
   state base: number[] = []
   state origin = 0
@@ -331,7 +336,7 @@ component CollapsibleResizableHandle
       onChange(resizableMoveAt(rzView.moves, 6, group), "collapse")
   view
     for rzView in [resizableToggleView(group, index)] key="view"
-      box id=`${group.id}-handle-${index}` testId=`${group.id}-handle-${index}` role="separator" aria-label=label tabindex=(rzView.active ? 0 : -1) aria-orientation=(group.orientation == "vertical" ? "horizontal" : "vertical") aria-valuenow=round(rzView.now) aria-valuemin=round(rzView.min) aria-valuemax=round(rzView.max) aria-controls=rzView.panel aria-disabled=(not rzView.active) key=keyed(rzView) keyup=lifted focusout=released dblclick=toggled(rzView) hover=hovered pointerdown=pressed pointermove=moved pointerup=ended pointercancel=ended touch-action="none" user-select="none" flex-grow=0 flex-shrink=0 width=(group.orientation == "vertical" ? "auto" : "1px") height=(group.orientation == "vertical" ? "1px" : "auto") align-self="stretch" background-color="-exact-separator" cursor=resizableCursor(rzView, group.orientation == "vertical", group.direction == "rtl") -exact-hit-slop=(group.orientation == "vertical" ? "4.5px 0px" : "0px 4.5px") position="relative" z-index=1
+      box id=`${group.id}-handle-${index}` testId=`${group.id}-handle-${index}` role="separator" aria-label=label tabindex=(rzView.active ? 0 : -1) aria-orientation=(group.orientation == "vertical" ? "horizontal" : "vertical") aria-valuenow=round(rzView.now) aria-valuemin=round(rzView.min) aria-valuemax=round(rzView.max) aria-controls=rzView.panel aria-disabled=(not rzView.active) key=keyed(rzView) keyup=lifted focusout=released dblclick=toggled(rzView) hover=hovered pointerdown=pressed pointermove=moved pointerup=ended pointercancel=ended touch-action="none" user-select="none" flex-grow=0 flex-shrink=0 width=(group.orientation == "vertical" ? "auto" : "1px") height=(group.orientation == "vertical" ? "1px" : "auto") align-self="stretch" background-color="-exact-separator" cursor=resizableCursor(rzView, group.orientation == "vertical", group.direction == "rtl") -exact-hit-slop=(group.orientation == "vertical" ? (rzViewport.pointer == "coarse" ? "11.5px 0px" : "4.5px 0px") : (rzViewport.pointer == "coarse" ? "0px 11.5px" : "0px 4.5px")) position="relative" z-index=1
         children
         if dragging and (group.disabled or resizableLockedAt(group.locked, index))
           image resizableBlank() alt="" aria-hidden=true load=ended position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"

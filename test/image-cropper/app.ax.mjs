@@ -388,7 +388,7 @@ export default [
       await s.tap('photo-flip');
       s.equal(await committed(s), '0,0,50,100 r90 fx:flip-press', 'the commit of Flip');
       s.equal(await shownGrid(s), turnedGrid(90, true, false), 'the image turned and mirrored');
-      s.equal(await s.evaluate(`getComputedStyle(document.querySelector('[data-testid="photo-image"]')).rotate`), '1 1 0 180deg', 'the image rotation');
+      s.equal(await s.evaluate(`(() => { const cs = getComputedStyle(document.querySelector('[data-testid="photo-image"]')); return [cs.rotate, cs.scale]; })()`), ['90deg', '1 -1'], 'the image rotation and scale');
       for (const [press, rotation, flipX, flipY] of [['photo-flip-vertical', 90, true, true], ['photo-rotate', 180, true, true], ['photo-flip', 180, false, true], ['photo-rotate', 270, true, false], ['photo-flip-vertical', 270, true, true], ['photo-flip', 270, false, true], ['photo-rotate', 0, true, false], ['photo-flip', 0, false, false]]) {
         await s.tap(press);
         const shown = (await committed(s)).match(/ (r\d+)/)[1];

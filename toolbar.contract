@@ -137,14 +137,6 @@ component Toolbar
         onPressedChange(key, not item.pressed)
       else if toggleGroupAllows(toolbarGroupValue(items, item.group), key, not item.pressed, group.toggles == "multiple", group.deselectable, false)
         onValueChange(item.group, toggleGroupNext(toolbarGroupValue(items, item.group), key, not item.pressed, group.toggles == "multiple", toolbarGroupOrder(items, item.group)))
-  action relinked(key: string, e: FocusEvent)
-    match e.relatedTarget
-      case some(other)
-        if other == "" and toolbarItemOf(items, key).kind == "link" and not toolbarOff(items, groups, disabled, key)
-          focus(`${itemPrefix}${encodeURIComponent(key)}`)
-      case none
-        if toolbarItemOf(items, key).kind == "link" and not toolbarOff(items, groups, disabled, key)
-          focus(`${itemPrefix}${encodeURIComponent(key)}`)
   action keyed(key: string, k: string, e: KeyboardEvent)
     let keeps = toolbarKeeps(toolbarItemOf(items, key), caret, k, direction == "rtl")
     if not e.isComposing and not e.shiftKey and not keeps
@@ -166,11 +158,11 @@ component Toolbar
       for run in toolbarRuns(items, groups, disabled, remembered) key=run.key
         if run.group == ""
           for item in run.rows key=item.value
-            ToolbarPart(id=`${itemPrefix}${item.part}`, row=item, across=toolbarAcross(orientation), pressed=pressed(item.value), toggled=toggled(item.value), keyed=keyed(item.value), focused=focused(item.value), typed=typed(item.value), caretAt=caretAt(item.value), relinked=relinked(item.value))
+            ToolbarPart(id=`${itemPrefix}${item.part}`, row=item, across=toolbarAcross(orientation), pressed=pressed(item.value), toggled=toggled(item.value), keyed=keyed(item.value), focused=focused(item.value), typed=typed(item.value), caretAt=caretAt(item.value))
         else
           row id=`${id}-group-${run.part}` testId=`${id}-group-${run.part}` role="group" aria-label=run.label flex-direction=(orientation == "vertical" ? "column" : "row") flex-wrap="wrap" align-items=(orientation == "vertical" ? "stretch" : "center") gap=4
             for item in run.rows key=item.value
-              ToolbarPart(id=`${itemPrefix}${item.part}`, row=item, across=toolbarAcross(orientation), pressed=pressed(item.value), toggled=toggled(item.value), keyed=keyed(item.value), focused=focused(item.value), typed=typed(item.value), caretAt=caretAt(item.value), relinked=relinked(item.value))
+              ToolbarPart(id=`${itemPrefix}${item.part}`, row=item, across=toolbarAcross(orientation), pressed=pressed(item.value), toggled=toggled(item.value), keyed=keyed(item.value), focused=focused(item.value), typed=typed(item.value), caretAt=caretAt(item.value))
 
 component ToolbarPart
   props
@@ -183,18 +175,15 @@ component ToolbarPart
     focused: action
     typed: action
     caretAt: action
-    relinked: action
   view
     if row.kind == "separator"
       Separator(id=id, orientation=across, decorative=false)
     else if row.kind == "toggle"
       button id=id testId=id aria-pressed=row.pressed aria-disabled=row.off tabindex=(row.stop ? 0 : -1) press=toggled key=keyed focus=focused opacity=(row.off ? 0.5 : 1) background-color=(row.pressed ? "-exact-separator" : "transparent")
         text row.label
-    else if row.kind == "link" and not row.off
-      link href=row.href id=id testId=id tabindex=(row.stop ? 0 : -1) key=keyed focus=focused
-        text row.label
     else if row.kind == "link"
-      text row.label id=id testId=id role="link" aria-disabled=true tabindex=(row.stop ? 0 : -1) key=keyed focus=focused focusout=relinked opacity=0.5
+      link href=(row.off ? "" : row.href) id=id testId=id role="link" aria-disabled=(row.off ? some(true) : none) tabindex=(row.stop ? 0 : -1) key=keyed focus=focused opacity=(row.off ? 0.5 : 1)
+        text row.label
     else if row.kind == "input"
       input id=id testId=id type="text" value=row.text aria-label=row.label readonly=(row.off and row.focusable) disabled=(row.off and not row.focusable) aria-disabled=(row.off and row.focusable) tabindex=(row.stop ? 0 : -1) input=typed selectionchange=caretAt key=keyed focus=focused width="5rem" min-width=0 max-width="100%" box-sizing="border-box"
     else

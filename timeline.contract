@@ -14,6 +14,8 @@ shape TimelineRow
   part: string
   stop: bool
   last: bool
+  pos: number
+  size: number
 
 fn timelineRoving(events: TimelineEvent[]): RovingItem[] = events.map(e => RovingItem(key=e.value, disabled=false, focusable=true, preferred=(e.status == "current")))
 fn timelineStop(events: TimelineEvent[], remembered: string): string = rovingStop(timelineRoving(events), remembered)
@@ -22,7 +24,7 @@ fn timelinePageStep(k: string, modified: bool): number = modified ? 0 : k == "Pa
 fn timelineValues(events: TimelineEvent[]): string[] = events.map(e => e.value)
 fn timelinePageAt(values: string[], at: number): string = at < 0 ? "" : match values.at(at) { case some(v) => v, case none => "" }
 fn timelinePage(events: TimelineEvent[], from: string, step: number): string = step == 0 or timelineValues(events).indexOf(from) == -1 ? "" : timelinePageAt(timelineValues(events), timelineValues(events).indexOf(from) + step)
-fn timelineRowsAt(events: TimelineEvent[], stop: string): TimelineRow[] = events.map((e, i) => TimelineRow(event=e, part=encodeURIComponent(e.value), stop=(e.value == stop), last=(i == events.length - 1)))
+fn timelineRowsAt(events: TimelineEvent[], stop: string): TimelineRow[] = events.map((e, i) => TimelineRow(event=e, part=encodeURIComponent(e.value), stop=(e.value == stop), last=(i == events.length - 1), pos=i + 1, size=events.length))
 fn timelineRows(events: TimelineEvent[], remembered: string): TimelineRow[] = timelineRowsAt(events, timelineStop(events, remembered))
 fn timelineMarkerColor(status: string): string = status == "upcoming" ? "transparent" : "AccentColor"
 
@@ -96,7 +98,7 @@ component TimelineEntry
     onEnter: action
     onKey: action
   view
-    column role=role id=`${id}-item-${row.part}` testId=`${id}-item-${row.part}` tabindex=(row.stop ? 0 : -1) aria-current=(row.event.status == "current" ? "step" : "") aria-labelledby=`${id}-title-${row.part}` aria-describedby=`${id}-time-${row.part} ${id}-description-${row.part}` focusin=onEnter key=onKey flex-direction=(orientation == "horizontal" ? "column" : "row") flex-grow=(orientation == "horizontal" ? 1 : 0) flex-shrink=0 flex-basis=(orientation == "horizontal" ? "8rem" : "auto") min-width=0 gap=8 padding=4
+    column role=role id=`${id}-item-${row.part}` testId=`${id}-item-${row.part}` tabindex=(row.stop ? 0 : -1) aria-posinset=row.pos aria-setsize=row.size aria-current=(row.event.status == "current" ? "step" : "") aria-labelledby=`${id}-title-${row.part}` aria-describedby=`${id}-time-${row.part} ${id}-description-${row.part}` focusin=onEnter key=onKey flex-direction=(orientation == "horizontal" ? "column" : "row") flex-grow=(orientation == "horizontal" ? 1 : 0) flex-shrink=0 flex-basis=(orientation == "horizontal" ? "8rem" : "auto") min-width=0 gap=8 padding=4
       TimelineParts(id=id, part=row.part, event=row.event, orientation=orientation, last=row.last)
 
 component TimelineParts
