@@ -34,18 +34,9 @@ jobs:
       - name: Run catalog checks
         run: npm run catalog:check
 
-      - name: Publish to npm (if not already published)
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Publish to npm via OIDC Trusted Publishing
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          if npm view "@k3th3r/exact-ui-sdk@${VERSION}" version >/dev/null 2>&1; then
-            echo "@k3th3r/exact-ui-sdk@${VERSION} is already published on npm; skipping publish."
-            exit 0
-          fi
-          if [ -n "${NPM_TOKEN:-}" ]; then
-            echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > ~/.npmrc
-          fi
+          npm --version
           npm publish --provenance --access public
 
       - name: Create GitHub Release
