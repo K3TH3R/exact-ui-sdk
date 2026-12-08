@@ -4,6 +4,20 @@ An open-source Contract package for developers building [UI SDK](https://ui-sdk.
 
 Changes to Exact that would close this package's gaps are listed in [Requests for the Exact team](exact-requests.md), with the upstream issue each was filed in. See [CONTRIBUTING.md](CONTRIBUTING.md) to set up the pinned Exact checkout and run component tests locally.
 
+## Install
+
+```bash
+npm install exact-ui-sdk
+# or
+pnpm add exact-ui-sdk
+```
+
+Then import components directly in your `.contract` files:
+
+```contract
+use Button from "exact-ui-sdk"
+```
+
 ## Submit a text field
 
 `Field` composes `Label` and `Input` into a controlled text field with a visible label and a description. Pressing the label focuses the input. A validation error marks the input invalid and joins the hint in its accessible description. `Button` uses a native button and disables activation when either `disabled` or `pending` is true. While pending, the button keeps keyboard focus and exposes its busy state. Contract binds `aria-busy` and `aria-disabled` as booleans, so once the request settles they read `false` where upstream removes them. Keep its label stable and announce progress in a separate status region. The caller owns request state, so a failed request leaves no error state on the button. Give each control a unique ID.
