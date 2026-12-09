@@ -182,6 +182,7 @@ fn listboxHoverFrom(s: ListboxSettings, options: ListboxOption[], r: ListboxResu
 fn listboxHover(s: ListboxSettings, options: ListboxOption[], value: string[], memory: ListboxMemory, key: string): ListboxResult = listboxHoverFrom(s, options, listboxIdle(listboxSettle(options, memory, value)), key)
 
 fn listboxReveal(row: Geometry, port: Geometry): number = row.y < port.y + 1 ? row.y - port.y - 1 : row.y + row.height > port.y + port.height - 1 ? row.y + row.height - port.y - port.height + 1 : 0
+fn listboxRevealX(row: Geometry, port: Geometry): number = row.x < port.x + 1 ? row.x - port.x - 1 : row.x + row.width > port.x + port.width - 1 ? row.x + row.width - port.x - port.width + 1 : 0
 fn listboxRowAt(rows: ListboxRow[], at: number): string = at < 0 ? "" : match rows.at(at) { case some(row) => row.group, case none => "" }
 fn listboxRowsOf(options: ListboxOption[], marks: bool[], stop: string): ListboxRow[] = options.map((o, i) => ListboxRow(value=o.value, label=o.label, disabled=o.disabled, group=o.group, part=listboxPart(o.value), selected=listboxMarkAt(marks, i), stop=(o.value == stop)))
 fn listboxRunEnd(starts: number[], at: number, total: number): number = match starts.at(at + 1) { case some(next) => next, case none => total }
@@ -223,11 +224,11 @@ component Listbox
     if r.report
       onChange(r.value)
     if r.focus != ""
-      focus(`${optionPrefix}${listboxPart(r.focus)}`)
+      focus(`${optionPrefix}${listboxPart(r.focus)}`, preventScroll=true)
     else if r.list
-      focus(id)
-    if r.reveal != "" and r.focus == ""
-      scrollBy(id, 0, listboxReveal(frame(`${optionPrefix}${listboxPart(r.reveal)}`), frame(id)))
+      focus(id, preventScroll=true)
+    if r.reveal != ""
+      scrollBy(id, orientation == "horizontal" ? listboxRevealX(frame(`${optionPrefix}${listboxPart(r.reveal)}`), frame(id)) : 0, orientation == "horizontal" ? 0 : listboxReveal(frame(`${optionPrefix}${listboxPart(r.reveal)}`), frame(id)))
   action keyed(k: string, e: KeyboardEvent)
     let r = listboxKey(settings, options, value, memory, k, e.shiftKey, e.ctrlKey or e.metaKey, e.altKey, performanceNow())
     if r.prevent
@@ -258,7 +259,7 @@ component Listbox
       case none
         commit(listboxLeave(options, value, memory))
   view
-    column id=id testId=id role="listbox" aria-label=label aria-orientation=orientation aria-disabled=disabled aria-activedescendant=(virtualFocus and listboxPresent(options, memory).highlighted != "" ? `${optionPrefix}${listboxPart(memory.highlighted)}` : "") tabindex=(virtualFocus and not disabled ? 0 : -1) flex-direction=(orientation == "horizontal" ? "row" : "column") flex-wrap=(orientation == "horizontal" ? "wrap" : "nowrap") gap=2 padding=4 overflow-y="auto" max-height=maxHeight border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 key=keyed focusin=entered focusout=left
+    column id=id testId=id role="listbox" aria-label=label aria-orientation=orientation aria-multiselectable=(multiple ? some(true) : none) aria-disabled=disabled aria-activedescendant=(virtualFocus and listboxPresent(options, memory).highlighted != "" ? `${optionPrefix}${listboxPart(memory.highlighted)}` : "") tabindex=(virtualFocus and not disabled ? 0 : -1) flex-direction=(orientation == "horizontal" ? "row" : "column") flex-wrap=(orientation == "horizontal" ? "wrap" : "nowrap") gap=2 padding=4 overflow-y="auto" max-height=maxHeight border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 key=keyed focusin=entered focusout=left
       for run in listboxView(options, value, groups, listboxReconcile(memory, value).remembered) key=run.key
         if not run.first
           row role="none" aria-hidden=true height=1 margin-top=2 margin-bottom=2 background-color="-exact-separator"
@@ -436,10 +437,10 @@ component VirtualizedListbox
     if r.report
       onChange(r.value)
     if r.focus != ""
-      focus(`${optionPrefix}${listboxPart(r.focus)}`)
+      focus(`${optionPrefix}${listboxPart(r.focus)}`, preventScroll=true)
       scrollIntoView(`${optionPrefix}${listboxPart(r.focus)}`, block="nearest", behavior="instant")
     else if r.list
-      focus(id)
+      focus(id, preventScroll=true)
     if r.reveal != "" and r.focus == ""
       scrollIntoView(`${optionPrefix}${listboxPart(r.reveal)}`, block="nearest", behavior="instant")
   action keyed(ix: VirtualListboxIndex, k: string, e: KeyboardEvent)
@@ -488,7 +489,7 @@ component VirtualizedListbox
                     for u in [virtualListboxPaired(a.options, t.tags)] key="basepaired"
                       for d in [virtualListboxMarked(t.value, u)] key="base"
                         for ix in [virtualListboxIndexOf(a, c, d, p.value, memory)] key="index"
-                          column id=id testId=id role="listbox" aria-label=label aria-orientation="vertical" min-height=0 aria-disabled=disabled aria-activedescendant=(virtualFocus and ix.settled.highlighted != "" ? `${optionPrefix}${listboxPart(ix.settled.highlighted)}` : "") tabindex=(virtualFocus and not disabled ? 0 : -1) padding=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 key=keyed(ix) focusin=entered(ix) focusout=left(ix)
+                          column id=id testId=id role="listbox" aria-label=label aria-orientation="vertical" aria-multiselectable=(multiple ? some(true) : none) min-height=0 aria-disabled=disabled aria-activedescendant=(virtualFocus and ix.settled.highlighted != "" ? `${optionPrefix}${listboxPart(ix.settled.highlighted)}` : "") tabindex=(virtualFocus and not disabled ? 0 : -1) padding=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 key=keyed(ix) focusin=entered(ix) focusout=left(ix)
                             row aria-hidden=true resize=sampled position="absolute" left=0 top=0 opacity=0 pointer-events="none"
                               text "M"
                             list id=listId testId=listId role="none" tabindex=-1 virtualized=true height=height estimated-item-height=(rowHeight > 0 ? rowHeight + 8 : 32) keep-mounted=[ix.stop, ix.settled.highlighted]

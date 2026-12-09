@@ -136,8 +136,6 @@ fn icAsked(base: ImageCropperValue, value: ImageCropperValue, next: ImageCrop, t
 fn icKept(value: ImageCropperValue): ImageCropperValue = ImageCropperValue(value, crop=value.requestCrop)
 fn icOwn(request: string, part: string, after: number): bool = request.startsWith(`${part}#`) and (match parseNumber(icCountOf(request.slice(part.length + 1))) { case some(n) => n > after, case none => false })
 fn icCountOf(rest: string): string = match rest.split("#").at(0) { case some(c) => (match c.split(".").at(1) { case some(n) => n, case none => "" }), case none => "" }
-fn icScaleOf(screen: number, layout: number): number = screen > 0 and layout > 0 ? screen / layout : 1
-fn icUnscaled(n: number, ratio: number): number = round(n / ratio * 1000000) / 1000000
 fn icViewportBox(left: number, top: number, width: number, height: number): ImageCropperRect = ImageCropperRect(left=left, top=top, width=width, height=height)
 fn icExp(x: number): number = 1 + x * (1 + x / 2 * (1 + x / 3 * (1 + x / 4 * (1 + x / 5 * (1 + x / 6 * (1 + x / 7 * (1 + x / 8 * (1 + x / 9 * (1 + x / 10 * (1 + x / 11 * (1 + x / 12 * (1 + x / 13 * (1 + x / 14 * (1 + x / 15 * (1 + x / 16)))))))))))))))
 fn imageCropperWheelZoom(c: ImageCrop, natural: ImageCropperSize, l: ImageCropperLimits, deltaY: number, deltaMode: number, height: number, atX: number, atY: number): ImageCrop = imageCropperZoom(c, natural, imageCropperZoomAt(c, natural) * icExp(0 - icClamp(deltaY * (deltaMode == 1 ? 16 : deltaMode == 2 ? height : 1), 0 - 50, 50) * 0.01), l, true, atX, atY)
@@ -162,10 +160,6 @@ component ImageCropper
   state icBoxT = 0
   state icBoxW = 0
   state icBoxH = 0
-  state icMeasW = 0
-  state icMeasH = 0
-  state icMeasFor = ""
-  state icLoadedFor = ""
   state icBegun = ""
   state icDragging = false
   state icDragged = false
@@ -192,31 +186,20 @@ component ImageCropper
     icBoxT = icRect.y
     icBoxW = icW
     icBoxH = icH
-  action icMeasured(icW: number, icH: number)
-    icMeasW = icW
-    icMeasH = icH
-    icMeasFor = value.src
-  action icLoaded
-    let icBox = frame(`${id}-measure`)
-    let icRatio = icScaleOf(frame(`${id}-viewport`).width, icBoxW + 2 * icBoxL)
-    icLoadedFor = value.src
-    if icMeasFor != value.src and icBoxW > 0 and not icBox.unavailable and icBox.width > 0 and icBox.height > 0
-      icMeasW = icUnscaled(icBox.width, icRatio)
-      icMeasH = icUnscaled(icBox.height, icRatio)
-      icMeasFor = value.src
+  action icLoaded(icEvent: ImageLoadEvent)
+    let icW = icEvent.naturalWidth
+    let icH = icEvent.naturalHeight
+    if icBegun != value.src and icW > 0 and icH > 0
+      icBegun = value.src
+      if value.cropFor == value.src
+        if value.status != "loaded" or value.naturalWidth != icW or value.naturalHeight != icH
+          onLoad(ImageCropperValue(value, status="loaded", naturalWidth=icW, naturalHeight=icH), "image-load")
+      else
+        icStep(imageCropperInitial(ImageCropperSize(width=icW, height=icH), imageCropperLimits(value), "box"), "image-load", ImageCropperValue(value, status="loaded", naturalWidth=icW, naturalHeight=icH, cropFor=value.src))
   action icFailed(icMessage: string)
     icBegun = value.src
     if value.status != "error"
       onLoad(ImageCropperValue(value, status="error", naturalWidth=0, naturalHeight=0), "image-error")
-  action icBegin
-    let icW = icMeasW
-    let icH = icMeasH
-    icBegun = value.src
-    if value.cropFor == value.src
-      if value.status != "loaded" or value.naturalWidth != icW or value.naturalHeight != icH
-        onLoad(ImageCropperValue(value, status="loaded", naturalWidth=icW, naturalHeight=icH), "image-load")
-    else
-      icStep(imageCropperInitial(ImageCropperSize(width=icW, height=icH), imageCropperLimits(value), "box"), "image-load", ImageCropperValue(value, status="loaded", naturalWidth=icW, naturalHeight=icH, cropFor=value.src))
   action icSettle
     let icWas = icHeld
     if icWas != ""
@@ -286,19 +269,15 @@ component ImageCropper
     column id=id testId=id role="group" aria-label=label aria-busy=(value.status == "loading") width=width max-width="100%"
       column disabled=icSwallow
         box id=`${id}-viewport` testId=`${id}-viewport` resize=icViewport position="relative" overflow="hidden" user-select="none" width="100%" height=(height == "" ? "auto" : height) aspect-ratio=(height == "" ? (icReady ? `${icShownNow.width} / ${icShownNow.height}` : "32 / 21") : "auto") background-color="light-dark(#111111, #111111)" opacity=(value.disabled ? 0.5 : 1)
-          box position="absolute" left=0 top=0 width=0 height=0 overflow="hidden" aria-hidden=true
-            image value.src id=`${id}-measure` testId=`${id}-measure` alt="" aria-hidden=true load=icLoaded error=icFailed resize=icMeasured max-width="none" max-height="none"
-          for icGo in (icLoadedFor == value.src and icMeasFor == value.src and icBegun != value.src and icMeasW > 0 and icMeasH > 0 ? [value.src] : []) key=icGo
-            image icBlank() alt="" aria-hidden=true load=icBegin position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
           if icReady and icLay.ok
-            image value.src testId=`${id}-image` alt=alt pointer-events="none" user-select="none" position="absolute" left=icPx(icLay.image.left + icLay.image.width / 2) top=icPx(icLay.image.top + icLay.image.height / 2) width=icPx(icNat.width * icLay.scale) height=icPx(icNat.height * icLay.scale) max-width="none" max-height="none" translate="-50% -50%" rotate=icImageRotate(value.crop) scale=icImageScale(value.crop)
+            image value.src testId=`${id}-image` alt=alt load=icLoaded error=icFailed pointer-events="none" user-select="none" position="absolute" left=icPx(icLay.image.left + icLay.image.width / 2) top=icPx(icLay.image.top + icLay.image.height / 2) width=icPx(icNat.width * icLay.scale) height=icPx(icNat.height * icLay.scale) max-width="none" max-height="none" translate="-50% -50%" rotate=icImageRotate(value.crop) scale=icImageScale(value.crop)
           else
-            image value.src testId=`${id}-image` alt=alt pointer-events="none" user-select="none" width="100%" height="100%" object-fit="contain"
-          box id=`${id}-selection` testId=`${id}-selection` role="slider" aria-label=(cropLabel == "" ? "Crop" : cropLabel) tabindex=(icLocked ? -1 : 0) aria-valuemin=0 aria-valuenow=value.crop.x aria-valuemax=(icShownNow.width - value.crop.width) aria-valuetext=imageCropperValueText(value.crop) aria-disabled=value.disabled key=icKeyed("move") pointerdown=icDown("move") pointermove=icMoved pointerup=icUp pointercancel=icUp display=(icReady and icLay.ok ? "block" : "none") position="absolute" left=icPx(icLay.selection.left) top=icPx(icLay.selection.top) width=icPx(icLay.selection.width) height=icPx(icLay.selection.height) box-sizing="border-box" touch-action="none" cursor=(icLocked ? "auto" : "move") border-width=1 border-style="solid" border-color="light-dark(#ffffff, #ffffff)" box-shadow="0px 0px 0px 9999px rgba(0, 0, 0, 0.5)" border-radius=(value.shape == "circle" ? "50%" : "0px")
+            image value.src testId=`${id}-image` alt=alt load=icLoaded error=icFailed pointer-events="none" user-select="none" width="100%" height="100%" object-fit="contain"
+          box id=`${id}-selection` testId=`${id}-selection` role="slider" aria-roledescription="crop area" aria-label=(cropLabel == "" ? "Crop" : cropLabel) tabindex=(icLocked ? -1 : 0) aria-valuemin=0 aria-valuenow=value.crop.x aria-valuemax=(icShownNow.width - value.crop.width) aria-valuetext=imageCropperValueText(value.crop) aria-disabled=value.disabled key=icKeyed("move") pointerdown=icDown("move") pointermove=icMoved pointerup=icUp pointercancel=icUp display=(icReady and icLay.ok ? "block" : "none") position="absolute" left=icPx(icLay.selection.left) top=icPx(icLay.selection.top) width=icPx(icLay.selection.width) height=icPx(icLay.selection.height) box-sizing="border-box" touch-action="none" cursor=(icLocked ? "auto" : "move") border-width=1 border-style="solid" border-color="light-dark(#ffffff, #ffffff)" box-shadow="0px 0px 0px 9999px rgba(0, 0, 0, 0.5)" border-radius=(value.shape == "circle" ? "50%" : "0px")
           box testId=`${id}-parts` --image-cropper-dragging=`${icDragging and icDragged ? 1 : 0}px` display=(icReady and icLay.ok ? "block" : "none") position="absolute" left=icPx(icLay.selection.left) top=icPx(icLay.selection.top) width=icPx(icLay.selection.width) height=icPx(icLay.selection.height) pointer-events="none"
             children
             for icPos, icAt in handles key=icPos
-              box id=`${id}-handle-${icPos}` testId=`${id}-handle-${icPos}` role="slider" aria-label=(match handleLabels.at(icAt) { case some(icName) => (icName == "" ? imageCropperHandleName(icPos) : icName), case none => imageCropperHandleName(icPos) }) tabindex=(icLocked ? -1 : 0) aria-orientation=(icPos == "n" or icPos == "s" ? "vertical" : "horizontal") aria-valuenow=(icPos == "n" or icPos == "s" ? value.crop.height : value.crop.width) aria-valuemin=ceil(icPos == "n" or icPos == "s" ? icLeast.height : icLeast.width) aria-valuemax=(icPos == "n" or icPos == "s" ? icShownNow.height : icShownNow.width) aria-valuetext=imageCropperSizeText(value.crop) aria-disabled=value.disabled key=icKeyed(icPos) pointerdown=icDown(icPos) pointermove=icMoved pointerup=icUp pointercancel=icUp position="absolute" left=(icPos.indexOf("w") >= 0 ? "0%" : icPos.indexOf("e") >= 0 ? "100%" : "50%") top=(icPos.indexOf("n") >= 0 ? "0%" : icPos.indexOf("s") >= 0 ? "100%" : "50%") translate="-50% -50%" width=12 height=12 border-radius=2 background-color="light-dark(#ffffff, #ffffff)" box-shadow="0px 0px 0px 1px rgba(0, 0, 0, 0.4)" pointer-events="auto" touch-action="none" -exact-hit-slop="12px" cursor=(icLocked ? "auto" : imageCropperCursor(icPos))
+              box id=`${id}-handle-${icPos}` testId=`${id}-handle-${icPos}` role="slider" aria-roledescription="resize handle" aria-label=(match handleLabels.at(icAt) { case some(icName) => (icName == "" ? imageCropperHandleName(icPos) : icName), case none => imageCropperHandleName(icPos) }) tabindex=(icLocked ? -1 : 0) aria-orientation=(icPos == "n" or icPos == "s" ? "vertical" : "horizontal") aria-valuenow=(icPos == "n" or icPos == "s" ? value.crop.height : value.crop.width) aria-valuemin=ceil(icPos == "n" or icPos == "s" ? icLeast.height : icLeast.width) aria-valuemax=(icPos == "n" or icPos == "s" ? icShownNow.height : icShownNow.width) aria-valuetext=imageCropperSizeText(value.crop) aria-disabled=value.disabled key=icKeyed(icPos) pointerdown=icDown(icPos) pointermove=icMoved pointerup=icUp pointercancel=icUp position="absolute" left=(icPos.indexOf("w") >= 0 ? "0%" : icPos.indexOf("e") >= 0 ? "100%" : "50%") top=(icPos.indexOf("n") >= 0 ? "0%" : icPos.indexOf("s") >= 0 ? "100%" : "50%") translate="-50% -50%" width=12 height=12 border-radius=2 background-color="light-dark(#ffffff, #ffffff)" box-shadow="0px 0px 0px 1px rgba(0, 0, 0, 0.4)" pointer-events="auto" touch-action="none" -exact-hit-slop="12px" cursor=(icLocked ? "auto" : imageCropperCursor(icPos))
           for icTok in (icHeld == "" ? [] : [icHeld]) key=icTok
             image icBlank() alt="" aria-hidden=true load=icSettled position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
           if icUnswallow
@@ -326,10 +305,6 @@ component FrameImageCropper
   state icBoxT = 0
   state icBoxW = 0
   state icBoxH = 0
-  state icMeasW = 0
-  state icMeasH = 0
-  state icMeasFor = ""
-  state icLoadedFor = ""
   state icBegun = ""
   state icDragging = false
   state icKeep = false
@@ -351,31 +326,20 @@ component FrameImageCropper
     icBoxT = icRect.y
     icBoxW = icW
     icBoxH = icH
-  action icMeasured(icW: number, icH: number)
-    icMeasW = icW
-    icMeasH = icH
-    icMeasFor = value.src
-  action icLoaded
-    let icBox = frame(`${id}-measure`)
-    let icRatio = icScaleOf(frame(`${id}-viewport`).width, icBoxW + 2 * icBoxL)
-    icLoadedFor = value.src
-    if icMeasFor != value.src and icBoxW > 0 and not icBox.unavailable and icBox.width > 0 and icBox.height > 0
-      icMeasW = icUnscaled(icBox.width, icRatio)
-      icMeasH = icUnscaled(icBox.height, icRatio)
-      icMeasFor = value.src
+  action icLoaded(icEvent: ImageLoadEvent)
+    let icW = icEvent.naturalWidth
+    let icH = icEvent.naturalHeight
+    if icBegun != value.src and icW > 0 and icH > 0
+      icBegun = value.src
+      if value.cropFor == value.src
+        if value.status != "loaded" or value.naturalWidth != icW or value.naturalHeight != icH
+          onLoad(ImageCropperValue(value, status="loaded", naturalWidth=icW, naturalHeight=icH), "image-load")
+      else
+        icStep(imageCropperInitial(ImageCropperSize(width=icW, height=icH), imageCropperLimits(value), "frame"), "image-load", ImageCropperValue(value, status="loaded", naturalWidth=icW, naturalHeight=icH, cropFor=value.src))
   action icFailed(icMessage: string)
     icBegun = value.src
     if value.status != "error"
       onLoad(ImageCropperValue(value, status="error", naturalWidth=0, naturalHeight=0), "image-error")
-  action icBegin
-    let icW = icMeasW
-    let icH = icMeasH
-    icBegun = value.src
-    if value.cropFor == value.src
-      if value.status != "loaded" or value.naturalWidth != icW or value.naturalHeight != icH
-        onLoad(ImageCropperValue(value, status="loaded", naturalWidth=icW, naturalHeight=icH), "image-load")
-    else
-      icStep(imageCropperInitial(ImageCropperSize(width=icW, height=icH), imageCropperLimits(value), "frame"), "image-load", ImageCropperValue(value, status="loaded", naturalWidth=icW, naturalHeight=icH, cropFor=value.src))
   action icSettle
     let icWas = icHeld
     if icWas != ""
@@ -444,15 +408,11 @@ component FrameImageCropper
   view
     column id=id testId=id role="group" aria-label=label aria-busy=(value.status == "loading") width=width max-width="100%"
       box id=`${id}-viewport` testId=`${id}-viewport` resize=icViewport pointerdown=icDown pointermove=icMoved pointerup=icUp pointercancel=icUp wheel=icWheel position="relative" overflow="hidden" user-select="none" touch-action="none" cursor=(icLocked ? "auto" : "move") width="100%" height=(height == "" ? "auto" : height) aspect-ratio=(height == "" ? "1 / 1" : "auto") padding=padding box-sizing="border-box" background-color="light-dark(#0a0a0a, #0a0a0a)" opacity=(value.disabled ? 0.5 : 1)
-        box position="absolute" left=0 top=0 width=0 height=0 overflow="hidden" aria-hidden=true
-          image value.src id=`${id}-measure` testId=`${id}-measure` alt="" aria-hidden=true load=icLoaded error=icFailed resize=icMeasured max-width="none" max-height="none"
-        for icGo in (icLoadedFor == value.src and icMeasFor == value.src and icBegun != value.src and icMeasW > 0 and icMeasH > 0 ? [value.src] : []) key=icGo
-          image icBlank() alt="" aria-hidden=true load=icBegin position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
         if icReady and icLay.ok
-          image value.src testId=`${id}-image` alt=alt pointer-events="none" user-select="none" position="absolute" left=icPx(icLay.image.left + icLay.image.width / 2) top=icPx(icLay.image.top + icLay.image.height / 2) width=icPx(icNat.width * icLay.scale) height=icPx(icNat.height * icLay.scale) max-width="none" max-height="none" translate="-50% -50%" rotate=icImageRotate(value.crop) scale=icImageScale(value.crop)
+          image value.src testId=`${id}-image` alt=alt load=icLoaded error=icFailed pointer-events="none" user-select="none" position="absolute" left=icPx(icLay.image.left + icLay.image.width / 2) top=icPx(icLay.image.top + icLay.image.height / 2) width=icPx(icNat.width * icLay.scale) height=icPx(icNat.height * icLay.scale) max-width="none" max-height="none" translate="-50% -50%" rotate=icImageRotate(value.crop) scale=icImageScale(value.crop)
         else
-          image value.src testId=`${id}-image` alt=alt pointer-events="none" user-select="none" width="100%" height="100%" object-fit="contain"
-        box id=`${id}-selection` testId=`${id}-selection` role="slider" aria-label=(cropLabel == "" ? "Crop" : cropLabel) tabindex=(icLocked ? -1 : 0) aria-valuemin=0 aria-valuenow=value.crop.x aria-valuemax=(icShownNow.width - value.crop.width) aria-valuetext=imageCropperValueText(value.crop) aria-disabled=value.disabled key=icKeyed display=(icReady and icLay.ok ? "block" : "none") position="absolute" left=icPx(icLay.selection.left) top=icPx(icLay.selection.top) width=icPx(icLay.selection.width) height=icPx(icLay.selection.height) box-sizing="border-box" pointer-events="none" border-width=1 border-style="solid" border-color="light-dark(#ffffff, #ffffff)" box-shadow="0px 0px 0px 9999px rgba(0, 0, 0, 0.5)" border-radius=(value.shape == "circle" ? "50%" : "0px")
+          image value.src testId=`${id}-image` alt=alt load=icLoaded error=icFailed pointer-events="none" user-select="none" width="100%" height="100%" object-fit="contain"
+        box id=`${id}-selection` testId=`${id}-selection` role="slider" aria-roledescription="crop area" aria-label=(cropLabel == "" ? "Crop" : cropLabel) tabindex=(icLocked ? -1 : 0) aria-valuemin=0 aria-valuenow=value.crop.x aria-valuemax=(icShownNow.width - value.crop.width) aria-valuetext=imageCropperValueText(value.crop) aria-disabled=value.disabled key=icKeyed display=(icReady and icLay.ok ? "block" : "none") position="absolute" left=icPx(icLay.selection.left) top=icPx(icLay.selection.top) width=icPx(icLay.selection.width) height=icPx(icLay.selection.height) box-sizing="border-box" pointer-events="none" border-width=1 border-style="solid" border-color="light-dark(#ffffff, #ffffff)" box-shadow="0px 0px 0px 9999px rgba(0, 0, 0, 0.5)" border-radius=(value.shape == "circle" ? "50%" : "0px")
         box testId=`${id}-parts` --image-cropper-dragging=`${icDragging ? 1 : 0}px` display=(icReady and icLay.ok ? "block" : "none") position="absolute" left=icPx(icLay.selection.left) top=icPx(icLay.selection.top) width=icPx(icLay.selection.width) height=icPx(icLay.selection.height) pointer-events="none"
           children
         for icTok in (icHeld == "" ? [] : [icHeld]) key=icTok

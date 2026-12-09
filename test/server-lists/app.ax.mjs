@@ -160,7 +160,7 @@ export default [
     name: 'Server markup of Tree has one tab stop, on the selected item, says each item\'s level and which items are checked, and has the roles, tab stops and states of the browser\'s build',
     async run(t) {
       t.equal(await onServer(t, `$$('#files [role="treeitem"][tabindex="0"]').map((el) => el.id)`), ['files-item-index.ts'], 'the tree\'s tab stops');
-      t.equal(await onServer(t, `[$('files-item-legacy.ts').getAttribute('aria-level'), $('files-item-src').getAttribute('aria-expanded'), $('picks-item-src').getAttribute('aria-checked'), $('picks-item-index.ts').getAttribute('aria-checked')]`), ['2', 'true', 'false', 'true'], 'a level, an expanded branch and the checked states');
+      t.equal(await onServer(t, `[$('files-item-legacy.ts').getAttribute('aria-level'), $('files-item-src').getAttribute('aria-expanded'), $('picks-item-src').getAttribute('aria-checked'), $('picks-item-index.ts').getAttribute('aria-checked')]`), ['2', 'true', 'mixed', 'true'], 'a level, an expanded branch and the checked states');
       await matchesBuild(t, 'files');
       await matchesBuild(t, 'picks');
     },
@@ -234,7 +234,7 @@ export default [
       await matchesBuild(t, 'featured', [
         'featured-indicator-1 button aria-controls=featured-slide-0 featured-slide-1 featured-slide-2 featured-slide-3 featured-slide-4 aria-label=Slide 1 aria-selected=true role=tab tabindex=0 type=button => featured-indicator-1 button aria-controls=featured-slide-0 aria-label=Slide 1 aria-selected=true role=tab tabindex=0 type=button',
         ...[2, 3, 4, 5].map((n) => `featured-indicator-${n} button aria-label=Slide ${n} aria-selected=false role=tab tabindex=-1 type=button => featured-indicator-${n} button aria-controls=featured-slide-${n - 1} aria-label=Slide ${n} aria-selected=false role=tab tabindex=-1 type=button`),
-        ...[1, 2, 3, 4].map((n) => `featured-slide-${n} div aria-hidden=false aria-label=${n + 1} of 5 role=group tabindex=-1 => featured-slide-${n} div aria-hidden=true aria-label=${n + 1} of 5 role=group tabindex=-1`),
+        ...[1, 2, 3, 4].map((n) => `featured-slide-${n} div aria-hidden=false aria-label=${n + 1} of 5 aria-roledescription=slide role=group tabindex=-1 => featured-slide-${n} div aria-hidden=true aria-label=${n + 1} of 5 aria-roledescription=slide role=group tabindex=-1`),
       ]);
     },
   },

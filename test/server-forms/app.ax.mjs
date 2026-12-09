@@ -106,7 +106,7 @@ function reads(ev) {
     parsed: () => ev('window.__served.parsed'),
     moved: (ids) => ev(`${JSON.stringify(ids)}.map((id) => { const r = document.getElementById(id).getBoundingClientRect(); return Math.max(...[r.left, r.top, r.width, r.height].map((v, i) => Math.abs(v - window.__served.boxes[id][i]))); })`),
     now: () => ev(`${SNAP}(document)`),
-    rebuilt: () => ev(`[...document.body.querySelectorAll('*')].filter((el) => !el.__fromServer && !el.closest('[data-exact-host]')).map(${DESCRIBE})`),
+    rebuilt: () => ev(`[...(document.getElementById('exact-root') ?? document.body).querySelectorAll('*')].filter((el) => !el.__fromServer && !el.closest('[data-exact-host]')).map(${DESCRIBE})`),
     detached: () => ev('window.__served.described.filter((_, i) => !window.__served.marked[i].isConnected)'),
     errors: () => ev('window.__served.errors'),
   };

@@ -376,7 +376,7 @@ component Tree
     if k == " "
       preventDefault()
   view
-    column id=id testId=id role="tree" aria-label=label aria-disabled=disabled direction=direction gap=0 padding=2
+    column id=id testId=id role="tree" aria-label=label aria-multiselectable=(mode == "multiple" ? some(true) : none) aria-disabled=disabled direction=direction gap=0 padding=2
       for outline in [treeShape(items)] key=id
         for shape in [treeShapeEnded(outline, checkable)] key=id
           for sibSpots in [treeSiblingSpots(shape)] key=id
@@ -402,7 +402,7 @@ component TreeRowPart
     indicated: action
     ticked: action
   view
-    row id=`${prefix}-item-${row.part}` testId=`${prefix}-item-${row.part}` role="treeitem" aria-level=row.level aria-posinset=row.pos aria-setsize=row.size aria-disabled=row.disabled aria-current=(row.current ? "page" : "") aria-labelledby=`${prefix}-label-${row.part}` tabindex=(row.stop ? 0 : -1) press=pressed key=keyed focus=focused flex-direction="row" align-items="center" gap=4 min-height=28 padding-inline-start=((row.level - 1) * 16 + 4) padding-inline-end=4 opacity=(row.disabled ? 0.5 : 1) background-color=(row.selected ? "-exact-separator" : "transparent") aria-expanded=(row.branch ? some(row.expanded) : none) aria-selected=(selectable ? some(row.selected) : none) aria-checked=(checkable ? some(row.checked == "true") : none)
+    row id=`${prefix}-item-${row.part}` testId=`${prefix}-item-${row.part}` role="treeitem" aria-level=row.level aria-posinset=row.pos aria-setsize=row.size aria-disabled=row.disabled aria-current=(row.current ? "page" : "") aria-labelledby=`${prefix}-label-${row.part}` tabindex=(row.stop ? 0 : -1) press=pressed key=keyed focus=focused flex-direction="row" align-items="center" gap=4 min-height=28 padding-inline-start=((row.level - 1) * 16 + 4) padding-inline-end=4 opacity=(row.disabled ? 0.5 : 1) background-color=(row.selected ? "-exact-separator" : "transparent") aria-expanded=(row.branch ? some(row.expanded) : none) aria-selected=(selectable ? some(row.selected) : none) aria-checked=(checkable ? row.checked : "")
       if row.branch
         text (row.expanded ? "▾" : "▸") id=`${prefix}-indicator-${row.part}` testId=`${prefix}-indicator-${row.part}` aria-hidden=true tabindex=-1 press=indicated width="1rem" flex-shrink=0 text-align="center"
       else

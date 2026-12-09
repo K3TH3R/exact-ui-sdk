@@ -121,6 +121,20 @@ component OTPInput
       place(otpPressSelection(caret, kept.length, size))
       if waiting != "" and waiting == kept
         settle(kept)
+  action endCompose(text: string)
+    if not disabled
+      let cleaned = otpPasted(text, pattern)
+      let fits = cleaned != "" and cleaned.length <= size
+      let kept = fits ? cleaned : cleanValue
+      let waiting = composed
+      composed = ""
+      if kept != cleanValue
+        commit(kept, true)
+      if kept != text
+        setRangeText(id, kept, 0, text.length, "end")
+        place(otpFocusSelection(kept.length, size))
+      if waiting != "" and waiting == kept
+        settle(kept)
   action pasteCode(e: ClipboardEvent)
     pasting = ""
     if disabled
@@ -206,6 +220,6 @@ component OTPInput
                 box testId=`${id}-caret-${i}` width=2 height=24 background-color="-exact-label"
         input id=id testId=id value=cleanValue position="absolute" top=0 left=0 width="100%" height="100%" box-sizing="border-box" padding=0 border-width=0 opacity=0 pointer-events="none"
           maxlength=size inputmode=(pattern == "digits" ? "numeric" : "text") autocomplete="one-time-code" autocapitalize="off" spellcheck=false disabled=disabled
-          beforeinput=screen input=edit paste=pasteCode selectionchange=follow focus=enter blur=leave key=move
+          beforeinput=screen input=edit compositionend=endCompose paste=pasteCode selectionchange=follow focus=enter blur=leave key=move
           aria-labelledby=`${id}-label` aria-describedby=fieldDescription(id, error) aria-invalid=(error != "")
       FieldMessages(id=id, hint=hint, error=error)

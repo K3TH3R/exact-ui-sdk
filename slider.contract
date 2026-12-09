@@ -133,7 +133,7 @@ component SliderOne
         height = box.height
         origin = value
         offset = hold.offset
-        focus(`${id}-thumb`)
+        focus(`${id}-thumb`, preventScroll=true)
         if hold.value != value
           onChange(hold.value)
   action moved(e: PointerEvent)
@@ -180,7 +180,7 @@ component SliderOne
         SliderIndicator(id=id, start=0, end=sliderPercent(value, r), rtl=(direction == "rtl"), vertical=(orientation == "vertical"))
         if dragging and (disabled or readOnly)
           image sliderBlank() alt="" aria-hidden=true load=ended position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
-        box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=(disabled ? -1 : 0) aria-valuenow=value aria-valuemin=r.min aria-valuemax=sliderEnd(r) aria-valuetext=text aria-orientation=orientation aria-labelledby=`${id}-label` aria-describedby=(hint == "" ? "" : `${id}-hint`) aria-disabled=disabled key=keyed keyup=lifted focusout=released position="absolute" left=sliderThumbLeft(sliderPercent(value, r), direction == "rtl", orientation == "vertical") top=(orientation == "vertical" ? "auto" : "-8px") bottom=sliderThumbBottom(sliderPercent(value, r), orientation == "vertical") --slider-thumb-position=`${sliderPercent(value, r)}%` width=20 height=20 border-radius=10 box-sizing="border-box" border-width=2 border-style="solid" border-color="AccentColor" background-color="Canvas" z-index=(dragging ? 2 : 1)
+        box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=(disabled ? -1 : 0) aria-valuenow=value aria-valuemin=r.min aria-valuemax=sliderEnd(r) aria-valuetext=text aria-orientation=orientation aria-labelledby=`${id}-label` aria-describedby=(hint == "" ? "" : `${id}-hint`) aria-disabled=disabled aria-readonly=(readOnly ? some(true) : none) key=keyed keyup=lifted focusout=released position="absolute" left=sliderThumbLeft(sliderPercent(value, r), direction == "rtl", orientation == "vertical") top=(orientation == "vertical" ? "auto" : "-8px") bottom=sliderThumbBottom(sliderPercent(value, r), orientation == "vertical") --slider-thumb-position=`${sliderPercent(value, r)}%` width=20 height=20 border-radius=10 box-sizing="border-box" border-width=2 border-style="solid" border-color="AccentColor" background-color="Canvas" z-index=(dragging ? 2 : 1)
       if hint != ""
         text hint id=`${id}-hint` testId=`${id}-hint`
 
@@ -316,7 +316,7 @@ component RangeSliderBody
         stack = g.stack
         index = g.index
         offset = g.offset
-        focus(`${id}-thumb-${sliderActive(g)}`)
+        focus(`${id}-thumb-${sliderActive(g)}`, preventScroll=true)
         if g.values != values
           last = g.index
           onChange(g.values)
@@ -327,7 +327,7 @@ component RangeSliderBody
       let g = sliderDragTo(values, index, stack, offset, sliderValueAt(sliderFraction(e.clientX, e.clientY, left, top, width, height, direction == "rtl", orientation == "vertical"), r), r)
       if g.index >= 0 and index < 0
         index = g.index
-        focus(`${id}-thumb-${g.index}`)
+        focus(`${id}-thumb-${g.index}`, preventScroll=true)
       if g.values != values
         last = g.index
         onChange(g.values)
@@ -371,6 +371,6 @@ component RangeSliderBody
         if dragging and (disabled or readOnly)
           image sliderBlank() alt="" aria-hidden=true load=ended position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
         for t in values.map((v, i) => SliderThumb(index=i, value=v)) key=t.index
-          box id=`${id}-thumb-${t.index}` testId=`${id}-thumb-${t.index}` role="slider" tabindex=(disabled ? -1 : 0) aria-label=(match thumbs.at(t.index) { case some(name) => name, case none => "" }) aria-valuenow=t.value aria-valuemin=sliderThumbBounds(values, t.index, r).lower aria-valuemax=sliderThumbBounds(values, t.index, r).upper aria-valuetext=(match texts.at(t.index) { case some(shown) => shown, case none => "" }) aria-orientation=orientation aria-disabled=disabled key=keyed(t.index) keyup=lifted focusout=released position="absolute" left=sliderThumbLeft(sliderPercent(t.value, r), direction == "rtl", orientation == "vertical") top=(orientation == "vertical" ? "auto" : "-8px") bottom=sliderThumbBottom(sliderPercent(t.value, r), orientation == "vertical") --slider-thumb-position=`${sliderPercent(t.value, r)}%` width=20 height=20 border-radius=10 box-sizing="border-box" border-width=2 border-style="solid" border-color="AccentColor" background-color="Canvas" z-index=(dragging and index == t.index ? 3 : last == t.index ? 2 : 1)
+          box id=`${id}-thumb-${t.index}` testId=`${id}-thumb-${t.index}` role="slider" tabindex=(disabled ? -1 : 0) aria-label=(match thumbs.at(t.index) { case some(name) => name, case none => "" }) aria-valuenow=t.value aria-valuemin=sliderThumbBounds(values, t.index, r).lower aria-valuemax=sliderThumbBounds(values, t.index, r).upper aria-valuetext=(match texts.at(t.index) { case some(shown) => shown, case none => "" }) aria-orientation=orientation aria-disabled=disabled aria-readonly=(readOnly ? some(true) : none) key=keyed(t.index) keyup=lifted focusout=released position="absolute" left=sliderThumbLeft(sliderPercent(t.value, r), direction == "rtl", orientation == "vertical") top=(orientation == "vertical" ? "auto" : "-8px") bottom=sliderThumbBottom(sliderPercent(t.value, r), orientation == "vertical") --slider-thumb-position=`${sliderPercent(t.value, r)}%` width=20 height=20 border-radius=10 box-sizing="border-box" border-width=2 border-style="solid" border-color="AccentColor" background-color="Canvas" z-index=(dragging and index == t.index ? 3 : last == t.index ? 2 : 1)
       if hint != ""
         text hint id=`${id}-hint` testId=`${id}-hint`

@@ -184,7 +184,7 @@ component Calendar
       onMonthChange(turn, calendarReason(kind))
   view
     for ok in [calendarChecked([min, max, value, today, `${month}-01`])] key="ok"
-      CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarAt(ok, 2)), count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarNoMarks([value]), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onEvent=heard)
+      CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarAt(ok, 2)), count=calendarMonthCount(months), pageBy=pageBy, multiple=false, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarNoMarks([value]), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onEvent=heard)
 
 component CalendarFrame
   props
@@ -192,6 +192,7 @@ component CalendarFrame
     shown: string
     count: number
     pageBy: string
+    multiple: bool
     rules: CalendarRules
     marks: CalendarMarks
     today: string
@@ -253,7 +254,7 @@ component CalendarFrame
         for grids in [calendarGrids(shown, count, start, rules, fixedWeeks, showOutsideDays)] key="grids"
           for stop in [calendarStopOf(rules, calendarCellsOf(grids), marks.dates, today, shown, remembered)] key="stop"
             for view in calendarViews(rules, marks, today, stop, grids) key=`${view.offset}`
-              column role="grid" id=`${id}-grid-${view.offset}` testId=`${id}-grid-${view.offset}` aria-label=view.label aria-disabled=rules.disabled gap=2 min-width=0 width="19em" max-width="100%" font-size="min(-exact-subheadline, 31px)"
+              column role="grid" id=`${id}-grid-${view.offset}` testId=`${id}-grid-${view.offset}` aria-label=view.label aria-multiselectable=(multiple ? some(true) : none) aria-readonly=(rules.readOnly ? some(true) : none) aria-disabled=rules.disabled gap=2 min-width=0 width="19em" max-width="100%" font-size="min(-exact-subheadline, 31px)"
                 row role="row" gap=2 width="100%"
                   for column in calendarColumns(labels, start) key=`${column.weekday}`
                     text column.label role="columnheader" aria-label=column.name testId=`${id}-weekday-${view.offset}-${column.weekday}` flex-grow=1 flex-shrink=1 flex-basis=0 min-width=0 max-width="2.5em" text-align="center" color="-exact-secondary-label" font-size="min(-exact-footnote, 20px)"
@@ -312,7 +313,7 @@ component UncontrolledCalendar
       onMonthChange(turn, calendarReason(kind))
   view
     for ok in [calendarChecked([min, max, value, today, `${month}-01`])] key="ok"
-      CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarAt(ok, 2)), count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarNoMarks([value]), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onEvent=heard)
+      CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarAt(ok, 2)), count=calendarMonthCount(months), pageBy=pageBy, multiple=false, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarNoMarks([value]), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onEvent=heard)
 
 component MultipleCalendar
   props
@@ -343,7 +344,7 @@ component MultipleCalendar
   view
     for ok in [calendarChecked([min, max, "", today, `${month}-01`])] key="ok"
       for dates in [calendarSorted(value)] key="dates"
-        CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarFirst(dates)), count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarNoMarks(dates), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onEvent=heard)
+        CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarFirst(dates)), count=calendarMonthCount(months), pageBy=pageBy, multiple=true, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarNoMarks(dates), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onEvent=heard)
 
 component UncontrolledMultipleCalendar
   props
@@ -379,7 +380,7 @@ component UncontrolledMultipleCalendar
   view
     for ok in [calendarChecked([min, max, "", today, `${month}-01`])] key="ok"
       for dates in [calendarSorted(value)] key="dates"
-        CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarFirst(dates)), count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarNoMarks(dates), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onEvent=heard)
+        CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarFirst(dates)), count=calendarMonthCount(months), pageBy=pageBy, multiple=true, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarNoMarks(dates), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onEvent=heard)
 
 component RangeCalendar
   props
@@ -430,7 +431,7 @@ component RangeCalendar
   view
     for ok in [calendarChecked([min, max, "", today, `${month}-01`])] key="ok"
       for dates in [calendarRangeValue(value)] key="dates"
-        CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarFirst(dates)), count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarRangeMarks(dates, hover, calendarRangeLimits(anchor, unavailable, minDays, maxDays, allowUnavailable)), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onEvent=heard)
+        CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarFirst(dates)), count=calendarMonthCount(months), pageBy=pageBy, multiple=true, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarRangeMarks(dates, hover, calendarRangeLimits(anchor, unavailable, minDays, maxDays, allowUnavailable)), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onEvent=heard)
 
 component UncontrolledRangeCalendar
   props
@@ -485,7 +486,7 @@ component UncontrolledRangeCalendar
   view
     for ok in [calendarChecked([min, max, "", today, `${month}-01`])] key="ok"
       for dates in [calendarRangeValue(value)] key="dates"
-        CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarFirst(dates)), count=calendarMonthCount(months), pageBy=pageBy, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarRangeMarks(dates, hover, calendarRangeLimits(anchor, unavailable, minDays, maxDays, allowUnavailable)), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onEvent=heard)
+        CalendarFrame(id=id, shown=calendarCheckedMonth(month, ok, calendarFirst(dates)), count=calendarMonthCount(months), pageBy=pageBy, multiple=true, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), marks=calendarRangeMarks(dates, hover, calendarRangeLimits(anchor, unavailable, minDays, maxDays, allowUnavailable)), today=today, start=calendarWeekStart(weekStartsOn), labels=labels, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked, onEvent=heard)
 
 component CalendarMonthSelect
   props

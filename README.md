@@ -442,7 +442,7 @@ component Room
 
 A press on the track moves the nearest thumb there, snapped to the grid, focuses it and starts a drag; a press on a thumb grabs it where it was pressed, so it moves only as the pointer does. The drag follows the pointer anywhere on the page until it lifts, with a mouse, a touch or a pen; the control has `touch-action: none`, so a touch drag never scrolls the page, a right-button press does nothing, and a second pointer while one drags is ignored, as upstream's leaves the value to the first. The track's place is read once, as the press lands; until the page's geometry code has loaded after first paint, Exact answers that read as unavailable, as its docs say, and the slider ignores the press, as it does a provisional answer. The drag goes on wherever the pointer goes in the window, but Exact's host ends it as a lift when a mouse or pen leaves the window, where upstream's pointer capture keeps following it; this was read in host/web-js/pointer.js, not reproduced in the driver's headless Chromium. A range's thumbs never pass each other and stay `minStepsBetweenThumbs` steps apart, so a dragged or stepped thumb stops at its neighbour; each thumb's `aria-valuemin` and `aria-valuemax` are where it can go, as the APG's multi-thumb slider says. A press beside thumbs stacked on one value moves the one on that side, and a press on the stack waits for the first move, whose direction picks the thumb, as upstream's does.
 
-`format` is `"decimal"`, `"percent"` or a currency code, as `NumberInput` takes it, and the value text, which each thumb's `aria-valuetext` and the value part show, is `formatNumberText` of the value with the step's decimals, in the app's locale, as upstream's `displayOptions` give them, so a step of 0.0001 shows 0.0004 and a percent on a step of 0.001 shows 0.5%. `orientation` `"vertical"` draws the track 160 px tall with its minimum at the bottom, and every thumb says `aria-orientation`. `disabled` takes the thumbs out of the Tab order with `aria-disabled` and ignores presses; `readOnly` keeps them focusable and refuses keys and presses, though Contract writes no `aria-readonly` to say so. A drag that the caller ends by making the slider read-only or disabled stops following the pointer and commits where it was as the pointer lifts, where upstream's commits at once, since a component cannot hear its props change; one whose slider the caller removes commits nothing.
+`format` is `"decimal"`, `"percent"` or a currency code, as `NumberInput` takes it, and the value text, which each thumb's `aria-valuetext` and the value part show, is `formatNumberText` of the value with the step's decimals, in the app's locale, as upstream's `displayOptions` give them, so a step of 0.0001 shows 0.0004 and a percent on a step of 0.001 shows 0.5%. `orientation` `"vertical"` draws the track 160 px tall with its minimum at the bottom, and every thumb says `aria-orientation`. `disabled` takes the thumbs out of the Tab order with `aria-disabled` and ignores presses; `readOnly` keeps them focusable with `aria-readonly="true"` and refuses keys and presses. A drag that the caller ends by making the slider read-only or disabled stops following the pointer and commits where it was as the pointer lifts, where upstream's commits at once, since a component cannot hear its props change; one whose slider the caller removes commits nothing.
 
 A drag that moves 3 px, as upstream's drag threshold, presses nothing around the slider as it is released on the slider's control, as upstream swallows the click a drag ends with, so a slider in a pressable card leaves the card alone; the control marks a box around its track `disabled` until the next press, since a disabled box on the way presses nothing in Exact. A press without a drag, on the track or on a thumb, still presses what holds the slider, as upstream's does. Each thumb carries `--slider-thumb-position` and the indicator `--slider-indicator-start` and `--slider-indicator-size`, percentages of the track, as upstream's parts do, for a stylesheet of the caller's own.
 
@@ -456,10 +456,8 @@ Not implemented in `Slider`:
 - Intl.NumberFormat options beyond the style and the currency, such as units, fraction digits and format functions
 - a locale of its own or of the page around it, apart from the app's
 - the text direction read from the page, where the caller passes it
-- marking it read-only to assistive technology, which needs aria-readonly
 - ending a drag at a lock its caller lifts again before the next task
 - a value text that follows a change between 0 and -0
-- a thumb focused by a press without scrolling the page to it
 - a mouse or pen drag that goes on after the pointer leaves the window
 - a drag released outside the slider, which still presses what holds both of its ends, where upstream swallows the click the drag ends with
 - required marking
@@ -537,7 +535,7 @@ Not implemented in `OTPInput`:
 - a partial paste into a non-empty code that no browser insertion follows
 - disabling by a field set
 
-Normalization covers only full-width ASCII letters and digits, because Contract has no `normalize`; other forms that upstream's NFKC maps, such as `①②③④⑤⑥`, are rejected. Composed text that the pattern rejects stays visible until the next edit, because Contract has no `compositionend` handler. On touch hosts, a tap selects the slot when the finger lifts, and the input's own long-press paste menu is not offered. Touch on the slots, autofill and native hosts have no recorded tests. Composition has one, in Chromium on the web only: the paste check composes `に` in the empty code through the DevTools protocol's `Input.imeSetComposition`, pastes `2` at the caret, checks that the caller receives `2` once and no `input` listener sees the composing text, then ends the composition with `Input.insertText` and checks that the field shows `2`. Other input methods, other browsers and mobile keyboards are unverified.
+Normalization covers only full-width ASCII letters and digits, because Contract has no `normalize`; other forms that upstream's NFKC maps, such as `①②③④⑤⑥`, are rejected. When an input method finishes composing (`compositionend`), composed text that the pattern rejects is cleared and full-width characters are cleaned at once. On touch hosts, a tap selects the slot when the finger lifts, and the input's own long-press paste menu is not offered. Touch on the slots, autofill and native hosts have no recorded tests. Composition has one, in Chromium on the web only: the paste check composes `に` in the empty code through the DevTools protocol's `Input.imeSetComposition`, pastes `2` at the caret, checks that the caller receives `2` once and no `input` listener sees the composing text, then ends the composition with `Input.insertText` and checks that the field shows `2`. Other input methods, other browsers and mobile keyboards are unverified.
 
 ## Use a confirmation dialog
 
@@ -1115,17 +1113,16 @@ Keys follow `orientation`: ArrowDown and ArrowUp move along a vertical list, and
 
 In a multiple list a mouse press toggles its option with manual activation, and with automatic activation the selection becomes that option, unless Control or Command is held, which toggles it; Shift with a press selects the range from the anchor to the option pressed, by the rule above, and selects no text on the page. A touch tap, and a press with no pointer behind it, such as a screen reader's, toggles its option whatever the activation, as upstream's do; a script's click does the same here, where upstream's replaces the selection as a mouse press does.
 
-The list scrolls inside itself once it grows taller than `maxHeight`, a CSS length such as `"320px"`, or `"none"` for no limit. With `virtualFocus` the keys scroll the list itself to show the option they highlight, by its own offset alone, leaving a scrolling page or form around it where it was, as upstream's do. Without it, the option they move to takes focus, and the browser scrolls it into view as focus arrives: Exact's `focus(id)` gives no `preventScroll`, so a page or form around the list scrolls too when the option lies outside it, where upstream's scrolls only the list. Listbox keeps no task: its typeahead compares `performanceNow()` with the time of the key before, where upstream runs a reset timer, so it renders under a `for` over data, as the fourteen lists of the kitchen-sink page do.
+The list scrolls inside itself once it grows taller than `maxHeight`, a CSS length such as `"320px"`, or `"none"` for no limit. In both roving-focus and `virtualFocus` modes, keys focus with `preventScroll=true` and scroll the list itself to reveal the option they highlight, leaving a scrolling page or form around it where it was, as upstream's do. Listbox keeps no task: its typeahead compares `performanceNow()` with the time of the key before, where upstream runs a reset timer, so it renders under a `for` over data, as the fourteen lists of the kitchen-sink page do.
 
 The list's own ID is `id`. Each option takes `<id>-option-<value>` and its indicator `<id>-check-<value>`, and each group `<id>-group-<group>` and its label `<id>-grouplabel-<group>`, with the value or the group percent-encoded by `encodeURIComponent`, so `New York` gives `<id>-option-New%20York`; upstream encodes only whitespace and `%`, so values with other characters that encoding changes have other IDs here. Each kind of part has its own prefix, so no value gives two parts one ID. The IDs are reserved across the page: focus moving to an element whose ID starts with `<id>-option-` counts as staying in the list, so give no other element an ID that starts with the list's ID and a hyphen. Give options distinct, non-empty values, any strings, and keep the options of each group together, since a group that comes twice gives two groups one ID. Typeahead compares labels in lowercase, as upstream does for ASCII text, without upstream's folding of accents and of the letters its collator treats alike in the user's language, so the supported labels are those whose letters lowercase to what is typed, with single spaces between words. Each render works out every option's row, whether it is selected and whether it holds the Tab stop, once for the whole list, and its groups' labels by one sort of the groups with the runs, and a change finds which options the value holds by sorting the two together rather than searching one in the other, so both grow about linearly with the options, the value and the groups. Exact limits one evaluation to 65,536 list steps, which sets the size a list supports. Measured in the driver's Chromium, with times that include the driver's settling: a list of 1000 options, all selected, renders in 0.32 s, one of 2000, all selected, in 0.5 s, and one of 5000 with one selected in 0.8 s; with 2000 options every key, press and Control+A, and a caller's `listboxSelectAll`, takes under 0.7 s. Every operation works on lists of up to 2000 options, in as many as 250 groups, with a value of up to 4000 values, the options a caller shows and those it keeps selected without showing them, and on single lists of up to 5000 options. Past that an evaluation runs out of list steps: with 3000 options, Control+A, a Shift range or a step on a multiple list with nearly every option selected changes nothing, and no error reaches the page; a multiple list of 5000 options with all of them selected, and any list of 10000, renders no options, with an error in the console.
 
-Contract does not carry `aria-multiselectable` (`lower-unknown-attr`), so a multiple list cannot say that it holds several, where upstream's says so, and Contract writes `aria-activedescendant` empty while nothing is highlighted, where upstream removes it. A focused option that the caller removes, or moves to another place in the list, leaves focus on the page, where upstream hands focus back to the list or keeps it on the moved option. A component hears no event when its props change, and the `change` task that would hear one is refused under a `for`, so the list learns of a caller's change only when it next renders or hears an event: a value that the caller changes and changes back while focus is outside, such as clearing it and setting it again, keeps the option focused last as the Tab stop, where upstream forgets it. Contract has no form element, so `name`, `form`, `required`, reset and restore do not apply, and it does not carry `aria-readonly`, so there is no read-only list. Native hosts remain unverified.
+A multiple list sets `aria-multiselectable="true"`. Contract writes `aria-activedescendant` empty while nothing is highlighted, where upstream removes it. A focused option that the caller removes, or moves to another place in the list, leaves focus on the page, where upstream hands focus back to the list or keeps it on the moved option. A component hears no event when its props change, and the `change` task that would hear one is refused under a `for`, so the list learns of a caller's change only when it next renders or hears an event: a value that the caller changes and changes back while focus is outside, such as clearing it and setting it again, keeps the option focused last as the Tab stop, where upstream forgets it. Contract has no form element, so `name`, `form`, `required`, reset and restore do not apply, and `Listbox` does not yet expose a `readOnly` prop. Native hosts remain unverified.
 
 Not implemented in `Listbox`:
 
 - change reasons and canceling them
 - a controller
-- a multiple listbox that says so with aria-multiselectable
 - aria-activedescendant written empty rather than removed
 - an activation that follows multiple when left out
 - the text direction read from the page, where the caller passes it
@@ -1140,7 +1137,6 @@ Not implemented in `Listbox`:
 - options rendered as links
 - tabindex written as -1 on the options of a disabled listbox rather than left out
 - lists of more than 2000 options or 4000 values, or more than 5000 options in a single list
-- focus moving to an option without scrolling the list's ancestors
 - forgetting the option focused last when the caller changes the value and changes it back while focus is outside the list
 - a script's click that replaces the selection as a mouse press does
 - scrolling the selected option into view when the list first shows
@@ -1531,8 +1527,6 @@ Not implemented in `Tree`:
 - items composed as nested parts rather than given as data
 - items from file paths (`treeFromPaths`)
 - groups around a branch's children, kept mounted or findable while collapsed
-- a partly checked branch exposed as mixed to assistive technology
-- telling assistive technology a tree takes several choices (aria-multiselectable)
 - expanding the current page's ancestors on its own, where the caller expands them with `treeAncestors`
 - children loaded when a branch first expands, with a loading and a failed state
 - announcements of expanding, collapsing and loading
@@ -1703,7 +1697,6 @@ Not implemented in `Combobox`:
 - open from the start
 - refusing dismissal
 - aria-autocomplete, which Contract does not carry
-- a multiple combobox that says so with aria-multiselectable
 - aria-activedescendant written empty rather than removed
 - matching that folds accents as the user's language does
 - a filter function as a prop; the caller scores and sorts the options itself and passes them with `filter="none"`
@@ -2012,7 +2005,7 @@ Enter or Tab inserts the highlighted item, and a press inserts the pressed one, 
 
 In a textarea the list opens at the trigger: as the match starts, the menu measures the trigger's line with `rangeFrame` and the field with `frame`, places a hidden anchor box over that line inside the field, and anchors the list to it, below the line and lined up with the trigger, flipping above the line where the window has no room below and to the trigger's other side where it has none beside, and kept 8 px from the window's edges, as `Combobox`'s list is placed; it stays there as the query grows and follows the field as the page scrolls. Where that geometry is `unavailable` or `provisional`, as in an `input`, which `rangeFrame` does not measure, the list is anchored to the field instead, below it and lined up with its start. The menu measures the line again as the textarea is resized or scrolls inside itself, so the list moves with the trigger; text before the trigger that wraps differently without a resize, such as after a font loads, leaves the anchor where it was until the next resize or scroll. Exact places a popover only by physical areas (`lower-css-position-area`) and the menu takes no `direction`, so in right-to-left text the list's left edge sits at the caret before the trigger and the list runs to the right of it, where upstream's lines up its start edge, the right one, with the trigger. The parts take IDs that start with `id` and a hyphen: the field `id`, `<id>-root`, `<id>-label`, `<id>-field`, `<id>-anchor`, `<id>-content`, `<id>-list`, `<id>-empty`, each option `<id>-option-<value>`, the value percent-encoded as `Listbox` encodes it, and each group as `Listbox`'s are; focus moving to the field, its label, the list, its empty message or an option counts as staying in the menu, and focus moving anywhere else, a field beside it whose ID starts with `id` included, closes it. TriggerMenu keeps no task, so it renders under a `for` over data.
 
-The supported input is items and queries whose letters lowercase to what upstream's folding gives, as for `Combobox`: `@JOS` finds `José García` here and `@jose` does not. Contract has no regular expressions, so a query's letters are told apart from what ends it by a list rather than by Unicode's categories: whitespace, ASCII punctuation but `_`, `-` and `.`, U+FFFC, the replacement character a surrogate half reads as, and the common punctuation and symbols of Latin and CJK text (quotes, dashes, the ellipsis, the bullet, `、`, `。`, `「`, `」` and full-width punctuation among them) end a query, and every other character counts as a letter, where upstream ends a query at any character outside its letters, digits and marks. Text with emoji or other astral characters before the caret ends the query there, as upstream's does. Contract has no composition events, and a `selectionchange` carries no composing flag, so the menu matches text an input method composes once a selection change follows its last composing edit, which is how a commit arrives; in Chromium a selection change can also come mid-composition, so the list can filter on text still being composed. Measured in the driver's Chromium, a menu of up to 20,000 items opened, filtered and inserted; at 22,000 the opening refused the edit that typed the trigger. A further use adds about 118 KB to the built app, a single-line menu as much. These sizes were measured at Exact c7111804 and not again at the current pin, where a further use of a component shares the code compiled for the first and costs several times less (`UseCosts` in the [Exact knowledge).
+The supported input is items and queries whose letters lowercase to what upstream's folding gives, as for `Combobox`: `@JOS` finds `José García` here and `@jose` does not. Contract has no regular expressions, so a query's letters are told apart from what ends it by a list rather than by Unicode's categories: whitespace, ASCII punctuation but `_`, `-` and `.`, U+FFFC, the replacement character a surrogate half reads as, and the common punctuation and symbols of Latin and CJK text (quotes, dashes, the ellipsis, the bullet, `、`, `。`, `「`, `」` and full-width punctuation among them) end a query, and every other character counts as a letter, where upstream ends a query at any character outside its letters, digits and marks. Text with emoji or other astral characters before the caret ends the query there, as upstream's does. The menu listens to `compositionstart` and `compositionend`, ignoring mid-composition edits and selection changes and matching once the input method commits. Measured in the driver's Chromium, a menu of up to 20,000 items opened, filtered and inserted; at 22,000 the opening refused the edit that typed the trigger. A further use adds about 118 KB to the built app, a single-line menu as much. These sizes were measured at Exact c7111804 and not again at the current pin, where a further use of a component shares the code compiled for the first and costs several times less (`UseCosts` in the [Exact knowledge).
 
 Contract does not carry `aria-autocomplete`, and it writes `aria-controls` and `aria-activedescendant` empty while the list is closed or nothing was moved to, where upstream leaves them out. Upstream writes a choice as one step of the field's undo history, so Control+Z brings the query back; Exact's `setRangeText` on a plain field leaves the history alone, so undo after a choice in the driver's Chromium changed nothing, while it took back typed text (`TriggerMenuParts` in the Exact knowledge). Native hosts remain unverified.
 
@@ -2041,7 +2034,6 @@ Not implemented in `TriggerMenu`:
 - the list following the trigger when text before it wraps differently without a resize or a scroll of the textarea
 - alignment that follows the writing direction
 - closing on a press outside on a control that keeps focus in the field
-- telling a selection change during a composition from its end, so the list can filter on text still being composed
 - Ctrl+N and Ctrl+P on Apple platforms
 - the list at the caret in a single-line input, where it opens below the field
 - aria-autocomplete, which Contract does not carry
@@ -2567,7 +2559,6 @@ The supported input is one `CarouselItem` for each index from 0 to `count - 1`, 
 
 Not implemented in `Carousel`:
 
-- aria-roledescription, which Contract refuses
 - the springs that carry the slides after a press, a key or a drag, where the browser's smooth scroll carries them
 - a drag that catches the slides while they move, where a drag starts from where they are
 - a field or a composite widget inside a slide keeping its arrow keys without its caller stopping them
@@ -4949,7 +4940,7 @@ component Pad
       pdReason = "track-press"
       pdAsked = none
       preventDefault()
-      focus(`${id}-thumb`)
+      focus(`${id}-thumb`, preventScroll=true)
       if pdNext != value
         onChange(pdNext, "track-press")
   action pdMoved(e: PointerEvent)
@@ -5009,14 +5000,10 @@ component Pad
     after(1, pdKeySettled)
   view
     box id=id testId=id position="relative" width="100%" box-sizing="border-box" height=160 border-radius=6 border="1px solid -exact-separator" background-color="-exact-fill" touch-action="none" user-select="none" pointerdown=pdDown pointermove=pdMoved pointerup=pdEnded pointercancel=pdEnded
-      box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=(disabled ? -1 : 0) aria-label=label aria-valuemin=x.min aria-valuemax=x.max aria-valuenow=value.x aria-valuetext=(valueText == "" ? areaText(value, x, y) : valueText) aria-disabled=disabled key=pdKeyed position="absolute" left=(direction == "rtl" ? "auto" : areaStart(value, x)) right=(direction == "rtl" ? areaStart(value, x) : "auto") top=areaTop(value, y) translate=(direction == "rtl" ? "50% -50%" : "-50% -50%") width=20 height=20 border-radius=10 box-sizing="border-box" border="2px solid Canvas" box-shadow="0px 0px 0px 1px CanvasText" background-color="AccentColor" --area-x=`${areaFraction(value.x, x)}` --area-y=`${areaFraction(value.y, y)}`
+      box id=`${id}-thumb` testId=`${id}-thumb` role="slider" aria-roledescription="2D slider" tabindex=(disabled ? -1 : 0) aria-label=label aria-valuemin=x.min aria-valuemax=x.max aria-valuenow=value.x aria-valuetext=(valueText == "" ? areaText(value, x, y) : valueText) aria-disabled=disabled key=pdKeyed position="absolute" left=(direction == "rtl" ? "auto" : areaStart(value, x)) right=(direction == "rtl" ? areaStart(value, x) : "auto") top=areaTop(value, y) translate=(direction == "rtl" ? "50% -50%" : "-50% -50%") width=20 height=20 border-radius=10 box-sizing="border-box" border="2px solid Canvas" box-shadow="0px 0px 0px 1px CanvasText" background-color="AccentColor" --area-x=`${areaFraction(value.x, x)}` --area-y=`${areaFraction(value.y, y)}`
 ```
 
-`Pad` jumps the thumb to a press and focuses it, keeping the press from moving focus elsewhere, follows the drag with no threshold, measuring the pad at each move as upstream's does, so a page scrolled mid-drag keeps the thumb under the pointer, and commits at the lift or a cancel with the reason of the last change the caller took, `track-press` or `drag`, as a slider reports: a drag move counts once the caller's value has changed by the next move or the lift. A key commits its change a task later, and only if the caller's value changed by then, with that value, as upstream commits a key only when `set` takes it. A keyed `change` task on `disabled` ends a drag at once and commits where it was, and a pad that leaves the page mid-drag commits nothing. The thumb is a `slider` named by the caller, reading both axes in its value text. The area app's checks press, drag, step with the keys, clamp, work in right to left with the caller's value text, disable mid-drag, remove the pad mid-drag, refuse a key and a drag and commit neither, drag after the page scrolls, drag with a finger and a pen, end a drag on the window's `blur` and set a value from code. Its keys, presses, drags and values set from code answer as upstream's `createArea` does over a recorded corpus of 500 on axes of different ranges and steps, in both directions.
-
-Not implemented in `createArea`:
-
-- the thumb's `aria-roledescription` "2D slider", which Exact doesn't map ([exact-requests](exact-requests.md))
+`Pad` jumps the thumb to a press and focuses it with `preventScroll=true`, keeping the press from moving focus elsewhere, follows the drag with no threshold, measuring the pad at each move as upstream's does, so a page scrolled mid-drag keeps the thumb under the pointer, and commits at the lift or a cancel with the reason of the last change the caller took, `track-press` or `drag`, as a slider reports: a drag move counts once the caller's value has changed by the next move or the lift. A key commits its change a task later, and only if the caller's value changed by then, with that value, as upstream commits a key only when `set` takes it. A keyed `change` task on `disabled` ends a drag at once and commits where it was, and a pad that leaves the page mid-drag commits nothing. The thumb is a `slider` with `aria-roledescription="2D slider"`, named by the caller, reading both axes in its value text. The area app's checks press, drag, step with the keys, clamp, work in right to left with the caller's value text, disable mid-drag, remove the pad mid-drag, refuse a key and a drag and commit neither, drag after the page scrolls, drag with a finger and a pen, end a drag on the window's `blur` and set a value from code. Its keys, presses, drags and values set from code answer as upstream's `createArea` does over a recorded corpus of 500 on axes of different ranges and steps, in both directions.
 
 ## Edit ranges on tracks
 
@@ -6471,11 +6458,10 @@ component Search
     input type="search" aria-label="Search" value=query input=edited
 ```
 
-Upstream searches once more when the input method commits, on `compositionend`. Contract gives fields no `compositionend`, and the commit arrives as an `input` that is still composing, followed only by `selectionchange`, whose `isComposing` is always false (Composition, HelperParts), so here the search runs at the next edit after the commit.
+Exact also delivers `compositionstart` and `compositionend` (passing the field's full string value) on plain text `input` and `textarea` across web, Apple, Linux, Windows, and Android, so a search or trigger field can run once the input method commits on `compositionend`.
 
 Not implemented in `isComposing`:
 
-- searching once the input method commits, on compositionend
 - React's events
 
 ## Read the page's and the user's language
@@ -8464,8 +8450,6 @@ Not implemented in `Calendar`:
 - a focus change event that can be canceled, and a range start the caller hears
 - a controller
 - today read from a time zone by name
-- aria-multiselectable on the grid, which Exact does not map
-- aria-readonly on the grid, which Exact does not map
 - aria-selected, aria-current and aria-disabled written false or empty rather than left out
 - disabling by a field set
 - data attributes
@@ -8508,7 +8492,6 @@ Not implemented in `DateInput`:
 - the writing direction read from the page, which the caller passes
 - pasted dates with month names, two-digit years or the locale's own digits
 - pasted digits without separators, such as `11022026`, and a pasted date without its year, which upstream completes from today
-- an input method's composition, which Exact reports without its end
 - an empty segment's aria-valuenow, or a lone 0's, left out, where Exact writes its smallest value
 - aria-invalid and aria-required left out while false
 - custom rendering of the segments
@@ -8543,7 +8526,6 @@ Not implemented in `TimeInput`:
 - a language of its own or of the page around it, apart from the app's
 - segment names in the app's language, which the caller passes
 - AM and PM names of a language whose clock has 24 hours, where English ones stand in
-- an input method's composition, which Exact reports without its end
 - an empty segment's aria-valuenow, or a lone 0's, left out, where Exact writes its smallest value
 - aria-invalid and aria-required left out while false
 - custom rendering of the segments
@@ -8743,7 +8725,6 @@ Not implemented in `ImageCropper`:
 - the crop put back when the browser takes the pointer from a drag, where the drag commits where it got to
 - a pinch of two fingers on a touch screen, where Exact hands a component only the first pointer
 - the event that caused a change
-- the roles described as crop area and resize handle (aria-roledescription), which Contract refuses
 - aria-busy left out once the image has loaded, where it is written as false
 - data attributes
 - custom rendering
@@ -8845,8 +8826,6 @@ Not implemented in `ColorPicker`:
 - an OKLCH picker's value written as lab(), lch(), color(srgb-linear) or color(xyz…), whose format reads as oklch()
 - the area canvas, which paints channels no gradient draws, such as sRGB red by green
 - the eye dropper, which needs the browser's EyeDropper API Exact does not offer
-- aria-readonly, which Contract does not carry
-- aria-roledescription on the area thumb, which Contract does not carry
 - committing a key, a swatch, typed text or a channel number in its own event, where it commits with the part's next event once the caller kept the record it asked for
 - committing a change its caller kept and then replaced, before the part's next event, by another change, where upstream committed it as it was kept
 - reading a text of more than 1,000 characters, which is no colour here, where upstream reads it

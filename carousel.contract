@@ -222,7 +222,7 @@ component Carousel
     label: string
   slot
   view
-    column id=value.id testId=value.id role="region" aria-label=label direction=(value.direction == "rtl" ? "rtl" : "ltr") min-width=0 --carousel-progress=value.progress.toFixed(4) --carousel-interval=`${value.interval}ms`
+    column id=value.id testId=value.id role="region" aria-roledescription="carousel" aria-label=label direction=(value.direction == "rtl" ? "rtl" : "ltr") min-width=0 --carousel-progress=value.progress.toFixed(4) --carousel-interval=`${value.interval}ms`
       children
 
 component RotatingCarousel
@@ -260,7 +260,7 @@ component RotatingCarousel
     if czEntry.isIntersecting == value.offscreen
       onMeasure(CarouselValue(value, offscreen=not czEntry.isIntersecting))
   view
-    column id=value.id testId=value.id role="region" aria-label=label direction=(value.direction == "rtl" ? "rtl" : "ltr") position="relative" min-width=0 --carousel-progress=value.progress.toFixed(4) --carousel-interval=`${value.interval}ms` hover=czHover pointerdown=czDown focusin=czIn focusout=czOut intersect=czSeen
+    column id=value.id testId=value.id role="region" aria-roledescription="carousel" aria-label=label direction=(value.direction == "rtl" ? "rtl" : "ltr") position="relative" min-width=0 --carousel-progress=value.progress.toFixed(4) --carousel-interval=`${value.interval}ms` hover=czHover pointerdown=czDown focusin=czIn focusout=czOut intersect=czSeen
       children
       if czLeaving
         box aria-hidden=true position="absolute" left=0 top=0 width=1 height=1 visibility="hidden" pointer-events="none" intersect=czGone
@@ -795,7 +795,7 @@ component CarouselItem
   action czSized(czW: number, czH: number)
     onMeasure(CarouselValue(value, sized=value.sized + 1))
   view
-    column id=carouselSlideId(value.id, index) testId=carouselSlideId(value.id, index) role="group" aria-label=carouselLabel(value, index, label) tabindex=-1 position="relative" flex-shrink=0 flex-grow=0 flex-basis=basis min-width=0 min-height=0 order=carouselMod(index - value.first + value.count, value.count) scroll-snap-align=carouselSnapAlign(value, index) scroll-snap-stop=(value.skipSnaps ? "normal" : "always") scroll-margin-left=(carouselVertical(value) or carouselRtl(value) ? "0px" : carouselSnapMargin(value, index)) scroll-margin-right=(carouselRtl(value) ? carouselSnapMargin(value, index) : "0px") scroll-margin-top=(carouselVertical(value) ? carouselSnapMargin(value, index) : "0px") inert=carouselHidden(value, index) aria-hidden=carouselHidden(value, index) focusin=czFocused focusout=czBlurred resize=czSized
+    column id=carouselSlideId(value.id, index) testId=carouselSlideId(value.id, index) role="group" aria-roledescription="slide" aria-label=carouselLabel(value, index, label) tabindex=-1 position="relative" flex-shrink=0 flex-grow=0 flex-basis=basis min-width=0 min-height=0 order=carouselMod(index - value.first + value.count, value.count) scroll-snap-align=carouselSnapAlign(value, index) scroll-snap-stop=(value.skipSnaps ? "normal" : "always") scroll-margin-left=(carouselVertical(value) or carouselRtl(value) ? "0px" : carouselSnapMargin(value, index)) scroll-margin-right=(carouselRtl(value) ? carouselSnapMargin(value, index) : "0px") scroll-margin-top=(carouselVertical(value) ? carouselSnapMargin(value, index) : "0px") inert=carouselHidden(value, index) aria-hidden=carouselHidden(value, index) focusin=czFocused focusout=czBlurred resize=czSized
       children
       if czLeaving
         box aria-hidden=true position="absolute" left=0 top=0 width=1 height=1 visibility="hidden" pointer-events="none" intersect=czLeft

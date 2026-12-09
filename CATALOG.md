@@ -1,6 +1,6 @@
 # Compatibility catalog
 
-UI SDK 0.1.0-beta.11 at [the pinned revision](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/README.md). Exact [runtime revision](https://github.com/expo/exact/tree/c690a0ef29b22fa7eee5bb66e4656446c1ae1a2a).
+UI SDK 0.1.0-beta.11 at [the pinned revision](https://github.com/vercel-labs/ui/blob/ab55044caee66cc8228fa7ed3525088a1b7b5af7/README.md). Exact [runtime revision](https://github.com/expo/exact/tree/8f8445d72ebc5d9f1839905df033d44c3c05b4ec).
 
 Web evidence covers only the named interaction. An em dash means the entry is tracked and has no recorded compatibility test. Native hosts are unassessed.
 
@@ -75,14 +75,14 @@ The README section "Check compatibility" states which upstream cases belong to a
 | autocomplete | 149 | 40 | 24 | 66 | 15 | 4 |
 | avatar | 28 | 11 | 10 | 4 | 3 | 0 |
 | button | 95 | 5 | 19 | 31 | 37 | 3 |
-| calendar | 143 | 51 | 45 | 15 | 6 | 26 |
-| carousel | 144 | 101 | 35 | 5 | 3 | 0 |
+| calendar | 143 | 54 | 42 | 15 | 6 | 26 |
+| carousel | 144 | 105 | 31 | 5 | 3 | 0 |
 | checkbox | 229 | 21 | 26 | 27 | 141 | 14 |
 | collapsible | 100 | 23 | 23 | 35 | 14 | 5 |
-| color-picker | 38 | 22 | 15 | 1 | 0 | 0 |
-| combobox | 366 | 78 | 42 | 139 | 79 | 28 |
+| color-picker | 38 | 23 | 14 | 1 | 0 | 0 |
+| combobox | 366 | 79 | 41 | 139 | 79 | 28 |
 | command | 112 | 38 | 31 | 34 | 9 | 0 |
-| date-input | 81 | 43 | 28 | 3 | 7 | 0 |
+| date-input | 81 | 44 | 27 | 3 | 7 | 0 |
 | date-picker | 97 | 17 | 40 | 28 | 12 | 0 |
 | dialog | 340 | 44 | 27 | 169 | 37 | 63 |
 | drawer | 157 | 29 | 35 | 84 | 9 | 0 |
@@ -92,7 +92,7 @@ The README section "Check compatibility" states which upstream cases belong to a
 | image-cropper | 40 | 26 | 14 | 0 | 0 | 0 |
 | input | 100 | 5 | 19 | 18 | 47 | 11 |
 | label | 18 | 7 | 6 | 2 | 3 | 0 |
-| listbox | 287 | 74 | 43 | 44 | 68 | 58 |
+| listbox | 287 | 75 | 42 | 44 | 68 | 58 |
 | menu | 378 | 33 | 14 | 220 | 71 | 40 |
 | menubar | 74 | 36 | 23 | 6 | 6 | 3 |
 | meter | 37 | 14 | 14 | 4 | 5 | 0 |
@@ -121,7 +121,7 @@ The README section "Check compatibility" states which upstream cases belong to a
 | token-input | 74 | 26 | 16 | 22 | 10 | 0 |
 | toolbar | 90 | 21 | 30 | 12 | 20 | 7 |
 | tooltip | 121 | 42 | 21 | 40 | 11 | 7 |
-| tree | 111 | 41 | 30 | 19 | 21 | 0 |
+| tree | 111 | 47 | 24 | 19 | 21 | 0 |
 | trigger-menu | 119 | 70 | 20 | 23 | 6 | 0 |
 | waterfall | 49 | 25 | 21 | 1 | 2 | 0 |
 

@@ -316,7 +316,7 @@ component ColorArea
       cpReason = "track-press"
       cpStartX = cpEvent.clientX
       cpStartY = cpEvent.clientY
-      focus(`${id}-thumb`)
+      focus(`${id}-thumb`, preventScroll=true)
     cpAsked = cpGo and not cpDown and cpNext.value != picker.value ? cpNext.value : ""
     if cpGo and cpNext != picker
       if cpNext.value != picker.value
@@ -363,7 +363,7 @@ component ColorArea
           if cpDragging and colorPickerLocked(picker)
             box aria-hidden=true resize=cpHalted position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
           for cpMoves in [colorPickerAreaKeys(picker, cpX, cpY, cpXv, cpYv)] key="keys"
-            box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=(picker.disabled ? -1 : 0) aria-label=(label == "" ? colorPickerAreaLabel(cpX, cpY) : label) aria-valuemin=0 aria-valuemax=cpX.max aria-valuenow=cpXv aria-valuetext=colorPickerAreaText(cpXv, cpYv, cpX, cpY) aria-disabled=picker.disabled key=cpKeyed(cpMoves) keyup=cpLifted focusout=cpSettle position="absolute" left=`calc(${picker.direction == "rtl" ? 100 - colorPickerPercent(cpXv, cpX.max) : colorPickerPercent(cpXv, cpX.max)}% - 8px)` top=`calc(${round((1 - cpYv / cpY.max) * 10000) / 100}% - 8px)` --area-x=`${cpXv / cpX.max}` --area-y=`${cpYv / cpY.max}` width=16 height=16 border-radius=8 box-sizing="border-box" border-width=2 border-style="solid" border-color="Canvas" box-shadow="0px 0px 0px 1px CanvasText" background-color=picker.value
+            box id=`${id}-thumb` testId=`${id}-thumb` role="slider" aria-roledescription="2D slider" tabindex=(picker.disabled ? -1 : 0) aria-label=(label == "" ? colorPickerAreaLabel(cpX, cpY) : label) aria-valuemin=0 aria-valuemax=cpX.max aria-valuenow=cpXv aria-valuetext=colorPickerAreaText(cpXv, cpYv, cpX, cpY) aria-disabled=picker.disabled aria-readonly=(picker.readOnly ? some(true) : none) key=cpKeyed(cpMoves) keyup=cpLifted focusout=cpSettle position="absolute" left=`calc(${picker.direction == "rtl" ? 100 - colorPickerPercent(cpXv, cpX.max) : colorPickerPercent(cpXv, cpX.max)}% - 8px)` top=`calc(${round((1 - cpYv / cpY.max) * 10000) / 100}% - 8px)` --area-x=`${cpXv / cpX.max}` --area-y=`${cpYv / cpY.max}` width=16 height=16 border-radius=8 box-sizing="border-box" border-width=2 border-style="solid" border-color="Canvas" box-shadow="0px 0px 0px 1px CanvasText" background-color=picker.value
 
 component ColorSlider
   props
@@ -417,7 +417,7 @@ component ColorSlider
       cpReason = "track-press"
       cpStartX = cpEvent.clientX
       cpStartY = cpEvent.clientY
-      focus(`${id}-thumb`)
+      focus(`${id}-thumb`, preventScroll=true)
     cpAsked = cpGo and not cpDown and cpNext.value != picker.value ? cpNext.value : ""
     if cpGo and cpNext != picker
       if cpNext.value != picker.value
@@ -464,7 +464,7 @@ component ColorSlider
           if cpDragging and colorPickerLocked(picker)
             box aria-hidden=true resize=cpHalted position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
           for cpMoves in [colorPickerSliderKeys(picker, cpSpec, cpNow)] key="keys"
-            box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=(picker.disabled ? -1 : 0) aria-label=(label == "" ? cpSpec.label : label) aria-valuemin=0 aria-valuemax=cpSpec.max aria-valuenow=cpNow aria-valuetext=colorPickerValueText(cpNow, cpSpec) aria-orientation=orientation aria-disabled=picker.disabled key=cpKeyed(cpMoves) keyup=cpLifted focusout=cpSettle position="absolute" left=(orientation == "vertical" ? "0px" : `calc(${picker.direction == "rtl" ? 100 - colorPickerPercent(cpNow, cpSpec.max) : colorPickerPercent(cpNow, cpSpec.max)}% - 8px)`) bottom=(orientation == "vertical" ? `calc(${colorPickerPercent(cpNow, cpSpec.max)}% - 8px)` : "auto") top=(orientation == "vertical" ? "auto" : "0px") --color-slider-thumb-position=`${colorPickerPercent(cpNow, cpSpec.max)}%` width=16 height=16 border-radius=8 box-sizing="border-box" border-width=2 border-style="solid" border-color="Canvas" box-shadow="0px 0px 0px 1px CanvasText" background-color="transparent"
+            box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=(picker.disabled ? -1 : 0) aria-label=(label == "" ? cpSpec.label : label) aria-valuemin=0 aria-valuemax=cpSpec.max aria-valuenow=cpNow aria-valuetext=colorPickerValueText(cpNow, cpSpec) aria-orientation=orientation aria-disabled=picker.disabled aria-readonly=(picker.readOnly ? some(true) : none) key=cpKeyed(cpMoves) keyup=cpLifted focusout=cpSettle position="absolute" left=(orientation == "vertical" ? "0px" : `calc(${picker.direction == "rtl" ? 100 - colorPickerPercent(cpNow, cpSpec.max) : colorPickerPercent(cpNow, cpSpec.max)}% - 8px)`) bottom=(orientation == "vertical" ? `calc(${colorPickerPercent(cpNow, cpSpec.max)}% - 8px)` : "auto") top=(orientation == "vertical" ? "auto" : "0px") --color-slider-thumb-position=`${colorPickerPercent(cpNow, cpSpec.max)}%` width=16 height=16 border-radius=8 box-sizing="border-box" border-width=2 border-style="solid" border-color="Canvas" box-shadow="0px 0px 0px 1px CanvasText" background-color="transparent"
 
 component ColorInput
   props
@@ -610,7 +610,7 @@ component ColorSwatches
         focus(`${id}-${cpTo}`)
   view
     for cpStage in [colorPickerStage(colorPickerSwatches(picker, items))] key="swatches"
-      row id=id testId=id role="listbox" aria-label=label aria-orientation="horizontal" aria-disabled=picker.disabled direction=(picker.direction == "rtl" ? "rtl" : "ltr") keyup=cpLifted focusout=cpSettle pointermove=cpSettle gap=6 flex-wrap="wrap"
+      row id=id testId=id role="listbox" aria-label=label aria-orientation="horizontal" aria-disabled=picker.disabled aria-readonly=(picker.readOnly ? some(true) : none) direction=(picker.direction == "rtl" ? "rtl" : "ltr") keyup=cpLifted focusout=cpSettle pointermove=cpSettle gap=6 flex-wrap="wrap"
         for cpSwatch in cpStage.views key=cpSwatch.index
           button id=`${id}-${cpSwatch.index}` testId=`${id}-${cpSwatch.index}` role="option" aria-selected=cpSwatch.selected aria-label=cpSwatch.label aria-disabled=colorPickerLocked(picker) tabindex=(picker.disabled ? -1 : cpSwatch.index == cpStage.stop ? 0 : -1) press=cpPressed(cpSwatch.next) key=cpKeyed(cpSwatch.index) --color-picker-color=cpSwatch.css width=28 height=28 padding=0 border-radius=6 border-width=2 border-style="solid" border-color=(cpSwatch.selected ? "AccentColor" : "-exact-separator") background-color=cpSwatch.css
 
@@ -686,7 +686,7 @@ component OklchColorArea
       cpReason = "track-press"
       cpStartX = cpEvent.clientX
       cpStartY = cpEvent.clientY
-      focus(`${id}-thumb`)
+      focus(`${id}-thumb`, preventScroll=true)
     cpAsked = cpGo and not cpDown and cpNext.value != picker.value ? cpNext.value : ""
     if cpGo and cpNext != picker
       if cpNext.value != picker.value
@@ -733,7 +733,7 @@ component OklchColorArea
         box id=id testId=id position="relative" width="100%" height=160 border-radius=6
           if cpDragging and oklchColorPickerLocked(picker)
             box aria-hidden=true resize=cpHalted position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
-          box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=(picker.disabled ? -1 : 0) aria-label=(label == "" ? colorPickerAreaLabel(cpX, cpY) : label) aria-valuemin=0 aria-valuemax=cpX.max aria-valuenow=cpXv aria-valuetext=oklchColorPickerAreaText(cpXv, cpYv, cpX, cpY) aria-disabled=picker.disabled key=cpKeyed keyup=cpLifted focusout=cpSettle position="absolute" left=`calc(${picker.direction == "rtl" ? 100 - colorPickerPercent(cpXv, cpX.max) : colorPickerPercent(cpXv, cpX.max)}% - 8px)` top=`calc(${round((1 - cpYv / cpY.max) * 10000) / 100}% - 8px)` --area-x=`${cpXv / cpX.max}` --area-y=`${cpYv / cpY.max}` width=16 height=16 border-radius=8 box-sizing="border-box" border-width=2 border-style="solid" border-color="Canvas" box-shadow="0px 0px 0px 1px CanvasText" background-color=oklchColorPickerCss(picker)
+          box id=`${id}-thumb` testId=`${id}-thumb` role="slider" aria-roledescription="2D slider" tabindex=(picker.disabled ? -1 : 0) aria-label=(label == "" ? colorPickerAreaLabel(cpX, cpY) : label) aria-valuemin=0 aria-valuemax=cpX.max aria-valuenow=cpXv aria-valuetext=oklchColorPickerAreaText(cpXv, cpYv, cpX, cpY) aria-disabled=picker.disabled aria-readonly=(picker.readOnly ? some(true) : none) key=cpKeyed keyup=cpLifted focusout=cpSettle position="absolute" left=`calc(${picker.direction == "rtl" ? 100 - colorPickerPercent(cpXv, cpX.max) : colorPickerPercent(cpXv, cpX.max)}% - 8px)` top=`calc(${round((1 - cpYv / cpY.max) * 10000) / 100}% - 8px)` --area-x=`${cpXv / cpX.max}` --area-y=`${cpYv / cpY.max}` width=16 height=16 border-radius=8 box-sizing="border-box" border-width=2 border-style="solid" border-color="Canvas" box-shadow="0px 0px 0px 1px CanvasText" background-color=oklchColorPickerCss(picker)
 
 component OklchColorSlider
   props
@@ -787,7 +787,7 @@ component OklchColorSlider
       cpReason = "track-press"
       cpStartX = cpEvent.clientX
       cpStartY = cpEvent.clientY
-      focus(`${id}-thumb`)
+      focus(`${id}-thumb`, preventScroll=true)
     cpAsked = cpGo and not cpDown and cpNext.value != picker.value ? cpNext.value : ""
     if cpGo and cpNext != picker
       if cpNext.value != picker.value
@@ -834,7 +834,7 @@ component OklchColorSlider
         box id=id testId=id position="relative" flex=1 border-radius=8 background-image=cpPaint --color-slider-background=cpPaint
           if cpDragging and oklchColorPickerLocked(picker)
             box aria-hidden=true resize=cpHalted position="absolute" left=0 top=0 width=1 height=1 opacity=0 pointer-events="none"
-          box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=(picker.disabled ? -1 : 0) aria-label=(label == "" ? cpSpec.label : label) aria-valuemin=0 aria-valuemax=cpSpec.max aria-valuenow=cpNow aria-valuetext=oklchColorPickerValueText(cpNow, cpSpec) aria-orientation=orientation aria-disabled=picker.disabled key=cpKeyed keyup=cpLifted focusout=cpSettle position="absolute" left=(orientation == "vertical" ? "0px" : `calc(${picker.direction == "rtl" ? 100 - colorPickerPercent(cpNow, cpSpec.max) : colorPickerPercent(cpNow, cpSpec.max)}% - 8px)`) bottom=(orientation == "vertical" ? `calc(${colorPickerPercent(cpNow, cpSpec.max)}% - 8px)` : "auto") top=(orientation == "vertical" ? "auto" : "0px") --color-slider-thumb-position=`${colorPickerPercent(cpNow, cpSpec.max)}%` width=16 height=16 border-radius=8 box-sizing="border-box" border-width=2 border-style="solid" border-color="Canvas" box-shadow="0px 0px 0px 1px CanvasText" background-color="transparent"
+          box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=(picker.disabled ? -1 : 0) aria-label=(label == "" ? cpSpec.label : label) aria-valuemin=0 aria-valuemax=cpSpec.max aria-valuenow=cpNow aria-valuetext=oklchColorPickerValueText(cpNow, cpSpec) aria-orientation=orientation aria-disabled=picker.disabled aria-readonly=(picker.readOnly ? some(true) : none) key=cpKeyed keyup=cpLifted focusout=cpSettle position="absolute" left=(orientation == "vertical" ? "0px" : `calc(${picker.direction == "rtl" ? 100 - colorPickerPercent(cpNow, cpSpec.max) : colorPickerPercent(cpNow, cpSpec.max)}% - 8px)`) bottom=(orientation == "vertical" ? `calc(${colorPickerPercent(cpNow, cpSpec.max)}% - 8px)` : "auto") top=(orientation == "vertical" ? "auto" : "0px") --color-slider-thumb-position=`${colorPickerPercent(cpNow, cpSpec.max)}%` width=16 height=16 border-radius=8 box-sizing="border-box" border-width=2 border-style="solid" border-color="Canvas" box-shadow="0px 0px 0px 1px CanvasText" background-color="transparent"
 
 component OklchColorInput
   props
@@ -982,6 +982,6 @@ component OklchColorSwatches
         focus(`${id}-${cpTo}`)
   view
     for cpStage in [oklchColorPickerStage(oklchColorPickerSwatches(picker, items))] key="swatches"
-      row id=id testId=id role="listbox" aria-label=label aria-orientation="horizontal" aria-disabled=picker.disabled direction=(picker.direction == "rtl" ? "rtl" : "ltr") keyup=cpLifted focusout=cpSettle pointermove=cpSettle gap=6 flex-wrap="wrap"
+      row id=id testId=id role="listbox" aria-label=label aria-orientation="horizontal" aria-disabled=picker.disabled aria-readonly=(picker.readOnly ? some(true) : none) direction=(picker.direction == "rtl" ? "rtl" : "ltr") keyup=cpLifted focusout=cpSettle pointermove=cpSettle gap=6 flex-wrap="wrap"
         for cpSwatch in cpStage.views key=cpSwatch.index
           button id=`${id}-${cpSwatch.index}` testId=`${id}-${cpSwatch.index}` role="option" aria-selected=cpSwatch.selected aria-label=cpSwatch.label aria-disabled=oklchColorPickerLocked(picker) tabindex=(picker.disabled ? -1 : cpSwatch.index == cpStage.stop ? 0 : -1) press=cpPressed(cpSwatch.ok, cpSwatch.color) key=cpKeyed(cpSwatch.index) --color-picker-color=cpSwatch.css width=28 height=28 padding=0 border-radius=6 border-width=2 border-style="solid" border-color=(cpSwatch.selected ? "AccentColor" : "-exact-separator") background-color=cpSwatch.css

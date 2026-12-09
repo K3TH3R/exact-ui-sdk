@@ -532,7 +532,8 @@ export default [
       const named = (await s.elements()).filter((e) => e.via === 'self' && /^photo/.test(e.testId ?? '')).map((e) => [e.role, e.name, e.testId]);
       s.equal(named, [['group', 'Photo', 'photo'], ['generic', '', 'photo-viewport'], ['image', 'Four colored squares', 'photo-image'], ['slider', 'Crop', 'photo-selection'], ['generic', '', 'photo-parts'], ['slider', 'Top left corner', 'photo-handle-nw'], ['slider', 'Top right corner', 'photo-handle-ne'], ['slider', 'Bottom right corner', 'photo-handle-se'], ['slider', 'Bottom left corner', 'photo-handle-sw'], ['slider', 'Right edge', 'photo-handle-e'], ['slider', 'Zoom', 'photo-zoom'], ['button', 'Rotate', 'photo-rotate'], ['button', 'Flip', 'photo-flip'], ['button', 'Flip vertically', 'photo-flip-vertical']], 'the exposed parts in order');
       const ids = await s.evaluate(`[...document.querySelectorAll('[id^="photo"]')].map((el) => el.id)`);
-      s.equal(ids, ['photo', 'photo-viewport', 'photo-measure', 'photo-selection', 'photo-handle-nw', 'photo-handle-ne', 'photo-handle-se', 'photo-handle-sw', 'photo-handle-e', 'photo-zoom', 'photo-rotate', 'photo-flip', 'photo-flip-vertical'], 'the IDs, each once');
+      s.equal(ids, ['photo', 'photo-viewport', 'photo-selection', 'photo-handle-nw', 'photo-handle-ne', 'photo-handle-se', 'photo-handle-sw', 'photo-handle-e', 'photo-zoom', 'photo-rotate', 'photo-flip', 'photo-flip-vertical'], 'the IDs, each once');
+      s.equal([await s.attribute('photo-selection', 'aria-roledescription'), await s.attribute('photo-handle-nw', 'aria-roledescription')], ['crop area', 'resize handle'], 'the role descriptions');
     },
   },
   {

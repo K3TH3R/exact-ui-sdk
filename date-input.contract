@@ -345,6 +345,7 @@ component DateSegmentsView
     onPaste: action
     onClear: action
   state onSegment = false
+  state composing = false
   action keyed(v: DateSegmentView, k: string, e: KeyboardEvent)
     if not e.isComposing and not e.altKey and not e.ctrlKey and not e.metaKey
       if dateHandledKey(k)
@@ -364,10 +365,21 @@ component DateSegmentsView
       if pick >= 0
         onApply(datePick(v.moves.results, pick, v.moves.none), v.seg.index, pick >= 9 ? text.slice(1) : "", true, pick >= 9)
   action adopted(v: DateSegmentView, typedText: string, e: InputEvent)
-    let replaced = e.inputType == "insertReplacementText"
-    let added = replaced ? pending : (typedText != v.seg.text and not disabled and not readOnly ? dateAddedDigits(typedText, v.seg.text) : "")
+    if not composing and not e.isComposing
+      let replaced = e.inputType == "insertReplacementText"
+      let added = replaced ? pending : (typedText != v.seg.text and not disabled and not readOnly ? dateAddedDigits(typedText, v.seg.text) : "")
+      if added != ""
+        onApply(datePick(v.moves.results, 9 + dateCodeOf(dateNarrow(added.slice(0, 1)), c.periods), v.moves.none), v.seg.index, added.slice(1), true, true)
+  action compStarted(typedText: string)
+    composing = true
+  action compEnded(v: DateSegmentView, typedText: string)
+    composing = false
+    let added = typedText != v.seg.text and not disabled and not readOnly ? dateAddedDigits(typedText, v.seg.text) : ""
     if added != ""
       onApply(datePick(v.moves.results, 9 + dateCodeOf(dateNarrow(added.slice(0, 1)), c.periods), v.moves.none), v.seg.index, added.slice(1), true, true)
+    else if typedText != v.seg.text
+      setRangeText(dateSegmentId(id, v.seg.type), v.seg.text, 0, typedText.length, "end")
+      selectText(dateSegmentId(id, v.seg.type))
   action pasted(e: ClipboardEvent)
     preventDefault()
     if e.text.trim() != "" and not disabled and not readOnly
@@ -400,7 +412,7 @@ component DateSegmentsView
         if v.seg.type == "literal"
           text v.seg.text aria-hidden=true white-space="pre"
         else
-          input id=dateSegmentId(id, v.seg.type) testId=dateSegmentId(id, v.seg.type) type="text" role="spinbutton" value=v.seg.text inputmode=v.seg.mode aria-label=v.seg.label aria-valuenow=(v.seg.value == -1 ? v.seg.min : v.seg.value) aria-valuemin=v.seg.min aria-valuemax=v.seg.max aria-valuetext=(v.seg.empty ? "Empty" : v.seg.text) aria-invalid=invalid aria-required=required placeholder=v.seg.placeholder autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck=false disabled=disabled readonly=readOnly key=keyed(v) beforeinput=typed(v) input=adopted(v) paste=pasted focus=gained(v.seg.index, v.seg.type) focusout=left(v) pointerdown=held width=v.seg.chars border-width=0 padding=0 text-align="center" background-color="transparent"
+          input id=dateSegmentId(id, v.seg.type) testId=dateSegmentId(id, v.seg.type) type="text" role="spinbutton" value=v.seg.text inputmode=v.seg.mode aria-label=v.seg.label aria-valuenow=(v.seg.value == -1 ? v.seg.min : v.seg.value) aria-valuemin=v.seg.min aria-valuemax=v.seg.max aria-valuetext=(v.seg.empty ? "Empty" : v.seg.text) aria-invalid=invalid aria-required=required placeholder=v.seg.placeholder autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck=false disabled=disabled readonly=readOnly key=keyed(v) beforeinput=typed(v) input=adopted(v) compositionstart=compStarted compositionend=compEnded(v) paste=pasted focus=gained(v.seg.index, v.seg.type) focusout=left(v) pointerdown=held width=v.seg.chars border-width=0 padding=0 text-align="center" background-color="transparent"
 
 component DateOnlyField
   props
