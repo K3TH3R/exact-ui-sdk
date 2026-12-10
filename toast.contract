@@ -99,7 +99,6 @@ fn toastPick(q: ToastQueue, index: number): string = match toastIds(q).at(min(ma
 fn toastAfterClose(q: ToastQueue, id: string): string = toastPick(toastWithout(q, id), toastIds(q).indexOf(id))
 fn toastLastStop(region: string, q: ToastQueue): string = match toastShown(q).at(-1) { case some(e) => e.toast.dismissible ? `${region}-close-${e.toast.id}` : e.toast.action != "" ? `${region}-action-${e.toast.id}` : `${region}-toast-${e.toast.id}`, case none => "" }
 fn toastFirstStop(region: string, q: ToastQueue): string = match toastShown(q).at(0) { case some(e) => `${region}-toast-${e.toast.id}`, case none => "" }
-fn toastInside(region: string, element: string): bool = element == region or element == `${region}-shortcut` or [`${region}-toast-`, `${region}-action-`, `${region}-close-`].filter(prefix => element.startsWith(prefix)).length > 0
 fn toastOf(region: string, element: string): string = element.startsWith(`${region}-toast-`) ? element.slice(region.length + 7) : element.startsWith(`${region}-action-`) ? element.slice(region.length + 8) : element.startsWith(`${region}-close-`) ? element.slice(region.length + 7) : ""
 
 component ToastRegion
@@ -140,13 +139,13 @@ component ToastRegion
     onChange(toastHover(queue, on, performanceNow()))
   action entered(e: FocusEvent)
     at = e.target
-    match e.relatedTarget
-      case some(other)
-        if not toastInside(id, other)
+    if not e.within
+      match e.relatedTarget
+        case some(other)
           returnTo = other
-        onChange(toastFocus(queue, true, toastOf(id, e.target), performanceNow()))
-      case none
-        onChange(toastFocus(queue, true, toastOf(id, e.target), performanceNow()))
+        case none
+          returnTo = returnTo
+    onChange(toastFocus(queue, true, toastOf(id, e.target), performanceNow()))
   action lost
     byShortcut = false
     if toastOf(id, at) != "" and not toastIds(queue).includes(toastOf(id, at))
@@ -156,13 +155,13 @@ component ToastRegion
         focus(returnTo)
     onChange(toastFocus(queue, false, "", performanceNow()))
   action left(e: FocusEvent)
-    match e.relatedTarget
-      case some(other)
-        if not toastInside(id, other)
+    if not e.within
+      match e.relatedTarget
+        case some(other)
           byShortcut = false
           onChange(toastFocus(queue, false, "", performanceNow()))
-      case none
-        lost()
+        case none
+          lost()
   action jump
     if queue.focused
       byShortcut = false

@@ -137,8 +137,7 @@ fn icKept(value: ImageCropperValue): ImageCropperValue = ImageCropperValue(value
 fn icOwn(request: string, part: string, after: number): bool = request.startsWith(`${part}#`) and (match parseNumber(icCountOf(request.slice(part.length + 1))) { case some(n) => n > after, case none => false })
 fn icCountOf(rest: string): string = match rest.split("#").at(0) { case some(c) => (match c.split(".").at(1) { case some(n) => n, case none => "" }), case none => "" }
 fn icViewportBox(left: number, top: number, width: number, height: number): ImageCropperRect = ImageCropperRect(left=left, top=top, width=width, height=height)
-fn icExp(x: number): number = 1 + x * (1 + x / 2 * (1 + x / 3 * (1 + x / 4 * (1 + x / 5 * (1 + x / 6 * (1 + x / 7 * (1 + x / 8 * (1 + x / 9 * (1 + x / 10 * (1 + x / 11 * (1 + x / 12 * (1 + x / 13 * (1 + x / 14 * (1 + x / 15 * (1 + x / 16)))))))))))))))
-fn imageCropperWheelZoom(c: ImageCrop, natural: ImageCropperSize, l: ImageCropperLimits, deltaY: number, deltaMode: number, height: number, atX: number, atY: number): ImageCrop = imageCropperZoom(c, natural, imageCropperZoomAt(c, natural) * icExp(0 - icClamp(deltaY * (deltaMode == 1 ? 16 : deltaMode == 2 ? height : 1), 0 - 50, 50) * 0.01), l, true, atX, atY)
+fn imageCropperWheelZoom(c: ImageCrop, natural: ImageCropperSize, l: ImageCropperLimits, deltaY: number, deltaMode: number, height: number, atX: number, atY: number): ImageCrop = imageCropperZoom(c, natural, imageCropperZoomAt(c, natural) * exp(0 - icClamp(deltaY * (deltaMode == 1 ? 16 : deltaMode == 2 ? height : 1), 0 - 50, 50) * 0.01), l, true, atX, atY)
 
 
 component ImageCropper

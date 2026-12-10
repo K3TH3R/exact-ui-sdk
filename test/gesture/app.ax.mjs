@@ -257,14 +257,14 @@ export default [
     },
   },
   {
-    name: 'Gesture exp stays within 4 units in the last place of Math.exp from -700 to 709.78, is Infinity above it as Math.exp is, and is 0 below -700, over every case in the recorded corpus',
+    name: 'Gesture exp stays within 4 units in the last place of Math.exp across finite values and matches Infinity and 0 over every case in the recorded corpus',
     async run(s) {
       const rows = kinds('exp');
       const answers = await answered(s, rows);
       const ulp = (x) => (x === 0 ? Number.MIN_VALUE : 2 ** (Math.floor(Math.log2(Math.abs(x))) - 52));
       const x = (row) => Number(row[0].split('\u001f')[1]);
-      const wrong = rows.map((row, i) => [row, Number(answers[i])]).filter(([row, got]) => (x(row) < -700 ? got !== 0 : Number.isFinite(Number(row[1])) ? !(Math.abs(got - Number(row[1])) <= 4 * ulp(Number(row[1]))) : got !== Number(row[1]))).map(([row, got]) => `exp(${x(row)}) gave ${got}, Math.exp ${row[1]}`);
-      s.equal(wrong, [], `values more than 4 ulps from Math.exp from -700 to 709.78, other than Infinity above it or other than 0 below -700, of ${rows.length}`);
+      const wrong = rows.map((row, i) => [row, Number(answers[i])]).filter(([row, got]) => (Number.isFinite(Number(row[1])) && Number(row[1]) !== 0 ? !(Math.abs(got - Number(row[1])) <= 4 * ulp(Number(row[1]))) : got !== Number(row[1]))).map(([row, got]) => `exp(${x(row)}) gave ${got}, Math.exp ${row[1]}`);
+      s.equal(wrong, [], `values more than 4 ulps from Math.exp over every case in the recorded corpus, of ${rows.length}`);
     },
   },
   {

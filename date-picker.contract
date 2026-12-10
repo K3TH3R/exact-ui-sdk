@@ -53,7 +53,6 @@ fn datePickerFocusFrom(candidates: string[], from: number, to: number, start: nu
 fn datePickerOpeningAt(month: string, selected: string[], ok: string[], count: number, unavailable: DateMatcher[]): DatePickerOpening = DatePickerOpening(month=month, focus=datePickerFocusFrom(selected.concat([calendarAt(ok, 3)]), dateDays(`${month}-01`), dateDays(`${calendarMonthAdd(month, count)}-01`) - 1, dateDays(clampDate(`${month}-01`, calendarAt(ok, 0), calendarAt(ok, 1))), ok, unavailable))
 fn datePickerRevealed(selected: string, ok: string[], shown: string, count: number, pageBy: string): string = selected != "" ? calendarMonthToShow(clampDate(selected, calendarAt(ok, 0), calendarAt(ok, 1)), shown, count, pageBy) : calendarAt(ok, 5) != "" ? monthOf(calendarAt(ok, 5)) : calendarCheckedMonth("", ok, "")
 fn datePickerOpening(selected: string[], ok: string[], shown: string, count: number, pageBy: string, unavailable: DateMatcher[]): DatePickerOpening = datePickerOpeningAt(datePickerRevealed(calendarFirst(selected), ok, shown, count, pageBy), selected, ok, count, unavailable)
-fn datePickerOwns(id: string, other: string): bool = other == `${id}-content` or other.startsWith(`${id}-calendar-`) or other.startsWith(`${id}-preset-`)
 fn datePickerWhy(why: string, lost: bool): string = why != "" ? why : lost ? "outside-press" : "imperative"
 fn datePickerLeaving(why: string, tabbed: bool): string = why != "" ? why : tabbed ? "focus-out" : "outside-press"
 fn datePickerName(labels: DatePickerLabels, date: string): string = date == "" ? labels.choose : `${labels.choose}, ${formatDate(date, 0, "medium")}`
@@ -112,7 +111,6 @@ component DatePicker
   state open = false
   state touch = false
   state lost = false
-  state holding = false
   state fromTrigger = false
   state keyOpened = false
   state tabbed = false
@@ -165,7 +163,6 @@ component DatePicker
   action entered(e: FocusEvent)
     let s = settling
     lost = false
-    holding = false
     tabbed = false
     if s != ""
       settling = ""
@@ -176,7 +173,6 @@ component DatePicker
         monthFor = value
         focus(calendarDayId(`${id}-calendar`, s))
   action contentKeyed(k: string, e: KeyboardEvent)
-    holding = false
     tabbed = k == "Tab"
     if k == "Escape"
       why = "escape-key"
@@ -217,32 +213,17 @@ component DatePicker
     touch = false
     fromTrigger = false
     keyOpened = false
-    holding = false
     tabbed = false
-  action held(e: PointerEvent)
-    holding = true
-  action released(e: PointerEvent)
-    holding = false
-  action clicked
-    holding = false
   action left(e: FocusEvent)
-    match e.relatedTarget
-      case some(other)
-        if open and not holding and not datePickerOwns(id, other) and other != `${id}-trigger`
-          why = datePickerLeaving(why, tabbed)
-          hidePopover(`${id}-content`)
-      case none
-        if open
-          lost = true
-  action triggerLeft(e: FocusEvent)
-    match e.relatedTarget
-      case some(other)
-        if open and not holding and not datePickerOwns(id, other)
-          why = datePickerLeaving(why, tabbed)
-          hidePopover(`${id}-content`)
-      case none
-        if open
-          lost = true
+    if not e.within
+      match e.relatedTarget
+        case some(other)
+          if open
+            why = datePickerLeaving(why, tabbed)
+            hidePopover(`${id}-content`)
+        case none
+          if open
+            lost = true
   view
     for ok in [calendarChecked([min, max, value, today, `${monthFor == value ? month : ""}-01`, first])] key="ok"
       for shown in [calendarCheckedMonth(monthFor == value ? month : "", ok, calendarAt(ok, 2))] key="shown"
@@ -251,11 +232,12 @@ component DatePicker
             column id=id testId=id gap=4 align-items="flex-start" max-width="100%" min-width=0
               row gap=4 align-items="stretch" max-width="100%" min-width=0
                 input id=`${id}-input` testId=`${id}-input` value=text aria-label=label aria-invalid=(typed and draftFor == value and bad) border-color=(typed and draftFor == value and bad ? "-exact-system-red" : "-exact-separator") input=edited(text) submit=committed(ok, shown) blur=committed(ok, shown) type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck=false disabled=disabled readonly=readOnly key=keyedInput min-width=0 width="9rem" flex-shrink=1 box-sizing="border-box" padding=4 border-width=1 border-style="solid" border-radius=6 aria-describedby=(hint == "" ? "" : `${id}-hint`)
-                button id=`${id}-trigger` testId=`${id}-trigger` aria-label=datePickerName(labels, calendarAt(ok, 2)) popovertarget=`${id}-content` aria-haspopup="dialog" aria-expanded=open aria-controls=`${id}-content` disabled=disabled pointerdown=pointed keycapture=keyedTrigger press=pressed focusout=triggerLeft flex-shrink=0
-                  text "▾" aria-hidden=true
-                column id=`${id}-content` testId=`${id}-content` popover="auto" role="dialog" tabindex=-1 aria-label=labels.choose position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) margin=0 margin-top=popoverMarginTop(side, align, sideOffset) margin-bottom=popoverMarginBottom(side, align, sideOffset) margin-left=popoverMarginLeft(side, align, sideOffset) margin-right=popoverMarginRight(side, align, sideOffset) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(11rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch" focusin=entered focusout=left toggle=toggled(at, shown) pointerdown=held pointerup=released pointercancel=released keycapture=contentKeyed press=clicked
-                  CalendarFrame(id=`${id}-calendar`, marks=calendarNoMarks([value]), shown=shown, count=calendarMonthCount(months), pageBy=pageBy, multiple=false, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), today=today, start=calendarWeekStart(weekStartsOn), labels=labels.calendar, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked(shown), onEvent=heardCalendar)
-                  children
+                row flex-shrink=0 focusout=left
+                  button id=`${id}-trigger` testId=`${id}-trigger` aria-label=datePickerName(labels, calendarAt(ok, 2)) popovertarget=`${id}-content` aria-haspopup="dialog" aria-expanded=open aria-controls=`${id}-content` disabled=disabled pointerdown=pointed keycapture=keyedTrigger press=pressed
+                    text "▾" aria-hidden=true
+                  column id=`${id}-content` testId=`${id}-content` popover="auto" role="dialog" tabindex=-1 aria-label=labels.choose position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) margin=0 margin-top=popoverMarginTop(side, align, sideOffset) margin-bottom=popoverMarginBottom(side, align, sideOffset) margin-left=popoverMarginLeft(side, align, sideOffset) margin-right=popoverMarginRight(side, align, sideOffset) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(11rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch" focusin=entered toggle=toggled(at, shown) keycapture=contentKeyed
+                    CalendarFrame(id=`${id}-calendar`, marks=calendarNoMarks([value]), shown=shown, count=calendarMonthCount(months), pageBy=pageBy, multiple=false, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), today=today, start=calendarWeekStart(weekStartsOn), labels=labels.calendar, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked(shown), onEvent=heardCalendar)
+                    children
               if hint != ""
                 text hint id=`${id}-hint` testId=`${id}-hint` color="-exact-secondary-label" font="-exact-footnote"
 
@@ -335,7 +317,6 @@ component PresetDatePicker
   state open = false
   state touch = false
   state lost = false
-  state holding = false
   state fromTrigger = false
   state keyOpened = false
   state tabbed = false
@@ -388,7 +369,6 @@ component PresetDatePicker
   action entered(e: FocusEvent)
     let s = settling
     lost = false
-    holding = false
     tabbed = false
     if s != ""
       settling = ""
@@ -399,7 +379,6 @@ component PresetDatePicker
         monthFor = value
         focus(calendarDayId(`${id}-calendar`, s))
   action contentKeyed(k: string, e: KeyboardEvent)
-    holding = false
     tabbed = k == "Tab"
     if k == "Escape"
       why = "escape-key"
@@ -440,32 +419,17 @@ component PresetDatePicker
     touch = false
     fromTrigger = false
     keyOpened = false
-    holding = false
     tabbed = false
-  action held(e: PointerEvent)
-    holding = true
-  action released(e: PointerEvent)
-    holding = false
-  action clicked
-    holding = false
   action left(e: FocusEvent)
-    match e.relatedTarget
-      case some(other)
-        if open and not holding and not datePickerOwns(id, other) and other != `${id}-trigger`
-          why = datePickerLeaving(why, tabbed)
-          hidePopover(`${id}-content`)
-      case none
-        if open
-          lost = true
-  action triggerLeft(e: FocusEvent)
-    match e.relatedTarget
-      case some(other)
-        if open and not holding and not datePickerOwns(id, other)
-          why = datePickerLeaving(why, tabbed)
-          hidePopover(`${id}-content`)
-      case none
-        if open
-          lost = true
+    if not e.within
+      match e.relatedTarget
+        case some(other)
+          if open
+            why = datePickerLeaving(why, tabbed)
+            hidePopover(`${id}-content`)
+        case none
+          if open
+            lost = true
   action choosePreset(date: string, off: bool, shown: string)
     if not off
       typed = false
@@ -488,15 +452,16 @@ component PresetDatePicker
             column id=id testId=id gap=4 align-items="flex-start" max-width="100%" min-width=0
               row gap=4 align-items="stretch" max-width="100%" min-width=0
                 input id=`${id}-input` testId=`${id}-input` value=text aria-label=label aria-invalid=(typed and draftFor == value and bad) border-color=(typed and draftFor == value and bad ? "-exact-system-red" : "-exact-separator") input=edited(text) submit=committed(ok, shown) blur=committed(ok, shown) type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck=false disabled=disabled readonly=readOnly key=keyedInput min-width=0 width="9rem" flex-shrink=1 box-sizing="border-box" padding=4 border-width=1 border-style="solid" border-radius=6 aria-describedby=(hint == "" ? "" : `${id}-hint`)
-                button id=`${id}-trigger` testId=`${id}-trigger` aria-label=datePickerName(labels, calendarAt(ok, 2)) popovertarget=`${id}-content` aria-haspopup="dialog" aria-expanded=open aria-controls=`${id}-content` disabled=disabled pointerdown=pointed keycapture=keyedTrigger press=pressed focusout=triggerLeft flex-shrink=0
-                  text "▾" aria-hidden=true
-                column id=`${id}-content` testId=`${id}-content` popover="auto" role="dialog" tabindex=-1 aria-label=labels.choose position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) margin=0 margin-top=popoverMarginTop(side, align, sideOffset) margin-bottom=popoverMarginBottom(side, align, sideOffset) margin-left=popoverMarginLeft(side, align, sideOffset) margin-right=popoverMarginRight(side, align, sideOffset) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(11rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch" focusin=entered focusout=left toggle=toggled(at, shown) pointerdown=held pointerup=released pointercancel=released keycapture=contentKeyed press=clicked
-                  CalendarFrame(id=`${id}-calendar`, marks=calendarNoMarks([value]), shown=shown, count=calendarMonthCount(months), pageBy=pageBy, multiple=false, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), today=today, start=calendarWeekStart(weekStartsOn), labels=labels.calendar, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked(shown), onEvent=heardCalendar)
-                  for checked in [calendarChecked(presets.map(p => calendarFirst(p.value)))] key="checked"
-                    for offs in [presets.map((p, i) => datePickerPresetOff(calendarAt(checked, i), p.value.length, ok, unavailable, disabled, readOnly))] key="offs"
-                      row gap=8 flex-wrap="wrap" max-width="100%"
-                        for p, i in presets key=p.label
-                          button p.label id=`${id}-preset-${i}` testId=`${id}-preset-${i}` aria-pressed=(calendarFirst(p.value) == calendarAt(ok, 2)) disabled=(offs.at(i) == some(true)) press=choosePreset(calendarAt(checked, i), offs.at(i) == some(true), shown)
+                row flex-shrink=0 focusout=left
+                  button id=`${id}-trigger` testId=`${id}-trigger` aria-label=datePickerName(labels, calendarAt(ok, 2)) popovertarget=`${id}-content` aria-haspopup="dialog" aria-expanded=open aria-controls=`${id}-content` disabled=disabled pointerdown=pointed keycapture=keyedTrigger press=pressed
+                    text "▾" aria-hidden=true
+                  column id=`${id}-content` testId=`${id}-content` popover="auto" role="dialog" tabindex=-1 aria-label=labels.choose position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) margin=0 margin-top=popoverMarginTop(side, align, sideOffset) margin-bottom=popoverMarginBottom(side, align, sideOffset) margin-left=popoverMarginLeft(side, align, sideOffset) margin-right=popoverMarginRight(side, align, sideOffset) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(11rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch" focusin=entered toggle=toggled(at, shown) keycapture=contentKeyed
+                    CalendarFrame(id=`${id}-calendar`, marks=calendarNoMarks([value]), shown=shown, count=calendarMonthCount(months), pageBy=pageBy, multiple=false, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), today=today, start=calendarWeekStart(weekStartsOn), labels=labels.calendar, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked(shown), onEvent=heardCalendar)
+                    for checked in [calendarChecked(presets.map(p => calendarFirst(p.value)))] key="checked"
+                      for offs in [presets.map((p, i) => datePickerPresetOff(calendarAt(checked, i), p.value.length, ok, unavailable, disabled, readOnly))] key="offs"
+                        row gap=8 flex-wrap="wrap" max-width="100%"
+                          for p, i in presets key=p.label
+                            button p.label id=`${id}-preset-${i}` testId=`${id}-preset-${i}` aria-pressed=(calendarFirst(p.value) == calendarAt(ok, 2)) disabled=(offs.at(i) == some(true)) press=choosePreset(calendarAt(checked, i), offs.at(i) == some(true), shown)
               if hint != ""
                 text hint id=`${id}-hint` testId=`${id}-hint` color="-exact-secondary-label" font="-exact-footnote"
 
@@ -554,7 +519,6 @@ component DateRangePicker
   state open = false
   state touch = false
   state lost = false
-  state holding = false
   state fromTrigger = false
   state keyOpened = false
   state tabbed = false
@@ -645,7 +609,6 @@ component DateRangePicker
   action entered(e: FocusEvent)
     let d = settlingDay
     lost = false
-    holding = false
     tabbed = false
     if d != ""
       settlingDay = ""
@@ -656,7 +619,6 @@ component DateRangePicker
         monthFor = value
         focus(calendarDayId(`${id}-calendar`, d))
   action contentKeyed(k: string, e: KeyboardEvent)
-    holding = false
     tabbed = k == "Tab"
     if k == "Escape"
       why = "escape-key"
@@ -697,32 +659,17 @@ component DateRangePicker
     touch = false
     fromTrigger = false
     keyOpened = false
-    holding = false
     tabbed = false
-  action held(e: PointerEvent)
-    holding = true
-  action released(e: PointerEvent)
-    holding = false
-  action clicked
-    holding = false
   action left(e: FocusEvent)
-    match e.relatedTarget
-      case some(other)
-        if open and not holding and not datePickerOwns(id, other) and other != `${id}-trigger`
-          why = datePickerLeaving(why, tabbed)
-          hidePopover(`${id}-content`)
-      case none
-        if open
-          lost = true
-  action triggerLeft(e: FocusEvent)
-    match e.relatedTarget
-      case some(other)
-        if open and not holding and not datePickerOwns(id, other)
-          why = datePickerLeaving(why, tabbed)
-          hidePopover(`${id}-content`)
-      case none
-        if open
-          lost = true
+    if not e.within
+      match e.relatedTarget
+        case some(other)
+          if open
+            why = datePickerLeaving(why, tabbed)
+            hidePopover(`${id}-content`)
+        case none
+          if open
+            lost = true
   view
     for ok in [calendarChecked([min, max, "", today, `${monthFor == value ? month : ""}-01`, first])] key="ok"
       for dates in [calendarRangeValue(value)] key="dates"
@@ -736,11 +683,12 @@ component DateRangePicker
                       input id=`${id}-start` testId=`${id}-start` value=calendarAt(ends, 0) aria-label=startLabel aria-invalid=(startTyped and fresh and startBad) border-color=(startTyped and fresh and startBad ? "-exact-system-red" : "-exact-separator") input=edited(0, calendarAt(ends, 0)) submit=committed(0, ok, dates, live, shown) blur=committed(0, ok, dates, live, shown) type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck=false disabled=disabled readonly=readOnly key=keyedInput min-width=0 width="9rem" flex-shrink=1 box-sizing="border-box" padding=4 border-width=1 border-style="solid" border-radius=6 aria-describedby=(hint == "" ? "" : `${id}-hint`)
                       text "–" aria-hidden=true
                       input id=`${id}-end` testId=`${id}-end` value=calendarAt(ends, 1) aria-label=endLabel aria-invalid=(endTyped and fresh and endBad) border-color=(endTyped and fresh and endBad ? "-exact-system-red" : "-exact-separator") input=edited(1, calendarAt(ends, 1)) submit=committed(1, ok, dates, live, shown) blur=committed(1, ok, dates, live, shown) type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck=false disabled=disabled readonly=readOnly key=keyedInput min-width=0 width="9rem" flex-shrink=1 box-sizing="border-box" padding=4 border-width=1 border-style="solid" border-radius=6 aria-describedby=(hint == "" ? "" : `${id}-hint`)
-                      button id=`${id}-trigger` testId=`${id}-trigger` aria-label=dateRangeName(labels, dates) popovertarget=`${id}-content` aria-haspopup="dialog" aria-expanded=open aria-controls=`${id}-content` disabled=disabled pointerdown=pointed keycapture=keyedTrigger press=pressed focusout=triggerLeft flex-shrink=0
-                        text "▾" aria-hidden=true
-                      column id=`${id}-content` testId=`${id}-content` popover="auto" role="dialog" tabindex=-1 aria-label=labels.choose position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) margin=0 margin-top=popoverMarginTop(side, align, sideOffset) margin-bottom=popoverMarginBottom(side, align, sideOffset) margin-left=popoverMarginLeft(side, align, sideOffset) margin-right=popoverMarginRight(side, align, sideOffset) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(11rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch" focusin=entered focusout=left toggle=toggled(at, shown) pointerdown=held pointerup=released pointercancel=released keycapture=contentKeyed press=clicked
-                        CalendarFrame(id=`${id}-calendar`, marks=calendarRangeMarks(dates, hover, calendarRangeLimits(live, unavailable, minDays, maxDays, allowUnavailable)), shown=shown, count=calendarMonthCount(months), pageBy=pageBy, multiple=true, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), today=today, start=calendarWeekStart(weekStartsOn), labels=labels.calendar, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked(live, dates, shown), onEvent=heardCalendar)
-                        children
+                      row flex-shrink=0 focusout=left
+                        button id=`${id}-trigger` testId=`${id}-trigger` aria-label=dateRangeName(labels, dates) popovertarget=`${id}-content` aria-haspopup="dialog" aria-expanded=open aria-controls=`${id}-content` disabled=disabled pointerdown=pointed keycapture=keyedTrigger press=pressed
+                          text "▾" aria-hidden=true
+                        column id=`${id}-content` testId=`${id}-content` popover="auto" role="dialog" tabindex=-1 aria-label=labels.choose position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) margin=0 margin-top=popoverMarginTop(side, align, sideOffset) margin-bottom=popoverMarginBottom(side, align, sideOffset) margin-left=popoverMarginLeft(side, align, sideOffset) margin-right=popoverMarginRight(side, align, sideOffset) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(11rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch" focusin=entered toggle=toggled(at, shown) keycapture=contentKeyed
+                          CalendarFrame(id=`${id}-calendar`, marks=calendarRangeMarks(dates, hover, calendarRangeLimits(live, unavailable, minDays, maxDays, allowUnavailable)), shown=shown, count=calendarMonthCount(months), pageBy=pageBy, multiple=true, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), today=today, start=calendarWeekStart(weekStartsOn), labels=labels.calendar, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked(live, dates, shown), onEvent=heardCalendar)
+                          children
                     if hint != ""
                       text hint id=`${id}-hint` testId=`${id}-hint` color="-exact-secondary-label" font="-exact-footnote"
 
@@ -837,7 +785,6 @@ component PresetDateRangePicker
   state open = false
   state touch = false
   state lost = false
-  state holding = false
   state fromTrigger = false
   state keyOpened = false
   state tabbed = false
@@ -928,7 +875,6 @@ component PresetDateRangePicker
   action entered(e: FocusEvent)
     let d = settlingDay
     lost = false
-    holding = false
     tabbed = false
     if d != ""
       settlingDay = ""
@@ -939,7 +885,6 @@ component PresetDateRangePicker
         monthFor = value
         focus(calendarDayId(`${id}-calendar`, d))
   action contentKeyed(k: string, e: KeyboardEvent)
-    holding = false
     tabbed = k == "Tab"
     if k == "Escape"
       why = "escape-key"
@@ -980,32 +925,17 @@ component PresetDateRangePicker
     touch = false
     fromTrigger = false
     keyOpened = false
-    holding = false
     tabbed = false
-  action held(e: PointerEvent)
-    holding = true
-  action released(e: PointerEvent)
-    holding = false
-  action clicked
-    holding = false
   action left(e: FocusEvent)
-    match e.relatedTarget
-      case some(other)
-        if open and not holding and not datePickerOwns(id, other) and other != `${id}-trigger`
-          why = datePickerLeaving(why, tabbed)
-          hidePopover(`${id}-content`)
-      case none
-        if open
-          lost = true
-  action triggerLeft(e: FocusEvent)
-    match e.relatedTarget
-      case some(other)
-        if open and not holding and not datePickerOwns(id, other)
-          why = datePickerLeaving(why, tabbed)
-          hidePopover(`${id}-content`)
-      case none
-        if open
-          lost = true
+    if not e.within
+      match e.relatedTarget
+        case some(other)
+          if open
+            why = datePickerLeaving(why, tabbed)
+            hidePopover(`${id}-content`)
+        case none
+          if open
+            lost = true
   action choosePreset(picked: string[], off: bool, shown: string, current: string[])
     if not off
       startTyped = false
@@ -1038,15 +968,16 @@ component PresetDateRangePicker
                       input id=`${id}-start` testId=`${id}-start` value=calendarAt(ends, 0) aria-label=startLabel aria-invalid=(startTyped and fresh and startBad) border-color=(startTyped and fresh and startBad ? "-exact-system-red" : "-exact-separator") input=edited(0, calendarAt(ends, 0)) submit=committed(0, ok, dates, live, shown) blur=committed(0, ok, dates, live, shown) type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck=false disabled=disabled readonly=readOnly key=keyedInput min-width=0 width="9rem" flex-shrink=1 box-sizing="border-box" padding=4 border-width=1 border-style="solid" border-radius=6 aria-describedby=(hint == "" ? "" : `${id}-hint`)
                       text "–" aria-hidden=true
                       input id=`${id}-end` testId=`${id}-end` value=calendarAt(ends, 1) aria-label=endLabel aria-invalid=(endTyped and fresh and endBad) border-color=(endTyped and fresh and endBad ? "-exact-system-red" : "-exact-separator") input=edited(1, calendarAt(ends, 1)) submit=committed(1, ok, dates, live, shown) blur=committed(1, ok, dates, live, shown) type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck=false disabled=disabled readonly=readOnly key=keyedInput min-width=0 width="9rem" flex-shrink=1 box-sizing="border-box" padding=4 border-width=1 border-style="solid" border-radius=6 aria-describedby=(hint == "" ? "" : `${id}-hint`)
-                      button id=`${id}-trigger` testId=`${id}-trigger` aria-label=dateRangeName(labels, dates) popovertarget=`${id}-content` aria-haspopup="dialog" aria-expanded=open aria-controls=`${id}-content` disabled=disabled pointerdown=pointed keycapture=keyedTrigger press=pressed focusout=triggerLeft flex-shrink=0
-                        text "▾" aria-hidden=true
-                      column id=`${id}-content` testId=`${id}-content` popover="auto" role="dialog" tabindex=-1 aria-label=labels.choose position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) margin=0 margin-top=popoverMarginTop(side, align, sideOffset) margin-bottom=popoverMarginBottom(side, align, sideOffset) margin-left=popoverMarginLeft(side, align, sideOffset) margin-right=popoverMarginRight(side, align, sideOffset) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(11rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch" focusin=entered focusout=left toggle=toggled(at, shown) pointerdown=held pointerup=released pointercancel=released keycapture=contentKeyed press=clicked
-                        CalendarFrame(id=`${id}-calendar`, marks=calendarRangeMarks(dates, hover, calendarRangeLimits(live, unavailable, minDays, maxDays, allowUnavailable)), shown=shown, count=calendarMonthCount(months), pageBy=pageBy, multiple=true, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), today=today, start=calendarWeekStart(weekStartsOn), labels=labels.calendar, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked(live, dates, shown), onEvent=heardCalendar)
-                        for rows in [presets.map(p => calendarRangeValue(p.value))] key="rows"
-                          for offs in [presets.map((p, i) => dateRangePresetOff(p.value, match rows.at(i) { case some(r) => r, case none => [] }, ok, unavailable, minDays, maxDays, allowUnavailable, disabled, readOnly))] key="offs"
-                            row gap=8 flex-wrap="wrap" max-width="100%"
-                              for p, i in presets key=p.label
-                                button p.label id=`${id}-preset-${i}` testId=`${id}-preset-${i}` aria-pressed=((match rows.at(i) { case some(r) => r, case none => [] }) == dates) disabled=(offs.at(i) == some(true)) press=choosePreset(match rows.at(i) { case some(r) => r, case none => [] }, offs.at(i) == some(true), shown, dates)
+                      row flex-shrink=0 focusout=left
+                        button id=`${id}-trigger` testId=`${id}-trigger` aria-label=dateRangeName(labels, dates) popovertarget=`${id}-content` aria-haspopup="dialog" aria-expanded=open aria-controls=`${id}-content` disabled=disabled pointerdown=pointed keycapture=keyedTrigger press=pressed
+                          text "▾" aria-hidden=true
+                        column id=`${id}-content` testId=`${id}-content` popover="auto" role="dialog" tabindex=-1 aria-label=labels.choose position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) margin=0 margin-top=popoverMarginTop(side, align, sideOffset) margin-bottom=popoverMarginBottom(side, align, sideOffset) margin-left=popoverMarginLeft(side, align, sideOffset) margin-right=popoverMarginRight(side, align, sideOffset) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(11rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch" focusin=entered toggle=toggled(at, shown) keycapture=contentKeyed
+                          CalendarFrame(id=`${id}-calendar`, marks=calendarRangeMarks(dates, hover, calendarRangeLimits(live, unavailable, minDays, maxDays, allowUnavailable)), shown=shown, count=calendarMonthCount(months), pageBy=pageBy, multiple=true, rules=calendarCheckedRules(ok, unavailable, disabled, readOnly), today=today, start=calendarWeekStart(weekStartsOn), labels=labels.calendar, fixedWeeks=fixedWeeks, showOutsideDays=showOutsideDays, rtl=(direction == "rtl"), headingLevel=headingLevel, onPick=picked(live, dates, shown), onEvent=heardCalendar)
+                          for rows in [presets.map(p => calendarRangeValue(p.value))] key="rows"
+                            for offs in [presets.map((p, i) => dateRangePresetOff(p.value, match rows.at(i) { case some(r) => r, case none => [] }, ok, unavailable, minDays, maxDays, allowUnavailable, disabled, readOnly))] key="offs"
+                              row gap=8 flex-wrap="wrap" max-width="100%"
+                                for p, i in presets key=p.label
+                                  button p.label id=`${id}-preset-${i}` testId=`${id}-preset-${i}` aria-pressed=((match rows.at(i) { case some(r) => r, case none => [] }) == dates) disabled=(offs.at(i) == some(true)) press=choosePreset(match rows.at(i) { case some(r) => r, case none => [] }, offs.at(i) == some(true), shown, dates)
                     if hint != ""
                       text hint id=`${id}-hint` testId=`${id}-hint` color="-exact-secondary-label" font="-exact-footnote"
 

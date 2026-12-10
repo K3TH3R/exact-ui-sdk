@@ -36,22 +36,22 @@ const statuses = async (t) => [await t.text('last-action'), await t.text('submit
 
 export default [
   {
-    name: 'TokenInput editor is a multiline textbox named by its label, with text and each token as one pill named by its label and type',
+    name: 'TokenInput editor is a multiline textbox named by its label, with text and each token as one inline pill',
     async run(t) {
       await open(t, 'menu start');
       const field = await t.ax(ID);
       t.equal([field.role, field.name, field.value, await t.attribute(ID, 'aria-multiline'), await t.attribute(ID, 'aria-placeholder')], ['textbox', 'Prompt', 'Summarize a.ts please', 'true', 'Ask anything'], 'the role, the name, the value read, aria-multiline and the placeholder of the editor');
-      t.equal(await atoms(t), [['[@a.ts](file:src/a.ts)', 'a.ts', 'a.ts file']], 'the token pills, their sources, labels and names');
+      t.equal(await atoms(t), [['[@a.ts](file:src/a.ts)', 'a.ts', null]], 'the token pills, their sources, labels and names');
       t.equal([await source(t), await t.text('value')], [START, START], 'the source the editor holds and the caller\'s value');
     },
   },
   {
-    name: 'TokenInput tokens it starts with show their labels once and read as buttons named by label and type',
+    name: 'TokenInput tokens it starts with show their labels once and read inline as text without button roles',
     async run(t) {
       await open(t, 'menu two');
-      t.equal(await atoms(t), [['[@a.ts](file:src/a.ts)', 'a.ts', 'a.ts file'], ['[@b.ts](file:src/b.ts)', 'b.ts', 'b.ts file']], 'the two pills');
+      t.equal(await atoms(t), [['[@a.ts](file:src/a.ts)', 'a.ts', null], ['[@b.ts](file:src/b.ts)', 'b.ts', null]], 'the two pills');
       const named = (await t.elements()).filter((e) => e.role === 'button' && e.via === 'ancestor' && e.testId === ID).map((e) => e.name);
-      t.equal(named, ['a.ts file', 'b.ts file'], 'the buttons inside the editor');
+      t.equal(named, [], 'no buttons inside the editor');
       t.equal(await source(t), TWO, 'the source');
     },
   },
@@ -116,7 +116,7 @@ export default [
       t.equal(await t.attribute(ID, 'aria-controls'), `${ID}-list`, 'aria-controls while the list is open');
       await press(t, 'Enter');
       t.equal([await source(t), await t.text('last-action'), await t.text('selected'), await listShown(t), await t.text('submitted')], ['see [@b.ts](file:src/b.ts) ', 'item-press:see [@b.ts](file:src/b.ts) ', 'src/b.ts', false, ''], 'the source, the last action, the chosen value, the list and the submission after Enter');
-      t.equal(await atoms(t), [['[@b.ts](file:src/b.ts)', 'b.ts', 'b.ts file']], 'the pill the choice made');
+      t.equal(await atoms(t), [['[@b.ts](file:src/b.ts)', 'b.ts', null]], 'the pill the choice made');
       await typeIn(t, 'now');
       t.equal(await source(t), 'see [@b.ts](file:src/b.ts) now', 'the source after typing now');
       t.equal((await t.text('calls')).split(' ').slice(4), ['open:true', 'query:b', 'select:src/b.ts', 'change:item-press', 'change:input-change', 'change:input-change', 'change:input-change'], 'the last callback the caller heard in each action from @ on, in order');
@@ -473,7 +473,7 @@ export default [
       await caretAt(t, 32);
       await press(t, 'Backspace');
       await press(t, 'Control+z');
-      t.equal([await atoms(t), await source(t), await t.text('last-action')], [[['[@a.ts](file:src/a.ts)', 'a.ts', 'a.ts file']], START, `undo:${START}`], 'the pills, the source and the last action after Control+Z');
+      t.equal([await atoms(t), await source(t), await t.text('last-action')], [[['[@a.ts](file:src/a.ts)', 'a.ts', null]], START, `undo:${START}`], 'the pills, the source and the last action after Control+Z');
       await typeIn(t, '!');
       t.equal(await source(t), 'Summarize [@a.ts](file:src/a.ts)! please', 'the source after typing on after Undo');
     },
@@ -563,14 +563,14 @@ export default [
     },
   },
   {
-    name: 'TokenInput draws plain text as Markdown, hiding the markers of emphasis and code while the caret is elsewhere, and keeps them in the value',
+    name: 'TokenInput keeps plain text literal without Markdown formatting',
     async run(t) {
       await open(t, 'plain md');
       await t.focus(ID);
       await typeIn(t, 'say *hi* and `x` ok');
       await t.focus('before');
       const shown = await t.evaluate(`document.getElementById('${ID}').innerText`);
-      t.equal([await source(t), shown], ['say *hi* and `x` ok', 'say hi and x ok'], 'the source, and the text shown with the caret elsewhere');
+      t.equal([await source(t), shown], ['say *hi* and `x` ok', 'say *hi* and `x` ok'], 'the source, and the literal plain text shown with the caret elsewhere');
     },
   },
   {
@@ -657,7 +657,7 @@ export default [
     name: 'UncontrolledTokenInput starts at its default value, keeps what is typed and reports each change',
     async run(t) {
       await open(t, 'uncontrolled start');
-      t.equal(await atoms(t), [['[@a.ts](file:src/a.ts)', 'a.ts', 'a.ts file']], 'the pills it starts with');
+      t.equal(await atoms(t), [['[@a.ts](file:src/a.ts)', 'a.ts', null]], 'the pills it starts with');
       await caretAt(t, 'end');
       await typeIn(t, '!');
       await caretAt(t, 32);
@@ -722,7 +722,7 @@ export default [
       await page.keyboard.type('now');
       await page.waitForTimeout(150);
       const pills = () => page.evaluate(() => [...document.querySelectorAll('#prompt .exact-atom')].map((a) => [a.textContent, a.getAttribute('aria-label')]));
-      w.equal([await page.evaluate(() => document.getElementById('prompt').value), await pills(), await w.focusedId(page)], ['see [@b.ts](file:src/b.ts) now', [['b.ts', 'b.ts file']], ID], 'the source, the pills and the focus after Enter and now');
+      w.equal([await page.evaluate(() => document.getElementById('prompt').value), await pills(), await w.focusedId(page)], ['see [@b.ts](file:src/b.ts) now', [['b.ts', null]], ID], 'the source, the pills and the focus after Enter and now');
       for (let k = 0; k < 5; k += 1) await w.key(page, 'Backspace');
       w.equal([await page.evaluate(() => document.getElementById('prompt').value), await pills()], ['see ', []], 'the source and the pills after five Backspace presses');
       await w.key(page, 'Enter');

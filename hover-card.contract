@@ -49,7 +49,6 @@ fn hoverCardFirst(t: HoverCards, now: number): string = hoverCardClosing(t, now)
 fn hoverCardFireAs(t: HoverCards, kind: string): HoverCards = kind == "close" ? (t.inside == t.open ? hoverCardCloseAt(t, -1) : hoverCardShut(t)) : kind == "hover" ? hoverCardShow(t, t.hover, t.hoverTrigger, "hover") : kind == "focus" ? hoverCardShow(t, t.focus, t.focusTrigger, "focus") : t
 fn hoverCardFire(t: HoverCards, now: number): HoverCards = hoverCardFireAs(t, hoverCardFirst(t, now))
 fn hoverCardTick(t: HoverCards, now: number): HoverCards = hoverCardFire(hoverCardFire(hoverCardFire(t, now), now), now)
-fn hoverCardOwns(id: string, other: string): bool = other.startsWith(`${id}-`)
 
 component HoverCard
   props
@@ -100,9 +99,8 @@ component HoverCard
     else
       onChange(hoverCardInside(hoverCards, id, true))
   action left(e: FocusEvent)
-    let away = match e.relatedTarget { case some(other) => not hoverCardOwns(id, other), case none => true }
     let pressedInside = e.relatedTarget == none and cardPressed
-    if away
+    if not e.within
       pointing = false
       touched = false
       cardPressed = false

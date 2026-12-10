@@ -192,7 +192,7 @@ export default [
     },
   },
   {
-    name: 'Popover holding controls without its ID prefix still closes on a click outside, on Shift+Tab past its trigger and on Tab toward one of those controls, which leaves focus on the page',
+    name: 'Popover holding controls without its ID prefix still closes on a click outside and on Shift+Tab past its trigger, and stays open on Tab toward those controls',
     async run(s) {
       await s.tap('page-popover-plain');
       await s.mouseClickOn('p-trigger');
@@ -209,11 +209,11 @@ export default [
       await s.focus('p-trigger');
       await s.keyFocused('p-trigger', 'Enter');
       await s.keyAtFocus('Tab');
-      s.equal([await s.evaluate('document.activeElement === document.body'), await s.visible('p-content')], [true, false], 'the focus on the page and the popover closed after Tab from the content toward Copy, which has no ID');
+      s.equal([await s.focusedId(), await s.visible('p-content')], ['plain-copy', true], 'the focus on Copy and the popover open after Tab from the content toward Copy, which has no ID');
     },
   },
   {
-    name: 'Popover tapped inside where the tap moves no focus still closes on Tab toward a control without its ID prefix',
+    name: 'Popover tapped inside where the tap moves no focus stays open on Tab toward a control without its ID prefix',
     async run(s) {
       await s.tap('page-popover-plain');
       await s.touchTap('p-trigger');
@@ -221,7 +221,7 @@ export default [
       await s.touchTap('p-title');
       s.equal([await s.focusedId(), await s.visible('p-content')], ['p-content', true], 'the focus and the popover after a tap on the title');
       await s.keyAtFocus('Tab');
-      s.equal([await s.evaluate('document.activeElement === document.body'), await s.visible('p-content')], [true, false], 'the focus on the page and the popover closed after Tab toward Copy');
+      s.equal([await s.focusedId(), await s.visible('p-content')], ['plain-copy', true], 'the focus on Copy and the popover open after Tab toward Copy');
     },
   },
   {
@@ -321,15 +321,13 @@ export default [
     },
   },
   {
-    name: 'Popover stays open when focus moves to an element outside it whose ID starts with its own, until Escape closes it',
+    name: 'Popover closes when focus moves to an element outside it even when that element\'s ID starts with its own',
     async run(s) {
       await s.tap('page-popover');
       await s.focusNamed('button', 'Profile', EXACT);
       await s.keyFocused('profile-trigger', 'Enter');
       await s.focus('profile-elsewhere');
-      s.equal(await state(s), { focus: 'profile-elsewhere', shown: true, expanded: 'true' }, 'the focus and the popover after focus moved to Elsewhere, whose ID starts with profile-');
-      await s.keyAtFocus('Escape');
-      s.equal([(await state(s)).shown, (await state(s)).expanded], [false, 'false'], 'the popover after Escape on Elsewhere');
+      s.equal(await state(s), { focus: 'profile-elsewhere', shown: false, expanded: 'false' }, 'the focus and the popover after focus moved to Elsewhere, whose ID starts with profile-');
     },
   },
   {

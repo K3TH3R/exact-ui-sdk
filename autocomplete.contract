@@ -172,13 +172,8 @@ component Autocomplete
     if e.pointerType != "touch"
       commit(autocompleteHover(settings, options, value, memory, key))
   action left(e: FocusEvent)
-    match e.relatedTarget
-      case some(other)
-        if memory.open and other != id and not other.startsWith(`${id}-`)
-          commit(autocompleteLeave(settings, options, value, memory))
-      case none
-        if memory.open
-          commit(autocompleteLeave(settings, options, value, memory))
+    if memory.open and not e.within
+      commit(autocompleteLeave(settings, options, value, memory))
   action triggered
     commit(autocompleteTrigger(settings, options, value, memory, id))
   action cleared

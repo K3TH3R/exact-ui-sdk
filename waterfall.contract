@@ -150,7 +150,6 @@ fn waterfallCellId(id: string, value: string, column: number): string = `${id}-c
 
 fn waterfallColumnOf(target: string, id: string, part: string, last: number): number = target == `${id}-row-${part}` ? 0 : target.startsWith(`${id}-cell-${part}-`) ? wfallColumnIn(target.slice(`${id}-cell-${part}-`.length), last) : -1
 fn wfallColumnIn(rest: string, last: number): number = match parseNumber(rest) { case some(n) => (`${n}` == rest and n >= 1 and n <= last ? n : -1), case none => -1 }
-fn waterfallLeaves(other: option<string>, id: string, part: string, last: number): bool = match other { case some(o) => o != `${id}-indicator-${part}` and waterfallColumnOf(o, id, part, last) < 0, case none => false }
 fn waterfallNowhere(other: option<string>): bool = match other { case some(o) => false, case none => true }
 fn wfallBranchAt(items: WaterfallItem[], s: TreeShape, at: number): bool = treeFlagAt(s.kids, at) or (match items.at(at) { case some(i) => i.branch, case none => false })
 fn wfallCellsAt(items: WaterfallItem[], at: number): number = match items.at(at) { case some(i) => i.cells.length + 2, case none => 2 }
@@ -242,10 +241,10 @@ component Waterfall
     onExpandedChange(waterfallToggled(expanded, wfallKey))
   action wfallFocused(wfallKey: string, wfallPart: string, wfallLast: number, wfallEvent: FocusEvent)
     wfallFocus = waterfallFocusIn(wfallFocus, wfallKey, waterfallColumnOf(wfallEvent.target, id, wfallPart, wfallLast))
-  action wfallLeft(wfallKey: string, wfallPart: string, wfallLast: number, wfallEvent: FocusEvent)
+  action wfallLeft(wfallKey: string, wfallEvent: FocusEvent)
     if waterfallNowhere(wfallEvent.relatedTarget)
       wfallFocus = waterfallFocusAway(wfallFocus, wfallKey, performanceNow())
-    else if waterfallLeaves(wfallEvent.relatedTarget, id, wfallPart, wfallLast)
+    else if not wfallEvent.within
       wfallFocus = waterfallFocusOut(wfallFocus, wfallKey)
   action wfallStopped(wfallStop: string, wfallEntry: IntersectionObserverEntry)
     wfallFocus = WaterfallFocus(wfallFocus, lastStop=wfallStop)
@@ -273,7 +272,7 @@ component Waterfall
                                 for wfallRows in [waterfallRows(wfallBase, wfallSibs, wfallRange, format)] key=id
                                   for wfallSight in [wfallSightStopped(wfallBase, wfallFocus.remembered, wfallFocus.lastStop)] key=id
                                     for wfallRow in wfallRows key=wfallRow.value
-                                      WaterfallRowPart(row=wfallRow, stop=wfallSight.stop, prefix=id, template=template, rtl=(direction == "rtl"), cellRow=wfallFocus.cellRow, cellCol=wfallFocus.cellCol, pressed=wfallPressed(wfallRow.value), keyed=wfallKeyed(wfallSight, wfallRow.value), focused=wfallFocused(wfallRow.value, wfallRow.part, wfallRow.last), left=wfallLeft(wfallRow.value, wfallRow.part, wfallRow.last), indicated=wfallIndicated(wfallRow.value))
+                                      WaterfallRowPart(row=wfallRow, stop=wfallSight.stop, prefix=id, template=template, rtl=(direction == "rtl"), cellRow=wfallFocus.cellRow, cellCol=wfallFocus.cellCol, pressed=wfallPressed(wfallRow.value), keyed=wfallKeyed(wfallSight, wfallRow.value), focused=wfallFocused(wfallRow.value, wfallRow.part, wfallRow.last), left=wfallLeft(wfallRow.value), indicated=wfallIndicated(wfallRow.value))
                                     if wfallSight.lostTo != ""
                                       box aria-hidden=true intersect=wfallRecovered(wfallSight.lostTo) width=1 height=1 opacity=0 pointer-events="none"
                                     if wfallFocus.remembered == "" and wfallSight.lostTo == "" and wfallSight.stop != wfallFocus.lastStop

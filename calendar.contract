@@ -1,6 +1,6 @@
 use RovingItem, rovingStop from "./roving.contract"
 use Select, SelectOption from "./select.contract"
-use DateMatcher, addDays, clampDate, dateClampDays, dateDays, dateFirstDay, dateFormat, dateFromDays, dateLastDay, dateGridFrom, dateMod, dateNumber, datePad, dateToDays, daysInMonth, isISODate, isISOMonth, matchesDateOn, monthOf, weekdayNames from "./date.contract"
+use DateMatcher, addDays, clampDate, dateClampDays, dateDays, dateFirstDay, dateFormat, dateFromDays, dateLastDay, dateGridFrom, dateMod, dateNumber, datePad, dateToDays, daysInMonth, isISODate, isISOMonth, matchesDateOn, monthNames, monthOf, weekdayNames, weekdayShortNames from "./date.contract"
 
 shape CalendarLabels
   previous: string
@@ -65,7 +65,7 @@ shape CalendarColumn
   name: string
   label: string
 
-fn calendarLabels(previous: string, next: string, weekdayLabels: string[]): CalendarLabels = CalendarLabels(previous=previous, next=next, weekdays=weekdayNames(), weekdayLabels=weekdayLabels)
+fn calendarLabels(previous: string, next: string, weekdayLabels: string[]): CalendarLabels = CalendarLabels(previous=previous, next=next, weekdays=weekdayNames(), weekdayLabels=(weekdayLabels.length == 0 ? weekdayShortNames() : weekdayLabels))
 fn calendarAt(xs: string[], at: number): string = match xs.at(at) { case some(x) => x, case none => "" }
 fn calendarFirst(xs: string[]): string = calendarAt(xs, 0)
 fn calendarWeekStart(weekStartsOn: number): number = weekStartsOn - weekStartsOn == 0 ? dateMod(floor(weekStartsOn), 7) : 0
@@ -116,7 +116,7 @@ fn calendarMultipleMonthShown(month: string, value: string[], today: string, min
 fn calendarRangeMonthShown(month: string, value: string[], today: string, min: string, max: string): string = calendarMonthShown(month, calendarFirst(calendarRangeValue(value)), today, min, max)
 fn calendarDayFrom(r: CalendarRules, m: CalendarMarks, today: string, stop: string, c: CalendarCell, column: number, selected: bool): CalendarDay = CalendarDay(key=(c.date == "" ? `none-${column}` : c.date), date=c.date, label=(c.date == "" ? "" : formatNumber(dateNumber(c.date.slice(8, 10)), "decimal")), name=(c.date == "" ? "" : formatDate(c.date, 0, "medium")), kind=calendarKind(r, c), stop=(c.date == stop and not c.outside), blocked=(c.oob or c.unavailable), oob=c.oob, selected=selected, today=(today != "" and c.date == today), disabled=(r.disabled or c.oob or c.unavailable or calendarRefused(m, c.date)), band=(selected and m.start != "" and c.date != m.start and c.date != m.end))
 fn calendarViews(r: CalendarRules, m: CalendarMarks, today: string, stop: string, grids: CalendarGridCells[]): CalendarMonthView[] = grids.map(g => CalendarMonthView(offset=g.offset, label=formatDate(`${g.month}-01`, 0, "month-year"), weeks=g.weeks.map((w, i) => CalendarWeek(key=`${i}`, days=w.map((c, j) => calendarDayFrom(r, m, today, stop, c, j, calendarSelected(m, c.date)))))))
-fn calendarColumns(labels: CalendarLabels, weekStartsOn: number): CalendarColumn[] = range(7).map(i => CalendarColumn(weekday=(weekStartsOn + i) % 7, name=calendarAt(labels.weekdays, (weekStartsOn + i) % 7), label=calendarAt(labels.weekdayLabels, (weekStartsOn + i) % 7)))
+fn calendarColumns(labels: CalendarLabels, weekStartsOn: number): CalendarColumn[] = range(7).map(i => CalendarColumn(weekday=(weekStartsOn + i) % 7, name=calendarAt(labels.weekdays.length == 0 ? weekdayNames() : labels.weekdays, (weekStartsOn + i) % 7), label=calendarAt(labels.weekdayLabels.length == 0 ? weekdayShortNames() : labels.weekdayLabels, (weekStartsOn + i) % 7)))
 fn calendarHeading(shown: string, count: number): string = count == 1 ? formatDate(`${shown}-01`, 0, "month-year") : `${formatDate(`${shown}-01`, 0, "month-year")} – ${formatDate(`${calendarMonthAdd(shown, count - 1)}-01`, 0, "month-year")}`
 fn calendarStepTarget(shown: string, count: number, pageBy: string, direction: number): string = calendarMonthAdd(shown, direction * (pageBy == "page" ? count : 1))
 fn calendarStepOff(r: CalendarRules, shown: string, count: number, direction: number): bool = r.disabled or (direction < 0 ? r.min != "" and monthOf(r.min) >= shown : r.max != "" and monthOf(r.max) <= calendarMonthAdd(shown, count - 1))
@@ -145,7 +145,7 @@ fn calendarMarksWith(dates: string[], shown: string[], limits: CalendarMarks): C
 fn calendarRangeMarks(dates: string[], hover: string, limits: CalendarMarks): CalendarMarks = calendarMarksWith(dates, limits.anchor != "" ? calendarPreview(limits.anchor, hover, limits) : dates, limits)
 
 fn calendarMonthOff(month: string, min: string, max: string): bool = (min != "" and month < monthOf(min)) or (max != "" and month > monthOf(max))
-fn calendarMonthOptions(month: string, min: string, max: string, names: string[]): SelectOption[] = range(12).map(i => SelectOption(value=`${i + 1}`, label=calendarAt(names, i), disabled=calendarMonthOff(`${month.slice(0, 4)}-${datePad(i + 1, 2)}`, min, max)))
+fn calendarMonthOptions(month: string, min: string, max: string, names: string[]): SelectOption[] = range(12).map(i => SelectOption(value=`${i + 1}`, label=calendarAt(names.length == 0 ? monthNames() : names, i), disabled=calendarMonthOff(`${month.slice(0, 4)}-${datePad(i + 1, 2)}`, min, max)))
 fn calendarYearsBetween(from: number, to: number): SelectOption[] = range(max(0, to - from + 1)).map(i => SelectOption(value=`${from + i}`, label=`${from + i}`, disabled=false))
 fn calendarYearsAround(year: number, min: string, max: string): SelectOption[] = calendarYearsBetween(min(year, min != "" ? dateNumber(min.slice(0, 4)) : year - 10), max(year, max != "" ? dateNumber(max.slice(0, 4)) : year + 10))
 fn calendarYearOptions(month: string, min: string, max: string): SelectOption[] = calendarYearsAround(dateNumber(month.slice(0, 4)), min, max)

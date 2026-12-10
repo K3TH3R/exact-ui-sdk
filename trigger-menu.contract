@@ -159,7 +159,6 @@ fn triggerPress(v: TriggerView, m: TriggerMemory, key: string): TriggerResult = 
 fn triggerHover(v: TriggerView, m: TriggerMemory, key: string, disabled: bool): TriggerResult = disabled or not m.open or m.highlighted == key ? triggerIdle(m) : TriggerResult(triggerIdle(m), memory=TriggerMemory(m, highlighted=key))
 fn triggerLeave(m: TriggerMemory): TriggerResult = TriggerResult(triggerIdle(m), memory=triggerEnd(m, false))
 fn triggerPlaced(m: TriggerMemory, g: Geometry, f: Geometry): TriggerMemory = g.unavailable or g.provisional or f.unavailable or f.provisional ? TriggerMemory(m, placed=false) : TriggerMemory(m, placed=true, x=g.x - f.x, y=g.y - f.y, h=g.height)
-fn triggerOwnPart(id: string, v: TriggerView, other: string): bool = other == id or other == `${id}-label` or other == `${id}-field` or other == `${id}-content` or other == `${id}-list` or other == `${id}-empty` or (other.startsWith(`${id}-option-`) and v.entries.filter(o => other == `${id}-option-${listboxPart(o.value)}`).length > 0) or (other.startsWith(`${id}-group-`) and v.entries.filter(o => o.group != "" and other == `${id}-group-${listboxPart(o.group)}`).length > 0)
 fn triggerRowsOf(entries: TriggerMenuItem[], highlighted: string): ListboxRow[] = entries.map(o => ListboxRow(value=o.value, label=o.label, disabled=o.disabled, group=o.group, part=listboxPart(o.value), selected=(o.value == highlighted), stop=false))
 
 component TriggerMenu
@@ -184,7 +183,7 @@ component TriggerMenu
   derive optionPrefix = `${id}-option-`
   derive contentId = `${id}-content`
   action commit(tmResult: TriggerResult)
-    if tmResult.place and multiline
+    if tmResult.place
       let tmPlaced = triggerPlaced(tmResult.memory, rangeFrame(id, tmResult.memory.at, tmResult.memory.at), frame(`${id}-field`))
       memory = tmPlaced
       if tmPlaced.open and not tmResult.start.open
@@ -192,7 +191,7 @@ component TriggerMenu
     else
       memory = tmResult.memory
       if tmResult.memory.open and not tmResult.start.open
-        showPopover(contentId, source=(multiline and tmResult.memory.placed ? `${id}-anchor` : `${id}-field`))
+        showPopover(contentId, source=(tmResult.memory.placed ? `${id}-anchor` : `${id}-field`))
     if tmResult.prevent
       preventDefault()
     if tmResult.start.open and not tmResult.memory.open
@@ -235,8 +234,8 @@ component TriggerMenu
   action reposition(tmWidth: number, tmHeight: number)
     if memory.active and memory.open and memory.placed
       memory = triggerPlaced(memory, rangeFrame(id, memory.at, memory.at), frame(`${id}-field`))
-  action left(tmView: TriggerView, tmEvent: FocusEvent)
-    if memory.active and match tmEvent.relatedTarget { case some(tmOther) => not triggerOwnPart(id, tmView, tmOther), case none => true }
+  action left(tmEvent: FocusEvent)
+    if memory.active and not tmEvent.within
       let tmLeft = triggerLeave(memory)
       memory = tmLeft.memory
       if tmLeft.start.open
@@ -245,14 +244,14 @@ component TriggerMenu
   view
     for tmView in [TriggerView(entries=triggerEntries(items, triggers, memory), memory=memory)] key="view"
       for tmRuns in [listboxRunsOf(triggerRowsOf(tmView.entries, memory.highlighted), groups)] key="runs"
-        column id=`${id}-root` testId=`${id}-root` gap=4 min-width=0 focusout=left(tmView)
+        column id=`${id}-root` testId=`${id}-root` gap=4 min-width=0 focusout=left
           Label(id=`${id}-label`, control=id, label=label, disabled=disabled)
           column id=`${id}-field` testId=`${id}-field` min-width=0 position="relative"
             row id=`${id}-anchor` testId=`${id}-anchor` aria-hidden=true position="absolute" left=`${memory.x}px` top=`${memory.y}px` width=1 height=`${memory.h}px` pointer-events="none"
             if multiline
               textarea id=id testId=id resize=reposition scroll=reposition value=value placeholder=placeholder aria-labelledby=`${id}-label` aria-haspopup="listbox" aria-controls=(memory.open ? `${id}-list` : "") aria-activedescendant=(memory.open and memory.navigated and memory.highlighted != "" ? `${optionPrefix}${listboxPart(memory.highlighted)}` : "") disabled=disabled input=typed compositionstart=compStarted compositionend=compEnded selectionchange=moved key=keyed(tmView) min-height="4rem" min-width=0 padding=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8
             else
-              input id=id testId=id role="combobox" value=value placeholder=placeholder autocomplete="off" autocapitalize="none" spellcheck=false aria-labelledby=`${id}-label` aria-expanded=memory.open aria-controls=(memory.open ? `${id}-list` : "") aria-activedescendant=(memory.open and memory.navigated and memory.highlighted != "" ? `${optionPrefix}${listboxPart(memory.highlighted)}` : "") disabled=disabled input=typed compositionstart=compStarted compositionend=compEnded selectionchange=moved key=keyed(tmView) min-width=0 padding=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8
+              input id=id testId=id role="combobox" resize=reposition scroll=reposition value=value placeholder=placeholder autocomplete="off" autocapitalize="none" spellcheck=false aria-labelledby=`${id}-label` aria-expanded=memory.open aria-controls=(memory.open ? `${id}-list` : "") aria-activedescendant=(memory.open and memory.navigated and memory.highlighted != "" ? `${optionPrefix}${listboxPart(memory.highlighted)}` : "") disabled=disabled input=typed compositionstart=compStarted compositionend=compEnded selectionchange=moved key=keyed(tmView) min-width=0 padding=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8
           column id=contentId testId=contentId popover="manual" retainFocus=true position-area=popoverArea("bottom", "start") position-try-fallbacks=popoverFlips("bottom", "start") margin=0 margin-top=popoverMarginTop("bottom", "start", 4) margin-bottom=popoverMarginBottom("bottom", "start", 4) margin-left=popoverMarginLeft("bottom", "start", 4) margin-right=popoverMarginRight("bottom", "start", 4) padding=4 gap=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(12rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))"
             text (memory.open and tmView.entries.length == 0 ? empty : "") id=`${id}-empty` testId=`${id}-empty`
             column id=`${id}-list` testId=`${id}-list` role="listbox" aria-labelledby=`${id}-label` gap=2 overflow-y="auto" max-height="240px"

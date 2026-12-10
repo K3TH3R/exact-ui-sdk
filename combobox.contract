@@ -259,13 +259,8 @@ component Combobox
     if e.pointerType != "touch"
       commit(comboboxHover(settings, options, value, memory, key))
   action left(e: FocusEvent)
-    match e.relatedTarget
-      case some(other)
-        if memory.open and other != id and not other.startsWith(`${id}-`)
-          commit(comboboxLeave(settings, options, value, memory))
-      case none
-        if memory.open
-          commit(comboboxLeave(settings, options, value, memory))
+    if memory.open and not e.within
+      commit(comboboxLeave(settings, options, value, memory))
   action triggered
     commit(comboboxTrigger(settings, options, value, memory, id))
   action triggerKeyed(k: string)

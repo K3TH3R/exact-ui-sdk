@@ -1,4 +1,4 @@
-use colorPi, colorSqrt from "./color-math.contract"
+use colorPi from "./color-math.contract"
 
 shape VelocitySample
   t: number
@@ -56,24 +56,17 @@ fn rubberBandWith(overshoot: number, dimension: number, coefficient: number): nu
 fn sectorOf(dx: number, dy: number, count: number): number = sectorOfWith(dx, dy, count, 18, 0)
 fn sectorOfWith(dx: number, dy: number, count: number, deadZone: number, start: number): number = count < 1 or dx * dx + dy * dy < (deadZone > 0 ? deadZone * deadZone : 0) ? 0 - 1 : round(((((dx == 0 and dy == 0 ? colorPi() : atan2(dx, 0 - dy)) / (2 * colorPi()) - start + 2) % 1)) * count) % count
 
-fn gestureTaylor(r: number): number = 1 + r * (1 + r * (0.5 + r * (0.16666666666666666 + r * (0.041666666666666664 + r * (0.008333333333333333 + r * (0.001388888888888889 + r * (0.0001984126984126984 + r * (0.0000248015873015873 + r * (0.0000027557319223985893 + r * (0.0000002755731922398589 + r * (0.00000002505210838544172 + r * (0.00000000208767569878681 + r * 0.00000000016059043836821613))))))))))))
-fn gestureBit(n: number, place: number, factor: number): number = floor(n / place) % 2 == 1 ? factor : 1
-fn gesturePow128(): number = 18446744073709551616 * 18446744073709551616
-fn gesturePow2Of(n: number): number = gestureBit(n, 1, 2) * gestureBit(n, 2, 4) * gestureBit(n, 4, 16) * gestureBit(n, 8, 256) * gestureBit(n, 16, 65536) * gestureBit(n, 32, 4294967296) * gestureBit(n, 64, 18446744073709551616) * gestureBit(n, 128, gesturePow128()) * gestureBit(n, 256, gesturePow128() * gesturePow128()) * gestureBit(n, 512, gesturePow128() * gesturePow128() * (gesturePow128() * gesturePow128()))
-fn gesturePow2(k: number): number = gesturePow2Signed(k, gesturePow2Of(gestureAbs(k)))
-fn gesturePow2Signed(k: number, p: number): number = k < 0 ? 1 / p : p
-fn gestureExpK(x: number, k: number): number = gestureTaylor((x - k * 0.6931471803691238) - k * 0.00000000019082149292705877) * gesturePow2(min(k, 1023)) * (k > 1023 ? 2 : 1)
-fn gestureExp(x: number): number = x < 0 - 700 ? 0 : gestureExpK(min(x, 710), round(min(x, 710) / 0.6931471805599453))
+fn gestureExp(x: number): number = exp(x)
 
 fn solveSpring(response: number, dampingRatio: number, displacement: number, velocity: number): Spring = springOf((2 * colorPi()) / (response * 1000), dampingRatio, displacement, velocity)
-fn springOf(omega: number, zeta: number, x0: number, v0: number): Spring = springRooted(omega, zeta, x0, v0, colorSqrt(gestureAbs(zeta * zeta - 1)))
+fn springOf(omega: number, zeta: number, x0: number, v0: number): Spring = springRooted(omega, zeta, x0, v0, sqrt(gestureAbs(zeta * zeta - 1)))
 fn springRooted(omega: number, zeta: number, x0: number, v0: number, root: number): Spring = gestureAbs(zeta - 1) < 0.000001 ? springMade("critical", omega, 0, 0, x0, v0 + omega * x0, 0, 0, 0, 0) : zeta < 1 ? springUnder(omega, zeta * omega, omega * root, x0, v0) : springOver(omega, x0, v0, 0 - omega * (zeta - root), 0 - omega * (zeta + root))
 fn springUnder(omega: number, decay: number, damped: number, x0: number, v0: number): Spring = springMade("under", omega, decay, damped, x0, (v0 + decay * x0) / damped, 0, 0, 0, 0)
 fn springOver(omega: number, x0: number, v0: number, slow: number, fast: number): Spring = springOverOf(omega, x0, slow, fast, (v0 - fast * x0) / (slow - fast))
 fn springOverOf(omega: number, x0: number, slow: number, fast: number, slowWeight: number): Spring = springMade("over", omega, 0, 0, x0, 0, slow, fast, slowWeight, x0 - slowWeight)
 fn springMade(kind: string, omega: number, decay: number, damped: number, x0: number, b: number, slow: number, fast: number, slowWeight: number, fastWeight: number): Spring = Spring(kind=kind, omega=omega, decay=decay, damped=damped, x0=x0, b=b, slow=slow, fast=fast, slowWeight=slowWeight, fastWeight=fastWeight)
-fn springDecay(s: Spring, t: number): number = gestureExp(s.kind == "under" ? 0 - s.decay * t : s.kind == "critical" ? 0 - s.omega * t : s.slow * t)
-fn springFast(s: Spring, t: number): number = s.kind == "over" ? gestureExp(s.fast * t) : 0
+fn springDecay(s: Spring, t: number): number = exp(s.kind == "under" ? 0 - s.decay * t : s.kind == "critical" ? 0 - s.omega * t : s.slow * t)
+fn springFast(s: Spring, t: number): number = s.kind == "over" ? exp(s.fast * t) : 0
 fn springPosition(s: Spring, t: number): number = springPositionOf(s, t, springDecay(s, t), springFast(s, t))
 fn springPositionOf(s: Spring, t: number, e: number, f: number): number = s.kind == "under" ? e * (s.x0 * cos(s.damped * t) + s.b * sin(s.damped * t)) : s.kind == "critical" ? e * (s.x0 + s.b * t) : s.slowWeight * e + s.fastWeight * f
 fn springVelocity(s: Spring, t: number): number = springVelocityOf(s, t, springDecay(s, t), springFast(s, t))

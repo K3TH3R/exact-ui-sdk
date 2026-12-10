@@ -1,6 +1,6 @@
 {
   "upstream": "ab55044caee66cc8228fa7ed3525088a1b7b5af7",
-  "exact": "8f8445d72ebc5d9f1839905df033d44c3c05b4ec",
+  "exact": "ff23a49747124aa3a2e780448558cb7df53df5c6",
   "components": {
     "accordion": {
       "implementation": "accordion.contract",
@@ -16615,8 +16615,8 @@
         "Popover stays open on a click on a button inside it that has no ID, and that button's press runs",
         "Popover stays open on a click on an SDK Button inside it whose ID does not start with the popover's, and the Button's press runs",
         "Popover stays open on a click on a link inside it that has no ID, and the click reaches the link",
-        "Popover holding controls without its ID prefix still closes on a click outside, on Shift+Tab past its trigger and on Tab toward one of those controls, which leaves focus on the page",
-        "Popover tapped inside where the tap moves no focus still closes on Tab toward a control without its ID prefix",
+        "Popover holding controls without its ID prefix still closes on a click outside and on Shift+Tab past its trigger, and stays open on Tab toward those controls",
+        "Popover tapped inside where the tap moves no focus stays open on Tab toward a control without its ID prefix",
         "Popover tapped inside where the tap moves no focus closes when a script then moves focus outside it",
         "Popover tapped open on a touch screen stays open on taps on its ID-less button, its SDK Button and its link, each of which the press reaches",
         "Popover closes on a click outside it, and a click on After reaches After and leaves focus there",
@@ -16625,7 +16625,7 @@
         "Popover opened from an action returns focus to the control that opened it when a click on empty space closes it",
         "Popover selects the text of the field it focuses as it opens, so typing replaces it",
         "Popover opened from an action while focus is in a rich-text editor returns focus to the editor on Escape",
-        "Popover stays open when focus moves to an element outside it whose ID starts with its own, until Escape closes it",
+        "Popover closes when focus moves to an element outside it even when that element's ID starts with its own",
         "Popover stays open on an Escape keydown an input method is composing, and closes on the next Escape",
         "Popover stays open when the window loses focus",
         "Popover opens below its trigger 8 px away and keeps its padding, border and visible overflow",
@@ -17633,7 +17633,7 @@
           ],
           "dismissal › clicking outside closes the popover": [
             "Popover closes on a click outside it, and a click on After reaches After and leaves focus there",
-            "Popover holding controls without its ID prefix still closes on a click outside, on Shift+Tab past its trigger and on Tab toward one of those controls, which leaves focus on the page"
+            "Popover holding controls without its ID prefix still closes on a click outside and on Shift+Tab past its trigger, and stays open on Tab toward those controls"
           ],
           "dismissal › clicking inside the popover keeps it open": [
             "Popover stays open when a button inside it is pressed or its title is clicked"
@@ -25637,8 +25637,8 @@
     "token-input": {
       "implementation": "token-input.contract",
       "tests": [
-        "TokenInput editor is a multiline textbox named by its label, with text and each token as one pill named by its label and type",
-        "TokenInput tokens it starts with show their labels once and read as buttons named by label and type",
+        "TokenInput editor is a multiline textbox named by its label, with text and each token as one inline pill",
+        "TokenInput tokens it starts with show their labels once and read inline as text without button roles",
         "TokenInput read-only stays focusable and refuses typing, and a disabled one leaves the Tab order and changes nothing",
         "TokenInput shows its placeholder while empty and reports typing with the input-change reason",
         "TokenInput typing after a token goes after it, and Shift+Enter starts a new line",
@@ -25672,7 +25672,7 @@
         "TokenInputMenu deletion modes find tokens in the value the caller wrote last, not the one typing left",
         "TokenInputMenu read-only opens no list on Control+Space and inserts nothing on Enter, which submits",
         "TokenInput without a menu does not submit on Enter while an input method composes",
-        "TokenInput draws plain text as Markdown, hiding the markers of emphasis and code while the caret is elsewhere, and keeps them in the value",
+        "TokenInput keeps plain text literal without Markdown formatting",
         "TokenInput callers whose actions are named text, key, value, next, item, index, e, id, open, query, sizes, top and left build and hear every callback",
         "TokenInput word deletion after an edit its caller refused works on the text the field shows, with and without a menu",
         "TokenInput a field whose caller loads one prompt of 200 tokens after another takes an edit after each, with and without a menu",
@@ -25782,19 +25782,16 @@
         "tests/specs/token-input.spec.ts": {
           "value › renders text and tokens, each token as one chip": {
             "tests": [
-              "TokenInput editor is a multiline textbox named by its label, with text and each token as one pill named by its label and type"
+              "TokenInput editor is a multiline textbox named by its label, with text and each token as one inline pill"
             ],
             "gap": [
               "a remove button on each token",
               "data attributes"
             ]
           },
-          "value › tokens it starts with show their rendered content once, and read as their label and kind": {
-            "tests": [
-              "TokenInput tokens it starts with show their labels once and read as buttons named by label and type"
-            ],
-            "gap": "tokens read as text, where Exact draws each as a button"
-          },
+          "value › tokens it starts with show their rendered content once, and read as their label and kind": [
+            "TokenInput tokens it starts with show their labels once and read inline as text without button roles"
+          ],
           "value › tokens and their remove parts mark a read-only or disabled input": {
             "tests": [
               "TokenInput read-only stays focusable and refuses typing, and a disabled one leaves the Tab order and changes nothing"
@@ -25926,7 +25923,7 @@
         "tests/docs/token-input.spec.ts": {
           "every token-input example works in react": {
             "tests": [
-              "TokenInput editor is a multiline textbox named by its label, with text and each token as one pill named by its label and type",
+              "TokenInput editor is a multiline textbox named by its label, with text and each token as one inline pill",
               "TokenInputMenu typing @ opens the file list in the field, and Enter inserts the chosen file as a token and a space, the choice heard before the change that inserts it",
               "TokenInput one Backspace after a token removes all of it, and Backspace removes adjacent tokens one by one",
               "TokenInputMenu with tokenDeletion select selects a token on the first Backspace and removes it on the second",
@@ -25947,7 +25944,7 @@
           },
           "every token-input example works in vue": {
             "tests": [
-              "TokenInput editor is a multiline textbox named by its label, with text and each token as one pill named by its label and type",
+              "TokenInput editor is a multiline textbox named by its label, with text and each token as one inline pill",
               "TokenInputMenu typing @ opens the file list in the field, and Enter inserts the chosen file as a token and a space, the choice heard before the change that inserts it",
               "TokenInput one Backspace after a token removes all of it, and Backspace removes adjacent tokens one by one",
               "TokenInputMenu with tokenDeletion select selects a token on the first Backspace and removes it on the second",
@@ -25968,7 +25965,7 @@
           },
           "every token-input example works in web-components": {
             "tests": [
-              "TokenInput editor is a multiline textbox named by its label, with text and each token as one pill named by its label and type",
+              "TokenInput editor is a multiline textbox named by its label, with text and each token as one inline pill",
               "TokenInputMenu typing @ opens the file list in the field, and Enter inserts the chosen file as a token and a space, the choice heard before the change that inserts it",
               "TokenInput one Backspace after a token removes all of it, and Backspace removes adjacent tokens one by one",
               "TokenInputMenu with tokenDeletion select selects a token on the first Backspace and removes it on the second",
@@ -25989,7 +25986,7 @@
           },
           "every token-input example works in svelte": {
             "tests": [
-              "TokenInput editor is a multiline textbox named by its label, with text and each token as one pill named by its label and type",
+              "TokenInput editor is a multiline textbox named by its label, with text and each token as one inline pill",
               "TokenInputMenu typing @ opens the file list in the field, and Enter inserts the chosen file as a token and a space, the choice heard before the change that inserts it",
               "TokenInput one Backspace after a token removes all of it, and Backspace removes adjacent tokens one by one",
               "TokenInputMenu with tokenDeletion select selects a token on the first Backspace and removes it on the second",
@@ -26010,7 +26007,7 @@
           },
           "every token-input example works in solid": {
             "tests": [
-              "TokenInput editor is a multiline textbox named by its label, with text and each token as one pill named by its label and type",
+              "TokenInput editor is a multiline textbox named by its label, with text and each token as one inline pill",
               "TokenInputMenu typing @ opens the file list in the field, and Enter inserts the chosen file as a token and a space, the choice heard before the change that inserts it",
               "TokenInput one Backspace after a token removes all of it, and Backspace removes adjacent tokens one by one",
               "TokenInputMenu with tokenDeletion select selects a token on the first Backspace and removes it on the second",
@@ -33675,7 +33672,7 @@
       "implementation": "gesture.contract",
       "tests": [
         "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus",
-        "Gesture exp stays within 4 units in the last place of Math.exp from -700 to 709.78, is Infinity above it as Math.exp is, and is 0 below -700, over every case in the recorded corpus",
+        "Gesture exp stays within 4 units in the last place of Math.exp across finite values and matches Infinity and 0 over every case in the recorded corpus",
         "Gesture fan control: a slow drag lands on the nearest speed and asks once, and a quick flick of the same length travels farther and settles there by a spring",
         "Gesture fan control: Escape mid-drag puts the thumb back and asks nothing, and a caller that refuses a throw has the thumb settle back on its speed",
         "Gesture inbox: a long pull resists, refreshes once and springs back, and a short pull held still before the release returns without refreshing",
@@ -36787,7 +36784,7 @@
         "Gesture inbox page has no findings, and no layout finding at the largest text size",
         "Gesture reactions page has no findings, and no layout finding at the largest text size",
         "Gesture velocity tracking, its fit, projectDistance, solveSpring, rubberBand and sectorOf answer as upstream's over every case in the recorded corpus",
-        "Gesture exp stays within 4 units in the last place of Math.exp from -700 to 709.78, is Infinity above it as Math.exp is, and is 0 below -700, over every case in the recorded corpus",
+        "Gesture exp stays within 4 units in the last place of Math.exp across finite values and matches Infinity and 0 over every case in the recorded corpus",
         "Gesture fan control: a key the fan acts on goes no further than the fan, and one it leaves reaches the control around it",
         "Gesture two fan controls of different widths each measure their own track, and two inboxes each resist by their own height",
         "Gesture inbox: a list the caller shortens mid-pull resists by its height at each move, so a pull that now shows less than the hold does not refresh",

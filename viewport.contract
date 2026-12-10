@@ -1,5 +1,3 @@
-use gestureExp from "./gesture.contract"
-
 shape Viewport
   x: number
   y: number
@@ -54,7 +52,7 @@ fn viewportRevealIn(v: Viewport, rect: CanvasRect, seen: CanvasRect, pad: number
 fn viewportRevealBy(v: Viewport, dx: number, dy: number): Viewport = dx == 0 and dy == 0 ? v : viewportPanBy(v, dx * v.zoom, dy * v.zoom)
 fn viewportWheelUnit(deltaMode: number, page: number): number = deltaMode == 1 ? 16 : deltaMode == 2 ? page : 1
 fn viewportWheel(v: Viewport, box: ViewportBox, atX: number, atY: number, deltaX: number, deltaY: number, deltaMode: number, zooms: bool, minZoom: number, maxZoom: number): Viewport = viewportWheelBy(v, box, atX, atY, deltaX, deltaY, viewportWheelUnit(deltaMode, box.height), zooms, minZoom, maxZoom)
-fn viewportWheelBy(v: Viewport, box: ViewportBox, atX: number, atY: number, deltaX: number, deltaY: number, unit: number, zooms: bool, minZoom: number, maxZoom: number): Viewport = zooms ? viewportZoomBy(v, box, gestureExp((0 - max(0 - 50, min(50, deltaY * unit))) * 0.01), atX, atY, minZoom, maxZoom) : viewportPanBy(v, (0 - deltaX) * unit, (0 - deltaY) * unit)
+fn viewportWheelBy(v: Viewport, box: ViewportBox, atX: number, atY: number, deltaX: number, deltaY: number, unit: number, zooms: bool, minZoom: number, maxZoom: number): Viewport = zooms ? viewportZoomBy(v, box, exp((0 - max(0 - 50, min(50, deltaY * unit))) * 0.01), atX, atY, minZoom, maxZoom) : viewportPanBy(v, (0 - deltaX) * unit, (0 - deltaY) * unit)
 fn viewportKeyFactor(k: string): number = k == "+" or k == "=" ? 1.25 : k == "-" or k == "_" ? 0.8 : k == "0" ? 0 : 0 - 1
 fn viewportKey(v: Viewport, box: ViewportBox, k: string, modified: bool, minZoom: number, maxZoom: number): ViewportKey = viewportKeyBy(v, box, modified ? 0 - 1 : viewportKeyFactor(k), minZoom, maxZoom)
 fn viewportKeyBy(v: Viewport, box: ViewportBox, factor: number, minZoom: number, maxZoom: number): ViewportKey = factor < 0 ? ViewportKey(handled=false, next=v) : ViewportKey(handled=true, next=viewportZoomToCentre(v, box, factor == 0 ? 1 : v.zoom * factor, minZoom, maxZoom))

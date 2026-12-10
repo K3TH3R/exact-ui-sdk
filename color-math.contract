@@ -82,9 +82,7 @@ fn colorPi(): number = 3.141592653589793
 fn cmUp(s: ColorScaled, below: number, by: number, root: number): ColorScaled = s.x < below ? ColorScaled(x=s.x * by, f=s.f / root) : s
 fn cmDown(s: ColorScaled, atLeast: number, by: number, root: number): ColorScaled = s.x >= atLeast ? ColorScaled(x=s.x / by, f=s.f * root) : s
 fn colorCbrt(x: number): number = cbrt(x)
-fn cmN2(y: number, a: number): number = (y + a / y) / 2
-fn cmSqrtIn(s: ColorScaled): number = cmN2(cmN2(cmN2(cmN2(0.41731 + 0.59016 * s.x, s.x), s.x), s.x), s.x) * s.f
-fn colorSqrt(x: number): number = x <= 0 ? 0 : cmSqrtIn(cmUp(cmUp(cmUp(cmUp(cmUp(cmUp(cmDown(cmDown(cmDown(cmDown(cmDown(ColorScaled(x=x, f=1), 65536, 65536, 256), 256, 256, 16), 16, 16, 4), 4, 4, 2), 1, 4, 2), 0.0000000000000000000542101086242752217, 18446744073709551616, 4294967296), 0.00000000023283064365386963, 4294967296, 65536), 0.0000152587890625, 65536, 256), 0.00390625, 256, 16), 0.0625, 16, 4), 0.25, 4, 2))
+fn colorSqrt(x: number): number = x <= 0 ? 0 : sqrt(x)
 fn cmN5(y: number, a: number): number = y - (y * y * y * y * y - a) / (5 * (y * y * y * y))
 fn cmRoot5In(s: ColorScaled): number = cmN5(cmN5(cmN5(cmN5(cmN5(0.55 + 0.6 * s.x - 0.17 * s.x * s.x, s.x), s.x), s.x), s.x), s.x) * s.f
 fn colorRoot5(x: number): number = x <= 0 ? 0 : cmRoot5In(cmUp(cmUp(cmUp(cmUp(cmDown(cmDown(cmDown(ColorScaled(x=x, f=1), 1024, 1024, 4), 32, 32, 2), 1, 32, 2), 0.0000000000009094947017729282, 1099511627776, 256), 0.00000095367431640625, 1048576, 16), 0.0009765625, 1024, 4), 0.03125, 32, 2))
@@ -97,7 +95,7 @@ fn cmZ12Of(z: number, p: number, z2: number): number = (11 * z + p / (z2 * z2 * 
 fn cmPow512In(s: ColorScaled): number = cmPow512Of(s, s.x * s.x * s.x * s.x * s.x)
 fn cmPow512Of(s: ColorScaled, p: number): number = cmZ12(cmZ12(cmZ12(cmZ12(cmZ12(0.3171 + 1.051 * s.x - 0.3788 * s.x * s.x, p), p), p), p), p) * s.f
 fn colorPow512(x: number): number = cmPow512In(cmUp(cmUp(cmDown(cmDown(cmDown(ColorScaled(x=x, f=1), 1, 4096, 32), 1, 4096, 32), 1, 4096, 32), 0.015625, 64, 5.656854249492381), 0.125, 8, 2.378414230005442))
-fn colorHypot(a: number, b: number, c: number): number = colorSqrt(a * a + b * b + c * c)
+fn colorHypot(a: number, b: number, c: number): number = sqrt(a * a + b * b + c * c)
 
 fn cmLinearSrgbToXyz(v: ColorTriple): ColorTriple = ColorTriple(a=0.4123907992659595 * v.a + 0.35758433938387796 * v.b + 0.1804807884018343 * v.c, b=0.21263900587151036 * v.a + 0.7151686787677559 * v.b + 0.07219231536073371 * v.c, c=0.01933081871559185 * v.a + 0.11919477979462599 * v.b + 0.9505321522496606 * v.c)
 fn cmXyzToLinearSrgb(v: ColorTriple): ColorTriple = ColorTriple(a=3.2409699419045213 * v.a - 1.5373831775700935 * v.b - 0.4986107602930033 * v.c, b=-0.9692436362808798 * v.a + 1.8759675015077206 * v.b + 0.04155505740717561 * v.c, c=0.05563007969699361 * v.a - 0.20397695888897657 * v.b + 1.0569715142428786 * v.c)
@@ -146,7 +144,7 @@ fn cmDown2(c: CssColor, line: string): CssColor = c.space == "lms" or (c.space =
 fn cmRootOf(v: number, lms: bool, scaled: number): number = lms or scaled > cmEpsilon() ? cbrt(lms ? v : scaled) : (cmKappa() * scaled + 16) / 116
 fn cmDown3(c: CssColor, line: string, target: string): CssColor = c.space == "lab-f" ? cmMade("lab", ColorTriple(a=116 * c.b - 16, b=500 * (c.a - c.b), c=200 * (c.b - c.c)), c.alpha) : c.space == "lms-root" ? cmMade("oklab", cmLmsToOklab(cmTriple(c)), c.alpha) : c.space == "srgb" and target == "hsl" ? cmSrgbToHsl(c) : c.space == "srgb" and line.includes(" hsv ") ? cmSrgbToHsv(c) : c
 fn cmDown4(c: CssColor, target: string): CssColor = (c.space == "lab" and target == "lch") or (c.space == "oklab" and target == "oklch") ? cmToPolar(c, target, target == "lch" ? 0.0015 : 0.000004) : c.space == "hsv" and target == "hwb" ? cmHsvToHwb(c) : c
-fn cmToPolar(c: CssColor, space: string, threshold: number): CssColor = cmPolarOf(c, space, threshold, colorSqrt(c.b * c.b + c.c * c.c))
+fn cmToPolar(c: CssColor, space: string, threshold: number): CssColor = cmPolarOf(c, space, threshold, sqrt(c.b * c.b + c.c * c.c))
 fn cmPolarOf(c: CssColor, space: string, threshold: number, chroma: number): CssColor = CssColor(space=space, a=c.a, b=chroma, c=(chroma < threshold ? 0 : colorHue((atan2(c.c, c.b) * 180) / colorPi())), alpha=c.alpha, noneA=false, noneB=false, noneC=(chroma < threshold))
 fn cmSrgbToHsl(c: CssColor): CssColor = cmHslFrom(c, max(max(c.a, c.b), c.c), min(min(c.a, c.b), c.c))
 fn cmHslFrom(c: CssColor, mx: number, mn: number): CssColor = cmHslSat(c, (mx + mn) / 2, mx, mx - mn < 0.0000001, mx - mn < 0.0000001 ? 0 : colorRgbHue(c.a, c.b, c.c, mx, mx - mn))
