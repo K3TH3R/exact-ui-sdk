@@ -154,15 +154,24 @@ component SliderOne
         onCommit(value)
   action keyed(k: string, e: KeyboardEvent)
     if not disabled
-      let target = sliderKey(k, e.shiftKey, direction == "rtl", orientation, value, sliderBetween(none, none, r), r)
-      if target != none
+      if k == "Escape" and dragging
         preventDefault()
-        if not readOnly
-          let next = match target { case some(t) => t, case none => value }
-          if keyStart == none
-            keyStart = some(value)
-          if next != value
-            onChange(next)
+        stopPropagation()
+        dragging = false
+        pointer = 0 - 1
+        swallow = true
+        if origin != value
+          onChange(origin)
+      else
+        let target = sliderKey(k, e.shiftKey, direction == "rtl", orientation, value, sliderBetween(none, none, r), r)
+        if target != none
+          preventDefault()
+          if not readOnly
+            let next = match target { case some(t) => t, case none => value }
+            if keyStart == none
+              keyStart = some(value)
+            if next != value
+              onChange(next)
   action lifted(k: string)
     released()
   action released
@@ -343,16 +352,26 @@ component RangeSliderBody
         onCommit(values)
   action keyed(at: number, k: string, e: KeyboardEvent)
     if not disabled
-      let target = sliderKey(k, e.shiftKey, direction == "rtl", orientation, sliderAt(values, at), sliderThumbBounds(values, at, r), r)
-      if target != none
+      if k == "Escape" and dragging
         preventDefault()
-        if not readOnly
-          let next = sliderMove(values, at, match target { case some(t) => t, case none => sliderAt(values, at) }, r)
-          if keyStart == none
-            keyStart = some(values)
-          if next != values
-            last = at
-            onChange(next)
+        stopPropagation()
+        dragging = false
+        pointer = 0 - 1
+        index = 0
+        swallow = true
+        if origin != values
+          onChange(origin)
+      else
+        let target = sliderKey(k, e.shiftKey, direction == "rtl", orientation, sliderAt(values, at), sliderThumbBounds(values, at, r), r)
+        if target != none
+          preventDefault()
+          if not readOnly
+            let next = sliderMove(values, at, match target { case some(t) => t, case none => sliderAt(values, at) }, r)
+            if keyStart == none
+              keyStart = some(values)
+            if next != values
+              last = at
+              onChange(next)
   action lifted(k: string)
     released()
   action released

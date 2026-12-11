@@ -237,6 +237,9 @@ component CalendarFrame
       focus(calendarDayId(id, to))
   action hovering(date: string, on: bool)
     onEvent("hover", date, "", on)
+  action gridHover(stop: string, on: bool)
+    if not on
+      onEvent("hover", stop, "", true)
   action held(prevent: bool, e: PointerEvent)
     if prevent
       preventDefault()
@@ -254,7 +257,7 @@ component CalendarFrame
         for grids in [calendarGrids(shown, count, start, rules, fixedWeeks, showOutsideDays)] key="grids"
           for stop in [calendarStopOf(rules, calendarCellsOf(grids), marks.dates, today, shown, remembered)] key="stop"
             for view in calendarViews(rules, marks, today, stop, grids) key=`${view.offset}`
-              column role="grid" id=`${id}-grid-${view.offset}` testId=`${id}-grid-${view.offset}` aria-label=view.label aria-multiselectable=(multiple ? some(true) : none) aria-readonly=(rules.readOnly ? some(true) : none) aria-disabled=rules.disabled gap=2 min-width=0 width="19em" max-width="100%" font-size="min(-exact-subheadline, 31px)"
+              column role="grid" id=`${id}-grid-${view.offset}` testId=`${id}-grid-${view.offset}` aria-label=view.label aria-multiselectable=(multiple ? some(true) : none) aria-readonly=(rules.readOnly ? some(true) : none) aria-disabled=rules.disabled hover=gridHover(stop) gap=2 min-width=0 width="19em" max-width="100%" font-size="min(-exact-subheadline, 31px)"
                 row role="row" gap=2 width="100%"
                   for column in calendarColumns(labels, start) key=`${column.weekday}`
                     text column.label role="columnheader" aria-label=column.name testId=`${id}-weekday-${view.offset}-${column.weekday}` flex-grow=1 flex-shrink=1 flex-basis=0 min-width=0 max-width="2.5em" text-align="center" color="-exact-secondary-label" font-size="min(-exact-footnote, 20px)"

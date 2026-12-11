@@ -797,7 +797,7 @@ export default [
     },
   },
   {
-    name: 'Slider a drag released on its control presses nothing around it, while a press without a drag, the next click and a drag released outside the slider do',
+    name: 'Slider a drag released on its control or outside it presses nothing around it, while a press without a drag does',
     async run(s) {
       await s.tap('page-slider-card');
       const width = await trackSize(s, 'volume-track');
@@ -812,7 +812,7 @@ export default [
       const from = await center(s, VOLUME);
       const card = await s.boxOf('card');
       await drag(s, from, [width * 0.1, card.y + card.height - 4 - from[1]], 4);
-      s.equal([await now(s, VOLUME), await s.text('opens')], ['35', '3'], 'Volume and the card\'s presses after a drag released on the card below the slider, which still presses it');
+      s.equal([await now(s, VOLUME), await s.text('opens')], ['35', '2'], 'Volume and the card\'s presses after a drag released on the card below the slider');
     },
   },
   {
