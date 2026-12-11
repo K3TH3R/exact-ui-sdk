@@ -10,6 +10,13 @@ if (!['--check', '--write'].includes(mode)) {
 const dir = import.meta.dirname;
 const pins = JSON.parse(readFileSync(join(dir, 'compatibility.json'), 'utf8'));
 const source = 'https://github.com/vercel-labs/ui/blob/' + pins.upstream + '/';
+
+// A field a person types into is edged in -exact-system-gray, which keeps 3:1 against the page in
+// both schemes; the hairline -exact-separator is for dividers and the edges of panels.
+const faintFields = readdirSync(dir).filter((file) => file.endsWith('.contract')).flatMap((file) =>
+  readFileSync(join(dir, file), 'utf8').split('\n').flatMap((line, at) =>
+    /^\s*(input|textarea)\s/.test(line) && /border[a-z-]*-color=/.test(line) && line.includes('"-exact-separator"') ? [`${file}:${at + 1}`] : []));
+if (faintFields.length) throw new Error(`a text field is edged in -exact-separator, which is under 3:1 against the page; use -exact-system-gray: ${faintFields.join(', ')}`);
 const docs = 'apps/docs/content/docs/';
 const componentDir = docs + 'react/components';
 const snapshot = join(dir, 'upstream-inventory.json');

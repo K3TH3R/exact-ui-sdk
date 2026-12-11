@@ -38,4 +38,5 @@ EXACT=.exact/checkout npm run test:web
 
 - **Upstream requests**: Gaps waiting on changes in `expo/exact` are tracked in [exact-requests.md](exact-requests.md). Before implementing a heavy workaround, check whether an upstream Exact primitive already landed or is tracked there.
 - **Port parity**: Aim for parity on realistic supported inputs that Exact's runtime can provide. Document platform gaps concisely in the component's `Not implemented in ...` list in `README.md` and map them in `compatibility.json`.
+- **Edges**: A control a person types into or toggles (a text field, a code slot, a drop zone, a drawn checkbox) is edged in `-exact-system-gray`, which keeps at least 3:1 against the page in both schemes. `-exact-separator` is a hairline for dividers and the edges of panels, popups and cards; as a field's only boundary it is under 3:1. `npm run catalog:check` refuses an `input` or `textarea` edged in it.
 - **Catalog & snippets**: After changing any `.contract` example, `README.md`, or `compatibility.json`, run `npm run catalog:update` and verify `npm run catalog:check` passes.
