@@ -118,7 +118,7 @@ export default [
       const runs = heard.filter(([text], index) => index === 0 || text !== heard[index - 1][0]);
       equal(runs.map(([text]) => text), ['Copied', '', 'Copied'], 'every text the polite region held after Copy twice');
       const written = runs.filter(([text]) => text === 'Copied').map(([, at]) => at);
-      equal(written, pressed.map((at) => frameAtOrAfter(at + 100)), `the page times each Copied was written, for presses at ${pressed.join(' and ')} ms: the first 16 ms frame from 100 ms after each press`);
+      equal(written, pressed.map((at) => at + 100), `the page times each Copied was written, for presses at ${pressed.join(' and ')} ms: 100 ms after each press`);
       equal(runs[1][1] - pressed[1], 0, 'the ms from the second press to the region emptying');
     },
   },

@@ -7,33 +7,36 @@ shape HoverCards
   hover: string
   hoverTrigger: string
   hoverAt: number
+  hoverDelay: number
   focus: string
   focusTrigger: string
   focusAt: number
+  focusDelay: number
   closeAt: number
+  closeDelay: number
   inside: string
   touched: string
   touchedAt: number
   pressed: string
   returned: string
 
-fn hoverCards(): HoverCards = HoverCards(open="", trigger="", by="", hover="", hoverTrigger="", hoverAt=0, focus="", focusTrigger="", focusAt=0, closeAt=-1, inside="", touched="", touchedAt=0, pressed="", returned="")
-fn hoverCardOpened(t: HoverCards, open: string, trigger: string, by: string, closeAt: number, inside: string): HoverCards = HoverCards(open=open, trigger=trigger, by=by, hover=t.hover, hoverTrigger=t.hoverTrigger, hoverAt=t.hoverAt, focus=t.focus, focusTrigger=t.focusTrigger, focusAt=t.focusAt, closeAt=closeAt, inside=inside, touched=t.touched, touchedAt=t.touchedAt, pressed=t.pressed, returned=t.returned)
-fn hoverCardHoverWait(t: HoverCards, id: string, trigger: string, at: number): HoverCards = HoverCards(open=t.open, trigger=t.trigger, by=t.by, hover=id, hoverTrigger=trigger, hoverAt=at, focus=t.focus, focusTrigger=t.focusTrigger, focusAt=t.focusAt, closeAt=t.closeAt, inside=t.inside, touched=t.touched, touchedAt=t.touchedAt, pressed=t.pressed, returned=t.returned)
-fn hoverCardFocusWait(t: HoverCards, id: string, trigger: string, at: number): HoverCards = HoverCards(open=t.open, trigger=t.trigger, by=t.by, hover=t.hover, hoverTrigger=t.hoverTrigger, hoverAt=t.hoverAt, focus=id, focusTrigger=trigger, focusAt=at, closeAt=t.closeAt, inside=t.inside, touched=t.touched, touchedAt=t.touchedAt, pressed=t.pressed, returned=t.returned)
-fn hoverCardMarks(t: HoverCards, touched: string, touchedAt: number, pressed: string, returned: string): HoverCards = HoverCards(open=t.open, trigger=t.trigger, by=t.by, hover=t.hover, hoverTrigger=t.hoverTrigger, hoverAt=t.hoverAt, focus=t.focus, focusTrigger=t.focusTrigger, focusAt=t.focusAt, closeAt=t.closeAt, inside=t.inside, touched=touched, touchedAt=touchedAt, pressed=pressed, returned=returned)
-fn hoverCardForgetHover(t: HoverCards, id: string): HoverCards = t.hover == id ? hoverCardHoverWait(t, "", "", 0) : t
-fn hoverCardForgetFocus(t: HoverCards, id: string): HoverCards = t.focus == id ? hoverCardFocusWait(t, "", "", 0) : t
-fn hoverCardShow(t: HoverCards, id: string, trigger: string, by: string): HoverCards = hoverCardOpened(hoverCardForgetFocus(hoverCardForgetHover(t, id), id), id, trigger, by, -1, (t.open == id ? t.inside : ""))
-fn hoverCardShut(t: HoverCards): HoverCards = t.open == "" ? t : hoverCardOpened(t, "", "", "", -1, "")
-fn hoverCardCloseAt(t: HoverCards, at: number): HoverCards = hoverCardOpened(t, t.open, t.trigger, t.by, at, t.inside)
-fn hoverCardEnter(t: HoverCards, id: string, trigger: string, delay: number, now: number): HoverCards = (t.touched == id and now < t.touchedAt + 1000) ? t : t.open == id ? hoverCardCloseAt(t, -1) : (t.hover == id or t.focus == id) ? t : delay <= 0 ? hoverCardShow(t, id, trigger, "hover") : hoverCardHoverWait(t, id, trigger, now + delay)
+fn hoverCards(): HoverCards = HoverCards(open="", trigger="", by="", hover="", hoverTrigger="", hoverAt=0, hoverDelay=0, focus="", focusTrigger="", focusAt=0, focusDelay=0, closeAt=-1, closeDelay=0, inside="", touched="", touchedAt=0, pressed="", returned="")
+fn hoverCardOpened(t: HoverCards, open: string, trigger: string, by: string, closeAt: number, closeDelay: number, inside: string): HoverCards = HoverCards(open=open, trigger=trigger, by=by, hover=t.hover, hoverTrigger=t.hoverTrigger, hoverAt=t.hoverAt, hoverDelay=t.hoverDelay, focus=t.focus, focusTrigger=t.focusTrigger, focusAt=t.focusAt, focusDelay=t.focusDelay, closeAt=closeAt, closeDelay=closeDelay, inside=inside, touched=t.touched, touchedAt=t.touchedAt, pressed=t.pressed, returned=t.returned)
+fn hoverCardHoverWait(t: HoverCards, id: string, trigger: string, at: number, delay: number): HoverCards = HoverCards(open=t.open, trigger=t.trigger, by=t.by, hover=id, hoverTrigger=trigger, hoverAt=at, hoverDelay=delay, focus=t.focus, focusTrigger=t.focusTrigger, focusAt=t.focusAt, focusDelay=t.focusDelay, closeAt=t.closeAt, closeDelay=t.closeDelay, inside=t.inside, touched=t.touched, touchedAt=t.touchedAt, pressed=t.pressed, returned=t.returned)
+fn hoverCardFocusWait(t: HoverCards, id: string, trigger: string, at: number, delay: number): HoverCards = HoverCards(open=t.open, trigger=t.trigger, by=t.by, hover=t.hover, hoverTrigger=t.hoverTrigger, hoverAt=t.hoverAt, hoverDelay=t.hoverDelay, focus=id, focusTrigger=trigger, focusAt=at, focusDelay=delay, closeAt=t.closeAt, closeDelay=t.closeDelay, inside=t.inside, touched=t.touched, touchedAt=t.touchedAt, pressed=t.pressed, returned=t.returned)
+fn hoverCardMarks(t: HoverCards, touched: string, touchedAt: number, pressed: string, returned: string): HoverCards = HoverCards(open=t.open, trigger=t.trigger, by=t.by, hover=t.hover, hoverTrigger=t.hoverTrigger, hoverAt=t.hoverAt, hoverDelay=t.hoverDelay, focus=t.focus, focusTrigger=t.focusTrigger, focusAt=t.focusAt, focusDelay=t.focusDelay, closeAt=t.closeAt, closeDelay=t.closeDelay, inside=t.inside, touched=touched, touchedAt=touchedAt, pressed=pressed, returned=returned)
+fn hoverCardForgetHover(t: HoverCards, id: string): HoverCards = t.hover == id ? hoverCardHoverWait(t, "", "", 0, 0) : t
+fn hoverCardForgetFocus(t: HoverCards, id: string): HoverCards = t.focus == id ? hoverCardFocusWait(t, "", "", 0, 0) : t
+fn hoverCardShow(t: HoverCards, id: string, trigger: string, by: string): HoverCards = hoverCardOpened(hoverCardForgetFocus(hoverCardForgetHover(t, id), id), id, trigger, by, -1, 0, (t.open == id ? t.inside : ""))
+fn hoverCardShut(t: HoverCards): HoverCards = t.open == "" ? t : hoverCardOpened(t, "", "", "", -1, 0, "")
+fn hoverCardCloseAt(t: HoverCards, at: number, delay: number): HoverCards = hoverCardOpened(t, t.open, t.trigger, t.by, at, delay, t.inside)
+fn hoverCardEnter(t: HoverCards, id: string, trigger: string, delay: number, now: number): HoverCards = (t.touched == id and now < t.touchedAt + 1000) ? t : t.open == id ? hoverCardCloseAt(t, -1, 0) : (t.hover == id or t.focus == id) ? t : delay <= 0 ? hoverCardShow(t, id, trigger, "hover") : hoverCardHoverWait(t, id, trigger, now + delay, delay)
 fn hoverCardLeave(t: HoverCards, id: string, closeDelay: number, now: number): HoverCards = hoverCardLeft(hoverCardForgetHover(t, id), id, closeDelay, now)
-fn hoverCardLeft(t: HoverCards, id: string, closeDelay: number, now: number): HoverCards = t.open != id or t.by != "hover" ? t : hoverCardCloseAt(t, now + max(closeDelay, 0))
+fn hoverCardLeft(t: HoverCards, id: string, closeDelay: number, now: number): HoverCards = t.open != id or t.by != "hover" ? t : hoverCardCloseAt(t, now + max(closeDelay, 0), max(closeDelay, 0))
 fn hoverCardHover(t: HoverCards, id: string, trigger: string, over: bool, delay: number, closeDelay: number, now: number): HoverCards = over ? hoverCardEnter(t, id, trigger, delay, now) : hoverCardLeave(t, id, closeDelay, now)
-fn hoverCardCardHover(t: HoverCards, id: string, over: bool, closeDelay: number, now: number): HoverCards = over ? (t.open == id ? hoverCardCloseAt(t, -1) : t) : hoverCardLeave(t, id, closeDelay, now)
-fn hoverCardFocus(t: HoverCards, id: string, trigger: string, delay: number, now: number): HoverCards = t.returned == id ? hoverCardMarks(t, t.touched, t.touchedAt, t.pressed, "") : t.open == id ? (t.closeAt >= 0 ? hoverCardShow(t, id, trigger, "focus") : t) : delay <= 0 ? hoverCardShow(t, id, trigger, "focus") : hoverCardFocusWait(t, id, trigger, now + delay)
-fn hoverCardInside(t: HoverCards, id: string, inside: bool): HoverCards = t.open != id ? t : hoverCardOpened(t, t.open, t.trigger, t.by, t.closeAt, (inside ? id : ""))
+fn hoverCardCardHover(t: HoverCards, id: string, over: bool, closeDelay: number, now: number): HoverCards = over ? (t.open == id ? hoverCardCloseAt(t, -1, 0) : t) : hoverCardLeave(t, id, closeDelay, now)
+fn hoverCardFocus(t: HoverCards, id: string, trigger: string, delay: number, now: number): HoverCards = t.returned == id ? hoverCardMarks(t, t.touched, t.touchedAt, t.pressed, "") : t.open == id ? (t.closeAt >= 0 ? hoverCardShow(t, id, trigger, "focus") : t) : delay <= 0 ? hoverCardShow(t, id, trigger, "focus") : hoverCardFocusWait(t, id, trigger, now + delay, delay)
+fn hoverCardInside(t: HoverCards, id: string, inside: bool): HoverCards = t.open != id ? t : hoverCardOpened(t, t.open, t.trigger, t.by, t.closeAt, t.closeDelay, (inside ? id : ""))
 fn hoverCardBlur(t: HoverCards, id: string): HoverCards = t.open == id and (t.by != "hover" or t.inside == id) ? hoverCardShut(hoverCardForgetFocus(t, id)) : hoverCardForgetFocus(t, id)
 fn hoverCardClose(t: HoverCards, id: string): HoverCards = hoverCardForgetFocus(hoverCardForgetHover((t.open == id ? hoverCardShut(t) : t), id), id)
 fn hoverCardEscape(t: HoverCards, id: string): HoverCards = t.inside == id ? hoverCardMarks(hoverCardClose(t, id), t.touched, t.touchedAt, t.pressed, id) : hoverCardClose(t, id)
@@ -46,9 +49,12 @@ fn hoverCardFocusDue(t: HoverCards, now: number): bool = t.focus != "" and now >
 fn hoverCardDue(t: HoverCards, now: number): bool = hoverCardClosing(t, now) or hoverCardHoverDue(t, now) or hoverCardFocusDue(t, now)
 fn hoverCardRunning(t: HoverCards): bool = t.hover != "" or t.focus != "" or (t.open != "" and t.closeAt >= 0)
 fn hoverCardFirst(t: HoverCards, now: number): string = hoverCardClosing(t, now) and (not hoverCardHoverDue(t, now) or t.closeAt <= t.hoverAt) and (not hoverCardFocusDue(t, now) or t.closeAt <= t.focusAt) ? "close" : hoverCardHoverDue(t, now) and (not hoverCardFocusDue(t, now) or t.hoverAt <= t.focusAt) ? "hover" : hoverCardFocusDue(t, now) ? "focus" : ""
-fn hoverCardFireAs(t: HoverCards, kind: string): HoverCards = kind == "close" ? (t.inside == t.open ? hoverCardCloseAt(t, -1) : hoverCardShut(t)) : kind == "hover" ? hoverCardShow(t, t.hover, t.hoverTrigger, "hover") : kind == "focus" ? hoverCardShow(t, t.focus, t.focusTrigger, "focus") : t
+fn hoverCardFireAs(t: HoverCards, kind: string): HoverCards = kind == "close" ? (t.inside == t.open ? hoverCardCloseAt(t, -1, 0) : hoverCardShut(t)) : kind == "hover" ? hoverCardShow(t, t.hover, t.hoverTrigger, "hover") : kind == "focus" ? hoverCardShow(t, t.focus, t.focusTrigger, "focus") : t
 fn hoverCardFire(t: HoverCards, now: number): HoverCards = hoverCardFireAs(t, hoverCardFirst(t, now))
 fn hoverCardTick(t: HoverCards, now: number): HoverCards = hoverCardFire(hoverCardFire(hoverCardFire(t, now), now), now)
+
+keyframes hoverCardOut
+  to opacity=0 scale=0.98
 
 component HoverCard
   props
@@ -114,7 +120,7 @@ component HoverCard
     row testId=id focusin=entered focusout=left keycapture=keys
       link id=`${id}-trigger` testId=`${id}-trigger` href=href hover=hoveredLink pointerdown=downLink
         text label
-      column id=`${id}-content` testId=`${id}-content` popover="manual" hover=hoveredCard pointerdown=downCard position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) margin=0 margin-top=(side == "left" or side == "right" ? (align == "start" ? 0 : 8) : 0) margin-bottom=(side == "left" or side == "right" ? (align == "end" ? 0 : 8) : 0) margin-left=(side == "left" or side == "right" ? 0 : (align == "start" ? 0 : 8)) margin-right=(side == "left" or side == "right" ? 0 : (align == "end" ? 0 : 8)) padding-top=(side == "left" or side == "right" ? 0 : sideOffset) padding-bottom=(side == "left" or side == "right" ? 0 : sideOffset) padding-left=(side == "left" or side == "right" ? sideOffset : 0) padding-right=(side == "left" or side == "right" ? sideOffset : 0) border-width=0 background-color="transparent" overflow="visible"
+      column id=`${id}-content` testId=`${id}-content` popover="manual" hover=hoveredCard pointerdown=downCard position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) -exact-exit-animation="hoverCardOut 100ms ease-in both" margin=0 margin-top=(side == "left" or side == "right" ? (align == "start" ? 0 : 8) : 0) margin-bottom=(side == "left" or side == "right" ? (align == "end" ? 0 : 8) : 0) margin-left=(side == "left" or side == "right" ? 0 : (align == "start" ? 0 : 8)) margin-right=(side == "left" or side == "right" ? 0 : (align == "end" ? 0 : 8)) padding-top=(side == "left" or side == "right" ? 0 : sideOffset) padding-bottom=(side == "left" or side == "right" ? 0 : sideOffset) padding-left=(side == "left" or side == "right" ? sideOffset : 0) padding-right=(side == "left" or side == "right" ? sideOffset : 0) border-width=0 background-color="transparent" overflow="visible"
         column testId=`${id}-card` padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" min-width="min(11rem, calc(100vw - 16px))" max-width="min(20rem, calc(100vw - 16px))" align-items="stretch"
           children
         if hoverCards.open == id
@@ -125,17 +131,43 @@ component HoverCardGroup
     hoverCards: HoverCards
     onChange: action
   state shown = ""
+  state mountHoverKey = ""
+  state mountHoverLeft = 0
+  state mountFocusKey = ""
+  state mountFocusLeft = 0
+  state mountCloseKey = ""
+  state mountCloseLeft = 0
   action tick
     if hoverCardDue(hoverCards, performanceNow())
       onChange(hoverCardTick(hoverCards, performanceNow()))
+  action onMount
+    let now = performanceNow()
+    if hoverCardDue(hoverCards, now)
+      onChange(hoverCardTick(hoverCards, now))
+    else
+      if hoverCards.hover != ""
+        mountHoverKey = `${hoverCards.hover}:${hoverCards.hoverAt}`
+        mountHoverLeft = max(1, ceil(hoverCards.hoverAt - now))
+      if hoverCards.focus != ""
+        mountFocusKey = `${hoverCards.focus}:${hoverCards.focusAt}`
+        mountFocusLeft = max(1, ceil(hoverCards.focusAt - now))
+      if hoverCards.open != "" and hoverCards.closeAt >= 0
+        mountCloseKey = `${hoverCards.open}:${hoverCards.closeAt}`
+        mountCloseLeft = max(1, ceil(hoverCards.closeAt - now))
   action place
     if shown != "" and shown != hoverCards.open
       hidePopover(`${shown}-content`)
     if hoverCards.open != ""
       showPopover(`${hoverCards.open}-content`, source=hoverCards.trigger)
     shown = hoverCards.open
-  task clock when hoverCardRunning(hoverCards)
-    every(frame, tick)
+  task mounted key=true
+    change(onMount)
+  task hoverClock when hoverCards.hover != "" key=`${hoverCards.hover}:${hoverCards.hoverAt}:${mountHoverKey == `${hoverCards.hover}:${hoverCards.hoverAt}` ? mountHoverLeft : hoverCards.hoverDelay}`
+    after(max(1, ceil(mountHoverKey == `${hoverCards.hover}:${hoverCards.hoverAt}` ? mountHoverLeft : hoverCards.hoverDelay)), tick)
+  task focusClock when hoverCards.focus != "" key=`${hoverCards.focus}:${hoverCards.focusAt}:${mountFocusKey == `${hoverCards.focus}:${hoverCards.focusAt}` ? mountFocusLeft : hoverCards.focusDelay}`
+    after(max(1, ceil(mountFocusKey == `${hoverCards.focus}:${hoverCards.focusAt}` ? mountFocusLeft : hoverCards.focusDelay)), tick)
+  task closeClock when hoverCards.open != "" and hoverCards.closeAt >= 0 key=`${hoverCards.open}:${hoverCards.closeAt}:${mountCloseKey == `${hoverCards.open}:${hoverCards.closeAt}` ? mountCloseLeft : hoverCards.closeDelay}`
+    after(max(1, ceil(mountCloseKey == `${hoverCards.open}:${hoverCards.closeAt}` ? mountCloseLeft : hoverCards.closeDelay)), tick)
   task placement key=hoverCards.open
     change(place)
   view

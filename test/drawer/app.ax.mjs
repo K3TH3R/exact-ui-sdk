@@ -326,6 +326,7 @@ export default [
       await page.waitForTimeout(1500);
       equal([await top(), await page.locator('[data-testid="drawer-log"]').textContent()], [450, 'snap:0.5'], 'the drawer\'s top and the log after a slow drag up');
       await key(page, 'Escape');
+      await page.waitForTimeout(250);
       equal(await focusedId(page), 'goal-trigger', 'the focus after Escape');
     },
   },

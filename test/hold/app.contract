@@ -121,9 +121,10 @@ component RepeatButton
   state rbRep = repeatIdle()
   state rbReleased = false
   action rbDown(e: PointerEvent)
-    let rbF = frame(id)
-    rbStepped(repeatDown(rbRep, e.button, e.pointerId, e.pointerType, e.clientX, e.clientY, performanceNow(), not disabled, holdBounds(rbF.x, rbF.y, rbF.width, rbF.height)))
-    rbReleased = false
+    if e.isPrimary
+      let rbF = frame(id)
+      rbStepped(repeatDown(rbRep, e.button, e.pointerId, e.pointerType, e.clientX, e.clientY, performanceNow(), not disabled, holdBounds(rbF.x, rbF.y, rbF.width, rbF.height)))
+      rbReleased = false
   action rbMoved(e: PointerEvent)
     rbStepped(repeatMove(rbRep, e.pointerId, e.pointerType, e.buttons, e.clientX, e.clientY, not disabled))
   action rbLifted(e: PointerEvent)
@@ -165,8 +166,11 @@ component RepeatButton
     if disabled and rbSt.effect == "end"
       rbRep = rbSt.state
       onEnd(rbSt.count, rbSt.input)
-  task rbRun when holdTicking(rbRep.hold)
-    every(frame, rbTicked)
+  derive rbPending = match rbRep.hold.press { case some(p) => not p.stopped, case none => false }
+  derive rbKey = match rbRep.hold.press { case some(p) => `${p.since}:${p.count}`, case none => "" }
+  derive rbMs = match rbRep.hold.press { case some(p) => p.count == 0 ? delay : interval, case none => delay }
+  task rbRun when rbPending key=rbKey
+    after(max(1, ceil(rbMs)), rbTicked)
   task rbExpire when rbReleased and (rbRep.pressed or holdSwallows(rbRep.hold))
     after(1, rbForget)
   task rbAway when holdTicking(rbRep.hold) and not rbPage.hasFocus
