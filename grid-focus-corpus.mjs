@@ -3,8 +3,8 @@ import { corpusArgs, seeded, upstreamTree, writeCorpus } from './upstream-source
 const { mode, checkout } = corpusArgs('grid-focus-corpus.mjs');
 const { pins, src, done } = upstreamTree('grid-focus', checkout);
 let rtl = false;
-globalThis.window = {};
-globalThis.document = {};
+globalThis.window = { addEventListener() {}, removeEventListener() {} };
+globalThis.document = { addEventListener() {}, removeEventListener() {} };
 globalThis.Element = class {};
 globalThis.getComputedStyle = () => ({ direction: rtl ? 'rtl' : 'ltr' });
 globalThis.queueMicrotask = () => {};

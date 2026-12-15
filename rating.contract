@@ -32,6 +32,9 @@ fn ratingClick(value: option<number>, score: number, deselectable: bool): option
 fn ratingRoving(scores: number[], value: option<number>, disabled: bool): RovingItem[] = scores.map(s => RovingItem(key=`${s}`, disabled=disabled, focusable=not disabled, preferred=(value == some(s))))
 fn ratingArrow(k: string): bool = k == "ArrowUp" or k == "ArrowDown" or k == "ArrowLeft" or k == "ArrowRight"
 fn ratingTo(scores: number[], value: option<number>, disabled: bool, from: string, k: string, rtl: bool, loop: bool): string = ratingArrow(k) ? rovingKey(ratingRoving(scores, value, disabled), from, k, "both", rtl, loop, false, false) : ""
+fn ratingAbs(n: number): number = n < 0 ? 0 - n : n
+fn ratingSnap(score: number, step: number): number = ratingNumber((round(score * ratingParts(step)) / ratingParts(step)).toFixed(4))
+fn ratingValid(score: number, max: number, step: number): option<number> = score - score == 0 and ratingAbs(ratingSnap(score, step) - score) < 0.0001 and ratingSnap(score, step) >= 0 and ratingSnap(score, step) <= ratingCount(max) ? some(ratingSnap(score, step)) : none
 fn ratingStars(max: number, step: number, value: option<number>, highlighted: option<number>, labels: string[], stop: string): RatingStar[] = range(ratingCount(max)).map(i => RatingStar(index=i + 1, fill=ratingFill(ratingShown(value, highlighted), i + 1), checked=ratingChecked(value, i + 1), highlighted=ratingHighlighted(highlighted, i + 1), radios=ratingItemValues(i + 1, step).map((s, p) => RatingRadio(score=s, key=`${s}`, part=p, parts=ratingParts(step), label=ratingLabel(labels, i * ratingParts(step) + p, s), checked=(value == some(s)), stop=(`${s}` == stop)))))
 
 component Rating
@@ -49,7 +52,27 @@ component Rating
     labels: string[]
     valueLabel: string
     onValueChange: action
+  view
+    RatingControl(id=id, label=label, value=value, max=max, step=step, deselectable=deselectable, disabled=disabled, readOnly=readOnly, loop=loop, previewOnHover=true, direction=direction, labels=labels, valueLabel=valueLabel, onValueChange=onValueChange)
+
+component RatingControl
+  props
+    id: string
+    label: string
+    value: option<number>
+    max: number
+    step: number
+    deselectable: bool
+    disabled: bool
+    readOnly: bool
+    loop: bool
+    previewOnHover: bool
+    direction: enum<"ltr", "rtl">
+    labels: string[]
+    valueLabel: string
+    onValueChange: action
   state highlighted: option<number> = none
+  state focused = ""
   action pressed(score: number)
     if not disabled and not readOnly
       let next = ratingClick(value, score, deselectable)
@@ -58,8 +81,13 @@ component Rating
   action held(e: PointerEvent)
     if disabled
       preventDefault()
+  action gained(key: string)
+    focused = key
+  action lost(key: string)
+    if focused == key
+      focused = ""
   action hovered(e: PointerEvent)
-    if e.pointerType != "touch" and not disabled and not readOnly
+    if previewOnHover and e.pointerType != "touch" and not disabled and not readOnly
       let over = ratingOver(elementFromPoint(e.clientX, e.clientY), id, highlighted)
       if over != highlighted
         highlighted = over
@@ -79,12 +107,12 @@ component Rating
             onValueChange(some(ratingNumber(to)))
   view
     row id=id testId=id role=(readOnly ? "img" : "radiogroup") aria-label=(readOnly ? (valueLabel != "" ? valueLabel : ratingDefaultLabel(match value { case some(v) => v, case none => 0 })) : label) aria-disabled=(disabled and not readOnly) hover=left gap=2 opacity=(disabled and not readOnly ? 0.5 : 1)
-      for star in ratingStars(max, step, value, readOnly ? none : highlighted, readOnly ? [] : labels, readOnly ? "" : rovingStop(ratingRoving(ratingScores(max, step), value, disabled), "")) key=star.index
+      for star in ratingStars(max, step, value, readOnly or not previewOnHover ? none : highlighted, readOnly ? [] : labels, readOnly ? "" : rovingStop(ratingRoving(ratingScores(max, step), value, disabled), focused)) key=star.index
         box id=`${id}-item-${star.index}` testId=`${id}-item-${star.index}` position="relative" width=28 height=28 --rating-fill=`${star.fill}`
           RatingStarFace(id=id, star=star, rtl=(direction == "rtl"))
           if not readOnly
             for radio in star.radios key=radio.key
-              button id=`${id}-radio-${radio.key}` testId=`${id}-radio-${radio.key}` role="radio" aria-label=radio.label aria-checked=radio.checked aria-disabled=disabled tabindex=(radio.stop ? 0 : -1) press=pressed(radio.score) key=keyed(radio.key) pointerdown=held pointermove=hovered position="absolute" top=0 bottom=0 left=(direction == "rtl" ? "auto" : `${radio.part / radio.parts * 100}%`) right=(direction == "rtl" ? `${radio.part / radio.parts * 100}%` : "auto") width=`${100 / radio.parts}%` padding=0 border-width=0 background-color="transparent"
+              button id=`${id}-radio-${radio.key}` testId=`${id}-radio-${radio.key}` role="radio" aria-label=radio.label aria-checked=radio.checked aria-disabled=disabled tabindex=(radio.stop ? 0 : -1) press=pressed(radio.score) key=keyed(radio.key) focus=gained(radio.key) blur=lost(radio.key) pointerdown=held pointermove=hovered position="absolute" top=0 bottom=0 left=(direction == "rtl" ? "auto" : `${radio.part / radio.parts * 100}%`) right=(direction == "rtl" ? `${radio.part / radio.parts * 100}%` : "auto") width=`${100 / radio.parts}%` padding=0 border-width=0 background-color="transparent"
 
 component RatingStarFace
   props

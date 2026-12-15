@@ -81,7 +81,7 @@ const SPACES = [...PIECES, '\v', '\u1680', '\u2000', '\u2003', '\u2007', '\u200a
 while (labelRows.length < 200) {
   const text = Array.from({ length: int(0, 5) }, () => pick(labelRows.length < 80 ? PIECES : labelRows.length < 140 ? BREAKS : SPACES)).join('');
   const aria = pick(['', 'Delete', 'Close dialog']);
-  const el = { childNodes: [], getAttribute: (name) => (name === 'aria-label' && aria ? aria : null) };
+  const el = { childNodes: [], textContent: text, hasAttribute: () => false, getAttribute: (name) => (name === 'aria-label' && aria ? aria : null) };
   globalThis.document = { createTreeWalker: () => { let done = false; return { nextNode: () => (done ? false : (done = true)), currentNode: { textContent: text, parentElement: { closest: () => null } } }; } };
   globalThis.NodeFilter = { SHOW_TEXT: 4 };
   labelRows.push([encodeURIComponent(text), encodeURIComponent(aria), encodeURIComponent(labelOf(el))]);

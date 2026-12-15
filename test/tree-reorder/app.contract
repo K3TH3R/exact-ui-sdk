@@ -1,6 +1,6 @@
 use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragStarts, dragTakes, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
 use reorderDropIndex, reorderHas, reorderMarks, reorderNumberAt, reorderPlaces from "@k3th3r/exact-ui-sdk/reorder"
-use TreeReorderDraft, TreeReorderMessage, TreeReorderRow, TreeReorderStep, treeReorderAim, treeReorderCurrent, treeReorderDepth, treeReorderEnd, treeReorderGrab, treeReorderIndex, treeReorderKey, treeReorderMessage, treeReorderMove, treeReorderParent, treeReorderPlace, treeReorderPlaceOf, treeReorderPosition, treeReorderRebase, treeReorderRow, treeReorderRows, treeReorderSaid, treeReorderSideways, treeReorderSlots from "@k3th3r/exact-ui-sdk/tree-reorder"
+use TreeReorderDraft, TreeReorderMessage, TreeReorderRow, TreeReorderStep, treeReorderAim, treeReorderCurrent, treeReorderDepth, treeReorderEnd, treeReorderGrab, treeReorderIndex, treeReorderKey, treeReorderKeyIn, treeReorderMessage, treeReorderMove, treeReorderParent, treeReorderPlace, treeReorderPlaceOf, treeReorderPosition, treeReorderRebase, treeReorderRow, treeReorderRows, treeReorderSaid, treeReorderSideways, treeReorderSlots from "@k3th3r/exact-ui-sdk/tree-reorder"
 use RovingItem, rovingKey, rovingStop from "@k3th3r/exact-ui-sdk/roving"
 use Announcements, Announcer, announce, announcer from "@k3th3r/exact-ui-sdk/announce"
 
@@ -92,7 +92,7 @@ component Outline
     say("cancel", d.key, rows)
   action keyed(k: string, name: string, e: KeyboardEvent)
     let cur = treeReorderCurrent(draft, rows, maxDepth)
-    let step = treeReorderKey(cur, name, e.altKey or e.ctrlKey or e.metaKey, direction == "rtl", hidden, aim)
+    let step = treeReorderKeyIn(cur, name, e.altKey or e.ctrlKey or e.metaKey, direction == "rtl", hidden, aim, maxDepth)
     if step.kind == "pass"
       let shown = rows.filter(r => not hidden.includes(r.key))
       let to = rovingKey(shown.map(r => RovingItem(key=r.key, disabled=false, focusable=true, preferred=false)), k, name, "vertical", false, false, e.altKey, e.ctrlKey or e.metaKey)
@@ -115,7 +115,7 @@ component Outline
           if step.kind == "place"
             preventDefault()
             let next = treeReorderPlace(d, step.slot, step.depth, hidden, maxDepth)
-            draft = (next.rows != d.rows ? treeReorderRebase(next, rows, maxDepth) : some(next))
+            draft = some(next)
             if next.rows != d.rows
               say("move", next.key, next.rows)
               if step.aims
@@ -153,7 +153,7 @@ component Outline
     let middles = treeReorderSlots(d, hidden).others.map(r => frame(outlineId(id, r.key))).map(g => g.y + g.height / 2)
     let next = treeReorderPlace(d, reorderDropIndex(middles, y, false), treeReorderSideways(from, x - p.x, direction == "rtl", 24), hidden, maxDepth)
     drag = some(dragFollowed(p, x, y))
-    draft = (next.rows != d.rows ? treeReorderRebase(next, rows, maxDepth) : some(next))
+    draft = some(next)
     if next.rows != d.rows
       say("move", next.key, next.rows)
     else if first
@@ -354,13 +354,13 @@ fn trAsked(r: TrRun, rows: TreeReorderRow[], reason: string, key: string): TrRun
 fn trDrop(r: TrRun, line: string, d: TreeReorderDraft, reason: string): TrRun = d.rows == r.rows ? trSay(TrRun(r, draft=none), "drop", d.key, d.rows) : trField(line, 4) == "1" ? trSay(trAsked(TrRun(r, draft=none), d.rows, reason, d.key), "cancel", d.key, r.rows) : trSay(trAsked(TrRun(r, draft=none, rows=d.rows), d.rows, reason, d.key), "drop", d.key, d.rows)
 fn trDropIf(r: TrRun, line: string, reason: string): TrRun = match r.draft { case some(d) => trDrop(r, line, d, reason), case none => r }
 fn trCancelIf(r: TrRun): TrRun = match r.draft { case some(d) => trSay(TrRun(r, draft=none), "cancel", d.key, r.rows), case none => r }
-fn trTracked(r: TrRun, d: TreeReorderDraft, next: TreeReorderDraft, aims: bool, line: string, first: bool): TrRun = next.rows != d.rows ? trSay(TrRun(r, draft=treeReorderRebase(next, r.rows, trMax(line)), aim=(aims ? treeReorderAim(next) : r.aim)), "move", next.key, next.rows) : first ? trSay(TrRun(r, draft=some(next)), "grab", d.key, d.rows) : TrRun(r, draft=some(next))
+fn trTracked(r: TrRun, d: TreeReorderDraft, next: TreeReorderDraft, aims: bool, line: string, first: bool): TrRun = next.rows != d.rows ? trSay(TrRun(r, draft=some(next), aim=(aims ? treeReorderAim(next) : r.aim)), "move", next.key, next.rows) : first ? trSay(TrRun(r, draft=some(next)), "grab", d.key, d.rows) : TrRun(r, draft=some(next))
 fn trPlacedIn(r: TrRun, d: TreeReorderDraft, next: TreeReorderDraft, aims: bool, line: string): TrRun = trTracked(r, d, next, aims, line, false)
 fn trPlace(r: TrRun, line: string, slot: number, depth: number, aims: bool): TrRun = match r.draft { case some(d) => trPlacedIn(r, d, treeReorderPlace(d, slot, depth, trHidden(line), trMax(line)), aims, line), case none => r }
 fn trGrabbed(r: TrRun, g: option<TreeReorderDraft>): TrRun = match g { case some(d) => trSay(TrRun(r, draft=some(d), aim=treeReorderAim(d)), "grab", d.key, d.rows), case none => r }
 fn trGrab(r: TrRun, row: string): TrRun = r.draft != none ? r : trGrabbed(r, treeReorderGrab(r.rows, row, ["b"], false))
 fn trStep(r: TrRun, line: string, row: string, s: TreeReorderStep): TrRun = s.kind == "grab" ? trGrab(r, row) : s.kind == "place" ? trPlace(r, line, s.slot, s.depth, s.aims) : s.kind == "drop" ? trDropIf(r, line, "move-key") : (s.kind == "cancel" or s.kind == "tab") ? trCancelIf(r) : r
-fn trKeyed(r: TrRun, line: string, op: string): TrRun = trStep(r, line, trPart(op, ":", 1), treeReorderKey(r.draft, (trPart(op, ":", 2) == "Space" ? " " : trPart(op, ":", 2)), trPart(op, ":", 3) == "1", trRtl(line), trHidden(line), r.aim))
+fn trKeyed(r: TrRun, line: string, op: string): TrRun = trStep(r, line, trPart(op, ":", 1), treeReorderKeyIn(r.draft, (trPart(op, ":", 2) == "Space" ? " " : trPart(op, ":", 2)), trPart(op, ":", 3) == "1", trRtl(line), trHidden(line), r.aim, trMax(line)))
 fn trRebased(r: TrRun, line: string): TrRun = TrRun(r, draft=treeReorderCurrent(r.draft, r.rows, trMax(line)))
 fn trMovedTo(r: TrRun, line: string, key: string, next: TreeReorderRow[]): TrRun = trField(line, 4) == "1" ? trAsked(r, next, "imperative", key) : trSay(trRebased(trAsked(TrRun(r, rows=next), next, "imperative", key), line), "drop", key, next)
 fn trMove(r: TrRun, line: string, op: string): TrRun = match treeReorderMove(r.rows, trPart(op, ":", 1), (trPart(op, ":", 2) == "-" ? none : some(trPart(op, ":", 2))), trNum(trPart(op, ":", 3)), trMax(line)) { case some(next) => trMovedTo(r, line, trPart(op, ":", 1), next), case none => r }

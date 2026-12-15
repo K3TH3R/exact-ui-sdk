@@ -103,7 +103,10 @@ fn numberSignFirst(text: string): string = text.length >= 2 and "0123456789".inc
 fn numberUnplussed(text: string): string = text.startsWith("+") ? text.slice(1) : text
 fn numberNegated(text: string, negative: bool): string = negative ? `-${numberWithout(text, "()")}` : text
 fn numberNormalized(text: string, s: NumberSymbols): string = numberNormalEarly(numberEarly(text), s)
-fn numberNormalEarly(early: string, s: NumberSymbols): string = numberNegated(numberUnplussed(numberSignFirst(numberPointed(numberUngrouped(numberStripped(numberAscii(early, s.digits), s.strip), s), s))), numberParenthesized(early.trim()))
+fn numberGroupAfterDecimal(text: string, s: NumberSymbols): bool = s.group.trim() != "" and numberGroupPast(text, text.indexOf(s.decimal), s.group)
+fn numberGroupPast(text: string, at: number, group: string): bool = at >= 0 and text.slice(at + 1).includes(group)
+fn numberNormalEarly(early: string, s: NumberSymbols): string = numberNormalStripped(numberStripped(numberAscii(early, s.digits), s.strip), numberParenthesized(early.trim()), s)
+fn numberNormalStripped(stripped: string, negative: bool, s: NumberSymbols): string = numberGroupAfterDecimal(stripped, s) ? "?" : numberNegated(numberUnplussed(numberSignFirst(numberPointed(numberUngrouped(stripped, s), s))), negative)
 fn numberBody(text: string): string = text.startsWith("-") ? text.slice(1) : text
 fn numberShaped(body: string): bool = body.split("").filter(c => not "0123456789.".includes(c)).length == 0 and body.split("").filter(c => c == ".").length <= 1
 fn numberComplete(body: string): bool = numberShaped(body) and body.split("").filter(c => c != ".").length >= 1

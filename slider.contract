@@ -69,6 +69,8 @@ fn sliderValueAt(fraction: number, r: SliderRange): number = r.min + clamp(fract
 fn sliderHit(found: option<string>, prefix: string): number = match found { case some(f) => (f.startsWith(prefix) ? match parseNumber(f.slice(prefix.length)) { case some(n) => n, case none => 0 - 1 } : 0 - 1), case none => 0 - 1 }
 fn sliderThumbLeft(percent: number, rtl: bool, vertical: bool): string = vertical ? "-8px" : `calc(${rtl ? 100 - percent : percent}% - 10px)`
 fn sliderThumbBottom(percent: number, vertical: bool): string = vertical ? `calc(${percent}% - 10px)` : "auto"
+fn sliderThumbEdgeLeft(percent: number, rtl: bool, vertical: bool, thumbWidth: number): string = vertical ? "-8px" : `calc(${rtl ? 100 - percent : percent}% - ${round(((rtl ? 100 - percent : percent) / 100) * thumbWidth * 10000) / 10000}px)`
+fn sliderThumbEdgeBottom(percent: number, vertical: bool, thumbHeight: number): string = vertical ? `calc(${percent}% - ${round((percent / 100) * thumbHeight * 10000) / 10000}px)` : "auto"
 
 component Slider
   props
@@ -117,7 +119,7 @@ component SliderOne
   state startY = 0
   state swallow = false
   action pressed(e: PointerEvent)
-    if e.button == 0 and not dragging and not disabled and not readOnly
+    if e.isPrimary and e.button == 0 and not dragging and not disabled and not readOnly
       swallow = false
       preventDefault()
       let box = frame(`${id}-track`)
@@ -307,7 +309,7 @@ component RangeSliderBody
   state startY = 0
   state swallow = false
   action pressed(e: PointerEvent)
-    if e.button == 0 and not dragging and not disabled and not readOnly and values.length > 0
+    if e.isPrimary and e.button == 0 and not dragging and not disabled and not readOnly and values.length > 0
       swallow = false
       preventDefault()
       let box = frame(`${id}-track`)

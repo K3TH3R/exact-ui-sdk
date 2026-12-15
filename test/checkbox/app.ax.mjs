@@ -185,7 +185,7 @@ export default [
     name: 'Checkbox group parent All toppings controls the options by ID',
     async run({ tap, attribute, equal }) {
       await tap('page-forms');
-      equal([await attribute('toppings-all', 'aria-controls'), await attribute('toppings-option-cheese', 'aria-controls')], ['toppings-option-cheese toppings-option-mushrooms toppings-option-olives', ''], 'aria-controls on All toppings, and the empty one Contract writes on Cheese');
+      equal([await attribute('toppings-all', 'aria-controls'), await attribute('toppings-option-cheese', 'aria-controls')], ['toppings-option-cheese toppings-option-mushrooms toppings-option-olives', null], 'aria-controls on All toppings, and none on Cheese');
     },
   },
   {

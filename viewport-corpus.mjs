@@ -20,8 +20,10 @@ function made(view, box, limits) {
   const listeners = new Map();
   const surface = {
     clientHeight: box[3],
+    ownerDocument: { defaultView: globalThis.window, addEventListener() {}, removeEventListener() {} },
     getBoundingClientRect: () => ({ left: box[0], top: box[1], width: box[2], height: box[3], right: box[0] + box[2], bottom: box[1] + box[3] }),
     setPointerCapture() {},
+    toggleAttribute() {},
     addEventListener: (type, f) => listeners.set(type, f),
     removeEventListener: (type) => listeners.delete(type),
   };

@@ -156,7 +156,7 @@ export default [
         await moveTo(t, ex + 40, ey);
         equal(Math.round((await boxOf('frame-Frame')).width), 168, `the frame follows the drag before the ${end}`);
         if (end === 'blur') await evaluate("void window.dispatchEvent(new Event('blur'))");
-        else await evaluate(`void document.querySelector('[data-testid="frame-Frame-e"]').dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerId: 1, pointerType: 'mouse', relatedTarget: null, button: -1, buttons: 1, clientX: ${ex + 40}, clientY: ${ey} }))`);
+        else await evaluate(`void document.querySelector('[data-testid="frame-Frame-e"]').dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1, pointerType: 'mouse', button: -1, buttons: 0, clientX: ${ex + 40}, clientY: ${ey} }))`);
         await t.wait(20);
         await lift(t, ex + 60, ey);
         equal([Math.round((await boxOf('frame-Frame')).width), await text('resize-changes')], [128, '2 drag resize-key'], `the ${end} ended the drag with no change`);

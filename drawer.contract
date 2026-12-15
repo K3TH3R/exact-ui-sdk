@@ -67,6 +67,7 @@ fn drawerIdle(): DrawerDrag = DrawerDrag(phase="idle", anchorY=0, anchorExtent=0
 fn drawerCurrent(resolved: DrawerPoint[], snap: string): string = drawerPointAt(resolved, drawerIndexOf(resolved, snap)).id
 fn drawerStep(index: number, count: number, action: string): number = count == 0 ? 0 - 1 : action == "first" ? 0 : action == "last" ? count - 1 : action == "cycle" ? (index + 1) - floor((index + 1) / count) * count : action == "expand" ? min(count - 1, index + 1) : max(0, index - 1)
 fn drawerHandleKey(side: string, k: string): string = k == "Home" ? "first" : k == "End" ? "last" : side == "bottom" ? (k == "ArrowUp" ? "expand" : k == "ArrowDown" ? "collapse" : "") : side == "top" ? (k == "ArrowDown" ? "expand" : k == "ArrowUp" ? "collapse" : "") : side == "left" ? (k == "ArrowRight" ? "expand" : k == "ArrowLeft" ? "collapse" : "") : (k == "ArrowLeft" ? "expand" : k == "ArrowRight" ? "collapse" : "")
+fn drawerResolveSide(side: string, rtl: bool): string = side == "inline-start" ? (rtl ? "right" : "left") : side == "inline-end" ? (rtl ? "left" : "right") : side
 fn drawerVertical(side: string): bool = side == "bottom" or side == "top"
 fn drawerToward(side: string): number = side == "bottom" or side == "right" ? 1 : 0 - 1
 fn drawerAlong(side: string, x: number, y: number): number = (drawerVertical(side) ? y : x) * drawerToward(side)
@@ -80,6 +81,15 @@ fn drawerRestExtent(resolved: DrawerPoint[], snap: string, size: number): number
 fn drawerVelocity(side: string, vx: number, vy: number): string = drawerVertical(side) ? `0 ${drawerRound(vy)}` : `${drawerRound(vx)} 0`
 fn drawerSpring(fling: bool): string = fling ? "translate -exact-spring(341.5, 32.52, 1)" : "translate -exact-spring(341.5, 36.96, 1)"
 fn drawerHidden(side: string): string = side == "bottom" ? "0px 100%" : side == "top" ? "0px -100%" : side == "left" ? "-100% 0px" : "100% 0px"
+
+keyframes drawerOutBottom
+  to translate="0px 100%"
+keyframes drawerOutTop
+  to translate="0px -100%"
+keyframes drawerOutLeft
+  to translate="-100% 0px"
+keyframes drawerOutRight
+  to translate="100% 0px"
 
 component Drawer
   props
@@ -208,7 +218,7 @@ component Drawer
     moveY = 0
     onClose()
   view
-    dialog id=id testId=id role="dialog" aria-modal=true tabindex=-1 aria-labelledby=`${id}-title` aria-describedby=(description == "" ? "" : `${id}-description`) closedby="closerequest" width="100%" height="100%" max-width="100%" max-height="100%" margin=0 padding=0 border-width=0 border-radius=0 box-shadow="none" background-color="transparent" overflow="clip" focusin=entered focusout=left keycapture=keys cancel=cancelled close=closed
+    dialog id=id testId=id role="dialog" aria-modal=true tabindex=-1 aria-labelledby=`${id}-title` aria-describedby=(description == "" ? "" : `${id}-description`) closedby="closerequest" -exact-exit-animation=(side == "bottom" ? "drawerOutBottom 200ms ease-in both" : side == "top" ? "drawerOutTop 200ms ease-in both" : side == "left" ? "drawerOutLeft 200ms ease-in both" : "drawerOutRight 200ms ease-in both") width="100%" height="100%" max-width="100%" max-height="100%" margin=0 padding=0 border-width=0 border-radius=0 box-shadow="none" background-color="transparent" overflow="clip" focusin=entered focusout=left keycapture=keys cancel=cancelled close=closed
       box testId=`${id}-backdrop` position="absolute" top=0 left=0 width="100%" height="100%" box-sizing="border-box" tabindex=-1 touch-action="none" resize=screened wheel=held pointerdown=backdropDown pointerup=backdropUp pointercancel=backdropUp
       column id=`${id}-panel` testId=`${id}-panel` position="absolute" top=drawerEdge(side, (drawerVertical(side) ? "top" : side)) bottom=drawerEdge(side, (drawerVertical(side) ? "bottom" : side)) left=drawerEdge(side, (drawerVertical(side) ? side : "left")) right=drawerEdge(side, (drawerVertical(side) ? side : "right")) width=(drawerVertical(side) ? "100%" : "min(20rem, calc(100% - 48px))") max-height=(drawerVertical(side) ? "calc(100% - 48px)" : "100%") border-radius=(side == "bottom" ? "12px 12px 0px 0px" : side == "top" ? "0px 0px 12px 12px" : side == "left" ? "0px 12px 12px 0px" : "12px 0px 0px 12px") background-color="-exact-background" box-shadow="0px 0px 24px rgba(0, 0, 0, 0.18)" overflow="hidden" translate=(measured ? drawerTranslate(side, size - (drag.phase == "dragging" ? drag.extent : size)) : drawerHidden(side)) transition=(drag.phase == "dragging" ? "none" : drawerSpring(fling)) -exact-translate-velocity=velocity touch-action="none" user-select=(drag.phase == "dragging" ? "none" : "auto") resize=sized pointerdown=pointed pan=panned panrelease=released
         column padding=16 gap=8 flex-shrink=0 wheel=held
@@ -379,7 +389,7 @@ component SnapDrawer
     moveY = 0
     onClose()
   view
-    dialog id=id testId=id role="dialog" aria-modal=true tabindex=-1 aria-labelledby=`${id}-title` aria-describedby=(description == "" ? "" : `${id}-description`) closedby="closerequest" width="100%" height="100%" max-width="100%" max-height="100%" margin=0 padding=0 border-width=0 border-radius=0 box-shadow="none" background-color="transparent" overflow="clip" focusin=entered focusout=left keycapture=keys cancel=cancelled close=closed
+    dialog id=id testId=id role="dialog" aria-modal=true tabindex=-1 aria-labelledby=`${id}-title` aria-describedby=(description == "" ? "" : `${id}-description`) closedby="closerequest" -exact-exit-animation=(side == "bottom" ? "drawerOutBottom 200ms ease-in both" : side == "top" ? "drawerOutTop 200ms ease-in both" : side == "left" ? "drawerOutLeft 200ms ease-in both" : "drawerOutRight 200ms ease-in both") width="100%" height="100%" max-width="100%" max-height="100%" margin=0 padding=0 border-width=0 border-radius=0 box-shadow="none" background-color="transparent" overflow="clip" focusin=entered focusout=left keycapture=keys cancel=cancelled close=closed
       box testId=`${id}-backdrop` position="absolute" top=0 left=0 width="100%" height="100%" box-sizing="border-box" padding-left="1rem" tabindex=-1 touch-action="none" resize=screened wheel=held pointerdown=backdropDown pointerup=backdropUp pointercancel=backdropUp
       column id=`${id}-panel` testId=`${id}-panel` position="absolute" top=drawerEdge(side, (drawerVertical(side) ? "top" : side)) bottom=drawerEdge(side, (drawerVertical(side) ? "bottom" : side)) left=drawerEdge(side, (drawerVertical(side) ? side : "left")) right=drawerEdge(side, (drawerVertical(side) ? side : "right")) width=(drawerVertical(side) ? "100%" : "min(20rem, calc(100% - 48px))") max-height=(drawerVertical(side) ? "calc(100% - 48px)" : "100%") border-radius=(side == "bottom" ? "12px 12px 0px 0px" : side == "top" ? "0px 0px 12px 12px" : side == "left" ? "0px 12px 12px 0px" : "12px 0px 0px 12px") background-color="-exact-background" box-shadow="0px 0px 24px rgba(0, 0, 0, 0.18)" overflow="hidden" translate=(measured ? drawerTranslate(side, size - (drag.phase == "dragging" ? drag.extent : drawerRestExtent(resolved, snap, size))) : drawerHidden(side)) transition=(drag.phase == "dragging" ? "none" : drawerSpring(fling)) -exact-translate-velocity=velocity touch-action="none" user-select=(drag.phase == "dragging" ? "none" : "auto") resize=sized pointerdown=pointed pan=panned panrelease=released
         column padding=16 gap=8 flex-shrink=0 wheel=held

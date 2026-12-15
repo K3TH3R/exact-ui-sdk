@@ -57,10 +57,10 @@ async function typedAt(t, where, names) {
 
 export default [
   {
-    name: 'Shortcuts formatShortcut shows glyphs on Apple platforms, in the order the shortcut is written',
+    name: 'Shortcuts formatShortcut shows glyphs on Apple platforms, with modifiers in Apple order ⌃⌥⇧⌘',
     async run({ tap, text, equal }) {
       await tap('page-shortcuts');
-      equal((await text('labels-apple')).split(' '), ['⌘⇧N', '⌘N', '⌥N', '⌘⌫', '⌦', '⇧↩', '⎋', '⌃⇥', '⌥↑', '⌘↓', '⌘←', '⌘→', '⌃␣'], 'labels of mod+shift+n, mod+n, alt+n, mod+backspace, delete, shift+enter, esc, ctrl+tab, alt+up, mod+down, mod+left, mod+right and ctrl+space on an Apple platform');
+      equal((await text('labels-apple')).split(' '), ['⇧⌘N', '⌘N', '⌥N', '⌘⌫', '⌦', '⇧↩', '⎋', '⌃⇥', '⌥↑', '⌘↓', '⌘←', '⌘→', '⌃␣'], 'labels of mod+shift+n, mod+n, alt+n, mod+backspace, delete, shift+enter, esc, ctrl+tab, alt+up, mod+down, mod+left, mod+right and ctrl+space on an Apple platform');
     },
   },
   {

@@ -132,7 +132,7 @@ component Stickers
       preventDefault()
       onPick(key, e.shiftKey)
   action stNudged(keys: string[], n: MoveNudge)
-    stDropped(moveBy(points, keys, n.dx, n.dy, 1, bounds), keys, "move-key")
+    stDropped(moveBy(points, keys, n.dx, n.dy, step, bounds), keys, "move-key")
   action stPressed(key: string, e: MouseEvent)
     if stSwallow
       stSwallow = false
@@ -244,11 +244,11 @@ fn mcText(points: MovePoint[]): string = points.map(p => `${p.key}:${p.x}:${p.y}
 fn mcArg(line: string, k: number): string = mcPart(mcField(line, 8), ";", k)
 fn mcLabel(keys: string[]): string = match keys.at(0) { case some(k) => `Card ${k}`, case none => "" }
 fn mcSaid(before: MovePoint[], after: MovePoint[], keys: string[], reason: string, draft: string): string = after == before ? `${mcText(after)} | - | - | ${draft}` : `${mcText(after)} | ${moveMessageOf(after, keys, mcLabel(keys))} | ${reason} | ${draft}`
-fn mcBy(line: string, points: MovePoint[], bounds: MoveBounds[]): string = mcSaid(points, moveBy(points, mcList(mcArg(line, 0)), mcNumber(mcArg(line, 1)), mcNumber(mcArg(line, 2)), mcArg(line, 3) == "drag" ? mcNumber(mcField(line, 3)) : 1, bounds), mcList(mcArg(line, 0)), mcArg(line, 3), "-")
+fn mcBy(line: string, points: MovePoint[], bounds: MoveBounds[]): string = mcSaid(points, moveBy(points, mcList(mcArg(line, 0)), mcNumber(mcArg(line, 1)), mcNumber(mcArg(line, 2)), mcArg(line, 3) == "imperative" ? 1 : mcNumber(mcField(line, 3)), bounds), mcList(mcArg(line, 0)), mcArg(line, 3), "-")
 fn mcTo(line: string, points: MovePoint[], bounds: MoveBounds[]): string = mcSaid(points, moveTo(points, mcArg(line, 0), mcNumber(mcArg(line, 1)), mcNumber(mcArg(line, 2)), bounds), [mcArg(line, 0)], "imperative", "-")
 fn mcGroup(line: string, key: string): string[] = moveGroup(key, mcList(mcField(line, 7)).includes(key) ? mcList(mcField(line, 7)) : [key], mcList(mcField(line, 6)))
 fn mcKey(line: string, points: MovePoint[], bounds: MoveBounds[]): string = mcNudged(line, points, bounds, moveNudge(mcArg(line, 1), mcArg(line, 2) == "1", mcArg(line, 3) == "1", mcNumber(mcField(line, 3)), mcNumber(mcField(line, 4)), mcList(mcField(line, 6)).includes(mcArg(line, 0))))
-fn mcNudged(line: string, points: MovePoint[], bounds: MoveBounds[], n: MoveNudge): string = n.handled ? mcSaid(points, moveBy(points, mcGroup(line, mcArg(line, 0)), n.dx, n.dy, 1, bounds), mcGroup(line, mcArg(line, 0)), "move-key", "-") : mcSaid(points, points, [], "", "-")
+fn mcNudged(line: string, points: MovePoint[], bounds: MoveBounds[], n: MoveNudge): string = n.handled ? mcSaid(points, moveBy(points, mcGroup(line, mcArg(line, 0)), n.dx, n.dy, mcNumber(mcField(line, 3)), bounds), mcGroup(line, mcArg(line, 0)), "move-key", "-") : mcSaid(points, points, [], "", "-")
 fn mcDragReached(line: string): bool = max(mcNumber(mcArg(line, 3)) - mcNumber(mcArg(line, 1)), mcNumber(mcArg(line, 1)) - mcNumber(mcArg(line, 3))) >= dragThreshold() or max(mcNumber(mcArg(line, 4)) - mcNumber(mcArg(line, 2)), mcNumber(mcArg(line, 2)) - mcNumber(mcArg(line, 4))) >= dragThreshold()
 fn mcDraft(line: string): MoveDraft = moveDraftAt(mcGroup(line, mcArg(line, 0)), mcNumber(mcArg(line, 1)), mcNumber(mcArg(line, 2)), mcNumber(mcArg(line, 3)), mcNumber(mcArg(line, 4)), mcNumber(mcField(line, 5)))
 fn mcDrag(line: string, points: MovePoint[], bounds: MoveBounds[]): string = mcList(mcField(line, 6)).includes(mcArg(line, 0)) or not mcDragReached(line) ? mcSaid(points, points, [], "", "-") : mcDropped(line, points, bounds, mcDraft(line))

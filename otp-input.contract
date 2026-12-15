@@ -8,10 +8,13 @@ shape OTPSelection
 fn otpDigits(): string = "0123456789"
 fn otpLetters(): string = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 fn otpWide(): string = "０１２３４５６７８９ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ"
+fn otpScriptDigits(): string = "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹߀߁߂߃߄߅߆߇߈߉०१२३४५६७८९০১২৩৪৫৬৭৮৯੦੧੨੩੪੫੬੭੮੯૦૧૨૩૪૫૬૭૮૯୦୧୨୩୪୫୬୭୮୯௦௧௨௩௪௫௬௭௮௯౦౧౨౩౪౫౬౭౮౯೦೧೨೩೪೫೬೭೮೯൦൧൨൩൪൫൬൭൮൯෦෧෨෩෪෫෬෭෮෯๐๑๒๓๔๕๖๗๘๙໐໑໒໓໔໕໖໗໘໙༠༡༢༣༤༥༦༧༨༩၀၁၂၃၄၅၆၇၈၉႐႑႒႓႔႕႖႗႘႙០១២៣៤៥៦៧៨៩᠐᠑᠒᠓᠔᠕᠖᠗᠘᠙᥆᥇᥈᥉᥊᥋᥌᥍᥎᥏᧐᧑᧒᧓᧔᧕᧖᧗᧘᧙᪀᪁᪂᪃᪄᪅᪆᪇᪈᪉᪐᪑᪒᪓᪔᪕᪖᪗᪘᪙᭐᭑᭒᭓᭔᭕᭖᭗᭘᭙᮰᮱᮲᮳᮴᮵᮶᮷᮸᮹᱀᱁᱂᱃᱄᱅᱆᱇᱈᱉᱐᱑᱒᱓᱔᱕᱖᱗᱘᱙꘠꘡꘢꘣꘤꘥꘦꘧꘨꘩꣐꣑꣒꣓꣔꣕꣖꣗꣘꣙꤀꤁꤂꤃꤄꤅꤆꤇꤈꤉꧐꧑꧒꧓꧔꧕꧖꧗꧘꧙꧰꧱꧲꧳꧴꧵꧶꧷꧸꧹꩐꩑꩒꩓꩔꩕꩖꩗꩘꩙꯰꯱꯲꯳꯴꯵꯶꯷꯸꯹"
 fn otpCharFits(c: string, pattern: string): bool = c.length == 1 and (pattern == "letters" ? otpLetters() : pattern == "alphanumeric" ? otpDigits() + otpLetters() : otpDigits()).includes(c)
 fn otpFits(text: string, pattern: string): bool = text.split("").filter(c => not otpCharFits(c, pattern)).length == 0
 fn otpNarrow(index: number, c: string): string = index >= 0 ? (otpDigits() + otpLetters()).slice(index, index + 1) : c
-fn otpPlain(c: string): string = otpNarrow(otpWide().indexOf(c), c)
+fn otpScriptDigit(index: number, c: string): string = index >= 0 ? otpDigits().slice(index % 10, index % 10 + 1) : c
+fn otpPlainDigit(c: string): string = otpScriptDigit(otpScriptDigits().indexOf(c), c)
+fn otpPlain(c: string): string = otpPlainDigit(otpNarrow(otpWide().indexOf(c), c))
 fn otpSeparator(c: string): bool = c.length == 1 and " \t\n\u{B}\u{C}\u{D}\u{A0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200A}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}-\u{2010}\u{2011}\u{2012}\u{2013}\u{2014}\u{2015}\u{FE31}\u{FE32}\u{FE58}\u{FE63}\u{FF0D}".includes(c)
 fn otpClean(text: string): string = text.split("").map(c => otpPlain(c)).filter(c => not otpSeparator(c)).join("")
 fn otpCleanValue(value: string, pattern: string, size: number): string = value.split("").filter(c => otpCharFits(c, pattern)).join("").slice(0, size)

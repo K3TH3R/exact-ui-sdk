@@ -16,6 +16,8 @@ function fakeDocument() {
     cancelAnimationFrame: () => { frames.length = 0; },
     setTimeout,
     clearTimeout,
+    addEventListener() {},
+    removeEventListener() {},
   };
   return {
     defaultView: view,
