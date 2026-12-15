@@ -25,9 +25,13 @@ shape ToggleTag
 fn toggleTagAt(tags: ToggleTag[], at: number): ToggleTag = at < 0 ? ToggleTag(key="", at=-1) : match tags.at(at) { case some(t) => t, case none => ToggleTag(key="", at=-1) }
 fn toggleRanked(sorted: ToggleTag[], count: number): ToggleRank[] = sorted.map((t, i) => ToggleRank(value=t.key, at=(t.at >= 0 ? -1 : (toggleTagAt(sorted, i - 1).at >= 0 and toggleTagAt(sorted, i - 1).key == t.key ? toggleTagAt(sorted, i - 1).at : count - 1 - t.at)))).filter(r => r.at >= 0)
 fn toggleInOrder(values: string[], order: string[]): string[] = sortBy(toggleRanked(sortBy(order.map((k, i) => ToggleTag(key=k, at=i)).concat(values.map((v, j) => ToggleTag(key=v, at=-1 - j))), t => t.key), order.length), r => r.at).map(r => r.value)
+fn toggleUnique(values: string[]): string[] = values.filter((v, i) => values.indexOf(v) == i)
 fn toggleGroupNext(value: string[], key: string, pressed: bool, multiple: bool, order: string[]): string[] = not multiple ? (pressed ? [key] : []) : toggleInOrder(pressed ? value.filter(v => v != key).concat([key]) : value.filter(v => v != key), order)
 fn toggleGroupAllows(value: string[], key: string, pressed: bool, multiple: bool, deselectable: bool, disabled: bool): bool = not disabled and pressed != value.includes(key) and (pressed or multiple or deselectable)
-fn toggleGroupSet(value: string[], multiple: bool, order: string[]): string[] = multiple ? toggleInOrder(value, order) : value.slice(0, 1)
+fn toggleGroupKnown(value: string[], key: string, order: string[]): bool = value.includes(key) or order.length == 0 or order.includes(key)
+fn toggleGroupCanToggle(value: string[], key: string, multiple: bool, deselectable: bool, disabled: bool, order: string[]): bool = toggleGroupKnown(value, key, order) and toggleGroupAllows(value, key, not value.includes(key), multiple, deselectable, disabled)
+fn toggleGroupSet(value: string[], multiple: bool, order: string[]): string[] = multiple ? toggleInOrder(toggleUnique(value), order) : value.slice(0, 1)
+fn togglePressedNext(pressed: enum<"true", "false", "mixed">): bool = pressed != "true"
 fn toggleOff(toggles: ToggleItem[], key: string, disabled: bool): bool = disabled or toggles.filter(t => t.value == key and t.disabled).length > 0
 fn toggleMarkAt(marks: bool[], at: number): bool = match marks.at(at) { case some(on) => on, case none => false }
 fn toggleRoving(toggles: ToggleItem[], marks: bool[], disabled: bool): RovingItem[] = toggles.map((t, i) => RovingItem(key=t.value, disabled=(disabled or t.disabled), focusable=true, preferred=toggleMarkAt(marks, i)))
@@ -50,6 +54,21 @@ component Toggle
     button id=id testId=id aria-pressed=pressed disabled=(disabled and not focusableWhenDisabled) aria-disabled=disabled press=flip background-color=(pressed ? "-exact-separator" : "transparent")
       text label
 
+component TristateToggle
+  props
+    id: string
+    label: string
+    pressed: enum<"true", "false", "mixed">
+    disabled: bool
+    focusableWhenDisabled: bool
+    onPressedChange: action
+  action flip
+    if not disabled
+      onPressedChange(togglePressedNext(pressed))
+  view
+    button id=id testId=id aria-pressed=pressed disabled=(disabled and not focusableWhenDisabled) aria-disabled=disabled press=flip background-color=(pressed == "true" ? "-exact-separator" : pressed == "mixed" ? "-exact-secondary-fill" : "transparent")
+      text label
+
 component ToggleGroup
   props
     id: string
@@ -69,7 +88,7 @@ component ToggleGroup
   action pressed(key: string)
     if not toggleOff(toggles, key, disabled)
       focus(`${id}-toggle-${encodeURIComponent(key)}`)
-      if toggleGroupAllows(value, key, not value.includes(key), multiple, deselectable, false)
+      if toggleGroupCanToggle(value, key, multiple, deselectable, false, toggles.map(t => t.value))
         onValueChange(toggleGroupNext(value, key, not value.includes(key), multiple, toggles.map(t => t.value)))
   action keyed(key: string, k: string, e: KeyboardEvent)
     if not e.shiftKey

@@ -31,6 +31,7 @@ fn moveBoundsNamed(bounds: MoveBounds[], index: string, key: string): option<Mov
 fn moveBoundsAt(bounds: MoveBounds[], index: string, key: string): option<MoveBounds> = match moveBoundsNamed(bounds, index, key) { case some(b) => some(b), case none => moveBoundsNamed(bounds, index, "") }
 fn moveBoundsOf(bounds: MoveBounds[], key: string): option<MoveBounds> = moveBoundsAt(bounds, moveBoundsIndex(bounds), key)
 fn moveSnap(v: number, grid: number): number = round(v / grid) * grid
+fn moveGrid(reason: string, step: number): number = reason == "imperative" ? 1 : step
 fn moveClampIn(p: MovePoint, b: option<MoveBounds>): MovePoint = match b { case some(r) => MovePoint(p, x=min(r.maxX, max(r.minX, p.x)), y=min(r.maxY, max(r.minY, p.y))), case none => p }
 fn movePlaced(p: MovePoint, dx: number, dy: number, grid: number, bounds: MoveBounds[], index: string): MovePoint = moveClampIn(MovePoint(p, x=moveSnap(p.x + dx, grid), y=moveSnap(p.y + dy, grid)), moveBoundsAt(bounds, index, p.key))
 fn moveByIn(points: MovePoint[], marks: string, dx: number, dy: number, grid: number, bounds: MoveBounds[], index: string): MovePoint[] = points.map(p => moveHas(marks, p.key) ? movePlaced(p, dx, dy, grid, bounds, index) : p)

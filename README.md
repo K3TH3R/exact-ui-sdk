@@ -3592,7 +3592,7 @@ Not implemented in `createReorder`:
 ```contract
 use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragStarts, dragTakes, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
 use reorderDropIndex, reorderHas, reorderMarks, reorderNumberAt, reorderPlaces from "@k3th3r/exact-ui-sdk/reorder"
-use TreeReorderDraft, TreeReorderMessage, TreeReorderRow, treeReorderAim, treeReorderCurrent, treeReorderGrab, treeReorderIndex, treeReorderKey, treeReorderMessage, treeReorderParent, treeReorderPlace, treeReorderPosition, treeReorderRebase, treeReorderRows, treeReorderSaid, treeReorderSideways, treeReorderSlots from "@k3th3r/exact-ui-sdk/tree-reorder"
+use TreeReorderDraft, TreeReorderMessage, TreeReorderRow, treeReorderAim, treeReorderCurrent, treeReorderGrab, treeReorderIndex, treeReorderKeyIn, treeReorderMessage, treeReorderParent, treeReorderPlace, treeReorderPosition, treeReorderRebase, treeReorderRows, treeReorderSaid, treeReorderSideways, treeReorderSlots from "@k3th3r/exact-ui-sdk/tree-reorder"
 use RovingItem, rovingKey, rovingStop from "@k3th3r/exact-ui-sdk/roving"
 
 shape OutlineRun
@@ -3657,7 +3657,7 @@ component Outline
     say("cancel", d.key, rows)
   action keyed(k: string, name: string, e: KeyboardEvent)
     let cur = treeReorderCurrent(draft, rows, maxDepth)
-    let step = treeReorderKey(cur, name, e.altKey or e.ctrlKey or e.metaKey, direction == "rtl", hidden, aim)
+    let step = treeReorderKeyIn(cur, name, e.altKey or e.ctrlKey or e.metaKey, direction == "rtl", hidden, aim, maxDepth)
     if step.kind == "pass"
       let shown = rows.filter(r => not hidden.includes(r.key))
       let to = rovingKey(shown.map(r => RovingItem(key=r.key, disabled=false, focusable=true, preferred=false)), k, name, "vertical", false, false, e.altKey, e.ctrlKey or e.metaKey)
@@ -3680,7 +3680,7 @@ component Outline
           if step.kind == "place"
             preventDefault()
             let next = treeReorderPlace(d, step.slot, step.depth, hidden, maxDepth)
-            draft = (next.rows != d.rows ? treeReorderRebase(next, rows, maxDepth) : some(next))
+            draft = some(next)
             if next.rows != d.rows
               say("move", next.key, next.rows)
               if step.aims
@@ -3718,7 +3718,7 @@ component Outline
     let middles = treeReorderSlots(d, hidden).others.map(r => frame(outlineId(id, r.key))).map(g => g.y + g.height / 2)
     let next = treeReorderPlace(d, reorderDropIndex(middles, y, false), treeReorderSideways(from, x - p.x, direction == "rtl", 24), hidden, maxDepth)
     drag = some(dragFollowed(p, x, y))
-    draft = (next.rows != d.rows ? treeReorderRebase(next, rows, maxDepth) : some(next))
+    draft = some(next)
     if next.rows != d.rows
       say("move", next.key, next.rows)
     else if first
@@ -4385,7 +4385,7 @@ component Stickers
       preventDefault()
       onPick(key, e.shiftKey)
   action stNudged(keys: string[], n: MoveNudge)
-    stDropped(moveBy(points, keys, n.dx, n.dy, 1, bounds), keys, "move-key")
+    stDropped(moveBy(points, keys, n.dx, n.dy, step, bounds), keys, "move-key")
   action stPressed(key: string, e: MouseEvent)
     if stSwallow
       stSwallow = false
@@ -4843,9 +4843,10 @@ component RepeatButton
   state rbRep = repeatIdle()
   state rbReleased = false
   action rbDown(e: PointerEvent)
-    let rbF = frame(id)
-    rbStepped(repeatDown(rbRep, e.button, e.pointerId, e.pointerType, e.clientX, e.clientY, performanceNow(), not disabled, holdBounds(rbF.x, rbF.y, rbF.width, rbF.height)))
-    rbReleased = false
+    if e.isPrimary
+      let rbF = frame(id)
+      rbStepped(repeatDown(rbRep, e.button, e.pointerId, e.pointerType, e.clientX, e.clientY, performanceNow(), not disabled, holdBounds(rbF.x, rbF.y, rbF.width, rbF.height)))
+      rbReleased = false
   action rbMoved(e: PointerEvent)
     rbStepped(repeatMove(rbRep, e.pointerId, e.pointerType, e.buttons, e.clientX, e.clientY, not disabled))
   action rbLifted(e: PointerEvent)
@@ -4887,8 +4888,11 @@ component RepeatButton
     if disabled and rbSt.effect == "end"
       rbRep = rbSt.state
       onEnd(rbSt.count, rbSt.input)
-  task rbRun when holdTicking(rbRep.hold)
-    every(frame, rbTicked)
+  derive rbPending = match rbRep.hold.press { case some(p) => not p.stopped, case none => false }
+  derive rbKey = match rbRep.hold.press { case some(p) => `${p.since}:${p.count}`, case none => "" }
+  derive rbMs = match rbRep.hold.press { case some(p) => p.count == 0 ? delay : interval, case none => delay }
+  task rbRun when rbPending key=rbKey
+    after(max(1, ceil(rbMs)), rbTicked)
   task rbExpire when rbReleased and (rbRep.pressed or holdSwallows(rbRep.hold))
     after(1, rbForget)
   task rbAway when holdTicking(rbRep.hold) and not rbPage.hasFocus
@@ -6534,13 +6538,13 @@ Not implemented in `@ui-sdk/core/text-match`:
 [shortcuts.contract](shortcuts.contract) is upstream's `@ui-sdk/core/shortcuts` without its registry. Upstream writes a shortcut as `mod+shift+n`, where `mod` is Command on Apple platforms and Control elsewhere; each function takes `apple`, the platform to read it for, as upstream's optional last argument does. `shortcutApple()` reads it from Exact's own `formatShortcut("Mod+A")`, which draws ⌘ on an Apple platform, a Mac or an iPad that reports one, and is empty during server rendering, where it gives false, as upstream's first render assumes.
 
 - `ariaKeyshortcuts(shortcut, apple)` is the standard spelling, `Meta+Shift+N` or `Control+Shift+N`, with upstream's aliases: `cmd`, `option`, `esc`, `up`, `del` and the rest.
-- `shortcutLabel(shortcut, apple)` is upstream's `formatShortcut`: glyphs in the order the shortcut is written on an Apple platform, `⌘⇧N`, and names joined by `+` elsewhere, `Ctrl+Shift+N`, inside a left-to-right isolate, so a right-to-left line never reorders it. Exact's own `formatShortcut` takes the name in Contract, and gives the platform's own order, `⇧⌘N`.
+- `shortcutLabel(shortcut, apple)` is upstream's `formatShortcut`: glyphs in Apple's modifier order (`⌃⌥⇧⌘`), `⇧⌘N`, and names joined by `+` elsewhere, `Ctrl+Shift+N`, inside a left-to-right isolate, so a right-to-left line never reorders it. Exact's own `formatShortcut` takes the name in Contract, and gives the platform's own order, `⇧⌘N`.
 - `matchesShortcut(e, shortcut, apple)` says whether a key handler's event is the shortcut: exactly its modifiers, and its key by what the key types, or by the physical key for a letter or a digit that types something else, such as Option+N's `˜` on a Mac, a Russian `т` or a shifted digit's `!`. `matchesShortcutWith(key, code, meta, ctrl, alt, shift, shortcut, apple)` takes the event's fields, for a key a component makes up.
 - `exactShortcut(shortcut)` keeps `mod` as Exact's `Mod`, for an `aria-keyshortcuts` button, which hears its chord before any key handler, inside the open modal only and in a field only as the list below says, and which Exact resolves to Command or Control itself.
 
 An `aria-keyshortcuts` button matches its chord by the key value the key types, and by the physical key only for a key that types a letter outside the Latin script with no Option or Alt held (host/web/input-glue.js `physicalKey`, lines 29–34): Control+N with a Russian `т` on the N key runs its `Control+N` button, but Option+N typing `˜` on a Mac, Shift+1 typing `!` and Control with a Latin letter such as `ö` on the N key don't run `Alt+N`, `Shift+1` or `Control+N`. `matchesShortcut` in a key handler matches all of them by the physical key, as upstream's manager does, so a shortcut that must take those keys is matched there rather than given to a button ([Requests for the Exact team](exact-requests.md)).
 
-A button that takes a page-wide shortcut while it is rendered, as upstream's part `shortcut` registers one with its shortcut manager, is Exact's `aria-keyshortcuts` with that chord: it takes none while the chord is `""`, the new chord once a render changes it, and none once the page removes it or while the popover holding it is closed; while a modal is open, only the chords in the frontmost modal and in popovers opened above it run, as upstream's do. Two buttons with the same chord differ from upstream's manager, which runs the one in the topmost layer: Exact runs the first in the page's order (host/web/input-glue.js lines 242–253), so a page's button runs before a button in a popover opened over it. Give the page's button no chord while the popover is open, from the popover's `onOpenChange`, and the popover's runs:
+A button that takes a page-wide shortcut while it is rendered, as upstream's `registerShortcut` and part `shortcut` register one with its shortcut manager, is Exact's `aria-keyshortcuts` with that chord: it takes none while the chord is `""`, the new chord once a render changes it, and none once the page removes it or while the popover holding it is closed; while a modal is open, only the chords in the frontmost modal and in popovers opened above it run, as upstream's do. Two buttons with the same chord differ from upstream's manager, which runs the one in the topmost layer: Exact runs the first in the page's order (host/web/input-glue.js lines 242–253), so a page's button runs before a button in a popover opened over it. Give the page's button no chord while the popover is open, from the popover's `onOpenChange`, and the popover's runs:
 
 ```contract
 use Popover from "@k3th3r/exact-ui-sdk"
@@ -8940,6 +8944,7 @@ These entry points of upstream's core package have nothing to port:
 - `@ui-sdk/core/renderer` holds the framework adapters' internals, which its header says are no public API: development warnings, which Exact's compiler gives as it builds; parts of components, such as a combobox's chips, a menu's checkable items, a toast's internals, fields outside a field and a token input's static HTML, which this package's components render themselves; generic types for the adapters' declarations, where Contract has no type parameters; form internals, where Contract has no form element; the kernel's part binding, stores, controlled lists and listeners, which Exact does for a component's elements and state; the list engine's helpers, which this package's lists hold; `isApple`, `portalTarget` and `writeStyle`, where Exact's `formatShortcut` tells an Apple platform apart, the top layer stands for a portal and a component binds its style attributes; and `parseRange`, which reads a range slider's `start/end` attribute, where this package's `RangeSlider` takes its two values as numbers.
 - `@ui-sdk/core/internal/*` reaches every source module by its path, for the adapters. This package's modules are its .contract files, each exported by its name in package.json, so there is no internal path.
 - `@ui-sdk/core/web.css` styles the web components with theme tokens and selectors. Contract has no selector cascade (Exact's docs/contract-for-agents.md, at the pin), so a stylesheet can't style a component: a component styles its elements with attributes and named styles, and native controls take the platform's look.
+- `@ui-sdk/core/layer.css` declares `@layer ui-sdk` and pre-hydration CSS rules for the web adapters. Contract has no selector cascade, so there is no stylesheet layer to import.
 
 ## Check compatibility
 

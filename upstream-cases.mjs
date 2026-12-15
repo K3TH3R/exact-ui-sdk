@@ -42,15 +42,16 @@ function inspect(value, nested = false) {
   return display(value);
 }
 
-function json(value) {
-  if (value === UNKNOWN || value === undefined) return UNKNOWN;
+function json(value, nested = false) {
+  if (value === UNKNOWN) return UNKNOWN;
+  if (value === undefined) return nested ? 'null' : 'undefined';
   if (Array.isArray(value)) {
-    const parts = value.map(json);
+    const parts = value.map((item) => json(item, true));
     return parts.includes(UNKNOWN) ? UNKNOWN : `[${parts.join(',')}]`;
   }
   if (value && typeof value === 'object') {
     if (!isPlain(value)) return UNKNOWN;
-    const parts = Object.entries(value).map(([key, v]) => [key, json(v)]);
+    const parts = Object.entries(value).filter(([, v]) => v !== undefined).map(([key, v]) => [key, json(v, true)]);
     return parts.some(([, v]) => v === UNKNOWN) ? UNKNOWN : `{${parts.map(([key, v]) => `${JSON.stringify(key)}:${v}`).join(',')}}`;
   }
   return JSON.stringify(value);
@@ -88,13 +89,34 @@ const METHODS = {
 };
 
 export class Upstream {
-  constructor({ read, exists, components, helpers = [] }) {
+  constructor({ read, exists, list = () => [], components, helpers = [] }) {
     this.read = read;
     this.exists = exists;
+    this.list = list;
     this.components = new Set(components);
     this.helpers = new Set(helpers);
     this.entries = [];
     this.sources = new Map();
+  }
+
+  sharedFixtures() {
+    const prefix = 'apps/playground/src/fixtures/';
+    const frameworks = ['react', 'vue', 'web', 'svelte', 'solid'];
+    const byFixture = new Map();
+    for (const path of this.list()) {
+      if (!path.startsWith(prefix)) continue;
+      const parts = path.slice(prefix.length).split('/');
+      if (parts.length !== 2) continue;
+      const [fixture, file] = parts;
+      const match = /^(.+)\.tsx?$/.exec(file);
+      if (!match) continue;
+      if (!byFixture.has(fixture)) byFixture.set(fixture, new Set());
+      byFixture.get(fixture).add(match[1]);
+    }
+    return [...byFixture.entries()]
+      .filter(([fixture, found]) => !/-perf$|^leaks$/.test(fixture) && frameworks.every((fw) => found.has(fw)))
+      .map(([fixture]) => fixture)
+      .sort();
   }
 
   source(path) {
@@ -147,6 +169,20 @@ export class Upstream {
         if (ts.isVariableStatement(statement)) {
           for (const declaration of statement.declarationList.declarations) {
             if (ts.isIdentifier(declaration.name) && declaration.name.text === name) return { node: declaration, file };
+            if (ts.isObjectBindingPattern(declaration.name)) {
+              for (const element of declaration.name.elements) {
+                if (ts.isIdentifier(element.name) && element.name.text === name) {
+                  const prop = element.propertyName ? (ts.isIdentifier(element.propertyName) || ts.isStringLiteral(element.propertyName) ? element.propertyName.text : null) : element.name.text;
+                  if (prop !== null) return { node: declaration, file, prop };
+                }
+              }
+            }
+            if (ts.isArrayBindingPattern(declaration.name)) {
+              for (let idx = 0; idx < declaration.name.elements.length; idx += 1) {
+                const element = declaration.name.elements[idx];
+                if (ts.isBindingElement(element) && ts.isIdentifier(element.name) && element.name.text === name) return { node: declaration, file, index: idx };
+              }
+            }
           }
         }
       }
@@ -172,7 +208,10 @@ export class Upstream {
     if (scope.file.componentOf.has(name) && !this.declaredLocally(name, node)) return { [COMPONENT]: scope.file.componentOf.get(name) };
     if (name === 'process') return { env: ENV };
     if (name === 'Object') return OBJECT;
-    if (name === 'Number' || name === 'String') return { fn: { native: name === 'Number' ? Number : String } };
+    if (name === 'Number') return { fn: { native: Number }, NaN: Number.NaN, POSITIVE_INFINITY: Number.POSITIVE_INFINITY, NEGATIVE_INFINITY: Number.NEGATIVE_INFINITY, MAX_SAFE_INTEGER: Number.MAX_SAFE_INTEGER, MIN_SAFE_INTEGER: Number.MIN_SAFE_INTEGER };
+    if (name === 'String') return { fn: { native: String } };
+    if (name === 'NaN') return Number.NaN;
+    if (name === 'Infinity') return Number.POSITIVE_INFINITY;
     if (name === 'undefined') return undefined;
     const found = this.declaration(name, node, scope.file);
     if (!found?.node) return UNKNOWN;
@@ -181,9 +220,18 @@ export class Upstream {
     scope.resolving.add(found.node);
     try {
       const declaration = found.node;
-      if (ts.isFunctionDeclaration(declaration)) return this.functionValue(declaration, { file: found.file, bindings: {} });
+      const bindings = found.file === scope.file ? scope.bindings : {};
+      if (ts.isFunctionDeclaration(declaration)) {
+        if (found.file.path === 'tests/fixture-files.ts' && declaration.name?.text === 'sharedFixtures') {
+          return { fn: { native: () => this.sharedFixtures() } };
+        }
+        return this.functionValue(declaration, { file: found.file, bindings });
+      }
       if (!declaration.initializer) return UNKNOWN;
-      return this.evaluate(declaration.initializer, { file: found.file, bindings: {}, resolving: scope.resolving });
+      const value = this.evaluate(declaration.initializer, { file: found.file, bindings, resolving: scope.resolving });
+      if (found.prop !== undefined) return isPlain(value) && found.prop in value ? value[found.prop] : UNKNOWN;
+      if (found.index !== undefined) return Array.isArray(value) && found.index < value.length ? value[found.index] : UNKNOWN;
+      return value;
     } finally {
       scope.resolving.delete(found.node);
     }

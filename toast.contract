@@ -23,6 +23,7 @@ shape ToastAnnouncer
   batches: ToastBatch[]
   writeAt: number
   wroteAt: number
+  delay: number
 
 shape ToastPageState
   hasFocus: bool
@@ -42,7 +43,7 @@ shape ToastQueue
   polite: ToastAnnouncer
   assertive: ToastAnnouncer
 
-fn toastSilent(): ToastAnnouncer = ToastAnnouncer(text="", phase="", batches=[], writeAt=0, wroteAt=-1000)
+fn toastSilent(): ToastAnnouncer = ToastAnnouncer(text="", phase="", batches=[], writeAt=0, wroteAt=-1000, delay=0)
 fn toastQueue(max: number): ToastQueue = ToastQueue(entries=[], max=max(1, max), since=0, hovered=false, focused=false, focusedOn="", focusedAt=0, refocus="", away=false, held=false, polite=toastSilent(), assertive=toastSilent())
 fn toastEntries(q: ToastQueue, entries: ToastEntry[]): ToastQueue = ToastQueue(entries=entries, max=q.max, since=q.since, hovered=q.hovered, focused=q.focused, focusedOn=q.focusedOn, focusedAt=q.focusedAt, refocus=q.refocus, away=q.away, held=q.held, polite=q.polite, assertive=q.assertive)
 fn toastSpeakers(q: ToastQueue, polite: ToastAnnouncer, assertive: ToastAnnouncer): ToastQueue = ToastQueue(entries=q.entries, max=q.max, since=q.since, hovered=q.hovered, focused=q.focused, focusedOn=q.focusedOn, focusedAt=q.focusedAt, refocus=q.refocus, away=q.away, held=q.held, polite=polite, assertive=assertive)
@@ -63,13 +64,17 @@ fn toastDeadline(since: number, at: number): number = min(at + 100, since + 400)
 fn toastOpen(b: ToastBatch, now: number): bool = now < toastDeadline(b.since, b.at)
 fn toastJoined(b: ToastBatch, ids: string[], now: number): ToastBatch = ToastBatch(ids=toastUnion(b.ids, ids), since=b.since, at=now)
 fn toastArrive(batches: ToastBatch[], ids: string[], fixed: number, now: number): ToastBatch[] = match batches.at(-1) { case some(last) => batches.length > fixed and toastOpen(last, now) ? batches.slice(0, -1).concat([toastJoined(last, ids, now)]) : batches.concat([ToastBatch(ids=ids, since=now, at=now)]), case none => [ToastBatch(ids=ids, since=now, at=now)] }
-fn toastGather(a: ToastAnnouncer, ids: string[], now: number): ToastAnnouncer = ids.length == 0 ? a : ToastAnnouncer(text=a.text, phase=(a.phase == "" ? "gathering" : a.phase), batches=toastArrive(a.batches, ids, (a.phase == "clearing" ? 1 : 0), now), writeAt=a.writeAt, wroteAt=a.wroteAt)
+fn toastBatchDelay(batches: ToastBatch[], wroteAt: number, now: number): number = match first(batches) { case some(b) => max(1, ceil(max(wroteAt + 100, toastDeadline(b.since, b.at)) - now)), case none => 0 }
+fn toastGatherWith(a: ToastAnnouncer, batches: ToastBatch[], now: number): ToastAnnouncer = ToastAnnouncer(text=a.text, phase=(a.phase == "" ? "gathering" : a.phase), batches=batches, writeAt=a.writeAt, wroteAt=a.wroteAt, delay=(a.phase == "clearing" ? a.delay : toastBatchDelay(batches, a.wroteAt, now)))
+fn toastGather(a: ToastAnnouncer, ids: string[], now: number): ToastAnnouncer = ids.length == 0 ? a : toastGatherWith(a, toastArrive(a.batches, ids, (a.phase == "clearing" ? 1 : 0), now), now)
 fn toastSpeech(q: ToastQueue, ids: string[], priority: string): string = toastShown(q).filter(e => ids.includes(e.toast.id) and toastPriority(e.toast) == priority).map(e => toastText(e.toast)).join(". ")
 fn toastCurrent(a: ToastAnnouncer): string[] = match first(a.batches) { case some(b) => b.ids, case none => [] }
 fn toastClearDue(a: ToastAnnouncer, now: number): bool = a.phase == "gathering" and now >= a.wroteAt + 100 and (match first(a.batches) { case some(b) => not toastOpen(b, now), case none => false })
 fn toastWriteDue(a: ToastAnnouncer, held: bool, now: number): bool = a.phase == "clearing" and now >= a.writeAt and not held
-fn toastClear(a: ToastAnnouncer, now: number): ToastAnnouncer = ToastAnnouncer(text="", phase="clearing", batches=a.batches, writeAt=now + 100, wroteAt=a.wroteAt)
-fn toastWrite(a: ToastAnnouncer, q: ToastQueue, priority: string, now: number): ToastAnnouncer = ToastAnnouncer(text=toastSpeech(q, toastCurrent(a), priority), phase=(a.batches.length > 1 ? "gathering" : ""), batches=a.batches.slice(1), writeAt=0, wroteAt=now)
+fn toastClear(a: ToastAnnouncer, now: number): ToastAnnouncer = ToastAnnouncer(text="", phase="clearing", batches=a.batches, writeAt=now + 100, wroteAt=a.wroteAt, delay=100)
+fn toastWrite(a: ToastAnnouncer, q: ToastQueue, priority: string, now: number): ToastAnnouncer = ToastAnnouncer(text=toastSpeech(q, toastCurrent(a), priority), phase=(a.batches.length > 1 ? "gathering" : ""), batches=a.batches.slice(1), writeAt=0, wroteAt=now, delay=(a.batches.length > 1 ? toastBatchDelay(a.batches.slice(1), now, now) : 0))
+fn toastResumeSpeaker(a: ToastAnnouncer, now: number): ToastAnnouncer = a.phase == "clearing" ? ToastAnnouncer(a, delay=max(1, ceil(a.writeAt - now))) : a
+fn toastAnnouncerKey(a: ToastAnnouncer): string = `${a.phase}:${a.writeAt}:${a.wroteAt}:${a.batches.length}:${match first(a.batches) { case some(b) => `${b.since}:${b.at}`, case none => "" }}`
 fn toastStep(a: ToastAnnouncer, q: ToastQueue, priority: string, now: number): ToastAnnouncer = toastClearDue(a, now) ? toastClear(a, now) : toastWriteDue(a, q.held, now) ? toastWrite(a, q, priority, now) : a
 fn toastFresh(q: ToastQueue, priority: string): string[] = toastShown(q).filter(e => not e.heard and toastPriority(e.toast) == priority).map(e => e.toast.id)
 fn toastHeard(q: ToastQueue): ToastEntry[] = q.entries.map((e, i) => i < q.max ? ToastEntry(toast=e.toast, left=e.left, heard=true) : e)
@@ -93,7 +98,7 @@ fn toastHover(q: ToastQueue, hovered: bool, now: number): ToastQueue = toastAtte
 fn toastFocus(q: ToastQueue, focused: bool, on: string, now: number): ToastQueue = toastAttention(toastElapse(q, now), q.hovered, focused, (focused ? on : ""), q.away, q.held)
 fn toastAway(q: ToastQueue, away: bool, now: number): ToastQueue = toastAttention(toastElapse(q, now), q.hovered, q.focused, q.focusedOn, away, q.held)
 fn toastMounted(q: ToastQueue, away: bool, now: number): ToastQueue = toastAttention(toastElapse(q, now), false, false, "", away, q.held)
-fn toastHold(q: ToastQueue, held: bool, now: number): ToastQueue = toastAttention(toastElapse(q, now), q.hovered, q.focused, q.focusedOn, q.away, held)
+fn toastHold(q: ToastQueue, held: bool, now: number): ToastQueue = toastAttention(toastSpeakers(toastElapse(q, now), (held ? q.polite : toastResumeSpeaker(q.polite, now)), (held ? q.assertive : toastResumeSpeaker(q.assertive, now))), q.hovered, q.focused, q.focusedOn, q.away, held)
 fn toastIds(q: ToastQueue): string[] = toastShown(q).map(e => e.toast.id)
 fn toastPick(q: ToastQueue, index: number): string = match toastIds(q).at(min(max(0, index), toastIds(q).length - 1)) { case some(other) => other, case none => "" }
 fn toastAfterClose(q: ToastQueue, id: string): string = toastPick(toastWithout(q, id), toastIds(q).indexOf(id))
@@ -131,8 +136,12 @@ component ToastRegion
       onChange(toastMounted(queue, not (page.hasFocus and page.visibilityState == "visible"), performanceNow()))
   task placement key=true
     change(place)
-  task clock when toastRunning(queue)
-    every(frame, tick)
+  task expireClock when toastCounting(queue) key=`${queue.since}:${toastNext(queue)}`
+    after(max(1, ceil(toastNext(queue))), tick)
+  task politeClock when toastBusy(queue.polite, queue.held) key=`${queue.held}:${toastAnnouncerKey(queue.polite)}`
+    after(max(1, ceil(queue.polite.delay)), tick)
+  task assertiveClock when toastBusy(queue.assertive, queue.held) key=`${queue.held}:${toastAnnouncerKey(queue.assertive)}`
+    after(max(1, ceil(queue.assertive.delay)), tick)
   task attention key=(page.hasFocus and page.visibilityState == "visible")
     change(attend)
   action hovered(on: bool)

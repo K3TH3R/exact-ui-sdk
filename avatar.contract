@@ -21,18 +21,11 @@ component AvatarDelayed
     size: string
     fallbackDelay: number
     onStatus: action
-  state deadline = -1
   state elapsed = false
-  action started
-    if fallbackDelay > 0
-      deadline = performanceNow() + fallbackDelay
-  action tick
-    if performanceNow() >= deadline
-      elapsed = true
-  task start key=true
-    change(started)
-  task delay when deadline >= 0 and not elapsed
-    every(frame, tick)
+  action done
+    elapsed = true
+  task delay when fallbackDelay > 0 and not elapsed
+    after(max(1, ceil(fallbackDelay)), done)
   view
     AvatarParts(id=id, src=src, alt=alt, fallback=fallback, size=size, fallbackShown=(fallbackDelay <= 0 or elapsed), onStatus=onStatus)
 

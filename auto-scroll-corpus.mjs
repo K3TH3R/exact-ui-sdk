@@ -7,6 +7,7 @@ globalThis.requestAnimationFrame = (f) => { frames.push(f); return frames.length
 globalThis.cancelAnimationFrame = () => { frames.length = 0; };
 globalThis.getComputedStyle = (el) => ({ overflowX: el.overflow, overflowY: el.overflow });
 const page = { innerHeight: 600, scrollY: 0, max: 0, scrollBy(_x, y) { this.scrollY = Math.max(0, Math.min(this.max, Math.round(this.scrollY + y))); } };
+globalThis.window = page;
 globalThis.document = { defaultView: page, elementsFromPoint: () => [] };
 const { createAutoScroll } = await import(src('foundation/drag-and-drop/auto-scroll.ts'));
 done();

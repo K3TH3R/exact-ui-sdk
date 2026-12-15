@@ -52,7 +52,7 @@ fn imageCropperNatural(value: ImageCropperValue): ImageCropperSize = ImageCroppe
 fn imageCropperZoomOf(value: ImageCropperValue): number = imageCropperReady(value) ? imageCropperZoomAt(value.crop, imageCropperNatural(value)) : 1
 fn imageCropperSetAspectRatio(value: ImageCropperValue, aspectRatio: number): ImageCropperValue = icAspectFitted(ImageCropperValue(value, aspectRatio=(aspectRatio > 0 ? aspectRatio : 0)))
 fn icAspectFitted(value: ImageCropperValue): ImageCropperValue = imageCropperLocked(value) ? value : ImageCropperValue(value, crop=imageCropperFit(value.crop, imageCropperNatural(value), imageCropperLimits(value)))
-fn imageCropperSetCrop(value: ImageCropperValue, crop: ImageCrop): ImageCropperValue = imageCropperLocked(value) ? value : ImageCropperValue(value, crop=imageCropperRound(crop))
+fn imageCropperSetCrop(value: ImageCropperValue, crop: ImageCrop): ImageCropperValue = imageCropperLocked(value) or not icValidCrop(crop) ? value : ImageCropperValue(value, crop=imageCropperLimit(crop, imageCropperNatural(value), imageCropperLimits(value)))
 fn imageCropperRotated(value: ImageCropperValue, direction: number): ImageCropperValue = imageCropperLocked(value) ? value : ImageCropperValue(value, crop=imageCropperRotate(value.crop, imageCropperNatural(value), direction, imageCropperLimits(value)))
 fn imageCropperFlipped(value: ImageCropperValue, direction: string): ImageCropperValue = imageCropperLocked(value) ? value : ImageCropperValue(value, crop=imageCropperFlip(value.crop, imageCropperNatural(value), direction))
 fn imageCropperZoomed(value: ImageCropperValue, zoom: number): ImageCropperValue = imageCropperLocked(value) ? value : ImageCropperValue(value, crop=imageCropperZoom(value.crop, imageCropperNatural(value), zoom, imageCropperLimits(value), false, 0, 0))
@@ -104,6 +104,14 @@ fn icFlipIn(c: ImageCrop, shown: ImageCropperSize, direction: string): ImageCrop
 fn imageCropperFit(c: ImageCrop, natural: ImageCropperSize, l: ImageCropperLimits): ImageCrop = l.aspect <= 0 or icAbs(c.width / l.aspect - c.height) <= 1 ? c : icFitIn(c, natural, imageCropperShown(natural, c.rotation), l)
 fn icFitIn(c: ImageCrop, natural: ImageCropperSize, shown: ImageCropperSize, l: ImageCropperLimits): ImageCrop = icFitZoom(c, shown, icLargest(shown, l.aspect), min(imageCropperZoomAt(c, natural), icLargest(shown, l.aspect).width / imageCropperSmallest(shown, l).width))
 fn icFitZoom(c: ImageCrop, shown: ImageCropperSize, full: ImageCropperSize, zoom: number): ImageCrop = imageCropperRound(icCentered(c, full.width / zoom, full.height / zoom, c.x + c.width / 2, c.y + c.height / 2, shown))
+
+fn icFinite(n: number): bool = n - n == 0
+fn icValidCrop(c: ImageCrop): bool = icFinite(c.x) and icFinite(c.y) and icFinite(c.width) and icFinite(c.height)
+fn imageCropperLimit(c: ImageCrop, natural: ImageCropperSize, l: ImageCropperLimits): ImageCrop = icLimitIn(c, imageCropperShown(natural, c.rotation), l)
+fn icLimitIn(c: ImageCrop, shown: ImageCropperSize, l: ImageCropperLimits): ImageCrop = icLimitSized(c, shown, l.aspect, imageCropperSmallest(shown, l), icLargest(shown, l.aspect), l.aspect <= 0 or icAbs(c.width / l.aspect - c.height) <= 1)
+fn icLimitSized(c: ImageCrop, shown: ImageCropperSize, aspect: number, least: ImageCropperSize, full: ImageCropperSize, onRatio: bool): ImageCrop = icLimitPlaced(c, shown, aspect, least, full, onRatio, icClamp(onRatio ? c.width : min(c.width, c.height * aspect), least.width, full.width))
+fn icLimitPlaced(c: ImageCrop, shown: ImageCropperSize, aspect: number, least: ImageCropperSize, full: ImageCropperSize, onRatio: bool, w: number): ImageCrop = icLimitClamped(imageCropperRound(ImageCrop(c, width=w, height=(aspect <= 0 ? icClamp(c.height, least.height, full.height) : onRatio and w == c.width ? c.height : w / aspect))), shown)
+fn icLimitClamped(size: ImageCrop, shown: ImageCropperSize): ImageCrop = ImageCrop(size, x=icClamp(size.x, 0, shown.width - size.width), y=icClamp(size.y, 0, shown.height - size.height))
 
 fn imageCropperLayout(c: ImageCrop, natural: ImageCropperSize, box: ImageCropperRect, mode: string, aspect: number): ImageCropperLayout = box.width > 0 and box.height > 0 and natural.width > 0 and natural.height > 0 ? (mode == "frame" ? icFrameLayout(c, imageCropperShown(natural, c.rotation), box, min(box.width, box.height * (aspect > 0 ? aspect : c.width / c.height)), aspect > 0 ? aspect : c.width / c.height) : icBoxLayout(c, imageCropperShown(natural, c.rotation), box, min(box.width / imageCropperShown(natural, c.rotation).width, box.height / imageCropperShown(natural, c.rotation).height))) : ImageCropperLayout(ok=false, scale=1, image=box, selection=box)
 fn icFrameLayout(c: ImageCrop, shown: ImageCropperSize, box: ImageCropperRect, w: number, ratio: number): ImageCropperLayout = icFrameAt(c, shown, ImageCropperRect(left=box.left + (box.width - w) / 2, top=box.top + (box.height - w / ratio) / 2, width=w, height=w / ratio), w / c.width)
@@ -456,7 +464,7 @@ component ImageCropperZoom
   action icInput(icAt: number)
     icShownAt = icAt
     icTick = icTick + 1
-    if not imageCropperLocked(value)
+    if not imageCropperLocked(value) and icAbs(icAt - icZoom) >= 0.000000001
       if not icActive
         icActive = true
         icFrom = value.crop

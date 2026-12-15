@@ -26,7 +26,7 @@ function fakeDocument() {
   const frames = [];
   return {
     activeElement: null,
-    defaultView: { requestAnimationFrame: (f) => { frames.push(f); return frames.length; }, cancelAnimationFrame: () => {}, setTimeout, clearTimeout },
+    defaultView: { requestAnimationFrame: (f) => { frames.push(f); return frames.length; }, cancelAnimationFrame: () => {}, setTimeout, clearTimeout, addEventListener() {}, removeEventListener() {} },
     pointerLockElement: null,
     addEventListener: (type, listener) => { if (!listeners.has(type)) listeners.set(type, new Set()); listeners.get(type).add(listener); },
     removeEventListener: (type, listener) => listeners.get(type)?.delete(listener),

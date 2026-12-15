@@ -80,7 +80,7 @@ async function readUpstream() {
     if (!texts.has(path)) texts.set(path, file(path));
     return texts.get(path);
   };
-  const upstream = new Upstream({ read, exists: (path) => present.has(path), components, helpers: Object.keys(helpers) });
+  const upstream = new Upstream({ read, exists: (path) => present.has(path), list: () => all, components, helpers: Object.keys(helpers) });
   for (const [path, target] of Object.entries(otherExports)) {
     const file = 'packages/core/' + target.replace(/^\.\//, '');
     if (path === '.' || file.includes('*') || !file.endsWith('.ts')) continue;
@@ -90,7 +90,8 @@ async function readUpstream() {
   const byFile = {};
   const units = {};
   const fixtures = {};
-  const frameworks = JSON.parse(/^const frameworks = (\[[^\]]*\])/m.exec(read('tests/docs/docs-helpers.ts'))?.[1] ?? 'null');
+  const frameworksMatch = /^const frameworks = (\[[^\]]*\])/m.exec(read('tests/docs/docs-helpers.ts'))?.[1];
+  const frameworks = frameworksMatch ? JSON.parse(frameworksMatch.replace(/,\s*\]$/, ']')) : null;
   if (!Array.isArray(frameworks) || !frameworks.length) throw new Error('Check how tests/docs/docs-helpers.ts lists its frameworks before refreshing.');
   const docsExamples = (path) => [...read(path).matchAll(/\btestExamples\(\s*"([^"]+)"/g)].flatMap(([, name]) => frameworks.map((framework) => ({ title: `every ${name} example works in ${framework}`, uses: [], units: [] })));
   for (const path of all.filter((candidate) => TEST_FILE.test(candidate) || components.includes(DOCS_SPEC.exec(candidate)?.[1]))) {

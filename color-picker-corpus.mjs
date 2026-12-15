@@ -48,7 +48,7 @@ class Stub {
 }
 const listeners = {};
 const doc = {
-  defaultView: { requestAnimationFrame: (f) => { frames.push(f); return frames.length; }, cancelAnimationFrame: () => {}, setTimeout: () => 0, clearTimeout: () => {} },
+  defaultView: { requestAnimationFrame: (f) => { frames.push(f); return frames.length; }, cancelAnimationFrame: () => {}, setTimeout: () => 0, clearTimeout: () => {}, addEventListener() {}, removeEventListener() {} },
   addEventListener: (type, f) => { (listeners[type] ??= []).push(f); },
   removeEventListener: (type, f) => { listeners[type] = (listeners[type] ?? []).filter((g) => g !== f); },
   pointerLockElement: null,

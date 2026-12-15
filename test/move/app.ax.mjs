@@ -73,7 +73,7 @@ export default [
         await moveTo(t, x - 50, y + 20);
         equal((await boxOf('sticker-Rocket')).x, start.x - 50, `the sticker follows the drag before the ${end}`);
         if (end === 'blur') await evaluate("void window.dispatchEvent(new Event('blur'))");
-        else await evaluate(`void document.querySelector('[data-testid="sticker-Rocket"]').dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerId: 1, pointerType: 'mouse', relatedTarget: null, button: -1, buttons: 1, clientX: ${x - 50}, clientY: ${y + 20} }))`);
+        else await evaluate(`void document.querySelector('[data-testid="sticker-Rocket"]').dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1, pointerType: 'mouse', button: -1, buttons: 0, clientX: ${x - 50}, clientY: ${y + 20} }))`);
         await t.wait(20);
         equal((await boxOf('sticker-Rocket')).x, start.x, `the ${end} put the sticker back`);
         await moveTo(t, x - 80, y);

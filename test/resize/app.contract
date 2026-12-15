@@ -1,5 +1,5 @@
 use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragTakes, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
-use ResizeBox, ResizeDraft, ResizeItem, ResizeLimits, ResizeNudge, resizeAtMost, resizeBox, resizeBoxOf, resizeCursor, resizeDraftOf, resizeDragging, resizeFitted, resizeItem, resizeKeeping, resizeLimits, resizeMessage, resizeNudge, resizeOf, resizeSet, resizeShown, resizeSnapped, resizeWithin from "@k3th3r/exact-ui-sdk/resize"
+use ResizeBox, ResizeDraft, ResizeItem, ResizeLimits, ResizeNudge, resizeAtMost, resizeBox, resizeBoxOf, resizeCursor, resizeDraftOf, resizeDragging, resizeFinite, resizeFitted, resizeItem, resizeKeeping, resizeLimits, resizeMessage, resizeNudge, resizeOf, resizeSet, resizeShown, resizeSnapped, resizeWithin from "@k3th3r/exact-ui-sdk/resize"
 use Announcements, Announcer, announce, announcer from "@k3th3r/exact-ui-sdk/announce"
 
 component Fixture
@@ -226,7 +226,8 @@ fn rcArg(line: string, k: number): string = rcPart(rcField(line, 6), ";", k)
 fn rcSaid(before: ResizeBox, after: ResizeBox, handle: string, reason: string, handled: string, draft: string): string = after == before ? `${rcText(after)} | - | - | ${handled} | ${draft}` : `${rcText(after)} | ${resizeMessage("Frame", handle, after)} | ${reason} | ${handled} | ${draft}`
 fn rcBy(line: string, b: ResizeBox, l: ResizeLimits): string = rcSaid(b, resizeFitted(b, rcArg(line, 0), rcNumber(rcArg(line, 1)), rcNumber(rcArg(line, 2)), l, false), rcArg(line, 0), "imperative", "-", "-")
 fn rcKey(line: string, b: ResizeBox, l: ResizeLimits): string = rcNudged(line, b, l, resizeNudge(rcArg(line, 1), rcArg(line, 0), rcArg(line, 2) == "1", rcArg(line, 3) == "1", false, false, rcNumber(rcField(line, 3)), rcNumber(rcField(line, 4))))
-fn rcNudged(line: string, b: ResizeBox, l: ResizeLimits, n: ResizeNudge): string = n.handled ? rcSaid(b, resizeFitted(b, rcArg(line, 0), n.dx, n.dy, l, false), rcArg(line, 0), "resize-key", "true", "-") : rcSaid(b, b, "", "", "false", "-")
+fn rcNudgedBox(line: string, b: ResizeBox, next: ResizeBox): string = resizeFinite(next) ? rcSaid(b, next, rcArg(line, 0), "resize-key", "true", "-") : rcSaid(b, b, "", "", "false", "-")
+fn rcNudged(line: string, b: ResizeBox, l: ResizeLimits, n: ResizeNudge): string = n.handled ? rcNudgedBox(line, b, resizeFitted(b, rcArg(line, 0), n.dx, n.dy, l, false)) : rcSaid(b, b, "", "", "false", "-")
 fn rcReached(line: string): bool = max(rcNumber(rcArg(line, 3)) - rcNumber(rcArg(line, 1)), rcNumber(rcArg(line, 1)) - rcNumber(rcArg(line, 3))) >= dragThreshold() or max(rcNumber(rcArg(line, 4)) - rcNumber(rcArg(line, 2)), rcNumber(rcArg(line, 2)) - rcNumber(rcArg(line, 4))) >= dragThreshold()
 fn rcDraft(line: string, b: ResizeBox, l: ResizeLimits): ResizeDraft = resizeDraftOf("a", rcArg(line, 0), b, rcNumber(rcArg(line, 1)), rcNumber(rcArg(line, 2)), rcNumber(rcArg(line, 3)), rcNumber(rcArg(line, 4)), rcNumber(rcField(line, 5)), l, rcArg(line, 5) == "1")
 fn rcDrag(line: string, b: ResizeBox, l: ResizeLimits): string = rcReached(line) ? rcDropped(line, b, rcDraft(line, b, l)) : rcSaid(b, b, "", "", "-", "-")

@@ -284,6 +284,8 @@ component ColorArea
   state cpSwallow = false
   state cpAsked = ""
   state cpHeld = ""
+  state cpKeyHeld = false
+  state cpKeyStart = ""
   state cpCount = 0
   derive cpX = colorPickerAxisX(picker.space, x)
   derive cpY = colorPickerAxisY(picker.space, y)
@@ -338,21 +340,24 @@ component ColorArea
       if cpMove != none
         preventDefault()
         let cpNext = match cpMove { case some(m) => m.next, case none => picker }
-        let cpWas = cpHeld
+        if not cpKeyHeld
+          cpKeyHeld = true
+          cpKeyStart = picker.value
         let cpAsk = `${id}:${cpCount + 1}`
         cpCount = cpCount + 1
-        cpHeld = cpNext.value != picker.value ? `${cpAsk}|${cpNext.value}` : ""
-        if cpWas != "" and `${picker.request}|${picker.value}` == cpWas
-          onCommit(picker, "step-key")
         if cpNext.value != picker.value
+          cpHeld = `${cpAsk}|${cpNext.value}`
           onChange(ColorPickerValue(cpNext, request=cpAsk), "step-key")
         else if cpNext != picker
           onColorChange(cpNext)
   action cpSettle
-    let cpWas = cpHeld
-    if cpWas != ""
+    if cpKeyHeld
+      let cpWas = cpHeld
+      let cpFrom = cpKeyStart
+      cpKeyHeld = false
       cpHeld = ""
-      if `${picker.request}|${picker.value}` == cpWas
+      cpKeyStart = ""
+      if cpWas != "" and `${picker.request}|${picker.value}` == cpWas and picker.value != cpFrom
         onCommit(picker, "step-key")
   action cpLifted(cpKey: string)
     cpSettle()
@@ -387,6 +392,8 @@ component ColorSlider
   state cpSwallow = false
   state cpAsked = ""
   state cpHeld = ""
+  state cpKeyHeld = false
+  state cpKeyStart = ""
   state cpCount = 0
   derive cpSpec = colorPickerChannel(picker.space, channel)
   derive cpNow = colorPickerRead(picker.color, cpSpec)
@@ -439,21 +446,24 @@ component ColorSlider
       if cpMove != none
         preventDefault()
         let cpNext = match cpMove { case some(m) => m.next, case none => picker }
-        let cpWas = cpHeld
+        if not cpKeyHeld
+          cpKeyHeld = true
+          cpKeyStart = picker.value
         let cpAsk = `${id}:${cpCount + 1}`
         cpCount = cpCount + 1
-        cpHeld = cpNext.value != picker.value ? `${cpAsk}|${cpNext.value}` : ""
-        if cpWas != "" and `${picker.request}|${picker.value}` == cpWas
-          onCommit(picker, "step-key")
         if cpNext.value != picker.value
+          cpHeld = `${cpAsk}|${cpNext.value}`
           onChange(ColorPickerValue(cpNext, request=cpAsk), "step-key")
         else if cpNext != picker
           onColorChange(cpNext)
   action cpSettle
-    let cpWas = cpHeld
-    if cpWas != ""
+    if cpKeyHeld
+      let cpWas = cpHeld
+      let cpFrom = cpKeyStart
+      cpKeyHeld = false
       cpHeld = ""
-      if `${picker.request}|${picker.value}` == cpWas
+      cpKeyStart = ""
+      if cpWas != "" and `${picker.request}|${picker.value}` == cpWas and picker.value != cpFrom
         onCommit(picker, "step-key")
   action cpLifted(cpKey: string)
     cpSettle()
@@ -655,6 +665,8 @@ component OklchColorArea
   state cpSwallow = false
   state cpAsked = ""
   state cpHeld = ""
+  state cpKeyHeld = false
+  state cpKeyStart = ""
   state cpCount = 0
   derive cpX = oklchColorPickerAxisX(x)
   derive cpY = oklchColorPickerAxisY(y)
@@ -708,23 +720,29 @@ component OklchColorArea
   action cpKeyed(cpKey: string, cpEvent: KeyboardEvent)
     if not oklchColorPickerLocked(picker) and not cpEvent.altKey and not cpEvent.ctrlKey and not cpEvent.metaKey and oklchColorPickerKeyed(cpKey)
       preventDefault()
-      let cpNext = oklchColorPickerSetPoint(picker, cpX, cpY, colorPickerAreaTarget(cpKey, cpEvent.shiftKey, picker.direction == "rtl", cpXv, cpYv, cpX, cpY), true)
-      let cpWas = cpHeld
+      let cpNext = oklchColorPickerSetPoint(picker, cpX, cpY, colorPickerAreaTarget(cpKey, cpEvent.shiftKey, picker.direction == "rtl", cpXv, cpYv, cpX, cpY), false)
+      if not cpKeyHeld
+        cpKeyHeld = true
+        cpKeyStart = picker.value
       let cpAsk = `${id}:${cpCount + 1}`
       cpCount = cpCount + 1
-      cpHeld = cpNext.value != picker.value ? `${cpAsk}|${cpNext.value}` : ""
-      if cpWas != "" and `${picker.request}|${picker.value}` == cpWas
-        onCommit(picker, "step-key")
       if cpNext.value != picker.value
+        cpHeld = `${cpAsk}|${cpNext.value}`
         onChange(OklchColorPickerValue(cpNext, request=cpAsk), "step-key")
       else if cpNext != picker
         onColorChange(cpNext)
   action cpSettle
-    let cpWas = cpHeld
-    if cpWas != ""
+    if cpKeyHeld
+      let cpWas = cpHeld
+      let cpFrom = cpKeyStart
+      cpKeyHeld = false
       cpHeld = ""
-      if `${picker.request}|${picker.value}` == cpWas
-        onCommit(picker, "step-key")
+      cpKeyStart = ""
+      let cpFitted = oklchColorPickerFit(picker)
+      if cpFitted != picker
+        onColorChange(cpFitted)
+      if cpWas != "" and `${picker.request}|${picker.value}` == cpWas and picker.value != cpFrom
+        onCommit(cpFitted, "step-key")
   action cpLifted(cpKey: string)
     cpSettle()
   view
@@ -757,6 +775,8 @@ component OklchColorSlider
   state cpSwallow = false
   state cpAsked = ""
   state cpHeld = ""
+  state cpKeyHeld = false
+  state cpKeyStart = ""
   state cpCount = 0
   derive cpSpec = oklchColorPickerChannel(channel)
   derive cpNow = oklchColorPickerRead(picker.color, cpSpec)
@@ -809,23 +829,29 @@ component OklchColorSlider
   action cpKeyed(cpKey: string, cpEvent: KeyboardEvent)
     if not oklchColorPickerLocked(picker) and not cpEvent.altKey and not cpEvent.ctrlKey and not cpEvent.metaKey and oklchColorPickerKeyed(cpKey)
       preventDefault()
-      let cpNext = oklchColorPickerFit(oklchColorPickerSetChannel(picker, cpSpec, colorPickerSliderTarget(cpKey, cpEvent.shiftKey, picker.direction == "rtl", cpNow, cpSpec), true))
-      let cpWas = cpHeld
+      let cpNext = oklchColorPickerSetChannel(picker, cpSpec, colorPickerSliderTarget(cpKey, cpEvent.shiftKey, picker.direction == "rtl", cpNow, cpSpec), false)
+      if not cpKeyHeld
+        cpKeyHeld = true
+        cpKeyStart = picker.value
       let cpAsk = `${id}:${cpCount + 1}`
       cpCount = cpCount + 1
-      cpHeld = cpNext.value != picker.value ? `${cpAsk}|${cpNext.value}` : ""
-      if cpWas != "" and `${picker.request}|${picker.value}` == cpWas
-        onCommit(picker, "step-key")
       if cpNext.value != picker.value
+        cpHeld = `${cpAsk}|${cpNext.value}`
         onChange(OklchColorPickerValue(cpNext, request=cpAsk), "step-key")
       else if cpNext != picker
         onColorChange(cpNext)
   action cpSettle
-    let cpWas = cpHeld
-    if cpWas != ""
+    if cpKeyHeld
+      let cpWas = cpHeld
+      let cpFrom = cpKeyStart
+      cpKeyHeld = false
       cpHeld = ""
-      if `${picker.request}|${picker.value}` == cpWas
-        onCommit(picker, "step-key")
+      cpKeyStart = ""
+      let cpFitted = oklchColorPickerFit(picker)
+      if cpFitted != picker
+        onColorChange(cpFitted)
+      if cpWas != "" and `${picker.request}|${picker.value}` == cpWas and picker.value != cpFrom
+        onCommit(cpFitted, "step-key")
   action cpLifted(cpKey: string)
     cpSettle()
   view

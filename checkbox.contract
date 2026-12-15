@@ -13,7 +13,8 @@ fn checkboxState(values: string[], all: string[]): string = checkboxCount(values
 fn checkboxSummary(template: string, values: string[], all: string[]): string = (template == "" or checkboxState(values, all) != "mixed") ? "" : template.replaceAll("{count}", `${checkboxCount(values, all)}`).replaceAll("{total}", `${all.length}`)
 fn checkboxToggle(values: string[], all: string[], item: string): string[] = checkboxOrder((values.includes(item) ? values.filter(v => v != item) : values.concat([item])), all)
 fn checkboxMissing(values: string[], all: string[], locked: string[]): string[] = all.filter(a => not locked.includes(a) and not values.includes(a))
-fn checkboxPress(values: string[], all: string[], locked: string[]): string[] = (checkboxState(values, all) != "true" and checkboxMissing(values, all, locked).length > 0) ? checkboxOrder(values.concat(checkboxMissing(values, all, locked)), all) : checkboxOrder(values.filter(v => locked.includes(v)), all)
+fn checkboxKept(values: string[], all: string[], locked: string[]): string[] = values.filter(v => all.includes(v) and locked.includes(v))
+fn checkboxPress(values: string[], all: string[], locked: string[]): string[] = (checkboxState(values, all) != "true" and checkboxMissing(values, all, locked).length > 0) ? checkboxOrder(checkboxKept(values, all, locked).concat(all.filter(a => not locked.includes(a))), all) : checkboxOrder(checkboxKept(values, all, locked), all)
 fn checkboxLocked(options: CheckboxOption[]): string[] = options.filter(o => o.disabled).map(o => o.value)
 fn checkboxAt(values: string[], at: number): string = match values.at(at) { case some(v) => v, case none => "" }
 fn checkboxSame(a: string[], b: string[]): bool = a.length == b.length and range(a.length).filter(i => checkboxAt(a, i) != checkboxAt(b, i)).length == 0

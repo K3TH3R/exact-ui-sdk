@@ -22,6 +22,7 @@ registerHooks({
   },
 });
 const { createHistory, describeEntry } = await import(src('page/history/history.ts'));
+const { withAgentFor } = await import(src('foundation/kernel/details.ts'));
 const { stageChanges } = await import(src('page/history/stage.ts'));
 const { guardedActions } = await import(src('page/agent/guard.ts'));
 const { foldText } = await import(src('foundation/text/match.ts'));
@@ -38,7 +39,7 @@ const emit = (control, key, value, previous, source, reason, kind) => {
 };
 const policyOf = (ref, key) => world.policy.get(`${ref}:${key}`) ?? 'ok';
 const setterKey = (action) => action[3].toLowerCase() + action.slice(4);
-async function act(steps, guard) {
+async function act(steps, guard, source) {
   const [{ ref, action, args: [value] }] = steps;
   const key = setterKey(action);
   const control = world.controls.get(ref);
@@ -50,7 +51,7 @@ async function act(steps, guard) {
   if (policy === 'cancel') return { ok: true };
   const previous = control.values[key];
   control.values[key] = value;
-  if (previous !== value) emit(control, key, value, previous, 'agent', 'imperative', 'all');
+  if (previous !== value) withAgentFor(source, () => emit(control, key, value, previous, source ?? 'agent', 'imperative', 'all'));
   return { ok: true };
 }
 const agent = { act: ({ steps }) => act(steps), snapshot: () => snapshot(), query: async () => snapshot() };
@@ -79,7 +80,8 @@ function changed(kind, [ref, key, value, source, reason]) {
   const previous = control.values[key];
   if (kind === 'l' && !(key in control.held)) control.held[key] = previous;
   control.values[key] = value;
-  emit(control, key, value, previous, source, reason, kind === 'c' ? 'all' : 'step');
+  if (source === 'agent') withAgentFor(undefined, () => emit(control, key, value, previous, source, reason, kind === 'c' ? 'all' : 'step'));
+  else emit(control, key, value, previous, source, reason, kind === 'c' ? 'all' : 'step');
 }
 
 async function runHistory(setup, ops) {

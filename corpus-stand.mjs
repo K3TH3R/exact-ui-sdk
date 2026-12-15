@@ -1,5 +1,5 @@
 const noop = () => {};
-const saved = Object.fromEntries(['document', 'window', 'getComputedStyle', 'MutationObserver', 'HTMLElement', 'HTMLInputElement', 'HTMLTextAreaElement'].map((name) => [name, globalThis[name]]));
+const saved = Object.fromEntries(['document', 'window', 'getComputedStyle', 'MutationObserver', 'Element', 'HTMLElement', 'HTMLInputElement', 'HTMLTextAreaElement'].map((name) => [name, globalThis[name]]));
 
 class StandElement {
   constructor(stand, tagName) {
@@ -46,6 +46,7 @@ globalThis.document = { get activeElement() { return current?.doc.activeElement 
 globalThis.window = { addEventListener: noop, removeEventListener: noop };
 globalThis.getComputedStyle = (el) => ({ direction: el.stand?.rtl ? 'rtl' : 'ltr' });
 globalThis.MutationObserver = class { observe() {} disconnect() {} takeRecords() { return []; } };
+globalThis.Element = StandElement;
 globalThis.HTMLElement = StandElement;
 globalThis.HTMLInputElement = StandInput;
 globalThis.HTMLTextAreaElement = class extends StandInput {};

@@ -103,14 +103,17 @@ fn historyEnds(sorted: HistoryEntry[], k: number, e: HistoryEntry): bool = match
 fn historyPlanSorted(sorted: HistoryEntry[], marks: string, source: string, cut: number): HistoryStep[] = sortBy(sorted.filter((e, k) => historyEnds(sorted, k, e) and marks.includes(historyMark(e.ref, e.key))).map(e => HistoryStep(ref=e.ref, key=e.key, value=(historyIsLater(e, source, cut) ? e.value : e.previous))), s => marks.indexOf(historyMark(s.ref, s.key)))
 fn historyPlan(es: HistoryEntry[], marks: string, source: string, cut: number): HistoryStep[] = historyPlanSorted(sortBy(es, (e, i) => historyOrder(e, i, historyIsLater(e, source, cut))), marks, source, cut)
 fn historyCut(es: HistoryEntry[], target: number): number = target == 0 ? 0 : (match es.at(target - 1) { case some(e) => e.version, case none => 0 })
-fn historySeekSteps(es: HistoryEntry[], from: number, target: number): HistoryStep[] = historyPlan(es, es.slice(min(from, target), max(from, target)).map(e => historyMark(e.ref, e.key)).join(""), "", historyCut(es, target))
+fn historyMarkAt(es: HistoryEntry[], i: number): string = match es.at(i) { case some(e) => historyMark(e.ref, e.key), case none => "" }
+fn historyUndoMarkAt(es: HistoryEntry[], i: number, source: string): string = match es.at(i) { case some(e) => (not e.reverted and e.source == source ? historyMark(e.ref, e.key) : ""), case none => "" }
+fn historySeekMarks(es: HistoryEntry[], from: number, target: number): string = target < from ? range(from - target).map(i => historyMarkAt(es, from - 1 - i)).join("") : es.slice(from, target).map(e => historyMark(e.ref, e.key)).join("")
+fn historySeekSteps(es: HistoryEntry[], from: number, target: number): HistoryStep[] = historyPlan(es, historySeekMarks(es, from, target), "", historyCut(es, target))
 fn historyMarks(steps: HistoryStep[]): string = steps.map(s => historyMark(s.ref, s.key)).join("")
 fn historyHidden(es: HistoryEntry[]): string = es.filter(e => e.redacted).map(e => historyMark(e.ref, e.key)).join("")
 fn historyBegin(log: HistoryLog, kind: string, steps: HistoryStep[], target: number, undone: string): HistoryLog = steps.length == 0 ? HistoryLog(log, result=[], finished=log.finished + 1) : HistoryLog(log, position=target, running=kind, steps=steps, at=0, failed=[], from=log.position, start=log.edition, counted=log.count, index=steps.map((s, j) => `${historyMark(s.ref, s.key)}${1000000 + j}`).join(""), restoring=historyMarks(steps), hidden=historyHidden(log.entries), undone=undone)
 fn historyTarget(log: HistoryLog, to: number): number = max(0, min(log.entries.length, to))
 fn historySeekFrom(log: HistoryLog, target: number): HistoryLog = target == log.position ? HistoryLog(log, result=[], finished=log.finished + 1) : historyBegin(log, "seek", historySeekSteps(log.entries, log.position, target), target, "")
 fn historySeek(log: HistoryLog, to: number): HistoryLog = historyBusy(log) ? log : historySeekFrom(log, historyTarget(log, to))
-fn historyUndoFrom(log: HistoryLog, es: HistoryEntry[], source: string): HistoryLog = historyBegin(log, "undo", historyPlan(es, es.filter(e => not e.reverted and e.source == source).map(e => historyMark(e.ref, e.key)).join(""), source, -1), log.position, source)
+fn historyUndoFrom(log: HistoryLog, es: HistoryEntry[], source: string): HistoryLog = historyBegin(log, "undo", historyPlan(es, range(es.length).map(i => historyUndoMarkAt(es, es.length - 1 - i, source)).join(""), source, -1), log.position, source)
 fn historyUndoSource(log: HistoryLog, source: string): HistoryLog = historyBusy(log) ? log : historyUndoFrom(log, (log.position == log.entries.length ? log.entries : log.entries.slice(0, log.position)), source)
 
 fn historyStep(log: HistoryLog): option<HistoryStep> = historyBusy(log) ? log.steps.at(log.at) : none

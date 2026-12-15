@@ -143,7 +143,7 @@ function runSequence() {
   let caret = 0;
   const instance = kept(triggerMenu({ id: 'menu', editor, autoHighlight, loop, triggers: rules.map((rule) => ({ ...rule, items: itemsOf[rule.char].map(([value, label, disabled]) => ({ value, label, ...(disabled ? { disabled } : {}) })) })) }));
   const api = instance.api;
-  if (hasEmpty) api.internal.markEmptyPart();
+  if (hasEmpty) api.internal.countEmptyPart(1);
   const state = () => instance.get();
   let prevented = '';
   const snapshot = () => [editor.text, editor.selection().end, state().open ? 1 : 0, state().query, state().highlighted ?? '', state().navigated ? 1 : 0, state().open ? api.internal.listbox.entries().map((entry) => entry.key).join(',') : '', prevented];
