@@ -34,10 +34,11 @@ Or run the entire suite:
 EXACT=.exact/checkout npm run test:web
 ```
 
-4. Run the Bombadil UI property-based fuzzer (typecheck specs fast with no browser, or fuzz fixtures live against the pinned Exact checkout):
+4. Run the property-based test suites (Spec-Driven Bombadil UI fuzzing + Code-Driven pure helper PBT):
 
 ```bash
 npm run bombadil:check
+EXACT=.exact/checkout npm run test:pbt
 EXACT=.exact/checkout npm run fuzz:ui -- --fixture test/dialog --time 15s
 EXACT=.exact/checkout npm run fuzz:ui -- --suite pilot
 ```

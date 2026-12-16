@@ -49,11 +49,11 @@ jobs:
         with:
           bun-version: 1.4.5
 
-      - name: Install TypeScript and check Bombadil specs
+      - name: Install TypeScript and check PBT tooling
         run: |
           npm install --no-package-lock
           npm run bombadil:check
-          node --test scripts/bombadil.test.mjs
+          node --test scripts/bombadil.test.mjs scripts/pbt.test.mjs
 
       - name: Cache Bombadil binary and Exact build artifacts
         uses: actions/cache@v4
@@ -72,6 +72,11 @@ jobs:
 
       - name: Ensure pinned Bombadil binary
         run: node scripts/bombadil-pin.mjs fetch
+
+      - name: Run code-driven property tests (pure helpers)
+        env:
+          EXACT: ${{ github.workspace }}/.exact/checkout
+        run: bun scripts/test-properties.mjs
 
       - name: Run Bombadil UI fuzzer
         env:

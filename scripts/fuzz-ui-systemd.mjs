@@ -56,8 +56,8 @@ export function renderSystemdUnits({
     '&& npm install --no-package-lock',
     '&& npm run exact:setup',
     '&& npm run bombadil:check',
-    '&& node --test scripts/bombadil.test.mjs',
-    `&& if ! bun scripts/fuzz-ui.mjs --suite ${suite}; then`,
+    '&& node --test scripts/bombadil.test.mjs scripts/pbt.test.mjs',
+    `&& if ! (bun scripts/test-properties.mjs && bun scripts/fuzz-ui.mjs --suite ${suite}); then`,
     `printf "{\\"status\\":\\"failed\\",\\"at\\":\\"%s\\",\\"commit\\":\\"%s\\",\\"evidence\\":\\"%s\\"}\\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(git rev-parse HEAD)" "${repoRoot}/.local/bombadil/latest.md" > "${alertFile}";`,
     'exit 1; fi\'',
   ].join(' ');

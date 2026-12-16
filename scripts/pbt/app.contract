@@ -1,0 +1,61 @@
+use CssColor, colorDistance, contrastRatio, formatColor, isInGamut, parseColor, toGamut from "@k3th3r/exact-ui-sdk/color-math"
+use addDays, addMonths, addYears, clampDate, dateParts, daysBetween, daysInMonth, endOfMonth, endOfWeek, firstDayOfWeek, isISODate, isoDate, monthGrid, startOfMonth, startOfWeek, weekday from "@k3th3r/exact-ui-sdk/date"
+use clamp, formatNumberText, fractionOf, isPartialNumber, parseNumberText, roundTo, snapToStep, valueAt, wrap from "@k3th3r/exact-ui-sdk/number"
+use fuzzyScore, matchRanges, matchSegments from "@k3th3r/exact-ui-sdk/text-match"
+use Span, isSpanFree, span, spansFit, spansGrid, spansMoved, spansResized, spansSnap from "@k3th3r/exact-ui-sdk/spans"
+use SelectionStep, selectionChoose, selectionExtend, selectionFresh, selectionMarked, selectionSame, selectionToggle, selectionToggleAll, selectionWithout from "@k3th3r/exact-ui-sdk/selection"
+use CanvasPoint, Viewport, canvasRect, viewport, viewportBoxAt, viewportFit, viewportToCanvas, viewportToScreen, viewportWheel, viewportZoomTo from "@k3th3r/exact-ui-sdk/viewport"
+use OTPSelection, otpClean, otpCleanValue, otpFocusSelection, otpInsert, otpKeySelection, otpPasted, otpPressSelection from "@k3th3r/exact-ui-sdk/otp-input"
+
+fn c(xs: string[], i: number): string = match xs.at(i) { case some(v) => v, case none => "" }
+fn n(xs: string[], i: number): number = match parseNumber(c(xs, i)) { case some(v) => v, case none => 0 }
+fn b(xs: string[], i: number): bool = c(xs, i) == "1"
+fn optN(xs: string[], i: number): option<number> = c(xs, i) == "" ? none : parseNumber(c(xs, i))
+fn listOf(text: string): string[] = text == "" ? [] : text.split(",")
+fn showOptN(v: option<number>): string = match v { case some(x) => `${x}`, case none => "none" }
+fn showColor(v: CssColor): string = `${v.space}|${v.noneA ? "none" : `${v.a}`}|${v.noneB ? "none" : `${v.b}`}|${v.noneC ? "none" : `${v.c}`}|${v.alpha}`
+fn showOptColor(v: option<CssColor>): string = match v { case some(x) => showColor(x), case none => "none" }
+fn readColor(xs: string[], at: number): CssColor = CssColor(space=c(xs, at), a=n(xs, at + 1), b=n(xs, at + 2), c=n(xs, at + 3), alpha=n(xs, at + 4), noneA=(c(xs, at + 1) == "none"), noneB=(c(xs, at + 2) == "none"), noneC=(c(xs, at + 3) == "none"))
+fn showSpan(s: Span): string = `${s.id}|${s.track}|${s.start}|${s.end}`
+fn readSpan(text: string): Span = span(c(text.split(":"), 0), c(text.split(":"), 1), n(text.split(":"), 2), n(text.split(":"), 3))
+fn readSpans(text: string): Span[] = text == "" ? [] : text.split(",").map(item => readSpan(item))
+fn showVp(v: Viewport): string = `${v.x}|${v.y}|${v.zoom}`
+fn showPt(p: CanvasPoint): string = `${p.x}|${p.y}`
+fn showSel(s: OTPSelection): string = `${s.start}|${s.end}`
+
+fn evalTextMatch(xs: string[]): string = c(xs, 1) == "score" ? `${fuzzyScore(c(xs, 2), c(xs, 3))}` : c(xs, 1) == "ranges" ? matchRanges(c(xs, 2), c(xs, 3), c(xs, 4)).map(r => `${r.start}:${r.end}`).join(",") : c(xs, 1) == "segments" ? matchSegments(c(xs, 2), matchRanges(c(xs, 2), c(xs, 3), c(xs, 4))).map(s => s.text).join("") : "err"
+
+fn evalDate(xs: string[]): string = c(xs, 1) == "iso" ? isoDate(n(xs, 2), n(xs, 3), n(xs, 4)) : c(xs, 1) == "valid" ? `${isISODate(c(xs, 2))}` : c(xs, 1) == "parts" ? (match dateParts(c(xs, 2)) { case some(p) => `${p.year}|${p.month}|${p.day}`, case none => "none" }) : c(xs, 1) == "addDays" ? addDays(c(xs, 2), n(xs, 3)) : c(xs, 1) == "daysBetween" ? showOptN(daysBetween(c(xs, 2), c(xs, 3))) : c(xs, 1) == "addMonths" ? addMonths(c(xs, 2), n(xs, 3)) : c(xs, 1) == "addYears" ? addYears(c(xs, 2), n(xs, 3)) : c(xs, 1) == "clamp" ? clampDate(c(xs, 2), c(xs, 3), c(xs, 4)) : c(xs, 1) == "weekday" ? showOptN(weekday(c(xs, 2))) : c(xs, 1) == "week" ? `${startOfWeek(c(xs, 2), n(xs, 3))}|${endOfWeek(c(xs, 2), n(xs, 3))}` : c(xs, 1) == "month" ? `${startOfMonth(c(xs, 2))}|${endOfMonth(c(xs, 2))}|${daysInMonth(n(xs, 3), n(xs, 4))}` : c(xs, 1) == "grid" ? monthGrid(c(xs, 2), n(xs, 3), b(xs, 4)).map(w => w.join(",")).join(";") : c(xs, 1) == "firstDay" ? `${firstDayOfWeek(c(xs, 2))}` : "err"
+
+fn evalNumber(xs: string[]): string = c(xs, 1) == "clamp" ? `${clamp(n(xs, 2), n(xs, 3), n(xs, 4))}` : c(xs, 1) == "round" ? `${roundTo(n(xs, 2), n(xs, 3))}` : c(xs, 1) == "wrap" ? `${wrap(n(xs, 2), n(xs, 3), n(xs, 4))}` : c(xs, 1) == "frac" ? `${fractionOf(n(xs, 2), n(xs, 3), n(xs, 4))}|${valueAt(fractionOf(n(xs, 2), n(xs, 3), n(xs, 4)), n(xs, 3), n(xs, 4))}` : c(xs, 1) == "snap" ? `${snapToStep(n(xs, 2), optN(xs, 3), optN(xs, 4), n(xs, 5))}` : c(xs, 1) == "snap2" ? `${snapToStep(snapToStep(n(xs, 2), optN(xs, 3), optN(xs, 4), n(xs, 5)), optN(xs, 3), optN(xs, 4), n(xs, 5))}` : c(xs, 1) == "fmtParse" ? `${formatNumberText(some(n(xs, 2)), c(xs, 3), n(xs, 4))}|${showOptN(parseNumberText(formatNumberText(some(n(xs, 2)), c(xs, 3), n(xs, 4)), c(xs, 3)))}` : c(xs, 1) == "parse" ? `${showOptN(parseNumberText(c(xs, 2), c(xs, 3)))}|${isPartialNumber(c(xs, 2), c(xs, 3), b(xs, 4))}` : "err"
+
+fn evalColor(xs: string[]): string = c(xs, 1) == "parse" ? showOptColor(parseColor(c(xs, 2))) : c(xs, 1) == "fmtParse" ? `${formatColor(readColor(xs, 2), c(xs, 7))}|${showOptColor(parseColor(formatColor(readColor(xs, 2), c(xs, 7))))}` : c(xs, 1) == "gamut" ? `${isInGamut(readColor(xs, 2), c(xs, 7))}|${isInGamut(toGamut(readColor(xs, 2), c(xs, 7)), c(xs, 7))}|${showColor(toGamut(readColor(xs, 2), c(xs, 7)))}` : c(xs, 1) == "contrast" ? `${contrastRatio(readColor(xs, 2), readColor(xs, 7))}|${contrastRatio(readColor(xs, 7), readColor(xs, 2))}|${contrastRatio(readColor(xs, 2), readColor(xs, 2))}` : c(xs, 1) == "dist" ? `${colorDistance(readColor(xs, 2), readColor(xs, 7))}|${colorDistance(readColor(xs, 7), readColor(xs, 2))}|${colorDistance(readColor(xs, 2), readColor(xs, 2))}` : "err"
+
+fn evalSpans(xs: string[]): string = c(xs, 1) == "snap" ? `${spansSnap(n(xs, 2), spansGrid(n(xs, 3), n(xs, 4), n(xs, 5), n(xs, 6), n(xs, 7)), c(xs, 8))}|${spansSnap(spansSnap(n(xs, 2), spansGrid(n(xs, 3), n(xs, 4), n(xs, 5), n(xs, 6), n(xs, 7)), c(xs, 8)), spansGrid(n(xs, 3), n(xs, 4), n(xs, 5), n(xs, 6), n(xs, 7)), c(xs, 8))}` : c(xs, 1) == "fit" ? showSpan(spansFit(span("a", "t1", n(xs, 2), n(xs, 3)), c(xs, 4), spansGrid(n(xs, 5), n(xs, 6), n(xs, 7), n(xs, 8), n(xs, 9)))) : c(xs, 1) == "move" ? showSpan(spansMoved(span("a", "t1", n(xs, 2), n(xs, 3)), c(xs, 4), n(xs, 5), n(xs, 6), spansGrid(n(xs, 7), n(xs, 8), n(xs, 9), n(xs, 10), n(xs, 11)))) : c(xs, 1) == "resize" ? showSpan(spansResized(span("a", "t1", n(xs, 2), n(xs, 3)), c(xs, 4), n(xs, 5), spansGrid(n(xs, 6), n(xs, 7), n(xs, 8), n(xs, 9), n(xs, 10)))) : c(xs, 1) == "free" ? `${isSpanFree(readSpans(c(xs, 2)), readSpan(c(xs, 3)))}` : "err"
+
+fn applySelStep(step: SelectionStep, op: string, order: string[], locked: string[], multiple: bool): SelectionStep = op.startsWith("c:") ? selectionChoose(step.value, step.selection, op.slice(2), locked) : op.startsWith("t:") ? selectionToggle(step.value, step.selection, op.slice(2), multiple, locked) : op.startsWith("e:") ? selectionExtend(step.value, step.selection, op.slice(2), none, false, multiple, order, locked) : op.startsWith("a:") ? selectionExtend(step.value, step.selection, op.slice(2), none, true, multiple, order, locked) : op == "all" ? selectionToggleAll(step.value, step.selection, multiple, order, locked) : step
+
+fn applySelAt(step: SelectionStep, ops: string[], at: number, order: string[], locked: string[], multiple: bool): SelectionStep = at >= ops.length ? step : applySelStep(step, c(ops, at), order, locked, multiple)
+fn runSelFour(step: SelectionStep, ops: string[], at: number, order: string[], locked: string[], multiple: bool): SelectionStep = applySelAt(applySelAt(applySelAt(applySelAt(step, ops, at, order, locked, multiple), ops, at + 1, order, locked, multiple), ops, at + 2, order, locked, multiple), ops, at + 3, order, locked, multiple)
+fn runSelOps(step: SelectionStep, ops: string[], order: string[], locked: string[], multiple: bool): SelectionStep = runSelFour(runSelFour(step, ops, 0, order, locked, multiple), ops, 4, order, locked, multiple)
+
+fn evalSelection(xs: string[]): string = c(xs, 1) == "seq" ? runSelOps(SelectionStep(value=listOf(c(xs, 2)), selection=selectionFresh(), changed=false), listOf(c(xs, 5)), listOf(c(xs, 3)), listOf(c(xs, 4)), b(xs, 6)).value.join(",") : c(xs, 1) == "marked" ? selectionMarked(listOf(c(xs, 2)), listOf(c(xs, 3))).map(m => m ? "1" : "0").join("") : c(xs, 1) == "without" ? selectionWithout(listOf(c(xs, 2)), listOf(c(xs, 3))).join(",") : c(xs, 1) == "toggle2" ? `${selectionSame(listOf(c(xs, 2)), selectionToggle(selectionToggle(listOf(c(xs, 2)), selectionFresh(), c(xs, 3), true, []).value, selectionToggle(listOf(c(xs, 2)), selectionFresh(), c(xs, 3), true, []).selection, c(xs, 3), true, []).value)}` : "err"
+
+fn evalViewport(xs: string[]): string = c(xs, 1) == "rt" ? showPt(viewportToScreen(viewport(n(xs, 2), n(xs, 3), n(xs, 4)), viewportBoxAt(n(xs, 5), n(xs, 6), n(xs, 7), n(xs, 8)), viewportToCanvas(viewport(n(xs, 2), n(xs, 3), n(xs, 4)), viewportBoxAt(n(xs, 5), n(xs, 6), n(xs, 7), n(xs, 8)), n(xs, 9), n(xs, 10)))) : c(xs, 1) == "zoom" ? `${showVp(viewportZoomTo(viewport(n(xs, 2), n(xs, 3), n(xs, 4)), viewportBoxAt(n(xs, 5), n(xs, 6), n(xs, 7), n(xs, 8)), n(xs, 9), n(xs, 10), n(xs, 11), n(xs, 12), n(xs, 13)))}|${showPt(viewportToCanvas(viewport(n(xs, 2), n(xs, 3), n(xs, 4)), viewportBoxAt(n(xs, 5), n(xs, 6), n(xs, 7), n(xs, 8)), n(xs, 10), n(xs, 11)))}|${showPt(viewportToCanvas(viewportZoomTo(viewport(n(xs, 2), n(xs, 3), n(xs, 4)), viewportBoxAt(n(xs, 5), n(xs, 6), n(xs, 7), n(xs, 8)), n(xs, 9), n(xs, 10), n(xs, 11), n(xs, 12), n(xs, 13)), viewportBoxAt(n(xs, 5), n(xs, 6), n(xs, 7), n(xs, 8)), n(xs, 10), n(xs, 11)))}` : c(xs, 1) == "fit" ? showVp(viewportFit(viewportBoxAt(n(xs, 2), n(xs, 3), n(xs, 4), n(xs, 5)), canvasRect(n(xs, 6), n(xs, 7), n(xs, 8), n(xs, 9)), n(xs, 10), n(xs, 11), n(xs, 12), n(xs, 13))) : c(xs, 1) == "wheel" ? showVp(viewportWheel(viewport(n(xs, 2), n(xs, 3), n(xs, 4)), viewportBoxAt(0, 0, n(xs, 5), n(xs, 6)), n(xs, 7), n(xs, 8), n(xs, 9), n(xs, 10), n(xs, 11), b(xs, 12), n(xs, 13), n(xs, 14))) : "err"
+
+fn evalOtp(xs: string[]): string = c(xs, 1) == "clean" ? `${otpClean(c(xs, 2))}|${otpClean(otpClean(c(xs, 2)))}` : c(xs, 1) == "cleanVal" ? otpCleanValue(c(xs, 2), c(xs, 3), n(xs, 4)) : c(xs, 1) == "pasted" ? otpPasted(c(xs, 2), c(xs, 3)) : c(xs, 1) == "insert" ? otpInsert(c(xs, 2), n(xs, 3), n(xs, 4), c(xs, 5), n(xs, 6)) : c(xs, 1) == "sel" ? `${showSel(otpFocusSelection(n(xs, 2), n(xs, 3)))}|${showSel(otpPressSelection(n(xs, 4), n(xs, 2), n(xs, 3)))}|${showSel(otpKeySelection(c(xs, 5), OTPSelection(start=n(xs, 6), end=n(xs, 7)), n(xs, 2), n(xs, 3)))}` : "err"
+
+fn evalLine(line: string): string = evalCmd(line.split("\u{1F}"))
+fn evalCmd(xs: string[]): string = c(xs, 0) == "tm" ? evalTextMatch(xs) : c(xs, 0) == "date" ? evalDate(xs) : c(xs, 0) == "num" ? evalNumber(xs) : c(xs, 0) == "color" ? evalColor(xs) : c(xs, 0) == "spans" ? evalSpans(xs) : c(xs, 0) == "sel" ? evalSelection(xs) : c(xs, 0) == "vp" ? evalViewport(xs) : c(xs, 0) == "otp" ? evalOtp(xs) : "unknown"
+
+component Fixture
+  state batch = ""
+  action setBatch(next: string)
+    batch = next
+  view
+    column testId="page-root"
+      textarea id="pbt-in" testId="pbt-in" aria-label="PBT batch input" value=batch input=setBatch
+      column testId="pbt-out"
+        if batch != ""
+          for line, i in batch.split("\n") key=i
+            text evalLine(line)
