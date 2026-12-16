@@ -34,6 +34,16 @@ Or run the entire suite:
 EXACT=.exact/checkout npm run test:web
 ```
 
+4. Run the Bombadil UI property-based fuzzer (typecheck specs fast with no browser, or fuzz fixtures live against the pinned Exact checkout):
+
+```bash
+npm run bombadil:check
+EXACT=.exact/checkout npm run fuzz:ui -- --fixture test/dialog --time 15s
+EXACT=.exact/checkout npm run fuzz:ui -- --suite pilot
+```
+
+Bombadil `v0.8.1` is downloaded and SHA-256 verified automatically on first run (override the binary location with `BOMBADIL_BIN`). Evidence reports and traces are written to `.local/bombadil/`.
+
 ## Working on components & upstream Exact gaps
 
 - **Upstream requests**: Gaps waiting on changes in `expo/exact` are tracked in [exact-requests.md](exact-requests.md). Before implementing a heavy workaround, check whether an upstream Exact primitive already landed or is tracked there.
