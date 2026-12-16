@@ -13,7 +13,7 @@ Every row was observed on the JS web target at the pinned Exact commit in [compa
 
 ## Resolved upstream
 
-Exact provides these at the pin (`5b829f7c`). Each was read in Exact's code and docs at the pin or at the commit it names; a row that says so was also run in a probe, and one the SDK already gets says which components get it and what still has to change before the row is deleted.
+Exact provides these at the pin (`5a5f6815`, on `expo/exact`'s `exact2-release` branch; Exact 3 on `main` introduces Contract Slate v1 syntax and currently refuses `-exact-exit-animation` and web `atoms`/`atomFaces`, tracked separately for the Exact 3 migration). Each was read in Exact's code and docs at the pin or at the commit it names; a row that says so was also run in a probe, and one the SDK already gets says which components get it and what still has to change before the row is deleted.
 
 | Request | What it would close here | Resolved by |
 | --- | --- | --- |

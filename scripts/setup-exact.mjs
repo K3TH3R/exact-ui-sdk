@@ -13,12 +13,22 @@ const repoUrl = process.env.EXACT_REPO ?? 'https://github.com/expo/exact.git';
 const target = process.env.EXACT ?? join(root, '.exact', 'checkout');
 
 const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, stdio: 'inherit' });
+const tryRun = (cmd, args, cwd) => {
+  try {
+    execFileSync(cmd, args, { cwd, stdio: 'inherit' });
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 mkdirSync(dirname(target), { recursive: true });
 if (!existsSync(join(target, '.git'))) {
   run('git', ['clone', '--filter=blob:none', '--no-checkout', repoUrl, target], root);
 }
-run('git', ['fetch', 'origin', commit], target);
+if (!tryRun('git', ['fetch', 'origin', commit], target)) {
+  run('git', ['fetch', 'origin', 'exact2-release'], target);
+}
 run('git', ['checkout', '--detach', commit], target);
 run('bun', ['install', '--frozen-lockfile'], target);
 console.log(`Exact checkout ready at ${target} (${commit.slice(0, 9)})`);
