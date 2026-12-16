@@ -1,0 +1,98 @@
+name: Nightly Bombadil UI Fuzz
+
+on:
+  schedule:
+    - cron: '30 20 * * *'
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: 'Fixture suite to fuzz (pilot or all)'
+        required: false
+        default: 'pilot'
+        type: choice
+        options:
+          - pilot
+          - all
+      fixture:
+        description: 'Optional single fixture directory (e.g. test/dialog); overrides suite'
+        required: false
+        default: ''
+        type: string
+      time:
+        description: 'Optional per-lane duration override (e.g. 20s)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-ui-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  fuzz:
+    name: Bombadil UI PBT (${{ inputs.fixture || inputs.suite || 'pilot' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Install TypeScript and check Bombadil specs
+        run: |
+          npm install --no-package-lock
+          npm run bombadil:check
+          node --test scripts/bombadil.test.mjs
+
+      - name: Cache Bombadil binary and Exact build artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/exact-ui-sdk/tools
+            .exact/checkout/target
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-bombadil-exact-${{ hashFiles('compatibility.json', 'scripts/bombadil-pin.mjs') }}
+          restore-keys: |
+            ${{ runner.os }}-bombadil-exact-
+
+      - name: Setup pinned Expo Exact checkout
+        run: npm run exact:setup
+
+      - name: Ensure pinned Bombadil binary
+        run: node scripts/bombadil-pin.mjs fetch
+
+      - name: Run Bombadil UI fuzzer
+        env:
+          EXACT: ${{ github.workspace }}/.exact/checkout
+        run: |
+          ARGS=()
+          if [ -n "${{ inputs.fixture }}" ]; then
+            ARGS+=(--fixture "${{ inputs.fixture }}")
+          else
+            ARGS+=(--suite "${{ inputs.suite || 'pilot' }}")
+          fi
+          if [ -n "${{ inputs.time }}" ]; then
+            ARGS+=(--time "${{ inputs.time }}")
+          fi
+          bun scripts/fuzz-ui.mjs "${ARGS[@]}"
+
+      - name: Upload Bombadil evidence and traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bombadil-evidence-${{ github.run_id }}
+          path: .local/bombadil/
+          retention-days: 14
+          if-no-files-found: ignore

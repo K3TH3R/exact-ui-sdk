@@ -10,6 +10,7 @@ import {
   toolsCacheDir,
 } from './bombadil-pin.mjs';
 import { parseArgs, PILOT_FIXTURES, summarizeTraceJsonLines } from './fuzz-ui.mjs';
+import { renderSystemdUnits } from './fuzz-ui-systemd.mjs';
 
 const ROOT = dirname(import.meta.dirname);
 
@@ -81,4 +82,18 @@ test('summarizeTraceJsonLines aggregates states, branches, DOM nodes, and heap',
     maxDomNodes: 250,
     maxHeapMb: 20,
   });
+});
+
+test('renderSystemdUnits emits service with alert clearing and nightly timer', () => {
+  const units = renderSystemdUnits({
+    repoRoot: '/home/ubuntu/Dev/exact-ui-sdk',
+    onCalendar: '*-*-* 19:35:00',
+    suite: 'pilot',
+    home: '/home/ubuntu',
+    execPath: '/usr/local/bin/node',
+  });
+  assert.match(units['exact-ui-sdk-fuzz-ui.service'], /WorkingDirectory=\/home\/ubuntu\/Dev\/exact-ui-sdk/);
+  assert.match(units['exact-ui-sdk-fuzz-ui.service'], /bun scripts\/fuzz-ui\.mjs --suite pilot/);
+  assert.match(units['exact-ui-sdk-fuzz-ui.service'], /ExecStartPost=\/bin\/rm -f \/home\/ubuntu\/\.local\/state\/exact-ui-sdk\/nightly-fuzz-alert\.json/);
+  assert.match(units['exact-ui-sdk-fuzz-ui.timer'], /OnCalendar=\*-\*-\* 19:35:00/);
 });
