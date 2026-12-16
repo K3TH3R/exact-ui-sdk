@@ -1,0 +1,52 @@
+---
+import { getApiModule, getMeta } from '../../lib/data';
+
+export interface Props {
+  module?: string;
+  pkg?: string;
+}
+
+const meta = getMeta();
+const { module: moduleSlug, pkg = meta.packageName } = Astro.props;
+const mod = moduleSlug ? getApiModule(moduleSlug) : undefined;
+
+const installCmd = `npm install ${pkg}`;
+const importPath = mod ? mod.importPath : moduleSlug ? `${pkg}/${moduleSlug}` : pkg;
+const sampleExports =
+  mod && mod.exports.length > 0
+    ? mod.exports.slice(0, 4).join(', ')
+    : moduleSlug
+      ? '...'
+      : 'Button, Dialog';
+const contractUse = `use ${sampleExports} from "${importPath}"`;
+---
+
+<div class="my-6 border border-frame bg-background">
+  <div class="flex items-center justify-between gap-2 border-b border-border/70 px-4 py-2 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+    <span>Install</span>
+    <button
+      type="button"
+      data-copy-text={installCmd}
+      class="border border-border px-2 py-0.5 text-[10px] text-foreground transition-colors hover:bg-foreground/[0.06]"
+    >
+      Copy
+    </button>
+  </div>
+  <div class="overflow-x-auto px-4 py-3 font-mono text-[13px] text-foreground">
+    <code>{installCmd}</code>
+  </div>
+
+  <div class="flex items-center justify-between gap-2 border-t border-b border-border/70 bg-canvas/50 px-4 py-2 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+    <span>Contract Import</span>
+    <button
+      type="button"
+      data-copy-text={contractUse}
+      class="border border-border bg-background px-2 py-0.5 text-[10px] text-foreground transition-colors hover:bg-foreground/[0.06]"
+    >
+      Copy
+    </button>
+  </div>
+  <div class="overflow-x-auto px-4 py-3 font-mono text-[13px] text-foreground">
+    <code>{contractUse}</code>
+  </div>
+</div>

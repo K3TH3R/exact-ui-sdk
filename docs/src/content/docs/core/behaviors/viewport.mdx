@@ -1,0 +1,139 @@
+---
+title: Canvas Viewport
+description: Infinite canvas pan and zoom transforms, cursor-centered wheel/pinch zoom, fit and reveal framing, and screen/canvas coordinate conversions.
+section: core
+category: Direct Manipulation & Canvas
+module: viewport
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/create-viewport
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`viewport` ports `@ui-sdk/core`'s `createViewport` for node editors, design canvases, and interactive maps. A `Viewport` (`x`, `y`, `zoom`) positions an infinite world inside a clipped frame using individual `translate` and `scale` properties (never triggering layout during pan/zoom), with wheel panning, trackpad pinch / `Ctrl+wheel` cursor-centered zooming, `+`/`-`/`0` keyboard zoom, `viewportFit`, and `viewportReveal`.
+
+<InstallCommand module="viewport" />
+
+## Usage
+
+Render the world inside a borderless/paddingless frame with `translate=viewportTranslate(view)` and `scale=view.zoom`, reading `viewportBox(frame(id))` fresh on every pointer, wheel, key, and focus event:
+
+```contract
+use CanvasPoint, Viewport, viewport, viewportBox, viewportDrag, viewportKey, viewportMaxZoom, viewportMessage, viewportMinZoom, viewportPanBy, viewportRectOf, viewportReveal, viewportToCanvas, viewportTranslate, viewportWheel from "@k3th3r/exact-ui-sdk/viewport"
+use idPart from "@k3th3r/exact-ui-sdk/attrs"
+
+shape Sight
+  key: string
+  x: number
+  y: number
+
+fn boardArrowX(k: string): number = k == "ArrowLeft" ? 40 : k == "ArrowRight" ? 0 - 40 : 0
+fn boardArrowY(k: string): number = k == "ArrowUp" ? 40 : k == "ArrowDown" ? 0 - 40 : 0
+
+component Board
+  props
+    id: string
+    label: string
+    sights: Sight[]
+    dots: CanvasPoint[]
+    view: Viewport
+    onView: action
+    onPoint: action
+    onSay: action
+  state bdFrom: option<Viewport> = none
+  state bdX = 0
+  state bdY = 0
+  state bdPointer = 0 - 1
+  state bdMoved = false
+  state bdFocused = false
+  state bdZoomed = false
+  state bdBefore = viewport(0, 0, 1)
+  action bdAsk(next: Viewport, reason: string)
+    if next != view
+      onView(next, reason)
+  action bdDown(e: PointerEvent)
+    if (e.pointerType != "mouse" or e.button == 0 or e.button == 1) and bdFrom == none and elementFromPoint(e.clientX, e.clientY) == some(id)
+      preventDefault()
+      bdFrom = some(view)
+      bdX = e.clientX
+      bdY = e.clientY
+      bdPointer = e.pointerId
+      bdMoved = false
+  action bdMove(e: PointerEvent)
+    match bdFrom
+      case some(v)
+        if e.pointerId == bdPointer
+          bdMoved = bdMoved or e.clientX != bdX or e.clientY != bdY
+          bdAsk(viewportDrag(v, bdX, bdY, e.clientX, e.clientY), "drag")
+      case none
+        bdFrom = none
+  action bdUp(e: PointerEvent)
+    if bdFrom != none and e.pointerId == bdPointer and not bdMoved
+      onPoint(viewportToCanvas(view, viewportBox(frame(id)), e.clientX, e.clientY))
+    if e.pointerId == bdPointer
+      bdFrom = none
+  action bdCancel(e: PointerEvent)
+    if e.pointerId == bdPointer
+      bdFrom = none
+  action bdWheel(e: WheelEvent)
+    let box = viewportBox(frame(id))
+    preventDefault()
+    bdAsk(viewportWheel(view, box, box.left + e.offsetX, box.top + e.offsetY, e.deltaX, e.deltaY, e.deltaMode, e.ctrlKey or e.metaKey, viewportMinZoom(), viewportMaxZoom()), "wheel")
+  action bdKey(k: string, e: KeyboardEvent)
+    let r = viewportKey(view, viewportBox(frame(id)), k, e.altKey or e.ctrlKey or e.metaKey, viewportMinZoom(), viewportMaxZoom())
+    if r.handled
+      preventDefault()
+      stopPropagation()
+      if r.next != view
+        bdBefore = view
+        bdZoomed = true
+        onView(r.next, "zoom-key")
+    else if bdFocused and (boardArrowX(k) != 0 or boardArrowY(k) != 0) and not (e.altKey or e.ctrlKey or e.metaKey or e.shiftKey)
+      preventDefault()
+      stopPropagation()
+      bdAsk(viewportPanBy(view, boardArrowX(k), boardArrowY(k)), "pan-key")
+  action bdSettled()
+    bdZoomed = false
+    if view != bdBefore
+      onSay(viewportMessage(view.zoom))
+  action bdReveal(key: string)
+    let box = viewportBox(frame(id))
+    bdAsk(viewportReveal(view, box, viewportRectOf(view, box, frame(`${id}-sight-${idPart(key)}`)), 16), "focus-in")
+  action bdFocus()
+    bdFocused = true
+  action bdBlur()
+    bdFocused = false
+  task bdSettle when bdZoomed
+    after(1, bdSettled)
+  view
+    column gap=4
+      column border="1px solid -exact-separator"
+        box id=id testId=id role="group" aria-label=label aria-describedby=`${id}-hint` tabindex=0 position="relative" overflow="clip" height=300 touch-action="none" user-select="none" background-color="-exact-fill" wheel=bdWheel pointerdown=bdDown pointermove=bdMove pointerup=bdUp pointercancel=bdCancel key=bdKey focus=bdFocus blur=bdBlur
+          box id=`${id}-world` testId=`${id}-world` position="absolute" left=0 top=0 translate=viewportTranslate(view) scale=view.zoom transform-origin="0px 0px" --canvas-zoom=view.zoom
+            for s in sights key=s.key
+              button s.key id=`${id}-sight-${idPart(s.key)}` testId=`${id}-sight-${idPart(s.key)}` position="absolute" left=s.x top=s.y white-space="nowrap" focus=bdReveal(s.key)
+            for d, i in dots key=i
+              box aria-hidden=true testId=`${id}-dot-${i}` position="absolute" left=(d.x - 4) top=(d.y - 4) width=8 height=8 border-radius=4 background-color="AccentColor"
+      text "Drag empty space or scroll to pan, or focus the map and use the arrows. Control or Command with the wheel, a trackpad pinch, or + and - zoom; 0 goes back to 100%." id=`${id}-hint` font-size="-exact-footnote"
+```
+
+## Key Concepts & Semantics
+
+- **Coordinate conversions** — `viewportToCanvas(view, box, clientX, clientY)` and `viewportToScreen(view, box, point)` convert points in either direction. `viewportRectOf` converts a measured `frame()` into a `CanvasRect`, and `viewportVisible` returns the currently visible canvas region.
+- **Pan, zoom, fit & reveal** — `viewportPanBy`, `viewportZoomTo` / `viewportZoomBy` (keeping the canvas point under the cursor stationary), `viewportZoomToCentre` / `viewportZoomByCentre`, `viewportFit(box, rect, padding, fitMax, minZoom, maxZoom)` (upstream defaults: `padding=32`, `fitMax=1`), and `viewportReveal(view, box, rect, padding)` (minimal pan to reveal a focused node, upstream default `padding=24`).
+- **Wheel & keyboard zoom** — `viewportWheel` pans on normal scrolls and zooms smoothly (`exp(-delta/100)`, capped at 50) when `zooms` (`e.ctrlKey or e.metaKey`, including trackpad pinch) is `true`. `viewportKey` handles `+`/`=`, `-`/`_`, and `0` (1.25×, 0.8×, 100%). Default zoom bounds are `viewportMinZoom()` (`0.1`) and `viewportMaxZoom()` (`4`), and `viewportMessage(zoom)` formats `"Zoom 125%"`.
+- **Keep frame borderless** — Because `WheelEvent.offsetX/offsetY` are relative to the content box, put visual borders on a wrapper element around the viewport frame.
+
+<Callout type="note">
+Trackpad pinch works via `Control`-held wheel events, while two-finger touch pinch on a caller-held viewport is not supported on web because Exact's pointer handlers deliver only the primary pointer (`scroll` with `-exact-min-zoom`/`-exact-max-zoom` provides platform-managed pinch zoom for bounded content).
+</Callout>
+
+## API Reference
+
+<ApiReference module="viewport" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createViewport" />

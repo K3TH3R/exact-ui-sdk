@@ -1,0 +1,54 @@
+---
+title: Preferences
+description: Pure Client Hints header parsers for Sec-CH-Prefers-Color-Scheme and Sec-CH-UA-Mobile when bridging server preferences as data.
+section: core
+category: Motion, Announcements & Preferences
+module: preferences
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/create-color-scheme
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`preferences` ports `@ui-sdk/core`'s server-hint parsers `colorSchemeOf` and `pointerKindOf`. When an external backend or custom API hands HTTP Client Hint headers to your Contract app as data, these pure functions decode them into upstream's canonical `"light"` / `"dark"` / `"unknown"` color scheme and `PointerGuess` (`pointer`, `hover`) values.
+
+<InstallCommand module="preferences" />
+
+## Usage
+
+Parse incoming `Sec-CH-Prefers-Color-Scheme` and `Sec-CH-UA-Mobile` header strings with `colorSchemeOf` and `pointerKindOf`:
+
+```contract
+use colorSchemeOf, pointerKindOf from "@k3th3r/exact-ui-sdk/preferences"
+
+component ServerHintSummary
+  props
+    colorSchemeHeader: string
+    mobileHeader: string
+  view
+    for guess in [pointerKindOf(mobileHeader)] key=0
+      column gap=4
+        text `Preferred scheme: ${colorSchemeOf(colorSchemeHeader)}`
+        text `Pointer guess: ${guess.pointer == "" ? "unknown" : guess.pointer} (hover: ${guess.hover == "" ? "unknown" : guess.hover})`
+```
+
+## Key Concepts & Semantics
+
+- **`colorSchemeOf(hint)`** — Parses a `Sec-CH-Prefers-Color-Scheme` header value (quoted or unquoted, case-insensitive) into `"light"`, `"dark"`, or `"unknown"`. Pass `""` when the header is absent.
+- **`pointerKindOf(mobileHint)`** — Parses a `Sec-CH-UA-Mobile` header into a `PointerGuess`: `"?1"` -> `pointer="coarse"`, `hover="none"`; `"?0"` -> `pointer="fine"`, `hover="hover"`; anything else -> empty `pointer` and `hover`.
+- **When you don't need this module** — On standard Exact routes (including `render=request` SSR routes), `exactViewport()` already reads `prefersColorScheme` (from `Sec-CH-Prefers-Color-Scheme` on the server and media queries in the browser) plus live `pointer`, `hover`, `anyPointer`, and `anyHover`. See [Native Exact Recipes](/docs/core/recipes#persistence-color-scheme--viewport--mobile) for persisted color schemes (`setScheme`) and live pointer detection.
+
+<Callout type="note">
+On a first visit to a `render=request` route before the browser caches `Accept-CH`, no `Sec-CH-Prefers-Color-Scheme` header is sent, so `exactViewport().prefersColorScheme` defaults to `"light"` until the client activates. Keep persisted visual preferences on client-rendered routes when zero flash on first paint is required.
+</Callout>
+
+## API Reference
+
+<ApiReference module="preferences" />
+
+## Verified Evidence
+
+<VerifiedTests helper="colorSchemeOf" />
+<VerifiedTests helper="pointerKindOf" />

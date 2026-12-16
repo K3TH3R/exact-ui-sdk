@@ -1,0 +1,117 @@
+---
+title: Resize
+description: Eight-handle edge and corner box resizing plus body move with aspect-ratio locking, bounds, grid snapping, and arrow-key nudging.
+section: core
+category: Direct Manipulation & Canvas
+module: resize
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/create-resize
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`resize` ports `@ui-sdk/core`'s `createResize`, `resizeBox`, and `resizeMessage` for resizable frames, windows, and canvas layers. Each item holds a `ResizeBox` (`x`, `y`, `width`, `height`), and any of the 8 edge/corner handles (`"n"`, `"e"`, `"s"`, `"w"`, `"ne"`, `"nw"`, `"se"`, `"sw"`) or `"move"` computes clamped, aspect-preserving, grid-snapped drafts and keyboard nudges.
+
+<InstallCommand module="resize" />
+
+## Usage
+
+Compose `ResizeLimits` with `resizeLimits`, `resizeWithin`, `resizeAtMost`, and `resizeKeeping`, track a `ResizeDraft` while dragging a handle, and render the live geometry with `resizeShown`:
+
+```contract
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
+use ResizeBox, ResizeDraft, ResizeItem, resizeAtMost, resizeCursor, resizeDraftOf, resizeFitted, resizeLimits, resizeMessage, resizeNudge, resizeSet, resizeShown, resizeSnapped, resizeWithin from "@k3th3r/exact-ui-sdk/resize"
+
+fn frameLimits() = resizeAtMost(resizeWithin(resizeLimits(64, 48), 0, 0, 480, 320), 400, 280)
+
+component Frames
+  props
+    items: ResizeItem[]
+    onChange: action
+    onSay: action
+  state drag: option<DragPointer> = none
+  state draft: option<ResizeDraft> = none
+  state startBox: option<ResizeBox> = none
+  state activeKey = ""
+  state activeHandle = ""
+  action down(key: string, handle: string, box: ResizeBox, e: PointerEvent)
+    stopPropagation()
+    if e.button == 0 and drag == none
+      activeKey = key
+      activeHandle = handle
+      startBox = some(box)
+      drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
+  action moved(e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          lifted(e)
+        else if dragOwns(p, e.pointerId) and dragReaches(p, e.clientX, e.clientY)
+          match startBox
+            case some(from)
+              drag = some(dragFollowed(p, e.clientX, e.clientY))
+              draft = some(resizeDraftOf(activeKey, activeHandle, from, p.x, p.y, e.clientX, e.clientY, 1, frameLimits(), e.shiftKey))
+            case none
+              drag = none
+      case none
+        drag = none
+  action lifted(e: PointerEvent)
+    let kept = draft
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId)
+          drag = none
+          draft = none
+          startBox = none
+          match kept
+            case some(d)
+              let finalBox = resizeSnapped(d.box, 4)
+              onChange(resizeSet(items, d.key, finalBox))
+              onSay(resizeMessage(d.key, d.handle, finalBox))
+            case none
+              drag = none
+      case none
+        drag = none
+  action canceled()
+    drag = none
+    draft = none
+    startBox = none
+  action handleKey(key: string, handle: string, box: ResizeBox, k: string, e: KeyboardEvent)
+    let n = resizeNudge(k, handle, e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, 8, 32)
+    if n.handled
+      preventDefault()
+      stopPropagation()
+      let next = resizeFitted(box, handle, n.dx, n.dy, frameLimits(), false)
+      if next != box
+        onChange(resizeSet(items, key, next))
+        onSay(resizeMessage(key, handle, next))
+  view
+    box position="relative" width=480 height=320 border="1px solid -exact-separator"
+      for item in items key=item.key
+        for b in [resizeShown(draft, item.key, item.box)] key=0
+          box role="group" aria-label=`${item.key}, ${round(b.width)} by ${round(b.height)}` tabindex=0 position="absolute" left=b.x top=b.y width=b.width height=b.height border="1px solid -exact-separator" background-color="-exact-fill" --resize-x=`${b.x}px` --resize-y=`${b.y}px` --resize-width=`${b.width}px` --resize-height=`${b.height}px`
+            button aria-label=`Resize ${item.key} bottom right` position="absolute" right=0 bottom=0 width=16 height=16 cursor=resizeCursor("se") touch-action="none" pointerdown=down(item.key, "se", item.box) pointermove=moved pointerup=lifted pointercancel=canceled key=handleKey(item.key, "se", item.box)
+      if (match drag { case some(p) => dragListens(p), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+## Key Concepts & Semantics
+
+- **Composable limits** — Start with `resizeLimits(minWidth, minHeight)`, then chain `resizeWithin(l, left, top, right, bottom)` for container bounds, `resizeAtMost(l, maxWidth, maxHeight)` for upper bounds, and `resizeKeeping(l, aspect)` for a fixed width-over-height ratio.
+- **Aspect-ratio locking** — With an explicit `aspect` (or `Shift` held during a drag via `resizeFitted`/`resizeDraftOf`), corner handles follow the axis with larger displacement and edge handles expand the perpendicular dimension symmetrically around the box center within bounds.
+- **Handle isolation & cursors** — `resizeCursor(handle)` returns the standard CSS resize cursor (`nwse-resize`, `ns-resize`, `move`, etc.). Stop `pointerdown` and handled `key` propagation on each handle so the parent box's `"move"` handler doesn't hijack handle gestures while leaving `Escape` free to bubble from idle handles.
+- **Announcements & grid snap** — `resizeSnapped(box, step)` snaps dropped dimensions to a grid, and `resizeMessage(label, handle, box)` formats `"Frame resized to 188 by 84."` or `"Frame moved to 132, 40."`.
+
+<Callout type="note">
+Rather than upstream's `boxStyle` helper (`var(--resize-x, ...)`), bind `left`, `top`, `width`, and `height` directly from `resizeShown(draft, key, box)` and optionally expose `--resize-x`/`--resize-y`/`--resize-width`/`--resize-height` custom properties alongside them.
+</Callout>
+
+## API Reference
+
+<ApiReference module="resize" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createResize" />

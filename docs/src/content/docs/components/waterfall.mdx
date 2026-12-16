@@ -1,0 +1,78 @@
+---
+title: Waterfall
+description: "Compare nested requests or trace spans on a shared time axis."
+section: components
+category: Feedback, Media & Data
+module: waterfall
+component: waterfall
+upstreamUrl: https://ui-sdk.dev/docs/react/components/waterfall
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Waterfall` maps each `WaterfallItem` to a treegrid row with a name, optional data cells, and a time bar. Start times and durations use milliseconds on the same clock, so overlapping requests line up across rows.
+
+<InstallCommand module="waterfall" />
+
+## Usage
+
+The stylesheet request is a child of the document. Expand the document to compare their bars. A header provides the time axis and marks the DOMContentLoaded event at 820 milliseconds.
+
+```contract
+use Waterfall, WaterfallAxis, WaterfallHeaderRow, WaterfallItem, WaterfallMark, waterfallFormat, waterfallRange from "@k3th3r/exact-ui-sdk/waterfall"
+
+component Requests
+  state spans = [WaterfallItem(value="document", label="GET /", start=0, duration=1000, level=1, branch=false, cells=["200"], barLabel=""), WaterfallItem(value="styles", label="GET /app.css", start=120, duration=340, level=2, branch=false, cells=["200"], barLabel=""), WaterfallItem(value="font", label="GET /font.woff2", start=1000, duration=1000, level=1, branch=false, cells=["200"], barLabel="")]
+  state chosen = ""
+  state open: string[] = []
+  action chose(next: string)
+    chosen = next
+  action opened(next: string[])
+    open = next
+  action highlighted(span: string, index: number)
+    chosen = chosen
+  view
+    Waterfall(id="requests", label="Requests", items=spans, range=[], value=chosen, expanded=open, format=waterfallFormat(), template="9rem 3rem 1fr", pageSize=0, direction="ltr", onValueChange=chose, onExpandedChange=opened, onHighlight=highlighted)
+      WaterfallHeaderRow(template="9rem 3rem 1fr", columns=["Name", "Status"], timeline="Timeline")
+        WaterfallAxis(range=waterfallRange(spans), maxTicks=6, format=waterfallFormat(), direction="ltr")
+        WaterfallMark(time=820, range=waterfallRange(spans), label="DOMContentLoaded", direction="ltr")
+```
+
+## Key Features & Behavior
+
+- **Build the trace.** Supply a flat outline in reading order, starting at level 1. A deeper following item makes the preceding row a branch. Use `branch=true` for a branch whose children have yet to load.
+- **Choose the interval.** An empty `range` spans the earliest start through the latest end. Pass `[start, end]` to compare traces over the same interval. `waterfallFormat()` selects milliseconds, seconds or minutes for readable labels.
+- **Align the header.** Use the same `template` for the rows and `WaterfallHeaderRow`. Reserve one track for the row header, one per extra cell, and one for the bar. Give `WaterfallAxis` and `WaterfallMark` the same time range.
+- **Track focus separately.** Store selection in `value` and open branches in `expanded`. `onHighlight` reports the span and visible index when keyboard navigation changes rows. Moving between cells of the same row leaves the highlight alone.
+
+<Callout>
+  Provide `barLabel` for a localized timing description. With an empty label, the stylesheet bar uses the default English text `Starts at 120 ms, lasts 340 ms`.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Treegrid", description: "The treegrid has row headers, data cells and a labeled timing cell. Rows report level and sibling position, branches expose aria-expanded, and the selected row has aria-selected." },
+  { key: "Tab", description: "Tab enters on the remembered row or cell, otherwise the selected or first row. Collapsing a branch can return focus from a hidden descendant to that branch." },
+  { key: "↑ / ↓", description: "Up and Down move through visible rows, keeping the column. Page Up and Page Down move by pageSize rows, ten when set to zero." },
+  { key: "← / →", description: "Right expands a branch or moves into its cells. Left returns through the cells, collapses a branch or moves to its parent. RTL reverses these keys." },
+  { key: "Home / End", description: "Home and End reach the first and last row or the edges of the current row in cell mode. Control or Command with Home or End keeps the column while moving to the first or last row." },
+  { key: "Enter / Space", description: "Enter or Space selects the focused row. Typing searches visible labels. Space continues a search while typing." },
+]} />
+
+## API Reference
+
+<ApiReference module="waterfall" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="waterfall" />
+
+## Verified Tests
+
+<VerifiedTests component="waterfall" />

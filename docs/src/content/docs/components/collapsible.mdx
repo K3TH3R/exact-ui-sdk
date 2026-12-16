@@ -1,0 +1,70 @@
+---
+title: Collapsible
+description: Show and hide a single panel of content from a disclosure trigger button.
+section: components
+category: Disclosure & Layout
+module: collapsible
+component: collapsible
+upstreamUrl: https://ui-sdk.dev/docs/react/components/collapsible
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Collapsible` implements the WAI-ARIA disclosure pattern: a native trigger button (`<id>-trigger`) that toggles a slotted panel (`<id>-panel`). The caller owns `open` and receives toggle requests through `onOpenChange`, while `CollapsibleClose` lets a button inside the panel close it and move focus back to the trigger.
+
+<InstallCommand module="collapsible" />
+
+## Usage
+
+Bind `open` to your state and handle toggle requests in `onOpenChange`. Place `CollapsibleClose` inside the slot whenever you want an internal dismissal button that restores focus to the trigger.
+
+```contract
+use Collapsible, CollapsibleClose from "@k3th3r/exact-ui-sdk"
+
+component Order
+  props
+    expanded: bool
+    onExpand: action
+  view
+    Collapsible(id="order", label="Order details", open=expanded, disabled=false, keepMounted=false, onOpenChange=onExpand)
+      text "Shipped on March 3 from the Lisbon warehouse." role="paragraph"
+      CollapsibleClose(id="order-done", collapsible="order", label="Done", onOpenChange=onExpand)
+```
+
+## Key Features & Behavior
+
+- **Cancelable controlled state.** Keeping the previous `open` value inside `onOpenChange` refuses the transition, while changing `open` from external controls opens or closes the panel directly.
+- **Unmount vs. `keepMounted`.** By default, closing unmounts the panel so Tab skips its content and internal state resets on reopen. Setting `keepMounted=true` keeps the panel mounted with inline `display: none` so inner state survives while staying hidden from sight, Tab order, and assistive technology.
+- **Safe inside `for` loops.** `Collapsible` keeps no internal `change` task watching `open`, so it works cleanly inside data-driven `for` lists such as trees or FAQ lists. When closing from an external action while focus is inside the panel, call `focus("<id>-trigger")` in that action.
+- **Disabled trigger stays discoverable.** When `disabled=true`, the trigger remains a Tab stop with `aria-disabled="true"` and ignores user presses, while programmatic changes to `open` still work.
+
+<Callout type="tip" title="Animating panel height">
+  `Collapsible` shows and hides its panel immediately without a height transition. To animate a disclosure panel open and closed with height measurement, see the height animation recipe in Core.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Enter / Space", description: "Toggles the disclosure via onOpenChange and keeps focus on the trigger button across browsers." },
+  { key: "Tab / Shift+Tab", description: "Moves from the trigger into the open panel's focusable controls, or skips directly past closed panels." },
+  { key: "aria-expanded", description: "Reflects whether the collapsible panel is currently open." },
+  { key: "aria-controls", description: "References <id>-panel while the panel is mounted in the document." },
+  { key: "aria-disabled", description: "True when disabled is set; the trigger remains focusable so keyboard users can discover it." },
+]} />
+
+## API Reference
+
+<ApiReference module="collapsible" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="collapsible" />
+
+## Verified Tests
+
+<VerifiedTests component="collapsible" />

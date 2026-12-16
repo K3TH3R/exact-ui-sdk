@@ -1,0 +1,68 @@
+---
+title: Textarea
+description: "Edit multiple lines with optional content sizing and a submit shortcut."
+section: components
+category: Inputs & Forms
+module: textarea
+component: textarea
+upstreamUrl: https://ui-sdk.dev/docs/react/components/textarea
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Textarea` is a controlled native multiline input. `TextareaField` adds a visible label, hint, and validation message, wiring each to the field through its ID.
+
+<InstallCommand module="textarea" />
+
+## Usage
+
+This feedback field grows to 12 rem and lets the user send a message with Control+Enter or Command+Enter while keeping Enter for newlines.
+
+```contract
+use TextareaField from "@k3th3r/exact-ui-sdk"
+
+component Feedback
+  props
+    message: string
+    error: string
+    onEdit: action
+    onSend: action
+  view
+    TextareaField(id="message", label="Message", hint="We read every note.", error=error, value=message, rows=2, autoResize=true, minHeight="", maxHeight="12rem", submitShortcut="mod+enter", disabled=false, onInput=onEdit, onSubmit=onSend)
+```
+
+## Key Features & Behavior
+
+- **Size the editor.** With `autoResize=false`, `rows` sets the preferred line count. With `autoResize=true`, CSS `field-sizing: content` follows the text between `minHeight` and `maxHeight`. Beyond the maximum the field scrolls.
+- **Handle typed text.** Update `value` from `onInput`. `onSubmit` receives the bound value and leaves the text in place, so the caller can clear it after a successful send.
+- **Compose your own field.** The lower-level `Textarea` accepts `labelledBy`, `describedBy`, `invalid` and `readOnly`. Use it when the label or messages live outside the field.
+
+<Callout>
+  Set `minHeight` when an empty, automatically sized editor should still occupy several lines. `rows` controls the fixed-height mode.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Textbox", description: "The multiline textbox keeps native editing and selection. TextareaField links the label with aria-labelledby and the hint and error with aria-describedby. Errors set aria-invalid." },
+  { key: "Enter", description: "With an empty submitShortcut, Enter inserts a line break. With the enter shortcut, Enter submits and Shift+Enter inserts a break." },
+  { key: "Ctrl / Command+Enter", description: "With mod+enter, Control+Enter and Command+Enter submit on every platform. Plain Enter inserts a newline. Shortcuts pause during input method composition." },
+  { key: "Disabled", description: "Disabling TextareaField also stops label presses from moving focus. A read-only Textarea remains focusable." },
+]} />
+
+## API Reference
+
+<ApiReference module="textarea" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="textarea" />
+
+## Verified Tests
+
+<VerifiedTests component="textarea" />

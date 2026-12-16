@@ -1,0 +1,120 @@
+---
+title: Move
+description: Freeform 2D object positioning with pointer drags, zoom scaling, grid snapping, per-item bounds, multi-selection groups, and Alt+Arrow nudging.
+section: core
+category: Direct Manipulation & Canvas
+module: move
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/create-move
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`move` ports `@ui-sdk/core`'s `createMove` and `moveMessage` for freeform surfaces, whiteboards, and sticker canvases. Callers own a `MovePoint[]` array (`key`, `x`, `y`), while the component tracks an ephemeral `MoveDraft` during pointer drags (rendered via CSS `translate` so elements never unmount mid-drag) and commits snapped, bounded positions once on drop or on `Alt+Arrow` keyboard nudges.
+
+<InstallCommand module="move" />
+
+## Usage
+
+Pair `move` with [Drag](/docs/core/behaviors/drag) for pointer drags and handle `Alt+Arrow` nudging with `moveNudge`:
+
+```contract
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragStarts, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
+use MoveBounds, MoveDraft, MovePoint, moveBounds, moveBy, moveDraftAt, moveDrops, moveGroup, moveMessageOf, moveNudge, moveTranslate from "@k3th3r/exact-ui-sdk/move"
+
+component Canvas
+  props
+    points: MovePoint[]
+    selected: string[]
+    disabled: string[]
+    scale: number
+    step: number
+    onMove: action
+    onSay: action
+  state drag: option<DragPointer> = none
+  state draft: option<MoveDraft> = none
+  state dragKey = ""
+  action down(key: string, e: PointerEvent)
+    if e.button == 0 and drag == none
+      dragKey = key
+      drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), true))
+  action moved(key: string, e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          lifted(key, e)
+        else if dragOwns(p, e.pointerId) and dragStarts(p, e.clientX, e.clientY)
+          let keys = moveGroup(dragKey, selected, disabled)
+          if keys.length > 0
+            drag = some(dragFollowed(p, e.clientX, e.clientY))
+            draft = some(moveDraftAt(keys, p.x, p.y, e.clientX, e.clientY, scale))
+          else
+            drag = none
+        else if dragOwns(p, e.pointerId) and dragReaches(p, e.clientX, e.clientY)
+          match draft
+            case some(d)
+              drag = some(dragFollowed(p, e.clientX, e.clientY))
+              draft = some(moveDraftAt(d.keys, p.x, p.y, e.clientX, e.clientY, scale))
+            case none
+              drag = some(dragFollowed(p, e.clientX, e.clientY))
+      case none
+        drag = none
+  action lifted(key: string, e: PointerEvent)
+    let kept = draft
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId)
+          drag = none
+          draft = none
+          match kept
+            case some(d)
+              if moveDrops(d)
+                let next = moveBy(points, d.keys, d.dx, d.dy, step, [moveBounds(0, 0, 320, 200)])
+                if next != points
+                  onMove(next)
+                  onSay(moveMessageOf(next, d.keys, dragKey))
+            case none
+              drag = none
+      case none
+        drag = none
+  action canceled()
+    drag = none
+    draft = none
+  action keyed(key: string, k: string, e: KeyboardEvent)
+    let n = moveNudge(k, e.altKey, e.shiftKey, step, 0, disabled.includes(key))
+    if n.handled
+      preventDefault()
+      let keys = moveGroup(key, selected, disabled)
+      let next = moveBy(points, keys, n.dx, n.dy, 1, [moveBounds(0, 0, 320, 200)])
+      if next != points
+        onMove(next)
+        onSay(moveMessageOf(next, keys, key))
+  view
+    box position="relative" width=360 height=240 border="1px solid -exact-separator"
+      for pt in points key=pt.key
+        button pt.key position="absolute" left=pt.x top=pt.y translate=moveTranslate(draft, pt.key) touch-action="none" user-select="none" pointerdown=down(pt.key) pointermove=moved(pt.key) pointerup=lifted(pt.key) pointercancel=canceled key=keyed(pt.key)
+      if (match drag { case some(p) => dragListens(p), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+## Key Concepts & Semantics
+
+- **Shared & per-key bounds** — Pass a list of `MoveBounds` to `moveBy` or `moveTo`: `moveBounds(minX, minY, maxX, maxY)` applies to all items while `moveBoundsFor(key, ...)` overrides bounds for a specific item.
+- **Multi-item selection & disabled pins** — `moveGroup(key, selected, disabled)` returns the full selection when `key` is selected (or `[key]` otherwise), minus any `disabled` (pinned) keys.
+- **Grid snapping & zoom scaling** — `moveDraftAt(..., scale)` divides screen pointer deltas by canvas `scale` (e.g. `0.5` at 50% zoom). `moveBy(..., grid, bounds)` snaps each dropped coordinate to `round(v / grid) * grid` (`1` for keyboard nudges, `step` for pointer drops). Unchanged moves return a value equal to `points`.
+- **Keyboard nudging & announcements** — `moveNudge` handles `Alt+Arrow` by `step` (or `largeStep` with `Shift`; `0` defaults to `10 * step`). `moveMessage(count, label, x, y)` and `moveMessageOf` format upstream's English announcements (`"Cactus moved to 64, 52."`, `"2 items moved to 44, 68."`). Check `moveMoved(before, after, keys)` after an `after(1, ...)` tick if you want to announce only after a controlled caller accepts the new points.
+- **Scale** — Uses delimited string membership indexing so nudging and dropping hold up to **6,500 items** with shared bounds (5,000 with per-key bounds) in one evaluation.
+
+<Callout type="note">
+Because Contract action props do not return whether the caller accepted a change, check `moveMoved(before, points, keys)` in a single-tick `after(1, ...)` task when you need announcements to stay silent on refused moves.
+</Callout>
+
+## API Reference
+
+<ApiReference module="move" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createMove" />

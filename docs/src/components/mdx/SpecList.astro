@@ -1,0 +1,51 @@
+---
+export interface SpecItem {
+  key: string;
+  description: string;
+}
+
+export interface Props {
+  items: Array<SpecItem | string>;
+}
+
+function normalizeItem(item: SpecItem | string): { key: string | null; description: string } {
+  if (typeof item !== 'string') {
+    return { key: item.key, description: item.description };
+  }
+  const sep = item.indexOf(': ');
+  if (sep > 0 && sep < 48) {
+    return { key: item.slice(0, sep).trim(), description: item.slice(sep + 2).trim() };
+  }
+  return { key: null, description: item };
+}
+
+const { items = [] } = Astro.props;
+const normalized = items.map(normalizeItem);
+---
+
+{
+  normalized.length > 0 && (
+    <div class="my-6 border border-frame bg-background">
+      <dl class="m-0 divide-y divide-border/60">
+        {normalized.map((item) =>
+          item.key ? (
+            <div class="grid grid-cols-1 gap-1.5 px-4 py-2.5 sm:grid-cols-[minmax(10rem,14rem)_1fr] sm:items-baseline sm:gap-4">
+              <dt class="font-mono text-[12px] font-medium text-foreground">
+                <kbd class="inline-block border border-border bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+                  {item.key}
+                </kbd>
+              </dt>
+              <dd class="m-0 text-sm leading-relaxed text-foreground/80">
+                {item.description}
+              </dd>
+            </div>
+          ) : (
+            <div class="px-4 py-2.5 text-sm leading-relaxed text-foreground/80">
+              {item.description}
+            </div>
+          ),
+        )}
+      </dl>
+    </div>
+  )
+}

@@ -20,3 +20,19 @@ jobs:
       - run: npm run catalog:check
       - run: npm run bombadil:check
       - run: node --test scripts/bombadil.test.mjs scripts/pbt.test.mjs
+
+  docs:
+    name: Astro docs sync & build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-package-lock
+      - run: npm --prefix docs ci
+      - run: npm run docs:check
+      - run: npm run docs:build
+      - run: npx tsc -p docs/tsconfig.json --noEmit

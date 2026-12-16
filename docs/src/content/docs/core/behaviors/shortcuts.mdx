@@ -1,0 +1,84 @@
+---
+title: Keyboard Shortcuts
+description: Platform-aware shortcut chord matching with physical-key fallback, Apple glyph formatting, and aria-keyshortcuts normalization.
+section: core
+category: Focus & Keys
+module: shortcuts
+upstreamUrl: https://ui-sdk.dev/docs/core/platform#shortcuts
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`shortcuts` ports `@ui-sdk/core/shortcuts` without its global JS registry. It parses upstream chord syntax (`"mod+shift+n"`, aliases like `cmd`, `option`, `esc`, `up`, `del`), detects Apple platforms via `shortcutApple()`, formats localized/platform glyphs with `shortcutLabel`, matches keyboard events including physical-key fallback via `matchesShortcut`, and bridges to Exact's native `aria-keyshortcuts` buttons via `exactShortcut`.
+
+<InstallCommand module="shortcuts" />
+
+## Usage
+
+### Scoped Key-Handler Matching & Visual Hints
+
+Match chords inside a component's `key` handler with `matchesShortcut`, display platform glyphs with `shortcutLabel`, and register page-wide button chords with `exactShortcut`:
+
+```contract
+use exactShortcut, matchesShortcut, shortcutApple, shortcutLabel from "@k3th3r/exact-ui-sdk/shortcuts"
+
+component Composer
+  props
+    onSearch: action
+    onSend: action
+  action pressed(k: string, e: KeyboardEvent)
+    if matchesShortcut(e, "mod+enter", shortcutApple())
+      preventDefault()
+      onSend()
+  view
+    column gap=8
+      button aria-keyshortcuts=exactShortcut("mod+k") press=onSearch
+        text "Search"
+        text formatShortcut(exactShortcut("mod+k")) aria-hidden=true
+      textarea aria-label="Message" value="" key=pressed
+      text shortcutLabel("mod+enter", shortcutApple()) aria-hidden=true
+```
+
+### Layering Page vs. Popover Shortcuts
+
+Exact's `aria-keyshortcuts` activates the first matching button in document order. Clear the page button's chord while a popover carrying the same chord is open:
+
+```contract
+use Popover from "@k3th3r/exact-ui-sdk"
+use exactShortcut from "@k3th3r/exact-ui-sdk/shortcuts"
+
+component Finder
+  props
+    onFindPage: action
+    onFindHere: action
+  state open = false
+  action opened(next: bool)
+    open = next
+  view
+    column gap=8
+      button "Find" aria-keyshortcuts=(open ? "" : exactShortcut("mod+j")) press=onFindPage
+      Popover(id="finder", label="Options", title="Find in the list", description="", side="bottom", align="start", sideOffset=8, initialFocus="find-here", disabled=false, onOpenChange=opened)
+        button "Find here" id="find-here" aria-keyshortcuts=exactShortcut("mod+j") press=onFindHere
+```
+
+## Key Concepts & Semantics
+
+- **Platform detection (`shortcutApple()`)** — Inspects Exact's `formatShortcut("Mod+A")` (which yields `"⌘"` on macOS/iPadOS and `""` on the server, defaulting safely to `false` during SSR).
+- **Physical-key matching (`matchesShortcut`)** — Matches exact modifier sets and checks both `e.key` and `e.code` for letters and digits—so `Option+N` (which types `"˜"` on macOS), shifted digits (`Shift+1` -> `"!"`), and non-Latin keyboard layouts (such as Russian `"т"` on `KeyN` or AZERTY) all match cleanly.
+- **Formatting (`shortcutLabel` & `ariaKeyshortcuts`)** — `shortcutLabel` outputs Apple modifier symbols in canonical order (`⌃⌥⇧⌘`) or `+`-joined names (`Ctrl+Shift+N`) wrapped in a left-to-right isolate so RTL text never reorders them. `ariaKeyshortcuts` outputs WAI-ARIA standard spelling (`Meta+Shift+N` / `Control+Shift+N`).
+- **Bundle size tip** — Because Contract expands `matchesShortcut` at each call site (~3.3–3.9 KB per call), match multiple shortcuts inside a single `.filter(...)` over a shortcut list so the matcher compiles once.
+
+<Callout type="note">
+Exact's built-in `aria-keyshortcuts` button matching differs from `matchesShortcut` in a few host-level rules: inside text inputs it fires `Control`/`Meta` chords and `Escape` (dropping `Alt` chords), treats all `input` types as fields (including checkboxes), consumes key repeats rather than repeating, and only falls back to physical keys for non-Latin letters without `Alt`/`Option`. Use `matchesShortcut` in a `key` handler whenever you need full upstream parity for Option chords, shifted digits, or custom field rules.
+</Callout>
+
+## API Reference
+
+<ApiReference module="shortcuts" />
+
+## Verified Evidence
+
+<VerifiedTests entry="./shortcuts" />

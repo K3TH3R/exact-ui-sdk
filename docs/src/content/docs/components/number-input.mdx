@@ -1,0 +1,86 @@
+---
+title: Number Input
+description: "Edit a localized number with step buttons, keyboard controls, or a drag handle."
+section: components
+category: Inputs & Forms
+module: number-input
+component: number-input
+upstreamUrl: https://ui-sdk.dev/docs/react/components/number-input
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`NumberInput` pairs a text field with two step buttons. Contract represents the value as `option<number>`, so an empty field (`none`) stays distinct from a quantity of zero (`some(0)`).
+
+<InstallCommand module="number-input" />
+
+## Usage
+
+Use whole steps for a bounded quantity and hundredths for a price. Store edits in `onChange` and save the result in `onCommit`.
+
+```contract
+use NumberInput from "@k3th3r/exact-ui-sdk/number-input"
+
+component Order
+  props
+    quantity: option<number>
+    amount: option<number>
+    onQuantity: action
+    onAmount: action
+    onSave: action
+  view
+    column
+      NumberInput(id="quantity", label="Quantity", hint="Up to 99.", error="", value=quantity, min=some(1), max=some(99), step=0, largeStep=0, smallStep=0, format="decimal", wheel=false, disabled=false, readOnly=false, decrementLabel="Decrease quantity", incrementLabel="Increase quantity", decrementDisabled=false, incrementDisabled=false, onChange=onQuantity, onCommit=onSave)
+      NumberInput(id="amount", label="Amount", hint="", error="", value=amount, min=some(0), max=none, step=0.01, largeStep=0, smallStep=0, format="USD", wheel=false, disabled=false, readOnly=false, decrementLabel="Decrease amount", incrementLabel="Increase amount", decrementDisabled=false, incrementDisabled=false, onChange=onAmount, onCommit=onSave)
+```
+
+### Adjust by dragging
+
+```contract
+use NumberInputScrubbed from "@k3th3r/exact-ui-sdk/number-input"
+
+component Amount
+  props
+    amount: option<number>
+    onAmount: action
+    onSave: action
+  view
+    NumberInputScrubbed(id="amount", label="Amount", hint="", error="", value=amount, min=some(0), max=none, step=0.01, largeStep=0, smallStep=0, format="USD", wheel=false, disabled=false, readOnly=false, decrementLabel="Decrease amount", incrementLabel="Increase amount", decrementDisabled=false, incrementDisabled=false, onChange=onAmount, onCommit=onSave, scrubLabel="Drag to adjust", scrubOrientation="horizontal", pixelsPerStep=2)
+```
+
+## Key Features & Behavior
+
+- **Edit and commit.** Valid edits within the bounds reach `onChange` as you type. Enter or blur clamps and snaps the text, then formats it. A held arrow commits once on release. With `wheel=true`, vertical wheel steps require focus and commit on blur.
+- **Set the grid.** Steps start at `min` or zero. With `step=3`, `min=some(0)` and `max=some(10)`, the highest step is 9. A zero `step` requests the default of 1, or 0.01 for percentages.
+- **Choose a display format.** The app locale controls separators and digits. Use `decimal`, `percent` or a supported currency code such as `USD`. Percentages are fractions, so 0.25 displays as 25%.
+- **Drag to adjust.** `NumberInputScrubbed` starts a drag from the text being edited. A separate `NumberScrubArea` can sit anywhere and starts from the caller’s numeric value.
+
+<Callout>
+  Use `onCommit` for work that should run once after a change, such as saving a quantity after a long key press.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "↑ / ↓", description: "ArrowUp and ArrowDown step the value. Shift uses largeStep and Alt uses smallStep. Page Up and Page Down take large steps." },
+  { key: "Home / End", description: "Home and End move to the lower and upper grid limits when bounded. Left and Right move the caret." },
+  { key: "Group", description: "The labeled group contains a text field and two named buttons. The buttons reference the field with aria-controls and stay out of the Tab order." },
+  { key: "Read-only / Invalid", description: "A read-only field stays focusable. An error marks it aria-invalid and joins the hint in aria-describedby." },
+]} />
+
+## API Reference
+
+<ApiReference module="number-input" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="number-input" />
+
+## Verified Tests
+
+<VerifiedTests component="number-input" />

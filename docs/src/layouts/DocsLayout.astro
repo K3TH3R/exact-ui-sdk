@@ -1,0 +1,280 @@
+---
+import { getCollection } from 'astro:content';
+import PageToc, { type HeadingItem } from '../components/PageToc.astro';
+import Sidebar from '../components/Sidebar.astro';
+import ThemeToggle from '../components/ThemeToggle.astro';
+import {
+  buildSidebarGroups,
+  findNeighbors,
+  TOP_NAV_LINKS,
+} from '../lib/navigation';
+import { withBase } from '../lib/url';
+import BaseLayout from './BaseLayout.astro';
+
+export interface Props {
+  title: string;
+  description?: string;
+  badge?: string;
+  upstreamUrl?: string;
+  currentPath: string;
+  headings?: HeadingItem[];
+  wide?: boolean;
+  hideToc?: boolean;
+}
+
+const {
+  title,
+  description,
+  badge,
+  upstreamUrl,
+  currentPath,
+  headings = [],
+  wide = false,
+  hideToc = false,
+} = Astro.props;
+
+const allDocs = await getCollection('docs');
+const groups = buildSidebarGroups(allDocs);
+const { previous, next } = findNeighbors(groups, currentPath);
+---
+
+<BaseLayout title={title} description={description} isDocs showSidebarTrigger>
+  <div data-docs="" class="container flex flex-1 flex-col max-lg:px-0">
+    <div class="flex flex-1">
+      {/* Desktop left sidebar */}
+      <aside class="relative hidden w-64 shrink-0 border-e border-foreground/[0.08] lg:block">
+        <div
+          data-sidebar-scroller=""
+          class="sticky top-[4.375rem] flex max-h-[calc(100dvh-4.375rem)] flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain pt-8 pe-5 pb-8 scrollbar-none"
+        >
+          <Sidebar groups={groups} currentPath={currentPath} />
+        </div>
+      </aside>
+
+      {/* Main article + right TOC */}
+      <div class="flex min-w-0 flex-1">
+        <main class="min-w-0 flex-1">
+          <article
+            class={`w-full px-6 pt-8 pb-24 sm:px-8 lg:px-10 lg:pt-10 ${
+              wide
+                ? 'mx-auto max-w-6xl'
+                : 'xl:mx-auto xl:max-w-2xl min-[100rem]:max-w-3xl'
+            }`}
+          >
+            <header class="mb-10">
+              {
+                badge && (
+                  <div class="mb-2.5">
+                    <span class="inline-block border border-border bg-background px-2 py-0.5 font-mono text-[10px] tracking-[0.06em] text-subtle uppercase">
+                      {badge}
+                    </span>
+                  </div>
+                )
+              }
+              <div class="flex items-start justify-between gap-4">
+                <h1 class="min-w-0 text-[28px] leading-tight font-medium tracking-[-0.02em] text-balance break-words text-foreground sm:text-[32px]">
+                  {title}
+                </h1>
+                {
+                  (previous || next) && (
+                    <div class="flex h-9 shrink-0 items-center gap-1.5">
+                      {previous && (
+                        <a
+                          href={withBase(previous.path)}
+                          title={`Previous: ${previous.title}`}
+                          aria-label={`Previous: ${previous.title}`}
+                          class="hit-area inline-flex size-8 items-center justify-center border border-border bg-background text-foreground transition-colors outline-none hover:border-foreground focus-visible:outline-2 focus-visible:outline-blue"
+                        >
+                          <svg
+                            aria-hidden="true"
+                            class="size-4"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.6"
+                          >
+                            <path d="m15 18-6-6 6-6" />
+                          </svg>
+                        </a>
+                      )}
+                      {next && (
+                        <a
+                          href={withBase(next.path)}
+                          title={`Next: ${next.title}`}
+                          aria-label={`Next: ${next.title}`}
+                          class="hit-area inline-flex size-8 items-center justify-center border border-border bg-background text-foreground transition-colors outline-none hover:border-foreground focus-visible:outline-2 focus-visible:outline-blue"
+                        >
+                          <svg
+                            aria-hidden="true"
+                            class="size-4"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.6"
+                          >
+                            <path d="m9 18 6-6-6-6" />
+                          </svg>
+                        </a>
+                      )}
+                    </div>
+                  )
+                }
+              </div>
+              {
+                description && (
+                  <p class="mt-3 text-[16px] leading-relaxed text-pretty text-subtle">
+                    {description}
+                  </p>
+                )
+              }
+            </header>
+
+            <div class={wide ? '' : 'docs-prose'}>
+              <slot />
+            </div>
+
+            {
+              (previous || next) && (
+                <nav
+                  aria-label="Pagination"
+                  class="mt-20 grid grid-cols-2 gap-4 border-t border-border/80 pt-6"
+                >
+                  {previous ? (
+                    <a
+                      href={withBase(previous.path)}
+                      class="group flex flex-col gap-1 border border-border bg-background p-4 text-sm text-foreground no-underline transition-colors outline-none hover:border-foreground focus-visible:outline-2 focus-visible:outline-blue"
+                    >
+                      <span class="font-mono text-[11px] tracking-[0.05em] text-subtle uppercase">
+                        ← Previous
+                      </span>
+                      <span class="font-medium group-hover:text-blue">
+                        {previous.title}
+                      </span>
+                    </a>
+                  ) : (
+                    <span />
+                  )}
+                  {next && (
+                    <a
+                      href={withBase(next.path)}
+                      class="group flex flex-col items-end gap-1 border border-border bg-background p-4 text-end text-sm text-foreground no-underline transition-colors outline-none hover:border-foreground focus-visible:outline-2 focus-visible:outline-blue"
+                    >
+                      <span class="font-mono text-[11px] tracking-[0.05em] text-subtle uppercase">
+                        Next →
+                      </span>
+                      <span class="font-medium group-hover:text-blue">
+                        {next.title}
+                      </span>
+                    </a>
+                  )}
+                </nav>
+              )
+            }
+          </article>
+        </main>
+
+        {
+          !hideToc && (
+            <div class="relative hidden shrink-0 border-s border-foreground/[0.08] xl:block">
+              <PageToc
+                headings={headings}
+                currentPath={currentPath}
+                upstreamUrl={upstreamUrl}
+              />
+            </div>
+          )
+        }
+      </div>
+    </div>
+  </div>
+
+  {/* Mobile navigation drawer */}
+  <div
+    id="mobile-docs-drawer"
+    hidden
+    role="dialog"
+    aria-modal="true"
+    aria-label="Mobile documentation navigation"
+    class="fixed inset-0 z-50 flex bg-foreground/25 lg:hidden"
+  >
+    <div class="flex h-full w-80 max-w-[85vw] flex-col border-e border-foreground bg-canvas">
+      <div class="flex h-16 items-center justify-between border-b border-border px-5">
+        <span class="font-mono text-xs tracking-[0.06em] text-muted-foreground uppercase">
+          Navigation
+        </span>
+        <button
+          type="button"
+          data-mobile-nav-close=""
+          aria-label="Close navigation"
+          class="inline-flex size-8 items-center justify-center border border-border text-subtle hover:border-foreground hover:text-foreground"
+        >
+          ✕
+        </button>
+      </div>
+      <div class="flex flex-wrap gap-1.5 border-b border-border px-5 py-3">
+        {
+          TOP_NAV_LINKS.map((link) => (
+            <a
+              href={withBase(link.href)}
+              class="border border-border bg-background px-2 py-1 font-mono text-[11px] text-foreground no-underline hover:border-foreground"
+            >
+              {link.label}
+            </a>
+          ))
+        }
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-5 pt-5">
+        <Sidebar groups={groups} currentPath={currentPath} />
+      </div>
+      <div class="flex items-center justify-between border-t border-border px-5 py-3">
+        <span class="font-mono text-[11px] text-subtle">Theme</span>
+        <ThemeToggle compact />
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function initDocsChrome() {
+      // Reveal active item in desktop sidebar
+      const scroller = document.querySelector<HTMLElement>('[data-sidebar-scroller]');
+      const activeLink = scroller?.querySelector<HTMLElement>('[aria-current="page"]');
+      if (scroller && activeLink) {
+        const box = scroller.getBoundingClientRect();
+        const item = activeLink.getBoundingClientRect();
+        if (item.top < box.top || item.bottom > box.bottom) {
+          scroller.scrollTop += item.top - box.top - (box.height - item.height) / 2;
+        }
+      }
+
+      // Mobile drawer open/close
+      const drawer = document.getElementById('mobile-docs-drawer');
+      if (!drawer) return;
+
+      const openDrawer = () => {
+        drawer.removeAttribute('hidden');
+        document.body.style.overflow = 'hidden';
+      };
+      const closeDrawer = () => {
+        drawer.setAttribute('hidden', '');
+        document.body.style.overflow = '';
+      };
+
+      document.querySelectorAll('[data-mobile-nav-open]').forEach((btn) => {
+        btn.addEventListener('click', openDrawer);
+      });
+      drawer.querySelectorAll('[data-mobile-nav-close]').forEach((btn) => {
+        btn.addEventListener('click', closeDrawer);
+      });
+      drawer.addEventListener('click', (e) => {
+        if (e.target === drawer) closeDrawer();
+      });
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !drawer.hasAttribute('hidden')) {
+          closeDrawer();
+        }
+      });
+    }
+
+    initDocsChrome();
+  </script>
+</BaseLayout>

@@ -1,0 +1,58 @@
+---
+title: Spatial Navigation
+description: Cone-weighted 2D directional focus movement based on where items are drawn on screen, for boards, dashboards, and radial layouts.
+section: core
+category: Focus & Keys
+module: spatial
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/spatial-move
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+
+`spatial` ports `@ui-sdk/core`'s `spatialMove` and `nearestInDirection` as pure geometry functions. Given each candidate item's `SpatialRect`—either measured live via `frame(id)` or derived from canvas coordinates—it picks the closest item in the pressed arrow's visual direction.
+
+<InstallCommand module="spatial" />
+
+## Usage
+
+Measure each item's rectangle in the `key` action with `frame(id)` and `spatialRectOf`, then pass the list of `SpatialItem`s to `spatialMove`:
+
+```contract
+use SpatialItem, spatialMove, spatialRectOf from "@k3th3r/exact-ui-sdk/spatial"
+
+shape Card
+  name: string
+  x: number
+  y: number
+
+component Board
+  props
+    cards: Card[]
+  action moved(at: string, k: string, e: KeyboardEvent)
+    let to = match spatialMove(k, e, at, cards.map(c => SpatialItem(key=c.name, rect=spatialRectOf(frame(`card-${c.name}`))))) { case some(t) => t, case none => "" }
+    if to != ""
+      preventDefault()
+      focus(`card-${to}`)
+  view
+    column position="relative" width="20rem" height="12rem" role="group" aria-label="Board"
+      for c in cards key=c.name
+        button c.name id=`card-${c.name}` key=moved(c.name) position="absolute" left=`${c.x}rem` top=`${c.y}rem`
+```
+
+## Key Concepts & Semantics
+
+- **45-degree cone preference** — Candidates inside a 45° cone ahead of the current item take precedence over off-axis items, and perpendicular distance is weighted double so an item straight ahead beats a slightly closer neighbor off to the side.
+- **Physical screen directions** — Arrow directions always match visual screen geometry (`ArrowLeft` moves left even in RTL), with `y` growing downward. `Home` and `End` move to the first and last items in `items`; `Alt`, `Control`, or `Meta` modifiers return `none`.
+- **Target search without moving focus (`nearestInDirection`)** — Pass a directional unit vector (`dx=1, dy=0` for right; `dx=0, dy=-1` for up) to choose a target on a map or canvas while focus stays on the container.
+- **Coordinate independence** — Any consistent finite coordinate system (screen pixels from `frame()`, canvas units, or polar coordinates) works identically. Use `spatialMoveWith` when you have a boolean `modified` flag instead of a `KeyboardEvent`.
+
+## API Reference
+
+<ApiReference module="spatial" />
+
+## Verified Evidence
+
+<VerifiedTests helper="spatialMove" />
+<VerifiedTests helper="nearestInDirection" />

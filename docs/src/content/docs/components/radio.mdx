@@ -1,0 +1,66 @@
+---
+title: Radio
+description: "Choose one value from a visible group of labeled radio options."
+section: components
+category: Inputs & Forms
+module: radio
+component: radio
+upstreamUrl: https://ui-sdk.dev/docs/react/components/radio
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`RadioGroup` renders a native radio for each `RadioOption`. The caller stores one string, while the browser handles focus and movement between the choices.
+
+<InstallCommand module="radio" />
+
+## Usage
+
+Give the group a short label and each role a description that explains what choosing it allows.
+
+```contract
+use RadioGroup, RadioOption from "@k3th3r/exact-ui-sdk"
+
+component InviteRole
+  props
+    role: string
+    onRole: action
+  view
+    RadioGroup(id="invite-role", label="Role", hint="", value=role, options=[RadioOption(value="member", label="Member", description="Can use the workspace.", disabled=false), RadioOption(value="owner", label="Owner", description="Can also manage members.", disabled=false)], disabled=false, onChange=onRole)
+```
+
+## Key Features & Behavior
+
+- **Store the option value.** `onChange` receives the selected string. Return it as `value` to check the option, or keep the previous value to decline the change.
+- **Disable one or all.** An option’s `disabled` flag removes that choice from keyboard navigation. The group’s `disabled` flag applies to every option.
+- **Make labels useful.** Pressing an option label focuses and selects its radio. Pressing the group label focuses the checked radio or the first enabled option.
+
+<Callout>
+  Use distinct values suitable for IDs. Exact joins the group ID and option value with a hyphen, so the first radio above is `invite-role-member`.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Radio group", description: "The radiogroup uses aria-labelledby for its name and aria-describedby for its hint. Each option has its own name and optional description." },
+  { key: "Tab / Shift+Tab", description: "Tab enters on the checked enabled radio. With no enabled selection, Tab enters on the first enabled radio and Shift+Tab on the last." },
+  { key: "Arrow keys", description: "Arrow keys move and select, wrapping past the ends and skipping disabled options. Left and Right reverse in RTL." },
+  { key: "Space", description: "Space checks the focused radio. Enter leaves the selection unchanged." },
+]} />
+
+## API Reference
+
+<ApiReference module="radio" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="radio" />
+
+## Verified Tests
+
+<VerifiedTests component="radio" />

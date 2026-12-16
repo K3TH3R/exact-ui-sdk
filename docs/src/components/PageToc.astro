@@ -1,0 +1,175 @@
+---
+import { docPathToMarkdownPath, withBase } from '../lib/url';
+
+export interface HeadingItem {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
+export interface Props {
+  headings: HeadingItem[];
+  currentPath: string;
+  upstreamUrl?: string;
+}
+
+const { headings = [], currentPath, upstreamUrl } = Astro.props;
+const items = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+const mdUrl = withBase(docPathToMarkdownPath(currentPath));
+---
+
+<nav
+  aria-label="On this page"
+  data-page-toc=""
+  class="sticky top-[4.375rem] ms-auto hidden max-h-[calc(100dvh-4.375rem)] w-64 shrink-0 overflow-x-hidden overflow-y-auto overscroll-y-contain pt-10 pb-8 ps-6 scrollbar-none xl:block"
+>
+  {
+    items.length > 0 && (
+      <div>
+        <div class="mb-2.5 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+          On this page
+        </div>
+        <ul class="m-0 -ms-6 flex list-none flex-col p-0">
+          {items.map((item) => (
+            <li>
+              <a
+                href={`#${item.slug}`}
+                data-toc-link={item.slug}
+                class={`relative -ms-px block border-s border-transparent py-[3px] text-[13px] leading-5 text-subtle no-underline transition-colors outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-blue ${
+                  item.depth > 2 ? 'ps-9' : 'ps-6'
+                }`}
+              >
+                {item.text}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <div class="my-4 h-px bg-foreground/10" />
+      </div>
+    )
+  }
+
+  <div class="flex flex-col gap-2.5">
+    <a
+      href={mdUrl}
+      target="_blank"
+      rel="noreferrer"
+      class="flex items-center gap-2 text-[13px] leading-5 text-subtle no-underline transition-colors outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-blue"
+    >
+      <svg
+        aria-hidden="true"
+        class="size-4 shrink-0"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+      >
+        <path d="M7 17 17 7M7 7h10v10" />
+      </svg>
+      <span>Open as Markdown</span>
+    </a>
+
+    {
+      upstreamUrl && (
+        <a
+          href={upstreamUrl}
+          target="_blank"
+          rel="noreferrer"
+          class="flex items-center gap-2 text-[13px] leading-5 text-subtle no-underline transition-colors outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-blue"
+        >
+          <svg
+            aria-hidden="true"
+            class="size-4 shrink-0"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3" />
+          </svg>
+          <span>Upstream UI SDK</span>
+        </a>
+      )
+    }
+
+    <button
+      type="button"
+      data-scroll-top=""
+      class="flex items-center gap-2 text-start text-[13px] leading-5 text-subtle transition-colors outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-blue"
+    >
+      <svg
+        aria-hidden="true"
+        class="size-4 shrink-0"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+      >
+        <circle cx="12" cy="12" r="9" />
+        <path d="m16 12-4-4-4 4M12 16V8" />
+      </svg>
+      <span>Scroll to top</span>
+    </button>
+  </div>
+</nav>
+
+<script>
+  function initPageToc() {
+    const toc = document.querySelector<HTMLElement>('[data-page-toc]');
+    if (!toc) return;
+
+    const topBtn = toc.querySelector<HTMLButtonElement>('[data-scroll-top]');
+    topBtn?.addEventListener('click', () => {
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    });
+
+    const links = Array.from(toc.querySelectorAll<HTMLAnchorElement>('[data-toc-link]'));
+    if (links.length === 0) return;
+
+    const linkById = new Map<string, HTMLAnchorElement>();
+    const targets: HTMLElement[] = [];
+    for (const link of links) {
+      const id = link.dataset.tocLink;
+      if (!id) continue;
+      const el = document.getElementById(id);
+      if (el) {
+        linkById.set(id, link);
+        targets.push(el);
+      }
+    }
+    if (targets.length === 0) return;
+
+    const setActive = (id: string) => {
+      for (const [key, link] of linkById) {
+        const active = key === id;
+        if (active) {
+          link.setAttribute('aria-current', 'location');
+          link.classList.add('border-foreground', 'text-foreground', 'font-medium');
+          link.classList.remove('border-transparent', 'text-subtle');
+        } else {
+          link.removeAttribute('aria-current');
+          link.classList.remove('border-foreground', 'text-foreground', 'font-medium');
+          link.classList.add('border-transparent', 'text-subtle');
+        }
+      }
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length > 0 && visible[0].target.id) {
+          setActive(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-80px 0px -70% 0px', threshold: 0 },
+    );
+
+    for (const el of targets) observer.observe(el);
+    setActive(targets[0].id);
+  }
+
+  initPageToc();
+</script>

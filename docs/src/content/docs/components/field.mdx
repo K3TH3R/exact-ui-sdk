@@ -1,0 +1,77 @@
+---
+title: Field
+description: Compose a visible label, controlled text input, hint, and validation error into a single accessible form field.
+section: components
+category: Inputs & Forms
+module: field
+component: field
+upstreamUrl: https://ui-sdk.dev/docs/react/components/field
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Field` composes `Label` and `Input` with a visible `hint` and `error` message so a single Contract call wires IDs, `aria-labelledby`, `aria-describedby`, and `aria-invalid` automatically. Pressing the label focuses the input, and pressing Return inside the input invokes `onSubmit`.
+
+<InstallCommand module="field" />
+
+## Usage
+
+Own the field's text `value` and `error` message in the parent component, clear or validate them on edit/submit, and pair `Field` with a `Button` calling the same submit action.
+
+```contract
+use Button from "@k3th3r/exact-ui-sdk"
+use Field from "@k3th3r/exact-ui-sdk"
+
+component Search
+  props
+    query: string
+    error: string
+    pending: bool
+    onEdit: action
+    onSearch: action
+  action submit
+    if not pending
+      onSearch(query)
+  view
+    column
+      Field(id="query", label="Search", hint="Enter a search term.", error=error, value=query, autocomplete="off", inputMode="search", onInput=onEdit, onSubmit=submit)
+      Button(id="search", label="Search", icon="", command="", commandfor="", disabled=false, pending=pending, onPress=submit)
+```
+
+## Key Features & Behavior
+
+- **Automatic accessible wiring.** `Field` binds the input's `aria-labelledby` to its `Label` and joins both `hint` and `error` into `aria-describedby` whenever they are non-empty.
+- **Live validation feedback.** Providing a non-empty `error` marks the underlying input `aria-invalid="true"` and displays the error text beside or below the hint.
+- **Keyboard hint support.** Pass `autocomplete` (for example `"email"`, `"name"`, or `"off"`) and `inputMode` (`"search"`, `"numeric"`, `"url"`, etc.) to surface the right virtual keyboard and browser autofill hints.
+- **Explicit submission.** Contract does not wrap fields in an HTML `<form>` element, so `onSubmit` gives a clean Return-key handler that can share validation logic directly with your submit `Button`.
+
+<Callout type="tip" title="Need custom input borders, types, or a clear button?">
+  When you need `type="url"`, `readOnly`, `disabled`, an `InputClear` button, or a custom `-exact-system-gray` border frame, compose `Label`, `Input`, and `InputClear` directly instead of `Field`.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Enter", description: "Calls onSubmit from the text input so keyboard users can submit without tabbing to a button." },
+  { key: "Label press", description: "Clicking or tapping the visible label focuses the associated input." },
+  { key: "aria-labelledby", description: "Associates the input with its visible Label by ID." },
+  { key: "aria-describedby", description: "Combines the hint and error element IDs so screen readers announce both instructions and validation failures." },
+  { key: "aria-invalid", description: "Automatically set to true whenever error is non-empty." },
+]} />
+
+## API Reference
+
+<ApiReference module="field" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="field" />
+
+## Verified Tests
+
+<VerifiedTests component="field" />

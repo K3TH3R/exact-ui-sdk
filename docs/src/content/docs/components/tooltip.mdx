@@ -1,0 +1,74 @@
+---
+title: Tooltip
+description: "Name an icon or explain a control on pointer hover and keyboard focus."
+section: components
+category: Overlays & Popups
+module: tooltip
+component: tooltip
+upstreamUrl: https://ui-sdk.dev/docs/react/components/tooltip
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Tooltip` wraps a trigger and places a short label beside it using `popover="manual"`. A shared `TooltipGroup` schedules opening and closing with `after(...)` and manages which hint appears in the top layer.
+
+<InstallCommand module="tooltip" />
+
+## Usage
+
+Give the icon button a name with `aria-labelledby`. Use `aria-describedby` to add a hint to the Save button, which already has a visible name.
+
+```contract
+use Tooltip, TooltipGroup, Tooltips, tooltipOutside, tooltips from "@k3th3r/exact-ui-sdk"
+
+component App
+  state tips = tooltips()
+  action tipped(next: Tooltips)
+    tips = next
+  action pressed
+    tips = tooltipOutside(tips, performanceNow())
+  view
+    row pointerdown=pressed
+      TooltipGroup(tooltips=tips, onChange=tipped)
+      Tooltip(id="rename-tip", trigger="rename", label="Rename session", tooltips=tips, side="top", delay=600, closeDelay=0, disabled=false, toggleable=false, closeOnPress=true, onChange=tipped)
+        button id="rename" aria-labelledby="rename-tip"
+          image "symbol:pencil"
+      Tooltip(id="save-tip", trigger="save", label="Save your changes", tooltips=tips, side="top", delay=600, closeDelay=0, disabled=false, toggleable=false, closeOnPress=true, onChange=tipped)
+        button "Save" id="save" aria-describedby="save-tip"
+```
+
+## Key Features & Behavior
+
+- **Share timing.** Create one `tooltips()` state and keep its `TooltipGroup` mounted outside data loops. Only one tooltip opens at a time. While one is open and for 400 milliseconds after it closes, another can open without waiting.
+- **Allow pointer movement.** `delay` and `closeDelay` are milliseconds. The pointer can cross from the trigger onto the hint. The requested `side` can flip if there is too little space.
+- **Handle presses.** Wire the outer `pointerdown` to `tooltipOutside`. A press normally closes a hint. Set `closeOnPress=false` to keep it open, or `toggleable=true` for an information button whose only action is showing the hint.
+
+<Callout>
+  Keep essential instructions visible. A normal touch tap activates the control and leaves its tooltip closed.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Tab", description: "Keyboard focus on an ordinary trigger opens the tooltip immediately. Focus stays on the trigger. Leaving it closes a focus-opened hint." },
+  { key: "Escape", description: "Escape dismisses the tooltip without moving focus. A surrounding popover stays open." },
+  { key: "Enter / Space", description: "Enter or Space on a toggleable button shows or hides its hint. Give this trigger no separate press action so the activation reaches the wrapper." },
+  { key: "Naming", description: "The content has the tooltip role. Its ID is available before opening. The caller connects the trigger to it with aria-labelledby or aria-describedby." },
+]} />
+
+## API Reference
+
+<ApiReference module="tooltip" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="tooltip" />
+
+## Verified Tests
+
+<VerifiedTests component="tooltip" />

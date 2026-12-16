@@ -1,0 +1,97 @@
+---
+title: Button
+description: Run an action, expose a pending busy state without losing focus, or invoke a modal dialog natively.
+section: components
+category: Inputs & Forms
+module: button
+component: button
+upstreamUrl: https://ui-sdk.dev/docs/react/components/button
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Button` wraps a native `<button>` with support for `pending` async work, icon-only symbol buttons, and native HTML invoker commands (`command` and `commandfor`). The caller owns request and error state, keeping the button deterministic and focus-stable while work is in flight.
+
+<InstallCommand module="button" />
+
+## Usage
+
+Pass `pending` while an async request is running so the button stays focused and ignores duplicate presses.
+
+```contract
+use Button from "@k3th3r/exact-ui-sdk"
+use Field from "@k3th3r/exact-ui-sdk"
+
+component Search
+  props
+    query: string
+    error: string
+    pending: bool
+    onEdit: action
+    onSearch: action
+  action submit
+    if not pending
+      onSearch(query)
+  view
+    column
+      Field(id="query", label="Search", hint="Enter a search term.", error=error, value=query, autocomplete="off", inputMode="search", onInput=onEdit, onSubmit=submit)
+      Button(id="search", label="Search", icon="", command="", commandfor="", disabled=false, pending=pending, onPress=submit)
+```
+
+### Icon buttons and dialog invokers
+
+Set `icon="symbol:<name>"` for an icon-only button named by `label`, or pass `command="show-modal"` and `commandfor="<dialog-id>"` to open a `Dialog` or `AlertDialog` declaratively.
+
+```contract
+use AlertDialog, Button from "@k3th3r/exact-ui-sdk"
+
+component SessionRow
+  props
+    onRename: action
+    onAsk: action
+    onEnd: action
+    onKeep: action
+  view
+    row
+      Button(id="rename", label="Rename session", icon="symbol:pencil", command="", commandfor="", disabled=false, pending=false, onPress=onRename)
+      Button(id="end", label="End session", icon="", command="show-modal", commandfor="end-session", disabled=false, pending=false, onPress=onAsk)
+      AlertDialog(id="end-session", title="End this session?", description="That device will need to sign in again.", confirmLabel="End session", cancelLabel="Cancel", destructive=true, onConfirm=onEnd, onCancel=onKeep)
+```
+
+## Key Features & Behavior
+
+- **Focus-preserving pending state.** When `pending=true`, the button stays in the Tab order and retains keyboard focus while blocking activation and exposing `aria-busy="true"` and `aria-disabled="true"`. Any `commandfor` invoker target is cleared while pending so dialogs cannot open mid-request.
+- **Native disabled state.** Setting `disabled=true` applies the native `disabled` attribute, removing the button from the Tab order and ignoring presses.
+- **Symbol icon buttons.** Passing a symbol such as `icon="symbol:pencil"` renders the icon alone with native styling and moves `label` onto `aria-label` so screen readers announce the action cleanly without reading the glyph.
+- **Stable element identity for state toggles.** Toggling `pending` or `disabled` updates the existing button node in place; switching `icon`, `command`, or `commandfor` between empty and non-empty switches branches to preserve Exact's native button appearance.
+
+<Callout type="note" title="Announcing request status">
+  Keep `label` stable while `pending` is true and announce progress or failure messages in a separate `role="status"` live region. Contract binds `aria-busy` and `aria-disabled` as booleans, so they read `"false"` once settled.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Enter / Space", description: "Activates onPress (and any HTML invoker command) unless disabled or pending is true." },
+  { key: "Tab / Shift+Tab", description: "Reaches enabled and pending buttons; skips natively disabled buttons." },
+  { key: "aria-busy", description: "True while pending is true and false once settled." },
+  { key: "aria-disabled", description: "True when either disabled or pending is true." },
+  { key: "aria-label", description: "Set from label automatically when icon is non-empty so icon-only buttons always have an accessible name." },
+]} />
+
+## API Reference
+
+<ApiReference module="button" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="button" />
+
+## Verified Tests
+
+<VerifiedTests component="button" />

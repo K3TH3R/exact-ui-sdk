@@ -1,0 +1,90 @@
+---
+title: Listbox
+description: Choose one or several options from an always-visible list with groups, typeahead, and a virtualized variant for thousands of rows.
+section: components
+category: Selection & Pickers
+module: listbox
+component: listbox
+upstreamUrl: https://ui-sdk.dev/docs/react/components/listbox
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Listbox` renders an always-visible `role="listbox"` for selecting one or multiple `ListboxOption` items with optional `ListboxGroup` headings, selection indicators, typeahead, and automatic or manual activation. For large datasets (thousands of options), `VirtualizedListbox` mounts only the rows near the scroll viewport using Exact's virtualized `list` while preserving full keyboard navigation, typeahead, and selection across the entire collection.
+
+<InstallCommand module="listbox" />
+
+## Usage
+
+Pass `options`, optional `groups`, and the caller-owned `value: string[]` selection list. Use `multiple=true` for multi-select lists and `indicator="✓"` for a decorative checkmark hidden from assistive technology.
+
+```contract
+use Listbox, ListboxGroup, ListboxOption from "@k3th3r/exact-ui-sdk"
+
+component Toppings
+  props
+    chosen: string[]
+    onChoose: action
+  view
+    Listbox(id="toppings", label="Toppings", value=chosen, options=[ListboxOption(value="basil", label="Basil", disabled=false, group="herbs"), ListboxOption(value="garlic", label="Garlic", disabled=false, group="herbs"), ListboxOption(value="olive", label="Olive", disabled=true, group="vegetables"), ListboxOption(value="onion", label="Onion", disabled=false, group="vegetables")], groups=[ListboxGroup(value="herbs", label="Herbs"), ListboxGroup(value="vegetables", label="Vegetables")], multiple=true, activation="manual", orientation="vertical", direction="ltr", loop=true, deselectable=false, virtualFocus=false, disabled=false, indicator="✓", maxHeight="320px", onChange=onChoose)
+```
+
+### Virtualized list for large collections
+
+Use `VirtualizedListbox` with a fixed `height` when rendering hundreds or thousands of options; a list of 10,000 items keeps roughly 24 rows mounted while tracking the active option via `onHighlight`.
+
+```contract
+use VirtualizedListbox, ListboxOption from "@k3th3r/exact-ui-sdk"
+
+component Recipients
+  props
+    people: ListboxOption[]
+    chosen: string[]
+    onChoose: action
+  state shown = ""
+  action follow(value: string, index: number)
+    shown = `${index + 1} of ${people.length}`
+  view
+    column gap=8
+      VirtualizedListbox(id="recipients", label="Recipients", value=chosen, options=people, multiple=true, activation="manual", loop=true, deselectable=false, virtualFocus=false, disabled=false, indicator="✓", height="320px", onChange=onChoose, onHighlight=follow)
+      text shown
+```
+
+## Key Features & Behavior
+
+- **Automatic vs. manual activation.** With `activation="automatic"` in single-select mode, moving focus with arrow keys selects the newly focused option immediately. With `activation="manual"` (and in `multiple=true`), moving focus highlights the option until Enter or Space commits it.
+- **Roving focus or virtual focus.** Set `virtualFocus=false` for standard roving `tabindex` on options, or `virtualFocus=true` to keep DOM focus on the listbox container and expose the active option via `aria-activedescendant`.
+- **Groups and decorative dividers.** Options sharing a `group` render inside a named `role="group"` under the matching `ListboxGroup` label, separated from neighboring runs by decorative `role="none"` rules.
+- **Select-all helper and orientation.** Use `listboxSelectAll` to compute all enabled option values cleanly, and configure `orientation="horizontal"` with `direction="rtl"` when laying options out horizontally.
+
+<Callout type="tip" title="Choosing Listbox vs. VirtualizedListbox">
+  Use `Listbox` when you need grouped sections or horizontal orientation on small-to-medium lists. Switch to `VirtualizedListbox` when rendering hundreds or thousands of flat options so scroll performance and memory stay constant.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "ArrowDown / ArrowUp (or ArrowLeft / ArrowRight)", description: "Moves focus or highlight to the next/previous enabled option along orientation, wrapping when loop is true." },
+  { key: "Home / End", description: "Moves to the first or last enabled option in the list." },
+  { key: "Enter / Space", description: "Selects or toggles the active option (or deselects in single mode when deselectable is true)." },
+  { key: "Mod+A", description: "Selects all enabled options when multiple is true." },
+  { key: "Typeahead (character keys)", description: "Jumps to the next enabled option whose label starts with the typed characters across all items, including unmounted rows in VirtualizedListbox." },
+  { key: "role=\"listbox\" / role=\"option\"", description: "Named by label; options expose aria-selected (true/false), aria-disabled on disabled rows, and aria-hidden indicators." },
+]} />
+
+## API Reference
+
+<ApiReference module="listbox" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="listbox" />
+
+## Verified Tests
+
+<VerifiedTests component="listbox" />

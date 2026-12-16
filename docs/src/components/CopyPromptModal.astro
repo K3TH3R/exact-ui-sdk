@@ -1,0 +1,141 @@
+---
+import { buildAgentPrompt } from '../lib/agent-prompt';
+import { withBase } from '../lib/url';
+
+const siteRoot = new URL(
+  withBase('/'),
+  Astro.site ?? 'https://k3th3r.github.io',
+).toString();
+const promptText = buildAgentPrompt(siteRoot);
+---
+
+<div
+  id="copy-prompt-modal"
+  hidden
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="copy-prompt-title"
+  class="fixed inset-0 z-50 flex items-start justify-center bg-foreground/25 p-4 pt-[10vh] backdrop-blur-[1px]"
+>
+  <div class="flex max-h-[80vh] w-full max-w-[40rem] flex-col gap-4 border border-foreground bg-background p-6 text-foreground">
+    <div class="flex items-start justify-between gap-4">
+      <div>
+        <h2 id="copy-prompt-title" class="text-lg font-medium tracking-[-0.02em]">
+          Copy Agent Prompt
+        </h2>
+        <p class="mt-1 text-sm text-subtle">
+          Paste this setup prompt into Claude Code, Codex, Cursor, or Antigravity to build Expo Exact Contract interfaces with <code>@k3th3r/exact-ui-sdk</code>.
+        </p>
+      </div>
+      <button
+        type="button"
+        data-copy-prompt-close=""
+        aria-label="Close"
+        class="inline-flex size-8 shrink-0 items-center justify-center border border-border text-subtle transition-colors hover:border-foreground hover:text-foreground"
+      >
+        ✕
+      </button>
+    </div>
+
+    <div class="border border-frame bg-canvas">
+      <pre
+        id="agent-prompt-text"
+        tabindex="0"
+        class="max-h-64 overflow-auto p-4 font-mono text-[12.5px] leading-[1.65] whitespace-pre-wrap text-foreground outline-none focus-visible:outline-2 focus-visible:outline-blue"
+      >{promptText}</pre>
+    </div>
+
+    <div class="flex items-center justify-between gap-3">
+      <a
+        href={withBase('/llms.txt')}
+        target="_blank"
+        rel="noreferrer"
+        class="font-mono text-xs text-subtle underline decoration-foreground/25 underline-offset-[3px] hover:text-foreground"
+      >
+        Inspect /llms.txt ↗
+      </a>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          data-copy-prompt-close=""
+          class="inline-flex h-9 items-center border border-frame px-4 text-sm font-medium text-foreground transition-colors hover:bg-foreground/[0.04]"
+        >
+          Close
+        </button>
+        <button
+          type="button"
+          id="copy-prompt-confirm"
+          class="inline-flex h-9 items-center bg-blue-solid px-4 text-sm font-medium text-white transition-colors hover:bg-blue-solid-hover"
+        >
+          Copy Prompt
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function initCopyPromptModal() {
+    const modal = document.getElementById('copy-prompt-modal');
+    const pre = document.getElementById('agent-prompt-text');
+    const confirmBtn = document.getElementById('copy-prompt-confirm');
+    if (!modal || !pre || !confirmBtn) return;
+
+    let lastFocused: HTMLElement | null = null;
+
+    const open = () => {
+      lastFocused = document.activeElement as HTMLElement | null;
+      modal.removeAttribute('hidden');
+      document.body.style.overflow = 'hidden';
+      confirmBtn.focus();
+    };
+
+    const close = () => {
+      modal.setAttribute('hidden', '');
+      document.body.style.overflow = '';
+      lastFocused?.focus();
+    };
+
+    document.querySelectorAll('[data-copy-prompt]').forEach((btn) => {
+      btn.addEventListener('click', open);
+    });
+
+    modal.querySelectorAll('[data-copy-prompt-close]').forEach((btn) => {
+      btn.addEventListener('click', close);
+    });
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) close();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !modal.hasAttribute('hidden')) {
+        close();
+      }
+    });
+
+    confirmBtn.addEventListener('click', async () => {
+      const text = pre.textContent || '';
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.left = '-9999px';
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand('copy');
+        area.remove();
+      }
+      const prev = confirmBtn.textContent;
+      confirmBtn.textContent = 'Copied ✓';
+      setTimeout(() => {
+        confirmBtn.textContent = prev || 'Copy Prompt';
+      }, 1600);
+    });
+  }
+
+  initCopyPromptModal();
+</script>

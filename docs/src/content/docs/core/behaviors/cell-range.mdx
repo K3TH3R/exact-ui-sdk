@@ -1,0 +1,146 @@
+---
+title: Cell Range
+description: Rectangular spreadsheet cell range selection, keyboard and pointer painting, edge styling attributes, announcements, and TSV copy/paste.
+section: core
+category: Selection
+module: cell-range
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/create-cell-range
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`cell-range` ports `@ui-sdk/core`'s `createCellRange`, `cellRangeMessage`, `cellsToText`, and `textToCells`. Paired with [Grid Focus](/docs/core/behaviors/grid-focus), it handles rectangular cell selection by keyboard and pointer drag, exposes range edge attributes (`top`, `right`, `bottom`, `left`), formats screen-reader announcements, and serializes/parses spreadsheet TSV clipboard text.
+
+<InstallCommand module="cell-range" />
+
+## Usage
+
+### Keyboard & Pointer Range Selection
+
+Keep `active: option<GridCell>` and `cells: option<CellRange>` in state, dispatch keys with `cellRangeKey`, handle Shift+click and drag-painting with `cellRangePressed` / `cellRangePainted`, and read per-cell attributes from `cellRangeAttrs`:
+
+```contract
+use GridCell, gridCell, gridFirst, gridTabIndex from "@k3th3r/exact-ui-sdk/grid-focus"
+use CellRange, cellRangeAttrs, cellRangeKey, cellRangePainted, cellRangePressed from "@k3th3r/exact-ui-sdk/cell-range"
+
+fn cellOf(hit: option<string>): option<GridCell> = match hit { case some(h) => (h.startsWith("cell-") ? some(gridCell(match parseNumber(match h.split("-").at(1) { case some(r) => r, case none => "" }) { case some(r) => r, case none => -1 }, match parseNumber(match h.split("-").at(2) { case some(c) => c, case none => "" }) { case some(c) => c, case none => -1 })) : none), case none => none }
+
+component Sheet
+  props
+    onSay: action
+  state active: option<GridCell> = none
+  state cells: option<CellRange> = none
+  state drag: option<GridCell> = none
+  action keyed(r: number, c: number, k: string, e: KeyboardEvent)
+    let step = cellRangeKey(cells, active, k, e, false, 5, 4, 10, [])
+    if step.prevent
+      preventDefault()
+    if step.changes
+      cells = step.range
+    if step.moves
+      active = some(step.to)
+      focus(`cell-${step.to.row}-${step.to.col}`)
+    if step.message != ""
+      onSay(step.message)
+  action down(r: number, c: number, e: PointerEvent)
+    if e.button == 0
+      let press = cellRangePressed(cells, active, gridCell(r, c), e.shiftKey)
+      if press.prevent
+        preventDefault()
+      if press.changes
+        cells = press.range
+      if press.focus
+        active = some(gridCell(r, c))
+      drag = press.drag ? some(gridCell(r, c)) : none
+  action moved(r: number, c: number, e: PointerEvent)
+    match drag
+      case some(start)
+        match cellOf(elementFromPoint(e.clientX, e.clientY))
+          case some(hit)
+            cells = cellRangePainted(cells, start, hit).range
+          case none
+            drag = drag
+      case none
+        drag = none
+  action lifted(r: number, c: number)
+    drag = none
+  view
+    column
+      for first in [gridFirst(5, 4, [])] key=0
+        column role="grid" aria-label="Sheet" touch-action="none" user-select="none"
+          for r in range(5) key=r
+            row role="row"
+              for c in range(4) key=c
+                for at in [cellRangeAttrs(cells, gridCell(r, c))] key=0
+                  text `${r * 4 + c}` role="gridcell" id=`cell-${r}-${c}` tabindex=gridTabIndex(active, first, gridCell(r, c)) aria-selected=at.selected key=keyed(r, c) pointerdown=down(r, c) pointermove=moved(r, c) pointerup=lifted(r, c) pointercancel=lifted(r, c)
+```
+
+### Spreadsheet Copy & Paste (`cellRangeText` / `textToCells`)
+
+Bind `copy` and `paste` on the grid container, write TSV via `copyText(cellRangeText(...))`, and parse incoming clipboard text with `textToCells(e.text)`:
+
+```contract
+use CellBounds, CellRange, cellRangeBounds, cellRangePressed, cellRangeText, textToCells from "@k3th3r/exact-ui-sdk/cell-range"
+use GridCell, gridCell from "@k3th3r/exact-ui-sdk/grid-focus"
+
+fn cellAt(rows: string[][], r: number, c: number): string = match rows.at(r) { case some(row) => (match row.at(c) { case some(v) => v, case none => "" }), case none => "" }
+fn widthAt(rows: string[][], r: number): number = match rows.at(r) { case some(row) => row.length, case none => 0 }
+fn pastedInto(values: string[][], b: CellBounds, rows: string[][]): string[][] = values.map((row, r) => row.map((v, c) => (r >= b.top and c >= b.left and r - b.top < rows.length and c - b.left < widthAt(rows, r - b.top)) ? cellAt(rows, r - b.top, c - b.left) : v))
+fn stopAt(active: option<GridCell>, r: number, c: number): number = match active { case some(a) => (a.row == r and a.col == c ? 0 : -1), case none => (r == 0 and c == 0 ? 0 : -1) }
+
+component PasteSheet
+  state values: string[][] = [["1", "2"], ["3", "4"]]
+  state active: option<GridCell> = none
+  state cells: option<CellRange> = none
+  action entered(r: number, c: number)
+    active = some(gridCell(r, c))
+  action down(r: number, c: number, e: PointerEvent)
+    if e.button == 0
+      let press = cellRangePressed(cells, active, gridCell(r, c), e.shiftKey)
+      if press.prevent
+        preventDefault()
+      if press.changes
+        cells = press.range
+      if press.focus
+        active = some(gridCell(r, c))
+  action copied(e: ClipboardEvent)
+    preventDefault()
+    copyText(cellRangeText(cells, active, values))
+  action pasted(e: ClipboardEvent)
+    preventDefault()
+    match cellRangeBounds(cells, active)
+      case some(b)
+        values = pastedInto(values, b, textToCells(e.text))
+      case none
+        values = values
+  view
+    column role="grid" aria-label="Sheet" copy=copied paste=pasted
+      for row, r in values key=r
+        row role="row"
+          for v, c in row key=c
+            text v role="gridcell" tabindex=stopAt(active, r, c) focus=entered(r, c) pointerdown=down(r, c)
+```
+
+## Key Concepts & Semantics
+
+- **Full spreadsheet keymap (`cellRangeKey`)** — `Shift+Arrow` extends by one cell (`Ctrl/Cmd+Shift+Arrow` to the grid edge); `Shift+Home/End` extends to row boundaries; `Shift+Space` selects the range's full rows; `Ctrl+Space` selects full columns; `Ctrl/Cmd+A` selects all cells; `Escape` drops the range; plain navigation keys move `active` and clear the range. Focus stays on `active` as the range grows.
+- **Range edges & fine-grained updates** — `cellRangeAttrs(range, cell)` produces `selected` (`aria-selected`), `marked` (`data-selected`), and `edge` (`data-range-edge`, e.g. `"top left"`). Exact updates only cells whose attribute values actually changed, replacing upstream's `byCellRange` selector cleanly (verified on grids up to 2,000 cells).
+- **Programmatic selection** — `cellRangeSelect`, `cellRangeRows`, `cellRangeColumns`, and `cellRangeAll` return a `CellRangeChange` (`changes`, `range`) so unchanged operations emit nothing.
+- **RFC-style TSV quoting (`cellsToText` / `textToCells`)** — Quotes fields containing tabs, newlines, carriage returns, or double quotes (`""` escaping) and parses up to ~800 multiline quoted rows per evaluation (input must not contain private-use delimiters `U+F8FE` or `U+F8FF`).
+
+<Callout type="note">
+To write `data-selected` and `data-range-edge` attributes on web, declare `"selected"` and `"range-edge"` in your `app.json` `data` list. Combine with [Auto Scroll](/docs/core/behaviors/auto-scroll) if you need edge scrolling during pointer drags.
+</Callout>
+
+## API Reference
+
+<ApiReference module="cell-range" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createCellRange" />
+<VerifiedTests helper="cellsToText" />
+<VerifiedTests helper="textToCells" />

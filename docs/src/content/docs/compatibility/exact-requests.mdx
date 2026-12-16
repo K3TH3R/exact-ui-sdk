@@ -1,0 +1,50 @@
+---
+title: Exact platform requests
+description: Track what the Exact 2 pin provides, which upstream issues remain open and what blocks the Exact 3 migration.
+section: compatibility
+category: Compatibility
+order: 2
+---
+
+import Callout from '@/components/mdx/Callout.astro';
+
+SDK `0.8.0` targets [Expo Exact `5a5f6815`](https://github.com/expo/exact/commit/5a5f6815227ae5027c361a8662c63232726b671b) on `exact2-release`. These requests concern the platform underneath the SDK. For individual controls and interactions, see the [compatibility matrix](/docs/compatibility).
+
+The [request tracker](https://github.com/K3TH3R/exact-ui-sdk/blob/main/exact-requests.md) records the evidence and upstream links. Unless a row says otherwise, observations cover the JavaScript web target. A change landing in Exact makes a capability available. Some SDK components still need to adopt it.
+
+## Resolved upstream
+
+| Capability at the pin | Effect on the SDK |
+| --- | --- |
+| [Modal exit animations](https://github.com/expo/exact/commit/856746450) | `Dialog`, `Drawer` and `SnapDrawer` use `-exact-exit-animation` on close. `AlertDialog` stays immediate for confirmation flows. |
+| [Delayed test replies](https://github.com/expo/exact/commit/82be4bdc8) | `answer fetch … after <ms>` can keep a request pending long enough to check a second press before the response arrives. |
+| [Constant branch elimination](https://github.com/expo/exact/commit/eee709cfe) | The compiler can omit branches fixed by literal props. Measure code size before combining specialized variants such as `NumberInputScrubbed` and `ImageCropperGrid`. |
+| [Action binding and capture](https://github.com/expo/exact/commit/7d0303689) | `CarouselRotation` dropped a hidden resize workaround. Other components can simplify prefixed local bindings as they are refactored. |
+| [Explicit slot bindings](https://github.com/expo/exact/commit/70bb610cc) | A slot can expose values without overriding caller providers. Library diagnostics still have follow-up work. |
+| [Pointer events and stable drags](https://github.com/expo/exact/issues/2778) | `Slider`, `Resizable` and `RepeatButton` guard `isPrimary`. Mouse drags on web can survive crossing the window edge. |
+| [Keyed scrolling and metrics](https://github.com/expo/exact/issues/2785) | `VirtualizedListbox` reveals rows by computed list ID and key. `ScrollArea` reads `scrollMetrics(id)`. Document scrolling and virtualized combobox changes remain optional. |
+| [Visibility and translation units](https://github.com/expo/exact/issues/2788) | Exact accepts `visibility` in transitions and keyframes and viewport units in `translate`. Scrollbar hide delays can move into styles in a future refactor. |
+
+## Filed
+
+### [#2789](https://github.com/expo/exact/issues/2789) · Preserve the caret across face changes
+
+Plain-text `atoms` and unified caret handling have landed. Withdrawing a pill or changing a styled join can still move the caret across `atomFaces` changes. `TokenInput` and `TokenInputMenu` keep faces through `tokenInputKept` until the remaining cases work. Recheck both the rendered token and the selection before removing retention.
+
+### [#3272](https://github.com/expo/exact/issues/3272) · Finish slot exposure diagnostics
+
+The underlying slot feature landed in [#2777](https://github.com/expo/exact/issues/2777). The remaining work covers library lint and `describe` output. It affects adoption by `Toolbar`, `ToggleGroup`, `HoverCard`, `Drawer`, `NavigationMenu`, `Timeline`, `Resizable` and `pageLocale`.
+
+## Exact 3 migration
+
+<Callout type="warning" title="Keep the Exact 2 pin for this release">
+  The upcoming Exact 3 alpha on `main` introduces Contract Slate v1. A feature resolved on `exact2-release` can still be unavailable on the new compiler.
+</Callout>
+
+Track three areas separately as the new syntax and tooling settle.
+
+1. **Exit animations.** The evaluated Exact 3 compiler rejects `-exact-exit-animation`. Recheck modal focus, dismissal and the final visual state on each affected layer.
+2. **Editable text.** Web `atoms` and `atomFaces` need a supported migration path. Verify token insertion, removal and caret preservation independently of the Exact 2 issue.
+3. **CLI and test harness.** Adapt the current Bun-based fixture builder and driver to the Exact 3 CLI. Reproduce the authored interaction and accessibility checks before claiming equivalent coverage.
+
+For a new platform gap, link the affected README section, identify the host and pin, and prepare a minimal reproduction. The [examples repository](https://github.com/K3TH3R/exact-ui-sdk-gap-report/tree/main/repros) contains standalone cases grouped by upstream issue.

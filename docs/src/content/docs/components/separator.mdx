@@ -1,0 +1,65 @@
+---
+title: Separator
+description: "Draw a horizontal or vertical rule between groups of content."
+section: components
+category: Disclosure & Layout
+module: separator
+component: separator
+upstreamUrl: https://ui-sdk.dev/docs/react/components/separator
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Separator` draws a hairline in Exact’s separator color. Use a semantic rule when the division helps explain the content, or a decorative one when nearby text already conveys the distinction.
+
+<InstallCommand module="separator" />
+
+## Usage
+
+Stretch the row so the vertical separator can fill the height of its neighbors.
+
+```contract
+use Separator from "@k3th3r/exact-ui-sdk"
+
+component Links
+  view
+    row gap=8 align-items="stretch"
+      text "Privacy"
+      Separator(id="links-rule-1", orientation="vertical", decorative=false)
+      text "Terms"
+```
+
+## Key Features & Behavior
+
+- **Match the layout.** Use `orientation="horizontal"` across a column or `orientation="vertical"` down a row. Contract checks these two values at compile time.
+- **Choose the meaning.** Set `decorative=false` for a division that should be announced. A rule next to the word “or” can be decorative because the text already explains the choice.
+- **Update the rule.** Changing orientation updates the same element. Changing `decorative` replaces it so that it carries the appropriate role.
+
+<Callout>
+  Use a `ResizableHandle` when the divider should move. A `Separator` has no drag or resize behavior.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Semantic", description: "A semantic rule exposes role=\"separator\" and aria-orientation." },
+  { key: "Decorative", description: "A decorative rule has role=\"none\" and omits aria-orientation. Assistive technology skips it." },
+  { key: "Tab", description: "The rule never receives focus. Tab passes directly to the next interactive element." },
+]} />
+
+## API Reference
+
+<ApiReference module="separator" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="separator" />
+
+## Verified Tests
+
+<VerifiedTests component="separator" />

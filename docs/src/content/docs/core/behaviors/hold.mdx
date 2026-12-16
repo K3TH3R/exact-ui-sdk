@@ -1,0 +1,100 @@
+---
+title: Hold & Repeat
+description: Long-press hold detection with move tolerance and click swallowing, plus press-and-hold repeat stepping for increment/zoom controls.
+section: core
+category: Direct Manipulation & Canvas
+module: hold
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/bind-hold
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`hold` ports both `@ui-sdk/core`'s `bindHold` (long-press actions with cancel tolerance and post-hold click suppression) and `bindRepeat` (stepper/zoom buttons that fire once immediately on mouse/keyboard—or on release for touch—and repeat steadily while held).
+
+<InstallCommand module="hold" />
+
+## Usage
+
+### Long-Press Hold Button (`holdDown` / `holdTick`)
+
+Drive `HoldState` through `holdDown`, `holdMove`, `holdUp`, `holdKeyDown`, `holdKeyUp`, and an `every(frame, tick)` task while `holdTicking(st)` is `true`:
+
+```contract
+use HoldState, HoldStep, holdCancel, holdCanceled, holdDelay, holdDown, holdHeld, holdIdle, holdKeyDown, holdKeyUp, holdKeys, holdMove, holdSwallowed, holdSwallows, holdTick, holdTicking, holdTolerance, holdUp from "@k3th3r/exact-ui-sdk/hold"
+
+component HoldButton
+  props
+    label: string
+    delay: number
+    disabled: bool
+    onHold: action
+    onClick: action
+  state st: HoldState = holdIdle()
+  action apply(step: HoldStep)
+    st = step.state
+    if step.effect == "hold"
+      onHold(step.count)
+    else if step.effect == "end-click"
+      onClick()
+  action down(e: PointerEvent)
+    apply(holdDown(st, e.button, e.pointerId, e.pointerType, e.clientX, e.clientY, performanceNow(), not disabled))
+  action moved(e: PointerEvent)
+    apply(holdMove(st, e.pointerId, e.pointerType, e.buttons, e.clientX, e.clientY, holdTolerance()))
+  action lifted(e: PointerEvent)
+    apply(holdUp(st, e.pointerId))
+  action aborted(e: PointerEvent)
+    apply(holdCancel(st, e.pointerId))
+  action keyed(k: string, e: KeyboardEvent)
+    let step = holdKeyDown(st, k, holdKeys(), e.repeat, e.altKey, e.ctrlKey, e.metaKey, performanceNow(), not disabled)
+    if step.prevent
+      preventDefault()
+    apply(step)
+  action keyUp(k: string)
+    apply(holdKeyUp(st, k))
+  action canceled()
+    apply(holdCanceled(st))
+  action tick()
+    apply(holdTick(st, performanceNow(), (delay > 0 ? delay : holdDelay()), 0, not disabled))
+  action pressed()
+    if holdSwallows(st)
+      st = holdSwallowed(st)
+    else if not disabled
+      onClick()
+  task clock when holdTicking(st)
+    every(frame, tick)
+  view
+    box position="relative"
+      button label disabled=disabled touch-action="none" user-select="none" pointerdown=down pointermove=moved pointerup=lifted pointercancel=aborted key=keyed keyup=keyUp blur=canceled contextmenu=(st = st) press=pressed
+      if holdTicking(st)
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+### Press-and-Hold Repeat Button (`repeatDown` / `repeatTick`)
+
+Use `RepeatState`, `repeatIdle()`, `repeatDown` (passing `holdBounds(g.x, g.y, g.width, g.height)` from `frame()`), `repeatMove`, `repeatTick(..., repeatDelay(), repeatInterval(), not disabled)`, `repeatUp`, `repeatKeyDown`, `repeatKeyUp`, `repeatClick`, and `repeatForget`:
+
+- **Pointer-aware stepping:** Mouse presses step immediately on `pointerdown` and repeat after `400 ms` (`repeatDelay()`) every `60 ms` (`repeatInterval()`). Touch and pen presses wait so a scroll starting on the button never steps; they step on release inside bounds or once the hold delay passes.
+- **Bounds pausing:** Moving the pointer off the button pauses repeats (`repeatMove`) and resumes if the pointer re-enters.
+- **Stopping at bounds:** Disable the button when the caller reaches `min` or `max` so `allowed = not disabled` stops repeats cleanly.
+
+## Key Concepts & Semantics
+
+- **Move tolerance & cancellation** — `holdMove` cancels a pending hold if the pointer moves more than `holdTolerance()` (`10` px) before the hold fires, or if a mouse lifts outside the page. `holdCanceled` cancels on `Escape`, `focusout`, or window `blur`.
+- **Click swallowing** — When a long press fires (or is cancelled mid-press), `holdSwallows(st)` stays `true` so the synthetic `press` emitted on release is absorbed via `holdSwallowed(st)` without triggering `onClick`. A short Space/Enter press emits `effect == "end-click"` so `onClick` runs once.
+- **Keyboard support** — `holdKeys()` (`[" ", "Enter"]`) supports keyboard long-presses while ignoring OS key repeats and modified keys.
+
+<Callout type="note">
+Because both `HoldButton` and `RepeatButton` own an `every(frame, ...)` task, place them outside `for` loops over dynamic data (`type-child-resource`). Exact's web host prevents every `contextmenu` event that has a handler attached, suppressing the long-press menu across touch, pen, and mouse alike.
+</Callout>
+
+## API Reference
+
+<ApiReference module="hold" />
+
+## Verified Evidence
+
+<VerifiedTests helper="bindHold" />
+<VerifiedTests helper="bindRepeat" />

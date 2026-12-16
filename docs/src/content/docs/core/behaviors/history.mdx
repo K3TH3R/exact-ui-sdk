@@ -1,0 +1,87 @@
+---
+title: Change History
+description: Page-level coalesced change logs with seek, per-source undo (such as undoing only agent edits), redaction, human-readable descriptions, and staged previews.
+section: core
+category: State, Data & Collections
+module: history
+upstreamUrl: https://ui-sdk.dev/docs/agents/connect-an-agent/history-and-undo
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`history` ports `@ui-sdk/core/history` (`createHistory`, `describeEntry`, `stageChanges`) plus `stageNamed` for label-based agent control matching. It maintains a coalesced `HistoryLog` across all controls on a page, supports jumping to any timeline position (`historySeek`), undoing all changes made by a specific source such as `"agent"` (`historyUndoSource`), redacting secret fields, and staging reversible multi-control suggestions (`stageChanges` / `stageRevert`).
+
+<InstallCommand module="history" />
+
+## Usage
+
+Record each user or agent edit into `log` with `historyRecord`, plan restores with `historySeek` or `historyUndoSource`, apply each wanted step back to your state with `historyValueOf`, and confirm with `historyAnswers`:
+
+```contract
+use HistoryChange, HistoryLog, HistoryStep, describeEntry, history, historyAnswers, historyChange, historyRecord, historyResult, historySeek, historyUndoSource, historyValueOf from "@k3th3r/exact-ui-sdk/history"
+
+fn recordIfChanged(log: HistoryLog, c: HistoryChange): HistoryLog = c.value == c.previous ? log : historyRecord(log, c)
+
+component SettingsHistory
+  state name = "Apollo"
+  state wifi = false
+  state log = history()
+  tool rename writes idempotent closed "Rename the project." = agentRenamed
+    returns name
+  action agentRenamed(value: string)
+    log = recordIfChanged(log, historyChange("name", "Project name", "value", value, name, "agent", "imperative", false))
+    name = value
+  action typed(next: string)
+    log = recordIfChanged(log, historyChange("name", "Project name", "value", next, name, "keyboard", "input", false))
+    name = next
+  action toggleWifi()
+    let next = not wifi
+    log = recordIfChanged(log, historyChange("wifi", "Wi-Fi", "checked", `${next}`, `${wifi}`, "", "press", false))
+    wifi = next
+  action applyPlan(next: HistoryLog)
+    name = historyValueOf(next, "name", "value", name)
+    wifi = historyValueOf(next, "wifi", "checked", `${wifi}`) == "true"
+    log = historyAnswers(next, next.steps.slice(next.at).map(s => true))
+  action undid()
+    applyPlan(historySeek(log, log.position - 1))
+  action redid()
+    applyPlan(historySeek(log, log.position + 1))
+  action undoAgent()
+    applyPlan(historyUndoSource(log, "agent"))
+  view
+    column gap=8
+      input aria-label="Project name" value=name input=typed
+      button (wifi ? "Wi-Fi: On" : "Wi-Fi: Off") press=toggleWifi
+      row gap=8
+        button "Undo" disabled=(log.position == 0) press=undid
+        button "Redo" disabled=(log.position >= log.entries.length) press=redid
+        button "Undo agent" press=undoAgent
+      for entry in log.entries key=entry.id
+        text describeEntry(entry)
+```
+
+## Key Concepts & Semantics
+
+- **Coalescing & live commits** — `history()` defaults to recording `["value", "checked", "pressed"]` with `coalesce=true` (customize via `historyWith(keys, coalesce)`). Consecutive edits with the same `ref`, `key`, `source`, and `reason` (other than `"item-press"` and `"imperative"`) merge into one entry. For continuous drags like sliders, call `historyLive` on intermediate steps and `historyCommit` on release.
+- **Two-phase restore protocol** — `historySeek(log, to)` and `historyUndoSource(log, source)` produce a busy log (`historyBusy(log) == true`) holding pending `HistoryStep`s. Apply all wanted steps immediately (via `historyValueOf` or `historyPut`) or pause to let the user approve/reject individual steps before finishing with `historyAnswer` / `historyAnswers`. Read `historyResult(log)` for any steps that could not be restored.
+- **Redaction & descriptions** — Setting `secret=true` on `historyChange` stores `"[redacted]"` and marks the entry `redacted=true`; `historyWanted` never attempts to restore a redacted secret. `describeEntry(entry)` formats upstream's readable sentences (`"Agent set Project name to Atlas"`, `"You set Wi-Fi to true"`), aided by `historyNumber(n)` and `historyList(values)`.
+- **Staged previews & label lookup (`stageChanges` / `stageNamed`)** — `stageChanges(controls, changes)` plans a reversible batch of suggested edits across `StageControl`s; confirm applied steps with `stageApplied`, and undo them cleanly in reverse order with `stageRevert` / `stageReverted` (skipping filled secrets via `stageWanted`). `stageNamed(controls, name)` matches controls by exact `ref` or case-insensitive whole-word label sequences for agent `setValue`/`act` tools.
+- **Capacity limits** — `log.limit` defaults to **5,000 entries** (dropping oldest entries past the cap) and supports restoring up to **3,000 control-key values** in a single action within Exact's `65,536` list-step evaluation budget.
+
+<Callout type="note">
+Control `ref` and `key` strings must not contain `":"`, and all recorded values are serialized as text (`"${checked}"`, `historyNumber(n)`). Calling `historySeek` or `historyUndoSource` while `historyBusy(log)` is `true` is ignored rather than queued.
+</Callout>
+
+## API Reference
+
+<ApiReference module="history" />
+
+## Verified Evidence
+
+<VerifiedTests entry="./history" />
+<VerifiedTests helper="createHistory" />
+<VerifiedTests helper="describeEntry" />
+<VerifiedTests helper="stageChanges" />

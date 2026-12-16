@@ -1,0 +1,51 @@
+---
+title: Input Hints
+description: Choose mobile virtual keyboard layouts, Return key labels, autofill tokens, autocapitalize, autocorrect, and spellcheck attributes by field kind.
+section: core
+category: Focus & Keys
+module: input-hints
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/input-hints
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`input-hints` ports `@ui-sdk/core`'s `inputHints` preset table. Pass a semantic field kind and an optional Return-key label (`enter`) to receive an `InputHints` record containing `inputMode`, `enterKeyHint`, `autoComplete`, `autoCapitalize`, `autoCorrect`, and `spellCheck`.
+
+<InstallCommand module="input-hints" />
+
+## Usage
+
+Compute `inputHints(kind, enter)` in a single-item `for` and bind its fields directly to your `input` or `textarea`:
+
+```contract
+use inputHints from "@k3th3r/exact-ui-sdk/input-hints"
+
+component EmailField
+  state email = ""
+  action edited(next: string)
+    email = next
+  view
+    for h in [inputHints("email", "next")] key=0
+      input type="email" value=email input=edited aria-label="Email" inputmode=h.inputMode enterkeyhint=h.enterKeyHint autocomplete=h.autoComplete autocapitalize=h.autoCapitalize autocorrect=h.autoCorrect spellcheck=h.spellCheck
+```
+
+## Key Concepts & Semantics
+
+- **13 supported field kinds** — `"search"`, `"email"`, `"tel"`, `"url"`, `"one-time-code"`, `"numeric"`, `"decimal"`, `"name"`, `"username"`, `"current-password"`, `"new-password"`, `"postal-code"`, and `"message"`.
+- **Custom Return-key label (`enter`)** — Pass `"next"`, `"done"`, `"go"`, `"search"`, `"send"`, or `""` to keep the kind's built-in default `enterKeyHint`.
+- **Hints only** — `inputHints` does not change an input's `type` or enforce validation; keep `type` and validation rules explicit on the control.
+
+<Callout type="note">
+Contract binds attributes individually (no object spread) and writes `""` as an empty attribute rather than omitting it. For kinds that leave `spellcheck` unspecified (`""`), HTML interprets `spellcheck=""` as enabled; omit bindings for fields you want left at browser defaults.
+</Callout>
+
+## API Reference
+
+<ApiReference module="input-hints" />
+
+## Verified Evidence
+
+<VerifiedTests helper="inputHints" />

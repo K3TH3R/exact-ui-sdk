@@ -1,0 +1,90 @@
+---
+title: Carousel
+description: Page through slides with native CSS scroll snap, keyboard controls, seamless looping, and optional auto-rotation.
+section: components
+category: Feedback, Media & Data
+module: carousel
+component: carousel
+upstreamUrl: https://ui-sdk.dev/docs/react/components/carousel
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Carousel` displays slides one page at a time inside a native scroll-snap viewport (`CarouselViewport`). Each optional capability is split into its own component (`LoopCarouselViewport` for seamless CSS-`order` looping, and `RotatingCarousel`, `CarouselPlayToggle`, and `CarouselRotation` for auto-rotation) so apps only bundle what they use. State lives in a single `CarouselValue` record created with `carouselValue` and passed to every part.
+
+<InstallCommand module="carousel" />
+
+## Usage
+
+Initialize a `CarouselValue` record in state, pass it to each part, and store the updated record returned by `onMeasure`, `onPageChange`, and `onPlayingChange`.
+
+```contract
+use Carousel, CarouselChange, CarouselIndicator, CarouselIndicatorGroup, CarouselItem, CarouselNext, CarouselPrevious, CarouselValue, CarouselViewport, carouselValue from "@k3th3r/exact-ui-sdk/carousel"
+
+component Featured
+  state featured: CarouselValue = CarouselValue(carouselValue("featured", 5), align="center")
+  state rested = 0
+  action measured(next: CarouselValue)
+    featured = next
+  action changed(next: CarouselValue, change: CarouselChange)
+    featured = next
+  action played(next: CarouselValue, reason: string)
+    featured = next
+  action completed(page: number)
+    rested = page
+  view
+    column width=300 gap=8
+      Carousel(value=featured, label="Featured products")
+        CarouselViewport(value=featured, gap=8, height="160px", onMeasure=measured, onPageChange=changed, onPlayingChange=played, onPageChangeComplete=completed)
+          for n in range(5) key=n
+            CarouselItem(value=featured, index=n, label="", basis="80%", onMeasure=measured)
+              text `Product ${n + 1}` height=120
+        row gap=4
+          CarouselPrevious(id="featured-previous", label="Previous slide", value=featured, onPageChange=changed, onPlayingChange=played)
+            text "‹"
+          CarouselNext(id="featured-next", label="Next slide", value=featured, onPageChange=changed, onPlayingChange=played)
+            text "›"
+        CarouselIndicatorGroup(value=featured, label="Choose a slide", onPageChange=changed, onPlayingChange=played)
+          for n in range(5) key=n
+            CarouselIndicator(value=featured, page=n + 1, label=`Slide ${n + 1}`, onPageChange=changed, onPlayingChange=played)
+              text `${n + 1}`
+```
+
+## Key Features & Behavior
+
+- **Modular, pay-for-what-you-use parts.** Swap `CarouselViewport` for `LoopCarouselViewport` to wrap seamlessly by re-ordering slides with CSS `order`, or wrap in `RotatingCarousel` with `CarouselPlayToggle` and `CarouselRotation` for auto-advancing decks.
+- **Configurable paging and geometry.** Customize `CarouselValue` fields for `perPage` (`0` means auto-fit as many slides as fit the viewport), `align` (`"start"`, `"center"`, or `"end"`), `orientation` (`"horizontal"` or `"vertical"`), `direction` (`"ltr"` or `"rtl"`), `skipSnaps`, `dragFree`, and `drag`.
+- **Measured progress and visibility.** The shared `CarouselValue` exposes `pageCount`, `pageOf`, `inView` (whether at least half of each slide is visible), `progress` (0 to 1), and helper predicates `carouselActive(value, index)` and `carouselCanStep(value, dir)`.
+- **Programmatic helpers.** Drive paging externally with `carouselSetPage`, `carouselNext`, `carouselPrevious`, and `carouselSetPlaying` without interrupting an active rotation unless intended.
+
+<Callout type="note" title="RTL and orientation">
+  Pass `direction="rtl"` on `CarouselValue` for right-to-left carousels. Both `Carousel` and its viewport write that CSS direction directly so slide order, scrolling, and keyboard arrows align regardless of ancestor styles.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "ArrowLeft / ArrowRight", description: "Pages horizontally between slides in the viewport or moves focus between page tabs inside CarouselIndicatorGroup (mirrored in RTL)." },
+  { key: "ArrowUp / ArrowDown", description: "Pages vertically when orientation is \"vertical\"." },
+  { key: "Home / End", description: "Jumps to the first or last slide or indicator tab." },
+  { key: "Enter / Space", description: "Activates Previous, Next, Play/Pause, or the focused page indicator." },
+  { key: "role=\"region\" + aria-roledescription", description: "Marks the carousel landmark and individual slides (with aria-label or index position) for assistive technologies." },
+  { key: "role=\"tablist\" / role=\"tab\"", description: "CarouselIndicatorGroup and CarouselIndicator expose page selection with aria-selected and aria-controls." },
+]} />
+
+## API Reference
+
+<ApiReference module="carousel" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="carousel" />
+
+## Verified Tests
+
+<VerifiedTests component="carousel" />

@@ -1,0 +1,73 @@
+---
+title: Undo Stack
+description: Time-grouped linear undo and redo stack with configurable step limits, group sealing on blur, and shortcut integration.
+section: core
+category: State, Data & Collections
+module: undo
+upstreamUrl: https://ui-sdk.dev/docs/core/kernel/handle-changes#undo
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`undo` ports `@ui-sdk/core`'s `createUndoStack` as a pure `UndoStack` value. It records text snapshots with optional time-windowed edit grouping (so rapid typing collapses into one undo step), seals groups on blur, prunes redo branches when a new edit occurs after undoing, and caps history at a configurable limit.
+
+<InstallCommand module="undo" />
+
+## Usage
+
+Initialize an `UndoStack` with `undoStack(initial)`, record edits with `undoRecord` or `undoRecordWith` (passing `performanceNow()`), seal on `focusout`, and bind `Mod+Z` / `Mod+Shift+Z` via [Keyboard Shortcuts](/docs/core/behaviors/shortcuts):
+
+```contract
+use UndoStack, undoCanRedo, undoCanUndo, undoRecordWith, undoRedo, undoSeal, undoShown, undoStack, undoUndo from "@k3th3r/exact-ui-sdk/undo"
+use matchesShortcut, shortcutApple from "@k3th3r/exact-ui-sdk/shortcuts"
+
+component Notes
+  state notes = undoStack("")
+  state draft = ""
+  action typed(next: string)
+    draft = next
+    notes = undoRecordWith(notes, next, "typing", performanceNow(), 10, 800)
+  action shown(next: UndoStack)
+    notes = next
+    draft = undoShown(next)
+  action keyed(k: string, e: KeyboardEvent)
+    if matchesShortcut(e, "mod+shift+z", shortcutApple())
+      preventDefault()
+      shown(undoRedo(notes))
+    else if matchesShortcut(e, "mod+z", shortcutApple())
+      preventDefault()
+      shown(undoUndo(notes))
+  action undid()
+    shown(undoUndo(notes))
+  action redid()
+    shown(undoRedo(notes))
+  action sealed()
+    notes = undoSeal(notes)
+  view
+    column gap=8
+      textarea aria-label="Notes" value=draft input=typed key=keyed focusout=sealed
+      row gap=8
+        button "Undo" disabled=(not undoCanUndo(notes)) press=undid
+        button "Redo" disabled=(not undoCanRedo(notes)) press=redid
+```
+
+## Key Concepts & Semantics
+
+- **Time-based grouping** — `undoRecord(stack, state, group, time)` uses upstream defaults (`limit=100`, `groupDelay=500` ms); `undoRecordWith` lets you pass custom `limit` and `groupDelay` at each edit. Consecutive edits sharing a non-empty `group` within `groupDelay` ms replace the top step instead of pushing a new entry; passing `group=""` always starts a new step.
+- **Sealing, stepping & resetting** — Call `undoSeal(stack)` when focus leaves a field so the next typing burst begins a fresh step. Gate UI buttons with `undoCanUndo(stack)` and `undoCanRedo(stack)`, step with `undoUndo` / `undoRedo`, and read the current snapshot with `undoShown(stack)`. Resetting is simply `undoStack(initial)`; mapping all snapshots without pushing a step is `UndoStack(stack, entries=stack.entries.map(...))`.
+- **Monotonic clock** — Pass `performanceNow()` for `time`; only elapsed intervals between edits matter.
+
+<Callout type="note">
+Because Contract has no generic type parameters, `UndoStack` stores `string` snapshots. Serialize structured component state (or joined lists) into text when recording and parse `undoShown(stack)` back on undo/redo.
+</Callout>
+
+## API Reference
+
+<ApiReference module="undo" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createUndoStack" />

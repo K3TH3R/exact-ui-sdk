@@ -1,0 +1,126 @@
+---
+title: 2D Area
+description: Two-axis slider pad arithmetic with pointer tracking, grid snapping, keyboard stepping, RTL support, and accessible value text.
+section: core
+category: Direct Manipulation & Canvas
+module: area
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/create-area
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+
+`area` ports `@ui-sdk/core`'s `createArea` for 2D XY pads, color saturation/lightness planes, audio XY mixers, and vector controls. It represents the value as `AreaValue` (`x`, `y`) over two `AreaAxis` definitions (`min`, `max`, `step`, `label`), converting pointer coordinates with RTL-aware horizontal axes and bottom-up vertical axes, snapping without floating-point noise, and formatting accessible value text.
+
+<InstallCommand module="area" />
+
+## Usage
+
+Pair `area` with [Drag](/docs/core/behaviors/drag) (using `threshold = 0` so the thumb jumps immediately on `pointerdown`), bind `role="slider"` with `aria-roledescription="2D slider"`, and position the thumb with `areaStart` and `areaTop`:
+
+```contract
+use DragPointer, dragOwns, dragPress, dragTakes from "@k3th3r/exact-ui-sdk/drag"
+use AreaAxis, AreaValue, areaAt, areaFraction, areaKey, areaSnapped, areaStart, areaText, areaTop from "@k3th3r/exact-ui-sdk/area"
+
+component Pad
+  props
+    id: string
+    label: string
+    value: AreaValue
+    x: AreaAxis
+    y: AreaAxis
+    disabled: bool
+    direction: enum<"ltr", "rtl">
+    valueText: string
+    onChange: action
+    onCommit: action
+  state pdDrag: option<DragPointer> = none
+  state pdReason = "track-press"
+  state pdAsked: option<AreaValue> = none
+  state pdKeyFrom: option<AreaValue> = none
+  action pdDown(e: PointerEvent)
+    let pdF = frame(id)
+    let pdNext = areaSnapped(areaAt(e.clientX, e.clientY, pdF.x, pdF.y, pdF.width, pdF.height, direction == "rtl", x, y), x, y)
+    if e.button == 0 and dragTakes(pdDrag, e.pointerId, e.pointerType) and not disabled
+      pdDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, 0, false))
+      pdReason = "track-press"
+      pdAsked = none
+      preventDefault()
+      focus(`${id}-thumb`, preventScroll=true)
+      if pdNext != value
+        onChange(pdNext, "track-press")
+  action pdMoved(e: PointerEvent)
+    let pdF = frame(id)
+    let pdNext = areaSnapped(areaAt(e.clientX, e.clientY, pdF.x, pdF.y, pdF.width, pdF.height, direction == "rtl", x, y), x, y)
+    let pdTaken = match pdAsked { case some(v) => value != v, case none => false }
+    match pdDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          if pdTaken
+            pdReason = "drag"
+          if pdNext != value
+            pdAsked = some(value)
+            onChange(pdNext, "drag")
+          else
+            pdAsked = none
+      case none
+        pdDrag = none
+  action pdEnded(e: PointerEvent)
+    let pdTaken = match pdAsked { case some(v) => value != v, case none => false }
+    match pdDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          pdDrag = none
+          pdAsked = none
+          onCommit(value, pdTaken ? "drag" : pdReason)
+      case none
+        pdDrag = none
+  action pdStopped()
+    let pdTaken = match pdAsked { case some(v) => value != v, case none => false }
+    if disabled and pdDrag != none
+      pdDrag = none
+      pdAsked = none
+      onCommit(value, pdTaken ? "drag" : pdReason)
+  action pdKeySettled()
+    match pdKeyFrom
+      case some(v)
+        pdKeyFrom = none
+        if value != v
+          onCommit(value, "step-key")
+      case none
+        pdKeyFrom = none
+  action pdKeyed(k: string, e: KeyboardEvent)
+    pdKeySettled()
+    if not disabled
+      match areaKey(k, e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, direction == "rtl", value, x, y)
+        case some(t)
+          preventDefault()
+          if areaSnapped(t, x, y) != value
+            pdKeyFrom = some(value)
+            onChange(areaSnapped(t, x, y), "step-key")
+        case none
+          pdDrag = pdDrag
+  task pdDisabling key=disabled
+    change(pdStopped)
+  task pdKeySettle when pdKeyFrom != none
+    after(1, pdKeySettled)
+  view
+    box id=id testId=id position="relative" width="100%" box-sizing="border-box" height=160 border-radius=6 border="1px solid -exact-separator" background-color="-exact-fill" touch-action="none" user-select="none" pointerdown=pdDown pointermove=pdMoved pointerup=pdEnded pointercancel=pdEnded
+      box id=`${id}-thumb` testId=`${id}-thumb` role="slider" aria-roledescription="2D slider" tabindex=(disabled ? -1 : 0) aria-label=label aria-valuemin=x.min aria-valuemax=x.max aria-valuenow=value.x aria-valuetext=(valueText == "" ? areaText(value, x, y) : valueText) aria-disabled=disabled key=pdKeyed position="absolute" left=(direction == "rtl" ? "auto" : areaStart(value, x)) right=(direction == "rtl" ? areaStart(value, x) : "auto") top=areaTop(value, y) translate=(direction == "rtl" ? "50% -50%" : "-50% -50%") width=20 height=20 border-radius=10 box-sizing="border-box" border="2px solid Canvas" box-shadow="0px 0px 0px 1px CanvasText" background-color="AccentColor" --area-x=`${areaFraction(value.x, x)}` --area-y=`${areaFraction(value.y, y)}`
+```
+
+## Key Concepts & Semantics
+
+- **Unit & custom axes** — `areaUnit(label)` builds upstream's default `0..1` axis with `0.01` step; `areaAxis(min, max, step, label)` defines any custom domain.
+- **Coordinate mapping & snapping** — `areaAt` maps client coordinates onto the pad with `y` increasing upward and `x` following `rtl`. `areaSnapped` uses [Number Arithmetic](/docs/core/utilities/number)'s `snapToStep` so steps never accumulate floating-point noise. Measure `frame(id)` on each move so page scrolling mid-drag stays aligned.
+- **Keyboard stepping (`areaKey`)** — Arrows step `x` and `y` by one `step` (`Shift` steps by 10×); `PageUp`/`PageDown` move `y` by 10% of its range; `Home`/`End` jump to `x`'s `min`/`max`.
+- **Accessible formatting (`areaText`)** — Formats both axes into a readable summary (e.g. `"Warmth 30%, Energy 80%"`), while `areaFraction`, `areaStart`, and `areaTop` drive CSS percentage positioning and `--area-x`/`--area-y` custom properties.
+
+## API Reference
+
+<ApiReference module="area" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createArea" />

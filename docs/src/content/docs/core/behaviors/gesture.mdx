@@ -1,0 +1,111 @@
+---
+title: Gesture Physics
+description: Least-squares pointer velocity tracking, momentum distance projection, analytic damped springs, rubber-band resistance, and radial stroke sectors.
+section: core
+category: Motion, Announcements & Preferences
+module: gesture
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/gestures
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`gesture` ports `@ui-sdk/core/gesture` as pure math functions for natural direct-manipulation physics: velocity fitting (`createVelocityTracker`, `velocityAdd`, `velocityOf`), deceleration projection (`projectDistance`), closed-form damped springs (`solveSpring`, `springAt`), UIScrollView-style edge resistance (`rubberBand`), and radial pie/reaction wedge picking (`sectorOf`).
+
+<InstallCommand module="gesture" />
+
+## Usage
+
+### Radial Stroke Picker (`sectorOfWith`)
+
+Measure a stroke relative to the handle's live `frame()` (staying accurate even if the page scrolls mid-stroke) and convert `(dx, dy)` into a 0-based wedge index with `sectorOfWith`:
+
+```contract
+use DragPointer, dragFollowed, dragLost, dragOwns, dragPress from "@k3th3r/exact-ui-sdk/drag"
+use sectorOfWith from "@k3th3r/exact-ui-sdk/gesture"
+
+fn reactionNames(): string[] = ["Like", "Celebrate", "Laugh", "Fire", "Sad", "Love"]
+fn reactionGlyphs(): string[] = ["👍", "🎉", "😂", "🔥", "😢", "❤️"]
+fn reactionAt(index: number): string = match reactionNames().at(index) { case some(name) => name, case none => "" }
+fn reactionGlyph(index: number): string = match reactionGlyphs().at(index) { case some(glyph) => glyph, case none => "" }
+fn reactionTurn(index: number): number = (index / 6 + 1 / 12) * 2 * 3.141592653589793
+
+component Reactions
+  props
+    id: string
+    picked: string
+    onPick: action
+  state rcDrag: option<DragPointer> = none
+  state rcPointing = 0 - 1
+  state rcX = 0
+  state rcY = 0
+  action rcDown(e: PointerEvent)
+    if e.button == 0 and rcDrag == none
+      preventDefault()
+      rcX = frame(`${id}-handle`).x
+      rcY = frame(`${id}-handle`).y
+      rcDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, 0, false))
+  action rcMoved(e: PointerEvent)
+    match rcDrag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          rcLifted(e)
+        else if dragOwns(d, e.pointerId)
+          let at = frame(`${id}-handle`)
+          rcDrag = some(dragFollowed(d, e.clientX, e.clientY))
+          rcPointing = sectorOfWith(e.clientX - d.x - (at.x - rcX), e.clientY - d.y - (at.y - rcY), 6, 24, 1 / 12)
+      case none
+        rcDrag = none
+  action rcLifted(e: PointerEvent)
+    let chosen = rcPointing
+    match rcDrag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          rcDrag = none
+          rcPointing = 0 - 1
+          if chosen != 0 - 1
+            onPick(reactionAt(chosen))
+      case none
+        rcDrag = none
+  action rcCanceled()
+    rcDrag = none
+    rcPointing = 0 - 1
+  view
+    box position="relative" width="100%" max-width="14rem" aspect-ratio="1"
+      for name, i in reactionNames() key=name
+        button reactionGlyph(i) testId=`${id}-${name}` aria-label=name aria-pressed=(picked == name) position="absolute" left=`${50 + sin(reactionTurn(i)) * 36}%` top=`${50 - cos(reactionTurn(i)) * 36}%` translate="-50% -50%" font-size="min(-exact-subheadline, 24px)" padding=6 scale=(rcPointing == i ? 1.2 : 1) press=onPick(name)
+      box id=`${id}-handle` testId=`${id}-handle` aria-hidden=true position="absolute" left="50%" top="50%" width="3rem" height="3rem" translate="-50% -50%" border-radius=24 background-color="AccentColor" touch-action="none" pointerdown=rcDown pointermove=rcMoved pointerup=rcLifted pointercancel=rcCanceled
+      if rcDrag != none
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=rcCanceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+### Velocity, Momentum & Analytic Springs
+
+1. **Sample pointer motion:** Keep `tracker = createVelocityTracker()` in state and call `tracker = velocityAdd(tracker, performanceNow(), pos)` on each move (Contract `PointerEvent` has no `timeStamp`).
+2. **Project momentum:** On release, compute `v = velocityOf(tracker, performanceNow())` (px/ms) and `target = pos + projectDistance(v, 0.994)` to pick a snap detent.
+3. **Settle with a spring:** Solve once (`s = solveSpring(0.4, 0.8, from - target, v)`) and evaluate `step = springAt(s, elapsedMs)` inside an `every(frame, tick)` task until `step.rest` is `true` (within 0.5 px and 0.02 px/ms). Jump immediately when `exactViewport().prefersReducedMotion` is `true`.
+4. **Pull-to-refresh resistance:** Call `rubberBand(overshoot, dimension)` (default coefficient `0.55`, or custom via `rubberBandWith`) to resist pulls past a scroll edge.
+
+## Key Concepts & Semantics
+
+- **Least-squares velocity fit** — `createVelocityTracker()` uses upstream defaults: 70 ms window, 40 ms staleness cutoff (returns `0` if held still before release), 8 px/ms clamp, and 20-sample ring buffer; fits a quadratic curve from 4+ samples and linear below.
+- **Analytic spring regimes** — `solveSpring(response, dampingRatio, displacement, velocity)` handles underdamped (`< 1`, bouncy), critically damped (`1`, no bounce), and overdamped (`> 1`) regimes analytically with no frame-rate drift. Verified over a 1,290-case differential corpus within `1e-9` relative tolerance of upstream's `Math.exp`-backed implementation.
+- **Bundle-size optimization** — Contract expands called functions inline (`solveSpring` ~1.9 KB, `springAt` ~3.1 KB). Solve the spring once in the first tick of your frame task rather than duplicating `solveSpring` across multiple pointer/keyboard actions.
+
+<Callout type="note">
+Evaluate springs at `t >= 0` ms with positive `response` and `dampingRatio`. Contract's polynomial `exp` returns `0` for exponents below `-700` (where `Math.exp` is below `1e-304`), and `sectorOf` compares squared lengths against `deadZone * deadZone`.
+</Callout>
+
+## API Reference
+
+<ApiReference module="gesture" />
+
+## Verified Evidence
+
+<VerifiedTests entry="./gesture" />
+<VerifiedTests helper="createVelocityTracker" />
+<VerifiedTests helper="solveSpring" />
+<VerifiedTests helper="rubberBand" />
+<VerifiedTests helper="sectorOf" />

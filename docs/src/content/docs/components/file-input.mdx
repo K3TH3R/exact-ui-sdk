@@ -1,0 +1,77 @@
+---
+title: File Input
+description: Choose, drag-and-drop, or paste files, validate them against type, count, and size rules, and manage attached items.
+section: components
+category: Inputs & Forms
+module: file-input
+component: file-input
+upstreamUrl: https://ui-sdk.dev/docs/react/components/file-input
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`FileInput` splits file attachment into independent parts—`FileInputTrigger` (or `ImageFileInputTrigger`), `FileInputDropzone`, `FileInputPageDropzone`, and `FileInputList`—sharing a caller-owned `FileInputFile[]` list and a `FileInputRules` record created with `fileInputRules`. Every incoming batch from picker, drop, or paste is validated synchronously before reporting accepted changes in `onChange` and rejections in `onReject`.
+
+<InstallCommand module="file-input" />
+
+## Usage
+
+Store `files: FileInputFile[]` in state, pass the same `value` and `rules` to each part, and handle accepted additions/removals in `onChange` alongside validation rejections in `onReject`.
+
+```contract
+use FileInputChange, FileInputDropzone, FileInputFile, FileInputList, FileInputRejection, FileInputTrigger, fileInputRules from "@k3th3r/exact-ui-sdk/file-input"
+
+component Attachments
+  state files: FileInputFile[] = []
+  state rejected = ""
+  action changed(next: FileInputFile[], change: FileInputChange)
+    files = next
+  action refused(list: FileInputRejection[], reason: string, together: bool)
+    rejected = list.map(r => `${r.file.name}: ${r.reasons.join(", ")}`).join("; ")
+  view
+    column gap=8
+      FileInputDropzone(id="attachments-zone", label="Attachments drop zone", dragLabel="Release to add", value=files, rules=fileInputRules("image/*,.pdf", true, some(3), some(5000000), none), disabled=false, onChange=changed, onReject=refused)
+        text "Drop files here"
+        FileInputTrigger(id="attachments-browse", label="Browse files", value=files, rules=fileInputRules("image/*,.pdf", true, some(3), some(5000000), none), disabled=false, onChange=changed, onReject=refused)
+      FileInputList(id="attachments-list", label="Attached files", value=files, trigger="attachments-browse", disabled=false, direction="ltr", onChange=changed)
+      text rejected
+```
+
+## Key Features & Behavior
+
+- **Modular attachment surfaces.** Render `FileInputTrigger` alone for a simple browse button, nest it inside `FileInputDropzone` for drag-and-drop plus paste support, wrap the whole screen in `FileInputPageDropzone` for full-page drops with an overlay, or use `ImageFileInputTrigger` for photo pickers.
+- **Complete batch validation.** `fileInputRules(accept, multiple, maxFiles, maxSize, minSize)` supports comma-separated MIME types, wildcards (`"image/*"`), and extensions (`".pdf"`). Every file receives all failing reason codes (`"file-type"`, `"file-too-large"`, `"file-too-small"`, `"too-many-files"`), duplicate paths are ignored, and single-file mode replaces the existing file when a new valid file arrives.
+- **Cancelable controlled updates.** Keeping the previous `files` list inside `onChange` refuses the addition or removal, and the next batch validates against the kept list.
+- **Coordinated `onChange` and `onReject`.** When a mixed batch has both accepted and rejected files, `onChange(next, change)` fires first followed by `onReject(rejected, reason, together)` with `together=true` so callers know both callbacks ran in the same action.
+- **Pure validation and formatting helpers.** Use `fileInputValidate`, `fileInputReceive`, `fileInputRemove`, `fileInputReplace`, `fileInputSize`, and `fileInputAnnouncement` for custom workflows and live-region status messages.
+
+<Callout type="note" title="Focus management on removal">
+  Pass the browse button's ID as `trigger` on `FileInputList` so removing the last attached file returns focus cleanly to the trigger rather than dropping focus onto the page body.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Enter / Space (on FileInputTrigger)", description: "Opens the system file picker dialog." },
+  { key: "Mod+V (inside FileInputDropzone)", description: "Pastes clipboard files when focus is anywhere inside the dropzone, validating them through the same rules." },
+  { key: "Enter / Space (on remove button in FileInputList)", description: "Removes that file (reason \"remove-press\") and shifts focus to the next item, previous item, or trigger." },
+  { key: "role=\"group\" (FileInputDropzone)", description: "Named by label and updates its visual state with dragLabel while files hover over the zone." },
+  { key: "role=\"list\" (FileInputList)", description: "Named by label, exposing each attached file as a list item with a named remove button." },
+]} />
+
+## API Reference
+
+<ApiReference module="file-input" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="file-input" />
+
+## Verified Tests
+
+<VerifiedTests component="file-input" />

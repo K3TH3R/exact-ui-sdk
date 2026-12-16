@@ -1,0 +1,72 @@
+---
+title: Navigation Menu
+description: Group site navigation links into disclosure panels that open on hover, focus, or press from a row of triggers.
+section: components
+category: Navigation & Menus
+module: navigation-menu
+component: navigation-menu
+upstreamUrl: https://ui-sdk.dev/docs/react/components/navigation-menu
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`NavigationMenu` builds an accessible disclosure navigation landmark (`<nav>`) from `NavigationMenuItem` entries: items with `links` render native disclosure buttons that open top-layer `popover="manual"` link panels, while items without `links` render direct links to `href`. Coordinate hover timers and outside dismissal across one or more bars using a `NavigationMenus` record (`navigationMenus()`) and `NavigationMenuGroup`.
+
+<InstallCommand module="navigation-menu" />
+
+## Usage
+
+Store `menus = navigationMenus()` in state, mount `NavigationMenuGroup` to drive open/close hover delays, and call `navigationMenuOutside(menus, performanceNow())` on the outer container's `pointerdown` to dismiss open panels on outside presses.
+
+```contract
+use NavigationMenu, NavigationMenuGroup, NavigationMenuItem, NavigationMenuLink, NavigationMenus, navigationMenuOutside, navigationMenus from "@k3th3r/exact-ui-sdk/navigation-menu"
+
+component SiteHeader
+  state menus = navigationMenus()
+  action changed(next: NavigationMenus)
+    menus = next
+  action pressed
+    menus = navigationMenuOutside(menus, performanceNow())
+  view
+    column pointerdown=pressed
+      NavigationMenuGroup(navigationMenus=menus, onChange=changed)
+      NavigationMenu(id="site", label="Main", items=[NavigationMenuItem(value="products", label="Products", href="", current=false, disabled=false, links=[NavigationMenuLink(label="Analytics", href="/analytics", description="See how people use your app.", current=false), NavigationMenuLink(label="Security", href="/security", description="", current=false)]), NavigationMenuItem(value="pricing", label="Pricing", href="/pricing", current=true, disabled=false, links=[])], orientation="horizontal", direction="ltr", delay=50, closeDelay=50, openOnHover=true, closeOnSelect=true, navigationMenus=menus, onChange=changed)
+```
+
+## Key Features & Behavior
+
+- **Disclosure navigation, not ARIA `menu`.** Following the WAI-ARIA disclosure navigation pattern, no element uses `role="menu"` or `role="menuitem"`. Every trigger button and direct link remains reachable in normal Tab order so screen-reader and keyboard users navigate site headers predictably.
+- **Top-layer panels in natural Tab order.** Each panel is a `popover="manual"` anchored to its trigger as `source`: Tab from an open trigger steps straight into its links, Shift+Tab from the first link returns to the trigger, and Tab past the last link moves to the next top-level item.
+- **Hover intent with safe delays.** Set `openOnHover=true` with `delay` and `closeDelay` (in milliseconds) for smooth desktop mega-menu switching without accidental flicker; set `closeOnSelect=true` to collapse the panel after following a link.
+- **Current-page indication and nested panels.** Set `current=true` on any top-level `NavigationMenuItem` or inner `NavigationMenuLink` to expose `aria-current="page"`. For two-level panels with submenus inside a panel, see [Nested Navigation Menu](/docs/components/nested-navigation-menu).
+
+<Callout type="tip" title="Programmatic open and close">
+  Use `navigationMenuSet` to open or close a specific top-level panel from external actions, and `navigationMenuOutside` on your page wrapper's `pointerdown` so clicks outside any trigger or panel dismiss it cleanly.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Tab / Shift+Tab", description: "Moves through top-level triggers and links in document order, stepping directly into an open panel's links and out to the next item." },
+  { key: "Enter / Space (on disclosure trigger)", description: "Toggles the item's link panel open or closed." },
+  { key: "Escape", description: "Closes the open panel and returns focus to its trigger when focus was inside the panel." },
+  { key: "role=\"navigation\"", description: "Named by label; disclosure triggers expose aria-expanded and aria-controls while their panel is open." },
+  { key: "aria-current=\"page\"", description: "Applied automatically to any NavigationMenuItem or NavigationMenuLink marked current=true." },
+]} />
+
+## API Reference
+
+<ApiReference module="navigation-menu" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="navigation-menu" />
+
+## Verified Tests
+
+<VerifiedTests component="navigation-menu" />

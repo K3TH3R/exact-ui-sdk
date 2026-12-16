@@ -1,0 +1,69 @@
+---
+title: Build with an agent
+description: Give Claude Code, Codex, Antigravity or Cursor the Contract references and acceptance tests for a small screen.
+section: agents
+category: Agents
+order: 1
+---
+
+import Cards from '@/components/mdx/Cards.astro';
+import Card from '@/components/mdx/Card.astro';
+
+A coding agent needs the SDK version, the Exact compiler revision and an interaction it can verify. Start with one screen and describe the keyboard path, the invalid state and the expected result. The same brief works in Claude Code, Codex, Antigravity and Cursor.
+
+## Paste this setup prompt
+
+Use this in an existing Exact app. If you're working from a local documentation build, replace the published URL with the address of that build.
+
+```text
+This app uses Expo Exact 2 and Contract. Check which Exact checkout the
+app uses. The SDK examples target exact2-release at 5a5f6815.
+
+Read https://k3th3r.github.io/exact-ui-sdk/llms.txt and follow the
+Markdown links for Field, Button, AlertDialog and First component.
+Compare the documented props with the installed .contract files.
+Use the project's package manager to add @k3th3r/exact-ui-sdk@0.8.0
+if it is missing. Preserve existing dependency policies.
+
+Build a rename screen with a visible Project name label. Keep the draft
+separate from the saved name. A blank submission should focus the input
+and announce an error. Review and Return should open the same dialog
+for valid input. Escape keeps the draft. Rename commits it once.
+
+Use Contract components, unique IDs and caller-owned state. Add an
+app.test.contract test for rejection, cancellation and confirmation.
+Run the web test, check keyboard focus and the accessibility tree, and
+report what passed, what remains unverified and any platform gaps.
+```
+
+Read the [documentation index](/llms.txt) to substitute a different control. For large changes, ask the agent to prove one interaction before applying the pattern to a whole screen.
+
+## Add project guidance
+
+Merge the relevant lines into the project's existing `AGENTS.md` or equivalent instructions. Keep paths and commands specific to the app.
+
+```markdown
+## Exact UI SDK
+
+- Read the matching SDK Markdown page and its parity gaps before editing.
+- Use Contract imports from @k3th3r/exact-ui-sdk or its module subpaths.
+- Supply every required prop. Keep shared values in the caller and send
+  changes through actions. Use stable IDs and keys across renders.
+- Connect visible labels, descriptions and errors to their controls.
+- Use -exact-system-gray for typed or toggled control edges and
+  -exact-separator for dividers and panel frames.
+- Keep task-owning components outside data-driven loops.
+- Exercise the keyboard path and check focus after dismissal.
+- Run bun exact.mjs test web from the app and record untested hosts.
+```
+
+## Review the generated Contract
+
+Look for `use` imports, typed `props`, `state`, `derive` and `action` declarations, and an indented `view`. A receiving component declares `slot` and places `children` in its view. Prefer an existing component over a handwritten replacement when the interaction already matches.
+
+Check that each action signature matches the installed source. For example, `Field` reports edited text through `onInput`, while `CheckboxGroup` reports an array through `onChange`. A passing build alone won't catch a caller that ignores a valid change.
+
+<Cards cols={2}>
+  <Card title="Machine-readable docs" href="/docs/agents/llms" description="Choose a page or a section bundle for the task." />
+  <Card title="Operate a page" href="/docs/agents/operate-pages" description="Inspect accessible controls and expose specific app actions." />
+</Cards>

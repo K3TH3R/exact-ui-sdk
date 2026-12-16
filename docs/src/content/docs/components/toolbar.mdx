@@ -1,0 +1,71 @@
+---
+title: Toolbar
+description: "Group commands, toggle buttons, links, and inputs into one keyboard stop."
+section: components
+category: Disclosure & Layout
+module: toolbar
+component: toolbar
+upstreamUrl: https://ui-sdk.dev/docs/react/components/toolbar
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Toolbar` builds a named set of controls from `ToolbarItem` records. Exact keeps one Tab stop across buttons, toggle groups, and fields while allowing an input to use arrow keys for editing.
+
+<InstallCommand module="toolbar" />
+
+## Usage
+
+Keep adjacent formatting toggles in a shared `ToolbarGroup`. A separator divides the style choices from the Find field and Undo command.
+
+```contract
+use Toolbar, ToolbarGroup, ToolbarItem from "@k3th3r/exact-ui-sdk"
+
+component EditorBar
+  props
+    formats: string[]
+    find: string
+    onFormats: action
+    onFind: action
+    onCommand: action
+    onToggle: action
+  view
+    Toolbar(id="editor", label="Formatting", items=[ToolbarItem(value="bold", kind="toggle", label="Bold", disabled=false, focusableWhenDisabled=true, pressed=formats.includes("bold"), group="style", href="", text=""), ToolbarItem(value="italic", kind="toggle", label="Italic", disabled=false, focusableWhenDisabled=true, pressed=formats.includes("italic"), group="style", href="", text=""), ToolbarItem(value="rule", kind="separator", label="", disabled=false, focusableWhenDisabled=true, pressed=false, group="", href="", text=""), ToolbarItem(value="find", kind="input", label="Find", disabled=false, focusableWhenDisabled=true, pressed=false, group="", href="", text=find), ToolbarItem(value="undo", kind="button", label="Undo", disabled=false, focusableWhenDisabled=true, pressed=false, group="", href="", text="")], groups=[ToolbarGroup(value="style", label="Text style", disabled=false, toggles="multiple", deselectable=true)], orientation="horizontal", direction="ltr", loop=true, disabled=false, onPress=onCommand, onPressedChange=onToggle, onValueChange=onFormats, onInput=onFind)
+```
+
+## Key Features & Behavior
+
+- **Choose an item kind.** A `button` reports its value through `onPress`, a `link` follows `href`, and an `input` displays `text` and reports `onInput(item, text)`. A `separator` divides controls without adding a focus target.
+- **Group toggles.** Assign the same `group` to adjacent items and supply a matching group record. With `toggles="single"` or `"multiple"`, `onValueChange(group, value)` reports the selected values. Standalone toggles use `onPressedChange(item, pressed)`.
+- **Manage availability.** A disabled item, group, or toolbar prevents activation. Disabled buttons and fields can leave the focus order with `focusableWhenDisabled=false`. Disabled links and toggles stay reachable with arrows.
+
+<Callout>
+  Derive each toggle’s `pressed` state from the selected values, as in `formats.includes("bold")`. The toolbar reports group changes and the caller supplies the updated items.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Tab", description: "Tab enters the named toolbar on the first enabled control, then returns to the last focused one. Tab again leaves. The toolbar reports aria-orientation." },
+  { key: "Arrow keys", description: "Left and Right move along a horizontal toolbar, reversing in RTL. Up and Down move in a vertical toolbar. Movement crosses group boundaries without pressing toggles." },
+  { key: "Home / End", description: "Home and End focus the first and last controls. Set loop to false to stop arrow movement at the ends." },
+  { key: "Enter / Space", description: "Enter and Space press a button or toggle. Enter follows a link. Toggles report aria-pressed, and unavailable items expose aria-disabled." },
+  { key: "Text input", description: "A field keeps Home and End and uses arrows to move the caret or adjust a selection. At the relevant edge an arrow can move to another control." },
+]} />
+
+## API Reference
+
+<ApiReference module="toolbar" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="toolbar" />
+
+## Verified Tests
+
+<VerifiedTests component="toolbar" />

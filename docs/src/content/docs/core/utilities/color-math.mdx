@@ -1,0 +1,59 @@
+---
+title: Color Math
+description: Pure-Contract CSS Color 4 parsing, conversion across 12 color spaces, sRGB/P3 gamut mapping, Oklab mixing, ΔEOK distance, and WCAG contrast ratio.
+section: core
+category: Utilities
+module: color-math
+upstreamUrl: https://ui-sdk.dev/docs/core/color
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`color-math` ports `@ui-sdk/core/color` as pure Contract functions over `CssColor` records. It supports all 12 upstream CSS Color 4 spaces (`"srgb"`, `"srgb-linear"`, `"display-p3"`, `"hsl"`, `"hsv"`, `"hwb"`, `"lab"`, `"lch"`, `"oklab"`, `"oklch"`, `"xyz-d65"`, `"xyz-d50"`), preserves CSS `none` channels (`noneA`, `noneB`, `noneC`), and matches upstream's conversion matrices, binary-search gamut mapping, perceptual mixing, ΔEOK distance, and WCAG 2.1 contrast ratio.
+
+<InstallCommand module="color-math" />
+
+## Usage
+
+Parse user-entered CSS colors with `parseColor`, check sRGB/Display P3 gamut bounds with `isInGamut` / `toGamut`, compute contrast against a background with `contrastRatio`, and format in any CSS Color 4 syntax:
+
+```contract
+use CssColor, colorDistance, contrastRatio, convertColor, formatColor, isInGamut, mixColor, parseColor, toGamut from "@k3th3r/exact-ui-sdk/color-math"
+
+fn colorSummary(input: string, bg: CssColor): string = match parseColor(input) {
+  case some(c) => `OKLCH: ${formatColor(convertColor(c, "oklch"), "")} | sRGB: ${isInGamut(c, "srgb") ? "in gamut" : formatColor(toGamut(c, "srgb"), "hex")} | Contrast: ${toFixed(contrastRatio(c, bg), 2)} | ΔEOK: ${toFixed(colorDistance(c, bg), 3)}`,
+  case none => "Invalid color"
+}
+
+component ColorInspector
+  props
+    input: string
+  view
+    for white in [CssColor(space="srgb", a=1, b=1, c=1, alpha=1, noneA=false, noneB=false, noneC=false)] key=0
+      column gap=8
+        text colorSummary(input, white)
+        for parsed in (match parseColor(input) { case some(c) => [c], case none => [] }) key=0
+          text `50% tint: ${formatColor(mixColor(parsed, white, 0.5, "", ""), "hex")}`
+```
+
+## Key Concepts & Semantics
+
+- **Parsing & formatting** — `parseColor(text)` returns `some(CssColor)` in its input space or `none`. `formatColor(color, format)` writes the color's native CSS syntax when `format == ""` (or converts/formats to `"hex"`, `"rgb"`, `"oklch"`, etc.), and `formatColorWith(color, format, precision)` overrides the default 5 significant digits (up to 15 decimals).
+- **Space conversion & mixing** — `convertColor(color, space)` follows upstream's exact conversion graph and matrices. `mixColor(first, second, amount, space, hue)` defaults to `"oklab"` and `"shorter"` hue interpolation when `space` or `hue` is `""`.
+- **Gamut checking & mapping** — `isInGamut(color, gamut)` and `toGamut(color, gamut)` accept `"srgb"` or `"p3"`. `toGamut` executes upstream's binary search in two unrolled stages (15 halvings total), matching upstream for any color with OKLCH chroma up to `3.2767`.
+- **Differential accuracy** — Verified across **9,506 distinct color cases** and **2,000 math ULP cases** against `@ui-sdk/core/color` (native `cbrt` and `atan2`, with unrolled Newton steps for square root and sRGB transfer curves staying within `2 × 10⁻¹²` across full space chains).
+
+<Callout type="note">
+`parseColor` rejects inputs longer than 1,000 characters to stay safely inside Exact's `65,536` list-step evaluation budget, and numbers outside IEEE 754 double bounds (`1e400`, `1e-400`) return `none`. For OKLCH chroma above `3.2767`, `toGamut` stops after 15 halvings where upstream may run a 16th step.
+</Callout>
+
+## API Reference
+
+<ApiReference module="color-math" />
+
+## Verified Evidence
+
+<VerifiedTests entry="./color" />

@@ -1,0 +1,76 @@
+---
+title: Calendar
+description: Choose one date, several dates, or a date range from a keyboard-navigable month grid.
+section: components
+category: Selection & Pickers
+module: calendar
+component: calendar
+upstreamUrl: https://ui-sdk.dev/docs/react/components/calendar
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Calendar` renders one or more months as accessible `grid` views of localized day cells with roving focus, weekday headers, polite month-change announcements, and bounds/unavailable date matching. Controlled and uncontrolled variants cover single dates (`Calendar`, `UncontrolledCalendar`), multiple dates (`MultipleCalendar`, `UncontrolledMultipleCalendar`), and date ranges (`RangeCalendar`, `UncontrolledRangeCalendar`), alongside `CalendarMonthSelect` and `CalendarYearSelect` jump pickers.
+
+<InstallCommand module="calendar" />
+
+## Usage
+
+Store the selected ISO date (`YYYY-MM-DD`) and displayed month (`YYYY-MM`) in state, and combine `Calendar` with date matchers from `@k3th3r/exact-ui-sdk/date` such as `matchWeekdays`.
+
+```contract
+use Calendar, calendarLabels from "@k3th3r/exact-ui-sdk/calendar"
+use matchWeekdays from "@k3th3r/exact-ui-sdk/date"
+
+component Booking
+  props
+    today: string
+  state day = ""
+  state month = ""
+  action chose(next: string, reason: string)
+    day = next
+  action turned(next: string, reason: string)
+    month = next
+  view
+    Calendar(id="booking", value=day, month=month, today=today, min=today, max="", unavailable=[matchWeekdays([0, 6])], weekStartsOn=0, months=1, pageBy="month", fixedWeeks=false, showOutsideDays=true, disabled=false, readOnly=false, deselectable=false, labels=calendarLabels("Previous month", "Next month", ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]), direction="ltr", headingLevel=2, onValueChange=chose, onMonthChange=turned)
+```
+
+## Key Features & Behavior
+
+- **Single, multiple, and range modes.** Every selection mode ships both a controlled component (`value` + `month`) and an uncontrolled counterpart (`defaultValue` + `defaultMonth`) that still reports every change.
+- **Multi-month layouts and paging.** Set `months` above `1` to display adjacent month grids side by side, with outside days shown only at the outer edges so each date appears once. Choose `pageBy="month"` or `pageBy="page"` to control how Previous and Next advance.
+- **Bounds and unavailable dates.** Enforce `min`, `max`, and `unavailable` (`DateMatcher[]`). Unavailable dates stay focusable so keyboard and screen-reader users can hear them, while being marked `aria-disabled` and refusing selection.
+- **Range constraints.** `RangeCalendar` supports `minDays`, `maxDays`, and `allowUnavailable`, previews ranges as you hover or move focus, and lets Escape cancel an in-progress range start.
+- **Month and year selects.** Compose `CalendarMonthSelect` and `CalendarYearSelect` with `calendarMonthShown` (or `calendarMultipleMonthShown` / `calendarRangeMonthShown`) to let users jump directly to distant months or years.
+
+<Callout type="tip" title="Locale formatting and RTL">
+  Day numbers and accessible date names use Exact's `formatNumber` and `formatDate`. Set `direction="rtl"` in right-to-left layouts to mirror ArrowLeft and ArrowRight movement automatically.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "ArrowLeft / ArrowRight", description: "Moves focus one day backward or forward (mirrored when direction is \"rtl\"), turning the displayed month when crossing month boundaries." },
+  { key: "ArrowUp / ArrowDown", description: "Moves focus one week backward or forward, clamping at min and max." },
+  { key: "Home / End", description: "Moves focus to the first or last day of the current week." },
+  { key: "PageUp / PageDown", description: "Moves focus by one month (or one year with Shift held), preserving the day of month or clamping to the month's last day." },
+  { key: "Enter / Space", description: "Selects the focused day via onValueChange (or clears it when deselectable is true), unless unavailable, out of bounds, readOnly, or disabled." },
+  { key: "role=\"grid\" / role=\"gridcell\"", description: "Single Tab stop via roving focus; exposes aria-selected on chosen days, aria-current=\"date\" on today, aria-disabled on unselectable days, and aria-live=\"polite\" on the month heading." },
+]} />
+
+## API Reference
+
+<ApiReference module="calendar" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="calendar" />
+
+## Verified Tests
+
+<VerifiedTests component="calendar" />

@@ -1,0 +1,159 @@
+---
+import { getCompatRecord, getMeta } from '../../lib/data';
+
+export interface Props {
+  component?: string;
+  helper?: string;
+  entry?: string;
+}
+
+const { component, helper, entry } = Astro.props;
+const record = getCompatRecord({ component, helper, entry });
+const meta = getMeta();
+const lookupLabel = component ?? helper ?? entry ?? 'item';
+---
+
+{
+  !record ? (
+    <div
+      role="note"
+      class="my-6 border border-frame bg-background px-4 py-3 text-sm text-subtle"
+    >
+      No compatibility telemetry recorded for{' '}
+      <code class="font-mono text-foreground">{lookupLabel}</code>.
+    </div>
+  ) : (
+    <section class="my-6 border border-frame bg-background">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-4 py-2.5">
+        <div class="flex items-center gap-2">
+          <span class="font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+            Verified Parity · {record.key}
+          </span>
+          <span class="border border-border bg-canvas px-1.5 py-0.5 font-mono text-[10px] tracking-[0.05em] text-foreground uppercase">
+            {record.status}
+          </span>
+        </div>
+        <div class="flex items-center gap-3 font-mono text-[11px]">
+          {record.implementation && (
+            <a
+              href={`${meta.repositoryUrl}/blob/main/${record.implementation}`}
+              target="_blank"
+              rel="noreferrer"
+              data-unstyled
+              class="text-subtle transition-colors hover:text-foreground"
+            >
+              {record.implementation} ↗
+            </a>
+          )}
+          {record.upstreamUrl && (
+            <a
+              href={record.upstreamUrl}
+              target="_blank"
+              rel="noreferrer"
+              data-unstyled
+              class="text-subtle transition-colors hover:text-foreground"
+            >
+              Upstream docs ↗
+            </a>
+          )}
+        </div>
+      </div>
+
+      {/* Coverage badges strip */}
+      <div class="grid grid-cols-2 divide-x divide-y divide-border/60 border-b border-border/70 sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
+        <div class="px-3.5 py-2.5">
+          <div class="font-mono text-[10px] tracking-[0.05em] text-subtle uppercase">
+            Verified Web Tests
+          </div>
+          <div class="mt-0.5 font-mono text-lg font-medium tabular-nums text-foreground">
+            {record.tests.length}
+          </div>
+        </div>
+        <div class="px-3.5 py-2.5">
+          <div class="font-mono text-[10px] tracking-[0.05em] text-subtle uppercase">
+            Upstream Cases
+          </div>
+          <div class="mt-0.5 font-mono text-lg font-medium tabular-nums text-foreground">
+            {record.counts.total}
+          </div>
+        </div>
+        <div class="px-3.5 py-2.5">
+          <div class="font-mono text-[10px] tracking-[0.05em] text-subtle uppercase">
+            Covered
+          </div>
+          <div class="mt-0.5 font-mono text-lg font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
+            {record.counts.covered}
+          </div>
+        </div>
+        <div class="px-3.5 py-2.5">
+          <div class="font-mono text-[10px] tracking-[0.05em] text-subtle uppercase">
+            Partial
+          </div>
+          <div class="mt-0.5 font-mono text-lg font-medium tabular-nums text-amber-700 dark:text-amber-400">
+            {record.counts.partial}
+          </div>
+        </div>
+        <div class="px-3.5 py-2.5">
+          <div class="font-mono text-[10px] tracking-[0.05em] text-subtle uppercase">
+            Gap
+          </div>
+          <div class="mt-0.5 font-mono text-lg font-medium tabular-nums text-destructive">
+            {record.counts.gap}
+          </div>
+        </div>
+        <div class="px-3.5 py-2.5">
+          <div class="font-mono text-[10px] tracking-[0.05em] text-subtle uppercase">
+            Inapplicable
+          </div>
+          <div class="mt-0.5 font-mono text-lg font-medium tabular-nums text-subtle">
+            {record.counts.inapplicable}
+          </div>
+        </div>
+      </div>
+
+      {/* Collapsible test list */}
+      {record.tests.length > 0 ? (
+        <details class="group">
+          <summary class="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-xs font-medium text-foreground select-none hover:bg-foreground/[0.03]">
+            <span>
+              Inspect {record.tests.length} verified{' '}
+              {record.tests.length === 1 ? 'test' : 'tests'} (UI SDK{' '}
+              {meta.upstreamVersion})
+            </span>
+            <span class="font-mono text-[11px] text-subtle group-open:hidden">
+              Show +
+            </span>
+            <span class="hidden font-mono text-[11px] text-subtle group-open:inline">
+              Hide −
+            </span>
+          </summary>
+          <ul class="m-0 list-none divide-y divide-border/60 border-t border-border/70 p-0 text-xs">
+            {record.tests.map((t) => (
+              <li class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-2">
+                <span class="flex items-baseline gap-2 text-foreground/85">
+                  <span aria-hidden="true" class="font-mono text-emerald-700 dark:text-emerald-400">
+                    ✓
+                  </span>
+                  <span>{t.name}</span>
+                </span>
+                <a
+                  href={`${meta.repositoryUrl}/blob/main/${t.file}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  data-unstyled
+                  class="shrink-0 font-mono text-[11px] text-subtle transition-colors hover:text-foreground"
+                >
+                  {t.file} ↗
+                </a>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : (
+        <div class="px-4 py-2.5 text-xs text-subtle">
+          No direct web tests mapped to this entry.
+        </div>
+      )}
+    </section>
+  )
+}

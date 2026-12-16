@@ -1,0 +1,80 @@
+---
+title: Selection
+description: Single selection, Ctrl/Cmd toggle, Shift range extension, select-all, anchor tracking, and locked-item support over controlled key arrays.
+section: core
+category: Selection
+module: selection
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/create-selection
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`selection` ports `@ui-sdk/core`'s `createSelection` as pure transitions over a caller-owned `string[]` of selected keys and a companion `SelectionState` that remembers the range anchor. Every operation returns a `SelectionStep` containing the next `value`, the next `selection` state, and a `changed` boolean so unchanged operations emit no redundant callbacks.
+
+<InstallCommand module="selection" />
+
+## Usage
+
+Keep `SelectionState` from `selectionFresh()` beside the controlled `value` prop, compute row selection marks once with `selectionMarked(files, value)`, and route clicks, `Space`, and `Ctrl/Cmd+A` through the selection helpers:
+
+```contract
+use SelectionState, SelectionStep, selectionChoose, selectionExtend, selectionFresh, selectionMarked, selectionToggle, selectionToggleAll from "@k3th3r/exact-ui-sdk/selection"
+
+component Files
+  props
+    files: string[]
+    value: string[]
+    onChange: action
+  state sel: SelectionState = selectionFresh()
+  state focused = ""
+  state prior: option<string> = none
+  action asked(step: SelectionStep)
+    sel = step.selection
+    if step.changed
+      onChange(step.value)
+  action down(e: PointerEvent)
+    prior = some(focused)
+  action entered(key: string)
+    focused = key
+  action pressed(key: string, e: MouseEvent)
+    let from = match prior { case some(p) => p, case none => focused }
+    prior = none
+    focused = key
+    asked(e.shiftKey ? selectionExtend(value, sel, key, (from == "" ? none : some(from)), true, true, files, []) : (e.ctrlKey or e.metaKey) ? selectionToggle(value, sel, key, true, []) : selectionChoose(value, sel, key, []))
+  action keyed(key: string, k: string, e: KeyboardEvent)
+    if (e.ctrlKey or e.metaKey) and k.toLowerCase() == "a"
+      preventDefault()
+      asked(selectionToggleAll(value, sel, true, files, []))
+    else if k == " "
+      preventDefault()
+      asked(selectionToggle(value, sel, key, true, []))
+  view
+    column
+      for marks in [selectionMarked(files, value)] key=0
+        column role="listbox" aria-label="Files"
+          for stop in [files.includes(focused) ? focused : (match files.at(0) { case some(f) => f, case none => "" })] key=0
+            for f, i in files key=f
+              text f role="option" aria-selected=(match marks.at(i) { case some(m) => m, case none => false }) tabindex=(f == stop ? 0 : -1) pointerdown=down focus=entered(f) press=pressed(f) key=keyed(f)
+```
+
+## Key Concepts & Semantics
+
+- **Four core operations** — `selectionChoose` selects a single key; `selectionToggle` adds/removes a key (or toggles/clears in single mode); `selectionExtend` spans from the anchor (or `from` if no anchor is set) to `key` along `order`, preserving pre-anchor selections when `additive` is `true`; and `selectionToggleAll` selects every unlocked key in `order` or clears them all once every unlocked key is selected.
+- **Refusal-aware anchor tracking** — `SelectionState` remembers both the anchor before and after the last requested change. On the next call, if the caller kept its previous `value` (refusing the change), the old anchor remains active; if the caller replaced `value` externally with different members, ranges restart cleanly. Use `selectionSetAnchor` to move the anchor without selecting (for arrow navigation) and `selectionAnchorKey` to inspect it.
+- **Locked keys** — Pass `locked: string[]` to protect specific items from being chosen, toggled, extended over, or cleared by select-all.
+- **Linear-time rendering (`selectionMarked`)** — Compute `selectionMarked(order, value)` once in a single-item `for` above the rows instead of calling `value.includes(key)` inside each row. Tested up to 4,000 items for `Ctrl+A` toggle-all and 5,000 items for Shift ranges within Exact's `65,536` list-step evaluation budget.
+
+<Callout type="note">
+Each key should appear at most once in `order` and `value`. Contract does not carry `aria-multiselectable` on `listbox`, and locked keys are passed as a list rather than a predicate callback.
+</Callout>
+
+## API Reference
+
+<ApiReference module="selection" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createSelection" />

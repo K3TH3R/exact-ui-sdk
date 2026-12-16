@@ -1,0 +1,64 @@
+---
+title: Progress
+description: "Report how much of a task is complete or show that the total is still unknown."
+section: components
+category: Feedback, Media & Data
+module: progress
+component: progress
+upstreamUrl: https://ui-sdk.dev/docs/react/components/progress
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Progress` pairs a visible label with a track and a localized percentage. Contract uses `some(n)` for a measurement and `none` for an indeterminate task.
+
+<InstallCommand module="progress" />
+
+## Usage
+
+Start an upload with `sent=none`. Once the total is known, supply a percentage on the example’s 0–100 scale.
+
+```contract
+use Progress from "@k3th3r/exact-ui-sdk"
+
+component Upload
+  props
+    sent: option<number>
+  view
+    Progress(id="upload", label="Uploading photos", value=sent, min=0, max=100, text="", valueLabel="")
+```
+
+## Key Features & Behavior
+
+- **Work in natural units.** Set `max=12` and `value=some(3)` for three files out of twelve. The bar shows 25%. Values outside the range are clamped for the fill and the reported value.
+- **Customize the message.** `text` replaces the visible percentage and its spoken equivalent. `valueLabel` changes only what assistive technology announces. Both take strings computed by the caller.
+- **Read the status.** `progressStatus` returns `indeterminate`, `progressing` or `complete`. Use `progressPercent` for the numeric share and `progressText` for the localized percentage.
+
+<Callout>
+  Keep `some(0)` for a task with a known starting point. With `none`, the track has no indicator and the bar ignores `text`.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Focus", description: "Progress is a status display. It adds no Tab stop or keyboard commands." },
+  { key: "Progressbar", description: "The progressbar takes its name from the visible label through aria-labelledby. aria-valuemin and aria-valuemax describe the scale, and aria-valuenow reports the clamped measurement." },
+  { key: "Unknown value", description: "An indeterminate bar omits aria-valuenow. It only supplies aria-valuetext if you provide a valueLabel." },
+]} />
+
+## API Reference
+
+<ApiReference module="progress" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="progress" />
+
+## Verified Tests
+
+<VerifiedTests component="progress" />

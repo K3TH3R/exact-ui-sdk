@@ -1,0 +1,84 @@
+---
+title: Checkbox
+description: Choose one or more options individually or as a grouped checklist with a parent select-all control.
+section: components
+category: Inputs & Forms
+module: checkbox
+component: checkbox
+upstreamUrl: https://ui-sdk.dev/docs/react/components/checkbox
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Checkbox` renders a controlled native checkbox paired with a clickable `label`, optional `hint`, and validation `error`. For multi-option checklists, `CheckboxGroup` renders a labeled group of `CheckboxOption` controls with an optional parent select-all checkbox and summary template.
+
+<InstallCommand module="checkbox" />
+
+## Usage
+
+Store `checked` in the caller's state and update it from `onChange`. Keeping the previous value refuses the toggle and restores the native checkbox's visual state across Chromium and WebKit.
+
+```contract
+use Checkbox from "@k3th3r/exact-ui-sdk"
+
+component Terms
+  props
+    accepted: bool
+    error: string
+    onAccept: action
+  view
+    Checkbox(id="terms", label="Accept the terms", hint="You must accept them to continue.", error=error, checked=accepted, disabled=false, onChange=onAccept)
+```
+
+### Grouped options with a parent checkbox
+
+Pass `parentLabel` and `parentSummary` (using `{count}` and `{total}` placeholders) to add a select-all control above the group's options.
+
+```contract
+use CheckboxGroup, CheckboxOption from "@k3th3r/exact-ui-sdk"
+
+component Toppings
+  props
+    chosen: string[]
+    onChoose: action
+  view
+    CheckboxGroup(id="toppings", label="Toppings", hint="", parentLabel="All toppings", parentSummary="{count} of {total} selected", value=chosen, options=[CheckboxOption(value="cheese", label="Cheese", description="", disabled=false), CheckboxOption(value="olives", label="Olives", description="Kalamata.", disabled=false)], disabled=false, onChange=onChoose)
+```
+
+## Key Features & Behavior
+
+- **Strict controlled state.** If `onChange` declines to update `checked` (or `value` in `CheckboxGroup`), Exact immediately reconciles the native checkbox back to the caller's state.
+- **Integrated hint and error descriptions.** Both `hint` and `error` join into the checkbox's accessible description, and a non-empty `error` marks the input `aria-invalid`.
+- **Disabled label behavior.** When `disabled=true`, the checkbox leaves the Tab order and its label becomes plain non-focusing text so pressing it does not move focus.
+- **Mixed-state summary and pure helpers.** Because Contract binds `aria-checked` as a boolean rather than `"mixed"`, `CheckboxGroup` provides `parentSummary` (for example `"{count} of {total} selected"`) to communicate partial selection clearly. Pure helpers `checkboxState`, `checkboxSummary`, `checkboxToggle`, and `checkboxPress` compute group state (`"true"`, `"false"`, or `"mixed"`) and next values outside the view.
+
+<Callout type="note" title="Partial group selection">
+  Pressing the parent checkbox in a partially selected `CheckboxGroup` checks every enabled option, or unchecks all enabled options when only disabled options remain unchecked.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Space", description: "Toggles the focused checkbox (or all enabled options when pressed on a CheckboxGroup parent). Enter does not toggle checkboxes." },
+  { key: "Tab / Shift+Tab", description: "Moves focus between enabled checkboxes in document order, skipping disabled boxes." },
+  { key: "Label press", description: "Clicking or tapping an enabled checkbox's label both focuses and toggles the checkbox." },
+  { key: "aria-describedby / aria-invalid", description: "Links hint and error text to the checkbox and marks aria-invalid when error is non-empty." },
+  { key: "role=\"group\"", description: "Applied to CheckboxGroup and named by its visible group label." },
+]} />
+
+## API Reference
+
+<ApiReference module="checkbox" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="checkbox" />
+
+## Verified Tests
+
+<VerifiedTests component="checkbox" />

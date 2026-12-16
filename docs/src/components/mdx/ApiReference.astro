@@ -1,0 +1,294 @@
+---
+import { getApiModule, getMeta } from '../../lib/data';
+
+export interface Props {
+  module: string;
+  filter?: string[];
+}
+
+const { module: moduleSlug, filter } = Astro.props;
+const mod = getApiModule(moduleSlug);
+const meta = getMeta();
+
+const filterSet =
+  filter && filter.length > 0 ? new Set(filter.map((item) => item.trim())) : null;
+
+const components = mod
+  ? filterSet
+    ? mod.components.filter((c) => filterSet.has(c.name))
+    : mod.components
+  : [];
+
+const shapes = mod
+  ? filterSet
+    ? mod.shapes.filter((s) => filterSet.has(s.name))
+    : mod.shapes
+  : [];
+
+const functions = mod
+  ? filterSet
+    ? mod.functions.filter((f) => filterSet.has(f.name))
+    : mod.functions
+  : [];
+
+const exportsList = mod
+  ? filterSet
+    ? mod.exports.filter((e) => filterSet.has(e))
+    : mod.exports
+  : [];
+
+const importSnippet = mod
+  ? exportsList.length > 0
+    ? `use ${exportsList.join(', ')} from "${mod.importPath}"`
+    : `use ... from "${mod.importPath}"`
+  : '';
+
+const sourceUrl = mod ? `${meta.repositoryUrl}/blob/main/${mod.file}` : '';
+---
+
+{
+  !mod ? (
+    <div
+      role="note"
+      class="my-6 border border-frame bg-background px-4 py-3 text-sm text-subtle"
+    >
+      API reference metadata for <code class="font-mono text-foreground">{moduleSlug}</code> is not currently indexed.
+    </div>
+  ) : (
+    <section class="my-6 flex flex-col gap-6" data-api-reference={mod.slug}>
+      {/* Import bar */}
+      <div class="border border-frame bg-background">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-4 py-2 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+          <div class="flex items-center gap-2">
+            <span>Contract Import</span>
+            <span class="border border-border px-1.5 py-0.5 text-[10px] text-foreground">
+              {mod.kind}
+            </span>
+          </div>
+          <div class="flex items-center gap-3">
+            <a
+              href={sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+              data-unstyled
+              class="text-subtle transition-colors hover:text-foreground"
+            >
+              {mod.file} ({mod.lineCount} lines) ↗
+            </a>
+            <button
+              type="button"
+              data-copy-text={importSnippet}
+              class="border border-border px-2 py-0.5 text-[10px] text-foreground transition-colors hover:bg-foreground/[0.06]"
+            >
+              Copy
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto px-4 py-3 font-mono text-[13px] leading-relaxed text-foreground">
+          <code>{importSnippet}</code>
+        </div>
+        <div class="border-t border-border/60 bg-canvas/60 px-4 py-2 text-xs text-subtle">
+          Also re-exported from the root barrel{' '}
+          <code class="font-mono text-foreground">"{meta.packageName}"</code>.
+        </div>
+      </div>
+
+      {/* Components */}
+      {components.length > 0 && (
+        <div class="flex flex-col gap-4">
+          <h3 class="mt-2 mb-0 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+            Components ({components.length})
+          </h3>
+          {components.map((comp) => (
+            <div class="border border-frame bg-background">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-4 py-2.5">
+                <code class="font-mono text-sm font-medium text-foreground">
+                  {comp.name}
+                </code>
+                <div class="flex items-center gap-2">
+                  {comp.hasSlot && (
+                    <span class="border border-blue/40 bg-blue/10 px-1.5 py-0.5 font-mono text-[10px] tracking-[0.05em] text-blue uppercase">
+                      slot
+                    </span>
+                  )}
+                  <span class="font-mono text-[11px] text-subtle">
+                    {comp.props.length} {comp.props.length === 1 ? 'prop' : 'props'}
+                  </span>
+                </div>
+              </div>
+              {comp.props.length === 0 ? (
+                <p class="m-0 px-4 py-3 text-xs text-subtle">No props.</p>
+              ) : (
+                <div class="overflow-x-auto">
+                  <table class="w-full border-collapse text-start text-sm">
+                    <thead>
+                      <tr class="border-b border-border/70">
+                        <th class="px-4 py-2 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                          Prop
+                        </th>
+                        <th class="px-4 py-2 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                          Type
+                        </th>
+                        <th class="px-4 py-2 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                          Required / Default
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-border/60">
+                      {comp.props.map((prop) => (
+                        <tr>
+                          <td class="px-4 py-2 font-mono text-[13px] whitespace-nowrap text-foreground">
+                            {prop.name}
+                          </td>
+                          <td class="px-4 py-2 font-mono text-[12px] text-blue">
+                            {prop.type}
+                          </td>
+                          <td class="px-4 py-2 font-mono text-[12px] whitespace-nowrap text-subtle">
+                            {prop.defaultValue !== undefined ? (
+                              <span class="text-foreground">{prop.defaultValue}</span>
+                            ) : prop.optional ? (
+                              <span>optional</span>
+                            ) : (
+                              <span class="text-foreground">required</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Shapes */}
+      {shapes.length > 0 && (
+        <div class="flex flex-col gap-4">
+          <h3 class="mt-2 mb-0 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+            Shapes ({shapes.length})
+          </h3>
+          {shapes.map((shape) => (
+            <div class="border border-frame bg-background">
+              <div class="flex items-center justify-between gap-2 border-b border-border/70 px-4 py-2.5">
+                <code class="font-mono text-sm font-medium text-foreground">
+                  shape {shape.name}
+                </code>
+                <span class="font-mono text-[11px] text-subtle">
+                  {shape.fields.length}{' '}
+                  {shape.fields.length === 1 ? 'field' : 'fields'}
+                </span>
+              </div>
+              {shape.fields.length === 0 ? (
+                <p class="m-0 px-4 py-3 text-xs text-subtle">No fields.</p>
+              ) : (
+                <div class="overflow-x-auto">
+                  <table class="w-full border-collapse text-start text-sm">
+                    <thead>
+                      <tr class="border-b border-border/70">
+                        <th class="px-4 py-2 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                          Field
+                        </th>
+                        <th class="px-4 py-2 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                          Type
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-border/60">
+                      {shape.fields.map((field) => (
+                        <tr>
+                          <td class="px-4 py-2 font-mono text-[13px] whitespace-nowrap text-foreground">
+                            {field.name}
+                            {field.optional && (
+                              <span class="text-subtle">?</span>
+                            )}
+                          </td>
+                          <td class="px-4 py-2 font-mono text-[12px] text-blue">
+                            {field.type}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Functions */}
+      {functions.length > 0 && (
+        <div class="flex flex-col gap-3">
+          <h3 class="mt-2 mb-0 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+            Functions ({functions.length})
+          </h3>
+          <div class="overflow-x-auto border border-frame bg-background">
+            <table class="w-full border-collapse text-start text-sm">
+              <thead>
+                <tr class="border-b border-border/70">
+                  <th class="px-4 py-2.5 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                    Function
+                  </th>
+                  <th class="px-4 py-2.5 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                    Parameters
+                  </th>
+                  <th class="px-4 py-2.5 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                    Returns
+                  </th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-border/60">
+                {functions.map((fn) => (
+                  <tr>
+                    <td class="px-4 py-2.5 font-mono text-[13px] whitespace-nowrap text-foreground">
+                      {fn.name}
+                    </td>
+                    <td class="px-4 py-2.5 font-mono text-[12px] text-subtle">
+                      {fn.params || '—'}
+                    </td>
+                    <td class="px-4 py-2.5 font-mono text-[12px] whitespace-nowrap text-blue">
+                      {fn.returnType || 'void'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Accessibility summary */}
+      {(mod.roles.length > 0 || mod.ariaAttrs.length > 0) && (
+        <div class="border border-frame bg-background px-4 py-3">
+          <div class="mb-2 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+            Accessibility Surface
+          </div>
+          <div class="flex flex-col gap-2 text-xs">
+            {mod.roles.length > 0 && (
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="me-1 font-mono text-[11px] text-subtle">Roles:</span>
+                {mod.roles.map((role) => (
+                  <code class="border border-border bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+                    {role}
+                  </code>
+                ))}
+              </div>
+            )}
+            {mod.ariaAttrs.length > 0 && (
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="me-1 font-mono text-[11px] text-subtle">ARIA:</span>
+                {mod.ariaAttrs.map((attr) => (
+                  <code class="border border-border bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-foreground">
+                    {attr}
+                  </code>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}

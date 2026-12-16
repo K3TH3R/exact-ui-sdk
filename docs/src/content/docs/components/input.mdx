@@ -1,0 +1,74 @@
+---
+title: Input
+description: Controlled native text input with an optional clear button and explicit accessible name, description, and validation bindings.
+section: components
+category: Inputs & Forms
+module: input
+component: input
+upstreamUrl: https://ui-sdk.dev/docs/react/components/input
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Input` is a controlled native text input that takes its `type`, `autocomplete`, `inputMode`, accessible `labelledBy` / `describedBy` IDs, `invalid`, `disabled`, and `readOnly` state directly from the caller. Pair it with `Label` and `InputClear` when building custom field layouts beyond what `Field` wraps.
+
+<InstallCommand module="input" />
+
+## Usage
+
+Connect `Label`, `Input`, and `InputClear` by matching `id` and `control` / `labelledBy`. `InputClear` renders only while `value` is non-empty and the input is neither `disabled` nor `readOnly`.
+
+```contract
+use Input, InputClear, Label from "@k3th3r/exact-ui-sdk"
+
+component Website
+  props
+    url: string
+    onEdit: action
+    onClear: action
+    onSave: action
+  view
+    column
+      Label(id="website-label", control="website", label="Website", disabled=false)
+      row
+        Input(id="website", value=url, type="url", autocomplete="url", inputMode="url", labelledBy="website-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=onEdit, onSubmit=onSave)
+        InputClear(id="website-clear", control="website", value=url, label="Clear website", disabled=false, readOnly=false, onClear=onClear)
+```
+
+## Key Features & Behavior
+
+- **Full native input control.** Unlike `Field`, `Input` supports custom `type` values (`"text"`, `"email"`, `"url"`, `"search"`, etc.), `readOnly`, `disabled`, and arbitrary outer layout or border frames (such as `-exact-system-gray` borders for light/dark contrast).
+- **Focus-returning `InputClear`.** `InputClear` stays hidden when `value` is empty, `disabled` is true, or `readOnly` is true. Pressing it calls `onClear` and immediately returns focus to the input identified by `control`.
+- **Controlled text and submit action.** Every edit reports the new text via `onInput`, and pressing Return triggers `onSubmit`.
+- **Composable with Core input behaviors.** Combine `Input` with `@k3th3r/exact-ui-sdk/input-hints` for mobile keyboard attributes or `@k3th3r/exact-ui-sdk/input-history` for Up/Down prompt history recall.
+
+<Callout type="tip" title="Contrast on custom input frames">
+  When styling a custom container around `Input`, use `-exact-system-gray` for the border so the field edge remains legible across both light and dark color schemes.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Enter", description: "Triggers onSubmit while focus is inside the input." },
+  { key: "Enter / Space (on InputClear)", description: "Calls onClear and moves focus back to the associated Input." },
+  { key: "Tab / Shift+Tab", description: "Focuses enabled and readOnly inputs (and visible InputClear buttons); skips disabled inputs." },
+  { key: "aria-labelledby / aria-describedby", description: "Explicitly bound from labelledBy and describedBy to connect external Label, hint, and error elements." },
+  { key: "aria-invalid", description: "Controlled directly through the invalid boolean prop." },
+]} />
+
+## API Reference
+
+<ApiReference module="input" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="input" />
+
+## Verified Tests
+
+<VerifiedTests component="input" />

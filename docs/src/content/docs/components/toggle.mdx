@@ -1,0 +1,70 @@
+---
+title: Toggle
+description: "Keep a button pressed or combine related buttons into a single selection group."
+section: components
+category: Selection & Pickers
+module: toggle
+component: toggle
+upstreamUrl: https://ui-sdk.dev/docs/react/components/toggle
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Toggle` is a native button with a persistent pressed state. `ToggleGroup` coordinates several `ToggleItem` buttons and reports the pressed values as a string array.
+
+<InstallCommand module="toggle" />
+
+## Usage
+
+Use a boolean for Star and an array for independent text styles. With `multiple=true`, Bold and Italic can both stay pressed.
+
+```contract
+use Toggle, ToggleGroup, ToggleItem from "@k3th3r/exact-ui-sdk"
+
+component Formatting
+  props
+    starred: bool
+    formats: string[]
+    onStar: action
+    onFormats: action
+  view
+    row gap=8
+      Toggle(id="star", label="Star", pressed=starred, disabled=false, focusableWhenDisabled=false, onPressedChange=onStar)
+      ToggleGroup(id="format", label="Text formatting", value=formats, toggles=[ToggleItem(value="bold", label="Bold", disabled=false), ToggleItem(value="italic", label="Italic", disabled=false)], multiple=true, deselectable=true, disabled=false, orientation="horizontal", direction="ltr", loop=true, onValueChange=onFormats)
+```
+
+## Key Features & Behavior
+
+- **Keep a stable label.** `onPressedChange` reports the suggested boolean. Return it as `pressed` to accept the change. The button communicates state through `aria-pressed`, so its name can stay the same.
+- **Constrain selection.** With `multiple=false`, pressing a new item replaces the previous selection. Set `deselectable=false` to keep one item pressed after the first choice. In multiple mode, `onValueChange` lists selected items in display order.
+- **Handle disabled controls.** A standalone disabled toggle leaves the Tab order unless `focusableWhenDisabled` is true. Disabled group items remain reachable with arrows and expose `aria-disabled` while ignoring presses.
+
+<Callout>
+  The `toggle` module also defines `TristateToggle` for a mixed selection. It takes `pressed` as `"true"`, `"false"` or `"mixed"` and reports a boolean on activation. Pressing a mixed toggle requests `true`. The package root and the generated API reference below only list the two-state `Toggle` and its group.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Enter / Space", description: "Enter and Space activate a focused toggle. Each button exposes aria-pressed, and the group has a shared accessible label." },
+  { key: "Tab", description: "Tab enters the group at the last focused toggle, otherwise the first enabled pressed toggle or first enabled item. Tab again leaves the group." },
+  { key: "Arrow keys", description: "Left and Right move focus in a horizontal group and reverse in RTL. Up and Down move in a vertical group. Arrow keys move focus without changing the selection." },
+  { key: "Home / End", description: "Home and End focus the first and last items. Set loop to false to stop arrow navigation at either end." },
+]} />
+
+## API Reference
+
+<ApiReference module="toggle" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="toggle" />
+
+## Verified Tests
+
+<VerifiedTests component="toggle" />

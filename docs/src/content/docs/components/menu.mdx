@@ -1,0 +1,75 @@
+---
+title: Menu
+description: Present contextual actions, toggleable checkboxes, and radio choices in a native top-layer popover menu.
+section: components
+category: Navigation & Menus
+module: menu
+component: menu
+upstreamUrl: https://ui-sdk.dev/docs/react/components/menu
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Menu` pairs a native trigger button (`aria-haspopup="menu"`, `aria-expanded`) with a native top-layer popover carrying `role="menu"` aligned below the trigger's leading edge. Compose `MenuItem`, `MenuCheckboxItem`, `MenuRadioItem`, `MenuGroup`, and `MenuSeparator` inside the slot for action menus and settings popups.
+
+<InstallCommand module="menu" />
+
+## Usage
+
+Give every `MenuItem` the enclosing menu's `id` in its `menu` prop so selecting an action closes the popover and returns focus to the trigger before firing `onSelect`.
+
+```contract
+use Menu, MenuItem, MenuSeparator from "@k3th3r/exact-ui-sdk"
+
+component RowActions
+  props
+    onRemove: action
+    onMakeOwner: action
+    canRemove: bool
+  view
+    Menu(id="row-actions", label="Actions", disabled=false)
+      MenuItem(id="row-owner", menu="row-actions", label="Make owner", disabled=false, onSelect=onMakeOwner)
+      MenuSeparator()
+      MenuItem(id="row-remove", menu="row-actions", label="Remove", disabled=(not canRemove), onSelect=onRemove)
+```
+
+## Key Features & Behavior
+
+- **Post-close action execution.** Selecting a `MenuItem` closes the popover and restores focus to the trigger button *before* calling `onSelect`. That means an item that opens a `Dialog` or `AlertDialog` with `showModal(id)` automatically returns focus to the menu trigger once the dialog closes.
+- **Controlled checkbox and radio items.** `MenuCheckboxItem` and `MenuRadioItem` keep the menu open when toggled so users can adjust multiple settings in one pass, reflecting whatever checked state the caller passes back.
+- **Named groups and separators.** Wrap related items in `MenuGroup(id, label)` and divide sections with `MenuSeparator()`; keyboard arrow navigation and typeahead skip group headers and separators automatically.
+- **Disabled items.** Setting `disabled=true` marks the row `aria-disabled` and ignores presses; Exact's web host arrow navigation and typeahead also skip disabled items.
+
+<Callout type="note" title="Menu vs. Select vs. NavigationMenu">
+  Use `Menu` for commands and settings actions. Use `Select` or `Listbox` for choosing a value from a list, and `NavigationMenu` for site navigation links (which should not use `role="menu"`).
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Enter / Space / ArrowDown (on trigger)", description: "Opens the menu popover and focuses its first enabled item." },
+  { key: "ArrowUp (on trigger)", description: "Opens the menu popover and focuses its last enabled item." },
+  { key: "ArrowDown / ArrowUp (in menu)", description: "Moves focus between enabled menu items, wrapping at the ends and skipping group labels and separators." },
+  { key: "Home / End", description: "Moves focus to the first or last enabled item in the menu." },
+  { key: "Typeahead (character keys)", description: "Moves focus to the next enabled item whose label starts with the typed character." },
+  { key: "Enter / Space (on item)", description: "Runs MenuItem (closing the menu and restoring focus to the trigger first) or toggles MenuCheckboxItem / MenuRadioItem while keeping the menu open." },
+  { key: "Escape / Tab / Shift+Tab", description: "Closes the menu; Escape returns focus to the trigger, while Tab and Shift+Tab continue page Tab order from the trigger." },
+  { key: "role=\"menu\" / role=\"menuitem\"", description: "Native popover exposes role=\"menu\" named by its trigger, with menuitem, menuitemcheckbox, menuitemradio, and group semantics." },
+]} />
+
+## API Reference
+
+<ApiReference module="menu" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="menu" />
+
+## Verified Tests
+
+<VerifiedTests component="menu" />

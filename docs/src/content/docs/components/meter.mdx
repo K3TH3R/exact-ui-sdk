@@ -1,0 +1,66 @@
+---
+title: Meter
+description: Display a scalar measurement within known minimum and maximum bounds such as storage used or quota consumption.
+section: components
+category: Feedback, Media & Data
+module: meter
+component: meter
+upstreamUrl: https://ui-sdk.dev/docs/react/components/meter
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Meter` renders a `role="meter"` gauge for a numeric measurement within fixed `min` and `max` bounds—such as disk usage, battery charge, or a score. Unlike `Progress`, a meter always represents a known bounded reading with no indeterminate state. Pure helpers `meterPercent` and `meterText` let callers compute the clamped fill percentage and formatted label text elsewhere in the screen.
+
+<InstallCommand module="meter" />
+
+## Usage
+
+Pass `label`, numeric `value`, and bounds `min` and `max`. Leave `text` and `valueLabel` empty to display the default percentage, or supply custom units such as `"7.2 GB of 10 GB"`.
+
+```contract
+use Meter from "@k3th3r/exact-ui-sdk/meter"
+
+component Storage
+  props
+    used: number
+  view
+    Meter(id="storage", label="Storage", value=used, min=0, max=100, text="", valueLabel="")
+```
+
+## Key Features & Behavior
+
+- **Automatic clamping and safe bounds.** Non-finite numbers fall back to `min`, a `max` below `min` clamps to `min`, and values outside `[min, max]` clamp cleanly for the fill bar, percentage, and `aria-valuenow`.
+- **Custom visible and spoken text.** Pass `text` to customize the visible value text beside the label and `valueLabel` to customize `aria-valuetext` when screen readers benefit from richer phrasing (for example, `"72 percent storage used"`).
+- **Direction-aware fill track.** The indicator fills from the inline start of the track, automatically flowing right-to-left in RTL layouts.
+- **No built-in threshold regions.** Matching upstream UI SDK, `Meter` does not define low, high, or optimum thresholds; callers that want color-coded warning bands compare their own `value` and style surrounding containers accordingly.
+
+<Callout type="tip" title="Meter vs. Progress">
+  Use `Meter` for static or fluctuating gauges within a known range (storage, memory, ratings, strength). Use `Progress` for active tasks moving toward completion or indeterminate loading states.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Non-interactive", description: "Meter is a read-only status indicator and is not placed in the keyboard Tab order." },
+  { key: "role=\"meter\"", description: "Named by its visible label via aria-labelledby." },
+  { key: "aria-valuemin / aria-valuemax / aria-valuenow", description: "Expose the bounded numeric range and clamped current reading to assistive technologies." },
+  { key: "aria-valuetext", description: "Exposes valueLabel (or the formatted percentage text) so screen readers announce human-friendly units." },
+]} />
+
+## API Reference
+
+<ApiReference module="meter" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="meter" />
+
+## Verified Tests
+
+<VerifiedTests component="meter" />

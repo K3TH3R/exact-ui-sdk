@@ -1,0 +1,57 @@
+---
+title: Announcements
+description: Visually hidden polite and assertive ARIA live regions with 100 ms re-announcement deduplication for screen readers.
+section: core
+category: Motion, Announcements & Preferences
+module: announce
+upstreamUrl: https://ui-sdk.dev/docs/core/platform#announcements
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`announce` ports `@ui-sdk/core`'s `announce` and `prepareAnnouncements`. `Announcements` mounts a persistent, visually hidden pair of atomic live regions (`role="status"` polite and `role="alert"` assertive) from the first render, while `announce(announcer, text, priority, performanceNow())` clears the region and writes the new text 100 ms later so repeating identical text is always spoken again.
+
+<InstallCommand module="announce" />
+
+## Usage
+
+Keep an `Announcer` from `announcer()` in your root component's state, render `Announcements` once outside any `for` loop, and pass messages to `announce`:
+
+```contract
+use Announcements, Announcer, announce, announcer from "@k3th3r/exact-ui-sdk"
+
+component App
+  state said = announcer()
+  action copied
+    said = announce(said, "Copied", "polite", performanceNow())
+  action heard(next: Announcer)
+    said = next
+  view
+    column
+      button "Copy" press=copied
+      Announcements(id="announcements", announcer=said, onChange=heard)
+```
+
+## Key Concepts & Semantics
+
+- **100 ms clear-and-write cycle** — Calling `announce` empties that priority's live region immediately and schedules the text write 100 ms later (`announceDue` / `announceWrite`), ensuring repeated messages like `"Copied"` are announced every time. A newer message at the same priority replaces one still waiting and resets the 100 ms window; empty strings change nothing.
+- **Built-in clock inside `Announcements`** — While `announcing(announcer)` is `true`, `Announcements` runs an `every(frame, ...)` task and reports the updated `Announcer` through `onChange`. Because it owns a task, render it outside any `for` over data (`type-child-resource`).
+- **Announcing inside modal dialogs** — Exact marks everything outside an open modal `Dialog` inert and hidden from the accessibility tree, including page-level live regions. Place a second `Announcements` component (with a distinct `id`, bound to the same `announcer` state and `onChange` handler) inside any `Dialog` that needs to announce while open.
+- **Inline notice pattern** — To display a visible inline status/error without double-speaking, render plain `text` (no live-region role) and pass the same string to `announce(..., failed ? "assertive" : "polite", performanceNow())`.
+- **Root re-export** — All `announce` exports are also re-exported directly from `"@k3th3r/exact-ui-sdk"`.
+
+<Callout type="note">
+Because `AlertDialog` accepts no custom child content, announcements cannot be spoken while an `AlertDialog` is open. For Exact's `verify` layout check at the largest text size, allow `clipped` on `<id>-polite` and `<id>-assertive` inside dialogs.
+</Callout>
+
+## API Reference
+
+<ApiReference module="announce" />
+
+## Verified Evidence
+
+<VerifiedTests helper="announce" />
+<VerifiedTests helper="prepareAnnouncements" />

@@ -1,0 +1,45 @@
+---
+title: Machine-readable docs
+description: Fetch the documentation index, a section bundle or one page of Markdown for a coding agent.
+section: agents
+category: Agents
+order: 2
+---
+
+Start with [`/llms.txt`](/llms.txt). The index lists the SDK version, upstream baseline, Exact revision and links to individual Markdown pages. Compare those versions with the app before using an example.
+
+## Choose the smallest useful reference
+
+| Endpoint | Contents |
+| --- | --- |
+| [`/llms.txt`](/llms.txt) | Overview, pins and a directory of pages by section. |
+| [`/docs/components/llms.txt`](/docs/components/llms.txt) | Component pages, import paths, props and coverage notes. |
+| [`/docs/core/llms.txt`](/docs/core/llms.txt) | Core behaviors, utilities and native recipes. |
+| [`/docs/guides/llms.txt`](/docs/guides/llms.txt) | Guides covering composition, interaction, styling and testing. |
+| [`/docs/agents/llms.txt`](/docs/agents/llms.txt) | Setup prompts and guidance on operating Exact apps. |
+
+Section bundles concatenate full Markdown pages. For a narrowly scoped change, follow just the relevant links from the index. Use a bundle when comparing several controls or looking for a helper across modules.
+
+## Read one page
+
+Append `.md` to a documentation page's path, after removing a trailing slash and before any fragment. Keep any hosting prefix such as `/exact-ui-sdk`.
+
+- [`/docs.md`](/docs.md) is the introduction.
+- [`/docs/components/accordion.md`](/docs/components/accordion.md) covers the accordion parts.
+- [`/docs/guides/state-and-changes.md`](/docs/guides/state-and-changes.md) explains how the caller handles a proposed value.
+- [`/docs/compatibility.md`](/docs/compatibility.md) gives the compatibility matrix as Markdown.
+
+For example, fetch the index and the two pages needed for a controlled accordion.
+
+```bash
+DOCS=https://k3th3r.github.io/exact-ui-sdk
+curl -fsSL "$DOCS/llms.txt"
+curl -fsSL "$DOCS/docs/components/accordion.md"
+curl -fsSL "$DOCS/docs/guides/state-and-changes.md"
+```
+
+## Check the answer against the installed package
+
+Use `node_modules/@k3th3r/exact-ui-sdk/package.json` to check the version and exported paths. Read `accordion.contract` for the actual props and `index.contract` for the root exports. If the hosted docs have moved ahead, follow the version installed in the app and its compatibility data.
+
+The Markdown endpoints describe the library. To inspect the current value of a control on a running screen, use [the Exact driver or an app tool](/docs/agents/operate-pages).

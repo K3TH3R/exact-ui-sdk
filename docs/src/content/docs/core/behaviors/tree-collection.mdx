@@ -1,0 +1,65 @@
+---
+title: Tree Collection
+description: Flat outline tree indexing for parents, children, levels, sibling positions, ancestors, descendants, visible rows, and file-path hierarchies.
+section: core
+category: State, Data & Collections
+module: tree-collection
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/create-tree-collection
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`tree-collection` ports `@ui-sdk/core`'s `createTreeCollection`, `treeDataNodes`, and `treeFromPaths` as pure Contract values. Because Contract shapes cannot be recursive (`type-shape-recursive`), hierarchical data is represented as flat `TreeNode`s (`key`, `parent`, `branch`) or `TreeItem` outlines; `createTreeCollection` indexes the entire tree in tree order and exposes `outline` ready for [Tree](/docs/components/tree).
+
+<InstallCommand module="tree-collection" />
+
+## Usage
+
+Build a `TreeCollection` from `TreeNode`s inside a single-item `for` wrapper, render `guide.outline` directly with `Tree`, and query `treeCollectionVisible` / `treeCollectionLevel`:
+
+```contract
+use Tree from "@k3th3r/exact-ui-sdk/tree"
+use TreeNode, createTreeCollection, treeCollectionLevel, treeCollectionVisible from "@k3th3r/exact-ui-sdk/tree-collection"
+
+fn node(key: string, parent: string, branch: bool): TreeNode = TreeNode(key=key, parent=(parent == "" ? none : some(parent)), branch=branch)
+
+component Guide
+  state expanded: string[] = []
+  state value: string[] = []
+  action opened(next: string[])
+    expanded = next
+  action chose(next: string[])
+    value = next
+  action acted(key: string)
+    expanded = expanded
+  view
+    column
+      for guide in [createTreeCollection([node("basics", "", false), node("setup", "basics", false), node("hello", "basics", false), node("extras", "", true)])] key=0
+        column gap=8
+          Tree(id="guide", label="Guide", items=guide.outline, mode="single", value=value, expanded=expanded, checkable=false, checked=[], checkStrategy="leaf", activation="manual", expandOnPress=true, current="", disabled=false, focusableWhenDisabled=true, direction="ltr", onValueChange=chose, onExpandedChange=opened, onCheckedChange=chose, onAction=acted)
+          text `${treeCollectionVisible(guide, expanded).length} showing, hello at level ${treeCollectionLevel(guide, "hello")}`
+```
+
+## Key Concepts & Semantics
+
+- **Order-independent input** — Children may appear before their parents in `nodes`; duplicate keys keep their first entry; nodes whose `parent` is absent sit at the top level. Mark `branch=true` for empty folders or lazily loaded branches.
+- **Full query surface** — `treeCollectionParent`, `treeCollectionChildren` (`none` for roots), `treeCollectionLevel` (1-based `aria-level`), `treeCollectionPosition` (1-based `aria-posinset` / `aria-setsize`), `treeCollectionAncestors` (outermost first), `treeCollectionDescendants`, `treeCollectionIsBranch`, `treeCollectionHas`, `treeCollectionSize`, `treeCollectionKeys`, and `treeCollectionVisible(collection, expanded)`. Unknown keys safely return `none`, `[]`, level `1`, and position `0` of `0`.
+- **Converting outlines & file paths** — `treeDataNodes(items)` converts a `TreeItem[]` outline back to `TreeNode[]`. `treeFromPaths(paths)` builds a `TreeItem[]` outline from slash-delimited file paths (folders sorted before files at each level in first-appearance order; trailing `"/"` denotes an empty folder; duplicate paths deduplicate).
+- **Scale & two-stage construction** — `createTreeCollection` uses sorting and pointer-doubling (~55 list steps/node), holding **1,000 nodes** in one evaluation. Split construction into two single-item `for` stages—`treeCollectionLinks(nodes)` followed by `treeCollectionLinked(links)`—to double capacity to **2,000 nodes**. `treeFromPaths` holds ~800 three-segment paths per evaluation.
+
+<Callout type="note">
+Parent links must be acyclic, and file paths passed to `treeFromPaths` must not have empty segments or use the same path as both a file and a folder. Keys may contain any characters (including `U+001F` and commas) because ancestors are indexed by integer slot rather than delimited text.
+</Callout>
+
+## API Reference
+
+<ApiReference module="tree-collection" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createTreeCollection" />
+<VerifiedTests helper="treeDataNodes" />
+<VerifiedTests helper="treeFromPaths" />

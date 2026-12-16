@@ -1,0 +1,71 @@
+---
+title: Tabs
+description: "Switch between related panels with automatic or manual tab activation."
+section: components
+category: Navigation & Menus
+module: tabs
+component: tabs
+upstreamUrl: https://ui-sdk.dev/docs/react/components/tabs
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Tabs` creates a labeled tab list from `TabsTab` records. Put a matching `TabsPanel` in the slot for each value and pass the resolved selection to every panel.
+
+<InstallCommand module="tabs" />
+
+## Usage
+
+Derive the tab list once and share it with `tabsSelected`. This keeps the visible panel and the selected tab in sync if a choice becomes unavailable.
+
+```contract
+use Tabs, TabsPanel, TabsTab, tabsSelected from "@k3th3r/exact-ui-sdk"
+
+component Members
+  props
+    tab: string
+    onTab: action
+  derive tabs = [TabsTab(value="people", label="People", disabled=false), TabsTab(value="invitations", label="Pending invitations", disabled=false)]
+  view
+    Tabs(id="members", label="Members", value=tab, tabs=tabs, orientation="horizontal", activation="automatic", onChange=onTab)
+      TabsPanel(tabs="members", value="people", selected=tabsSelected(tabs, tab), tabStop=true)
+        text "Everyone in this organization."
+      TabsPanel(tabs="members", value="invitations", selected=tabsSelected(tabs, tab), tabStop=true)
+        text "Invitations not yet accepted."
+```
+
+## Key Features & Behavior
+
+- **Resolve a selection.** `tabsSelected(tabs, tab)` returns the requested enabled value or the first enabled one. Use unique values and match each panel’s `tabs` prop to the parent ID.
+- **Choose when to switch.** With `activation="automatic"`, focusing a tab selects it. With `"manual"`, users can browse labels before activating a panel. Store the choice from `onChange` in the caller.
+- **Manage panel lifetime.** Only the selected panel renders. Keep edits that should survive a switch in the parent and pass them back when the panel returns.
+
+<Callout>
+  Use `tabStop=true` for a panel of text. Set it to `false` when the panel begins with a focusable control so Tab reaches that control directly.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Tab", description: "Tab enters the named tablist at the selected tab. The selected tab has aria-selected and points to its panel with aria-controls." },
+  { key: "Arrow keys", description: "Left and Right move along a horizontal list, reversing in RTL. Up and Down move along a vertical list. Movement wraps and skips disabled tabs. Home and End reach the ends." },
+  { key: "Activation", description: "Enter or Space selects the focused tab in manual mode. Disabled tabs expose aria-disabled and ignore presses." },
+  { key: "Panel", description: "The tabpanel is labeled by its tab through aria-labelledby. With tabStop enabled, it follows the list in the Tab order." },
+]} />
+
+## API Reference
+
+<ApiReference module="tabs" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="tabs" />
+
+## Verified Tests
+
+<VerifiedTests component="tabs" />

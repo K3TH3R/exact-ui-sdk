@@ -1,0 +1,78 @@
+---
+title: Autocomplete
+description: Suggest text while someone types without restricting what they can enter.
+section: components
+category: Selection & Pickers
+module: autocomplete
+component: autocomplete
+upstreamUrl: https://ui-sdk.dev/docs/react/components/autocomplete
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Autocomplete` is a free-form text field paired with a top-layer suggestion popup. Unlike `Combobox`, the typed text itself is always the value and suggestions merely fill it in, so any string the user types or submits is valid.
+
+<InstallCommand module="autocomplete" />
+
+## Usage
+
+Provide `options` using `ComboboxOption` records and handle live text edits in `onChange`, form-style submission in `onSubmit`, and popup visibility in `onOpenChange`.
+
+```contract
+use Autocomplete, ComboboxOption from "@k3th3r/exact-ui-sdk"
+
+component FruitSearch
+  props
+    text: string
+    onText: action
+    onSearch: action
+  state listOpen = false
+  action edited(next: string)
+    onText(next)
+  action searched(next: string)
+    onSearch(next)
+  action opened(open: bool)
+    listOpen = open
+  view
+    Autocomplete(id="fruit", label="Fruit", placeholder="", value=text, options=[ComboboxOption(value="apple", label="Apple", keywords=[], disabled=false, group=""), ComboboxOption(value="mango", label="Mango", keywords=[], disabled=false, group="")], groups=[], filter="contains", autoHighlight=false, inlineComplete=true, openOnFocus=false, submitOnSelect=false, loop=true, disabled=false, readOnly=false, empty="No fruits found", triggerLabel="Show fruits", clearLabel="Clear", side="bottom", align="start", maxHeight="240px", onChange=edited, onSubmit=searched, onOpenChange=opened)
+```
+
+## Key Features & Behavior
+
+- **Free-form text value.** Every keystroke calls `onChange` with the input string; selecting a suggestion copies its label into the field without forcing the value to belong to the option list.
+- **Inline completion and auto-highlight.** Set `inlineComplete=true` to preview the highlighted suggestion inline as you navigate with arrow keys, and `autoHighlight=true` to highlight the first matching suggestion while typing.
+- **Built-in or external filtering.** Use `filter="contains"` (matching labels and `keywords`), `filter="startsWith"`, or `filter="none"` when feeding pre-filtered server suggestions.
+- **Grouped suggestions and empty state.** Pass `groups` (`ListboxGroup[]`) to organize suggestions under named groups; groups with zero matches hide automatically during filtering, and `empty` renders inside a `status` region when nothing matches.
+- **Submit-on-select and trigger/clear controls.** Enable `submitOnSelect=true` to call `onSubmit` immediately upon choosing a suggestion, or keep it `false` so Enter fills the field first and a second Enter submits. Optional trigger and clear buttons stay synchronized with `disabled` and `readOnly`.
+
+<Callout type="tip" title="Choosing between Autocomplete and Combobox">
+  Use `Autocomplete` for search boxes or free-text fields where suggestions are optional helpers. Use `Combobox` when the committed value must come from a known set of options or supports multi-select chips.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "ArrowDown / ArrowUp", description: "Opens the suggestion list on the first or last enabled option when closed, or moves the highlight through enabled suggestions while keeping focus in the input." },
+  { key: "Enter", description: "Fills the field with the highlighted suggestion when one is active (and calls onSubmit if submitOnSelect is true), or calls onSubmit with the current text." },
+  { key: "Escape", description: "Closes the open suggestion list and restores any inline-completed preview to the typed text." },
+  { key: "Home / End", description: "Moves the highlight to the first or last enabled suggestion when the popup is open." },
+  { key: "role=\"combobox\"", description: "Applied to the input, named by its visible Label, exposing aria-expanded, aria-controls, and aria-activedescendant for the highlighted option." },
+  { key: "role=\"listbox\" / role=\"option\"", description: "Top-layer suggestion list named by the same label, marking the highlighted suggestion selected and disabled items aria-disabled." },
+]} />
+
+## API Reference
+
+<ApiReference module="autocomplete" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="autocomplete" />
+
+## Verified Tests
+
+<VerifiedTests component="autocomplete" />

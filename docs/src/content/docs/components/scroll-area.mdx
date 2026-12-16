@@ -1,0 +1,80 @@
+---
+title: Scroll Area
+description: "Add custom scrollbars to a native viewport and optionally follow new content."
+section: components
+category: Disclosure & Layout
+module: scroll-area
+component: scroll-area
+upstreamUrl: https://ui-sdk.dev/docs/react/components/scroll-area
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`ScrollArea` keeps native scrolling for touch, wheel, keyboard, and find in page. Exact draws a scrollbar over the viewport and updates the thumb as the visible share of the content changes.
+
+<InstallCommand module="scroll-area" />
+
+## Usage
+
+Choose the variant by the direction of overflow. The message list also follows the latest entry while the reader stays at the end.
+
+```contract
+use BothAxesScrollArea, HorizontalScrollArea, ScrollArea, StickyScrollArea from "@k3th3r/exact-ui-sdk/scroll-area"
+
+component Inbox
+  props
+    tags: string[]
+    messages: string[]
+    colors: string[]
+  view
+    column gap=16
+      ScrollArea(id="tags", label="Tags", type="hover", height="200px", direction="ltr", hideDelay=2000)
+        for tag in tags key=tag
+          text tag padding=4
+      StickyScrollArea(id="chat", label="Messages", type="auto", height="240px", direction="ltr", hideDelay=600, jumpLabel="Jump to latest")
+        for message in messages key=message
+          text message padding=4
+      HorizontalScrollArea(id="palette", label="Palette", type="auto", height="80px", direction="ltr", hideDelay=600)
+        row gap=8
+          for color in colors key=color
+            text color width="5rem" flex-shrink=0
+      BothAxesScrollArea(id="releases", label="Releases", type="always", height="240px", direction="ltr", hideDelay=600)
+        for tag in tags key=tag
+          text `${tag} ${messages.join(" ")}` white-space="nowrap" padding=4
+```
+
+## Key Features & Behavior
+
+- **Choose an axis.** `ScrollArea` scrolls vertically. `HorizontalScrollArea` handles wide rows, and `BothAxesScrollArea` reserves the corner where the bars meet. Set `direction` explicitly for RTL content.
+- **Control visibility.** `auto` shows bars on overflow, `always` keeps tracks visible, `hover` responds to hovering or scrolling, and `scroll` responds to scrolling or dragging. `hideDelay` sets the delay in milliseconds for the last two modes.
+- **Follow new messages.** `StickyScrollArea` uses `scrollFollowEnd`. Scrolling away pauses following, so incoming messages leave the reader’s place intact. Returning to the end or pressing the jump button resumes it.
+- **Move by page.** Pressing the track moves seven eighths of a viewport. Alt-press centers the thumb under the pointer and starts a drag.
+
+<Callout>
+  To scroll from an action, target the viewport’s ID. For the tag list above, `scrollBy("tags-viewport", 0, 120)` scrolls down 120 pixels.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Viewport", description: "The viewport is a region named by label. The drawn scrollbars and thumbs are hidden from assistive technology and take no focus." },
+  { key: "Scroll keys", description: "Native scrolling keys include arrows, Page Up, Page Down, Home, End and Space. The browser decides whether the viewport itself receives a Tab stop." },
+  { key: "Escape / Jump", description: "Escape during a thumb drag restores the starting scroll position. The jump button in a sticky area returns focus to the viewport." },
+]} />
+
+## API Reference
+
+<ApiReference module="scroll-area" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="scroll-area" />
+
+## Verified Tests
+
+<VerifiedTests component="scroll-area" />

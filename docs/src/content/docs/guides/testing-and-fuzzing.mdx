@@ -1,0 +1,77 @@
+---
+title: Testing and fuzzing
+description: Combine authored interactions and browser checks with upstream comparisons and generated inputs.
+section: guides
+category: Guides
+order: 8
+---
+
+Use three layers of evidence. A fixture records how a person should experience the control. A differential corpus checks the port against upstream. Generated inputs explore combinations nobody wrote down. Start from the [contributor setup](/docs/contributing) and run these commands from the SDK repository.
+
+## 1. Test the interaction and its accessible result
+
+Write `app.test.contract` beside the fixture's `app.contract`. Use stable test IDs, exercise the control and assert what changed. This shortened test uses the IDs from `test/field`.
+
+```contract
+test "The label focuses the field and the next edit clears its error"
+  tap "identifier-label"
+  expect focused "identifier"
+  tap "submit"
+  expect text "identifier-error" == "Enter your identifier."
+  expect focused "identifier"
+  type "identifier" "sam"
+  expect text "identifier-error" == ""
+  expect text "identifier-hint" == "Use your sign-in identifier."
+```
+
+Run the fixture with the pinned checkout. The optional `--grep` matches part of a test or check name, ignoring case.
+
+```bash
+EXACT=.exact/checkout bun test-web.mjs --fixture test/field
+EXACT=.exact/checkout bun test-web.mjs --fixture test/field --grep "Field focuses"
+EXACT=.exact/checkout npm run test:web
+```
+
+Use `app.ax.mjs` for what text assertions miss. The Chromium checks can inspect the accessibility tree, role, name, description, focus and ARIA state. Add targeted Playwright WebKit checks for behavior such as touch, keyboard navigation or layout. The runner reports authored tests, browser checks and WebKit checks separately.
+
+For the field, check that the textbox keeps its name, gains the error in its description and loses only that error after an edit. A visible error alone doesn't prove the association.
+
+## 2. Compare with upstream
+
+The repository has 69 `*-corpus.mjs` scripts. These use the upstream revision pinned in `compatibility.json` to produce expected results. A fixture replays the cases through Contract. Keep the generated input and expected output together so a mismatch is reproducible.
+
+For example, point the accordion check at a local [vercel-labs/ui](https://github.com/vercel-labs/ui) checkout containing the pinned revision.
+
+```bash
+npm run accordion:check -- /path/to/ui
+EXACT=.exact/checkout bun test-web.mjs --fixture test/accordion
+```
+
+When intentionally updating the corpus, use `npm run accordion:update -- /path/to/ui` and inspect the changed cases before rerunning both commands. Keep host-specific behavior such as focus restoration in the browser fixture.
+
+## 3. Generate inputs and shrink failures
+
+### Exercise pure helpers
+
+`scripts/test-properties.mjs` builds `scripts/pbt/app.contract` and evaluates generated inputs in headless Chromium. It checks eight modules, including dates, number helpers, text matching and selection. Useful properties include a date round trip and a clamp that gives the same answer when applied twice.
+
+```bash
+EXACT=.exact/checkout npm run test:pbt
+EXACT=.exact/checkout npm run test:pbt -- --module date --seed 20261216 --cases 150
+```
+
+Keep the seed, module, property name and reduced input when a property fails. Rerun with the same options and turn the smallest failing example into a regression test.
+
+### Explore the rendered UI with Bombadil
+
+`scripts/fuzz-ui.mjs` builds the web fixture, serves it on loopback and drives Chromium at desktop and mobile viewport sizes. The shared specifications check for duplicate IDs, broken ARIA references, focus inside hidden or inert content and open dialogs with no usable controls.
+
+```bash
+npm run bombadil:check
+EXACT=.exact/checkout npm run fuzz:ui -- --fixture test/dialog --time 15s
+EXACT=.exact/checkout npm run fuzz:ui -- --suite pilot
+```
+
+The first run downloads Bombadil `0.8.1` and verifies its SHA-256 digest. The pilot covers eight fixtures. Use `--viewport mobile` to isolate a narrow-screen failure or `--suite all` for wider coverage.
+
+A successful process must explore at least two states. On a property violation the runner attempts to shorten the trace. Look under `.local/bombadil/` for `report.md`, `report.json`, the original trace and any `.shrunk.trace`. Reproduce the interaction in the fixture, fix it, and rerun the failing checks.

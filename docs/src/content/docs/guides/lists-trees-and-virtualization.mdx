@@ -1,0 +1,83 @@
+---
+title: Lists, trees and virtualization
+description: Choose a collection model, reveal offscreen items by key and preserve focus as content moves.
+section: guides
+category: Guides
+order: 5
+---
+
+import Callout from '@/components/mdx/Callout.astro';
+
+Use `Listbox` for a flat selection, `Tree` for expandable branches and `ScrollArea` for content that only needs scrolling. Reach for virtualization when mounting every row becomes expensive. A list can own keyboard focus even when the highlighted row is outside the viewport.
+
+## Keep selection separate from highlight
+
+Give every `ListboxOption` a unique, stable `value` and a human-readable `label`. The selected `value` is a string array, even in single-selection mode. With `activation="manual"`, moving the highlight lets a reader explore the list before choosing.
+
+```contract
+use VirtualizedListbox, ListboxOption from "@k3th3r/exact-ui-sdk/listbox"
+
+component App
+  state chosen: string[] = []
+  state position = ""
+  derive people = range(1000).map(i => ListboxOption(value=`person-${i}`, label=`Member ${i + 1}`, disabled=false, group=""))
+  action picked(next: string[])
+    chosen = next
+  action highlighted(value: string, index: number)
+    position = `${index + 1} of ${people.length}`
+  view
+    column gap=8
+      VirtualizedListbox(id="recipients", label="Recipients", value=chosen, options=people, multiple=true, activation="manual", loop=true, deselectable=false, virtualFocus=false, disabled=false, indicator="✓", height="320px", onChange=picked, onHighlight=highlighted)
+      text position
+```
+
+`VirtualizedListbox` accepts the entire data set and mounts a window of rows. Give the vertical list a bounded `height`. The zero-based index reported by `onHighlight` is relative to all options, so the position stays meaningful as the window moves.
+
+To reveal an item in a custom virtualized list, call `scrollIntoView(listId, key, block="nearest", behavior="instant")`. The SDK uses the ID of the inner list, here `"recipients-list"`, and the option value. A DOM lookup for an offscreen option can fail because that row has yet to mount.
+
+<Callout type="warning" title="Check the accessibility tree">
+  At this pin, Exact wraps virtualized rows in list items. Chromium can expose the nested options as generic nodes, losing their names and selection state. Browser find also sees only mounted rows. Prefer a regular `Listbox` with filtering or pagination when readers need all options exposed.
+</Callout>
+
+## Describe a tree in reading order
+
+`Tree` takes a flat outline of `TreeItem` values. Put parents before their children, start `level` at 1 and increment it for each depth. Keep `expanded` separate from selected `value` so collapsing a branch doesn't erase the selection.
+
+If your data uses parent keys, build a `TreeCollection`. A root has `parent=none`, and `branch=true` can represent a folder whose children haven't loaded yet.
+
+```contract
+use TreeNode, createTreeCollection, treeCollectionVisible from "@k3th3r/exact-ui-sdk/tree-collection"
+
+component App
+  state expanded: string[] = ["src"]
+  derive files = createTreeCollection([TreeNode(key="src", parent=none, branch=true), TreeNode(key="main", parent=some("src"), branch=false)])
+  view
+    column
+      for key in treeCollectionVisible(files, expanded) key=key
+        text key
+```
+
+Use `files.outline` as the items of a full `Tree`. The example only prints visible keys so you can inspect the collection. Pass the full outline to the widget and let it derive branch visibility.
+
+## Follow new messages until the reader scrolls away
+
+`ScrollArea` keeps native scrolling and draws its own scrollbar. The SDK reads `scrollMetrics(id)` on the viewport to obtain current dimensions and offsets. Account for `none` before the viewport is available.
+
+```contract
+use StickyScrollArea from "@k3th3r/exact-ui-sdk/scroll-area"
+
+component App
+  state messages = ["Thread started", "First reply"]
+  view
+    StickyScrollArea(id="chat", label="Messages", type="auto", height="240px", direction="ltr", hideDelay=600, jumpLabel="Jump to latest")
+      for message in messages key=message
+        text message padding=4
+```
+
+`StickyScrollArea` uses `scrollFollowEnd`. It starts at the end and follows streamed text and late image loads. Scrolling up releases it. Returning to the end or pressing Jump to latest resumes following. In a real thread, use message IDs as keys because two replies can have the same text.
+
+## Two useful row interactions
+
+**Scroll picker.** Use a focused listbox with `scroll-snap-type="y mandatory"` and equal-height options with `scroll-snap-align="center"`. Add space at both ends so the first and last options can reach the center. Settle on the nearest enabled item at `scrollend` and keep `aria-activedescendant` in sync. Offer arrow keys and honor reduced motion.
+
+**Inline edit.** Store an editing key and a draft. Enter or F2 opens an input, then `focus("rename")` and `setSelectionRange("rename", 0, -1)` select its text. While `e.isComposing` is true, leave Enter and Escape to the input method. Otherwise commit on Enter or discard on Escape, and restore focus by key if the row still exists.

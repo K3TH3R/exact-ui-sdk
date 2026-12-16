@@ -1,0 +1,97 @@
+---
+title: Async Options
+description: Debounced remote search state machine with stale-response rejection, pagination, retries, cancellation, and Combobox integration.
+section: core
+category: State, Data & Collections
+module: async-options
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`async-options` ports `@ui-sdk/core/async-options` (`createAsyncOptions`) as a pure `AsyncOptions` state machine. It tracks `query`, `items`, `status` (`"idle"`, `"loading"`, `"error"`), `error`, `hasMore`, `page`, a monotonic request counter `ask`, and `waiting`/`running` flags so your component pairs cleanly with an Exact `mutation` and a keyed `after(...)` debounce task.
+
+<InstallCommand module="async-options" />
+
+## Usage
+
+Drive a `Combobox` (`filter="none"`) with `asyncOptionsSetQuery`, a keyed `after(200, paused)` task calling `asyncOptionsFire`, a newest-wins `mutation` landing into `asyncOptionsLoaded` / `asyncOptionsFailed`, and `retainFocus=true` retry/load-more buttons:
+
+```contract
+use AsyncOptions, asyncOptions, asyncOptionsFailed, asyncOptionsFire, asyncOptionsLoadMore, asyncOptionsLoaded, asyncOptionsReload, asyncOptionsSetQuery from "@k3th3r/exact-ui-sdk/async-options"
+use Combobox, ComboboxOption from "@k3th3r/exact-ui-sdk/combobox"
+
+shape MoviePage
+  ask: number
+  titles: string[]
+  more: bool
+
+fn movieStatus(movies: AsyncOptions): string = movies.status == "error" ? movies.error : movies.query.trim().length < movies.minLength ? "Type two letters to search." : movies.status == "loading" ? "Loading movies…" : `${movies.items.length} ${movies.items.length == 1 ? "movie" : "movies"}`
+
+component MovieSearch
+  state movies = asyncOptions("", 2)
+  state picked: string[] = []
+  state listOpen = false
+  mutation searched as shape MoviePage then landed
+  action asked(next: AsyncOptions)
+    if next.ask != movies.ask
+      send searched = searchMovies(next.query, next.page, next.ask)
+    movies = next
+  action typed(text: string)
+    let next = text == "" ? movies : asyncOptionsSetQuery(movies, text)
+    if movies.running and not next.running
+      searched = none
+    movies = next
+  action paused
+    asked(asyncOptionsFire(movies))
+  action retried
+    asked(asyncOptionsReload(movies))
+    focus("movie")
+  action more
+    asked(asyncOptionsLoadMore(movies))
+    focus("movie")
+  action landed
+    movies = match searched { case some(p) => asyncOptionsLoaded(movies, p.ask, p.titles, p.more), case none => movies }
+  action lost
+    if failed(searched)
+      movies = asyncOptionsFailed(movies, movies.ask, "Couldn't load movies.")
+  action chose(next: string[])
+    picked = next
+  action opened(open: bool)
+    listOpen = open
+  task pause when movies.waiting key=movies.query
+    after(200, paused)
+  task failing key=failed(searched)
+    change(lost)
+  view
+    column gap=8
+      row gap=8 flex-wrap="wrap" align-items="center"
+        text movieStatus(movies) testId="movie-status" role="status" aria-live="polite" aria-atomic=true
+        if movies.status == "error"
+          button "Try again" testId="movie-retry" retainFocus=true press=retried
+        if movies.hasMore and movies.status == "idle"
+          button "More movies" testId="movie-more" retainFocus=true press=more
+      Combobox(id="movie", label="Movie", placeholder="Search movies", value=picked, options=movies.items.map(t => ComboboxOption(value=t, label=t, keywords=[], disabled=false, group="")), groups=[], multiple=false, filter="none", autoHighlight="none", loop=true, keepQuery=false, maxSelected=0, disabled=false, readOnly=false, direction="ltr", empty="", triggerLabel="", clearLabel="", indicator="", side="bottom", align="start", maxHeight="240px", onChange=chose, onQueryChange=typed, onOpenChange=opened)
+```
+
+## Key Concepts & Semantics
+
+- **Monotonic `ask` guard** — Every transition that launches a request (`asyncOptionsFire`, `asyncOptionsStart` for immediate loads, `asyncOptionsReload`, `asyncOptionsLoadMore`) increments `ask`. Send a network request only when `next.ask != movies.ask`, and echo `ask` back in the response so `asyncOptionsLoaded(movies, p.ask, ...)` and `asyncOptionsFailed(movies, ask, ...)` automatically discard stale or aborted replies.
+- **Debouncing & minimum length** — `asyncOptionsSetQuery(options, text)` marks `status = "loading"` and `waiting = true` from the first key while keeping previous items visible (or clears items and cancels when trimmed length falls below `minLength`). Set `searched = none` when `movies.running and not next.running` to drop in-flight replies.
+- **Pagination** — `asyncOptionsLoadMore` advances `page` only when `hasMore` is `true` and nothing is currently loading; `asyncOptionsLoaded` replaces `items` on page 1 and appends on subsequent pages.
+- **Accessible status** — Render `movieStatus(movies)` inside a single polite `role="status"` live region and leave `Combobox`'s `empty` prop empty (`""`) so screen readers announce loading, counts, and errors once without duplicate messages.
+
+<Callout type="note">
+Because Contract has no generic type parameters, `items` is a `string[]` (store structured records keyed by ID in your data layer if needed) and the debounce duration is a literal in your `after(200, ...)` task.
+</Callout>
+
+## API Reference
+
+<ApiReference module="async-options" />
+
+## Verified Evidence
+
+<VerifiedTests entry="./async-options" />

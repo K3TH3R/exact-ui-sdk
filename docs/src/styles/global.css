@@ -1,0 +1,531 @@
+@import "tailwindcss";
+
+@custom-variant dark {
+  &:where(
+    .dark,
+    .dark *,
+    [data-color-scheme="dark"],
+    [data-color-scheme="dark"] *
+  ) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where([data-color-scheme="system"], [data-color-scheme="system"] *) {
+      @slot;
+    }
+  }
+}
+
+@utility hit-area {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 2rem);
+    height: max(100%, 2rem);
+    translate: -50% -50%;
+  }
+}
+
+@utility container {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 1920px;
+  padding-inline: --spacing(6);
+  @variant sm {
+    padding-inline: --spacing(8);
+  }
+  @variant lg {
+    padding-inline: --spacing(10);
+  }
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+[data-color-scheme="system"] {
+  color-scheme: light dark;
+}
+
+[data-color-scheme="light"],
+.light {
+  color-scheme: light;
+}
+
+[data-color-scheme="dark"],
+.dark {
+  color-scheme: dark;
+}
+
+:root,
+.light,
+.dark,
+[data-color-scheme] {
+  --canvas: light-dark(oklch(0.98 0 0), oklch(0.175 0 0));
+  --selection: light-dark(#cce1ff, #0b3d91);
+  --selection-foreground: light-dark(oklch(0.145 0 0), oklch(0.985 0 0));
+  --subtle: light-dark(oklch(0.48 0 0), oklch(0.72 0 0));
+  --radius: 0px;
+  --background: light-dark(oklch(1 0 0), oklch(0.145 0 0));
+  --foreground: light-dark(oklch(0.145 0 0), oklch(0.985 0 0));
+  --card: light-dark(oklch(1 0 0), oklch(0.205 0 0));
+  --card-foreground: light-dark(oklch(0.145 0 0), oklch(0.985 0 0));
+  --popover: light-dark(oklch(1 0 0), oklch(0.205 0 0));
+  --popover-foreground: light-dark(oklch(0.145 0 0), oklch(0.985 0 0));
+  --primary: light-dark(oklch(0.205 0 0), oklch(0.922 0 0));
+  --primary-foreground: light-dark(oklch(0.985 0 0), oklch(0.205 0 0));
+  --secondary: light-dark(oklch(0.97 0 0), oklch(0.269 0 0));
+  --secondary-foreground: light-dark(oklch(0.205 0 0), oklch(0.985 0 0));
+  --muted: light-dark(oklch(0.97 0 0), oklch(0.269 0 0));
+  --muted-foreground: light-dark(oklch(0.54 0 0), oklch(0.708 0 0));
+  --accent: light-dark(oklch(0.97 0 0), oklch(0.269 0 0));
+  --accent-foreground: light-dark(oklch(0.205 0 0), oklch(0.985 0 0));
+  --destructive: light-dark(
+    oklch(0.577 0.245 27.325),
+    oklch(0.704 0.191 22.216)
+  );
+  --border: light-dark(oklch(0.922 0 0), oklch(1 0 0 / 10%));
+  --input: light-dark(oklch(0.922 0 0), oklch(1 0 0 / 15%));
+  --ring: light-dark(oklch(0.708 0 0), oklch(0.556 0 0));
+  --brand: light-dark(#100000, oklch(0.72 0.12 255));
+  --blue: light-dark(#006bff, oklch(0.7 0.14 255));
+  --blue-solid: light-dark(#006bff, oklch(0.52 0.16 258));
+  --blue-solid-hover: light-dark(#0059d6, oklch(0.47 0.14 258));
+  --blue-inverse: light-dark(oklch(0.7 0.14 255), oklch(0.52 0.16 258));
+  --hairline: light-dark(oklch(0.94 0 0), oklch(0.22 0 0));
+  --frame: light-dark(oklch(0.833 0 0), oklch(0.31 0 0));
+  --rule: color-mix(in oklab, var(--foreground) 30%, var(--canvas));
+}
+
+@theme inline {
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --color-canvas: var(--canvas);
+  --color-subtle: var(--subtle);
+  --color-brand: var(--brand);
+  --color-blue: var(--blue);
+  --color-blue-solid: var(--blue-solid);
+  --color-blue-solid-hover: var(--blue-solid-hover);
+  --color-blue-inverse: var(--blue-inverse);
+  --color-hairline: var(--hairline);
+  --color-frame: var(--frame);
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono:
+    "Geist Mono Variable", ui-monospace, "SF Mono", SFMono-Regular, Menlo,
+    monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-4xl: 0px;
+  --radius-frame: 0px;
+  --spacing-frame: 0.5rem;
+}
+
+html {
+  scrollbar-gutter: stable;
+  overscroll-behavior-y: none;
+  background: var(--canvas);
+  color: var(--foreground);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background-color: var(--selection);
+  color: var(--selection-foreground);
+}
+
+/* Square architectural geometry everywhere unless explicitly marked [data-round] */
+:not([data-round]),
+:not([data-round])::before,
+:not([data-round])::after {
+  border-radius: 0 !important;
+}
+
+/* Architectural background patterns */
+.bg-grid-pattern {
+  background-image:
+    linear-gradient(to right, var(--hairline) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--hairline) 1px, transparent 1px);
+  background-size: 16px 16px;
+  background-position: -1px -1px;
+}
+
+.bg-blueprint {
+  --bp-line: color-mix(in oklab, var(--foreground) 6%, transparent);
+  --bp-strong: color-mix(in oklab, var(--foreground) 12%, transparent);
+  background-image:
+    linear-gradient(to right, var(--bp-strong) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--bp-strong) 1px, transparent 1px),
+    linear-gradient(to right, var(--bp-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--bp-line) 1px, transparent 1px);
+  background-size:
+    96px 96px,
+    96px 96px,
+    16px 16px,
+    16px 16px;
+  background-position: -1px -1px;
+}
+
+.bg-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--hairline) 0 1px,
+    transparent 1px 6px
+  );
+}
+
+.arch-rule {
+  position: relative;
+  height: 11px;
+}
+
+.arch-rule::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 5px;
+  height: 1px;
+  background: var(--rule);
+}
+
+/* Shiki dual-theme support */
+.shiki,
+.shiki span {
+  color: light-dark(var(--shiki-light), var(--shiki-dark));
+  background-color: transparent !important;
+}
+
+/* Code frames and Astro Shiki blocks */
+.code-frame,
+[data-code-frame] {
+  --code-pad: 1rem;
+  --gutter-bg: light-dark(
+    var(--background),
+    color-mix(in srgb, var(--foreground) 3%, var(--canvas))
+  );
+  position: relative;
+  margin-block: 1.25rem;
+  background: var(--gutter-bg);
+  box-shadow: inset 0 0 0 1px
+    light-dark(
+      color-mix(in oklab, var(--foreground) 15%, transparent),
+      color-mix(in oklab, var(--foreground) 12%, transparent)
+    );
+  overflow: hidden;
+}
+
+pre.astro-code {
+  --code-pad: 1rem;
+  --gutter-bg: light-dark(
+    var(--background),
+    color-mix(in srgb, var(--foreground) 3%, var(--canvas))
+  );
+  position: relative;
+  margin-block: 1.25rem;
+  max-height: calc(24lh + 1.75rem);
+  overflow: auto;
+  overscroll-behavior-x: none;
+  padding-block: 0.875rem;
+  padding-inline: 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.7;
+  background: var(--gutter-bg) !important;
+  box-shadow: inset 0 0 0 1px
+    light-dark(
+      color-mix(in oklab, var(--foreground) 15%, transparent),
+      color-mix(in oklab, var(--foreground) 12%, transparent)
+    );
+}
+
+.code-frame pre.astro-code,
+[data-code-frame] pre.astro-code {
+  margin-block: 0;
+  box-shadow: none;
+}
+
+pre.astro-code code {
+  display: block;
+  width: fit-content;
+  min-width: 100%;
+  padding-inline: var(--code-pad) calc(var(--code-pad) + 2.5rem);
+  font-family: inherit;
+  font-size: 1em;
+  background: transparent;
+}
+
+pre.astro-code:has(.line + .line) code {
+  counter-reset: line;
+  padding-inline-start: 0;
+}
+
+pre.astro-code:has(.line + .line) .line::before {
+  --gutter-gap: 1.25rem;
+  counter-increment: line;
+  content: counter(line);
+  position: sticky;
+  inset-inline-start: 0;
+  display: inline-block;
+  box-sizing: border-box;
+  width: calc(var(--code-pad) + 2ch + var(--gutter-gap));
+  padding-inline: var(--code-pad) var(--gutter-gap);
+  text-align: end;
+  color: color-mix(in oklab, var(--subtle) 55%, transparent);
+  user-select: none;
+  background: var(--gutter-bg);
+}
+
+/* Copy button injected on code blocks */
+.code-copy-btn {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  height: 1.75rem;
+  padding-inline: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--subtle);
+  background: var(--gutter-bg);
+  border: 1px solid color-mix(in oklab, var(--foreground) 14%, transparent);
+  cursor: pointer;
+  transition:
+    color 150ms,
+    background-color 150ms,
+    border-color 150ms;
+}
+
+.code-copy-btn:hover {
+  color: var(--foreground);
+  border-color: color-mix(in oklab, var(--foreground) 30%, transparent);
+}
+
+.code-copy-btn:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* Documentation article prose (matching UI SDK mdx.tsx rhythm) */
+.docs-prose {
+  font-size: 15px;
+  line-height: 1.65;
+  color: color-mix(in oklab, var(--foreground) 78%, transparent);
+}
+
+.docs-prose > :first-child {
+  margin-top: 0;
+}
+
+.docs-prose h2 {
+  margin-top: 3.25rem;
+  margin-bottom: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 1.125rem;
+  line-height: 1.35;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+  scroll-margin-top: 6rem;
+}
+
+.docs-prose h2::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: color-mix(in oklab, var(--border) 80%, transparent);
+}
+
+.docs-prose h3 {
+  margin-top: 2.25rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  font-weight: 500;
+  color: var(--foreground);
+  scroll-margin-top: 6rem;
+}
+
+.docs-prose h4 {
+  margin-top: 1.75rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--foreground);
+  scroll-margin-top: 6rem;
+}
+
+.docs-prose p {
+  margin-block: 1rem;
+}
+
+.docs-prose strong {
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.docs-prose a:not([data-card]):not([data-unstyled]) {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--foreground) 28%, transparent);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 150ms;
+}
+
+.docs-prose a:not([data-card]):not([data-unstyled]):hover {
+  text-decoration-color: var(--foreground);
+}
+
+.docs-prose ul {
+  margin-block: 1rem;
+  padding-inline-start: 1.25rem;
+  list-style-type: disc;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.docs-prose ul::marker,
+.docs-prose ul li::marker {
+  color: color-mix(in oklab, var(--foreground) 30%, transparent);
+}
+
+.docs-prose ol {
+  margin-block: 1rem;
+  padding-inline-start: 1.25rem;
+  list-style-type: decimal;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.docs-prose li > p {
+  margin-block: 0;
+}
+
+.docs-prose :not(pre) > code {
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+  padding: 0.14em 0.32em;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.docs-prose blockquote {
+  margin-block: 1.25rem;
+  border-inline-start: 2px solid
+    color-mix(in oklab, var(--foreground) 18%, transparent);
+  padding-inline-start: 1rem;
+  color: var(--subtle);
+}
+
+.docs-prose hr {
+  margin-block: 2.5rem;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.docs-prose > table,
+.docs-prose .table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+  font-size: 0.875rem;
+}
+
+.docs-prose > table {
+  display: block;
+  overflow-x: auto;
+  margin-block: 1.5rem;
+  background: var(--background);
+  box-shadow: inset 0 0 0 1px
+    light-dark(
+      color-mix(in oklab, var(--foreground) 15%, transparent),
+      color-mix(in oklab, var(--foreground) 12%, transparent)
+    );
+}
+
+.docs-prose > table thead,
+.docs-prose > table tbody {
+  width: 100%;
+}
+
+.docs-prose th {
+  border-bottom: 1px solid var(--border);
+  padding: 0.625rem 1rem;
+  text-align: start;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-weight: 500;
+  color: var(--subtle);
+  white-space: nowrap;
+}
+
+.docs-prose td {
+  border-bottom: 1px solid color-mix(in oklab, var(--border) 65%, transparent);
+  padding: 0.625rem 1rem;
+  vertical-align: top;
+  color: color-mix(in oklab, var(--foreground) 85%, transparent);
+}
+
+.docs-prose tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Hide scrollbars cleanly where desired */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* Highlight mark inside search modal */
+mark.search-mark {
+  background: color-mix(in oklab, var(--blue) 18%, transparent);
+  color: var(--foreground);
+  font-weight: 500;
+  padding-inline: 1px;
+}

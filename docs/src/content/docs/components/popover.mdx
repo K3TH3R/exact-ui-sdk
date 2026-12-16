@@ -1,0 +1,69 @@
+---
+title: Popover
+description: "Open a floating panel beside a trigger for a small task or contextual action."
+section: components
+category: Overlays & Popups
+module: popover
+component: popover
+upstreamUrl: https://ui-sdk.dev/docs/react/components/popover
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Popover` places slotted content in a native `popover="auto"` in the browser’s top layer. The dialog is non-modal, so a press outside can dismiss it and activate the next control in one gesture.
+
+<InstallCommand module="popover" />
+
+## Usage
+
+Point `initialFocus` at the field to edit. Give `PopoverClose` the parent popover’s ID to close the panel from inside.
+
+```contract
+use Popover, PopoverClose from "@k3th3r/exact-ui-sdk"
+
+component Profile
+  props
+    name: string
+    onName: action
+    onOpen: action
+  view
+    Popover(id="profile", label="Profile", title="Edit profile", description="Your name appears on your posts.", side="bottom", align="center", sideOffset=8, initialFocus="profile-name", disabled=false, onOpenChange=onOpen)
+      text "Display name" id="profile-name-label"
+      input id="profile-name" aria-labelledby="profile-name-label" value=name input=onName
+      PopoverClose(id="profile-done", popover="profile", label="Done")
+```
+
+## Key Features & Behavior
+
+- **Place the panel.** Choose `side`, `align` and a pixel `sideOffset`. The panel follows its trigger while scrolling and can flip when space runs out. Above and below the trigger, `start` means the physical left edge, including in RTL.
+- **Observe visibility.** The browser owns open state. `onOpenChange` reports the result. An action can call `showPopover("profile-content", source="profile-trigger")` or `hidePopover("profile-content")`.
+- **Keep edits between openings.** Closing hides the mounted content and preserves its state. Exact uses `-exact-exit-animation` for the closing transition.
+
+<Callout>
+  Prefix every focusable child ID with `<id>-`, including nested popovers. Exact uses that prefix to recognize internal focus moves. In this example, tabbing to `profile-done` keeps the panel open.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Dialog", description: "The trigger exposes aria-haspopup, aria-expanded and aria-controls. The dialog uses the title or, when empty, the trigger as its name. The description supplies aria-describedby." },
+  { key: "Enter / Space", description: "Enter or Space toggles the trigger. Opening from the keyboard selects the text of the initial field. A touch press focuses the panel to avoid raising a keyboard." },
+  { key: "Tab / Escape", description: "Tab and Shift+Tab traverse the panel and trigger. Leaving both closes the panel. Escape closes the innermost open panel and returns focus to its trigger when opened there." },
+]} />
+
+## API Reference
+
+<ApiReference module="popover" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="popover" />
+
+## Verified Tests
+
+<VerifiedTests component="popover" />

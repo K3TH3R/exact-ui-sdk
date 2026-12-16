@@ -1,0 +1,78 @@
+---
+title: Pagination
+description: "Move through numbered results with buttons or links and a compact page range."
+section: components
+category: Navigation & Menus
+module: pagination
+component: pagination
+upstreamUrl: https://ui-sdk.dev/docs/react/components/pagination
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Pagination` renders a named navigation landmark with page buttons and optional first, previous, next, and last controls. Contract passes the requested page and the reason for the move to `onChange`.
+
+<InstallCommand module="pagination" />
+
+## Usage
+
+Keep `page` in state for in-place results. Use the link variant when each page has an address.
+
+```contract
+use Pagination from "@k3th3r/exact-ui-sdk/pagination"
+
+component Results
+  state page = 1
+  action moved(next: number, reason: string)
+    page = next
+  view
+    Pagination(id="results", label="Results pages", page=page, pageCount=10, siblings=1, boundaries=1, disabled=false, firstLabel="First page", previousLabel="Previous page", nextLabel="Next page", lastLabel="Last page", onChange=moved)
+```
+
+### Link to result pages
+
+```contract
+use PaginationLinks from "@k3th3r/exact-ui-sdk/pagination"
+
+component SearchPages
+  props
+    page: number
+    onPage: action
+  view
+    PaginationLinks(id="search-pages", label="Search pages", page=page, pageCount=24, siblings=1, boundaries=1, disabled=false, hrefPrefix="/search?page=", firstLabel="", previousLabel="Previous page", nextLabel="Next page", lastLabel="", onChange=onPage)
+```
+
+## Key Features & Behavior
+
+- **Choose who owns the page.** `Pagination` waits for the caller to update `page`. `UncontrolledPagination` starts at `defaultPage` and moves before notifying the caller. `pageCountOf(total, pageSize)` converts a result count into pages.
+- **Shape the range.** `siblings` counts pages on either side of the current one and `boundaries` counts pages at each end. With both set to 1, page 5 of 10 shows `1 … 4 5 6 … 10`. Use `paginationRange` to obtain those entries directly.
+- **Build links.** `PaginationLinks` appends the page number to `hrefPrefix`. A plain activation calls `onChange` so the app can route. A modified click or middle click follows the link independently.
+
+<Callout>
+  Pass an empty string for a step label to omit that control. The link example uses this to keep just Previous and Next around the page numbers.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Tab / Enter / Space", description: "Tab moves between controls. Enter and Space activate buttons. Enter on a page link asks the app to navigate via onChange." },
+  { key: "Current page", description: "The current page has aria-current=\"page\". Ellipses are hidden from assistive technology and never receive focus." },
+  { key: "Disabled steps", description: "At the ends, disabled step buttons remain focusable with aria-disabled. Disabled links lose their href and leave the Tab order." },
+]} />
+
+## API Reference
+
+<ApiReference module="pagination" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="pagination" />
+
+## Verified Tests
+
+<VerifiedTests component="pagination" />

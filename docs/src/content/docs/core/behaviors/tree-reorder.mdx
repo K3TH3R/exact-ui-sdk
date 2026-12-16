@@ -1,0 +1,115 @@
+---
+title: Tree Reorder
+description: Subtree-preserving outline drag-and-drop and keyboard nesting with depth bounds, hidden closed branches, RTL indenting, and announcements.
+section: core
+category: Drag, Reorder & Transfer
+module: tree-reorder
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/create-tree-reorder
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`tree-reorder` ports `@ui-sdk/core`'s `createTreeReorder` and `treeReorderMessage` over a flat outline of `TreeReorderRow` values (`key`, zero-based `depth` in reading order). Picking up a row carries its entire descendant subtree with it, enforces valid parent/child nesting depths, respects collapsed (`hidden`) branches and `maxDepth`, and computes the new `parent` and sibling `position` on drop.
+
+<InstallCommand module="tree-reorder" />
+
+## Usage
+
+Drive keyboard reordering (`Space`/`Enter` to grab and drop, `ArrowUp`/`ArrowDown` for vertical slot, `ArrowLeft`/`ArrowRight` for nesting depth, `Home`/`End`, `Escape` to cancel) and pointer drags (using `reorderDropIndex` + `treeReorderSideways`) over `TreeReorderRow[]`:
+
+```contract
+use TreeReorderDraft, TreeReorderMessage, TreeReorderRow, treeReorderAim, treeReorderCurrent, treeReorderGrab, treeReorderKey, treeReorderMessage, treeReorderParent, treeReorderPlace, treeReorderPosition, treeReorderRows, treeReorderSaid from "@k3th3r/exact-ui-sdk/tree-reorder"
+use RovingItem, rovingKey, rovingStop from "@k3th3r/exact-ui-sdk/roving"
+
+fn outlineSay(m: option<TreeReorderMessage>): string = match m { case some(x) => treeReorderMessage(x), case none => "" }
+
+component Outline
+  props
+    rows: TreeReorderRow[]
+    hidden: string[]
+    maxDepth: number
+    disabled: string[]
+    direction: enum<"ltr", "rtl">
+    onChange: action
+    onSay: action
+  state draft: option<TreeReorderDraft> = none
+  state aim = 0
+  state focused = ""
+  action say(kind: enum<"grab", "move", "drop", "cancel">, key: string, shown: TreeReorderRow[])
+    onSay(outlineSay(treeReorderSaid(kind, key, shown)))
+  action keyed(k: string, name: string, e: KeyboardEvent)
+    let cur = treeReorderCurrent(draft, rows, maxDepth)
+    let step = treeReorderKey(cur, name, e.altKey or e.ctrlKey or e.metaKey, direction == "rtl", hidden, aim)
+    if step.kind == "pass"
+      let shown = rows.filter(r => not hidden.includes(r.key))
+      let to = rovingKey(shown.map(r => RovingItem(key=r.key, disabled=false, focusable=true, preferred=false)), k, name, "vertical", false, false, e.altKey, e.ctrlKey or e.metaKey)
+      if to != ""
+        preventDefault()
+        focused = to
+        focus(`node-${to}`)
+    else if step.kind == "grab"
+      match treeReorderGrab(rows, k, disabled, false)
+        case some(g)
+          preventDefault()
+          draft = some(g)
+          aim = treeReorderAim(g)
+          say("grab", g.key, g.rows)
+        case none
+          draft = none
+    else
+      match cur
+        case some(d)
+          if step.kind == "place"
+            preventDefault()
+            let next = treeReorderPlace(d, step.slot, step.depth, hidden, maxDepth)
+            draft = some(next)
+            if next.rows != d.rows
+              say("move", next.key, next.rows)
+              if step.aims
+                aim = treeReorderAim(next)
+            focus(`node-${d.key}`)
+          else if step.kind == "drop"
+            preventDefault()
+            draft = none
+            onChange(d.rows, d.key, treeReorderParent(d.rows, d.key), treeReorderPosition(d.rows, d.key))
+            say("drop", d.key, d.rows)
+            focus(`node-${d.key}`)
+          else if step.kind == "cancel" or step.kind == "tab"
+            draft = none
+            say("cancel", d.key, rows)
+            if step.kind == "cancel"
+              preventDefault()
+              stopPropagation()
+              focus(`node-${d.key}`)
+        case none
+          draft = none
+  view
+    for shown in [treeReorderRows(draft, rows, maxDepth).filter(r => not hidden.includes(r.key))] key=0
+      for stop in [rovingStop(shown.map(r => RovingItem(key=r.key, disabled=false, focusable=true, preferred=false)), focused)] key=0
+        column role="tree" aria-label="Outline" direction=direction gap=2
+          for r in shown key=r.key
+            row id=`node-${r.key}` role="treeitem" aria-level=(r.depth + 1) tabindex=(r.key == stop ? 0 : -1) padding-left=(direction == "rtl" ? 8 : 8 + r.depth * 24) padding-right=(direction == "rtl" ? 8 + r.depth * 24 : 8) key=keyed(r.key) focus=(focused = r.key)
+              text r.key
+```
+
+## Key Concepts & Semantics
+
+- **Depth constraints & aimed depth (`aim`)** — `treeReorderRange` and `treeReorderPlace` keep a moved subtree no deeper than a child of the row above, no shallower than the row below (preventing unintended adoption), and within `maxDepth` (`-1` for unlimited). Tracking `aim = treeReorderAim(next)` whenever `step.aims` is `true` lets `ArrowUp`/`ArrowDown` pass through deeper branches and return to the user's intended level on the other side.
+- **Pointer drags with sideways nesting** — During pointer drags, compute the vertical slot via `reorderDropIndex(middles, y, false)` over `treeReorderSlots(draft, hidden).others` and compute target depth from horizontal drag distance via `treeReorderSideways(startDepth, dx, rtl, indent)`.
+- **Programmatic moves & change details** — Use `treeReorderMove(rows, key, before, depth, maxDepth)` for imperative moves (`before=none` moves to the end), and report `treeReorderParent(rows, key)` and `treeReorderPosition(rows, key)` (or `treeReorderPlaceOf`) in your change callback.
+- **Scale** — Outline steps take ~44–65 list steps per row; verified up to **1,000 rows** with distinct well-formed keys and depths increasing by at most 1 per row.
+
+<Callout type="note">
+Pass the keys of rows hidden under collapsed branches in `hidden: string[]`. Just like list [Reorder](/docs/core/behaviors/reorder), keep DOM rows in `rows` order with CSS `order` during active pointer drags so touch capture is never dropped.
+</Callout>
+
+## API Reference
+
+<ApiReference module="tree-reorder" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createTreeReorder" />

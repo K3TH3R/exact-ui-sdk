@@ -1,0 +1,44 @@
+---
+import { getGapsFor } from '../../lib/data';
+
+export interface Props {
+  module?: string;
+  name?: string;
+}
+
+const { module: moduleSlug, name } = Astro.props;
+const { label, items } = getGapsFor({ module: moduleSlug, name });
+---
+
+<aside
+  role="note"
+  aria-label={`Platform parity notes for ${label}`}
+  class="my-6 border border-frame bg-background"
+>
+  <div class="flex items-center justify-between gap-2 border-b border-border/70 px-4 py-2">
+    <span class="font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+      {items.length > 0 ? `Not implemented in ${label}` : 'Platform Parity'}
+    </span>
+    <span class="font-mono text-[11px] text-subtle">
+      {items.length} {items.length === 1 ? 'gap' : 'gaps'}
+    </span>
+  </div>
+  {
+    items.length === 0 ? (
+      <p class="m-0 px-4 py-3 text-sm text-foreground/80">
+        Full Contract parity on supported inputs — no documented platform gaps.
+      </p>
+    ) : (
+      <ul class="m-0 list-none divide-y divide-border/50 p-0 text-sm text-foreground/80">
+        {items.map((item) => (
+          <li class="flex items-baseline gap-2.5 px-4 py-2 leading-relaxed">
+            <span aria-hidden="true" class="font-mono text-xs text-subtle">
+              —
+            </span>
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</aside>

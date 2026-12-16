@@ -1,0 +1,133 @@
+---
+title: Connect Ports
+description: Node-graph port wiring by pointer proximity snapping and cone-weighted keyboard navigation, with role attributes and assistive announcements.
+section: core
+category: Direct Manipulation & Canvas
+module: connect
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/create-connect
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`connect` ports `@ui-sdk/core`'s `createConnect` and `connectMessage` for node-graph and workflow editors. It tracks a `ConnectDraft` from a source port to a snapped target port or loose pointer coordinates, supports 28 px screen-space proximity snapping (`connectMoved`), cone-weighted arrow-key target picking (`connectKey`), port state roles (`"source"`, `"target"`, `"candidate"`), and assertive screen-reader announcements.
+
+<InstallCommand module="connect" />
+
+## Usage
+
+Represent every port as a `ConnectPort` (`connectPortAt` in canvas units or `connectPort(key, frame(id))` in screen units), filter valid targets with your own rule, and drive pointer drags and keyboard wiring through `connectMoved`, `connectStart`, and `connectKey`:
+
+```contract
+use ConnectDraft, ConnectPort, connectCanStart, connectKey, connectMarks, connectMessage, connectMessageOf, connectMoved, connectPortAt, connectPress, connectRadius, connectRole, connectStart from "@k3th3r/exact-ui-sdk/connect"
+
+shape Wire
+  from: string
+  to: string
+
+component PortGraph
+  props
+    ports: ConnectPort[]
+    outputs: string[]
+    wires: Wire[]
+    onConnect: action
+    onSay: action
+  state draft: option<ConnectDraft> = none
+  state pointer = 0 - 1
+  action say(kind: string, from: string, to: string)
+    onSay(connectMessage(connectMessageOf(kind, from, to), from, to))
+  action down(port: ConnectPort, e: PointerEvent)
+    stopPropagation()
+    let targets = ports.filter(p => p.key != port.key and not outputs.includes(p.key))
+    if e.button == 0 and pointer == 0 - 1 and outputs.includes(port.key) and connectCanStart(port.key, ports, targets)
+      pointer = e.pointerId
+      draft = some(connectPress(port.key, e.clientX, e.clientY))
+      say("start", port.key, "")
+  action moved(e: PointerEvent)
+    match draft
+      case some(d)
+        if e.pointerId == pointer
+          let targets = ports.filter(p => p.key != d.from and not outputs.includes(p.key))
+          let next = connectMoved(d.from, targets, e.clientX, e.clientY, connectRadius())
+          if next.to != d.to and next.to != ""
+            say("target", d.from, next.to)
+          draft = some(next)
+      case none
+        pointer = 0 - 1
+  action lifted(e: PointerEvent)
+    let kept = draft
+    if e.pointerId == pointer
+      pointer = 0 - 1
+      draft = none
+      match kept
+        case some(d)
+          if d.to != ""
+            onConnect(d.from, d.to)
+            say("connect", d.from, d.to)
+        case none
+          pointer = 0 - 1
+  action canceled()
+    pointer = 0 - 1
+    match draft
+      case some(d)
+        draft = none
+        say("cancel", d.from, "")
+      case none
+        draft = none
+  action keyed(port: ConnectPort, k: string, e: KeyboardEvent)
+    let targets = ports.filter(p => p.key != port.key and not outputs.includes(p.key))
+    match draft
+      case some(d)
+        let activeTargets = ports.filter(p => p.key != d.from and not outputs.includes(p.key))
+        let step = connectKey(d, k, ports, activeTargets)
+        if step.prevent
+          preventDefault()
+        if step.commit and d.to != ""
+          draft = none
+          onConnect(d.from, d.to)
+          say("connect", d.from, d.to)
+        else if step.cancel
+          draft = none
+          say("cancel", d.from, "")
+        else if step.to != ""
+          match ports.filter(p => p.key == step.to).at(0)
+            case some(tp)
+              draft = some(ConnectDraft(d, to=tp.key, x=tp.left + tp.width / 2, y=tp.top + tp.height / 2))
+              say("target", d.from, tp.key)
+            case none
+              draft = some(d)
+      case none
+        if (k == "Enter" or k == " ") and outputs.includes(port.key) and connectCanStart(port.key, ports, targets)
+          preventDefault()
+          draft = some(connectStart(port.key, port))
+          say("start", port.key, "")
+  view
+    box position="relative" width=480 height=260 border="1px solid -exact-separator"
+      for marks in [connectMarks(match draft { case some(d) => ports.filter(p => p.key != d.from and not outputs.includes(p.key)).map(p => p.key), case none => [] })] key=0
+        for p in ports key=p.key
+          button p.key position="absolute" left=p.left top=p.top width=p.width height=p.height background-color=(connectRole(draft, p.key, marks) == "target" ? "Highlight" : "-exact-fill") touch-action="none" pointerdown=down(p) pointermove=moved pointerup=lifted pointercancel=canceled key=keyed(p)
+      if draft != none
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+## Key Concepts & Semantics
+
+- **Caller-defined connection rules** — Upstream's `canConnect(from, to)` predicate becomes a filtered `targets: ConnectPort[]` list passed to `connectCanStart`, `connectMoved`, and `connectKey`.
+- **Zoom-invariant snap radius** — `connectRadius()` returns `28` screen pixels. When pairing with [Canvas Viewport](/docs/core/behaviors/viewport), convert pointer positions via `viewportToCanvas` and pass `connectRadius() / view.zoom` so the snap radius stays 28 screen pixels at every zoom level.
+- **Zero-step role styling (`connectRole`)** — Compute `connectMarks(targetKeys)` once above the port list so `connectRole(draft, key, marks)` returns `"source"`, `"target"`, `"candidate"`, or `""` using string search with zero list steps. Keep a separate copy of the draft's `from`/`to` when driving `data-connect` so pointer moves that don't change the target skip re-evaluating port views.
+- **Keyboard & assistive accessibility** — `Enter`/`Space` on an output port starts a connection (`connectStart`); arrows pick the nearest valid target in direction using spatial cone scoring (`connectKey`/`connectPick`); `Enter`/`Space` commits; `Escape` or `Tab` cancels. Announce `connectMessage(connectMessageOf(type, from, to), fromLabel, toLabel)` assertively for `"start"`, `"target"`, `"connect"`, and `"cancel"`.
+- **Scale** — Verified up to **10,000 ports** in any mix of outputs and inputs within Exact's evaluation budget.
+
+<Callout type="note">
+Stop `pointerdown` propagation on ports when embedding inside a pannable [Canvas Viewport](/docs/core/behaviors/viewport) so dragging a wire never pans the canvas.
+</Callout>
+
+## API Reference
+
+<ApiReference module="connect" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createConnect" />

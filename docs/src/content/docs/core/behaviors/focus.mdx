@@ -1,0 +1,68 @@
+---
+title: Focus Recovery
+description: Track which removable part holds focus and move focus predictably to a neighbor or fallback when that part leaves or moves.
+section: core
+category: Focus & Keys
+module: focus
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/create-focus-recovery
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`focus` ports `@ui-sdk/core`'s `createFocusRecovery` and `keepFocus`. When a user deletes a row, dismisses a card, or disables the control currently holding focus, `FocusRecoveryPart` and `focusReplacement` keep keyboard focus from falling back to `document.body`.
+
+<InstallCommand module="focus" />
+
+## Usage
+
+Wrap each removable item in `FocusRecoveryPart` (passing its unique `part` key and the `ids` of its focusable controls). In the removal action, check `focusHeld(recovery, id)` and call `focus(...)` with `focusReplacement(sessions, id)` or a heading fallback:
+
+```contract
+use FocusRecovery, FocusRecoveryPart, focusHeld, focusRecovery, focusReplacement from "@k3th3r/exact-ui-sdk"
+
+component Devices
+  state sessions = ["laptop", "phone", "tablet"]
+  state recovery = focusRecovery()
+  action recovered(next: FocusRecovery)
+    recovery = next
+  action ended(id: string)
+    if focusHeld(recovery, id)
+      match focusReplacement(sessions, id)
+        case some(next)
+          focus(`end-${next}`)
+        case none
+          focus("devices-heading")
+    sessions = sessions.filter(s => s != id)
+  view
+    column
+      text "Devices" id="devices-heading" role="heading" aria-level=2 tabindex=-1
+      for s in sessions key=s
+        FocusRecoveryPart(part=s, ids=[`end-${s}`], onChange=recovered)
+          row
+            text s
+            button `End ${s}` id=`end-${s}` press=ended(s)
+```
+
+## Key Concepts & Semantics
+
+- **Safe inside `for` loops** — `FocusRecoveryPart` owns no tasks, so it renders freely inside `for` over data without hitting Exact's `type-child-resource` restriction.
+- **Replacement order (`focusReplacement`)** — Given the list of keys before removal and the removed key, returns `some(next)` for the item that slides into the same index (or the new last item if the last was removed), and `none` when no items remain.
+- **Preserving focus across moves and disables (`keepFocus`)** — When an action moves an item to another list (remounting its element) or disables a focused control, check `focusHeld(recovery, key)` and call `focus(newId)` in the same action; Exact applies `focus` after the updated view commits.
+- **Renaming a focused part (`focusRekey`)** — If an action renames a part's key while it holds focus, call `focusRekey(recovery, from, to)` so `FocusRecovery` tracks the new key (and call `focus(newControlId)` if the `for` key also changed).
+- **Root re-export** — All `focus` exports are also available directly from `"@k3th3r/exact-ui-sdk"`.
+
+<Callout type="note">
+Because Contract focus handlers only receive the related element's `id`, list every focusable element inside the part in `ids`. Recovery runs inside your removal action (not automatically on external resource refreshes), and WebKit does not emit `focusout` when a focused node is removed, so the holder updates once focus enters another part.
+</Callout>
+
+## API Reference
+
+<ApiReference module="focus" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createFocusRecovery" />
+<VerifiedTests helper="keepFocus" />

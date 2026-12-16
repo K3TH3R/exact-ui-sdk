@@ -1,0 +1,91 @@
+---
+title: Alert Dialog
+description: Ask someone to confirm an important or destructive action before continuing.
+section: components
+category: Overlays & Popups
+module: alert-dialog
+component: alert-dialog
+upstreamUrl: https://ui-sdk.dev/docs/react/components/alert-dialog
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`AlertDialog` renders a native modal `<dialog>` with `role="alertdialog"` for confirmations that interrupt the workflow until the user explicitly confirms or cancels. Open it declaratively with HTML invoker commands (`command="show-modal"` and `commandfor`), with `DialogTrigger`, or imperatively from an action with `showModal(id)`.
+
+<InstallCommand module="alert-dialog" />
+
+## Usage
+
+Pair a trigger button with `AlertDialog` using matching `id` and `commandfor` values. Pass `destructive=true` when confirming an irreversible action such as ending a session or deleting data.
+
+```contract
+use AlertDialog from "@k3th3r/exact-ui-sdk"
+
+component ConfirmationExample
+  state answer = ""
+  action confirm
+    answer = "Applied"
+  action keep
+    answer = "Kept"
+  view
+    column
+      button "Review" commandfor="review" command="show-modal"
+      AlertDialog(id="review", title="Continue?", description="Apply this change?", confirmLabel="Apply", cancelLabel="Cancel", destructive=false, onConfirm=confirm, onCancel=keep)
+      text answer
+```
+
+### Destructive confirmation with Button
+
+```contract
+use AlertDialog, Button from "@k3th3r/exact-ui-sdk"
+
+component SessionRow
+  props
+    onRename: action
+    onAsk: action
+    onEnd: action
+    onKeep: action
+  view
+    row
+      Button(id="rename", label="Rename session", icon="symbol:pencil", command="", commandfor="", disabled=false, pending=false, onPress=onRename)
+      Button(id="end", label="End session", icon="", command="show-modal", commandfor="end-session", disabled=false, pending=false, onPress=onAsk)
+      AlertDialog(id="end-session", title="End this session?", description="That device will need to sign in again.", confirmLabel="End session", cancelLabel="Cancel", destructive=true, onConfirm=onEnd, onCancel=onKeep)
+```
+
+## Key Features & Behavior
+
+- **Safe default focus.** Opening an `AlertDialog` places initial focus on the Cancel button (`<id>-cancel`) rather than the Confirm button (`<id>-confirm`) so an accidental Return or Space cannot confirm a destructive action.
+- **Outside presses ignored.** Pressing the backdrop outside the dialog does not dismiss an `AlertDialog`; users must explicitly press Confirm, Cancel, or Escape.
+- **Post-close callbacks for chaining.** Both `onConfirm` and `onCancel` run only after the dialog has closed and focus has returned to the opener. Confirm never invokes `onCancel`. Because the dialog is already closed when callbacks fire, a caller can immediately update the question and call `showModal(id)` to queue a follow-up confirmation.
+- **Nestable over other dialogs.** An `AlertDialog` can open on top of an existing modal `Dialog` in the top layer without disturbing the outer dialog until dismissed.
+
+<Callout type="warning" title="Close before route transitions">
+  An `AlertDialog` left open when another route mounts remains in the top layer over the new route. Close it before navigating away, and if confirming deletes the opener element, call `focus(targetId)` on a surviving element.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Tab / Shift+Tab", description: "Cycles focus between the Cancel and Confirm action buttons inside the modal dialog without escaping to the background page." },
+  { key: "Escape", description: "Closes the alert dialog, returns focus to the opener, and invokes onCancel." },
+  { key: "Enter / Space", description: "Activates the focused action button (Cancel by default on open)." },
+  { key: "role=\"alertdialog\"", description: "Applied to the native modal dialog with aria-modal=\"true\", named by title and described by description." },
+  { key: "aria-haspopup=\"dialog\"", description: "Exposed on DialogTrigger when used to open the alert dialog." },
+]} />
+
+## API Reference
+
+<ApiReference module="alert-dialog" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="alert-dialog" />
+
+## Verified Tests
+
+<VerifiedTests component="alert-dialog" />

@@ -1,0 +1,58 @@
+---
+import type { NavGroup } from '../lib/navigation';
+import { withBase } from '../lib/url';
+
+export interface Props {
+  groups: NavGroup[];
+  currentPath: string;
+}
+
+const { groups, currentPath } = Astro.props;
+---
+
+<nav aria-label="Documentation navigation" class="flex flex-col gap-7 pb-10">
+  {
+    groups.map((group) => (
+      <div>
+        <div class="mb-2 flex items-center justify-between font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+          {group.href ? (
+            <a
+              href={withBase(group.href)}
+              class="text-muted-foreground no-underline transition-colors hover:text-foreground"
+            >
+              {group.label}
+            </a>
+          ) : (
+            <span>{group.label}</span>
+          )}
+          <span class="text-[10px] opacity-60">{group.items.length}</span>
+        </div>
+        <ul class="m-0 flex list-none flex-col p-0">
+          {group.items.map((item) => {
+            const active = item.path === currentPath;
+            return (
+              <li>
+                <a
+                  href={withBase(item.path)}
+                  aria-current={active ? 'page' : undefined}
+                  class={`flex items-center justify-between gap-2 border-s py-1.5 ps-3 text-sm no-underline transition-colors outline-none focus-visible:outline-2 focus-visible:outline-blue ${
+                    active
+                      ? 'border-foreground font-medium text-foreground'
+                      : 'border-foreground/10 text-subtle hover:border-foreground/35 hover:text-foreground'
+                  }`}
+                >
+                  <span class="truncate">{item.title}</span>
+                  {item.badge && (
+                    <span class="shrink-0 border border-border bg-canvas px-1 py-0.5 font-mono text-[9px] tracking-[0.04em] text-subtle uppercase">
+                      {item.badge}
+                    </span>
+                  )}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    ))
+  }
+</nav>

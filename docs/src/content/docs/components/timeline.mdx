@@ -1,0 +1,63 @@
+---
+title: Timeline
+description: "Present events in order and mark the current step in a process."
+section: components
+category: Feedback, Media & Data
+module: timeline
+component: timeline
+upstreamUrl: https://ui-sdk.dev/docs/react/components/timeline
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Timeline` renders a labeled list of `TimelineEvent` records. Each event combines a title, time, description, status marker, and optional link. `TimelineFeed` gives the same records feed navigation for a growing history.
+
+<InstallCommand module="timeline" />
+
+## Usage
+
+Model the shipment as three steps. Give the current step a tracking link and leave the other link fields empty.
+
+```contract
+use Timeline, TimelineEvent from "@k3th3r/exact-ui-sdk/timeline"
+
+component OrderHistory
+  view
+    Timeline(id="orders", label="Order history", events=[TimelineEvent(value="placed", title="Order placed", time="Nov 1", description="We received your order.", status="complete", linkLabel="", linkHref=""), TimelineEvent(value="shipped", title="Shipped", time="Nov 3", description="On its way with the carrier.", status="current", linkLabel="Track package", linkHref="/orders/1042/tracking"), TimelineEvent(value="delivered", title="Delivered", time="Nov 5", description="Expected by Thursday.", status="upcoming", linkLabel="", linkHref="")], orientation="vertical", direction="ltr", loop=true)
+```
+
+## Key Features & Behavior
+
+- **Describe progress.** Set `status` to `complete`, `current`, `upcoming` or an empty string. The component draws connectors between events and updates them as the list changes.
+- **Lay out the sequence.** The vertical layout stacks events. A horizontal timeline scrolls sideways when its events no longer fit. Set `direction` to match the reading order.
+- **Load more events.** `TimelineFeed` exposes each entry as an article. Set `busy` while appending records so assistive technology can tell when the feed is updating.
+
+<Callout>
+  Give events stable, distinct `value` strings. To focus the shipment event from another action, call `focus("orders-item-shipped")`.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "List", description: "A list item uses its title as its name and its time and description as supporting text. The current item has aria-current=\"step\". Markers and connectors are hidden from assistive technology." },
+  { key: "Tab", description: "Tab enters on the current event or the first one, then returns to the last focused event. Tab can also reach the link inside it." },
+  { key: "Arrow keys", description: "Up and Down move vertically. Left and Right move horizontally and reverse in RTL. Home and End reach the edges. Set loop to wrap." },
+  { key: "Page Up / Down", description: "In a feed, Page Up and Page Down move to the previous or next article even from a link inside it. These keys stop at the ends. The feed exposes aria-busy." },
+]} />
+
+## API Reference
+
+<ApiReference module="timeline" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="timeline" />
+
+## Verified Tests
+
+<VerifiedTests component="timeline" />

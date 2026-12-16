@@ -1,0 +1,82 @@
+---
+title: Token Input
+description: "Edit text and inline references together, with optional suggestions for inserting tokens."
+section: components
+category: Selection & Pickers
+module: token-input
+component: token-input
+upstreamUrl: https://ui-sdk.dev/docs/react/components/token-input
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`TokenInput` uses Exact’s Markdown editor to keep files, mentions, and skills alongside ordinary text. The value is a string, but the caret crosses a token such as `[@a.ts](file:src/a.ts)` as a single unit.
+
+<InstallCommand module="token-input" />
+
+## Usage
+
+The prompt and note share a controlled string. The prompt adds a menu for `@` files and `/` skills. The draft keeps its own text starting at `defaultValue`.
+
+```contract
+use TokenInput, TokenInputMenu, TokenTrigger, UncontrolledTokenInput from "@k3th3r/exact-ui-sdk/token-input"
+use TriggerMenuItem, TriggerRule from "@k3th3r/exact-ui-sdk/trigger-menu"
+
+component Composer
+  state prompt = "Summarize [@a.ts](file:src/a.ts) please"
+  state sent = ""
+  state picked = ""
+  state shown = false
+  action changed(next: string, reason: string)
+    prompt = next
+  action send(text: string)
+    sent = text
+  action chose(value: string)
+    picked = value
+  action queried(query: string)
+    picked = ""
+  action opened(open: bool)
+    shown = open
+  view
+    column gap=16
+      TokenInputMenu(id="prompt", label="Prompt", placeholder="Ask anything", value=prompt, triggers=[TokenTrigger(rule=TriggerRule(char="@", boundary="word", spaces=0, maxLength=50, filter="contains"), type="file"), TokenTrigger(rule=TriggerRule(char="/", boundary="start", spaces=0, maxLength=50, filter="contains"), type="skill")], items=[TriggerMenuItem(value="src/a.ts", label="a.ts", keywords=[], disabled=false, group="", trigger="@"), TriggerMenuItem(value="search", label="search", keywords=[], disabled=false, group="", trigger="/")], groups=[], autoHighlight=true, loop=true, empty="", tokenDeletion="whole", submitShortcut="enter", disabled=false, readOnly=false, onValueChange=changed, onSubmit=send, onSelect=chose, onQueryChange=queried, onOpenChange=opened)
+      TokenInput(id="note", label="Note", placeholder="", value=prompt, submitShortcut="mod+enter", disabled=false, readOnly=false, onValueChange=changed, onSubmit=send)
+      UncontrolledTokenInput(id="draft", label="Draft", placeholder="", defaultValue="Explain [@routes.ts](file:src/routes.ts)", submitShortcut="enter", disabled=false, readOnly=false, onValueChange=changed, onSubmit=send)
+```
+
+## Key Features & Behavior
+
+- **Read and write tokens.** `tokenInputFormat(type, value, label)` encodes one token. `tokenInputFromText` parses the string into pieces, `tokenInputToText` writes them back, and `tokenInputToLabel` gives the readable text.
+- **Track the edit.** `onValueChange(text, reason)` distinguishes typing, paste, drop, cut, undo, redo, and a menu choice. An edit that leaves the value unchanged emits nothing.
+- **Choose from suggestions.** `TokenInputMenu` pairs a `TriggerRule` with the token type in `TokenTrigger`. Choosing an item calls `onSelect` and replaces the query with the encoded token and a space. The change reason is `item-press`.
+
+<Callout>
+  Use the encoded string when saving a draft. The display label alone loses the file path or other value behind each token.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Textbox", description: "The visible label names a multiline textbox. The suggestion popup is a listbox with a selected option. aria-activedescendant identifies the keyboard highlight while focus remains in the editor." },
+  { key: "← / →", description: "Left and Right cross a token in one press. A caret can sit between adjacent tokens." },
+  { key: "Backspace / Delete", description: "The editor removes a neighboring token as a unit. TokenInputMenu also offers select for two-step deletion and revert to turn the token back into trigger text." },
+  { key: "Enter / Tab", description: "Enter or Tab accepts a highlighted suggestion. Escape closes the list and keeps the text." },
+  { key: "Submit", description: "With the enter shortcut, Enter submits and Shift+Enter adds a line. With mod+enter, Control+Enter or Command+Enter submits. Composition temporarily suppresses submission." },
+]} />
+
+## API Reference
+
+<ApiReference module="token-input" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="token-input" />
+
+## Verified Tests
+
+<VerifiedTests component="token-input" />

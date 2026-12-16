@@ -1,0 +1,115 @@
+---
+title: Input History
+description: Terminal- and chat-style ArrowUp/ArrowDown message recall with draft preservation, wrapped-line edge checks, and keyed entry tracking.
+section: core
+category: Focus & Keys
+module: input-history
+upstreamUrl: https://ui-sdk.dev/docs/core/text#bring-back-earlier-messages
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`input-history` ports `@ui-sdk/core`'s `createInputHistory`. Pressing `ArrowUp` at the top edge of an input or textarea recalls earlier entries, `ArrowDown` steps forward again, and stepping past the newest entry restores the unsent draft.
+
+<InstallCommand module="input-history" />
+
+## Usage
+
+### Multi-line Composer with Wrapped-Line Edge Detection
+
+Track `selectionStart`/`selectionEnd` from `input` and `selectionchange`, compare `rangeFrame` positions so wrapped first/last lines are detected accurately, and pass the result to `inputHistoryKey`:
+
+```contract
+use createInputHistory, inputHistoryKey, inputHistoryTextareaEdge from "@k3th3r/exact-ui-sdk/input-history"
+
+component Composer
+  props
+    sent: string[]
+    onSend: action
+  state draft = ""
+  state history = createInputHistory()
+  state start = 0
+  state end = 0
+  action edited(next: string, e: InputEvent)
+    draft = next
+    start = e.selectionStart
+    end = e.selectionEnd
+  action selected(e: InputEvent)
+    start = e.selectionStart
+    end = e.selectionEnd
+  action keyed(k: string, e: KeyboardEvent)
+    let edge = k == "ArrowUp" ? 0 : draft.length
+    let step = inputHistoryKey(history, sent, [], draft, k, e, false, inputHistoryTextareaEdge(k == "ArrowUp", draft, start, end, rangeFrame("composer", start, start).y == rangeFrame("composer", edge, edge).y))
+    history = step.history
+    if step.moved
+      preventDefault()
+      draft = step.value
+      setSelectionRange("composer", step.value.length, step.value.length)
+    else if k == "Enter" and not e.shiftKey and not e.isComposing
+      preventDefault()
+      onSend(draft)
+      draft = ""
+  view
+    textarea id="composer" aria-label="Message" value=draft input=edited selectionchange=selected key=keyed
+```
+
+### Recalling Structured Entries (Tokens)
+
+Because Contract has no generic type parameters, encode structured entries as delimited text (e.g. joined with `"\u{1f}"`) and decode `step.value` when `step.moved` is `true`:
+
+```contract
+use createInputHistory, inputHistoryKey, inputHistoryReset from "@k3th3r/exact-ui-sdk/input-history"
+
+fn tokensText(tokens: string[]): string = tokens.join("\u{1f}")
+fn tokensOf(text: string): string[] = text == "" ? [] : text.split("\u{1f}")
+
+component Recipients
+  props
+    sent: string[][]
+  state tokens: string[] = []
+  state typing = ""
+  state history = createInputHistory()
+  action edited(next: string)
+    typing = next
+  action keyed(k: string, e: KeyboardEvent)
+    let step = inputHistoryKey(history, sent.map(t => tokensText(t)), [], tokensText(tokens), k, e, false, typing == "")
+    history = step.history
+    if step.moved
+      preventDefault()
+      tokens = tokensOf(step.value)
+    else if k == "Enter" and not e.isComposing and typing.trim() != ""
+      preventDefault()
+      tokens = tokens.concat([typing.trim()])
+      typing = ""
+  action restart()
+    history = inputHistoryReset(sent.map(t => tokensText(t)), [])
+  view
+    column gap=4
+      row gap=4 flex-wrap="wrap" testId="recipients-tokens"
+        for t, i in tokens key=i
+          text t padding=4 background-color="-exact-fill"
+      input aria-label="Recipient" testId="recipients" value=typing input=edited key=keyed
+      button "Start over" testId="recipients-reset" press=restart
+```
+
+## Key Concepts & Semantics
+
+- **Always store `step.history`** — Even when `step.moved` is `false`, `step.history` synchronizes the history cursor with any updated `entries`. If your caller refuses a recalled value, store `step.synced` instead so the history stays synced without advancing.
+- **Stable recall with `keys`** — Pass parallel entry IDs in `keys` so live edits or newly arriving messages keep the user's recall position anchored on the same entry. Tested up to 10,000 keyed entries within Exact's evaluation budget.
+- **Single-line vs. multi-line edge checks** — Use `inputHistoryRecallable(type)` for single-line inputs (enables recall for `"text"`, `"search"`, `"url"`, `"tel"` while leaving `"number"` arrows untouched) and `inputHistoryTextareaEdge` for textareas.
+- **IME & popup blocking** — Pass `blocked=true` when the field is read-only or an attached suggestion popup owns the arrow keys. `inputHistoryKey` automatically ignores keys while `e.isComposing` is `true` or modifiers are held; use `inputHistoryKeyWith` when passing modifier/composing booleans directly.
+
+<Callout type="note">
+Fields using `selectionchange` (like the wrapped-line `Composer` above) must live on client-rendered routes, since Exact's server renderer refuses pages containing `selectionchange` handlers.
+</Callout>
+
+## API Reference
+
+<ApiReference module="input-history" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createInputHistory" />

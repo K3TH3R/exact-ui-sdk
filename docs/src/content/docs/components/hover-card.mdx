@@ -1,0 +1,78 @@
+---
+title: Hover Card
+description: Preview a link's destination in a top-layer card on pointer hover or keyboard focus without interfering with normal navigation.
+section: components
+category: Overlays & Popups
+module: hover-card
+component: hover-card
+upstreamUrl: https://ui-sdk.dev/docs/react/components/hover-card
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`HoverCard` renders a standard link (`href`) alongside a top-layer `popover="manual"` preview card that opens after `delay` ms of pointer hover or keyboard focus and closes after `closeDelay` ms once both the link and card lose pointer and focus. Coordinate one or more hover cards on a page through a shared `HoverCards` record and a single `HoverCardGroup`.
+
+<InstallCommand module="hover-card" />
+
+## Usage
+
+Create shared state with `hoverCards()`, mount one `HoverCardGroup` to run open/close timers, and call `hoverCardOutside(cards)` on your container's `pointerdown` to dismiss on outside presses.
+
+```contract
+use HoverCard, HoverCardGroup, HoverCards, hoverCardOutside, hoverCards from "@k3th3r/exact-ui-sdk/hover-card"
+
+component Feed
+  state cards = hoverCards()
+  action changed(next: HoverCards)
+    cards = next
+  action pressed
+    cards = hoverCardOutside(cards)
+  view
+    column pointerdown=pressed gap=8
+      HoverCardGroup(hoverCards=cards, onChange=changed)
+      HoverCard(id="ada", label="@ada", href="#ada-page", hoverCards=cards, side="bottom", align="center", sideOffset=4, delay=600, closeDelay=300, disabled=false, onChange=changed)
+        text "Ada Lovelace" role="paragraph" font-weight=700
+        text "Wrote the first program for the Analytical Engine." role="paragraph"
+        link id="ada-profile" href="#ada-profile-page"
+          text "View profile"
+      text "Ada Lovelace wrote the first program." id="ada-page" role="paragraph"
+      text "Ada's profile" id="ada-profile-page" role="paragraph"
+```
+
+## Key Features & Behavior
+
+- **Unaltered link navigation.** The trigger stays a plain link with no popup ARIA attributes; clicking, tapping, or pressing Enter follows `href` normally. On touch devices, tapping the link follows it directly without opening the card and suppresses synthetic hover events for one second afterward.
+- **Safe pointer travel and interactive cards.** Moving the pointer from the link into the card cancels the close timer so users can read or click links inside the preview card. Focus staying inside the card keeps it open regardless of pointer position.
+- **Natural Tab order in the top layer.** Because the `popover="manual"` card opens anchored to its trigger, Tab from an open link enters the card's interactive controls, Shift+Tab from the first control returns to the link, and Tab past the last control moves on and closes the card.
+- **Coordinated single-open group.** Sharing one `HoverCards` value across multiple `HoverCard` instances ensures only one card is open at a time and centralizes timers inside `HoverCardGroup`.
+
+<Callout type="tip" title="Recommended hover delays">
+  Upstream defaults are `delay=600` and `closeDelay=300`. Use shorter delays only when previews are the primary interaction; avoid `delay=0` on dense feeds where moving the cursor across links would cause distracting popups.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Tab / Shift+Tab", description: "Focuses the link (opening the card after delay ms), steps from an open link into the card's focusable elements, and closes the card once focus moves past it." },
+  { key: "Enter", description: "Follows the link's href immediately without waiting for the card." },
+  { key: "Escape", description: "Closes the open card from the link, inside the card, or the page—returning focus to the link if focus was inside the card (ignored while typing in an external text field)." },
+  { key: "popover=\"manual\"", description: "Card renders in the top layer hidden from the accessibility tree while closed and carries no overriding role so inner headings, paragraphs, and links read naturally." },
+  { key: "disabled", description: "Prevents the card from opening on hover or focus while keeping the link fully navigable." },
+]} />
+
+## API Reference
+
+<ApiReference module="hover-card" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="hover-card" />
+
+## Verified Tests
+
+<VerifiedTests component="hover-card" />

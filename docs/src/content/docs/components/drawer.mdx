@@ -1,0 +1,77 @@
+---
+title: Drawer
+description: A modal sheet anchored to any screen edge that users can drag to resize across snap points or swipe to dismiss.
+section: components
+category: Overlays & Popups
+module: drawer
+component: drawer
+upstreamUrl: https://ui-sdk.dev/docs/react/components/drawer
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Drawer` presents a native modal `<dialog>` as an edge-anchored sheet (`bottom`, `top`, `left`, or `right`) that enters with a spring and supports pointer/touch drag dismissal. `SnapDrawer` extends `Drawer` with multi-stop `snapPoints` (fractions or lengths) and a keyboard-operable resize handle, backed by pure geometry helpers (`drawerResolve`, `drawerConstrain`, `drawerRelease`, `drawerDragAt`, `drawerDragTo`, `drawerStep`, `drawerHandleKey`, `drawerRefusal`).
+
+<InstallCommand module="drawer" />
+
+## Usage
+
+Open and close `Drawer` or `SnapDrawer` using `DialogTrigger` and `DialogClose` from `@k3th3r/exact-ui-sdk/dialog` (or `showModal(id)` / `close(id)`).
+
+```contract
+use DialogClose, DialogTrigger from "@k3th3r/exact-ui-sdk/dialog"
+use Drawer, SnapDrawer from "@k3th3r/exact-ui-sdk/drawer"
+
+component Goals
+  props
+    onSave: action
+    onClosed: action
+    onPlace: action
+    onRefused: action
+  view
+    column gap=8
+      DialogTrigger(id="goal-trigger", dialog="goal", label="Move goal")
+      Drawer(id="goal", title="Move goal", description="Set your daily activity goal.", side="bottom", dismissible=true, closeOnOutsidePress=true, onClose=onClosed, onDismissAttempt=onRefused)
+        button "Submit" press=onSave
+        DialogClose(id="goal-cancel", dialog="goal", label="Cancel")
+      DialogTrigger(id="place-trigger", dialog="place", label="Find a place")
+      SnapDrawer(id="place", title="Find a place", description="", side="bottom", snapPoints=["0.25", "0.5", "1"], defaultSnapPoint="", handle="Resize", dismissible=true, closeOnOutsidePress=true, onClose=onClosed, onSnapPointChange=onPlace, onDismissAttempt=onRefused)
+        text "Nearby" role="heading" aria-level=3
+```
+
+## Key Features & Behavior
+
+- **Edge anchoring with scroll containment.** Bottom/top drawers span the viewport width and size to content up to viewport height minus 48 px; left/right drawers span viewport height at `min(20rem, 100% - 48px)`. The clipping dialog container leaves page scroll untouched and prevents wheel/touch scroll on the backdrop or title from bleeding into the page behind it.
+- **Axis-aware drag gestures.** Dragging begins once movement crosses slop (4 px mouse, 8 px touch/pen) along the drawer's axis via Exact's `pan`, leaving perpendicular gestures to the page and swallowing the trailing click after a drag so buttons inside do not misfire.
+- **Snap points and non-dismissible refusal.** `SnapDrawer` resolves fractional or pixel `snapPoints`, reports settled stops via `onSnapPointChange`, and lets keyboard users step between snap points on the resize handle. When `dismissible=false`, drags past the dismiss edge resist with rubber-band physics and invoke `onDismissAttempt`.
+- **Non-scrolling initial focus.** Opening focuses the drawer's backdrop (`<id>-backdrop`, focusable without being a Tab stop) rather than the first control so rising animations never force the browser to scroll the page; the first Tab moves straight to the first inner control.
+
+<Callout type="note" title="Outside presses vs. drags">
+  When `closeOnOutsidePress=true`, only a primary press that starts and ends on the backdrop within 8 px closes the drawer. Dragging across the backdrop or ending a press on the drawer panel keeps it open.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Tab / Shift+Tab", description: "Moves focus into the drawer's controls from the initial backdrop focus and cycles cleanly inside the modal dialog." },
+  { key: "Escape", description: "Closes the drawer and calls onClose (or calls onDismissAttempt when dismissible is false)." },
+  { key: "Arrow keys / Home / End (SnapDrawer handle)", description: "Steps the SnapDrawer between snapPoints along the drawer's axis (and dismisses when dismissible is true and stepping past the smallest stop)." },
+  { key: "role=\"dialog\" + aria-modal=\"true\"", description: "Native modal dialog named by title and described by description, removing background page content from the accessibility tree while open." },
+]} />
+
+## API Reference
+
+<ApiReference module="drawer" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="drawer" />
+
+## Verified Tests
+
+<VerifiedTests component="drawer" />

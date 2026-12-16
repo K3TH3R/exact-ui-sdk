@@ -1,0 +1,67 @@
+---
+title: Select
+description: "Choose a single value from a native platform picker."
+section: components
+category: Selection & Pickers
+module: select
+component: select
+upstreamUrl: https://ui-sdk.dev/docs/react/components/select
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Select` uses Exact’s native `select` and a visible label. The host supplies the picker, so the popup, keyboard shortcuts, and touch interaction follow the platform.
+
+<InstallCommand module="select" />
+
+## Usage
+
+Pass one `SelectOption` per role. Start with an empty value to show the placeholder until a choice is made.
+
+```contract
+use Select, SelectOption from "@k3th3r/exact-ui-sdk"
+
+component InviteRole
+  props
+    role: string
+    error: string
+    onRole: action
+  view
+    Select(id="invite-role", label="Role", hint="Owners can manage members.", error=error, placeholder="Choose a role", value=role, options=[SelectOption(value="member", label="Member", disabled=false), SelectOption(value="admin", label="Admin", disabled=false), SelectOption(value="owner", label="Owner", disabled=false)], disabled=false, onChange=onRole)
+```
+
+## Key Features & Behavior
+
+- **Represent an empty choice.** While `value=""`, the placeholder appears as a disabled first option. It disappears after a selection. Reset the value to the empty string to bring it back.
+- **Handle changes.** `onChange` reports the selected option’s value. Use distinct, nonempty strings for the options and update the bound value on a choice.
+- **Describe validation.** A nonempty `error` marks the picker invalid and joins `hint` in its accessible description. A disabled option remains visible and can still be displayed if assigned by the caller.
+
+<Callout>
+  Exact keeps the native selection until the bound `value` changes. Leaving the previous value untouched in `onChange` will not immediately undo a choice in the picker.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Combobox", description: "The native control exposes combobox semantics on the web. aria-labelledby connects the visible label, and aria-describedby references the hint and error." },
+  { key: "Tab", description: "Pressing the label focuses an enabled select without opening it. Tab reaches the native control." },
+  { key: "Space / Alt+↓", description: "In Chromium, Space or Alt+ArrowDown opens the list. Arrows, Home, End and typing move the highlight. Enter accepts the highlighted option." },
+  { key: "Escape", description: "Escape closes the list. Whether a moved highlight commits on dismissal depends on the platform." },
+]} />
+
+## API Reference
+
+<ApiReference module="select" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="select" />
+
+## Verified Tests
+
+<VerifiedTests component="select" />

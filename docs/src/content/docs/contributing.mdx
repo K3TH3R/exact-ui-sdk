@@ -1,0 +1,58 @@
+---
+title: Contributing
+description: Set up the pinned Exact checkout, verify a component and document the scope of its upstream parity.
+section: get-started
+category: Get Started
+order: 4
+---
+
+Start with one observable behavior. For example, if a dialog closes on Escape, record where focus should land and which callback should run. That gives the change a test and a precise compatibility claim.
+
+## Set up the SDK repository
+
+Install Git, Node.js 22 or newer, Bun, Rust with Cargo, and the system dependencies for Playwright's Chromium and WebKit browsers. Run these commands in the [SDK checkout](https://github.com/K3TH3R/exact-ui-sdk).
+
+```bash
+npm install --no-package-lock
+npm run exact:setup
+(cd .exact/checkout && bunx playwright-core install chromium webkit)
+npm run catalog:check
+```
+
+`exact:setup` uses the revision in `compatibility.json` and installs Exact's locked dependencies. The web harness checks the revision before building fixtures. The catalog check runs without a browser.
+
+## Reproduce the behavior
+
+Start with the affected fixture, then run the wider suite. Each fixture pairs a small app with authored steps in `app.test.contract` and, where needed, browser checks in `app.ax.mjs`.
+
+```bash
+EXACT=.exact/checkout bun test-web.mjs --fixture test/button
+EXACT=.exact/checkout npm run test:web
+```
+
+For helper changes, run the property tests. For interactive changes, check the Bombadil specifications and exercise the affected fixture.
+
+```bash
+npm run bombadil:check
+EXACT=.exact/checkout npm run test:pbt
+EXACT=.exact/checkout npm run fuzz:ui -- --fixture test/dialog --time 15s
+```
+
+See [Testing and fuzzing](/docs/guides/testing-and-fuzzing) for filtering, upstream corpora and reproducing failures.
+
+## Record the scope of parity
+
+1. Read the upstream component and tests at UI SDK `0.1.0-beta.25`, revision `21c25165`. Identify the supported inputs and what Exact can observe on the target host.
+2. Add a regression test. Check focus, accessible names and keyboard behavior alongside the visible result. For a pure transition, compare it with the matching upstream corpus.
+3. Use `-exact-system-gray` for the boundary of a typed or toggled control. Reserve `-exact-separator` for dividers and panel edges. The catalog check rejects faint separator borders on inputs and textareas.
+4. Update the example and the component's `Not implemented` list in `README.md`. Record coverage in `compatibility.json`. Check [Exact requests](/docs/compatibility/exact-requests) before adding a workaround for a platform gap.
+
+Regenerate the catalog after changing examples, README content or compatibility data, then inspect the diff and verify it.
+
+```bash
+npm run catalog:update
+npm run catalog:check
+git diff --stat
+```
+
+In the pull request, state which hosts and fixtures you ran. A passing web fixture establishes web behavior only.

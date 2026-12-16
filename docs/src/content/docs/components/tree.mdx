@@ -1,0 +1,71 @@
+---
+title: Tree
+description: "Browse and select items in an expandable hierarchy with optional checkboxes."
+section: components
+category: Feedback, Media & Data
+module: tree
+component: tree
+upstreamUrl: https://ui-sdk.dev/docs/react/components/tree
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Tree` renders a flat Contract array as a hierarchy. List each parent before its children, starting at `level=1`. The next deeper row makes its predecessor a branch, so the example infers that `src` contains `index.ts`.
+
+<InstallCommand module="tree" />
+
+## Usage
+
+Keep the expanded and selected values in separate arrays. Even in single-selection mode, the selected value is an array containing at most one item.
+
+```contract
+use Tree, TreeItem from "@k3th3r/exact-ui-sdk"
+
+component Files
+  props
+    open: string[]
+    chosen: string[]
+    onOpen: action
+    onChoose: action
+    onOpenFile: action
+  view
+    Tree(id="files", label="Files", items=[TreeItem(value="src", label="src", level=1, branch=false, disabled=false, href=""), TreeItem(value="index.ts", label="index.ts", level=2, branch=false, disabled=false, href=""), TreeItem(value="README.md", label="README.md", level=1, branch=false, disabled=false, href="")], mode="single", value=chosen, expanded=open, checkable=false, checked=[], checkStrategy="leaf", activation="manual", expandOnPress=true, current="", disabled=false, focusableWhenDisabled=true, direction="ltr", onValueChange=onChoose, onExpandedChange=onOpen, onCheckedChange=onChoose, onAction=onOpenFile)
+```
+
+## Key Features & Behavior
+
+- **Build the outline.** Increase the level by at most one between adjacent items. Set `branch=true` to show an expandable item before its children arrive. `visibleTreeRows` computes which rows have all their ancestors open.
+- **Separate interaction states.** `mode` can be `none`, `single` or `multiple`. Control `value`, `expanded` and `checked` independently. `onAction` reports activation, while pressing a branch indicator changes expansion alone.
+- **Check a subtree.** With `checkable`, `checkStrategy` determines the stored set. Choose `leaf` for checked leaves, `trunk` for outermost fully checked items, `branch` for every fully checked item, or `independent` to check items individually.
+
+<Callout>
+  To reveal a file from outside the tree, add its `treeAncestors` to `expanded` before focusing the item. If your own action collapses the focused item’s parent, move focus back to that parent.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Tree items", description: "Each treeitem reports aria-level, aria-posinset and aria-setsize. Branches expose aria-expanded. Selection uses aria-selected, while a partially checked branch uses aria-checked=\"mixed\"." },
+  { key: "Tab", description: "Tab returns to the last visible focused item. Otherwise it prefers an enabled current or selected item, then the first enabled item." },
+  { key: "↑ / ↓", description: "Up and Down move through visible items. Home and End reach the edges. Typing searches visible labels." },
+  { key: "← / →", description: "Right expands a branch or moves to its first child. Left collapses or moves to the parent. RTL reverses these keys. Alt applies expansion or collapse to the subtree. The asterisk expands sibling branches." },
+  { key: "Enter / Space", description: "Enter activates an item and can toggle its branch with expandOnPress. Space checks an item in a checkable tree or toggles a multiple selection." },
+  { key: "Selection", description: "In multiple mode, Shift extends a range. Control+A or Command+A selects all enabled visible rows or clears them when all are selected." },
+]} />
+
+## API Reference
+
+<ApiReference module="tree" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="tree" />
+
+## Verified Tests
+
+<VerifiedTests component="tree" />

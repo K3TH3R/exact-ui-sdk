@@ -1,0 +1,503 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { apiData, compatibilityData, getMeta } from '../lib/data';
+import { withBase } from '../lib/url';
+
+const meta = getMeta();
+const fmt = (n: number) => n.toLocaleString('en-US');
+
+const showcaseSlugs = [
+  { slug: 'accordion', name: 'Accordion', category: 'Disclosure' },
+  { slug: 'dialog', name: 'Dialog', category: 'Overlay' },
+  { slug: 'combobox', name: 'Combobox', category: 'Selection' },
+  { slug: 'command', name: 'Command', category: 'Palette' },
+  { slug: 'calendar', name: 'Calendar', category: 'Date' },
+  { slug: 'color-picker', name: 'Color Picker', category: 'Color' },
+  { slug: 'date-picker', name: 'Date Picker', category: 'Date' },
+  { slug: 'drawer', name: 'Drawer', category: 'Overlay' },
+  { slug: 'resizable', name: 'Resizable', category: 'Layout' },
+  { slug: 'select', name: 'Select', category: 'Selection' },
+  { slug: 'tabs', name: 'Tabs', category: 'Navigation' },
+  { slug: 'toast', name: 'Toast', category: 'Feedback' },
+  { slug: 'tree', name: 'Tree', category: 'Collection' },
+  { slug: 'waterfall', name: 'Waterfall', category: 'Layout' },
+  { slug: 'slider', name: 'Slider', category: 'Input' },
+] as const;
+
+const showcaseItems = showcaseSlugs.map((item) => {
+  const compat = compatibilityData.components[item.slug];
+  const api = apiData[item.slug];
+  return {
+    ...item,
+    tests: compat?.tests.length ?? 0,
+    exportsCount: api?.exports.length ?? 0,
+    status: compat?.status ?? 'contract',
+  };
+});
+
+const behaviorCategories = [
+  {
+    index: '01',
+    title: 'Focus & Roving',
+    modules: 'roving, focus, grid-focus, spatial',
+    summary:
+      'Single tab-stop roving focus, 2D grid navigation, spatial nearest-neighbor movement, and focus restoration.',
+  },
+  {
+    index: '02',
+    title: 'Selection & Ranges',
+    modules: 'selection, cell-range, lasso, spans',
+    summary:
+      'Single, multi, shift-range, rectangular cell-block, and lasso selection models with anchor tracking.',
+  },
+  {
+    index: '03',
+    title: 'Pointer & Drag',
+    modules: 'drag, move, resize, reorder, tree-reorder',
+    summary:
+      'Pointer drag lifecycles, list & tree reordering, edge resizing, and cross-list item transfer.',
+  },
+  {
+    index: '04',
+    title: 'Gestures & Motion',
+    modules: 'gesture, hold, swipe-actions, auto-scroll',
+    summary:
+      'Velocity fitting, spring projection, rubber-banding, swipe-to-reveal rows, and press-and-hold repeaters.',
+  },
+  {
+    index: '05',
+    title: 'Canvas & Timelines',
+    modules: 'area, connect, timeline, viewport',
+    summary:
+      '2D point pads, port-to-port connections, track span editing, and pan/zoom viewport transforms.',
+  },
+  {
+    index: '06',
+    title: 'Search & Input',
+    modules: 'typeahead, text-match, input-hints, input-history',
+    summary:
+      'Typeahead item matching, ranked substring highlighting, keyboard hint mapping, and prompt history recall.',
+  },
+  {
+    index: '07',
+    title: 'Date, Locale & Number',
+    modules: 'date, locale, number, async-options',
+    summary:
+      'Calendar math, locale & writing direction resolution, numeric stepping/formatting, and async option loaders.',
+  },
+  {
+    index: '08',
+    title: 'Color & Image Math',
+    modules: 'color-math, image',
+    summary:
+      'Perceptual color space conversions, channel clamping, contrast math, and aspect-locked image crop geometry.',
+  },
+  {
+    index: '09',
+    title: 'State & History',
+    modules: 'change, history, undo, preferences',
+    summary:
+      'Cancelable change notifications, bounded undo/redo stacks, and persistent preference storage.',
+  },
+  {
+    index: '10',
+    title: 'Accessibility & Shortcuts',
+    modules: 'announce, attrs, shortcuts, tree-collection',
+    summary:
+      'Polite/assertive live region queuing, ARIA attribute composition, chorded shortcuts, and flat tree indexing.',
+  },
+] as const;
+
+const heroContractSample = `use Select, SelectOption from "@k3th3r/exact-ui-sdk/select"
+
+component RuntimePicker
+  state target: string = "ios"
+  derive options: SelectOption[] = [
+    SelectOption(value="ios", label="Expo Exact · iOS", disabled=false),
+    SelectOption(value="android", label="Expo Exact · Android", disabled=false),
+    SelectOption(value="web", label="Expo Exact · Web", disabled=false)
+  ]
+  action setTarget(next: string)
+    target = next
+  view
+    Select(
+      id="runtime",
+      label="Target runtime",
+      hint="Compiles from one Contract source.",
+      error="",
+      placeholder="Choose a platform",
+      value=target,
+      options=options,
+      disabled=false,
+      onChange=setTarget
+    )`;
+---
+
+<BaseLayout
+  description="UI SDK behaviors and accessible components, compiled natively in Expo Exact."
+>
+  <main data-width="wide" class="container flex-1 pt-6 pb-24 sm:pt-10">
+    {/* Hero H1 */}
+    <h1 class="text-5xl leading-none font-[450] tracking-[-0.045em] text-balance sm:text-6xl sm:leading-[1.08] lg:max-w-[14em] lg:text-7xl xl:text-8xl xl:leading-[1.02]">
+      UI SDK behaviors and accessible components, compiled natively in Expo Exact.
+    </h1>
+
+    {/* 2-col Manifesto + Blueprint Code Poster */}
+    <div class="mt-8 grid grid-cols-1 gap-3 sm:mt-10 lg:grid-cols-[4fr_5fr] lg:gap-4">
+      <section class="relative flex min-w-0 flex-col justify-between gap-8 border border-frame bg-[oklch(0.965_0_0)] p-6 text-foreground dark:bg-[oklch(0.2_0_0)] sm:p-8 lg:min-h-[34rem] lg:p-10">
+        <p class="-ms-[0.04em] font-mono text-[clamp(2rem,6vw,4.5rem)] leading-[0.88] font-[450] tracking-[-0.05em]">
+          /exact-ui-sdk
+        </p>
+        <div class="flex max-w-[44rem] min-w-0 flex-col items-start gap-4 text-lg leading-[1.55] tracking-[-0.015em] text-pretty text-foreground/90 sm:text-xl [&_code]:border [&_code]:border-foreground/20 [&_code]:bg-background/60 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.8em] [&_code]:whitespace-nowrap">
+          <p class="text-xl leading-[1.4] tracking-[-0.02em] text-foreground sm:text-2xl">
+            Every interaction in Vercel’s UI SDK — roving focus, selection,
+            typeahead, gestures, overlays, and 55 accessible components —
+            authored directly in Contract.
+          </p>
+          <p>
+            Import complete primitives like <code>Dialog</code>,{' '}
+            <code>Combobox</code>, and <code>Calendar</code>, or compose
+            low-level behavior modules like <code>roving</code>,{' '}
+            <code>selection</code>, and <code>gesture</code> directly in your{' '}
+            <code>.contract</code> screens.
+          </p>
+          <p>
+            Every component and helper is tracked against the upstream UI SDK{' '}
+            <code>{meta.upstreamVersion}</code> test corpus, with transparent
+            platform parity notes and machine-readable docs for coding agents.
+          </p>
+        </div>
+      </section>
+
+      <div class="flex flex-col gap-3 lg:gap-4">
+        <div class="grid grid-cols-2 gap-3 lg:gap-4">
+          <a
+            href={withBase('/docs')}
+            class="flex h-16 items-center justify-between gap-4 bg-foreground px-4 text-lg font-[450] tracking-[-0.03em] whitespace-nowrap text-background no-underline transition-colors outline-none hover:bg-foreground/85 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-blue sm:h-20 sm:px-8 sm:text-2xl"
+          >
+            <span>Read the Docs</span>
+            <span aria-hidden="true">→</span>
+          </a>
+          <button
+            type="button"
+            data-copy-prompt=""
+            class="flex h-16 items-center justify-between gap-4 bg-blue-solid px-4 text-start text-lg font-[450] tracking-[-0.03em] whitespace-nowrap text-white transition-colors outline-none hover:bg-blue-solid-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-blue sm:h-20 sm:px-8 sm:text-2xl"
+          >
+            <span>Copy Agent Prompt</span>
+          </button>
+        </div>
+
+        {/* Blueprint Contract Code Poster */}
+        <section class="bg-blueprint relative flex min-w-0 flex-1 flex-col justify-between gap-6 border border-frame bg-background p-6 sm:p-8">
+          <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+            <span>Contract Blueprint · {meta.packageName}</span>
+            <span class="border border-border bg-canvas px-1.5 py-0.5 text-[10px] text-foreground">
+              v{meta.version}
+            </span>
+          </div>
+
+          <div class="border border-frame bg-canvas/95">
+            <div class="flex items-center justify-between border-b border-border/70 px-4 py-2 font-mono text-[11px] text-subtle">
+              <span>framework-picker.contract</span>
+              <button
+                type="button"
+                data-copy-text={heroContractSample}
+                class="border border-border bg-background px-2 py-0.5 text-[10px] text-foreground transition-colors hover:bg-foreground/[0.06]"
+              >
+                Copy
+              </button>
+            </div>
+            <pre class="m-0 overflow-x-auto p-4 font-mono text-[12.5px] leading-[1.65] text-foreground"><code>{heroContractSample}</code></pre>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 font-mono text-[11px] tracking-[0.04em] text-subtle">
+            <span>npm install {meta.packageName}</span>
+            <a
+              href={withBase('/docs/compatibility')}
+              class="text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground"
+            >
+              Inspect Parity Matrix →
+            </a>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    {/* Live Metrics Strip from meta.json */}
+    <section
+      aria-label="Package metrics"
+      class="mt-3 grid grid-cols-2 border border-frame bg-background sm:grid-cols-3 lg:mt-4 lg:grid-cols-5"
+    >
+      <div class="border-e border-b border-border/70 p-5 lg:border-b-0">
+        <div class="font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+          Component Modules
+        </div>
+        <div class="mt-2 font-mono text-3xl font-[450] tracking-[-0.04em] tabular-nums text-foreground sm:text-4xl">
+          {fmt(meta.stats.componentModules)}
+        </div>
+        <div class="mt-1 text-xs text-subtle">
+          {fmt(meta.stats.publicComponents)} public components
+        </div>
+      </div>
+
+      <div class="border-b border-border/70 p-5 sm:border-e lg:border-b-0">
+        <div class="font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+          Core Modules
+        </div>
+        <div class="mt-2 font-mono text-3xl font-[450] tracking-[-0.04em] tabular-nums text-foreground sm:text-4xl">
+          {fmt(meta.stats.coreModules)}
+        </div>
+        <div class="mt-1 text-xs text-subtle">
+          {fmt(meta.stats.publicFunctions)} functions · {fmt(meta.stats.publicShapes)} shapes
+        </div>
+      </div>
+
+      <div class="border-e border-b border-border/70 p-5 lg:border-b-0">
+        <div class="font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+          Verified Web Tests
+        </div>
+        <div class="mt-2 font-mono text-3xl font-[450] tracking-[-0.04em] tabular-nums text-emerald-700 dark:text-emerald-400 sm:text-4xl">
+          {fmt(meta.stats.verifiedTests)}
+        </div>
+        <div class="mt-1 text-xs text-subtle">
+          Contract + Chromium/WebKit AX
+        </div>
+      </div>
+
+      <div class="border-b border-border/70 p-5 sm:border-e lg:border-b-0">
+        <div class="font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+          Upstream Cases
+        </div>
+        <div class="mt-2 font-mono text-3xl font-[450] tracking-[-0.04em] tabular-nums text-foreground sm:text-4xl">
+          {fmt(meta.stats.upstreamCases)}
+        </div>
+        <div class="mt-1 text-xs text-subtle">
+          Tracked across {fmt(meta.stats.upstreamHelpers)} helpers
+        </div>
+      </div>
+
+      <div class="col-span-2 p-5 sm:col-span-2 lg:col-span-1">
+        <div class="font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+          Upstream Baseline
+        </div>
+        <div class="mt-2 font-mono text-xl font-[450] tracking-[-0.03em] text-foreground sm:text-2xl">
+          UI SDK {meta.upstreamVersion}
+        </div>
+        <div class="mt-2 font-mono text-[11px] text-subtle">
+          Exact {meta.exactCommit.slice(0, 7)}
+        </div>
+      </div>
+    </section>
+
+    {/* Component Showcase Grid */}
+    <div aria-hidden="true" class="arch-rule mt-20 mb-4 sm:mt-28"></div>
+    <div class="flex flex-col justify-between gap-4 pt-3 sm:flex-row sm:items-end sm:pt-5">
+      <div class="flex flex-col gap-3">
+        <h2 class="text-4xl leading-[1.12] font-[450] tracking-[-0.045em] text-balance sm:text-6xl lg:text-7xl">
+          {meta.stats.componentModules} accessible components, ready for Exact.
+        </h2>
+        <p class="max-w-[50rem] text-lg leading-[1.5] tracking-[-0.015em] text-pretty text-foreground/70 sm:text-xl lg:text-2xl">
+          Every component ships with typed Contract props, explicit ARIA roles,
+          verified web test coverage, and honest platform gap documentation.
+        </p>
+      </div>
+      <a
+        href={withBase('/docs/components')}
+        class="inline-flex h-11 shrink-0 items-center border border-foreground px-5 font-mono text-xs tracking-[0.04em] text-foreground uppercase no-underline transition-colors hover:bg-foreground hover:text-background"
+      >
+        All {meta.stats.componentModules} Components →
+      </a>
+    </div>
+
+    <div class="mt-8 grid grid-cols-1 gap-3 sm:mt-10 sm:grid-cols-2 lg:grid-cols-3">
+      {
+        showcaseItems.map((item) => (
+          <a
+            href={withBase(`/docs/components/${item.slug}`)}
+            class="group flex flex-col justify-between gap-6 border border-frame bg-background p-5 text-foreground no-underline transition-colors outline-none hover:border-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="font-mono text-[10px] tracking-[0.06em] text-muted-foreground uppercase">
+                  {item.category}
+                </div>
+                <h3 class="mt-1 text-xl font-[450] tracking-[-0.03em] text-foreground group-hover:text-blue">
+                  {item.name}
+                </h3>
+              </div>
+              <span class="border border-border bg-canvas px-1.5 py-0.5 font-mono text-[10px] tracking-[0.05em] text-foreground uppercase">
+                {item.status}
+              </span>
+            </div>
+
+            <div class="flex items-center justify-between border-t border-border/70 pt-3 font-mono text-[11px] text-subtle">
+              <span>{item.exportsCount} exports</span>
+              <span class="tabular-nums text-foreground">
+                {item.tests} verified tests →
+              </span>
+            </div>
+          </a>
+        ))
+      }
+      <div
+        aria-hidden="true"
+        class="bg-hatch hidden border border-frame sm:block lg:hidden"
+      ></div>
+    </div>
+
+    {/* Core Behaviors Overview (10 categories) */}
+    <div aria-hidden="true" class="arch-rule mt-20 mb-4 sm:mt-28"></div>
+    <div class="flex flex-col justify-between gap-4 pt-3 sm:flex-row sm:items-end sm:pt-5">
+      <div class="flex flex-col gap-3">
+        <h2 class="text-4xl leading-[1.12] font-[450] tracking-[-0.045em] text-balance sm:text-6xl lg:text-7xl">
+          {meta.stats.coreModules} composable core behaviors.
+        </h2>
+        <p class="max-w-[50rem] text-lg leading-[1.5] tracking-[-0.015em] text-pretty text-foreground/70 sm:text-xl lg:text-2xl">
+          The pure Contract state machines and interaction primitives underneath
+          every component — keyboard navigation, selection, drag, gestures,
+          history, and accessibility.
+        </p>
+      </div>
+      <a
+        href={withBase('/docs/core/behaviors')}
+        class="inline-flex h-11 shrink-0 items-center border border-foreground px-5 font-mono text-xs tracking-[0.04em] text-foreground uppercase no-underline transition-colors hover:bg-foreground hover:text-background"
+      >
+        Explore Core Behaviors →
+      </a>
+    </div>
+
+    <div class="mt-8 grid grid-cols-1 border-t border-s border-frame sm:mt-10 sm:grid-cols-2 lg:grid-cols-5">
+      {
+        behaviorCategories.map((cat) => (
+          <a
+            href={withBase('/docs/core/behaviors')}
+            class="group flex flex-col justify-between gap-4 border-e border-b border-frame bg-background p-5 text-foreground no-underline transition-colors outline-none hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
+          >
+            <div>
+              <div class="font-mono text-[11px] text-subtle">{cat.index}</div>
+              <h3 class="mt-2 text-base font-medium tracking-[-0.02em] text-foreground group-hover:text-blue">
+                {cat.title}
+              </h3>
+              <p class="mt-2 text-xs leading-relaxed text-subtle">
+                {cat.summary}
+              </p>
+            </div>
+            <div class="font-mono text-[11px] text-foreground/75">
+              {cat.modules}
+            </div>
+          </a>
+        ))
+      }
+    </div>
+
+    {/* Built for Coding Agents */}
+    <div aria-hidden="true" class="arch-rule mt-20 mb-4 sm:mt-28"></div>
+    <div class="flex flex-col gap-3 pt-3 sm:pt-5">
+      <h2 class="text-4xl leading-[1.12] font-[450] tracking-[-0.045em] text-balance sm:text-6xl lg:text-7xl">
+        Built for coding agents from day one.
+      </h2>
+      <p class="max-w-[50rem] text-lg leading-[1.5] tracking-[-0.015em] text-pretty text-foreground/70 sm:text-xl lg:text-2xl">
+        Every page renders as clean raw Markdown with exact Contract prop
+        signatures appended automatically. Point your agent at{' '}
+        <code class="font-mono text-[0.85em] text-foreground">/llms.txt</code>{' '}
+        and let it assemble verified Exact screens without guesswork.
+      </p>
+    </div>
+
+    <div class="mt-8 grid grid-cols-1 gap-3 sm:mt-10 lg:grid-cols-[5fr_4fr] lg:gap-4">
+      <section class="bg-grid-pattern flex flex-col justify-between gap-6 border border-frame bg-background p-6 sm:p-8">
+        <div class="font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+          Machine-Readable Endpoints
+        </div>
+        <div class="divide-y divide-border/70 border border-frame bg-canvas font-mono text-xs">
+          <a
+            href={withBase('/llms.txt')}
+            class="flex items-center justify-between gap-4 px-4 py-3 text-foreground no-underline transition-colors hover:bg-background"
+          >
+            <span>/llms.txt</span>
+            <span class="text-subtle">Master agent index →</span>
+          </a>
+          <a
+            href={withBase('/docs/components/llms.txt')}
+            class="flex items-center justify-between gap-4 px-4 py-3 text-foreground no-underline transition-colors hover:bg-background"
+          >
+            <span>/docs/components/llms.txt</span>
+            <span class="text-subtle">All 55 component specs →</span>
+          </a>
+          <a
+            href={withBase('/docs/core/llms.txt')}
+            class="flex items-center justify-between gap-4 px-4 py-3 text-foreground no-underline transition-colors hover:bg-background"
+          >
+            <span>/docs/core/llms.txt</span>
+            <span class="text-subtle">Core behaviors & recipes →</span>
+          </a>
+          <a
+            href={withBase('/docs/agents')}
+            class="flex items-center justify-between gap-4 px-4 py-3 text-foreground no-underline transition-colors hover:bg-background"
+          >
+            <span>/docs/agents</span>
+            <span class="text-subtle">Agent playbook & rules →</span>
+          </a>
+        </div>
+      </section>
+
+      <section class="flex flex-col justify-between gap-6 border border-frame bg-background p-6 sm:p-8">
+        <div>
+          <div class="font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+            One-Step Agent Setup
+          </div>
+          <h3 class="mt-2 text-2xl font-[450] tracking-[-0.03em] text-foreground">
+            Give your agent Exact UI SDK context in one paste.
+          </h3>
+          <p class="mt-2 text-sm leading-relaxed text-subtle">
+            Includes package install, Contract <code>use</code> import syntax,
+            edge-contrast <code>-exact-system-gray</code> conventions, and direct
+            links to every raw <code>.md</code> API reference.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <button
+            type="button"
+            data-copy-prompt=""
+            class="inline-flex h-11 items-center bg-blue-solid px-5 text-sm font-medium text-white transition-colors hover:bg-blue-solid-hover"
+          >
+            Copy Agent Prompt
+          </button>
+          <a
+            href={withBase('/docs/agents')}
+            class="inline-flex h-11 items-center border border-frame px-5 text-sm font-medium text-foreground no-underline transition-colors hover:border-foreground"
+          >
+            Read Agent Guide
+          </a>
+        </div>
+      </section>
+    </div>
+
+    {/* Start Building Architectural Hatch Poster */}
+    <section class="bg-hatch group/start relative mt-4 flex min-h-[16rem] flex-col justify-end border border-frame bg-background p-6 sm:min-h-[22rem] sm:p-10">
+      <a
+        href={withBase('/docs')}
+        class="w-fit text-[clamp(2.5rem,10vw,8.5rem)] leading-[0.86] font-[450] tracking-[-0.06em] text-foreground no-underline underline-offset-[0.08em] outline-none after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue"
+      >
+        Start building.
+      </a>
+    </section>
+
+    <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:mt-4 lg:gap-4">
+      <a
+        href={withBase('/docs/components')}
+        class="flex h-16 items-center justify-between bg-foreground px-6 text-xl font-[450] tracking-[-0.03em] whitespace-nowrap text-background no-underline transition-colors outline-none hover:bg-foreground/85 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-blue sm:h-20 sm:px-8 sm:text-2xl"
+      >
+        <span>Browse Components</span>
+        <span aria-hidden="true">→</span>
+      </a>
+      <button
+        type="button"
+        data-copy-prompt=""
+        class="flex h-16 items-center justify-between gap-4 bg-blue-solid px-6 text-start text-xl font-[450] tracking-[-0.03em] whitespace-nowrap text-white transition-colors outline-none hover:bg-blue-solid-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-blue sm:h-20 sm:px-8 sm:text-2xl"
+      >
+        <span>Copy Agent Prompt</span>
+      </button>
+    </div>
+  </main>
+</BaseLayout>

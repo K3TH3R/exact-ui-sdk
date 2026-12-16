@@ -1,0 +1,78 @@
+---
+title: Resizable
+description: "Resize adjacent panels by dragging a divider or moving it with the keyboard."
+section: components
+category: Disclosure & Layout
+module: resizable
+component: resizable
+upstreamUrl: https://ui-sdk.dev/docs/react/components/resizable
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Resizable` lays out a row or column of panels separated by movable handles. Pass the same `ResizableGroup` record to each Contract part so that every panel and handle sees the current sizes and limits.
+
+<InstallCommand module="resizable" />
+
+## Usage
+
+The editor starts with a collapsible file list, a flexible code pane, and an outline that must stay at least 120 pixels wide. Handle index 0 controls the boundary after panel 0.
+
+```contract
+use CollapsibleResizableHandle, Resizable, ResizableGroup, ResizableHandle, ResizablePanel, ResizablePanelSpec, resizableGroup from "@k3th3r/exact-ui-sdk/resizable"
+
+component Editor
+  state group = resizableGroup("editor", [ResizablePanelSpec(id="files", defaultSize="25", minSize="15", maxSize="40", collapsible=true, collapsedSize=""), ResizablePanelSpec(id="code", defaultSize="", minSize="30", maxSize="", collapsible=false, collapsedSize=""), ResizablePanelSpec(id="outline", defaultSize="", minSize="120px", maxSize="", collapsible=false, collapsedSize="")], [], "horizontal", "ltr", 1, 10)
+  action measured(next: ResizableGroup)
+    group = next
+  action changed(next: ResizableGroup, reason: string)
+    group = next
+  action saved(next: ResizableGroup, reason: string)
+  view
+    column height=400
+      Resizable(group=group, onMeasure=measured, onChange=changed)
+        ResizablePanel(group=group, index=0, label="Files")
+          text "Files"
+        CollapsibleResizableHandle(group=group, index=0, label="Resize files", onChange=changed, onCommit=saved)
+        ResizablePanel(group=group, index=1, label="Code")
+          text "Code"
+        ResizableHandle(group=group, index=1, label="Resize code", onChange=changed, onCommit=saved)
+        ResizablePanel(group=group, index=2, label="Outline")
+          text "Outline"
+```
+
+## Key Features & Behavior
+
+- **Define the bounds.** A size of `"25"` or `"25%"` reserves a quarter of the available space. Use `px` or `rem` for fixed dimensions. Panels without a default size share the remaining space.
+- **Keep measurements current.** Store the records from `onMeasure` and `onChange`. Measurement resolves pixel and rem constraints against available space. When a panel reaches a limit, the next eligible panel can take the rest of the movement.
+- **Collapse and restore.** Pair a collapsible panel with `CollapsibleResizableHandle` for double-click and Enter support. Actions can also apply `resizableCollapse`, `resizableExpand` or `resizableSetLayout` to the group.
+
+<Callout>
+  Save `next.sizes` in `onCommit` and supply the saved percentages as the third argument of `resizableGroup` on the next visit. This avoids writing storage on every drag movement.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Tab", description: "Tab reaches enabled handles. Each is a named separator with aria-controls pointing to the preceding panel. Its orientation runs across the group, so a horizontal group has vertical separators." },
+  { key: "Arrow keys", description: "Left and Right resize a horizontal group. Up and Down resize a vertical one. Shift uses largeStep. Left and Right reverse in RTL." },
+  { key: "Home / End / Enter", description: "Home minimizes or collapses the preceding panel and End maximizes it. Enter on a collapsible handle toggles its collapsible neighbor." },
+  { key: "Panel size", description: "aria-valuenow, aria-valuemin and aria-valuemax report the size and limits. A panel collapsed to zero becomes inert." },
+]} />
+
+## API Reference
+
+<ApiReference module="resizable" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="resizable" />
+
+## Verified Tests
+
+<VerifiedTests component="resizable" />

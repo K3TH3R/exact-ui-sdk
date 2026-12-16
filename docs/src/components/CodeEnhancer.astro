@@ -1,0 +1,125 @@
+<script>
+  async function writeClipboard(text: string): Promise<boolean> {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.left = '-9999px';
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand('copy');
+      area.remove();
+      return ok;
+    }
+  }
+
+  function enhanceCodeBlocks() {
+    // 1. Attach copy buttons to all Shiki <pre class="astro-code"> blocks
+    const blocks = document.querySelectorAll<HTMLPreElement>('pre.astro-code');
+    blocks.forEach((pre) => {
+      if (pre.dataset.copyEnhanced === 'true') return;
+      pre.dataset.copyEnhanced = 'true';
+      pre.tabIndex = 0;
+
+      // Wrap in a relative container so the button stays pinned during horizontal scroll
+      const parent = pre.parentElement;
+      let host: HTMLElement = pre;
+      if (parent && !parent.hasAttribute('data-code-frame')) {
+        const wrapper = document.createElement('div');
+        wrapper.setAttribute('data-code-frame', '');
+        parent.insertBefore(wrapper, pre);
+        wrapper.appendChild(pre);
+        host = wrapper;
+      } else if (parent && parent.hasAttribute('data-code-frame')) {
+        host = parent;
+      }
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'code-copy-btn';
+      btn.setAttribute('aria-label', 'Copy code');
+      btn.textContent = 'Copy';
+
+      let timer: number | undefined;
+      btn.addEventListener('click', async () => {
+        const code = pre.querySelector('code')?.textContent ?? pre.textContent ?? '';
+        const ok = await writeClipboard(code);
+        if (!ok) return;
+        btn.textContent = 'Copied';
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          btn.textContent = 'Copy';
+        }, 1500);
+      });
+
+      host.appendChild(btn);
+    });
+
+    // 2. Wire up any declarative [data-copy-text] buttons (InstallCommand, ApiReference, etc.)
+    document.querySelectorAll<HTMLButtonElement>('[data-copy-text]').forEach((btn) => {
+      if (btn.dataset.copyBound === 'true') return;
+      btn.dataset.copyBound = 'true';
+      let timer: number | undefined;
+      btn.addEventListener('click', async () => {
+        const text = btn.dataset.copyText || '';
+        const ok = await writeClipboard(text);
+        if (!ok) return;
+        const orig = btn.textContent || 'Copy';
+        btn.textContent = 'Copied';
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          btn.textContent = orig;
+        }, 1500);
+      });
+    });
+  }
+
+  function initThemeControls() {
+    const STORAGE_KEY = 'exact-ui-sdk-color-scheme';
+    const valid = new Set(['light', 'dark', 'system']);
+
+    const getStored = (): string => {
+      try {
+        const val = localStorage.getItem(STORAGE_KEY);
+        if (val && valid.has(val)) return val;
+      } catch {
+        // ignore storage restrictions
+      }
+      return document.documentElement.dataset.colorScheme || 'system';
+    };
+
+    const syncButtons = (scheme: string) => {
+      document.querySelectorAll<HTMLButtonElement>('[data-theme-value]').forEach((btn) => {
+        const pressed = btn.dataset.themeValue === scheme;
+        btn.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+      });
+    };
+
+    const applyScheme = (scheme: string) => {
+      if (!valid.has(scheme)) return;
+      document.documentElement.dataset.colorScheme = scheme;
+      try {
+        localStorage.setItem(STORAGE_KEY, scheme);
+      } catch {
+        // ignore
+      }
+      syncButtons(scheme);
+    };
+
+    syncButtons(getStored());
+
+    document.querySelectorAll<HTMLButtonElement>('[data-theme-value]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const value = btn.dataset.themeValue;
+        if (value) applyScheme(value);
+      });
+    });
+  }
+
+  enhanceCodeBlocks();
+  initThemeControls();
+</script>

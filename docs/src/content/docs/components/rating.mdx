@@ -1,0 +1,68 @@
+---
+title: Rating
+description: "Collect whole or half-star scores and display read-only averages."
+section: components
+category: Selection & Pickers
+module: rating
+component: rating
+upstreamUrl: https://ui-sdk.dev/docs/react/components/rating
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Rating` turns each selectable score into a radio choice. With `step=0.5`, the first half of the third star represents 2.5. A read-only rating presents the result as one labeled image.
+
+<InstallCommand module="rating" />
+
+## Usage
+
+Use `none` for an unrated item and `some(score)` for a choice. The second rating shows a fractional average without adding another interactive control.
+
+```contract
+use Rating from "@k3th3r/exact-ui-sdk/rating"
+
+component Review
+  props
+    quality: option<number>
+    onQuality: action
+  view
+    column gap=8
+      Rating(id="quality", label="Quality", value=quality, max=5, step=0.5, deselectable=true, disabled=false, readOnly=false, loop=false, direction="ltr", labels=[], valueLabel="", onValueChange=onQuality)
+      Rating(id="average", label="", value=some(4.2), max=5, step=1, deselectable=false, disabled=false, readOnly=true, loop=false, direction="ltr", labels=[], valueLabel="Average rating: 4.2 out of 5", onValueChange=onQuality)
+```
+
+## Key Features & Behavior
+
+- **Choose the scale.** `max=0` gives five stars. `ratingScores(max, step)` returns every available score, and `ratingItemValues(index, step)` returns the choices for one star.
+- **Preview a score.** A mouse or pen previews the score under the pointer until it leaves. Touch skips the preview. Accept a choice by feeding the value from `onValueChange` back to `value`.
+- **Allow clearing.** With `deselectable=true`, pressing the checked choice again clears the score. `disabled` prevents changes and hover previews.
+
+<Callout>
+  Provide one entry in `labels` per score, starting with the lowest. A five-star scale with half steps needs ten labels to name every choice.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Tab", description: "The radiogroup has one Tab stop on the checked score or the first choice. Each radio exposes aria-checked." },
+  { key: "Arrow keys", description: "Arrow keys move and check a score. They stop at the ends unless loop is true. In RTL, Left and Right reverse and partial stars fill from the right." },
+  { key: "Space", description: "Space selects the focused score or clears a deselectable selection. Enter leaves it unchanged." },
+  { key: "Read-only", description: "A read-only rating uses the img role. Supply valueLabel to describe the exact average." },
+]} />
+
+## API Reference
+
+<ApiReference module="rating" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="rating" />
+
+## Verified Tests
+
+<VerifiedTests component="rating" />

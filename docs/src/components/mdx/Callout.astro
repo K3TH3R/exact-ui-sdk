@@ -1,0 +1,52 @@
+---
+export interface Props {
+  type?: 'note' | 'tip' | 'warning' | 'caution';
+  title?: string;
+}
+
+const { type = 'note', title } = Astro.props;
+
+const STYLES: Record<
+  NonNullable<Props['type']>,
+  { label: string; border: string; badge: string }
+> = {
+  note: {
+    label: 'Note',
+    border: 'border-s-foreground/40',
+    badge: 'text-muted-foreground',
+  },
+  tip: {
+    label: 'Tip',
+    border: 'border-s-blue',
+    badge: 'text-blue',
+  },
+  warning: {
+    label: 'Warning',
+    border: 'border-s-amber-600 dark:border-s-amber-400',
+    badge: 'text-amber-700 dark:text-amber-400',
+  },
+  caution: {
+    label: 'Caution',
+    border: 'border-s-destructive',
+    badge: 'text-destructive',
+  },
+};
+
+const style = STYLES[type] ?? STYLES.note;
+const heading = title ?? style.label;
+---
+
+<aside
+  role="note"
+  data-callout={type}
+  class={`my-6 border border-frame border-s-2 ${style.border} bg-background px-4 py-3.5`}
+>
+  <div
+    class={`mb-1.5 font-mono text-[11px] font-medium tracking-[0.06em] uppercase ${style.badge}`}
+  >
+    {heading}
+  </div>
+  <div class="text-sm leading-relaxed text-foreground/80 [&>p:first-child]:mt-0 [&>p:last-child]:mb-0">
+    <slot />
+  </div>
+</aside>

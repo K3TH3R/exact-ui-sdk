@@ -1,0 +1,168 @@
+---
+title: Reorder
+description: Pointer and keyboard list and grid reordering with multi-item group moves, RTL layouts, owner rebasing, and screen-reader announcements.
+section: core
+category: Drag, Reorder & Transfer
+module: reorder
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/create-reorder
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`reorder` ports `@ui-sdk/core`'s `createReorder` and `reorderMessage` as pure state transitions over a caller-owned `string[]` order. It supports vertical lists, horizontal strips, and wrapping 2D grids (LTR and RTL), multi-item selection grabs, disabled items, rebasing when external data updates mid-drag, and accessible grab/move/drop/cancel announcements.
+
+<InstallCommand module="reorder" />
+
+## Usage
+
+Combine `reorder` with [Roving Focus](/docs/core/behaviors/roving) for idle navigation and [Drag](/docs/core/behaviors/drag) for pointer dragging. Here is a keyboard-and-pointer sortable list using `reorderGrab`, `reorderKey`, `reorderTo`, `reorderIndexAt`, and `reorderMessage`:
+
+```contract
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragStarts, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
+use ReorderDraft, ReorderRect, reorderCurrent, reorderGrab, reorderHas, reorderIndexAt, reorderKey, reorderMarks, reorderMessage, reorderOrder, reorderSaid, reorderTo from "@k3th3r/exact-ui-sdk/reorder"
+use RovingItem, rovingKey, rovingStop from "@k3th3r/exact-ui-sdk/roving"
+
+component SortableList
+  props
+    value: string[]
+    disabled: string[]
+    onChange: action
+    onSay: action
+  state draft: option<ReorderDraft> = none
+  state drag: option<DragPointer> = none
+  state dragKey = ""
+  state focused = ""
+  action say(kind: enum<"grab", "move", "drop", "cancel">, d: ReorderDraft, order: string[])
+    onSay(reorderMessage(reorderSaid(kind, d.key, d.key, order, d.keys.length)))
+  action keyed(k: string, name: string, e: KeyboardEvent)
+    let cur = reorderCurrent(draft, value)
+    let order = reorderOrder(draft, value)
+    let r = reorderKey(cur, name, e.altKey or e.ctrlKey or e.metaKey, "vertical", false, 1)
+    if r.prevent
+      preventDefault()
+    if r.kind == "pass"
+      let to = rovingKey(order.map(x => RovingItem(key=x, disabled=false, focusable=true, preferred=false)), k, name, "vertical", false, false, e.altKey, e.ctrlKey or e.metaKey)
+      if to != ""
+        preventDefault()
+        focused = to
+        focus(`item-${to}`)
+    else if r.kind == "grab"
+      match reorderGrab(value, k, [k], disabled, false)
+        case some(g)
+          preventDefault()
+          draft = some(g)
+          say("grab", g, g.order)
+        case none
+          draft = none
+    else
+      match cur
+        case some(d)
+          if r.kind == "move"
+            let next = reorderTo(d, r.index)
+            draft = some(next)
+            if next.order != d.order
+              say("move", next, next.order)
+            focus(`item-${d.key}`)
+          else if r.kind == "drop"
+            draft = none
+            onChange(d.order)
+            say("drop", d, d.order)
+            focus(`item-${d.key}`)
+          else if r.kind == "cancel" or r.kind == "tab"
+            draft = none
+            say("cancel", d, value)
+            if r.kind == "cancel"
+              stopPropagation()
+              focus(`item-${d.key}`)
+        case none
+          draft = none
+  action down(k: string, e: PointerEvent)
+    if e.button == 0 and drag == none
+      dragKey = k
+      drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), true))
+  action moved(k: string, e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          lifted(k, e)
+        else if dragOwns(p, e.pointerId) and dragStarts(p, e.clientX, e.clientY)
+          match reorderGrab(value, dragKey, [dragKey], disabled, true)
+            case some(g)
+              let marks = reorderMarks(g.keys)
+              let rects = g.order.filter(x => not reorderHas(marks, x)).map(x => frame(`item-${x}`)).map(b => ReorderRect(left=b.x, top=b.y, right=b.x + b.width, bottom=b.y + b.height))
+              let next = reorderTo(g, reorderIndexAt(rects, e.clientX, e.clientY, "vertical", false))
+              drag = some(dragFollowed(p, e.clientX, e.clientY))
+              draft = some(next)
+              say((next.order != g.order ? "move" : "grab"), next, next.order)
+            case none
+              drag = none
+        else if dragOwns(p, e.pointerId) and dragReaches(p, e.clientX, e.clientY)
+          match reorderCurrent(draft, value)
+            case some(d)
+              let marks = reorderMarks(d.keys)
+              let rects = d.order.filter(x => not reorderHas(marks, x)).map(x => frame(`item-${x}`)).map(b => ReorderRect(left=b.x, top=b.y, right=b.x + b.width, bottom=b.y + b.height))
+              let next = reorderTo(d, reorderIndexAt(rects, e.clientX, e.clientY, "vertical", false))
+              drag = some(dragFollowed(p, e.clientX, e.clientY))
+              draft = some(next)
+              if next.order != d.order
+                say("move", next, next.order)
+            case none
+              drag = some(dragFollowed(p, e.clientX, e.clientY))
+      case none
+        drag = none
+  action lifted(k: string, e: PointerEvent)
+    match drag
+      case some(p)
+        if dragOwns(p, e.pointerId)
+          drag = none
+          match reorderCurrent(draft, value)
+            case some(d)
+              draft = none
+              if p.started
+                onChange(d.order)
+                say("drop", d, d.order)
+            case none
+              draft = none
+      case none
+        drag = none
+  action canceled()
+    drag = none
+    match reorderCurrent(draft, value)
+      case some(d)
+        draft = none
+        say("cancel", d, value)
+      case none
+        draft = none
+  view
+    column role="listbox" aria-label="Tasks" gap=4
+      for order in [reorderOrder(draft, value)] key=0
+        for stop in [rovingStop(order.map(x => RovingItem(key=x, disabled=false, focusable=true, preferred=false)), focused)] key=0
+          for k in order key=k
+            row id=`item-${k}` role="option" tabindex=(k == stop ? 0 : -1) padding=8 border="1px solid -exact-separator" touch-action="none" user-select="none" key=keyed(k) focus=(focused = k) pointerdown=down(k) pointermove=moved(k) pointerup=lifted(k) pointercancel=canceled
+              text k
+      if (match drag { case some(p) => dragListens(p), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+## Key Concepts & Semantics
+
+- **Orientations & wrapping grids** — `reorderKey` and `reorderIndexAt` support `"vertical"`, `"horizontal"`, and `"grid"` layouts (with `rtl` inversion). For wrapping grids, pass `reorderColumns(order.map(x => frame(id).y))` so `ArrowUp`/`ArrowDown` step by one visual row.
+- **Multi-item group grabs** — Pass a multi-key selection to `reorderGrab(value, key, group, disabled, pointer)`; `reorderGathered` collapses the group around the grabbed key and moves the whole block together.
+- **Preserving touch pointer capture during drags** — Because moving a DOM element inside a `for` can release touch capture on the dragged row, production pointer-drag lists keep rows in `value` order while dragging and visually reorder them with CSS `order` + `translate` (moving DOM nodes directly on keyboard moves).
+- **Rebasing & settling** — `reorderCurrent(draft, value)` and `reorderRebase(draft, now)` reconcile live owner updates during an active drag (canceling cleanly if the grabbed item is removed). To prevent visual flicker on controlled drops (upstream's `settleDraft`), hold a `settling` draft for one `after(1, settled)` tick until the caller's updated `value` arrives.
+- **Scale & membership indexing** — `reorderMarks(keys)` + `reorderHas(marks, key)` encode keys into a single string so membership tests take zero list steps; verified up to **6,000 items** for both pointer and keyboard reordering within Exact's evaluation budget.
+
+<Callout type="note">
+Pair with [Auto Scroll](/docs/core/behaviors/auto-scroll) to scroll containers near viewport edges during drags, and render a `popover="manual"` copy (see [Native Exact Recipes](/docs/core/recipes)) when you want a floating drag preview.
+</Callout>
+
+## API Reference
+
+<ApiReference module="reorder" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createReorder" />

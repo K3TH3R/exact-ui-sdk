@@ -1,0 +1,66 @@
+---
+title: Forms and validation
+description: Connect labels, drafts, errors and submission actions in a controlled Exact form.
+section: guides
+category: Guides
+order: 6
+---
+
+Exact 2 Contract has no HTML `<form>` element. Keep drafts, errors and request state in the screen. Connect each input's submit action and the primary button to one action. That gives Return and a button press the same validation rules.
+
+## Validate a draft
+
+This example accepts a username after trimming whitespace. It keeps the original edit visible when validation fails and places focus on the field that needs attention.
+
+```contract
+use Button from "@k3th3r/exact-ui-sdk/button"
+use Field from "@k3th3r/exact-ui-sdk/field"
+
+component App
+  state username = ""
+  state error = ""
+  state result = ""
+  action edited(next: string)
+    username = next
+    error = ""
+    result = ""
+  action submit
+    let clean = username.trim()
+    if clean.length < 3
+      error = "Enter at least three characters."
+      focus("username")
+    else
+      error = ""
+      result = `Ready to register ${clean}.`
+  view
+    column gap=12
+      Field(id="username", label="Username", hint="Use at least three characters.", error=error, value=username, autocomplete="username", inputMode="text", onInput=edited, onSubmit=submit)
+      Button(id="submit", label="Continue", icon="", command="", commandfor="", disabled=false, pending=false, onPress=submit)
+      text result role="status" aria-live="polite"
+```
+
+`Field` combines `Label` and `Input`. Here the label targets `username`, and the input points back to `username-label`. The hint is always part of the description. An error adds `username-error`, sets `aria-invalid` and updates a polite live region. Keep that region mounted so a new message can be announced.
+
+## Choose a field by the value you need
+
+| Control | What the caller manages |
+| --- | --- |
+| `Input` and `Label` | A text draft, input type, autocomplete and read-only or disabled state. Match `control` to the input ID and `labelledBy` to the label ID. |
+| `Textarea` or `TextareaField` | Multiline text. Enter inserts a line break. Use an explicit submit shortcut or a separate button. |
+| `CheckboxGroup` | An array of option values. Keep disabled choices intact and validate any minimum count in the caller. |
+| `RadioGroup` or `Select` | One option value. Keep the stable value separate from the displayed label. |
+| `NumberInput` | An `option<number>` with `none` for empty. Distinguish an empty field from zero and use `onCommit` for end-of-edit work. |
+| `OTPInput` | A string with a length and pattern. Preserve leading zeros and use `onComplete` for a full code. |
+| `DateInput` or `DatePicker` | A date string, its display format and constraints. Pass `today`, bounds and unavailable dates consistently. |
+| `FileInput` module | A list of `FileInputFile` values and rules shared by `FileInputTrigger` and `FileInputDropzone`. Show rejections from `onReject` separately from accepted files. |
+
+Use `Field` for a labeled text input. For a different control, wire its own props and descriptions directly. The [first component walkthrough](/docs/first-component) shows the lower-level label and input wiring.
+
+## Handle an asynchronous submission
+
+1. Check `pending` inside the shared action. The button guards its own activation, but Return can reach the action from the field.
+2. Validate every draft. Write the errors, focus the first invalid control and leave the other drafts in place.
+3. Set `pending` before dispatch. Bind it to `Button`, keep the button label stable and report progress through a separate `role="status"` region. A pending button keeps focus.
+4. Clear `pending` on success and failure. Map server errors to the matching field IDs yourself. If edits remain possible while waiting, compare the submitted draft with the current one before showing a stale error.
+
+For a reset, assign the intended defaults and clear errors and status in one action. Test label presses, Return, invalid data, a repeated submission and a server rejection with the keyboard.

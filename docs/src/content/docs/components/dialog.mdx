@@ -1,0 +1,74 @@
+---
+title: Dialog
+description: Open a focused modal task over the page using a native top-layer dialog with automatic focus trapping and restoration.
+section: components
+category: Overlays & Popups
+module: dialog
+component: dialog
+upstreamUrl: https://ui-sdk.dev/docs/react/components/dialog
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Dialog` renders a native modal `<dialog>` (`role="dialog"`, `aria-modal="true"`) in the browser's top layer around any slotted content—including fields, `OTPInput`, `RadioGroup`, `Command`, or even nested dialogs. Open it with `DialogTrigger` or `showModal(id)`, and dismiss it with `DialogClose`, Escape, `close(id)`, or an optional outside press.
+
+<InstallCommand module="dialog" />
+
+## Usage
+
+Give `Dialog` a unique `id`, link `DialogTrigger` and `DialogClose` to it via `dialog`, and place interactive controls directly in the dialog's slot.
+
+```contract
+use Dialog, DialogClose, DialogTrigger, OTPInput from "@k3th3r/exact-ui-sdk"
+
+component Confirm
+  props
+    code: string
+    onEdit: action
+    onCode: action
+    onDone: action
+  view
+    column
+      DialogTrigger(id="confirm-trigger", dialog="confirm", label="Confirm it is you")
+      Dialog(id="confirm", title="Confirm it is you", description="Enter the code we sent.", closeOnOutsidePress=false, onClose=onDone)
+        OTPInput(id="confirm-code", label="Verification code", hint="", error="", value=code, length=6, pattern="digits", disabled=false, onChange=onEdit, onComplete=onCode)
+        DialogClose(id="confirm-cancel", dialog="confirm", label="Cancel")
+```
+
+## Key Features & Behavior
+
+- **Native modal top-layer semantics.** Opening a `Dialog` hides the underlying page from the accessibility tree, keeps `position: fixed` over scrolled pages without jumping scroll position, and traps Tab and Shift+Tab inside the dialog.
+- **Smart initial focus.** Opening focuses the first focusable element inside the dialog. If the first control is a `Label`, it forwards focus to its associated control (such as a checked radio in a `RadioGroup`); if nothing inside is focusable, the dialog focuses itself.
+- **Safe dismissal rules.** Set `closeOnOutsidePress=true` to allow primary clicks on the backdrop to close the dialog; drags that start or end inside the dialog, right-clicks, and Escape presses during active IME composition leave the dialog open.
+- **Focus restoration.** Closing returns focus to `DialogTrigger` (or whichever element held focus when `showModal(id)` ran) and invokes `onClose`.
+
+<Callout type="note" title="Disabling the currently focused control">
+  If an action disables the control currently holding focus inside an open `Dialog` (for example, disabling an `OTPInput` while verifying a code), call `focus(fallbackId)` explicitly in that action so keyboard focus stays predictable across Chromium and WebKit.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Tab / Shift+Tab", description: "Moves focus through focusable controls inside the dialog and wraps cleanly at either end via the dialog container without escaping to the background page." },
+  { key: "Escape", description: "Closes the dialog and returns focus to the opener, unless an IME composition is active." },
+  { key: "Enter / Space (on DialogTrigger / DialogClose)", description: "Opens or closes the target dialog." },
+  { key: "role=\"dialog\" + aria-modal=\"true\"", description: "Native modal dialog named by title and described by description while making background content inert." },
+  { key: "aria-haspopup=\"dialog\"", description: "Exposed on DialogTrigger (without aria-expanded, following WAI-ARIA dialog button semantics)." },
+]} />
+
+## API Reference
+
+<ApiReference module="dialog" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="dialog" />
+
+## Verified Tests
+
+<VerifiedTests component="dialog" />

@@ -1,0 +1,82 @@
+---
+title: Image Cropper
+description: Select a region of an image by dragging and resizing a crop box or panning and zooming the image inside a fixed frame.
+section: components
+category: Feedback, Media & Data
+module: image-cropper
+component: image-cropper
+upstreamUrl: https://ui-sdk.dev/docs/react/components/image-cropper
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`ImageCropper` supports both box mode (`ImageCropper`, where users drag and resize a selection rectangle over the full image with up to eight edge/corner handles) and frame mode (`FrameImageCropper` + `FrameImageCropperClock`, ideal for avatars where the selection stays fixed while dragging pans and wheel-scrolling zooms the image underneath). Optional controls—`ImageCropperZoom`, `ImageCropperRotate`, `ImageCropperFlip`, `ImageCropperGrid`, and `ImageCropperPreview`—share a single `ImageCropperValue` state record.
+
+<InstallCommand module="image-cropper" />
+
+## Usage
+
+Initialize an `ImageCropperValue` with `imageCropperValue(src, aspectRatio, minWidth, minHeight, maxZoom, shape, disabled)` and pass it to the cropper and whichever tool parts your UI needs.
+
+```contract
+use ImageCropper, ImageCropperFlip, ImageCropperGrid, ImageCropperRotate, ImageCropperValue, ImageCropperZoom, imageCropperSetAspectRatio, imageCropperValue from "@k3th3r/exact-ui-sdk/image-cropper"
+
+component PhotoEditor
+  state cropper = imageCropperValue("assets/photo.jpg", 0, 64, 64, 10, "rectangle", false)
+  state saved = ""
+  action changed(next: ImageCropperValue, reason: string)
+    cropper = next
+  action committed(now: ImageCropperValue, reason: string)
+    saved = `${now.crop.width} by ${now.crop.height} at ${now.crop.x}, ${now.crop.y}`
+  action square
+    cropper = imageCropperSetAspectRatio(cropper, 1)
+  view
+    column gap=8
+      button "Square" press=square
+      ImageCropper(id="photo", label="Photo", cropLabel="", alt="The photo to crop", value=cropper, width="24rem", height="", handles=["nw", "n", "ne", "e", "se", "s", "sw", "w"], handleLabels=[], onChange=changed, onCommit=committed, onLoad=changed)
+        ImageCropperGrid(id="photo", shape="rectangle")
+      row gap=8 flex-wrap="wrap"
+        ImageCropperZoom(id="photo-zoom", value=cropper, label="", onChange=changed, onCommit=committed)
+        ImageCropperRotate(id="photo-rotate", value=cropper, label="Rotate", onChange=changed, onCommit=committed)
+        ImageCropperFlip(id="photo-flip", value=cropper, direction="horizontal", label="Flip", onChange=changed, onCommit=committed)
+      text saved
+```
+
+## Key Features & Behavior
+
+- **Box mode vs. frame mode.** Use `ImageCropper` with customizable `handles` (`["nw", "n", "ne", "e", "se", "s", "sw", "w"]`) for photo editors, or `FrameImageCropper` (paired with `FrameImageCropperClock` for debounced wheel-zoom commits) for circular or fixed-ratio avatar pickers.
+- **Aspect ratio, minimum dimensions, and circular mask.** Set `aspectRatio=0` for freeform crops or a positive ratio (such as `1` or `16 / 9`) to lock proportions. `shape="circle"` visually rounds the crop mask while keeping `ImageCrop` coordinates as the enclosing pixel box.
+- **Pure transformation helpers.** Update crops programmatically with `imageCropperSetSrc`, `imageCropperSetAspectRatio`, `imageCropperSetCrop`, `imageCropperRotated`, `imageCropperFlipped`, `imageCropperZoomed`, `imageCropperFit`, and `imageCropperWithCrop`.
+- **Rule-of-thirds overlay and live preview.** Drop `ImageCropperGrid` inside the cropper's slot to draw thirds lines during active drags, and place `ImageCropperPreview` anywhere on the screen to render a live cropped preview.
+- **Exporting the cropped file.** Combine the committed `ImageCrop` with `cropImageEdit` from `@k3th3r/exact-ui-sdk/image` to pass rotation, flip, crop region, and resize dimensions directly to Exact's `storage.fs.transformImage`.
+
+<Callout type="tip" title="Live updates vs. commits">
+  Use `onChange` to update `cropper` during drags and key presses, and use `onCommit` to trigger downstream saves or export pipelines once the pointer release, key step, or wheel zoom settles.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Arrow keys (crop selection)", description: "Moves the selection box in box mode (or pans the image in frame mode) in small pixel increments; hold Shift for larger steps." },
+  { key: "Arrow keys (resize handles)", description: "Resizes the crop rectangle from the focused edge or corner handle while honoring aspectRatio, minWidth, and minHeight." },
+  { key: "+ / - (or ImageCropperZoom)", description: "Zooms in or out up to maxZoom; ImageCropperZoom renders a native range slider for accessible fine control." },
+  { key: "Enter / Space (Rotate / Flip buttons)", description: "Rotates 90 degrees clockwise via ImageCropperRotate or mirrors horizontally/vertically via ImageCropperFlip." },
+  { key: "aria-valuetext", description: "Exposes readable crop coordinates and dimensions via imageCropperValueText and imageCropperSizeText." },
+]} />
+
+## API Reference
+
+<ApiReference module="image-cropper" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="image-cropper" />
+
+## Verified Tests
+
+<VerifiedTests component="image-cropper" />

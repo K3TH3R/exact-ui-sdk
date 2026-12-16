@@ -1,0 +1,102 @@
+---
+title: Color Picker
+description: Choose a color by dragging a 2D area and channel sliders, typing any CSS color, or picking presets in sRGB, HSV, HSL, or OKLCH.
+section: components
+category: Selection & Pickers
+module: color-picker
+component: color-picker
+upstreamUrl: https://ui-sdk.dev/docs/react/components/color-picker
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`ColorPicker` composes modular color-editing controls—`ColorArea`, `ColorSlider`, `ColorInput`, `ColorChannelInput`, `ColorSwatch`, `NamedColorSwatch`, and `ColorSwatches`—around a shared `ColorPickerValue` record created with `colorPickerValue`. For perceptual wide-gamut editing, parallel `Oklch*` components (`OklchColorPicker`, `OklchColorArea`, `OklchColorSlider`, `OklchColorInput`, `OklchColorChannelInput`, `OklchColorSwatch`, `OklchColorSwatches`) operate on an `OklchColorPickerValue` record so standard pickers never pay the bundle cost of OKLCH gamut mapping.
+
+<InstallCommand module="color-picker" />
+
+## Usage
+
+Keep a `ColorPickerValue` record in state, pass it to every part, and store updates from `onChange` / `onColorChange` while persisting settled edits from `onCommit`.
+
+```contract
+use ColorArea, ColorInput, ColorPicker, ColorPickerValue, ColorSlider, ColorSwatchItem, ColorSwatches, colorPickerValue from "@k3th3r/exact-ui-sdk/color-picker"
+
+component BrandColor
+  state picker = colorPickerValue("#0ea5e9", "hsv", "", false, false, "ltr")
+  state saved = ""
+  action changed(next: ColorPickerValue, reason: string)
+    picker = next
+  action moved(next: ColorPickerValue)
+    picker = next
+  action committed(next: ColorPickerValue, reason: string)
+    saved = next.value
+  view
+    ColorPicker(id="brand-picker", picker=picker, label="Brand color")
+      ColorArea(id="brand-area", picker=picker, x="", y="", label="", onChange=changed, onColorChange=moved, onCommit=committed)
+      ColorSlider(id="brand-hue", picker=picker, channel="hue", orientation="horizontal", label="", onChange=changed, onColorChange=moved, onCommit=committed)
+      ColorSlider(id="brand-alpha", picker=picker, channel="alpha", orientation="horizontal", label="", onChange=changed, onColorChange=moved, onCommit=committed)
+      ColorInput(id="brand-input", picker=picker, label="Hex", onChange=changed, onColorChange=moved, onCommit=committed)
+      ColorSwatches(id="brand-presets", picker=picker, label="Presets", items=[ColorSwatchItem(value="#ef4444", label="Red"), ColorSwatchItem(value="#22c55e", label="Green")], onChange=changed, onColorChange=moved, onCommit=committed)
+```
+
+### Wide-gamut OKLCH picker
+
+Use `oklchColorPickerValue` and the `Oklch*` parts when editing perceptual OKLCH colors with gamut mapping.
+
+```contract
+use OklchColorArea, OklchColorInput, OklchColorPicker, OklchColorPickerValue, OklchColorSlider, OklchColorSwatch, oklchColorPickerValue from "@k3th3r/exact-ui-sdk/color-picker"
+
+component Accent
+  state picker = oklchColorPickerValue("oklch(0.62 0.19 259)", "", "", false, false, "ltr")
+  action changed(next: OklchColorPickerValue, reason: string)
+    picker = next
+  action moved(next: OklchColorPickerValue)
+    picker = next
+  view
+    OklchColorPicker(id="accent", picker=picker, label="Accent")
+      OklchColorArea(id="accent-area", picker=picker, x="", y="", label="", onChange=changed, onColorChange=moved, onCommit=changed)
+      OklchColorSlider(id="accent-hue", picker=picker, channel="hue", orientation="horizontal", label="", onChange=changed, onColorChange=moved, onCommit=changed)
+      OklchColorSlider(id="accent-alpha", picker=picker, channel="alpha", orientation="horizontal", label="", onChange=changed, onColorChange=moved, onCommit=changed)
+      OklchColorSwatch(id="accent-swatch", picker=picker, label="")
+      OklchColorInput(id="accent-input", picker=picker, label="OKLCH", onChange=changed, onColorChange=moved, onCommit=changed)
+```
+
+## Key Features & Behavior
+
+- **Hue preservation across gray.** `ColorPickerValue` stores both the parsed color in its editing space (`"hsv"`, `"hsl"`, or `"srgb"`) and its formatted CSS string (`"hex"`, `"srgb"`, `"hsl"`, or `"hwb"`), so dragging saturation to zero and back preserves hue.
+- **Pay-for-what-you-use parts.** Each part is an independent Contract component. A picker with `ColorArea`, `ColorSlider`, and `ColorSwatch` excludes OKLCH, wide-gamut search, and color-name tables from your bundle.
+- **Pure controller helpers.** Update values, formats, or color spaces programmatically with `colorPickerSetValue`, `colorPickerSetFormat`, `colorPickerSetSpace`, `oklchColorPickerSetValue`, and `oklchColorPickerSetFormat`.
+- **RTL-aware tracks and gradients.** Passing `direction="rtl"` writes CSS direction onto the area, sliders, and swatch list so gradients, pointer coordinates, and horizontal arrow keys mirror automatically.
+- **Separate live vs. commit callbacks.** Use `onColorChange` / `onChange` for live drag feedback and `onCommit` for expensive saves once a drag or key hold settles.
+
+<Callout type="tip" title="Share slider compilation in loops">
+  When rendering multiple channel sliders (such as hue, chroma, and alpha), iterating over channels with a `for` loop compiles one slider template instead of expanding three separate call sites.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Arrow keys (ColorArea)", description: "Adjusts the horizontal (x) and vertical (y) channels in small steps; hold Shift for larger steps and mirror left/right in RTL." },
+  { key: "Arrow keys / PageUp / PageDown (ColorSlider)", description: "Steps the active channel along the slider track; Shift or Page keys take larger steps." },
+  { key: "Home / End", description: "Jumps a slider or area axis to its minimum or maximum bound." },
+  { key: "Arrow keys + Enter / Space (ColorSwatches)", description: "Navigates preset swatches in the listbox and applies the focused swatch." },
+  { key: "role=\"group\" / role=\"slider\" / role=\"listbox\"", description: "ColorPicker wraps parts in a named group, ColorArea and ColorSlider thumbs expose slider semantics with human-readable aria-valuetext, and ColorSwatches uses listbox/option semantics." },
+  { key: "disabled / readOnly", description: "disabled removes all interactive parts from the Tab order; readOnly keeps thumbs and swatches focusable without allowing edits." },
+]} />
+
+## API Reference
+
+<ApiReference module="color-picker" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="color-picker" />
+
+## Verified Tests
+
+<VerifiedTests component="color-picker" />

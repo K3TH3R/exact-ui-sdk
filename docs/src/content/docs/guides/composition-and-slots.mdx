@@ -1,0 +1,78 @@
+---
+title: Composition and slots
+description: Compose a widget from nested Contract views and decide which component should own its state and tasks.
+section: guides
+category: Guides
+order: 1
+---
+
+import Callout from '@/components/mdx/Callout.astro';
+
+Start by deciding what belongs to the widget and what belongs to the screen. An accordion item owns its heading, trigger and panel. The screen supplies the panel contents and decides which items stay open.
+
+## Give the caller a slot
+
+Declare `slot` on the receiving component. Place `children` where the caller's indented views should appear. Here the frame always renders its heading, even when the caller changes the content.
+
+```contract
+component App
+  view
+    Section(title="Delivery")
+      text "Orders ship on weekdays."
+      text "Tracking starts after dispatch."
+
+component Section
+  props
+    title: string
+  slot
+  view
+    column gap=8 padding=12
+      text title role="heading" aria-level=2 font="-exact-headline"
+      children
+```
+
+The caller still owns the expressions and actions in the fill. Pass shared values to the parts explicitly so a reader can trace each action back to the screen.
+
+## Connect the parts
+
+Each item below shares the same `AccordionState`. Its `value` identifies a panel, while `accordion` points to the enclosing component's ID. The close button uses both to return focus to the correct trigger.
+
+```contract
+use Accordion, AccordionItem, AccordionClose, AccordionState from "@k3th3r/exact-ui-sdk/accordion"
+
+component App
+  state expanded: string[] = ["shipping"]
+  derive panels = AccordionState(value=expanded, multiple=false, collapsible=true, disabled=false, keepMounted=false)
+  action changed(next: string[])
+    expanded = next
+  view
+    Accordion(id="help")
+      AccordionItem(accordion="help", value="shipping", label="When will it ship?", level=2, state=panels, disabled=false, onValueChange=changed)
+        text "Orders leave within two business days."
+        AccordionClose(id="done", accordion="help", value="shipping", label="Got it", state=panels, onValueChange=changed)
+      AccordionItem(accordion="help", value="returns", label="Can I return it?", level=2, state=panels, disabled=false, onValueChange=changed)
+        text "Return unused items within 30 days."
+```
+
+Opening Returns replaces Shipping because `multiple=false`. With `collapsible=true`, the last open item can close. Set `keepMounted=true` when a closed panel should keep its children mounted, for example to preserve a local draft.
+
+## Decide who owns the value
+
+Use a controlled component when multiple views share a value, a reset must replace it, or a proposed change needs approval. An uncontrolled variant seeds its own state from the default props and reports changes to the caller.
+
+| Controlled | Uncontrolled | Initial input |
+| --- | --- | --- |
+| `Calendar` | `UncontrolledCalendar` | `defaultValue` and `defaultMonth` |
+| `DatePicker` | `UncontrolledDatePicker` | `defaultValue` |
+| `Pagination` | `UncontrolledPagination` | `defaultPage` |
+| `TokenInput` | `UncontrolledTokenInput` | `defaultValue` |
+
+For example, `UncontrolledPagination` stores its new page before reporting `onChange(next, reason)`. Ignoring that callback won't undo navigation. Use `Pagination` when leaving a page depends on saving edits.
+
+## Keep tasks outside repeated content
+
+<Callout type="warning" title="type-child-resource">
+  Exact 2 rejects a task-owning child under a data-driven `for`. The restriction also matters in a virtualized row whose lifetime depends on scrolling.
+</Callout>
+
+Use `Avatar` in a row and reserve `AvatarDelayed` for a fixed location like a profile header. For delayed overlays, mount a single `TooltipGroup` or `HoverCardGroup` outside the loop, then pass the same state and action to every trigger. Give rows stable keys and distinct trigger IDs. See [Popups and layers](/docs/guides/popups-and-layers).

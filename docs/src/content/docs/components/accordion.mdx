@@ -1,0 +1,76 @@
+---
+title: Accordion
+description: Vertically stacked interactive headings that reveal or hide associated sections of content.
+section: components
+category: Disclosure & Layout
+module: accordion
+component: accordion
+upstreamUrl: https://ui-sdk.dev/docs/react/components/accordion
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Accordion` organizes vertically stacked sections of content behind native heading buttons. Because Contract slots do not forward state implicitly, the caller owns the list of open item values in an `AccordionState` record and passes it to each `AccordionItem`, updating it through `onValueChange` or the pure state helpers `accordionNext`, `accordionSet`, `accordionOpenAll`, and `accordionCloseAll`.
+
+<InstallCommand module="accordion" />
+
+## Usage
+
+Derive a shared `AccordionState` from your open values and pass it to every `AccordionItem`. Include `AccordionClose` inside a panel when you want an inner close button that returns focus to its item trigger.
+
+```contract
+use Accordion, AccordionClose, AccordionItem, AccordionState from "@k3th3r/exact-ui-sdk"
+
+component Questions
+  props
+    open: string[]
+    onOpen: action
+  derive faq = AccordionState(value=open, multiple=false, collapsible=true, disabled=false, keepMounted=false)
+  view
+    Accordion(id="faq")
+      AccordionItem(accordion="faq", value="shipping", label="Shipping", level=3, state=faq, disabled=false, onValueChange=onOpen)
+        text "We ship worldwide within five business days." role="paragraph"
+      AccordionItem(accordion="faq", value="support", label="Support", level=3, state=faq, disabled=false, onValueChange=onOpen)
+        text "Write to us any time." role="paragraph"
+        AccordionClose(id="faq-support-done", accordion="faq", value="support", label="Done", state=faq, onValueChange=onOpen)
+```
+
+## Key Features & Behavior
+
+- **Controlled single and multiple modes.** When `multiple` is `false`, opening an item closes the others; when `multiple` is `true`, newly opened items append to `value` and closed items leave it. Keeping the previous `value` in `onValueChange` refuses the change.
+- **Collapsible enforcement.** With `multiple=false` and `collapsible=false`, the currently open item cannot be closed until another replaces it, and its trigger exposes `aria-disabled`.
+- **Keep-mounted panels.** Closed panels unmount by default so Tab skips their contents. Setting `keepMounted=true` keeps them mounted with inline `display: none` so inner state persists while staying out of the accessibility tree and Tab order.
+- **Pure bulk state helpers.** Use `accordionOpenAll`, `accordionCloseAll`, `accordionSet`, and `accordionNext` to build external "Expand all" / "Collapse all" controls with linear-time set reconciliation that respects `multiple`, `collapsible`, and disabled items.
+- **Focus restoration from inside panels.** `AccordionClose` closes its item (unless `collapsible=false` locks it open) and moves focus back to that item's trigger so focus is never lost when the panel unmounts.
+
+<Callout type="note" title="Heading levels">
+  Pass a `level` on each `AccordionItem` that matches the surrounding document outline (for example, `level=3` under an `h2`). Each item renders a native button inside that heading and links it to a `region` panel via `aria-controls` and `aria-labelledby`.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Tab / Shift+Tab", description: "Moves focus through triggers and into open panels in document order. Arrow keys, Home, and End are intentionally unbound following the WAI-ARIA APG guidance." },
+  { key: "Enter / Space", description: "Toggles the focused item's panel via onValueChange and ensures the trigger keeps focus across Safari and Chromium." },
+  { key: "aria-expanded", description: "Set on each item trigger button to reflect whether its panel is open." },
+  { key: "aria-controls", description: "Links the trigger button to its region panel while the panel is mounted in the document." },
+  { key: "role=\"region\"", description: "Applied to each open panel and named by its trigger button via aria-labelledby." },
+  { key: "aria-disabled", description: "Applied to triggers of disabled items, a disabled accordion, or the sole open item when collapsible is false; disabled triggers remain Tab stops." },
+]} />
+
+## API Reference
+
+<ApiReference module="accordion" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="accordion" />
+
+## Verified Tests
+
+<VerifiedTests component="accordion" />

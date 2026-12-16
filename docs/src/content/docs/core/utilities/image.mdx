@@ -1,0 +1,85 @@
+---
+title: Image Crop
+description: Convert ImageCrop coordinates, quarter-turn rotations, flips, and aspect-preserving resize targets into Exact storage.fs.transformImage options.
+section: core
+category: Utilities
+module: image
+upstreamUrl: https://ui-sdk.dev/docs/core/image
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`image` ports the crop geometry of `@ui-sdk/core/image` (`ImageCrop`, `cropImage`). Because writing a cropped image file happens in an Exact app's TypeScript data module via `storage.fs.transformImage`, `cropImageEdit(crop, width, height)` translates an `ImageCrop` and optional output bounds into the exact `rotate`, `flip`, `crop`, `resizeWidth`, and `resizeHeight` transform options that match upstream's canvas output.
+
+<InstallCommand module="image" />
+
+## Usage
+
+### Computing Transform Options in Contract
+
+Pair `imageCrop`, `cropImageSize`, and `cropImageEdit` with [ImageCropper](/docs/components/image-cropper) and pass the resulting `CropImageEdit` record to a data-module mutation:
+
+```contract
+use CropImageEdit, ImageCrop, cropImageEdit, cropImageSize, imageCrop from "@k3th3r/exact-ui-sdk/image"
+
+component CropSummary
+  props
+    crop: ImageCrop
+    targetWidth: number
+    onSave: action
+  action save()
+    let edit = cropImageEdit(crop, targetWidth, 0)
+    if edit.ok
+      onSave(edit)
+  view
+    for size in [cropImageSize(crop, targetWidth, 0)] key=0
+      row gap=8 align-items="center"
+        text `Output: ${size.width} × ${size.height} px`
+        button "Save cropped photo" press=save
+```
+
+### Applying `CropImageEdit` in Your Data Module (`app.ts`)
+
+In your app's data module, pass `edit` to `storage.fs.transformImage` (omitting `flip` when `edit.flip === ""` because `transformImage` rejects an empty string):
+
+```ts
+export async function saveCroppedPhoto(from: string, to: string, edit: {
+  ok: boolean;
+  rotate: number;
+  flip: string;
+  crop: { x: number; y: number; width: number; height: number };
+  resizeWidth: number;
+  resizeHeight: number;
+}) {
+  if (!edit.ok) return null;
+  const options: Record<string, unknown> = {
+    rotate: edit.rotate,
+    crop: edit.crop,
+    resize: { width: edit.resizeWidth, height: edit.resizeHeight },
+  };
+  if (edit.flip !== '') options.flip = edit.flip;
+  await storage.fs.transformImage(from, to, options);
+  return to;
+}
+```
+
+## Key Concepts & Semantics
+
+- **Rotation & mirror normalization** — `cropImageEdit` folds combined horizontal + vertical mirrors into an additional 180° rotation and emits `flip` as `"horizontal"`, `"vertical"`, or `""`, mapping the crop rectangle into the rotated coordinate frame identically to upstream's `cropImage` (verified to `10⁻⁹` across **600 quarter-turn, mirror, and resize combinations**).
+- **Aspect-preserving output sizing (`cropImageSize`)** — Pass `0` for both `width` and `height` to keep the crop's rounded native dimensions; pass either `width` or `height` alone to scale the other proportionally (clamped to at least 1 px).
+- **Empty crop guard (`edit.ok`)** — Where upstream throws `RangeError` for zero-area crops, `cropImageEdit` returns `ok = false` so your component can guard before invoking `transformImage`.
+
+<Callout type="note">
+`storage.fs.transformImage` operates on `app:/` files, caps output sides at 16,384 px, clips crops to image bounds, does not apply circular alpha masks, and rounds fractional crop coordinates to whole pixels (use `imageCropperRound` before saving custom crops).
+</Callout>
+
+## API Reference
+
+<ApiReference module="image" />
+
+## Verified Evidence
+
+<VerifiedTests entry="./image" />

@@ -1,0 +1,129 @@
+---
+title: Swipe Actions
+description: Swipeable list rows revealing start and end action trays with axis locking, rubber-band resistance, flick velocity, full-swipe trigger, and keyboard access.
+section: core
+category: Direct Manipulation & Canvas
+module: swipe-actions
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/create-swipe-actions
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`swipe-actions` ports `@ui-sdk/core`'s `createSwipeActions` for mail, task, and chat list rows. It tracks the currently open row (`SwipeOpen`), resolves horizontal-vs-vertical scroll slop (`swipePicks`), applies rubber-band resistance or full-swipe thresholds (`swipePlaced`), evaluates release flick velocity via [Gesture Physics](/docs/core/behaviors/gesture) (`swipeSampled`/`swipeVelocity`/`swipeSettles`), and exposes full keyboard navigation (`swipeKey`).
+
+<InstallCommand module="swipe-actions" />
+
+## Usage
+
+Measure each row and its action trays with `frame()` on `pointerdown`, record timestamped samples with `swipeSampled` + `performanceNow()`, settle on release with `swipeSettles`, and handle keyboard open/focus/close with `swipeKey`:
+
+```contract
+use SwipeDraft, SwipeOpen, SwipeRoom, SwipeSample, swipeCanStart, swipeKey, swipeOffset, swipeOpenOffset, swipePicks, swipePlaced, swipeRoom, swipeRunsFull, swipeSampled, swipeSettles, swipeVelocity from "@k3th3r/exact-ui-sdk/swipe-actions"
+
+component SwipeRow
+  props
+    rowKey: string
+    label: string
+    open: option<SwipeOpen>
+    disabled: bool
+    rtl: bool
+    onOpen: action
+    onAction: action
+  state pointer = 0 - 1
+  state startX = 0
+  state startY = 0
+  state fromOffset = 0
+  state mode = ""
+  state room = swipeRoom(0, 80, 320)
+  state draft: option<SwipeDraft> = none
+  state samples: SwipeSample[] = []
+  action down(e: PointerEvent)
+    if e.button == 0 and not disabled
+      let r = frame(`row-${rowKey}`)
+      let endTray = frame(`row-${rowKey}-end`)
+      let measured = swipeRoom(0, endTray.width, r.width)
+      let current = swipeOpenOffset(open, rowKey, measured, rtl)
+      if swipeCanStart(current, measured)
+        room = measured
+        pointer = e.pointerId
+        startX = e.clientX
+        startY = e.clientY
+        fromOffset = current
+        mode = ""
+        samples = swipeSampled([], performanceNow(), current)
+  action moved(e: PointerEvent)
+    if e.pointerId == pointer
+      let dx = e.clientX - startX
+      let dy = e.clientY - startY
+      let nextMode = mode == "" ? swipePicks(dx, dy) : mode
+      mode = nextMode
+      if nextMode == "swipe"
+        let next = swipePlaced(rowKey, fromOffset, dx, room, rtl, true, 0.6)
+        draft = some(next)
+        samples = swipeSampled(samples, performanceNow(), next.offset)
+  action lifted(e: PointerEvent)
+    if e.pointerId == pointer
+      let kept = draft
+      let speed = swipeVelocity(samples, performanceNow())
+      pointer = 0 - 1
+      draft = none
+      mode = ""
+      samples = []
+      match kept
+        case some(d)
+          if swipeRunsFull(d, false, true)
+            onOpen(none)
+            onAction(rowKey, "delete")
+          else
+            onOpen(swipeSettles(d, speed, room))
+        case none
+          pointer = 0 - 1
+  action canceled()
+    let kept = draft
+    pointer = 0 - 1
+    draft = none
+    mode = ""
+    samples = []
+    match kept
+      case some(d)
+        onOpen(swipeSettles(d, 0, room))
+      case none
+        pointer = 0 - 1
+  action keyed(at: number, k: string, e: KeyboardEvent)
+    let step = swipeKey(k, e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, rowKey, open, at, 1, room, rtl, disabled)
+    if step.handled
+      preventDefault()
+      if step.act == "open"
+        onOpen(some(SwipeOpen(key=rowKey, side=step.side)))
+        focus(`row-${rowKey}-action-0`)
+      else if step.act == "close"
+        onOpen(none)
+        focus(`row-${rowKey}-content`)
+  view
+    box id=`row-${rowKey}` position="relative" overflow="hidden" border="1px solid -exact-separator"
+      row id=`row-${rowKey}-end` position="absolute" right=0 top=0 bottom=0 inert=(match open { case some(o) => not (o.key == rowKey and o.side == "end"), case none => true })
+        button "Delete" id=`row-${rowKey}-action-0` press=onAction(rowKey, "delete") key=keyed(0)
+      button label id=`row-${rowKey}-content` width="100%" translate=`${swipeOffset(draft, open, rowKey, room, rtl)}px 0px` touch-action="pan-y" user-select="none" pointerdown=down pointermove=moved pointerup=lifted pointercancel=canceled key=keyed(-1)
+```
+
+## Key Concepts & Semantics
+
+- **8 px axis-lock slop (`swipePicks`)** — Waits until pointer travel reaches `swipeSlop()` (8 px), then locks to `"swipe"` on horizontal intent or `"scroll"` on vertical intent so vertical list scrolling stays smooth (`touch-action="pan-y"`).
+- **Rubber band & full-swipe threshold** — Within the revealed tray width, the row tracks the pointer 1:1. Past the tray, it either stretches linearly toward the full-swipe threshold (`fraction`, default `0.6` of row width) when `fullSwipes` is `true`, or resists via `swipeRubberBand`.
+- **Flick velocity settlement (`swipeSettles`)** — Uses least-squares velocity tracking (70 ms window, 40 ms staleness, 8 px/ms cap). Releases faster than `swipeFlick()` (`0.3` px/ms) open or close in the flick direction; slower releases snap open past half the tray width. Cancels (`pointercancel`/window blur) settle with `speed = 0`.
+- **Keyboard accessibility (`swipeKey`)** — `ArrowLeft`/`ArrowRight` (RTL-aware) opens the corresponding tray and moves focus into its actions; arrows step between action buttons; arrow back toward content or `Escape` closes the tray and returns focus to the row. Mark closed trays `inert=true`.
+
+<Callout type="note">
+Like [Drag](/docs/core/behaviors/drag), swallow the synthetic `press` emitted after a completed swipe or a tap that closes an open row so the row's primary click action does not fire inadvertently. Closing an open row requires pressing another row, tapping the open row, or pressing `Escape` (not clicking outside the list container).
+</Callout>
+
+## API Reference
+
+<ApiReference module="swipe-actions" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createSwipeActions" />

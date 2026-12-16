@@ -1,0 +1,68 @@
+---
+title: Styling and edges
+description: Use Exact style properties, system colors and motion to keep controls clear in both schemes and writing directions.
+section: guides
+category: Guides
+order: 3
+---
+
+Exact gives native controls their platform appearance when you leave styling to the host. For a custom layout, put properties such as `gap`, `padding`, `border-color` and `direction` directly on views. Bind a value to state when the style changes during an interaction.
+
+## Make the control boundary visible
+
+The SDK requires at least **3:1 contrast** against the page for the edge that identifies a control a person types into or toggles. A divider can be quieter because it doesn't identify an input.
+
+| Surface | Edge token |
+| --- | --- |
+| Text input, textarea, code slot, drop zone or drawn checkbox | `-exact-system-gray` |
+| Divider, card, popup or panel | `-exact-separator` |
+
+The panel below uses a hairline around the group. The editable field has a stronger edge, a visible label and room for the text to shrink on narrow screens.
+
+```contract
+use Label from "@k3th3r/exact-ui-sdk/label"
+
+component App
+  state value = ""
+  action edited(next: string)
+    value = next
+  view
+    column gap=8 padding=16 background-color="-exact-background" border="1px solid -exact-separator" border-radius=12
+      Label(id="title-label", control="title", label="List title", disabled=false)
+      input id="title" testId="title" aria-labelledby="title-label" value=value input=edited min-width=0 padding=8 border-width=1 border-style="solid" border-color="-exact-system-gray" border-radius=6
+```
+
+`npm run catalog:check` flags explicit `-exact-separator` border colors on `input` and `textarea` lines in the SDK. It doesn't measure every rendered combination. Check custom backgrounds, composed frames and toggles in both schemes yourself.
+
+## Follow the color scheme
+
+Use `setScheme("light")`, `setScheme("dark")` or `setScheme("system")` in an action. Store the choice separately if a settings view needs to show which option is selected. `exactViewport()` reports the underlying preference through `prefersColorScheme`, even when the app has chosen an override.
+
+Prefer system colors for surfaces and text so they adapt together. If a server-rendered page uses the preference in an expression, the first request can lack a color-scheme hint. Keep the structure stable when the browser supplies its preference.
+
+## Animate a removal
+
+Name the keyframes at file scope. Apply `-exact-exit-animation` to the view leaving the tree, and let the condition express whether that view belongs on screen.
+
+```contract
+keyframes noticeOut
+  to opacity=0 scale=0.98
+
+component App
+  state visible = true
+  action dismiss
+    visible = false
+  view
+    column gap=8
+      text "Inbox" role="heading" aria-level=1
+      if visible
+        row gap=8 padding=8 background-color="-exact-fill" -exact-exit-animation="noticeOut 120ms ease-in both"
+          text "All changes saved."
+          button "Dismiss" press=dismiss
+```
+
+Keep the important state change in the action. For custom motion, read `prefersReducedMotion` from the viewport and offer an immediate path. The [popup guide](/docs/guides/popups-and-layers) explains which components already define their own exits.
+
+## Check right-to-left layouts
+
+Set `direction="rtl"` on the relevant container and pass `direction` to widgets that accept it. Use `text-align="start"` and logical edges such as `inset-inline-start`. Check the first and last item, horizontal arrow keys and the scrollbar position. Popup anchors use physical sides at this pin, so choose the side explicitly when mirroring the layout.

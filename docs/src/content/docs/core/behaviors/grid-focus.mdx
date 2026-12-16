@@ -1,0 +1,66 @@
+---
+title: Grid Focus
+description: Two-dimensional row and column focus management with disabled-cell skipping, PageUp/PageDown, Ctrl+Home/End, and RTL support.
+section: core
+category: Focus & Keys
+module: grid-focus
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/create-grid-focus
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`grid-focus` ports `@ui-sdk/core`'s `createGridFocus` for spreadsheets, seat maps, calendars, and data grids. It maintains a single tab stop over a zero-based `GridCell` (`row`, `col`) matrix, moves past disabled cells, and supports Shift-modified moves for pairing with [Cell Range](/docs/core/behaviors/cell-range).
+
+<InstallCommand module="grid-focus" />
+
+## Usage
+
+Compute `gridFirst(rows, cols, disabled)` once above the grid so every cell binds `tabindex=gridTabIndex(active, first, gridCell(r, c))`, and dispatch keys through `gridKey`:
+
+```contract
+use GridCell, gridCell, gridFirst, gridKey, gridTabIndex from "@k3th3r/exact-ui-sdk/grid-focus"
+
+component Seats
+  props
+    taken: GridCell[]
+  state active: option<GridCell> = none
+  action moved(row: number, col: number, k: string, e: KeyboardEvent)
+    let move = gridKey(active, k, e, false, 3, 6, 10, taken)
+    if move.handled
+      preventDefault()
+    if move.moves
+      active = some(move.to)
+      focus(`seat-${move.to.row}-${move.to.col}`)
+  action pressed(row: number, col: number)
+    if taken.filter(t => t.row == row and t.col == col).length == 0
+      active = some(gridCell(row, col))
+  view
+    for first in [gridFirst(3, 6, taken)] key=0
+      column role="grid" aria-label="Seats"
+        for r in range(3) key=r
+          row role="row"
+            for c in range(6) key=c
+              text `${r}:${c}` role="gridcell" id=`seat-${r}-${c}` tabindex=gridTabIndex(active, first, gridCell(r, c)) key=moved(r, c) press=pressed(r, c)
+```
+
+## Key Concepts & Semantics
+
+- **Full WAI-ARIA grid keymap** — Arrow keys step one cell (skipping disabled cells; `ArrowLeft`/`ArrowRight` swap when `rtl` is `true`). `Home`/`End` jump to the first and last enabled cell in the current row; `Control`/`Meta` + `Home`/`End` jump to the first enabled cell of the grid or last enabled cell of the last column. `PageUp`/`PageDown` move by `pageSize` rows. `Alt` leaves every key unhandled.
+- **Initial stop & active tracking** — Before entering the grid (`active = none`), `gridFirst` places the tab stop on the first enabled cell in row-major order. `gridIsActive(active, cell)` stays true for the active cell even when focus leaves the grid.
+- **Virtualized or large grids** — Reveal off-screen rows in the key action before calling `focus(id)`; Exact delivers `focus(id)` after the same action's render commits. Exact also updates only the cells whose `tabindex` or `aria-selected` bindings actually changed, replacing upstream's `byCell` selector without extra wiring (verified on grids up to 2,000 cells).
+- **Modifier flags (`gridKeyWith`)** — Use `gridKeyWith(active, key, ctrl, alt, shift, rtl, rows, cols, pageSize, disabled)` when driving the grid programmatically without a `KeyboardEvent`.
+
+<Callout type="note">
+Because Contract functions do not accept callbacks, disabled cells are passed as a `GridCell[]` list rather than an `isDisabled(cell)` predicate.
+</Callout>
+
+## API Reference
+
+<ApiReference module="grid-focus" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createGridFocus" />

@@ -1,0 +1,66 @@
+---
+title: Installation
+description: Install the Contract package, choose an import path and use the matching Expo Exact compiler.
+section: get-started
+category: Get Started
+order: 2
+---
+
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+Use `@k3th3r/exact-ui-sdk` in an Expo Exact app. The package ships `.contract` source. Your app's Exact checkout supplies the compiler and host.
+
+## Add the package
+
+Run the install command in the directory containing your app's `package.json`.
+
+<InstallCommand pkg="@k3th3r/exact-ui-sdk" />
+
+The examples here target SDK `0.8.0`. To reproduce them with npm, install that version explicitly.
+
+```bash
+npm install --save-exact @k3th3r/exact-ui-sdk@0.8.0
+```
+
+## Import a component
+
+Use the root barrel when a screen combines components from several modules.
+
+```contract
+use Accordion, AccordionItem, AccordionState, Button from "@k3th3r/exact-ui-sdk"
+```
+
+For a single widget, its subpath groups the parts and helpers together. These imports can replace the line above.
+
+```contract
+use Accordion, AccordionItem, AccordionState from "@k3th3r/exact-ui-sdk/accordion"
+use Button from "@k3th3r/exact-ui-sdk/button"
+```
+
+Use the exported package path without a file extension. For local relative imports, include the `.contract` extension. There is no stylesheet or JavaScript adapter to register.
+
+## Match the Exact checkout
+
+SDK `0.8.0` targets Expo Exact 2 at [`5a5f6815`](https://github.com/expo/exact/commit/5a5f6815227ae5027c361a8662c63232726b671b) on `exact2-release`. Check the revision of the checkout your app uses with `git rev-parse HEAD` from that checkout.
+
+If you're starting from the [SDK repository](https://github.com/K3TH3R/exact-ui-sdk), run these commands from its root. The setup script reads `compatibility.json`, checks out the pinned commit in `.exact/checkout` and installs Exact's Bun dependencies.
+
+```bash
+npm run exact:setup
+git -C .exact/checkout rev-parse --short=8 HEAD
+```
+
+To create a new app from this checkout, provision Exact's toolchain and scaffold a sibling project. Run the package install command above inside the new app.
+
+```bash
+(cd .exact/checkout && bun scripts/exact.mjs setup)
+(cd .exact/checkout && bun scripts/exact.mjs new ../../../hello-exact)
+cd ../hello-exact
+```
+
+<Callout type="warning" title="Exact 3 compatibility">
+  The upcoming Exact 3 alpha on `main` introduces Slate v1 syntax. Exit animations, editable web atoms and the test harness still need migration work. Keep the Exact 2 pin for these examples and follow [platform requests](/docs/compatibility/exact-requests) for updates.
+</Callout>
+
+[Build your first component](/docs/first-component) to check imports, interaction and focus in the browser.

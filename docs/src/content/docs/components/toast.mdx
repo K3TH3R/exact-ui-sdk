@@ -1,0 +1,72 @@
+---
+title: Toast
+description: "Queue notifications, announce updates, and offer an optional action."
+section: components
+category: Feedback, Media & Data
+module: toast
+component: toast
+upstreamUrl: https://ui-sdk.dev/docs/react/components/toast
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`ToastRegion` renders a caller-owned `ToastQueue` in a native `popover="manual"` in the top layer. The region shows the newest notifications first and runs their timers.
+
+<InstallCommand module="toast" />
+
+## Usage
+
+Create room for three visible messages. Each press adds a notification with a five-second lifetime. Reusing the same ID updates that notification in place.
+
+```contract
+use Toast, ToastQueue, ToastRegion, toastAdd, toastQueue from "@k3th3r/exact-ui-sdk"
+
+component App
+  state toasts = toastQueue(3)
+  action sent
+    toasts = toastAdd(toasts, Toast(id="code-sent", title="Code sent", description="Check your email.", type="success", action="", duration=5000, dismissible=true), performanceNow())
+  action changed(next: ToastQueue)
+    toasts = next
+  action acted(id: string, next: ToastQueue)
+    toasts = next
+  view
+    column
+      button "Send code" press=sent
+      ToastRegion(id="toasts", label="Notifications", dismissLabel="Dismiss", queue=toasts, side="bottom", align="end", shortcut="F6", onChange=changed, onAction=acted)
+```
+
+## Key Features & Behavior
+
+- **Manage the queue.** `toastAdd` inserts or replaces a toast and restarts its timer. `toastUpdate` only changes an existing entry. `toastDismiss` and `toastDismissAll` remove one or all. Supply `performanceNow()` for elapsed time.
+- **Pause expiry.** Waiting toasts keep their full duration. Hover, focus within the region, and time away from the page pause the countdown. A zero duration or `loading` type keeps a toast until an update or dismissal.
+- **Handle actions.** A nonempty `action` adds a button. Activating it closes the message and calls `onAction` with its ID and the remaining queue. Store the new queue from both `onAction` and `onChange`.
+
+<Callout>
+  Mount one `ToastRegion` per queue outside a data loop. Its `after(...)` tasks schedule expiry and announcements, so a second region sharing the queue would repeat the IDs and run another clock.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Region", description: "The named region holds a list of focusable items. Each toast is named by its title and described by its description." },
+  { key: "Shortcut", description: "The configured shortcut, F6 here, focuses the newest toast. Press it again to return to the previous control. Exact suppresses unmodified shortcuts in text fields." },
+  { key: "Tab / Escape", description: "Tab traverses toasts and buttons. After shortcut entry, tabbing past the edge returns to the previous control when available. Escape closes a dismissible toast." },
+  { key: "Announcements", description: "Live regions batch nearby updates. Errors use assertive announcements and other types use polite announcements. A modal dialog can temporarily make those regions inaccessible." },
+]} />
+
+## API Reference
+
+<ApiReference module="toast" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="toast" />
+
+## Verified Tests
+
+<VerifiedTests component="toast" />

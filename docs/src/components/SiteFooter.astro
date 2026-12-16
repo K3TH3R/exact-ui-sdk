@@ -1,0 +1,60 @@
+---
+import { getMeta } from '../lib/data';
+import { withBase } from '../lib/url';
+import ThemeToggle from './ThemeToggle.astro';
+
+export interface Props {
+  isDocs?: boolean;
+}
+
+const { isDocs = false } = Astro.props;
+const meta = getMeta();
+---
+
+<footer class="container mt-auto">
+  <div aria-hidden="true" class="relative h-px">
+    <span
+      class={`absolute inset-x-0 top-0 h-px ${
+        isDocs ? 'bg-foreground/[0.08]' : 'bg-[var(--rule)]'
+      }`}
+    ></span>
+  </div>
+  <div class="flex flex-wrap items-center justify-between gap-4 py-8">
+    <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-subtle">
+      <a
+        href={withBase('/')}
+        class="inline-flex items-center gap-1.5 font-mono text-xs text-foreground no-underline"
+      >
+        <span class="inline-block size-2 bg-foreground"></span>
+        <span>{meta.packageName}</span>
+      </a>
+      <span class="font-mono text-xs">v{meta.version}</span>
+      <span>
+        Upstream{' '}
+        <a
+          href="https://ui-sdk.dev"
+          target="_blank"
+          rel="noreferrer"
+          class="text-foreground underline decoration-foreground/25 underline-offset-[3px] transition-colors hover:decoration-foreground"
+        >
+          UI SDK {meta.upstreamVersion}
+        </a>
+      </span>
+      <a
+        href={meta.repositoryUrl}
+        target="_blank"
+        rel="noreferrer"
+        class="text-foreground underline decoration-foreground/25 underline-offset-[3px] transition-colors hover:decoration-foreground"
+      >
+        GitHub
+      </a>
+      <a
+        href={withBase('/llms.txt')}
+        class="font-mono text-xs text-foreground underline decoration-foreground/25 underline-offset-[3px] transition-colors hover:decoration-foreground"
+      >
+        /llms.txt
+      </a>
+    </div>
+    <ThemeToggle />
+  </div>
+</footer>

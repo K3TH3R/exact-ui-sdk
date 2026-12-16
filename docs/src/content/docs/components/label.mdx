@@ -1,0 +1,73 @@
+---
+title: Label
+description: Name any control by ID and forward clicks, taps, and programmatic focus directly to it.
+section: components
+category: Inputs & Forms
+module: label
+component: label
+upstreamUrl: https://ui-sdk.dev/docs/react/components/label
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Label` gives any Contract control a visible, accessible name by ID and moves focus to its `control` target when pressed or programmatically focused. Because `Label` resolves `control` on press rather than at mount time, the labeled control may render before or after it in the tree.
+
+<InstallCommand module="label" />
+
+## Usage
+
+Set `Label`'s `control` to the target input's `id`, and pass `Label`'s `id` back to the input's `labelledBy` (or `aria-labelledby`).
+
+```contract
+use Input, InputClear, Label from "@k3th3r/exact-ui-sdk"
+
+component Website
+  props
+    url: string
+    onEdit: action
+    onClear: action
+    onSave: action
+  view
+    column
+      Label(id="website-label", control="website", label="Website", disabled=false)
+      row
+        Input(id="website", value=url, type="url", autocomplete="url", inputMode="url", labelledBy="website-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=onEdit, onSubmit=onSave)
+        InputClear(id="website-clear", control="website", value=url, label="Clear website", disabled=false, readOnly=false, onClear=onClear)
+```
+
+## Key Features & Behavior
+
+- **Dialog-safe focus forwarding.** `Label` is programmatically focusable without entering the Tab order. When a `Dialog` opens and focuses the first focusable node inside it, a `Label` forwards focus cleanly to its `control` (for example, the checked radio in a `RadioGroup` or the first segment of a `DateInput` via `dateInputFirstSegmentId`).
+- **Accurate pointer activation.** Focus transfers on a primary click, tap, or scripted `click()`, while right-clicks and drags that start elsewhere are ignored. Pressable labels enforce at least a 24 px minimum hit target height.
+- **Synchronized `disabled` state.** Pass the associated control's disabled state as `disabled`: a disabled `Label` renders as plain text that neither receives nor forwards focus, so a dialog opening on a disabled control skips straight to the next enabled control.
+- **Flexible target resolution.** For composite controls such as `RadioGroup` or `DateInput`, pass the ID of the currently checked radio or the first segment so pressing the label lands focus on the right sub-control.
+
+<Callout type="note" title="Touch tap note on older WebKit">
+  Tap-to-focus is verified under emulated touch in Chromium and Playwright's pinned WebKit 2388. Older WebKit 2370 builds did not fire `click` on label taps, and physical iOS Safari remains unverified—keep this in mind when testing touch forms.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Click / Tap", description: "Moves focus to the element matching control unless disabled is true, right-clicked, or dragged from outside." },
+  { key: "Programmatic focus", description: "Forwards focus to control automatically without adding the label itself to the Tab order." },
+  { key: "aria-labelledby", description: "Target controls reference Label's id via labelledBy / aria-labelledby to derive their accessible name." },
+  { key: "disabled", description: "Renders as non-focusable plain text that ignores presses and does not intercept dialog initial focus." },
+]} />
+
+## API Reference
+
+<ApiReference module="label" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="label" />
+
+## Verified Tests
+
+<VerifiedTests component="label" />

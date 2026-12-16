@@ -1,0 +1,63 @@
+---
+import '@fontsource-variable/geist';
+import '@fontsource-variable/geist-mono';
+import '../styles/global.css';
+import CodeEnhancer from '../components/CodeEnhancer.astro';
+import CopyPromptModal from '../components/CopyPromptModal.astro';
+import SearchModal from '../components/SearchModal.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import { getMeta } from '../lib/data';
+import { withBase } from '../lib/url';
+
+export interface Props {
+  title?: string;
+  description?: string;
+  isDocs?: boolean;
+  showSidebarTrigger?: boolean;
+}
+
+const meta = getMeta();
+const {
+  title,
+  description = meta.description,
+  isDocs = false,
+  showSidebarTrigger = false,
+} = Astro.props;
+
+const fullTitle = title ? `${title} · Exact UI SDK` : 'Exact UI SDK';
+const faviconHref = withBase('/favicon.svg');
+---
+
+<!doctype html>
+<html lang="en" data-color-scheme="system">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/svg+xml" href={faviconHref} />
+    <script is:inline>
+      (function () {
+        try {
+          var key = 'exact-ui-sdk-color-scheme';
+          var saved = localStorage.getItem(key);
+          if (saved === 'light' || saved === 'dark' || saved === 'system') {
+            document.documentElement.dataset.colorScheme = saved;
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="flex min-h-dvh flex-col bg-canvas font-sans text-foreground">
+    <SiteHeader isDocs={isDocs} showSidebarTrigger={showSidebarTrigger} />
+    <slot />
+    <SiteFooter isDocs={isDocs} />
+    <SearchModal />
+    <CopyPromptModal />
+    <CodeEnhancer />
+  </body>
+</html>

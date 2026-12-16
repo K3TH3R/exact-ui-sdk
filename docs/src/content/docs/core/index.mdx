@@ -1,0 +1,67 @@
+---
+title: Core Behaviors & Utilities
+description: Pure-Contract interaction models, headless state transitions, and formatting utilities ported from @ui-sdk/core for Expo Exact.
+section: core
+order: 1
+upstreamUrl: https://ui-sdk.dev/docs/core
+---
+
+import Callout from '@/components/mdx/Callout.astro';
+import Cards from '@/components/mdx/Cards.astro';
+import Card from '@/components/mdx/Card.astro';
+
+`@k3th3r/exact-ui-sdk` ports the interaction layer of [`@ui-sdk/core`](https://ui-sdk.dev/docs/core) to **Expo Exact** as **39 standalone `.contract` modules** (33 behavior modules and 6 utility modules), backed by **58 native Exact recipes** for capabilities that Exact provides directly in the language and runtime.
+
+## Pure-Contract Behavior Architecture
+
+Upstream `@ui-sdk/core` exposes stateful DOM primitives (`createRovingFocus`, `createSelection`, `createReorder`, `createViewport`) that attach event listeners and mutate DOM attributes through framework adapters. Expo Exact compiles `.contract` files directly to native targets—**web, iOS, macOS, Android, Windows, and Linux**—with no DOM handles, no runtime closures, and no arbitrary JavaScript mutation inside components.
+
+Exact UI SDK re-expresses each core behavior as immutable `shape` values and pure `fn` state transitions:
+
+1. **Data-first `shape` records** — Every behavior's state (`RovingItem`, `SelectionState`, `ReorderDraft`, `Viewport`, `UndoStack`, `HistoryLog`, `AsyncOptions`) is a plain Contract `shape` owned in your component's `state` or `props`.
+2. **Pure `fn` transitions** — Key handlers, pointer actions, and frame tasks call pure functions (`rovingKey`, `selectionExtend`, `dragFollowed`, `viewportWheel`, `springAt`) and store the returned value. No side effects, no leaked listeners, and no framework adapter boilerplate.
+3. **Host-native view bindings** — The component binds standard Contract attributes (`tabindex`, `aria-selected`, `translate`, `scale`, `popover`, `dialog`, `scroll-snap-type`, `list virtualized=true`) and commands (`focus`, `scrollIntoView`, `scrollBy`, `showPopover`, `copyText`), letting Exact lower each interaction to the target platform's native runtime.
+4. **Server-renderable by construction** — Because tab stops, ARIA states, and positions are derived from plain values during view evaluation, `render=request` and `render=cached` routes emit complete markup on the server before client activation.
+
+<Callout type="tip">
+Every behavior module compiles directly into your Exact bundle with zero JavaScript runtime dependency—import only the subpaths you need, such as `@k3th3r/exact-ui-sdk/roving` or `@k3th3r/exact-ui-sdk/selection`.
+</Callout>
+
+## Differential Corpus Verification
+
+Behavioral parity with `@ui-sdk/core` (`0.1.0-beta.25`) is verified against **71 recorded differential corpora** (covering 69+ behavior, physics, formatting, and component state machines) and **2,891 verified tests** across Chromium and WebKit:
+
+- **Node oracle replay** — Generated sequences of keys, pointer drags, timestamps, refusal callbacks, RTL layouts, and edge cases are executed against the pinned upstream `@ui-sdk/core` primitive in Node, recorded into `*-corpus.mjs` fixtures, and replayed step-by-step against the compiled Contract functions.
+- **Browser & accessibility tree checks** — Interactive fixture apps (`app.test.contract` and `app.ax.mjs`) verify real keyboard focus movement, pointer capture, top-layer stacking, live-region announcements, server hydration takeover, and Exact's layout and evaluation budgets (`65,536` list steps per evaluation).
+
+## Explore Core
+
+<Cards cols={3}>
+  <Card
+    title="33 Behavior Modules"
+    description="Keyboard navigation, selection, drag and reorder, canvas manipulation, tree collections, undo/history, gesture physics, and live announcements."
+    href="/docs/core/behaviors"
+  />
+  <Card
+    title="6 Utility Modules"
+    description="CSS Color 4 math and gamut mapping, ISO date arithmetic, crop transforms, BCP 47 locale normalization, locale-aware number parsing, and fuzzy text matching."
+    href="/docs/core/utilities"
+  />
+  <Card
+    title="Native Exact Recipes"
+    description="How 58 upstream helpers—popups, virtualization, stick-to-bottom, scroll pickers, inline edit, persistence, motion, observe, and agent tools—map to native Exact idioms."
+    href="/docs/core/recipes"
+  />
+</Cards>
+
+## Module Import Pattern
+
+Import behavior shapes, functions, and helper components from each module's subpath export:
+
+```contract
+use RovingItem, rovingKey, rovingStop from "@k3th3r/exact-ui-sdk/roving"
+use SelectionState, selectionChoose, selectionExtend, selectionFresh from "@k3th3r/exact-ui-sdk/selection"
+use fuzzyScore, matchSegments from "@k3th3r/exact-ui-sdk/text-match"
+```
+
+A few foundational helpers (`Announcements`, `Announcer`, `announce`, `announcer`, `FocusRecovery`, `FocusRecoveryPart`, `focusHeld`, `focusRecovery`, `focusReplacement`) are also re-exported from the package root `"@k3th3r/exact-ui-sdk"`.

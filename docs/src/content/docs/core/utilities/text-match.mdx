@@ -1,0 +1,62 @@
+---
+title: Text Match
+description: Fuzzy subsequence ranking, matched character ranges, and highlighted text segments for command palettes and searchable lists.
+section: core
+category: Utilities
+module: text-match
+upstreamUrl: https://ui-sdk.dev/docs/core/text#rank-what-someone-searches-for
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`text-match` ports `@ui-sdk/core/text-match` (`fuzzyScore`, `matchRanges`, `matchSegments`) as pure Contract functions. Score candidate strings against a search query, filter and rank matches best-first with `sortBy`, and split matched text into highlighted and plain `MatchSegment` runs for rendering.
+
+<InstallCommand module="text-match" />
+
+## Usage
+
+Filter candidates with `fuzzyScore(text, query) > 0`, sort descending (preserving original order for equal scores), and highlight matched characters via `matchRanges` and `matchSegments`:
+
+```contract
+use fuzzyScore, matchRanges, matchSegments from "@k3th3r/exact-ui-sdk/text-match"
+
+shape Ranked
+  text: string
+  score: number
+
+fn ranked(items: string[], query: string): string[] = sortBy(items.map(t => Ranked(text=t, score=fuzzyScore(t, query))).filter(r => r.score > 0), r => r.score, "desc").map(r => r.text)
+
+component Results
+  props
+    query: string
+  view
+    column role="list" aria-label="Results"
+      for t in ranked(["Open settings", "Settings", "Git push"], query) key=t
+        row role="listitem"
+          for s, k in matchSegments(t, matchRanges(t, query, "fuzzy")) key=k
+            text s.text font-weight=(s.match ? 700 : 400)
+```
+
+## Key Concepts & Semantics
+
+- **Ranking (`fuzzyScore`)** — Rewards exact prefixes, word-boundary initials, and contiguous runs while rejecting non-matches with `0`. For `"set"`, `"Settings"` outranks `"Open settings"`; `"gp"` matches `"Git push"`.
+- **Range extraction (`matchRanges`)** — Returns sorted `MatchRange` (`start`, `end`) spans for `"fuzzy"`, `"contains"`, or `"startsWith"` modes.
+- **Render-ready highlighting (`matchSegments`)** — Splits `text` according to `ranges` into contiguous `MatchSegment`s (`text`, `match: bool`), letting you bold or color matched spans cleanly in a `for` loop without raw HTML injection.
+
+<Callout type="note">
+Because Contract lacks `Intl.Collator` and `String.prototype.normalize`, matching is case-insensitive without accent folding, and scattered subsequence matching is capped at strings of up to 32 characters.
+</Callout>
+
+## API Reference
+
+<ApiReference module="text-match" />
+
+## Verified Evidence
+
+<VerifiedTests entry="./text-match" />
+<VerifiedTests helper="fuzzyScore" />
+<VerifiedTests helper="matchRanges" />
+<VerifiedTests helper="matchSegments" />

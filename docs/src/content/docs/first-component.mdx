@@ -1,0 +1,97 @@
+---
+title: First component
+description: Build a project rename screen with controlled text, inline validation and a confirmation dialog.
+section: get-started
+category: Get Started
+order: 3
+---
+
+Start in an [Exact 2 app with the SDK installed](/docs/installation). You'll edit a project name, preview it in a dialog and commit it only after confirmation. Cancel leaves the draft ready to edit.
+
+## Build the screen
+
+Put this in `app.contract`. The screen keeps the saved name and draft separate. Both Return in the field and the Review button call the same action, so neither can skip validation.
+
+```contract
+use AlertDialog, Button, Field from "@k3th3r/exact-ui-sdk"
+
+component App
+  state saved = "Atlas"
+  state draft = ""
+  state error = ""
+  state status = ""
+  action edited(next: string)
+    draft = next
+    error = ""
+    status = ""
+  action review
+    if draft.trim() == ""
+      error = "Enter a project name."
+      focus("name")
+    else
+      showModal("review")
+  action confirmed
+    saved = draft.trim()
+    status = "Project renamed."
+  action cancelled
+    status = "Draft kept."
+  view
+    column gap=12 padding=16 align-items="stretch"
+      text saved testId="saved" role="heading" aria-level=1 font="-exact-headline"
+      Field(id="name", label="Project name", hint="Use a short name.", error=error, value=draft, autocomplete="off", inputMode="text", onInput=edited, onSubmit=review)
+      Button(id="open", label="Review", icon="", command="", commandfor="", disabled=false, pending=false, onPress=review)
+      AlertDialog(id="review", title="Rename project?", description=draft.trim(), confirmLabel="Rename", cancelLabel="Cancel", destructive=false, onConfirm=confirmed, onCancel=cancelled)
+      text status role="status" aria-live="polite" testId="status"
+```
+
+`Field` already renders `Label`, `Input` and the hint and error messages. Pressing the label focuses the input. A nonempty error marks it invalid and joins the hint in its accessible description.
+
+The button's command props are empty because `review` decides whether to open the dialog. `AlertDialog` initially focuses Cancel. Escape and Cancel both run `cancelled`. Only Rename calls `confirmed`.
+
+## Customize the field edge
+
+For direct control over the input frame, replace the `Field` line with the following block at the same indentation. Replace `Field` in the import with `Input, Label`. Keep the same IDs and handlers so the tests below work with either version.
+
+```contract
+Label(id="name-label", control="name", label="Project name", disabled=false)
+row padding=4 border-width=1 border-style="solid" border-color="-exact-system-gray" border-radius=8
+  Input(id="name", value=draft, type="text", autocomplete="off", inputMode="text", labelledBy="name-label", describedBy=(error == "" ? "name-hint" : "name-hint name-error"), invalid=(error != ""), disabled=false, readOnly=false, onInput=edited, onSubmit=review)
+text "Use a short name." id="name-hint"
+text error id="name-error" testId="name-error" aria-live="polite"
+```
+
+The frame uses `-exact-system-gray` so the control stays visible against the page in light and dark schemes. See [Styling and edges](/docs/guides/styling-and-edges) for the contrast rule.
+
+## Test the interaction
+
+Save this as `app.test.contract` beside the screen. The test addresses the controls through their `testId` values. `AlertDialog` derives the two button IDs from `review`.
+
+```contract
+test "Renaming requires a name and explicit confirmation"
+  tap "open"
+  expect text "name-error" == "Enter a project name."
+  expect focused "name"
+  type "name" "Orion"
+  expect text "name-error" == ""
+  tap "open"
+  clock settle
+  expect focused "review-cancel"
+  type "review-cancel" key "Escape"
+  expect text "saved" == "Atlas"
+  expect text "name" == "Orion"
+  expect text "status" == "Draft kept."
+  tap "open"
+  clock settle
+  tap "review-confirm"
+  expect text "saved" == "Orion"
+  expect text "status" == "Project renamed."
+```
+
+Run the test from the app directory. Start the development server afterward to try the keyboard path yourself.
+
+```bash
+bun exact.mjs test web
+bun exact.mjs web
+```
+
+Press Return while editing a valid name, then Tab between the dialog actions. After Escape, check that you can continue editing. For a longer form, see [Forms and validation](/docs/guides/forms-and-validation).

@@ -1,0 +1,67 @@
+---
+title: OTP Input
+description: "Collect a one-time code in a single field with a visible slot for each character."
+section: components
+category: Inputs & Forms
+module: otp-input
+component: otp-input
+upstreamUrl: https://ui-sdk.dev/docs/react/components/otp-input
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`OTPInput` draws individual slots over one native input with `autocomplete="one-time-code"`. A six-digit code uses one Tab stop and supports typing, pasting, and browser autofill.
+
+<InstallCommand module="otp-input" />
+
+## Usage
+
+Keep the code as a string to preserve leading zeroes. Pass the accepted text back as `value` and verify the full code in `onComplete`.
+
+```contract
+use OTPInput from "@k3th3r/exact-ui-sdk"
+
+component Verify
+  props
+    code: string
+    error: string
+    onEdit: action
+    onVerify: action
+  view
+    OTPInput(id="code", label="Verification code", hint="Enter the 6-digit code we sent.", error=error, value=code, length=6, pattern="digits", disabled=false, onChange=onEdit, onComplete=onVerify)
+```
+
+## Key Features & Behavior
+
+- **Set the format.** Choose `digits`, `letters` or `alphanumeric`. Contract requires `length` and rounds it down to a minimum of one. A numeric code requests a numeric keyboard.
+- **Clean a paste.** The field strips spaces and dashes, narrows full-width letters and digits, and maps 35 additional decimal digit sets in the Unicode Basic Multilingual Plane to ASCII. For example, `١٢٣-４５６` becomes `123456`. A paste with a remaining invalid character is rejected as a whole.
+- **Handle completion.** A change that fills the slots calls `onChange` before `onComplete`. Replacing a character in a full code can complete it again. Deleting a character only changes the value.
+
+<Callout>
+  On a failed verification, set `error`, clear `value` and call `focus(id)` so the next attempt starts in the same field.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Tab", description: "Tab focuses one text box named by the visible label. The visual slots have aria-hidden so the code is read once." },
+  { key: "← / → / Home / End", description: "Left and Right move between slots. Home and End move to the beginning and end of the code. Typing replaces the selected character and Backspace deletes." },
+  { key: "Focus and errors", description: "The active slot has an accent outline. Slot edges use -exact-system-gray and turn red on error. The input exposes aria-invalid and references the hint and error with aria-describedby." },
+]} />
+
+## API Reference
+
+<ApiReference module="otp-input" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="otp-input" />
+
+## Verified Tests
+
+<VerifiedTests component="otp-input" />

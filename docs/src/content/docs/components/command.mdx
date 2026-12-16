@@ -1,0 +1,82 @@
+---
+title: Command
+description: Search commands, run actions, and drill into nested pages inside a command palette or launcher.
+section: components
+category: Selection & Pickers
+module: command
+component: command
+upstreamUrl: https://ui-sdk.dev/docs/react/components/command
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Command` is an always-open search input paired with a filterable command list, built for command palettes, quick switchers, and action launchers. Compose it inside a `Dialog` for a modal launcher or render it inline on a page.
+
+<InstallCommand module="command" />
+
+## Usage
+
+Define commands with `CommandItem`, organize them into `ListboxGroup` sections, and create sub-pages by assigning a child item's `page` to a parent item's `value`.
+
+```contract
+use Command, CommandItem, Dialog, DialogTrigger, ListboxGroup from "@k3th3r/exact-ui-sdk"
+
+component Palette
+  props
+    onRun: action
+  state seen = ""
+  state closes = 0
+  action ran(value: string)
+    close("palette")
+    onRun(value)
+  action heard(value: string)
+    seen = value
+  action paged(pages: string[])
+    seen = pages.join(",")
+  action closed
+    closes = closes + 1
+  view
+    column
+      DialogTrigger(id="palette-trigger", dialog="palette", label="Search")
+      Dialog(id="palette", title="Command palette", description="", closeOnOutsidePress=true, onClose=closed)
+        Command(id="palette-search", label="Search commands", placeholder="Type a command", items=[CommandItem(value="profile", label="Profile", keywords=["account"], disabled=false, group="settings", shortcut="Mod+P", page=""), CommandItem(value="theme", label="Change theme…", keywords=[], disabled=false, group="settings", shortcut="", page=""), CommandItem(value="dark", label="Dark", keywords=[], disabled=false, group="", shortcut="", page="theme"), CommandItem(value="light", label="Light", keywords=[], disabled=false, group="", shortcut="", page="theme")], groups=[ListboxGroup(value="settings", label="Settings")], filter="fuzzy", autoHighlight=true, loop=true, defaultValue="", empty="No results found.", direction="ltr", maxHeight="320px", onAction=ran, onHighlight=heard, onQueryChange=heard, onPagesChange=paged)
+```
+
+## Key Features & Behavior
+
+- **Fuzzy, substring, prefix, or custom filtering.** Set `filter` to `"fuzzy"` (powered by Exact's `text-match` ranking), `"contains"`, `"startsWith"`, or `"none"` for caller-controlled results. Matching inspects both `label` and `keywords`.
+- **Nested command pages.** Items whose `page` matches another item's `value` turn that parent item into a sub-page trigger. Selecting the parent pushes a page onto the page stack (reporting `onPagesChange`), clears the query, and displays that page's items; Backspace in an empty search field or Escape pops back to the parent page before closing a surrounding `Dialog`.
+- **Keyboard shortcut hints.** Set `shortcut` on any `CommandItem` (for example `"Mod+P"`) to display formatted platform key hints beside the command label.
+- **Groups and empty announcements.** Commands sharing a `group` render inside a named `group` separated by decorative dividers; when nothing matches, `empty` displays inside a `status` region.
+
+<Callout type="tip" title="Pairing Command with Dialog">
+  When hosting `Command` inside a `Dialog`, call `close("<dialog-id>")` inside `onAction` so selecting a leaf command dismisses the palette and returns focus to the trigger.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "ArrowDown / ArrowUp", description: "Moves the active highlight through enabled commands while focus stays in the search input (wrapping when loop is true)." },
+  { key: "Enter", description: "Runs the highlighted command via onAction, or pushes its sub-page if other items reference its value as their page." },
+  { key: "Backspace (empty input) / Escape", description: "Pops the current sub-page back to the previous page; on the root page, Escape bubbles to close a wrapping Dialog." },
+  { key: "Home / End", description: "Jumps the highlight to the first or last enabled command." },
+  { key: "role=\"combobox\" + role=\"listbox\"", description: "Search input is always aria-expanded=\"true\", controls the listbox, and announces the highlighted option via aria-activedescendant." },
+  { key: "role=\"option\" + aria-disabled", description: "Each CommandItem renders as an option named by its label; disabled items expose aria-disabled and are skipped by navigation." },
+]} />
+
+## API Reference
+
+<ApiReference module="command" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="command" />
+
+## Verified Tests
+
+<VerifiedTests component="command" />

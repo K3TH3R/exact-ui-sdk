@@ -1,0 +1,96 @@
+---
+title: Drag
+description: Low-level pointer drag state machine with 3 px threshold, pointer ownership, lost-button detection, and Escape cancellation.
+section: core
+category: Drag, Reorder & Transfer
+module: drag
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/bind-drag
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`drag` ports `@ui-sdk/core`'s `bindDrag` and `dragThreshold` as a composable `DragPointer` state machine. It powers the SDK's reorder, tree-reorder, transfer, move, resize, spans, and auto-scroll patterns, handling the 3 px drag threshold, multi-pointer exclusion, missed-release recovery (`dragLost`), movement deltas, and Escape cancellation.
+
+<InstallCommand module="drag" />
+
+## Usage
+
+Store `option<DragPointer>` in state on `pointerdown`, check `dragOwns`, `dragLost`, and `dragReaches` on `pointermove`, commit on `pointerup`, cancel on `pointercancel`, and render a hidden `aria-keyshortcuts="Escape"` button while `dragListens(d)` is `true`:
+
+```contract
+use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
+
+component Splitter
+  props
+    width: number
+    onChange: action
+  state drag: option<DragPointer> = none
+  state draft = -1
+  action down(e: PointerEvent)
+    if e.button == 0 and drag == none
+      drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
+  action moved(e: PointerEvent)
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+          lifted(e)
+        else if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+          drag = some(dragFollowed(d, e.clientX, e.clientY))
+          draft = max(120, min(300, width + e.clientX - d.x))
+      case none
+        drag = none
+  action lifted(e: PointerEvent)
+    let kept = draft
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          drag = none
+          draft = -1
+          if kept >= 0 and kept != width
+            onChange(kept)
+      case none
+        drag = none
+  action canceled()
+    drag = none
+    draft = -1
+  action ended(e: PointerEvent)
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          canceled()
+      case none
+        drag = none
+  action keyed(k: string, e: KeyboardEvent)
+    if k == "ArrowLeft" or k == "ArrowRight"
+      preventDefault()
+      onChange(max(120, min(300, width + (k == "ArrowLeft" ? 0 - 10 : 10))))
+  view
+    row height=120 position="relative"
+      column width=(draft >= 0 ? draft : width) testId="splitter-panel" aria-hidden=true background-color="-exact-fill"
+      column id="splitter" testId="splitter" role="separator" aria-label="Sidebar width" aria-orientation="vertical" aria-valuenow=round(draft >= 0 ? draft : width) aria-valuemin=120 aria-valuemax=300 tabindex=0 width=8 align-self="stretch" background-color="-exact-separator" touch-action="none" user-select="none" pointerdown=down pointermove=moved pointerup=lifted pointercancel=ended key=keyed
+      if (match drag { case some(d) => dragListens(d), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+## Key Concepts & Semantics
+
+- **Threshold & checked starts** — `dragThreshold()` returns `3` px (or pass `0` to start immediately). Pass `checked=true` to `dragPress` when your component decides whether to accept or refuse the drag on the first move past the threshold (`dragStarts(d, x, y)`).
+- **Pointer ownership & multi-part lists** — On a single captured element, Exact suppresses other pointers automatically. When multiple items each listen to `pointerdown` (such as sortable rows), check `dragTakes(drag, e.pointerId, e.pointerType)` so a second finger cannot hijack an active drag while a fresh mouse/pen press recovers from a missed lift.
+- **Deltas & lost buttons** — `dragMovementX(d, x)` and `dragMovementY(d, y)` return incremental deltas since the previous report, and `dragFollowed(d, x, y)` advances `DragPointer` with `dragged=true` once `isDrag` (`3` px) is crossed. `dragLost(e.pointerType, e.buttons)` detects a mouse whose button was released outside the page.
+- **Swallowing post-drag clicks** — On elements that both drag and click (`press`), keep a short click guard when `d.dragged` is `true` at lift (or after Escape on that pointer's release) and clear it in an `after(1, ...)` task so a drag release never triggers an accidental press.
+- **Cancelation** — Exact delivers browser cancellations, window `blur`, pointer-leave-window, and lost capture to `pointercancel`. Bind `aria-keyshortcuts="Escape"` while `dragListens(d)` is `true` to cancel from anywhere on the page.
+
+<Callout type="note">
+Contract does not support Pointer Lock (`lock`) or continuing mouse/pen drags outside the browser window. Exact dispatches the first `pointermove` of a frame immediately and coalesces the rest before the next frame or lift.
+</Callout>
+
+## API Reference
+
+<ApiReference module="drag" />
+
+## Verified Evidence
+
+<VerifiedTests helper="bindDrag" />

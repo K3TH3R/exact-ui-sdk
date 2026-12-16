@@ -1,0 +1,66 @@
+---
+title: Segmented Control
+description: "Choose one of a few compact options such as a view or display mode."
+section: components
+category: Selection & Pickers
+module: segmented-control
+component: segmented-control
+upstreamUrl: https://ui-sdk.dev/docs/react/components/segmented-control
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`SegmentedControl` displays a radio group as adjacent buttons. Each `SegmentedItem` supplies a value and label, and an indicator fills the currently checked item.
+
+<InstallCommand module="segmented-control" />
+
+## Usage
+
+Bind the selected view to `value`. The disabled Board option stays visible while navigation moves between List and Grid.
+
+```contract
+use SegmentedControl, SegmentedItem from "@k3th3r/exact-ui-sdk/segmented-control"
+
+component Views
+  props
+    view: string
+    onView: action
+  view
+    SegmentedControl(id="view", label="View", value=view, items=[SegmentedItem(value="list", label="List", disabled=false), SegmentedItem(value="grid", label="Grid", disabled=false), SegmentedItem(value="board", label="Board", disabled=true)], orientation="horizontal", direction="ltr", loop=true, disabled=false, readOnly=false, onValueChange=onView)
+```
+
+## Key Features & Behavior
+
+- **Own the choice.** `onValueChange` reports a new choice. Keep the existing value to decline it. An empty string represents no selection and hides the indicator.
+- **Lay out the options.** `orientation` chooses a row or column. Set `direction` explicitly to match the writing direction. The indicator moves immediately to the selected item and fits its size.
+- **Control availability.** Use an item’s `disabled` flag to skip a single choice. The group’s `disabled` removes the control from the Tab order. Use `readOnly` to keep the value fixed while retaining focus access.
+
+<Callout>
+  Give items distinct, nonempty values. The control builds each item ID from its own ID and the percent-encoded value.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Radio group", description: "The radiogroup exposes its label and aria-orientation. Each button has the radio role and reports aria-checked." },
+  { key: "Tab", description: "Tab enters on the checked item or the first enabled choice. The next Tab leaves the group." },
+  { key: "Arrow keys", description: "Arrows on either axis move and select, skipping disabled items. Left and Right reverse in RTL. Set loop to false to stop at the ends." },
+  { key: "Space", description: "Space checks the focused item. Enter leaves it unchanged. Pressing the selected item again keeps it selected." },
+]} />
+
+## API Reference
+
+<ApiReference module="segmented-control" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="segmented-control" />
+
+## Verified Tests
+
+<VerifiedTests component="segmented-control" />

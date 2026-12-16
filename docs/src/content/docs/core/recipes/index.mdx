@@ -1,0 +1,327 @@
+---
+title: Native Exact Recipes
+description: How 58 upstream @ui-sdk/core helpers map to native Expo Exact language features and component idioms, plus the 4 tracked platform gaps.
+section: core
+order: 4
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors
+---
+
+import Callout from '@/components/mdx/Callout.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+
+Of the **136 named helpers** in `@ui-sdk/core`, **74** are implemented as pure-Contract modules and **58** are **recipe-backed**—meaning Expo Exact already provides the primitive directly in the language, layout engine, or browser runtime (top-layer `popover` and `dialog`, `list virtualized=true`, `scrollFollowEnd`, `persist` state, `exactViewport()`, `tool` declarations, and fine-grained reactive bindings). Four additional helpers are tracked as explicit platform gaps.
+
+---
+
+## Popups, Layers & Positioning
+
+**Covers 15 upstream helpers:** `createPopup`, `popupState`, `popupTrigger`, `popupContent`, `popupClose`, `popupTitle`, `popupDescription`, `popupArrow`, `popupBackdrop`, `popupViewport`, `popupSlots`, `position`, `bindLayer`, `bindPersistentLayer`, `supportsTopLayer`.
+
+Exact uses native HTML top-layer elements directly—`popover="auto"` for light-dismiss interactive popups, modal `dialog` with `showModal(id)` / `closedby="any"` for modal tasks, and `popover="manual"` when your component owns modality, exit animations, or custom close reasons. Placement uses CSS Anchor Positioning via `position-area` and `position-try-fallbacks` (using `popoverArea`, `popoverFlips`, and `popoverMargin*` from `@k3th3r/exact-ui-sdk/popover`).
+
+```contract
+use popoverArea, popoverFlips, popoverMarginBottom, popoverMarginLeft, popoverMarginRight, popoverMarginTop from "@k3th3r/exact-ui-sdk/popover"
+
+component Invite
+  props
+    id: string
+    onOpenChange: action
+  state open = false
+  state touch = false
+  action pointed(e: PointerEvent)
+    touch = e.pointerType == "touch"
+  action keyed(k: string)
+    touch = false
+  action toggled(e: ToggleEvent)
+    let next = e.newState == "open"
+    open = next
+    if next and touch
+      focus(`${id}-content`)
+    else if next
+      focus(`${id}-email`)
+    touch = false
+    onOpenChange(next)
+  action left(e: FocusEvent)
+    let other = match e.relatedTarget { case some(to) => to, case none => "" }
+    if open and other != "" and not other.startsWith(`${id}-`)
+      hidePopover(`${id}-content`)
+  view
+    row
+      button "Invite" id=`${id}-trigger` testId=`${id}-trigger` popovertarget=`${id}-content` aria-haspopup="dialog" aria-expanded=open aria-controls=`${id}-content` pointerdown=pointed keycapture=keyed focusout=left
+      column id=`${id}-content` testId=`${id}-content` popover="auto" role="dialog" tabindex=-1 aria-labelledby=`${id}-title` aria-describedby=`${id}-description` toggle=toggled focusout=left position-area=popoverArea("bottom", "start") position-try-fallbacks=popoverFlips("bottom", "start") margin=0 margin-top=popoverMarginTop("bottom", "start", 4) margin-bottom=popoverMarginBottom("bottom", "start", 4) margin-left=popoverMarginLeft("bottom", "start", 4) margin-right=popoverMarginRight("bottom", "start", 4) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background"
+        text "Invite people" id=`${id}-title` testId=`${id}-title` role="heading" aria-level=2 font="-exact-headline"
+        text "They get an email with a link to join." id=`${id}-description` testId=`${id}-description` role="paragraph"
+        input id=`${id}-email` testId=`${id}-email` aria-label="Email"
+        button "Done" id=`${id}-done` testId=`${id}-done` popovertarget=`${id}-content` popovertargetaction="hide"
+```
+
+- **Layers (`bindLayer`):** Nested `popover="auto"` elements automatically share the browser's top-layer dismissal stack (Escape closes the innermost first; pressing outside closes from the top).
+- **Persistent layers (`bindPersistentLayer`):** Render a sibling `popover="manual"` outside the modal wrapper and re-show it whenever another popup opens so it stays uppermost in top-layer order.
+- **Arrows (`popupArrow`) & virtual points (`position`):** Place a 1 px positioned anchor element as `source` for point popups, and run a frame task while open comparing `frame(card)` against `frame(anchor)` to write `data-side` and position the arrow.
+- **Top-layer probe (`supportsTopLayer`):** Show a 1 px transparent `popover="manual"` probe on mount; its `toggle` event confirms top-layer support.
+
+<VerifiedTests helper="createPopup" />
+
+---
+
+## Virtualized Lists & Stick-to-Bottom
+
+**Covers 2 upstream helpers:** `createVirtualizer`, `createStickToBottom`.
+
+### `createVirtualizer` -> `list virtualized=true`
+
+Exact's built-in virtualized `list` mounts only the rows near the viewport, caches measured variable heights per key automatically, supports `keep-mounted=[focused]` to preserve keyboard focus across scrolls, fires `reachend=` for infinite loading, and supports `scrollIntoView(id, key, block=...)`.
+
+```contract
+component Contacts
+  state count = 100
+  state focused: option<number> = none
+  action more()
+    count = count + 30
+  action held(n: number)
+    focused = some(n)
+  action middle()
+    scrollIntoView("contacts", 49, block="center", behavior="instant")
+  view
+    column gap=8
+      button "Center 50" press=middle
+      list virtualized=true id="contacts" aria-label="Contacts" appearance="none" height=240 estimated-item-height=40 reachend=more keep-mounted=[focused]
+        for n in range(count) key=n
+          row height=40 align-items="center"
+            button `Contact ${n + 1}` focus=held(n)
+```
+
+### `createStickToBottom` -> `scroll-start="end"` & `scrollFollowEnd`
+
+Combine `scroll-start="end"` and `scrollFollowEnd=following` on a virtualized `list`. Exact opens at the bottom, follows arriving or growing rows while anchored, stops when the reader scrolls up, and anchors visible rows when older messages are prepended above.
+
+```contract
+shape Line
+  id: number
+  text: string
+
+component Log
+  state lines: Line[] = []
+  state next = 0
+  state following = true
+  state away = false
+  state unseen = false
+  state lastTop = 0
+  action moved(x: number, y: number, e: ScrollEvent)
+    away = e.scrollHeight - e.scrollTop - e.clientHeight > 8
+    if e.scrollHeight - e.scrollTop - e.clientHeight <= 8
+      unseen = false
+      following = true
+    else if e.scrollTop < lastTop - 1
+      following = false
+    lastTop = e.scrollTop
+  action arrived()
+    lines = lines.concat([Line(id=next, text=`Line ${next}`)])
+    next = next + 1
+    if not following
+      unseen = true
+      away = true
+  action latest()
+    following = true
+    unseen = false
+    match lines.at(-1)
+      case some(l)
+        scrollIntoView("log", l.id, block="end", behavior="smooth")
+      case none
+        unseen = false
+  view
+    column gap=8
+      list virtualized=true id="log" role="log" aria-label="Log" appearance="none" height=240 estimated-item-height=32 scroll-start="end" scrollFollowEnd=following scroll=moved
+        for l in lines key=l.id
+          text l.text padding=6
+      button "Add a line" press=arrived
+      if unseen
+        button "Jump to latest" press=latest
+```
+
+<VerifiedTests helper="createVirtualizer" />
+<VerifiedTests helper="createStickToBottom" />
+
+---
+
+## Listbox, Scroll Picker & Inline Edit
+
+**Covers 4 upstream helpers:** `createListbox`, `bindScrollPicker`, `createInlineEdit`, `createPreview`.
+
+- **`createListbox`:** Built directly into the SDK's [Combobox](/docs/components/combobox) (`aria-activedescendant`, filtering via `filter="none"` + caller `sortBy`), [Listbox](/docs/components/listbox) (real focus with Home/End and typeahead), and [VirtualizedListbox](/docs/components/listbox) (`onHighlight` with index for paged loading).
+- **`bindScrollPicker`:** Build a wheel picker with a scroller using `scroll-snap-type="y mandatory"` (or `"x mandatory"` for horizontal strips), `scroll-snap-align="center"` on each option, a `scroll` action mapping `scrollTop` to the centered index, a `scrollend` action snapping off disabled options, and `scrollIntoView(..., block="center", behavior=(prefersReducedMotion ? "instant" : "smooth"))` for keyboard navigation.
+- **`createInlineEdit`:** Keep `editingKey: option<string>` and `draft: string` in component state. Start on Enter, F2 (without modifiers), double click, or a printable character; render the `input` in place in the same action and call `focus(id)` + `setSelectionRange(0, text.length)`. Skip keys while `e.isComposing`, commit on Enter/Tab/blur, cancel on Escape with `stopPropagation()`, and return focus to the item or row.
+- **`createPreview`:** Keep a `preview: option<string>` beside `value`, reporting previews through an action prop on pointer slide, hover, or arrow-key focus; commit on press/Enter/Space and clear on Escape or blur.
+
+<VerifiedTests helper="bindScrollPicker" />
+<VerifiedTests helper="createInlineEdit" />
+
+---
+
+## Motion, Presence & Animated Panels
+
+**Covers 4 upstream helpers:** `animateIn`, `animateOut`, `bindPanel`, `hiddenAttrs`.
+
+### Presence (`animateIn` / `animateOut`)
+
+Play entrance motion with `keyframes` + `animation`. For exits that must turn around smoothly if the same key re-enters mid-exit, retain removed keys in component state with `inert=true` and `opacity=0` while a frame task waits out the transition duration (`200 ms`), respecting `exactViewport().prefersReducedMotion`.
+
+```contract
+keyframes noteIn
+  from opacity=0 translate="0px 8px"
+  to opacity=1 translate="0px 0px"
+
+shape Motion
+  prefersReducedMotion: bool
+
+shape NoteEnd
+  key: string
+  at: number
+
+component SavedNotes
+  props
+    notes: string[]
+    onDismiss: action
+  resource snMotion = exactViewport() as shape Motion
+  state snShown: string[] = notes
+  state snEnds: NoteEnd[] = []
+  derive snRows = snMotion.prefersReducedMotion ? notes : snShown.concat(notes.filter(k => not snShown.includes(k)))
+  action snSynced()
+    let rows = snRows
+    let kept = snEnds.filter(e => not notes.includes(e.key))
+    snShown = rows
+    snEnds = kept.concat(rows.filter(k => not notes.includes(k) and not kept.map(e => e.key).includes(k)).map(k => NoteEnd(key=k, at=performanceNow() + 200)))
+  action snTick()
+    let gone = snEnds.filter(e => e.at <= performanceNow()).map(e => e.key)
+    snShown = snShown.filter(k => not gone.includes(k))
+    snEnds = snEnds.filter(e => not gone.includes(e.key))
+  task snWatch key=notes.join("\u{1F}")
+    change(snSynced)
+  task snEnding when snEnds.length > 0
+    every(frame, snTick)
+  view
+    column gap=8
+      for key in snRows key=key
+        row testId=key role="status" gap=8 align-items="center" flex-wrap="wrap" padding=8 background-color="-exact-fill" animation=(snMotion.prefersReducedMotion ? "none" : "noteIn 200ms ease-out") opacity=(notes.includes(key) ? 1 : 0) transition=(snMotion.prefersReducedMotion ? "none" : "opacity 200ms ease-in") inert=(not notes.includes(key))
+          text "Saved"
+          button "Dismiss" testId=`${key}-dismiss` aria-label="Dismiss" press=onDismiss(key)
+```
+
+### Animated Panels (`bindPanel` & `hiddenAttrs`)
+
+Measure the panel's content with `frame()` in a keyed `change` task to transition `height` between `"0px"`, measured pixel height, and `"auto"` once settled (`200 ms`). Mark closed panels `inert=true` and `overflow="hidden"` (or `display="none"` when not animating) to remove them from tab order, accessibility tree, and find-in-page.
+
+<VerifiedTests helper="animateIn" />
+<VerifiedTests helper="bindPanel" />
+
+---
+
+## Persistence, Color Scheme & Viewport / Mobile
+
+**Covers 8 upstream helpers:** `createLocalStorage`, `createSessionStorage`, `createPreference`, `preferencesScript`, `createColorScheme`, `bindViewport`, `bindAvoidKeyboard`, `createPointerKind`.
+
+### Persisted Settings (`persist` & `persist window`)
+
+Root component `state` declarations ending in `persist` sync automatically with `localStorage` (including cross-tab updates and `forget <name>`), while `persist window` syncs with `sessionStorage`.
+
+```contract
+fn tones(): string[] = ["default", "light", "medium", "dark"]
+fn toneShown(saved: string): string = tones().includes(saved) ? saved : "default"
+
+component App
+  state skinTone = "default" persist
+  state draft = "" persist window
+  action choose(next: string)
+    if tones().includes(next)
+      skinTone = next
+  action write(text: string)
+    draft = text
+  view
+    column gap=8
+      row role="radiogroup" aria-label="Skin tone" gap=8
+        for t in tones() key=t
+          button role="radio" aria-checked=(toneShown(skinTone) == t) press=choose(t)
+            text t
+      input aria-label="Draft" value=draft input=write
+```
+
+### Color Scheme (`setScheme` & `exactViewport().prefersColorScheme`)
+
+Keep the user's choice (`"light"`, `"dark"`, or `"system"`) in a persisted root `state` and call `setScheme(choice)` inside a keyed `change` task. Exact's built-in head script applies the persisted scheme before first paint, and `exactViewport().prefersColorScheme` reads the system or `Sec-CH-Prefers-Color-Scheme` header preference.
+
+### Mobile Keyboard, Safe Areas & Pointer Kind (`exactViewport()`)
+
+`exactViewport()` reactively exposes `keyboardHeight`, `safeAreaTop`/`Right`/`Bottom`/`Left`, `pointer` (`"fine"`, `"coarse"`, `"none"`), `hover`, `anyPointer`, and `anyHover`. Pad a bottom composer by `viewport.keyboardHeight + viewport.safeAreaBottom` inside a `height="100dvh"` column with a `flex=1 min-height=0` scroller above it, and use `toolbarPlacement="keyboard"` for keyboard accessory bars.
+
+```contract
+shape Viewport
+  pointer: string
+  hover: string
+  keyboardHeight: number
+  safeAreaBottom: number
+
+component Chat
+  resource viewport = exactViewport() as shape Viewport
+  view
+    column height="100dvh"
+      column flex=1 min-height=0 overflow="auto" gap=8
+        text "Earlier messages"
+        if viewport.pointer == "coarse"
+          text "Larger targets for a finger"
+      column gap=8 flex-shrink=0 padding-bottom=(viewport.keyboardHeight + viewport.safeAreaBottom)
+        input aria-label="Message" value=""
+        row role="toolbar" aria-label="Formatting" toolbarPlacement="keyboard" gap=8
+          button "Bold"
+          button "Italic"
+```
+
+<VerifiedTests helper="createLocalStorage" />
+<VerifiedTests helper="createColorScheme" />
+
+---
+
+## Kernel, Reactivity, Drag & Text Helpers
+
+**Covers 20 upstream helpers:** `definePrimitive`, `elements`, `css`, `live`, `selects`, `direct`, `byCell`, `byCellRange`, `createChange`, `createCommit`, `dispatch`, `createController`, `observe`, `elementOf`, `withSource`, `bindDragPreview`, `settleDraft`, `registerShortcut`, `isComposing`, `pageLocale`, `userLocale`, `isRTL`.
+
+| Upstream Helper(s) | Native Exact Idiom |
+| --- | --- |
+| `definePrimitive`, `elements` | A Contract `component` with typed `props`, `state`, `action`s, `view` slots, and data-ordered IDs targeted via `focus(id)` / `frame(id)`. |
+| `css` | Individual bound style attributes and optional custom properties (`--volume=some("50%")` or `none`). |
+| `live`, `selects`, `direct`, `byCell`, `byCellRange` | Exact's fine-grained reactive dependency graph only re-evaluates bindings whose inputs changed and writes only changed DOM attributes; hoist list-wide computations into a single-item `for` above the rows. |
+| `createChange`, `createCommit`, `dispatch`, `createController` | Controlled props + action callbacks (`onChange`, `onCommit`) carrying `ChangeDetails` from `@k3th3r/exact-ui-sdk/change`; callers refuse a change simply by keeping their previous state, and own state directly without an imperative controller handle. |
+| `observe`, `elementOf`, `withSource` | Log changes directly in the page's action handlers (redacting password/secret fields), store target element `id`s for `scrollIntoView(id)`/`focus(id)`, and carry `source` in state across async waits as `cause` to `changeSource`. |
+| `bindDragPreview` | Render a `popover="manual"` copy from component data with `aria-hidden=true`, `inert=true`, `pointer-events="none"`, and `translate` updated on pointer moves. |
+| `settleDraft` | Keep a `settling` draft state alongside the pre-drop value for one `after(1, settled)` tick so controlled lists never flash back to the old order. |
+| `registerShortcut` | Bind `aria-keyshortcuts=exactShortcut("mod+k")` on a button; use `matchesShortcut` from `@k3th3r/exact-ui-sdk/shortcuts` inside key handlers for scoped or Option-chord matching. |
+| `isComposing` | Read `e.isComposing` directly on `KeyboardEvent` and `InputEvent` (Exact treats Safari's `keyCode === 229` Enter as composing on web) and handle `compositionstart`/`compositionend`. |
+| `pageLocale`, `userLocale` | Read `exactTime().resolvedLocale` (active string table / page `lang`) and `exactTime().locale` (user preferred language), normalized via `toLocale` from `@k3th3r/exact-ui-sdk/locale`. |
+| `isRTL` | Pass explicit `direction` (`"ltr"` or `"rtl"`), derive from `exactTime().resolvedLocale`, or compare `frame()` positions of two 1 px probe boxes inside a `row`. |
+
+<VerifiedTests entry="./observe" />
+
+---
+
+## Agent Integration & Component Testing
+
+**Covers 4 upstream helpers / entries:** `createAgent`, `agentTools`, `registerTools` (`@ui-sdk/core/agent`), plus `@ui-sdk/core/testing`.
+
+- **Agent tools (`@ui-sdk/core/agent`):** Declare `tool` lines on your root Contract component (`reads`, `writes`, `destroys`, `available when`, `returns`, `fails when`) with faces in `app.json` under `intents.tools`. Exact exposes them automatically to the agent driver, Apple Siri/Shortcuts, and WebMCP (`document.modelContext.registerTool`). For multi-control `setValue`/`act`/`query`, combine `stageNamed` and `stageChanges` from `@k3th3r/exact-ui-sdk/history`.
+- **Testing (`@ui-sdk/core/testing`):** Mount components in a fixture app with declarative `test` blocks in `app.test.contract` (tap, type, key, `expect`) and accessibility/layout/SSR assertions in `app.ax.mjs` via Exact's driver and `pageServer`.
+
+<VerifiedTests entry="./agent" />
+<VerifiedTests entry="./testing" />
+
+---
+
+## Tracked Platform Gaps (4 Helpers)
+
+Four upstream helpers currently have no native Exact counterpart and are tracked in [Exact Requests](/docs/compatibility/exact-requests):
+
+<Callout type="warning">
+- **`bindFindable` & `supportsHiddenUntilFound`** — Contract does not support HTML's `hidden="until-found"` attribute or the `beforematch` event (`lower-unknown-attr`), so closed panels cannot remain findable by browser find-in-page and open automatically on match.
+- **`createCookieStorage`** — Contract cannot read or write HTTP cookies, and Exact's `render=request` server renderer does not expose request `Cookie` headers to component state.
+- **`matchesSheet`** — Responsive sheet-vs-popover presentation switching currently lacks a dedicated viewport-breakpoint helper matching upstream's `matchesSheet` media query utility.
+</Callout>
+
+Additionally, **4 upstream internal/CSS entries** (`@ui-sdk/core/renderer`, `@ui-sdk/core/internal/*`, `@ui-sdk/core/web.css`, `@ui-sdk/core/layer.css`) are intentionally inapplicable in Exact because Exact compiles `.contract` files directly without framework adapters or CSS selector cascades, and `@ui-sdk/core/overlays` is tracked as a platform gap for persistent modal-transcending overlay regions.

@@ -1,0 +1,81 @@
+---
+title: Date Arithmetic
+description: Time-zone-free ISO YYYY-MM-DD calendar arithmetic, 6-week month grids, CLDR first-day-of-week resolution, and declarative date matchers.
+section: core
+category: Utilities
+module: date
+upstreamUrl: https://ui-sdk.dev/docs/core/date
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`date` ports the calendar arithmetic of `@ui-sdk/core/date`. Dates are represented as time-zone-free ISO strings (`"YYYY-MM-DD"`) spanning years `0001` through `9999`, eliminating DST and time-zone off-by-one shifts. It provides day/month/year stepping, weekday and week-boundary calculations, calendar `monthGrid` generation, CLDR `firstDayOfWeek`, and data-driven `DateMatcher` predicates.
+
+<InstallCommand module="date" />
+
+## Usage
+
+### Calendar Grid, Stepping & Matchers
+
+```contract
+use DateMatcher, addMonths, clampDate, firstDayOfWeek, matchBefore, matchWeekdays, matchesDate, monthGrid, monthOf, toISODate from "@k3th3r/exact-ui-sdk/date"
+
+shape Clock
+  epochAtZero: number
+  utcOffset: number
+  formatLocale: string
+
+component MiniMonth
+  props
+    month: string
+  resource clock = exactTime() as shape Clock
+  view
+    for today in [toISODate(clock.epochAtZero + performanceNow(), clock.utcOffset)] key=0
+      for blocked in [[matchWeekdays([0, 6]), matchBefore(today)]] key=0
+        column gap=4
+          text `Month ${month} (next: ${monthOf(addMonths(`${month}-01`, 1))})`
+          for week, wi in monthGrid(month, firstDayOfWeek(clock.formatLocale), true) key=wi
+            row gap=4
+              for day, di in week key=di
+                text (day == "" ? "·" : day.slice(8)) opacity=(day == "" or matchesDate(day, blocked) ? 0.4 : 1)
+```
+
+### Relative Day Labels with Exact's `formatDay`
+
+Combine `date` arithmetic with Exact's built-in `formatDate` and `formatDay` formatters (which follow the active string table chosen by `setLocale`):
+
+```contract
+component DeviceRow
+  props
+    name: string
+    lastUsedAt: number
+    now: number
+    utcOffset: number
+  view
+    row
+      text name
+      text formatDay(lastUsedAt, now, utcOffset, "day")
+```
+
+## Key Concepts & Semantics
+
+- **No exceptions** — Invalid dates never throw; functions return `""` for date strings, `none` for numeric queries (`daysBetween`, `weekday`), `[]` for `monthGrid`, and `0` for `daysInMonth`.
+- **Month clamping & boundary alignment** — `addMonths` and `addYears` clamp to the end of shorter months (`2026-01-31` + 1 month -> `2026-02-28`). Around year `0001` and `9999` boundaries, `startOfWeek`, `endOfWeek`, and `monthGrid` return `""` for out-of-range cells so every remaining day stays aligned to its true weekday column.
+- **CLDR week start (`firstDayOfWeek`)** — Supports well-formed ASCII BCP 47 tags with optional `-u-fw-<day>` and `-u-rg-<region>zzzz` extensions (verified across a 300-tag corpus against upstream's `week.ts`). Tags without a region (such as bare `"ja"` or `"en"`) default to Monday (`1`) because Contract does not infer likely subtags.
+- **Declarative matchers** — Compose `matchDate(date)`, `matchRange(from, to)`, `matchWeekdays(weekdays)` (`0` = Sunday), `matchBefore(date)`, and `matchAfter(date)`, then test with `matchesDate(date, matchers)` or `matchesDateOn(date, weekday, matchers)` when the column's weekday is already known.
+- **Localized names** — `weekdayNames()`, `weekdayShortNames()`, `weekdayNarrowNames()`, `monthNames()`, and `monthShortNames()` read localized names from Exact's active string table.
+
+<Callout type="note">
+Contract has no `Intl.DateTimeFormat` or arbitrary time-zone database: `formatDate` and `formatDay` format Gregorian dates in the app's active locale table using the viewer's current `utcOffset`. Function matchers are replaced by the declarative `DateMatcher` constructors above.
+</Callout>
+
+## API Reference
+
+<ApiReference module="date" />
+
+## Verified Evidence
+
+<VerifiedTests entry="./date" />

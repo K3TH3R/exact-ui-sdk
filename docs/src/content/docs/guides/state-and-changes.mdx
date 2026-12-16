@@ -1,0 +1,86 @@
+---
+title: State and changes
+description: Accept, transform or refuse a proposed value and preserve the source of each interaction.
+section: guides
+category: Guides
+order: 2
+---
+
+A controlled component receives its current value through a prop and proposes the next one through an action. The assignment in the caller is the point where a proposal becomes the value the rest of the screen sees.
+
+## Refuse a change before writing it
+
+This delivery preference always needs at least one channel. The caller keeps its previous selection when the user tries to remove the last channel and explains why in a live region.
+
+```contract
+use CheckboxGroup, CheckboxOption from "@k3th3r/exact-ui-sdk/checkbox"
+
+component App
+  state channels: string[] = ["email"]
+  state message = ""
+  action changed(next: string[])
+    if next.length == 0
+      message = "Keep at least one delivery channel."
+    else
+      channels = next
+      message = ""
+  view
+    column gap=8
+      CheckboxGroup(id="channels", label="Delivery channels", hint="Choose at least one.", parentLabel="", parentSummary="", value=channels, options=[CheckboxOption(value="email", label="Email", description="", disabled=false), CheckboxOption(value="sms", label="Text message", description="", disabled=false)], disabled=false, onChange=changed)
+      text message role="status" aria-live="polite"
+```
+
+Contract action props return no cancellation flag. To normalize a proposal, assign the normalized value in the same action. Text entry has a special case. The host can keep typed text when the bound value stays unchanged, so store a draft and validate it separately as in [Forms and validation](/docs/guides/forms-and-validation).
+
+## Separate calculation from assignment
+
+Pure helpers return data. You can compare the result with your policy before writing state, or test it with no view at all.
+
+| Call | Result |
+| --- | --- |
+| `accordionNext(["a"], "b", true, false)` | Opens `b` in single mode and returns `["b"]`. |
+| `checkboxToggle(["sms"], ["email", "sms"], "email")` | Returns `["email", "sms"]` in option order. |
+| `sliderMove(values, index, target, range)` | Snaps a thumb to the step within its bounds and returns the new array. |
+
+For a continuous interaction, keep the current value separate from work that should happen once. A slider can update a preview on each move and save the accepted value on commit. If the caller refused a step, the commit reflects the value the caller kept.
+
+## Report why the value changed
+
+`ChangeDetails` has two strings. The `reason` describes the interaction, such as `"press"` or `"timeout"`. The `source` identifies what initiated it. When building a control, call `changeDetails(reason, eventSource, cause)` and pass the result alongside the proposal.
+
+```contract
+use ChangeDetails, pressInput, pressKeyDown, pressPointerDown, pressSource, changeDetails from "@k3th3r/exact-ui-sdk/change"
+
+component App
+  state muted = false
+  state lastSource = ""
+  action changed(next: bool, details: ChangeDetails)
+    muted = next
+    lastSource = details.source
+  view
+    column
+      MuteButton(muted=muted, onMutedChange=changed)
+      text lastSource
+
+component MuteButton
+  props
+    muted: bool
+    onMutedChange: action
+  state input = pressInput()
+  action down(e: PointerEvent)
+    input = pressPointerDown(e.pointerType)
+  action keyed(k: string)
+    input = pressKeyDown(input, k)
+  action pressed
+    let source = pressSource(input)
+    input = pressInput()
+    onMutedChange(not muted, changeDetails("press", source, ""))
+  view
+    button (muted ? "Unmute" : "Mute") pointerdown=down key=keyed press=pressed
+```
+
+- `PressInput` tracks a single activation. Enter and Space indicate a keyboard press. A pointer supplies its kind. A press with neither is `"virtual"`. Reset after consuming the press.
+- `InputModality` tracks a longer sequence. Start with `inputModality()`, feed it through `inputKeyDown`, `inputPointerDown` and `inputWindowLeft`, then use `isFocusFromKeyboard` to decide when to show keyboard focus treatment.
+- Forward a prior change's `source` as `cause` when one callback initiates another. An `"agent"` cause takes priority, even for an imperative change. Otherwise reasons such as `"timeout"` resolve to `"programmatic"`.
+
+Check each component's action signature first. Many controls report just a value. The extra details above are part of the custom button's own API.

@@ -1,0 +1,77 @@
+---
+title: Popups and layers
+description: Choose a native layer, anchor its content and coordinate dismissal, focus and exit animations.
+section: guides
+category: Guides
+order: 4
+---
+
+Choose a layer by what should happen to the rest of the page. A modal dialog keeps interaction inside a task. A popover can sit above a clipped scroller while the page remains interactive. A tooltip explains a trigger without taking focus.
+
+## Open a modal with an invoker
+
+The trigger's `commandfor` must match the dialog's `id`. The browser opens the modal on activation, handles Escape and restores focus to the invoker when the dialog closes.
+
+```contract
+component App
+  view
+    column gap=8
+      button "Shipping policy" id="policy-trigger" command="show-modal" commandfor="policy"
+      dialog id="policy" aria-labelledby="policy-title" closedby="closerequest"
+        text "Shipping policy" id="policy-title" role="heading" aria-level=2
+        text "Orders leave within two business days."
+        button "Done" command="close" commandfor="policy"
+```
+
+Use `closedby="any"` to allow a backdrop press to dismiss the dialog. With `"closerequest"`, Escape still works and an outside press leaves it open. If validation must run first, call `showModal(id)` from the successful action as in [First component](/docs/first-component).
+
+Use `Dialog` for slotted controls, `AlertDialog` for a confirmation and `Drawer` for an edge panel. Keep the trigger mounted so it can receive focus again.
+
+## Position a nonmodal popup
+
+The trigger names the content with `popovertarget`. Read `ToggleEvent.newState` to update `aria-expanded` even when Escape or an outside press closes the popup.
+
+```contract
+use popoverArea, popoverFlips from "@k3th3r/exact-ui-sdk/popover"
+
+component App
+  state open = false
+  action toggled(e: ToggleEvent)
+    open = e.newState == "open"
+  view
+    row
+      button "Delivery estimate" id="estimate" popovertarget="times" aria-haspopup="dialog" aria-controls="times" aria-expanded=open
+      column id="times" popover="auto" role="dialog" aria-labelledby="estimate" toggle=toggled position-area=popoverArea("bottom", "start") position-try-fallbacks=popoverFlips("bottom", "start") margin=0 padding=12 gap=8 background-color="-exact-background" border="1px solid -exact-separator"
+        text "Allow three to five days."
+        button "Done" popovertarget="times" popovertargetaction="hide"
+```
+
+`popoverArea` picks the preferred placement. `popoverFlips` supplies fallback positions for a tight viewport. The side and alignment are physical at this pin. For an offset, use the four `popoverMargin…` helpers with the same side, alignment and distance. For a field that needs different focus behavior on touch and keyboard, use the SDK's `Popover`.
+
+Use `popover="manual"` when your own interaction decides when to hide the layer. Call `showPopover("times", source="estimate")` to associate the anchor and `hidePopover("times")` to close it. Handle Escape, outside presses and focus changes explicitly in that version.
+
+## Share one clock between triggers
+
+```contract
+use Tooltip, TooltipGroup, Tooltips, tooltips, tooltipOutside from "@k3th3r/exact-ui-sdk/tooltip"
+
+component App
+  state tips = tooltips()
+  action changed(next: Tooltips)
+    tips = next
+  action outside
+    tips = tooltipOutside(tips, performanceNow())
+  view
+    row pointerdown=outside
+      TooltipGroup(tooltips=tips, onChange=changed)
+      Tooltip(id="save-tip", trigger="save", label="Save your changes", tooltips=tips, side="top", delay=600, closeDelay=0, disabled=false, toggleable=false, closeOnPress=true, onChange=changed)
+        button "Save" id="save" aria-describedby="save-tip"
+```
+
+Place the group once outside any data-driven `for`. More triggers can share `tips` and `changed`. A tooltip opens immediately on keyboard focus. Keep essential instructions visible for touch users.
+
+`HoverCardGroup` similarly owns timing for links sharing `hoverCards()`. Connect the outer pointer handler to `hoverCardOutside`. For notifications, keep one `ToastQueue` and mount `ToastRegion` where it can stay alive across changes to the content.
+
+## Allow time for exit
+
+At the Exact 2 pin, `Dialog` declares a 120 ms fade and scale, `Drawer` and `SnapDrawer` slide toward their edge over 200 ms, and `Popover`, `Menu`, `Tooltip` and `HoverCard` declare 100 ms exits. `AlertDialog` closes immediately. Let each component handle closing and observe its callback. In tests, settle the clock before checking the final layout or focus.

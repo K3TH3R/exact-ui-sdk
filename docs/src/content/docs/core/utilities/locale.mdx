@@ -1,0 +1,56 @@
+---
+title: Locale Tags
+description: Normalize POSIX and underscore locale identifiers (such as en_US or de_DE.UTF-8@euro) into canonical BCP 47 language tags.
+section: core
+category: Utilities
+module: locale
+upstreamUrl: https://ui-sdk.dev/docs/core/text#tags-from-elsewhere
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`locale` ports `@ui-sdk/core`'s `toLocale` helper. It strips POSIX encodings and modifiers (`.UTF-8`, `@euro`, `@posix`), replaces underscores with hyphens, canonicalizes language/script/region casing, sorts variant subtags, and rejects malformed or duplicate-variant tags with `""`.
+
+<InstallCommand module="locale" />
+
+## Usage
+
+Normalize `exactTime().resolvedLocale` (the active string table / page language) and `exactTime().locale` (the user's preferred language) with `toLocale`, falling back to the user's locale when the page has no table:
+
+```contract
+use toLocale from "@k3th3r/exact-ui-sdk/locale"
+
+shape Time
+  locale: string
+  resolvedLocale: string
+
+fn userLocaleOf(time: Time): string = toLocale(time.locale)
+fn localeOr(page: string, user: string): string = page != "" ? page : user
+fn pageLocaleOf(time: Time): string = localeOr(toLocale(time.resolvedLocale), toLocale(time.locale))
+
+component Languages
+  resource time = exactTime() as shape Time
+  view
+    text `${pageLocaleOf(time)} ${userLocaleOf(time)}`
+```
+
+## Key Concepts & Semantics
+
+- **POSIX & underscore cleanup** — `"en_US"` -> `"en-US"`, `"de_DE.UTF-8@euro"` -> `"de-DE"`, `"zh_hant_tw"` -> `"zh-Hant-TW"`.
+- **Canonicalization & validation** — Lowercases the primary language subtag, title-cases 4-letter script subtags, uppercases 2-letter region subtags, lowercases and sorts variant subtags, and returns `""` for invalid tags or repeated variants.
+- **Formatting in Exact** — Exact's built-in `formatNumber`, `formatDate`, and `formatDay` automatically follow the active string table chosen by `setLocale`, so `toLocale` is primarily used when reading `exactTime()` tags or accepting locale strings from external APIs.
+
+<Callout type="note">
+`toLocale` handles standard language, script, region, and variant subtags without reimplementing CLDR alias tables (e.g. `iw` -> `he`) or Unicode/private-use extension subtags (`-u-ca-gregory`, `-x-foo`), which return `""`.
+</Callout>
+
+## API Reference
+
+<ApiReference module="locale" />
+
+## Verified Evidence
+
+<VerifiedTests helper="toLocale" />

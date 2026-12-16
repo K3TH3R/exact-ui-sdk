@@ -1,0 +1,139 @@
+---
+title: Combobox
+description: Search a list of options and select one or several values with filtering, groups, chips, and async loading.
+section: components
+category: Selection & Pickers
+module: combobox
+component: combobox
+upstreamUrl: https://ui-sdk.dev/docs/react/components/combobox
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Combobox` pairs a searchable text input (`role="combobox"`) with a top-layer `listbox` popup for selecting one option or—with `multiple=true`—multiple options rendered as removable chips. Focus stays in the input while arrow keys move the active option through `aria-activedescendant`.
+
+<InstallCommand module="combobox" />
+
+## Usage
+
+Control the selected option values via `value: string[]` and `onChange`, and optionally react to search text edits in `onQueryChange` and popup visibility in `onOpenChange`.
+
+```contract
+use Combobox, ComboboxOption from "@k3th3r/exact-ui-sdk"
+
+component ShipTo
+  props
+    country: string[]
+    onCountry: action
+  state search = ""
+  state listOpen = false
+  action chose(next: string[])
+    onCountry(next)
+  action typed(text: string)
+    search = text
+  action opened(open: bool)
+    listOpen = open
+  view
+    Combobox(id="ship-to", label="Country", placeholder="", value=country, options=[ComboboxOption(value="fr", label="France", keywords=[], disabled=false, group=""), ComboboxOption(value="de", label="Germany", keywords=["deutschland"], disabled=false, group=""), ComboboxOption(value="dk", label="Denmark", keywords=[], disabled=true, group="")], groups=[], multiple=false, filter="contains", autoHighlight="none", loop=true, keepQuery=false, maxSelected=0, disabled=false, readOnly=false, direction="ltr", empty="No countries found", triggerLabel="Show countries", clearLabel="Clear", indicator="✓", side="bottom", align="start", maxHeight="240px", onChange=chose, onQueryChange=typed, onOpenChange=opened)
+```
+
+### Loading remote options with `async-options`
+
+Set `filter="none"` and pair `Combobox` with `@k3th3r/exact-ui-sdk/async-options` to debounce queries, ignore stale responses, retry failures, and load additional pages.
+
+```contract
+use AsyncOptions, asyncOptions, asyncOptionsFailed, asyncOptionsFire, asyncOptionsLoadMore, asyncOptionsLoaded, asyncOptionsReload, asyncOptionsSetQuery from "@k3th3r/exact-ui-sdk/async-options"
+use Combobox, ComboboxOption from "@k3th3r/exact-ui-sdk/combobox"
+
+shape MoviePage
+  ask: number
+  titles: string[]
+  more: bool
+
+fn movieStatus(movies: AsyncOptions): string = movies.status == "error" ? movies.error : movies.query.trim().length < movies.minLength ? "Type two letters to search." : movies.status == "loading" ? "Loading movies…" : `${movies.items.length} ${movies.items.length == 1 ? "movie" : "movies"}`
+
+component MovieSearch
+  state movies = asyncOptions("", 2)
+  state picked: string[] = []
+  state listOpen = false
+  mutation searched as shape MoviePage then landed
+  action asked(next: AsyncOptions)
+    if next.ask != movies.ask
+      send searched = searchMovies(next.query, next.page, next.ask)
+    movies = next
+  action typed(text: string)
+    let next = text == "" ? movies : asyncOptionsSetQuery(movies, text)
+    if movies.running and not next.running
+      searched = none
+    movies = next
+  action paused
+    asked(asyncOptionsFire(movies))
+  action retried
+    asked(asyncOptionsReload(movies))
+    focus("movie")
+  action more
+    asked(asyncOptionsLoadMore(movies))
+    focus("movie")
+  action landed
+    movies = match searched { case some(p) => asyncOptionsLoaded(movies, p.ask, p.titles, p.more), case none => movies }
+  action lost
+    if failed(searched)
+      movies = asyncOptionsFailed(movies, movies.ask, "Couldn't load movies.")
+  action chose(next: string[])
+    picked = next
+  action opened(open: bool)
+    listOpen = open
+  task pause when movies.waiting key=movies.query
+    after(200, paused)
+  task failing key=failed(searched)
+    change(lost)
+  view
+    column gap=8
+      row gap=8 flex-wrap="wrap" align-items="center"
+        text movieStatus(movies) testId="movie-status" role="status" aria-live="polite" aria-atomic=true
+        if movies.status == "error"
+          button "Try again" testId="movie-retry" retainFocus=true press=retried
+        if movies.hasMore and movies.status == "idle"
+          button "More movies" testId="movie-more" retainFocus=true press=more
+      Combobox(id="movie", label="Movie", placeholder="Search movies", value=picked, options=movies.items.map(t => ComboboxOption(value=t, label=t, keywords=[], disabled=false, group="")), groups=[], multiple=false, filter="none", autoHighlight="none", loop=true, keepQuery=false, maxSelected=0, disabled=false, readOnly=false, direction="ltr", empty="", triggerLabel="", clearLabel="", indicator="", side="bottom", align="start", maxHeight="240px", onChange=chose, onQueryChange=typed, onOpenChange=opened)
+```
+
+## Key Features & Behavior
+
+- **Single and multi-select with chips.** In single mode, selecting an option displays its label and closes the popup; clearing all text empties the selection, while Escape restores the prior label. In `multiple=true` mode, selections stay open, render removable chips inside a `toolbar`, and clear the search input unless `keepQuery=true`.
+- **Selection cap with `maxSelected`.** Setting `maxSelected` above `0` marks unselected options `aria-disabled` once the limit is reached while keeping them navigable by keyboard.
+- **Keyword-aware filtering and groups.** `filter="contains"` matches option labels and `keywords`, `filter="startsWith"` matches prefixes, and `filter="none"` defers filtering to the caller. Empty groups hide automatically while filtering, and `empty` announces inside a `status` region.
+- **Label memory for dynamic lists.** If a chosen option leaves `options` after a remote search updates the list, `Combobox` remembers the label it had when selected (falling back to the raw value).
+- **Configurable auto-highlight.** Choose `"none"`, `"typing"`, `"always"`, or `"selected"` for `autoHighlight` to control when the popup pre-highlights a matching option.
+
+<Callout type="note" title="Chip keyboard navigation">
+  In multi-select mode, pressing ArrowLeft from an empty input (or ArrowRight in RTL) moves focus to the last selected chip; Arrow keys move between chips and back into the input, Backspace/Delete removes the focused chip, and Escape returns to the input.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "ArrowDown / ArrowUp", description: "Opens a closed list on the first or last enabled option, or moves the highlight through enabled options while focus stays in the input." },
+  { key: "Enter", description: "Selects or toggles the highlighted option (closing the popup in single mode, keeping it open in multiple mode)." },
+  { key: "Escape", description: "Closes the popup and restores the selected option's label in single mode, or returns focus from a chip to the input in multiple mode." },
+  { key: "Backspace / Delete", description: "In multiple mode, Backspace in an empty input removes the last chip; Backspace or Delete on a focused chip removes it and moves focus to its neighbor." },
+  { key: "Home / End", description: "Moves the highlight to the first or last enabled option while the popup is open." },
+  { key: "role=\"combobox\" + aria-activedescendant", description: "Input exposes aria-expanded, aria-controls, and aria-activedescendant targeting options inside a role=\"listbox\" popup." },
+]} />
+
+## API Reference
+
+<ApiReference module="combobox" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="combobox" />
+
+## Verified Tests
+
+<VerifiedTests component="combobox" />

@@ -1,0 +1,624 @@
+---
+import DocsLayout from '../../../layouts/DocsLayout.astro';
+import { compatibilityData, getMeta } from '../../../lib/data';
+import { withBase } from '../../../lib/url';
+
+const meta = getMeta();
+const totals = compatibilityData.totals;
+const fmt = (n: number) => n.toLocaleString('en-US');
+
+const components = Object.values(compatibilityData.components).sort((a, b) =>
+  a.slug.localeCompare(b.slug),
+);
+const helpers = Object.values(compatibilityData.helpers).sort((a, b) =>
+  a.name.localeCompare(b.name),
+);
+const entries = Object.values(compatibilityData.entries).sort((a, b) =>
+  a.path.localeCompare(b.path),
+);
+
+function statusBadgeClass(status: string): string {
+  switch (status) {
+    case 'contract':
+      return 'border-emerald-700/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300';
+    case 'recipe':
+      return 'border-blue/40 bg-blue/10 text-blue';
+    case 'gap':
+      return 'border-destructive/40 bg-destructive/10 text-destructive';
+    default:
+      return 'border-border bg-canvas text-subtle';
+  }
+}
+
+function helperDocHref(helper: (typeof helpers)[number]): string | null {
+  if (helper.implementation) {
+    return withBase('/docs/core/behaviors');
+  }
+  if (helper.recipe) {
+    return withBase('/docs/core/recipes');
+  }
+  return null;
+}
+
+const headings = [
+  { depth: 2, slug: 'summary', text: 'Parity Summary' },
+  { depth: 2, slug: 'matrix', text: 'Interactive Matrix' },
+];
+---
+
+<DocsLayout
+  title="Compatibility & Parity Matrix"
+  description={`Live parity breakdown of ${meta.packageName} v${meta.version} against Vercel UI SDK ${meta.upstreamVersion} across components, core helpers, and package entry points.`}
+  badge={`UI SDK ${meta.upstreamVersion}`}
+  currentPath="/docs/compatibility"
+  headings={headings}
+  wide
+  hideToc
+>
+  <div class="flex flex-col gap-8">
+    {/* Summary stat cards */}
+    <section
+      id="summary"
+      aria-label="Compatibility totals"
+      class="grid grid-cols-2 border border-frame bg-background sm:grid-cols-3 lg:grid-cols-5"
+    >
+      <div class="border-e border-b border-border/70 p-4 lg:border-b-0">
+        <div class="font-mono text-[10px] tracking-[0.06em] text-muted-foreground uppercase">
+          Components
+        </div>
+        <div class="mt-1.5 font-mono text-2xl font-medium tabular-nums text-foreground">
+          {fmt(totals.components.total ?? components.length)}
+        </div>
+        <div class="mt-1 font-mono text-[11px] text-emerald-700 dark:text-emerald-400">
+          {fmt(totals.components.contract ?? 0)} Contract
+        </div>
+      </div>
+
+      <div class="border-b border-border/70 p-4 sm:border-e lg:border-b-0">
+        <div class="font-mono text-[10px] tracking-[0.06em] text-muted-foreground uppercase">
+          Named Helpers
+        </div>
+        <div class="mt-1.5 font-mono text-2xl font-medium tabular-nums text-foreground">
+          {fmt(totals.helpers.total ?? helpers.length)}
+        </div>
+        <div class="mt-1 font-mono text-[11px] text-subtle">
+          {fmt(totals.helpers.contract ?? 0)} Contract · {fmt(totals.helpers.recipe ?? 0)} Recipe · {fmt(totals.helpers.gap ?? 0)} Gap
+        </div>
+      </div>
+
+      <div class="border-e border-b border-border/70 p-4 lg:border-b-0">
+        <div class="font-mono text-[10px] tracking-[0.06em] text-muted-foreground uppercase">
+          Core Entries
+        </div>
+        <div class="mt-1.5 font-mono text-2xl font-medium tabular-nums text-foreground">
+          {fmt(totals.entries.total ?? entries.length)}
+        </div>
+        <div class="mt-1 font-mono text-[11px] text-subtle">
+          {fmt(totals.entries.contract ?? 0)} Contract · {fmt(totals.entries.recipe ?? 0)} Recipe
+        </div>
+      </div>
+
+      <div class="border-b border-border/70 p-4 sm:border-e lg:border-b-0">
+        <div class="font-mono text-[10px] tracking-[0.06em] text-muted-foreground uppercase">
+          Verified Tests
+        </div>
+        <div class="mt-1.5 font-mono text-2xl font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
+          {fmt(totals.uniqueVerifiedTests)}
+        </div>
+        <div class="mt-1 font-mono text-[11px] text-subtle">
+          Contract + Web AX suite
+        </div>
+      </div>
+
+      <div class="col-span-2 p-4 sm:col-span-2 lg:col-span-1">
+        <div class="font-mono text-[10px] tracking-[0.06em] text-muted-foreground uppercase">
+          Upstream Cases
+        </div>
+        <div class="mt-1.5 font-mono text-2xl font-medium tabular-nums text-foreground">
+          {fmt(totals.upstreamCases)}
+        </div>
+        <div class="mt-1 font-mono text-[11px] text-subtle">
+          Commit {meta.upstreamCommit.slice(0, 7)}
+        </div>
+      </div>
+    </section>
+
+    {/* Interactive Controls */}
+    <section id="matrix" class="flex flex-col gap-4" data-compat-dashboard="">
+      <div class="flex flex-col gap-3 border border-frame bg-background p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          {/* Dataset Tabs */}
+          <div role="tablist" aria-label="Compatibility sections" class="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              role="tab"
+              aria-selected="true"
+              data-compat-tab="components"
+              class="border border-foreground bg-foreground px-3 py-1.5 font-mono text-xs text-background transition-colors"
+            >
+              Components ({components.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-compat-tab="helpers"
+              class="border border-border bg-canvas px-3 py-1.5 font-mono text-xs text-foreground transition-colors hover:border-foreground"
+            >
+              Core Helpers ({helpers.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-compat-tab="entries"
+              class="border border-border bg-canvas px-3 py-1.5 font-mono text-xs text-foreground transition-colors hover:border-foreground"
+            >
+              Entry Points ({entries.length})
+            </button>
+          </div>
+
+          {/* Search input */}
+          <div class="flex w-full items-center gap-2 border border-frame bg-canvas px-3 py-1.5 sm:w-72">
+            <svg
+              aria-hidden="true"
+              class="size-3.5 shrink-0 text-subtle"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <input
+              id="compat-search"
+              type="search"
+              placeholder="Filter by name or file..."
+              aria-label="Filter compatibility table"
+              class="w-full bg-transparent text-xs text-foreground placeholder:text-subtle outline-none"
+            />
+          </div>
+        </div>
+
+        {/* Status filters */}
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
+          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Status filter">
+            <span class="me-1 font-mono text-[10px] tracking-[0.06em] text-muted-foreground uppercase">
+              Status:
+            </span>
+            {
+              (['all', 'contract', 'recipe', 'gap', 'inapplicable'] as const).map(
+                (st, idx) => (
+                  <button
+                    type="button"
+                    data-compat-status={st}
+                    aria-pressed={idx === 0 ? 'true' : 'false'}
+                    class={`border px-2.5 py-1 font-mono text-[11px] uppercase transition-colors ${
+                      idx === 0
+                        ? 'border-foreground bg-foreground text-background'
+                        : 'border-border bg-canvas text-subtle hover:border-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {st}
+                  </button>
+                ),
+              )
+            }
+          </div>
+          <div class="flex items-center gap-3 font-mono text-[11px] text-subtle">
+            <span id="compat-visible-count">Showing {components.length} rows</span>
+            <a
+              href={withBase('/docs/compatibility.md')}
+              target="_blank"
+              rel="noreferrer"
+              class="text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground"
+            >
+              Markdown ↗
+            </a>
+          </div>
+        </div>
+      </div>
+
+      {/* Table 1: Components */}
+      <div data-compat-panel="components" class="overflow-x-auto border border-frame bg-background">
+        <table class="w-full border-collapse text-start text-sm">
+          <thead>
+            <tr class="border-b border-border/80 bg-canvas/60">
+              <th class="px-4 py-2.5 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                Component
+              </th>
+              <th class="px-4 py-2.5 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                Status
+              </th>
+              <th class="px-4 py-2.5 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                Implementation
+              </th>
+              <th class="px-4 py-2.5 text-end font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                Verified Tests
+              </th>
+              <th class="px-4 py-2.5 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                Upstream Case Breakdown
+              </th>
+              <th class="px-4 py-2.5 text-end font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                Upstream
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border/60">
+            {
+              components.map((row) => (
+                <tr
+                  data-compat-row=""
+                  data-status={row.status}
+                  data-search={`${row.slug} ${row.implementation ?? ''} ${row.status}`.toLowerCase()}
+                  class="transition-colors hover:bg-foreground/[0.02]"
+                >
+                  <td class="px-4 py-2.5 font-mono text-[13px] whitespace-nowrap">
+                    <a
+                      href={withBase(
+                        row.slug === 'preferences'
+                          ? '/docs/core/behaviors/preferences'
+                          : `/docs/components/${row.slug}`,
+                      )}
+                      class="font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:text-blue hover:decoration-blue"
+                    >
+                      {row.slug}
+                    </a>
+                  </td>
+                  <td class="px-4 py-2.5 whitespace-nowrap">
+                    <span
+                      class={`inline-block border px-1.5 py-0.5 font-mono text-[10px] tracking-[0.05em] uppercase ${statusBadgeClass(row.status)}`}
+                    >
+                      {row.status}
+                    </span>
+                  </td>
+                  <td class="px-4 py-2.5 font-mono text-xs whitespace-nowrap">
+                    {row.implementation ? (
+                      <a
+                        href={`${meta.repositoryUrl}/blob/main/${row.implementation}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        class="text-subtle underline decoration-foreground/20 underline-offset-4 hover:text-foreground"
+                      >
+                        {row.implementation} ↗
+                      </a>
+                    ) : (
+                      <span class="text-subtle">—</span>
+                    )}
+                  </td>
+                  <td class="px-4 py-2.5 text-end font-mono text-xs tabular-nums text-foreground">
+                    {row.tests.length}
+                  </td>
+                  <td class="px-4 py-2.5 font-mono text-[11px] whitespace-nowrap tabular-nums">
+                    <span class="text-emerald-700 dark:text-emerald-400">
+                      {row.counts.covered} cov
+                    </span>
+                    <span class="mx-1 text-subtle">·</span>
+                    <span class="text-amber-700 dark:text-amber-400">
+                      {row.counts.partial} part
+                    </span>
+                    <span class="mx-1 text-subtle">·</span>
+                    <span class="text-destructive">{row.counts.gap} gap</span>
+                    <span class="mx-1 text-subtle">·</span>
+                    <span class="text-subtle">{row.counts.inapplicable} n/a</span>
+                  </td>
+                  <td class="px-4 py-2.5 text-end font-mono text-xs whitespace-nowrap">
+                    {row.upstreamUrl ? (
+                      <a
+                        href={row.upstreamUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        class="text-subtle hover:text-foreground"
+                      >
+                        ui-sdk.dev ↗
+                      </a>
+                    ) : (
+                      <span class="text-subtle">—</span>
+                    )}
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+
+      {/* Table 2: Core Helpers */}
+      <div
+        data-compat-panel="helpers"
+        hidden
+        class="overflow-x-auto border border-frame bg-background"
+      >
+        <table class="w-full border-collapse text-start text-sm">
+          <thead>
+            <tr class="border-b border-border/80 bg-canvas/60">
+              <th class="px-4 py-2.5 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                Helper
+              </th>
+              <th class="px-4 py-2.5 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                Status
+              </th>
+              <th class="px-4 py-2.5 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                Implementation / Recipe
+              </th>
+              <th class="px-4 py-2.5 text-end font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                Verified Tests
+              </th>
+              <th class="px-4 py-2.5 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                Upstream Cases
+              </th>
+              <th class="px-4 py-2.5 text-end font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                Upstream
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border/60">
+            {
+              helpers.map((row) => {
+                const docHref = helperDocHref(row);
+                return (
+                  <tr
+                    data-compat-row=""
+                    data-status={row.status}
+                    data-search={`${row.name} ${row.implementation ?? ''} ${row.recipe ?? ''} ${row.gap ?? ''} ${row.status}`.toLowerCase()}
+                    class="transition-colors hover:bg-foreground/[0.02]"
+                  >
+                    <td class="px-4 py-2.5 font-mono text-[13px] whitespace-nowrap">
+                      {docHref ? (
+                        <a
+                          href={docHref}
+                          class="font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:text-blue hover:decoration-blue"
+                        >
+                          {row.name}
+                        </a>
+                      ) : (
+                        <span class="font-medium text-foreground">{row.name}</span>
+                      )}
+                    </td>
+                    <td class="px-4 py-2.5 whitespace-nowrap">
+                      <span
+                        class={`inline-block border px-1.5 py-0.5 font-mono text-[10px] tracking-[0.05em] uppercase ${statusBadgeClass(row.status)}`}
+                      >
+                        {row.status}
+                      </span>
+                    </td>
+                    <td class="px-4 py-2.5 font-mono text-xs whitespace-nowrap">
+                      {row.implementation ? (
+                        <a
+                          href={`${meta.repositoryUrl}/blob/main/${row.implementation}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          class="text-subtle underline decoration-foreground/20 underline-offset-4 hover:text-foreground"
+                        >
+                          {row.implementation} ↗
+                        </a>
+                      ) : row.recipe ? (
+                        <a
+                          href={withBase('/docs/core/recipes')}
+                          class="text-blue underline decoration-blue/30 underline-offset-4 hover:decoration-blue"
+                        >
+                          recipe: {row.recipe}
+                        </a>
+                      ) : row.gap ? (
+                        <span class="text-destructive">gap: {row.gap}</span>
+                      ) : (
+                        <span class="text-subtle">—</span>
+                      )}
+                    </td>
+                    <td class="px-4 py-2.5 text-end font-mono text-xs tabular-nums text-foreground">
+                      {row.tests.length}
+                    </td>
+                    <td class="px-4 py-2.5 font-mono text-[11px] whitespace-nowrap tabular-nums">
+                      <span class="text-emerald-700 dark:text-emerald-400">
+                        {row.counts.covered} cov
+                      </span>
+                      <span class="mx-1 text-subtle">·</span>
+                      <span class="text-amber-700 dark:text-amber-400">
+                        {row.counts.partial} part
+                      </span>
+                      <span class="mx-1 text-subtle">·</span>
+                      <span class="text-destructive">{row.counts.gap} gap</span>
+                      <span class="mx-1 text-subtle">·</span>
+                      <span class="text-subtle">{row.counts.inapplicable} n/a</span>
+                    </td>
+                    <td class="px-4 py-2.5 text-end font-mono text-xs whitespace-nowrap">
+                      {row.upstreamUrl ? (
+                        <a
+                          href={row.upstreamUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          class="text-subtle hover:text-foreground"
+                        >
+                          ui-sdk.dev ↗
+                        </a>
+                      ) : (
+                        <span class="text-subtle">—</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })
+            }
+          </tbody>
+        </table>
+      </div>
+
+      {/* Table 3: Entry Points */}
+      <div
+        data-compat-panel="entries"
+        hidden
+        class="overflow-x-auto border border-frame bg-background"
+      >
+        <table class="w-full border-collapse text-start text-sm">
+          <thead>
+            <tr class="border-b border-border/80 bg-canvas/60">
+              <th class="px-4 py-2.5 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                Upstream Entry
+              </th>
+              <th class="px-4 py-2.5 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                Status
+              </th>
+              <th class="px-4 py-2.5 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                Contract Target / Note
+              </th>
+              <th class="px-4 py-2.5 text-end font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                Verified Tests
+              </th>
+              <th class="px-4 py-2.5 text-start font-mono text-[11px] font-medium tracking-[0.05em] text-subtle uppercase">
+                Upstream Cases
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-border/60">
+            {
+              entries.map((row) => (
+                <tr
+                  data-compat-row=""
+                  data-status={row.status}
+                  data-search={`${row.path} ${row.implementation ?? ''} ${row.recipe ?? ''} ${row.gap ?? ''} ${row.inapplicable ?? ''} ${row.status}`.toLowerCase()}
+                  class="transition-colors hover:bg-foreground/[0.02]"
+                >
+                  <td class="px-4 py-2.5 font-mono text-[13px] font-medium whitespace-nowrap text-foreground">
+                    {row.path}
+                  </td>
+                  <td class="px-4 py-2.5 whitespace-nowrap">
+                    <span
+                      class={`inline-block border px-1.5 py-0.5 font-mono text-[10px] tracking-[0.05em] uppercase ${statusBadgeClass(row.status)}`}
+                    >
+                      {row.status}
+                    </span>
+                  </td>
+                  <td class="px-4 py-2.5 font-mono text-xs whitespace-nowrap">
+                    {row.implementation ? (
+                      <a
+                        href={`${meta.repositoryUrl}/blob/main/${row.implementation}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        class="text-subtle underline decoration-foreground/20 underline-offset-4 hover:text-foreground"
+                      >
+                        {row.implementation} ↗
+                      </a>
+                    ) : row.recipe ? (
+                      <a
+                        href={withBase('/docs/core/recipes')}
+                        class="text-blue underline decoration-blue/30 underline-offset-4 hover:decoration-blue"
+                      >
+                        recipe: {row.recipe}
+                      </a>
+                    ) : row.gap ? (
+                      <span class="text-destructive">gap: {row.gap}</span>
+                    ) : row.inapplicable ? (
+                      <span class="text-subtle">{row.inapplicable}</span>
+                    ) : (
+                      <span class="text-subtle">—</span>
+                    )}
+                  </td>
+                  <td class="px-4 py-2.5 text-end font-mono text-xs tabular-nums text-foreground">
+                    {row.tests.length}
+                  </td>
+                  <td class="px-4 py-2.5 font-mono text-[11px] whitespace-nowrap tabular-nums">
+                    <span class="text-emerald-700 dark:text-emerald-400">
+                      {row.counts.covered} cov
+                    </span>
+                    <span class="mx-1 text-subtle">·</span>
+                    <span class="text-amber-700 dark:text-amber-400">
+                      {row.counts.partial} part
+                    </span>
+                    <span class="mx-1 text-subtle">·</span>
+                    <span class="text-destructive">{row.counts.gap} gap</span>
+                    <span class="mx-1 text-subtle">·</span>
+                    <span class="text-subtle">{row.counts.inapplicable} n/a</span>
+                  </td>
+                </tr>
+              ))
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    function initCompatDashboard() {
+      const root = document.querySelector<HTMLElement>('[data-compat-dashboard]');
+      if (!root) return;
+
+      const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-compat-tab]'));
+      const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-compat-panel]'));
+      const statusBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-compat-status]'));
+      const searchInput = document.getElementById('compat-search') as HTMLInputElement | null;
+      const countEl = document.getElementById('compat-visible-count');
+
+      let activeTab = 'components';
+      let activeStatus = 'all';
+
+      function applyFilters() {
+        const query = (searchInput?.value || '').trim().toLowerCase();
+        let visibleCount = 0;
+
+        for (const panel of panels) {
+          const isCurrent = panel.dataset.compatPanel === activeTab;
+          if (isCurrent) {
+            panel.removeAttribute('hidden');
+            const rows = panel.querySelectorAll<HTMLTableRowElement>('[data-compat-row]');
+            rows.forEach((row) => {
+              const rowStatus = row.dataset.status || '';
+              const hay = row.dataset.search || '';
+              const statusMatch = activeStatus === 'all' || rowStatus === activeStatus;
+              const queryMatch = !query || hay.includes(query);
+              const show = statusMatch && queryMatch;
+              row.hidden = !show;
+              if (show) visibleCount += 1;
+            });
+          } else {
+            panel.setAttribute('hidden', '');
+          }
+        }
+
+        if (countEl) {
+          countEl.textContent = `Showing ${visibleCount} ${visibleCount === 1 ? 'row' : 'rows'}`;
+        }
+      }
+
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          activeTab = tab.dataset.compatTab || 'components';
+          tabs.forEach((t) => {
+            const sel = t === tab;
+            t.setAttribute('aria-selected', sel ? 'true' : 'false');
+            t.classList.toggle('border-foreground', sel);
+            t.classList.toggle('bg-foreground', sel);
+            t.classList.toggle('text-background', sel);
+            t.classList.toggle('border-border', !sel);
+            t.classList.toggle('bg-canvas', !sel);
+            t.classList.toggle('text-foreground', !sel);
+          });
+          applyFilters();
+        });
+      });
+
+      statusBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeStatus = btn.dataset.compatStatus || 'all';
+          statusBtns.forEach((b) => {
+            const pressed = b === btn;
+            b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+            b.classList.toggle('border-foreground', pressed);
+            b.classList.toggle('bg-foreground', pressed);
+            b.classList.toggle('text-background', pressed);
+            b.classList.toggle('border-border', !pressed);
+            b.classList.toggle('bg-canvas', !pressed);
+            b.classList.toggle('text-subtle', !pressed);
+          });
+          applyFilters();
+        });
+      });
+
+      searchInput?.addEventListener('input', applyFilters);
+      applyFilters();
+    }
+
+    initCompatDashboard();
+  </script>
+</DocsLayout>

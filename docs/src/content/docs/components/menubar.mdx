@@ -1,0 +1,72 @@
+---
+title: Menubar
+description: Group application dropdown menus in a horizontal or vertical bar with a single Tab stop and arrow-key switching.
+section: components
+category: Navigation & Menus
+module: menubar
+component: menubar
+upstreamUrl: https://ui-sdk.dev/docs/react/components/menubar
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Menubar` renders a `role="menubar"` container holding one trigger button (`role="menuitem"`) and one native `role="menu"` popover per `MenubarMenu`. Describe every top-level menu and its `MenubarItem` entries (`"item"`, `"checkbox"`, `"radio"`, or `"separator"`) as data, and handle actions through `onSelect`, `onCheckedChange`, and `onValueChange`.
+
+<InstallCommand module="menubar" />
+
+## Usage
+
+Pass `menus: MenubarMenu[]` and optional `groups: MenubarGroup[]`, wiring `onSelect(item)`, `onCheckedChange(item, checked)`, and `onValueChange(group, value)`.
+
+```contract
+use Menubar, MenubarGroup, MenubarItem, MenubarMenu from "@k3th3r/exact-ui-sdk"
+
+component EditorMenus
+  props
+    wrap: bool
+    onCommand: action
+    onWrap: action
+  action picked(group: string, value: string)
+    onCommand(value)
+  view
+    Menubar(id="editor", label="Editor", menus=[MenubarMenu(value="file", label="File", disabled=false, shortcut="", items=[MenubarItem(value="new", kind="item", label="New", disabled=false, checked=false, group=""), MenubarItem(value="save", kind="item", label="Save", disabled=false, checked=false, group="")]), MenubarMenu(value="view", label="View", disabled=false, shortcut="Alt+Shift+V", items=[MenubarItem(value="wrap", kind="checkbox", label="Wrap lines", disabled=false, checked=wrap, group="")])], groups=[], orientation="horizontal", direction="ltr", loop=true, disabled=false, onSelect=onCommand, onCheckedChange=onWrap, onValueChange=picked)
+```
+
+## Key Features & Behavior
+
+- **Built on `Menu` item primitives.** Under the hood, `Menubar` renders `MenuItem`, `MenuCheckboxItem`, `MenuRadioItem`, and `MenuGroup`, so command items close their menu and restore focus to the bar trigger before calling `onSelect`, while checkbox and radio items keep the menu open and stay strictly controlled.
+- **Automatic grouping and separators.** Items sharing a `group` value are collected into one named `role="group"` at the position of the first member (using the label from `MenubarGroup`, which may be empty for unlabeled radio groups). Items with `kind="separator"` render semantic `<hr>` dividers.
+- **Horizontal or vertical bars with RTL support.** Set `orientation="horizontal"` or `"vertical"` along with `direction="ltr"` or `"rtl"` and `loop=true` to match your application chrome.
+- **Optional menu shortcuts.** Assign a `shortcut` string (such as `"Alt+Shift+V"`) on any `MenubarMenu` to allow direct keyboard access to that menu.
+
+<Callout type="note" title="Single Tab stop">
+  Like desktop application menu bars, `Menubar` occupies a single Tab stop in the page. Users move across top-level menus with ArrowLeft and ArrowRight (or ArrowUp and ArrowDown in a vertical bar) and exit the bar with Tab.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "ArrowLeft / ArrowRight", description: "Moves between top-level triggers in a horizontal menubar (mirrored in RTL), and switches directly to the adjacent open menu while a menu is open." },
+  { key: "ArrowDown / ArrowUp", description: "Opens the focused menu on its first or last item, or moves between items inside an open menu (and switches triggers when orientation is \"vertical\")." },
+  { key: "Enter / Space", description: "Opens the focused menu trigger or activates the focused item inside an open menu." },
+  { key: "Home / End", description: "Jumps to the first or last enabled trigger in the bar or item in an open menu." },
+  { key: "Escape / Tab", description: "Closes any open menu; Escape returns focus to the active bar trigger, while Tab leaves the menubar." },
+  { key: "role=\"menubar\" + aria-orientation", description: "Named by label; each trigger has role=\"menuitem\", aria-haspopup=\"menu\", aria-expanded, and aria-controls referencing its role=\"menu\" popover." },
+]} />
+
+## API Reference
+
+<ApiReference module="menubar" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="menubar" />
+
+## Verified Tests
+
+<VerifiedTests component="menubar" />

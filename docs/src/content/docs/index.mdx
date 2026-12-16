@@ -1,0 +1,51 @@
+---
+title: Introduction
+description: Build accessible interfaces in Expo Exact with ready-made Contract components and reusable UI behaviors.
+section: get-started
+category: Get Started
+order: 1
+---
+
+import Callout from '@/components/mdx/Callout.astro';
+import Cards from '@/components/mdx/Cards.astro';
+import Card from '@/components/mdx/Card.astro';
+
+Exact UI SDK brings the interactions from [UI SDK](https://ui-sdk.dev/) to [Expo Exact](https://github.com/expo/exact). Start with a complete control like `Field`, compose a panel from parts, or use a pure function to handle one interaction in a custom view.
+
+## A control in Contract
+
+This switch stores its value in the screen. The label, hint, keyboard behavior and accessible checked state come from `Switch`.
+
+```contract
+use Switch from "@k3th3r/exact-ui-sdk"
+
+component App
+  state alerts = true
+  action changed(next: bool)
+    alerts = next
+  view
+    Switch(id="alerts", label="Delivery alerts", hint="Notify me when a package arrives.", error="", checked=alerts, disabled=false, onChange=changed)
+```
+
+Exact compiles the Contract source with your app. There is no JavaScript UI framework to install and no runtime adapter between the SDK and Exact. The web host renders real DOM elements. Exact also targets iOS, macOS, Android, Windows and Linux, using each host's controls or renderer.
+
+## What's in the package
+
+- **55 component modules** cover controls, menus, calendars, popups and collections. A module can contain several components, such as `Accordion`, `AccordionItem` and `AccordionClose`.
+- **39 core behavior and utility modules** handle work such as keyboard navigation, selection, date arithmetic and color conversion. Combine them with your own Contract views.
+- **Native recipes** show where Exact already provides the interaction. For example, an invoker button can open a modal dialog and the browser can restore focus when it closes.
+
+<Callout type="note" title="What the numbers cover">
+  Version `0.8.0` records 2,891 verified web tests and tracks 8,923 upstream UI SDK cases against `0.1.0-beta.25`. The upstream inventory includes gaps. Check the compatibility notes for the interactions you need and test each native host you ship.
+</Callout>
+
+## Start building
+
+<Cards cols={2}>
+  <Card title="Installation" href="/docs/installation" description="Install the package and match the Exact compiler pin." />
+  <Card title="First component" href="/docs/first-component" description="Build and test a rename screen with a confirmation dialog." />
+  <Card title="Components" href="/docs/components" description="Find a control, its props and a working example." />
+  <Card title="Core behaviors" href="/docs/core" description="Reuse navigation, selection and other state transitions." />
+  <Card title="Compatibility" href="/docs/compatibility" description="Check upstream coverage and known platform limits." />
+  <Card title="Agents" href="/docs/agents" description="Give a coding agent context or expose an action from your page." />
+</Cards>

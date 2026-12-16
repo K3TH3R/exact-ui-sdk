@@ -1,0 +1,144 @@
+---
+title: Auto Scroll
+description: Edge-proximity scroll velocity calculation and nested-scroller handoff for frame tasks during pointer drags.
+section: core
+category: Drag, Reorder & Transfer
+module: auto-scroll
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/create-auto-scroll
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`auto-scroll` ports `@ui-sdk/core`'s `createAutoScroll` as a pure per-frame step. While a pointer drag is near the edge of one or more scrollable containers, `autoScrollTick` computes exact pixel deltas per axis, hands off from an exhausted inner scroller to its parent scroller, and pauses the frame task automatically once nothing can scroll further.
+
+<InstallCommand module="auto-scroll" />
+
+## Usage
+
+Run an `every(frame, tick)` task while dragging, pass the hovered scrollers (from `elementsFromPoint(x, y)`, innermost first) as `AutoScrollPort`s to `autoScrollTick`, and apply the delta with `scrollBy`:
+
+```contract
+use DragPointer, dragFollowed, dragListens, dragOwns, dragPress, dragReaches, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
+use autoScrollDy, autoScrollMoves, autoScrollPort, autoScrollTick from "@k3th3r/exact-ui-sdk/auto-scroll"
+
+fn chapterId(c: string): string = `chapter-${encodeURIComponent(c)}`
+
+component Chapters
+  props
+    chapters: string[]
+    marked: string
+    onMark: action
+  state drag: option<DragPointer> = none
+  state fromX = 0
+  state fromY = 0
+  state x = 0
+  state y = 0
+  state over = ""
+  state top = 0
+  state port = 0
+  state content = 0
+  state scrolling = false
+  action aimed(px: number, py: number)
+    let hit = match elementFromPoint(px, py) { case some(h) => h, case none => "" }
+    over = match chapters.filter(c => chapterId(c) == hit).at(0) { case some(c) => c, case none => "" }
+  action down(e: PointerEvent)
+    let at = frame("bookmark")
+    if e.button == 0 and drag == none
+      drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
+      fromX = at.x
+      fromY = at.y
+      x = e.clientX
+      y = e.clientY
+  action moved(e: PointerEvent)
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+          if not d.started
+            showPopover("bookmark-copy")
+          drag = some(dragFollowed(d, e.clientX, e.clientY))
+          x = e.clientX
+          y = e.clientY
+          scrolling = true
+          aimed(e.clientX, e.clientY)
+      case none
+        drag = none
+  action lifted(e: PointerEvent)
+    let target = over
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          drag = none
+          scrolling = false
+          over = ""
+          hidePopover("bookmark-copy")
+          if d.started and target != ""
+            onMark(target)
+      case none
+        drag = none
+  action canceled()
+    drag = none
+    scrolling = false
+    over = ""
+    hidePopover("bookmark-copy")
+  action ended(e: PointerEvent)
+    match drag
+      case some(d)
+        if dragOwns(d, e.pointerId)
+          canceled()
+      case none
+        drag = none
+  action tick()
+    let g = frame("chapters")
+    let t = autoScrollTick((elementsFromPoint(x, y).includes("chapters") ? [autoScrollPort("chapters", g.x, g.y, g.width, g.height, 0, top, 0, content, 0, port)] : []), x, y, 48, 16)
+    if autoScrollMoves(t)
+      scrollBy("chapters", 0, autoScrollDy(t, "chapters"))
+    else
+      scrolling = false
+  action scrolled(sx: number, sy: number, e: ScrollEvent)
+    top = e.scrollTop
+    content = e.scrollHeight
+    port = e.clientHeight
+    if drag != none
+      aimed(x, y)
+  action portSized(w: number, h: number)
+    port = h
+  action contentSized(w: number, h: number)
+    content = h
+  task scroll when scrolling
+    every(frame, tick)
+  view
+    column gap=8 position="relative"
+      button "Bookmark" id="bookmark" testId="bookmark" touch-action="none" user-select="none" pointerdown=down pointermove=moved pointerup=lifted pointercancel=ended
+      column id="chapters" testId="chapters" role="list" aria-label="Chapters" height=240 overflow="auto" border="1px solid -exact-separator" resize=portSized scroll=scrolled
+        column resize=contentSized
+          for c in chapters key=c
+            row id=chapterId(c) testId=chapterId(c) role="listitem" gap=8 align-items="center" flex-wrap="wrap" padding=12 background-color=(c == over ? "-exact-fill" : "-exact-background")
+              text `${c}${c == marked ? ", bookmarked" : ""}` flex-grow=1
+              button `Bookmark ${c}` testId=`${chapterId(c)}-mark` press=onMark(c)
+      column id="bookmark-copy" testId="bookmark-copy" popover="manual" aria-hidden=true inert=true pointer-events="none" left=fromX top=fromY margin=0 translate=`${x - (match drag { case some(d) => d.x, case none => x })}px ${y - (match drag { case some(d) => d.y, case none => y })}px` padding=8 border="1px solid -exact-separator" background-color="-exact-background"
+        text "Bookmark"
+      if (match drag { case some(d) => dragListens(d), case none => false })
+        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+```
+
+## Key Concepts & Semantics
+
+- **Edge ramp & defaults** — Scrolling begins within `edge` pixels of a container's boundary (upstream default `48` px) and accelerates smoothly up to `speed` pixels per frame at the edge itself (upstream default `18` px/frame). Call `autoScrollVelocity(at, start, end, edge, speed)` directly for single-axis calculations.
+- **Nested scroller handoff** — Pass scrollers innermost-first in `ports`. For each axis independently, `autoScrollTick` picks the first scroller that can actually move in the requested direction—skipping scrollers already at their boundary or whose rounded delta is under 0.5 px—so an outer container scrolls seamlessly once an inner list bottoms out.
+- **Re-hit-testing on scroll** — Update the hovered drop target inside your scroller's `scroll` event handler (just as `scrolled` calls `aimed(x, y)` above) so newly scrolled-in items highlight immediately without waiting for another pointer move.
+- **RTL horizontal scrollers** — For right-to-left containers whose `scrollLeft` spans negative offsets up to `0`, construct the port with `minLeft = -(scrollWidth - clientWidth)` and `maxLeft = 0`.
+
+<Callout type="note">
+Contract cannot discover overflow scrollers from computed CSS styles or call `scrollBy` on the root `window` without an element `id`. Pass your explicit scroller IDs (including an outer app `scroll` container if the page itself scrolls).
+</Callout>
+
+## API Reference
+
+<ApiReference module="auto-scroll" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createAutoScroll" />

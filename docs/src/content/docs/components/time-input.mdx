@@ -1,0 +1,68 @@
+---
+title: Time Input
+description: "Enter a time in localized hour, minute, and second segments."
+section: components
+category: Inputs & Forms
+module: time-input
+component: time-input
+upstreamUrl: https://ui-sdk.dev/docs/react/components/time-input
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`TimeInput` reuses the segments of Exact’s date input for a time without a date. The displayed clock can have 12 or 24 hours while the caller works with a time string such as `"14:30"`.
+
+<InstallCommand module="time-input" />
+
+## Usage
+
+Use `localeDateInputFormat` for the app’s clock and separators. This example supplies English segment labels and keeps the selected time in state.
+
+```contract
+use dateInputEnglishLabels, localeDateInputFormat from "@k3th3r/exact-ui-sdk/date-input"
+use TimeInput from "@k3th3r/exact-ui-sdk/time-input"
+
+component MeetingTime
+  state time = ""
+  action changed(next: string, reason: string)
+    time = next
+  view
+    TimeInput(id="time", label="Meeting time", value=time, granularity="minute", format=localeDateInputFormat(dateInputEnglishLabels()), min="", max="", disabled=false, readOnly=false, required=false, direction="ltr", onChange=changed)
+```
+
+## Key Features & Behavior
+
+- **Choose precision.** `granularity` accepts `hour`, `minute` or `second`. The format places the day period where the locale expects it. Typing `930` on a 24-hour clock can produce `09:30`, and `230p` on a 12-hour clock produces `14:30`.
+- **Bound the time.** Use `min` and `max` for time limits and empty strings for no bounds. A time outside those limits is invalid. The field can also paste the time from an ISO date and time.
+- **Choose ownership.** `TimeInput` sends the next value and a reason to `onChange`. `UncontrolledTimeInput` starts from `defaultValue` and keeps the time internally.
+
+<Callout>
+  Changing one segment leaves its neighbors alone. Stepping up from 14:59 in the minute segment produces 14:00.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Spinbuttons", description: "The labeled group contains a spinbutton for each segment. Each reports its unit, range and value text, along with aria-invalid and aria-required." },
+  { key: "Tab / ← / →", description: "Tab steps through the segments and out. Left and Right move between segments, reversing in RTL." },
+  { key: "↑ / ↓ / Home / End", description: "Up and Down step the current segment and wrap within it. Home and End choose its minimum and maximum." },
+  { key: "Page Up / Down", description: "Page Up and Page Down move by three hours, fifteen minutes or fifteen seconds, depending on the focused segment." },
+  { key: "Delete / Backspace", description: "Delete clears a segment. Backspace removes a pending digit, clears the segment or moves back. Enter finishes a pending entry." },
+]} />
+
+## API Reference
+
+<ApiReference module="time-input" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="time-input" />
+
+## Verified Tests
+
+<VerifiedTests component="time-input" />

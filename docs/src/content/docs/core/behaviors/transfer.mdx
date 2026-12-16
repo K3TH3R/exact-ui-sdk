@@ -1,0 +1,107 @@
+---
+title: Transfer
+description: Cross-list item movement for Kanban boards and multi-column workflows with capacity rules, pointer and keyboard drag, and announcements.
+section: core
+category: Drag, Reorder & Transfer
+module: transfer
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/create-transfer
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`transfer` ports `@ui-sdk/core`'s `createTransfer` and `transferMessage` over an ordered array of `TransferList`s (`key`, `items`). It supports moving cards within a column (`ArrowUp`/`ArrowDown`/`Home`/`End`) or across columns (`ArrowLeft`/`ArrowRight`, swapped in RTL), enforcing caller-defined acceptance/capacity rules (`accepting`), pointer target hit-testing (`transferListAt`), owner rebasing, and screen-reader announcements.
+
+<InstallCommand module="transfer" />
+
+## Usage
+
+Compute the list keys allowed to accept the active card (e.g. respecting a WIP limit), then route keyboard steps through `transferKey` + `transferMoveTo` and pointer hits through `transferListAt` + `reorderDropIndex`:
+
+```contract
+use TransferDraft, TransferList, transferCurrent, transferGrab, transferIndex, transferKey, transferLists, transferMessage, transferMoveTo, transferSaid, transferTo from "@k3th3r/exact-ui-sdk/transfer"
+
+fn boardAccepting(lists: TransferList[], key: string, limit: number): string[] = lists.filter(l => l.items.filter(k => k != key).length < limit).map(l => l.key)
+
+component KanbanBoard
+  props
+    lists: TransferList[]
+    limit: number
+    disabled: string[]
+    direction: enum<"ltr", "rtl">
+    onChange: action
+    onSay: action
+  state draft: option<TransferDraft> = none
+  action say(kind: enum<"grab", "move", "drop", "cancel">, key: string, shown: TransferList[])
+    onSay(transferMessage(transferSaid(kind, key, shown)))
+  action keyed(k: string, name: string, e: KeyboardEvent)
+    let allowed = match draft { case some(d) => boardAccepting(lists, d.key, limit), case none => [] }
+    let cur = transferCurrent(draft, lists, allowed)
+    let step = transferKey(cur, name, e.altKey or e.ctrlKey or e.metaKey, direction == "rtl", lists.map(l => l.key), allowed)
+    if step.prevent
+      preventDefault()
+    if step.kind == "grab"
+      match transferGrab(lists, k, disabled, false)
+        case some(g)
+          preventDefault()
+          draft = some(g)
+          say("grab", g.key, g.lists)
+        case none
+          draft = none
+    else
+      match cur
+        case some(d)
+          if step.kind == "move"
+            match transferMoveTo(d, step.list, step.index, boardAccepting(lists, d.key, limit))
+              case some(next)
+                draft = some(next)
+                say("move", next.key, next.lists)
+              case none
+                draft = some(d)
+            focus(`card-${d.key}-handle`)
+          else if step.kind == "drop"
+            draft = none
+            onChange(d.lists, d.key, d.from, transferTo(d), transferIndex(d))
+            say("drop", d.key, d.lists)
+            focus(`card-${d.key}-handle`)
+          else if step.kind == "cancel" or step.kind == "tab"
+            draft = none
+            say("cancel", d.key, lists)
+            if step.kind == "cancel"
+              stopPropagation()
+              focus(`card-${d.key}-handle`)
+        case none
+          draft = none
+  view
+    for shown in [transferLists(draft, lists, (match draft { case some(d) => boardAccepting(lists, d.key, limit), case none => [] }))] key=0
+      row role="group" aria-label="Board" direction=direction gap=8 align-items="flex-start"
+        for l in shown key=l.key
+          column role="list" aria-label=l.key gap=4 padding=8 border="1px solid -exact-separator"
+            text l.key font-weight=600
+            for c in l.items key=c
+              row role="listitem" gap=4 align-items="center" padding=4 border="1px solid -exact-separator"
+                button "Move" id=`card-${c}-handle` aria-label=`Move ${c}` key=keyed(c)
+                text c
+```
+
+## Key Concepts & Semantics
+
+- **Declarative acceptance rules** — Instead of an `accepts(key, list)` callback, compute `accepting: string[]` (the list keys that may receive the active card) and pass it to `transferKey`, `transferMoveTo`, and `transferCurrent`. The card's current list is always accepted so intra-list reordering continues even when a column is at capacity.
+- **Pointer list targeting (`transferListAt`)** — Build `TransferRect`s from each list container's `frame()`, find the target list under the pointer (or nearest horizontally) with `transferListAt(rects, x, y)`, and find the vertical insertion index with `reorderDropIndex` from `@k3th3r/exact-ui-sdk/reorder`.
+- **Rebasing on live updates** — `transferCurrent(draft, lists, accepting)` and `transferRebase` merge external board updates into the active draft; if the owner deletes the held card or fills the target list so it no longer accepts the card, the draft ends cleanly.
+- **Programmatic transfers & drop details** — `transferMove(lists, key, list, index, accepts)` moves an item imperatively (even creating a new list if `list` does not exist yet). On drop, `d.from`, `transferTo(d)`, and `transferIndex(d)` report the source list, destination list, and destination index.
+
+<Callout type="note">
+Every item key must belong to at most one `TransferList` at a time. During pointer drags, keep the source card rendered (e.g. dimmed) inside its original list and show a floating `popover="manual"` copy plus a target placeholder so the board container retains pointer capture across columns.
+</Callout>
+
+## API Reference
+
+<ApiReference module="transfer" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createTransfer" />
+<VerifiedTests helper="transferMessage" />

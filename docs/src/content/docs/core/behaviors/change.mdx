@@ -1,0 +1,95 @@
+---
+title: Change & Modality
+description: Structured change reasons and sources, layer dismissal checks, press input attribution, and keyboard-vs-pointer focus modality tracking.
+section: core
+category: State, Data & Collections
+module: change
+upstreamUrl: https://ui-sdk.dev/docs/core/kernel/handle-changes
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`change` ports `@ui-sdk/core`'s `sourceOf`, `isDismissal`, `isFocusFromKeyboard`, and `ChangeDetails` resolution rules. It lets custom components report who triggered a change (`"mouse"`, `"touch"`, `"pen"`, `"keyboard"`, `"virtual"`, `"agent"`, or `"programmatic"`), tell dismissals apart from selections, and show focus rings or hints only when focus arrives from the keyboard.
+
+<InstallCommand module="change" />
+
+## Usage
+
+### Attributing a Press (`PressInput` & `changeDetails`)
+
+Track the pointer or key that preceded a `press` event with `pressPointerDown`, `pressKeyDown`, and `pressSource`, then attach `changeDetails(reason, source, cause)` to your `onChange` callback:
+
+```contract
+use ChangeDetails, changeDetails, pressInput, pressKeyDown, pressPointerDown, pressSource from "@k3th3r/exact-ui-sdk/change"
+
+component MuteButton
+  props
+    muted: bool
+    onMutedChange: action
+  state mbPress = pressInput()
+  action mbDown(e: PointerEvent)
+    mbPress = pressPointerDown(e.pointerType)
+  action mbKey(k: string)
+    mbPress = pressKeyDown(mbPress, k)
+  action mbPressed()
+    let source = pressSource(mbPress)
+    mbPress = pressInput()
+    onMutedChange(not muted, changeDetails("press", source, ""))
+  view
+    button (muted ? "Unmute" : "Mute") pointerdown=mbDown key=mbKey press=mbPressed
+```
+
+### Tracking Keyboard Modality (`InputModality` & `isFocusFromKeyboard`)
+
+Attach `keycapture` and `pointerdown` on a root container, reset on window blur via `exactPage().hasFocus`, and query `isFocusFromKeyboard(modality)` inside `focusin`:
+
+```contract
+use InputModality, inputKeyDown, inputModality, inputPointerDown, inputWindowLeft, isFocusFromKeyboard from "@k3th3r/exact-ui-sdk/change"
+
+shape PageFacts
+  hasFocus: bool
+
+component Saver
+  resource facts = exactPage() as shape PageFacts
+  state modality = inputModality()
+  state hint = false
+  action noted(k: string, e: KeyboardEvent)
+    modality = inputKeyDown(modality, k, e)
+  action pointed(e: PointerEvent)
+    modality = inputPointerDown(modality, e.pointerType)
+  action left()
+    modality = inputWindowLeft(modality)
+  action focused()
+    hint = isFocusFromKeyboard(modality)
+  action blurred()
+    hint = false
+  task windowLeft when not facts.hasFocus
+    after(1, left)
+  view
+    column keycapture=noted pointerdown=pointed
+      button "Save" focusin=focused focusout=blurred
+      if hint
+        text "Press Enter to save"
+```
+
+## Key Concepts & Semantics
+
+- **Source derivation (`changeSource` & `changeDetails`)** — Resolves upstream's source precedence: a `cause` of `"agent"` always yields `"agent"`; programmatic reasons (such as `"timeout"` or `"imperative"`) yield `"programmatic"`; otherwise uses `eventSource`, falling back to `cause` (for carrying a user's source across async waits, replacing `withSource`), else `"programmatic"`.
+- **Dismissal detection (`isDismissal`)** — Returns `true` for dismissal reasons (`"escape-key"`, `"outside-press"`, `"focus-out"`, `"window-blur"`, `"back"`, `"swipe"`) and `false` for explicit commits or choices—used by `Drawer` and `DatePicker` to distinguish canceling from confirming.
+- **Press & global modality** — `PressInput` distinguishes `"mouse"`, `"touch"`, `"pen"`, `"keyboard"` (Enter/Space), and `"virtual"` (assistive technology or script activation with no preceding pointer/key). `InputModality` tracks page-wide modality and exposes `inputSourceNow(modality)` and `isFocusFromKeyboard(modality)`.
+
+<Callout type="note">
+Because Contract lacks capture-phase `pointerdown`, a child that calls `stopPropagation()` on `pointerdown` (such as a `DateInput` segment) hides that pointer event from a parent's `InputModality`. Contract `PointerEvent` also does not expose `width`/`height` or `isTrusted`, so assistive-technology synthetic pointer events report as their pointer type and scripted `click()` reports as `"virtual"`.
+</Callout>
+
+## API Reference
+
+<ApiReference module="change" />
+
+## Verified Evidence
+
+<VerifiedTests helper="sourceOf" />
+<VerifiedTests helper="isDismissal" />

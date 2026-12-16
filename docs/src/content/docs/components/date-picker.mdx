@@ -1,0 +1,82 @@
+---
+title: Date Picker
+description: Type a date in a text field or pick a single date or date range from a popup calendar dialog with optional presets.
+section: components
+category: Inputs & Forms
+module: date-picker
+component: date-picker
+upstreamUrl: https://ui-sdk.dev/docs/react/components/date-picker
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`DatePicker` combines a plain text input that parses locale-ordered dates on Enter or blur with a button that opens a `Calendar` inside a popup dialog. Companion components cover uncontrolled state (`UncontrolledDatePicker`), date ranges (`DateRangePicker`, `UncontrolledDateRangePicker`), quick preset lists (`PresetDatePicker`, `PresetDateRangePicker`), and an accessible clear button (`DatePickerClear`).
+
+<InstallCommand module="date-picker" />
+
+## Usage
+
+Create locale formatting with `localeDateInputFormat` and labels with `datePickerLabels`, then wire `onValueChange`, `onMonthChange`, and `onOpenChange`. Add `DatePickerClear` beside the picker when users need a one-tap reset.
+
+```contract
+use DatePicker, DatePickerClear, datePickerHint, datePickerLabels from "@k3th3r/exact-ui-sdk/date-picker"
+use calendarLabels from "@k3th3r/exact-ui-sdk/calendar"
+use dateInputEnglishLabels, localeDateInputFormat from "@k3th3r/exact-ui-sdk/date-input"
+
+component DueDate
+  props
+    today: string
+  state due = ""
+  state format = localeDateInputFormat(dateInputEnglishLabels())
+  state labels = datePickerLabels("Choose date", "to", calendarLabels("Previous month", "Next month", ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]))
+  action chose(next: string, reason: string)
+    due = next
+  action turned(month: string, reason: string)
+  action opened(open: bool, reason: string)
+  action cleared
+    due = ""
+  view
+    row gap=8
+      DatePicker(id="due", label="Due date", value=due, today=today, min=today, max="", unavailable=[], format=format, hint=datePickerHint(format), weekStartsOn=0, months=1, pageBy="month", fixedWeeks=false, showOutsideDays=true, disabled=false, readOnly=false, closeOnSelect=true, labels=labels, direction="ltr", headingLevel=2, side="bottom", align="start", sideOffset=4, onValueChange=chose, onMonthChange=turned, onOpenChange=opened)
+      DatePickerClear(id="due-clear", picker="due", range=false, label="Clear", disabled=false, onClear=cleared)
+```
+
+## Key Features & Behavior
+
+- **Forgiving text parsing on commit.** Unlike `DateInput`'s segments, the field is a plain text input that commits on Enter or blur (`reason="input-commit"`). It parses `mdy`, `dmy`, or `ymd` numbers with flexible separators (`10/20/2026`, `10-20-26`, `10 20 2026`), month/day pairs (using `today`'s year), compact 6- or 8-digit strings (`10202026`), and ISO dates, mapping 2-digit years into the 100-year window ending 20 years after `today`.
+- **Inline invalid state.** Unparseable text or dates violating `min`, `max`, or `unavailable` remain visible in the field with `aria-invalid="true"` until corrected; clearing the field removes the invalid mark immediately and commits `""`.
+- **Single, range, and preset pickers.** `DateRangePicker` pairs start and end inputs with a range calendar supporting `minDays`, `maxDays`, `allowUnavailable`, and live hover previews. `PresetDatePicker` and `PresetDateRangePicker` accept `DatePickerPreset[]` items built with `datePickerPreset` for quick shortcuts like "Last 7 days".
+- **Touch-friendly dialog focus.** Opening the calendar from keyboard or mouse moves focus straight to the calendar's roving day cell; opening via touch focuses the dialog container itself so mobile devices do not pop up an on-screen keyboard.
+- **Formatting helpers.** Use `datePickerHint(format)`, `datePickerExample(format)`, `datePickerText`, and `datePickerParse` to build consistent localized hints and custom date previews.
+
+<Callout type="note" title="Closing on selection">
+  With `closeOnSelect=true` (the typical default), picking a date—or completing the second end of a range—closes the calendar dialog and restores focus to the calendar trigger button.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Enter (in field)", description: "Commits and formats the typed date text, calling onValueChange(date, \"input-commit\") or marking aria-invalid if invalid or out of bounds." },
+  { key: "Alt+ArrowDown (in field)", description: "Opens the calendar popup dialog and moves focus onto the calendar's active day." },
+  { key: "Enter / Space (on trigger)", description: "Opens the calendar dialog, which exposes aria-haspopup=\"dialog\", aria-expanded, and aria-controls, named by labels.choose and the current date." },
+  { key: "Arrow keys / PageUp / PageDown / Home / End (in calendar)", description: "Navigates the popup Calendar grid by day, week, month, year, or week boundary." },
+  { key: "Escape", description: "Cancels an in-progress range start first, or closes the popup dialog and returns focus to the trigger button." },
+  { key: "aria-invalid", description: "Set on the text input when committed text cannot be parsed or falls outside min, max, or unavailable rules." },
+]} />
+
+## API Reference
+
+<ApiReference module="date-picker" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="date-picker" />
+
+## Verified Tests
+
+<VerifiedTests component="date-picker" />

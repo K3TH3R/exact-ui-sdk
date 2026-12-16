@@ -1,0 +1,81 @@
+---
+title: Avatar
+description: Show an image in a circular frame with a fallback while it loads or if it fails.
+section: components
+category: Feedback, Media & Data
+module: avatar
+component: avatar
+upstreamUrl: https://ui-sdk.dev/docs/react/components/avatar
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Avatar` displays a circular photo of a person or team at a given `size` (for example `"2.5rem"`) and falls back to initials or short text while the image loads or fails. Use `AvatarDelayed` when you want to hold off showing the fallback briefly so fast-loading images do not flash initials.
+
+<InstallCommand module="avatar" />
+
+## Usage
+
+Render `Avatar` with an image `src`, accessible `alt` text, and `fallback` initials. Listen to `onStatus` to observe `"loaded"` and `"error"` transitions.
+
+```contract
+use Avatar from "@k3th3r/exact-ui-sdk"
+
+component Member
+  props
+    photo: string
+    onPhoto: action
+  view
+    Avatar(id="member-photo", src=photo, alt="Ada Lovelace", fallback="AL", size="2.5rem", onStatus=onPhoto)
+```
+
+### Delayed fallback
+
+Use `AvatarDelayed` with `fallbackDelay` (in milliseconds) to suppress the fallback briefly while a photo is loading.
+
+```contract
+use AvatarDelayed from "@k3th3r/exact-ui-sdk"
+
+component AccountHeader
+  props
+    photo: string
+    onPhoto: action
+  view
+    AvatarDelayed(id="account-photo", src=photo, alt="Ada Lovelace", fallback="AL", size="2.5rem", fallbackDelay=600, onStatus=onPhoto)
+```
+
+## Key Features & Behavior
+
+- **No fallback flash on source swap.** When `src` changes from one loaded image to another, the previous picture remains visible until the new image fires `load`; if the new image fails, the fallback returns cleanly.
+- **Clean removal on empty source.** Setting `src=""` swaps in a 1x1 transparent image whose `load` clears the previously loaded image so subsequent sources display the fallback while loading.
+- **Safe inside `for` loops.** `Avatar` drives state purely from native `load` and `error` events without an internal `change` task keyed on `src`, so it can render freely inside data-driven `for` lists.
+- **Pure status helper.** `avatarStatus` exposes the status derivation for callers computing avatar state outside the view.
+
+<Callout type="note" title="When to use AvatarDelayed">
+  `AvatarDelayed` introduces a timer for `fallbackDelay`. Prefer `Avatar` inside large `for` lists of members, and reserve `AvatarDelayed` for profile headers or standalone slots where avoiding an initial flash matters most.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Non-interactive", description: "Avatar is a presentational graphic and is not a keyboard Tab stop. Wrap it inside a Button or link when it should trigger an action." },
+  { key: "<img> + alt", description: "Renders a native img from the first render; while unloaded or failed it is hidden from the accessibility tree, and once loaded it is named by alt." },
+  { key: "Fallback text", description: "Visible and exposed to assistive technology whenever no picture is loaded, then hidden once the image finishes loading." },
+]} />
+
+## API Reference
+
+<ApiReference module="avatar" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="avatar" />
+
+## Verified Tests
+
+<VerifiedTests component="avatar" />

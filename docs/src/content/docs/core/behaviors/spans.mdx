@@ -1,0 +1,76 @@
+---
+title: Spans
+description: Draw, move, resize, and delete ranges on vertical or horizontal tracks (calendars and timelines) with overlap checks and lane stacking.
+section: core
+category: Direct Manipulation & Canvas
+module: spans
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/create-spans
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`spans` ports `@ui-sdk/core`'s `createSpans`, `stackSpans`, `isSpanFree`, and `spansMessage`. It models calendar bookings and timeline clips as `Span` records (`id`, `track`, `start`, `end`) over a `SpansGrid`, supporting pointer drawing, moving across tracks, edge resizing, keyboard editing, non-overlap enforcement, live owner rebasing, and 12-lane overlap stacking.
+
+<InstallCommand module="spans" />
+
+## Usage
+
+### Stacking Overlapping Spans into Lanes (`spansStack` / `spansStackLane`)
+
+Because Contract has no recursion or imperative loops, compute up to 12 overlapping lanes cleanly using staged single-item `for` wrappers (`spansStack`, `spansStackLane`, `spansStacked`) and place each span with `spanAlong` and `spanLength`:
+
+```contract
+use Span, SpansGrid, spanAlong, spanLaneAt, spanLength, spansStack, spansStackLane, spansStacked from "@k3th3r/exact-ui-sdk/spans"
+
+fn agendaLeft(tracks: string[], track: string, lane: number, lanes: number): string = `${(max(0, tracks.indexOf(track)) + (lanes > 0 ? lane / lanes : 0)) * 100 / max(1, tracks.length)}%`
+fn agendaWidth(tracks: string[], lanes: number): string = `${100 / max(1, tracks.length) / max(1, lanes)}%`
+
+component Agenda
+  props
+    id: string
+    label: string
+    tracks: string[]
+    spans: Span[]
+    grid: SpansGrid
+  view
+    box role="group" aria-label=label position="relative" height=360 border="1px solid -exact-separator"
+      for s0 in [spansStack(spans)] key=0
+        for s1 in [spansStackLane(s0, 0)] key=0
+          for s2 in [spansStackLane(s1, 1)] key=0
+            for s3 in [spansStackLane(s2, 2)] key=0
+              for s4 in [spansStackLane(s3, 3)] key=0
+                for lanes in [spansStacked(s4)] key=0
+                  for s, i in spans key=s.id
+                    box id=`${id}-${encodeURIComponent(s.id)}` position="absolute" left=agendaLeft(tracks, s.track, spanLaneAt(lanes, i).lane, spanLaneAt(lanes, i).lanes) width=agendaWidth(tracks, spanLaneAt(lanes, i).lanes) top=spanAlong(s, grid) height=spanLength(s, grid) box-sizing="border-box" padding=2 overflow="hidden" border="1px solid -exact-separator" background-color="-exact-fill"
+                      text s.id
+```
+
+### Interactive Editing (`spansKey`, `spansMoved`, `spansResized`, `spansDrawn`)
+
+- **Draw on empty track:** On track `pointerdown`, compute `at = spansDrawStart(trackFrame, axis, rtl, x, y, grid)`. On drag, update with `spansDrawn(base, at, v, grid)`; on a plain click without drag, create a default-sized span with `spansClicked(base, at, size, grid)`.
+- **Move & resize spans:** On span `pointerdown`, record the grab offset `v - span.start`; on `pointermove`, update with `spansMoved(span, track, v, grabbed, grid)` or `spansResized(span, edge, v, grid)` and commit into `SpansDraft` via `spansDrafted(draft, next, allowOverlap)`.
+- **Keyboard editing:** Route keys on each span to `spansKey(span, k, e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, axis, rtl, tracks, grid)`: arrows move along the track (`Shift+Arrow` resizes the end), cross-axis arrows jump between `tracks`, and `Delete`/`Backspace` removes the span.
+
+## Key Concepts & Semantics
+
+- **Noise-free grid snapping & clamping** — `spansGrid(min, max, step, minSize, maxSize)` defines the domain (e.g. minutes from midnight). `spansSnap(n, grid, mode)` (`"round"`, `"floor"`, `"ceil"`) avoids floating-point drift, and `spansFit(span, keep, grid)` clamps while preserving `"start"`, `"end"`, or `"size"`.
+- **Overlap checking & rebasing** — `isSpanFree(spans, span)` checks whether `span` overlaps any other span on its track. When the owner updates `spans` mid-drag, `spansRebased(draft, now, moved, overlap)` keeps external additions and ends the drag only if the held span was removed or its drop spot became blocked.
+- **Stable pointer capture across tracks** — Render every span in a single keyed `for` positioned by its track index so moving a span from one day/track to another never remounts its DOM node or breaks pointer capture.
+- **Lane stacking capacity** — Staging up to 12 `spansStackLane` passes supports **1,400 overlapping spans** within Exact's `65,536` list-step evaluation budget; spans beyond the last staged lane receive `lanes=0` and render full-track width. Keyboard/drag overlap checks handle up to 10,000 spans in one evaluation.
+
+<Callout type="note">
+If a span contains an editable text input, stop key propagation inside that input's `key` handler so typing does not trigger `spansKey` move/delete shortcuts.
+</Callout>
+
+## API Reference
+
+<ApiReference module="spans" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createSpans" />
+<VerifiedTests helper="stackSpans" />
+<VerifiedTests helper="isSpanFree" />

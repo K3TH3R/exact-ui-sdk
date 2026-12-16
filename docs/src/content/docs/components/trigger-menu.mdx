@@ -1,0 +1,76 @@
+---
+title: Trigger Menu
+description: "Suggest and insert text after a trigger such as an at sign or slash."
+section: components
+category: Navigation & Menus
+module: trigger-menu
+component: trigger-menu
+upstreamUrl: https://ui-sdk.dev/docs/react/components/trigger-menu
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`TriggerMenu` watches the text before the caret and presents matching options in a manual popover. In a multiline field, Exact measures the trigger’s line with `rangeFrame` to anchor the list near the query.
+
+<InstallCommand module="trigger-menu" />
+
+## Usage
+
+Match `@` at a word boundary for mentions and `/` only at the beginning of the text for commands. Items use `trigger` to identify the rule they belong to.
+
+```contract
+use ListboxGroup, TriggerMenu, TriggerMenuItem, TriggerRule from "@k3th3r/exact-ui-sdk"
+
+component Composer
+  props
+    text: string
+    onText: action
+  state chosen = ""
+  state query = ""
+  state shown = false
+  action picked(value: string)
+    chosen = value
+  action queried(next: string)
+    query = next
+  action opened(open: bool)
+    shown = open
+  view
+    TriggerMenu(id="composer", label="Message", placeholder="Type @ to mention someone", value=text, multiline=true, triggers=[TriggerRule(char="@", boundary="word", spaces=0, maxLength=50, filter="contains"), TriggerRule(char="/", boundary="start", spaces=0, maxLength=50, filter="startsWith")], items=[TriggerMenuItem(value="alice", label="Alice Smith", keywords=[], disabled=false, group="", trigger="@"), TriggerMenuItem(value="bob", label="Bob Jones", keywords=[], disabled=false, group="", trigger="@"), TriggerMenuItem(value="clear", label="clear", keywords=[], disabled=false, group="", trigger="/")], groups=[], autoHighlight=true, loop=true, empty="", disabled=false, onChange=onText, onSelect=picked, onQueryChange=queried, onOpenChange=opened)
+```
+
+## Key Features & Behavior
+
+- **Define a match.** Set `boundary` to `word`, `start`, `line` or `anywhere`. Use `spaces=0` for a single word, set `maxLength` for the query limit, and choose `contains`, `startsWith` or `none` for filtering.
+- **React to typing.** A typed trigger, pasted text, or committed composition can open the list. `onQueryChange` reports the query and `onOpenChange` reports visibility. Set `empty` to keep a message visible when nothing matches.
+- **Insert the label.** Choosing Alice calls `onSelect("alice")` and inserts `@Alice Smith` followed by a space. `onChange` receives the full new text, including anything that followed the caret.
+
+<Callout>
+  Use `TokenInputMenu` when the inserted reference must retain its underlying ID during editing. `TriggerMenu` inserts editable text, with the selected value available separately in `onSelect`.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Field", description: "A multiline field stays a textbox with a listbox popup. A single-line field uses the combobox role and aria-expanded. The visible label names both the field and the list." },
+  { key: "↑ / ↓", description: "Up and Down move the highlight while focus stays in the field. Page Up and Page Down move ten options. After keyboard movement, aria-activedescendant identifies the highlighted option." },
+  { key: "Enter / Tab", description: "Enter or Tab inserts the highlighted option. Options expose aria-selected and aria-disabled. A disabled option can be highlighted but cannot be inserted." },
+  { key: "Escape", description: "Escape closes the list, preserves the text and suppresses further suggestions for the same trigger." },
+  { key: "Ctrl+Space", description: "Control+Space reopens a dismissed match. Deleting and retyping the trigger also starts a fresh match." },
+]} />
+
+## API Reference
+
+<ApiReference module="trigger-menu" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="trigger-menu" />
+
+## Verified Tests
+
+<VerifiedTests component="trigger-menu" />

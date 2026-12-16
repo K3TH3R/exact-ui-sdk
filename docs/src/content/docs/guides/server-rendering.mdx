@@ -1,0 +1,72 @@
+---
+title: Server rendering
+description: Render an Exact route on the server and check that hydration preserves roles, focus and early edits.
+section: guides
+category: Guides
+order: 7
+---
+
+import Callout from '@/components/mdx/Callout.astro';
+
+Exact can send a page with labels, values, tab stops and validation messages already in its markup. When the browser starts the app, it takes over the existing elements and replays early input. This takeover is also called hydration.
+
+## Render a route per request
+
+Choose `render=request` for content that needs a fresh response. Use `render=cached` only for responses that readers can share. A route without a render policy defaults to client rendering.
+
+```contract
+use Field from "@k3th3r/exact-ui-sdk/field"
+
+routes nav
+  home "/" render=request
+
+component App
+  state email = "ada@example.com"
+  state error = "This address bounced."
+  action edited(next: string)
+    email = next
+    error = ""
+  action submitted
+    if email.trim() == ""
+      error = "Enter an address."
+  view
+    main
+      Field(id="email", label="Email", hint="Use a work address.", error=error, value=email, autocomplete="email", inputMode="email", onInput=edited, onSubmit=submitted)
+```
+
+The server can emit `email-label`, `email-hint` and `email-error` immediately. The field begins invalid. An edit should clear the error without replacing the textbox or dropping the typed character.
+
+## Inspect the server response
+
+From a standalone Exact 2 app, point `EXACT` at the pinned checkout. Build a web distribution and use the JavaScript renderer that the SDK's server fixtures exercise.
+
+```bash
+export EXACT=/path/to/exact-ui-sdk/.exact/checkout
+bun exact.mjs web-build --out dist --render js
+bun "$EXACT/host/web-js/render.mjs" dist --serve --port 8830
+```
+
+In another terminal, run `curl -s http://127.0.0.1:8830/` to inspect the initial markup. Then open the same URL in a browser. By default a rendered route activates on the first press or key. An explicit `activate=` policy can change this, and a tool exposed to the web through `app.json` makes the default `idle`.
+
+## Keep the first render stable
+
+- Derive IDs, labels, selected values and the group's single tab stop from the same data on both sides. A server error should describe the input before activation.
+- Pass the same `today` into calendars and date pickers. A server clock near midnight can disagree with the reader's local date.
+- Reserve space for browser measurements. A carousel initially treats all slides as visible. An avatar shows its fallback until the image loads. A popup requested open at startup opens once the app runs.
+- Let system colors adapt without replacing controls. The first request may lack `Sec-CH-Prefers-Color-Scheme` and resolve to light even on a dark device.
+- Expect platform-dependent `Mod` shortcuts to acquire `aria-keyshortcuts` after activation. A plain menu item's role can also appear when the app starts.
+
+<Callout type="warning" title="Exact 2 server limits">
+  The pinned renderer rejects a page containing a field with `selectionchange`. Keep `OTPInput`, `TriggerMenu`, `TokenInput` and toolbars containing a text field on client-rendered routes. A `portal` anywhere causes the browser to rebuild the page, losing early focus. SDK components use native layers without a portal.
+</Callout>
+
+## Verify the takeover
+
+From the SDK repository, run a fixture that compares the server response with the interactive page.
+
+```bash
+EXACT=.exact/checkout bun test-web.mjs --fixture test/server-forms
+EXACT=.exact/checkout bun test-web.mjs --fixture test/focus-server
+```
+
+The suite also covers `server-lists`, `server-popups`, `server-pickers` and `server-open`. It checks element identity and accessibility state, then operates controls after takeover. The focus fixture checks that a roving group and grid each retain a single tab stop across paints.

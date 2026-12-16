@@ -1,0 +1,62 @@
+---
+title: Roving Focus
+description: Single tab stop and arrow-key, Home/End, and RTL-aware keyboard focus movement for toolbars, tabs, menus, and lists.
+section: core
+category: Focus & Keys
+module: roving
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/create-roving-focus
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`roving` ports `@ui-sdk/core`'s `createRovingFocus` as pure functions over `RovingItem` data. It keeps exactly one item in the page's Tab order (`tabindex=0`), moves focus across items with the arrow keys, `Home`, and `End`, skips non-focusable items, and supports horizontal, vertical, 2D (`"both"`), looping, and right-to-left groups.
+
+<InstallCommand module="roving" />
+
+## Usage
+
+Describe each item as a `RovingItem` (`key`, `disabled`, `focusable`, `preferred`), compute the active tab stop once with `rovingStop`, and move focus in the item's `key` handler with `rovingKey`:
+
+```contract
+use RovingItem, rovingKey, rovingStop from "@k3th3r/exact-ui-sdk/roving"
+
+component Tags
+  props
+    tags: string[]
+  state remembered = ""
+  action moved(at: string, k: string, e: KeyboardEvent)
+    let to = rovingKey(tags.map(t => RovingItem(key=t, disabled=false, focusable=true, preferred=false)), at, k, "horizontal", false, false, e.altKey, e.ctrlKey or e.metaKey)
+    if to != ""
+      preventDefault()
+      focus(`tag-${to}`)
+  action entered(at: string)
+    remembered = at
+  view
+    row role="toolbar" aria-label="Tags"
+      for stop in [rovingStop(tags.map(t => RovingItem(key=t, disabled=false, focusable=true, preferred=false)), remembered)] key=0
+        for t in tags key=t
+          button t id=`tag-${t}` tabindex=(stop == t ? 0 : -1) key=moved(t) focus=entered(t)
+```
+
+## Key Concepts & Semantics
+
+- **Tab-stop precedence (`rovingStop`)** — Picks `remembered` while it remains focusable; otherwise the first `preferred` enabled item (such as a selected tab or checked radio); otherwise the first enabled item; otherwise the first focusable item; or `""` if none exist.
+- **Evaluate once per render** — Compute `rovingStop(...)` once in a single-item `for` wrapper around the item list so each item simply compares `stop == t` rather than recomputing the stop per row.
+- **Orientations & RTL (`rovingKey`)** — `"vertical"` handles `ArrowUp`/`ArrowDown`; `"horizontal"` handles `ArrowLeft`/`ArrowRight` (swapped when `rtl` is `true`); `"both"` handles all four arrows. `Home` and `End` jump to the first and last focusable items. Any `Alt`, `Control`, or `Meta` modifier leaves the key unhandled (`""`).
+- **Pending/virtualized targets (`rovingLands`)** — When moving to an item that is not rendered yet, hold the pending target as the stop and schedule `after(1, ...)`; `rovingLands(items, pending, from, focused)` reports whether the target rendered while focus stayed on `from` or the page, returning the stop to the group's rules otherwise.
+- **Server rendering** — Because the tab stop is derived from plain data in the view, `render=request` routes emit exactly one `tabindex="0"` in the initial HTML markup before client hydration.
+
+<Callout type="note">
+Each `RovingItem` must have a distinct, non-empty `key`. Contract actions cannot inspect computed writing direction or whether an earlier handler called `preventDefault()`, so pass `rtl` explicitly from your component's `direction` prop.
+</Callout>
+
+## API Reference
+
+<ApiReference module="roving" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createRovingFocus" />

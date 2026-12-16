@@ -1,0 +1,89 @@
+---
+title: State Attributes & IDs
+description: Helpers for data-open/data-closed and data-checked/data-indeterminate state attributes plus collision-free idPart escaping.
+section: core
+category: State, Data & Collections
+module: attrs
+upstreamUrl: https://ui-sdk.dev/docs/core/kernel/define-a-primitive
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`attrs` ports `@ui-sdk/core`'s `openAttrs`, `checkedAttrs`, and `idPart` kernel helpers. `openAttrs` and `checkedAttrs` return records of `option<string>` fields (`some("")` to write an empty `data-*` attribute, `none` to omit it), while `idPart` escapes whitespace and `%` so arbitrary option values build valid, collision-free element IDs for `aria-controls` and `aria-labelledby`.
+
+<InstallCommand module="attrs" />
+
+## Usage
+
+### Binding Open/Closed Data Attributes (`openAttrs`)
+
+Compute `openAttrs(open)` once in a single-item `for` and bind `a.open` and `a.closed` to `data-open` and `data-closed`:
+
+```contract
+use openAttrs from "@k3th3r/exact-ui-sdk/attrs"
+
+component Disclosure
+  props
+    id: string
+    label: string
+    open: bool
+    onOpenChange: action
+  view
+    column gap=4
+      for a in [openAttrs(open)] key=0
+        button label id=`${id}-trigger` aria-expanded=open aria-controls=(open ? `${id}-panel` : "") data-open=a.open data-closed=a.closed press=onOpenChange(not open)
+        if open
+          column id=`${id}-panel` role="region" aria-labelledby=`${id}-trigger` data-open=a.open data-closed=a.closed
+            text "Two items, ships Monday."
+```
+
+### Safe Element IDs from Arbitrary Values (`idPart`)
+
+Escape user-supplied keys with `idPart(value)` so spaces and percent signs never break `id`, `focus(id)`, or ARIA references:
+
+```contract
+use idPart from "@k3th3r/exact-ui-sdk/attrs"
+
+shape FieldEntry
+  name: string
+  label: string
+  value: string
+
+component Fields
+  props
+    fields: FieldEntry[]
+    onEdit: action
+  action nextEmpty()
+    match first(fields.filter(f => f.value == ""))
+      case some(f)
+        focus(`field-${idPart(f.name)}`)
+      case none
+        focus("fields-done")
+  view
+    column gap=4
+      for f in fields key=f.name
+        input id=`field-${idPart(f.name)}` aria-label=f.label value=f.value input=onEdit(f.name)
+      button "Next empty field" press=nextEmpty
+      button "Done" id="fields-done"
+```
+
+## Key Concepts & Semantics
+
+- **`openAttrs(open)`** — Returns `OpenAttrs(open=some(""), closed=none)` when `open` is `true`, and `OpenAttrs(open=none, closed=some(""))` when `false`.
+- **`checkedAttrs(checked, indeterminate)`** — Takes `indeterminate` as a separate `bool` (since Contract parameters have a single type). When `indeterminate` is `true`, only `indeterminate` is `some("")`; otherwise `checked` or `unchecked` is `some("")`.
+- **`idPart(value)`** — Escapes `%` and all 25 JavaScript `\s` whitespace characters identically to `encodeURIComponent`, guaranteeing `"two words"` -> `"two%20words"` and `"100%"` -> `"100%25"` with zero collisions.
+
+<Callout type="note">
+Exact only allows `data-*` attributes whose names are explicitly declared in your app's `app.json` `"data"` list (e.g. `"data": ["open", "closed", "checked", "unchecked", "indeterminate"]`); undeclared `data-*` attributes fail the build with `bake-undeclared-data`.
+</Callout>
+
+## API Reference
+
+<ApiReference module="attrs" />
+
+## Verified Evidence
+
+<VerifiedTests helper="idPart" />

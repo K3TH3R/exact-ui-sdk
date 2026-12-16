@@ -1,0 +1,78 @@
+---
+title: Number Arithmetic & Parsing
+description: Noise-free step snapping, wrapping, APG slider/spinbutton key stepping, and locale-aware decimal, percent, and currency formatting and parsing.
+section: core
+category: Utilities
+module: number
+upstreamUrl: https://ui-sdk.dev/docs/core/number
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`number` ports the pure numeric engine of `@ui-sdk/core/number` that powers [NumberInput](/docs/components/number-input), [Slider](/docs/components/slider), and [2D Area](/docs/core/behaviors/area). It provides floating-point-safe clamping, rounding, step-grid snapping, angular wrapping, fraction mapping, APG keyboard step decoding (`stepFromKey` / `stepBy`), and locale-aware formatting, partial-input validation, and parsing across decimals, percents, and 24 ISO currencies.
+
+<InstallCommand module="number" />
+
+## Usage
+
+Combine `numberSymbols`, `formatNumberWith`, `isPartialNumberWith`, `parseNumberWith`, `stepFromKey`, and `stepBy` to build custom numeric controls that respect the app's active locale:
+
+```contract
+use NumberRange, formatNumberWith, isPartialNumberWith, numberSymbols, parseNumberWith, snapToStep, stepBy, stepFromKey from "@k3th3r/exact-ui-sdk/number"
+
+component PriceField
+  props
+    value: option<number>
+    onChange: action
+  state textValue = ""
+  state editing = false
+  action edited(next: string)
+    let syms = numberSymbols("USD")
+    if isPartialNumberWith(next, syms, false)
+      textValue = next
+      editing = true
+      match parseNumberWith(next, syms)
+        case some(n)
+          onChange(some(snapToStep(n, some(0), some(9999), 0.01)))
+        case none
+          onChange(none)
+  action keyed(k: string, e: KeyboardEvent)
+    let move = stepFromKey(k, e.shiftKey, e.altKey, e.isComposing, "vertical", "ltr", "vertical")
+    if move.kind != "none"
+      preventDefault()
+      let current = match value { case some(n) => n, case none => 0 }
+      let range = NumberRange(min=some(0), max=some(9999), step=0.01, largeStep=1, smallStep=0.01)
+      match stepBy(current, move, range)
+        case some(next)
+          editing = false
+          onChange(some(next))
+        case none
+          editing = false
+  action blurred()
+    editing = false
+  view
+    for syms in [numberSymbols("USD")] key=0
+      input aria-label="Price" inputmode="decimal" value=(editing ? textValue : formatNumberWith(value, syms, "USD", 0.01)) input=edited key=keyed blur=blurred
+```
+
+## Key Concepts & Semantics
+
+- **Noise-free step arithmetic** — `snapToStep`, `stepValue`, `maxOnGrid`, `roundTo`, and `decimalsOf` eliminate IEEE 754 drift (so 3 steps of `0.1` produce `0.3` exactly, and `maxOnGrid(some(0), some(10), 3)` returns `some(9)`). Optional bounds use `option<number>` (`none` for unbounded) instead of `±Infinity`.
+- **Linear & circular mapping** — `clamp`, `wrap` (for cyclic domains like 0–360° angles), `fractionOf`, and `valueAt` convert cleanly between numeric domains and `[0, 1]` slider positions.
+- **APG keyboard stepping (`stepFromKey` & `stepBy`)** — Maps `ArrowUp`/`ArrowDown`/`ArrowLeft`/`ArrowRight`, `PageUp`/`PageDown`, `Home`/`End`, plus `Shift` (large step) and `Alt` (small step), respecting `orientation`, `dir` (`"ltr"`/`"rtl"`), and IME composition (`isComposing`).
+- **Locale-aware formatting & parsing** — `formatNumberText`, `parseNumberText`, and `isPartialNumber` support `"decimal"`, `"percent"` (fractions such as `0.25` -> `"25%"`), and Exact's 24 ISO currencies (`USD`, `EUR`, `GBP`, `JPY`, `CNY`, `INR`, `CAD`, `AUD`, `NZD`, `HKD`, `SGD`, `CHF`, `SEK`, `NOK`, `DKK`, `PLN`, `MXN`, `BRL`, `KRW`, `ZAR`, `TWD`, `ILS`, `PHP`, `VND`). They infer locale digits (including Arabic-Indic and Persian digits), group/decimal separators (including Swiss apostrophes and Austrian German currency grouping), Unicode minus signs, full-width digits, and accounting parentheses directly from Exact's `formatNumber`. Call `numberSymbols(format)` once and pass it to `*With` variants to avoid repeated symbol derivation.
+
+<Callout type="note">
+Contract has no `Intl.NumberFormat`: options beyond style and currency (such as units, compact notation, `formatNumberRange`, `formatNumberToParts`, log scales, or per-call locales overriding the app's active string table) are not available. Values are supported within ~15 significant digits and steps of at most 10 decimals.
+</Callout>
+
+## API Reference
+
+<ApiReference module="number" />
+
+## Verified Evidence
+
+<VerifiedTests entry="./number" />

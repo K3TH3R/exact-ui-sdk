@@ -1,0 +1,78 @@
+---
+title: Date Input
+description: Type a date or date-and-time one locale-ordered segment at a time with spinbutton keyboard controls.
+section: components
+category: Inputs & Forms
+module: date-input
+component: date-input
+upstreamUrl: https://ui-sdk.dev/docs/react/components/date-input
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`DateInput` and `DateTimeInput` let users enter dates (and times down to `"hour"`, `"minute"`, or `"second"` granularity) as discrete, locale-ordered `spinbutton` segments. Controlled and uncontrolled variants (`UncontrolledDateInput`, `UncontrolledDateTimeInput`) use ISO strings (`YYYY-MM-DD` or `YYYY-MM-DDTHH:mm[:ss]`) and validate against `min`, `max`, and `unavailable` date matchers.
+
+<InstallCommand module="date-input" />
+
+## Usage
+
+Derive a `DateInputFormat` from the app's locale using `localeDateInputFormat(dateInputEnglishLabels())` (or supply localized unit names), and connect an external `Label` to the first segment with `dateInputFirstSegmentId`.
+
+```contract
+use DateInput, dateInputEnglishLabels, dateInputFirstSegmentId, localeDateInputFormat from "@k3th3r/exact-ui-sdk/date-input"
+use Label from "@k3th3r/exact-ui-sdk/label"
+
+component StartDate
+  props
+    today: string
+  state start = ""
+  derive format = localeDateInputFormat(dateInputEnglishLabels())
+  action changed(next: string, reason: string)
+    start = next
+  view
+    column gap=4
+      Label(id="start-label", control=dateInputFirstSegmentId("start", format), label="Start date", disabled=false)
+      DateInput(id="start", label="Start date", value=start, format=format, today=today, min="", max="", unavailable=[], disabled=false, readOnly=false, required=false, direction="ltr", onChange=changed)
+```
+
+## Key Features & Behavior
+
+- **Smart digit entry and auto-advance.** Typing digits fills the focused segment and advances automatically once no further digit could form a valid value (such as `4` for month or `12` for hour). Typing a separator (` `, `/`, `.`, `,`, `:`, `-`, or `–`) advances from a partially typed segment and is skipped right after auto-advance so typing `12/25/2027` over an existing date works cleanly.
+- **Leap-year safe editing.** February 29 is preserved while the user finishes typing a leap year, and stepping into a shorter month clamps the day to that month's last day.
+- **Clean complete-value reporting.** `onChange(value, reason)` fires only when every segment is filled—or with `""` once a segment is cleared—reporting `"input-change"`, `"step-key"`, or `"paste"` so typing a 4-digit year emits a single complete change rather than intermediate partial years.
+- **Flexible paste parsing.** Pasting an ISO date/datetime or three numbers in the locale's order (or with a 4-digit year first) populates every matching segment; `DateTimeInput` fills midnight when given a date alone.
+- **Nearest-segment click targeting.** Clicking between segments or on the container edge focuses the horizontally nearest segment on pointer release (unless `readOnly` or `disabled`).
+- **Validation bounds.** Any complete value before `min`, after `max`, or matching `unavailable` marks all segments `aria-invalid`.
+
+<Callout type="tip" title="DateInput vs. DatePicker">
+  Use `DateInput` when users know the date and want fast keyboard-only segmented entry (such as birthdays or card dates). Use `DatePicker` when users also benefit from a visual calendar dialog or date-range selection.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "0-9 / a / p", description: "Types numeric digits into the focused segment with auto-advance, or selects AM/PM in 12-hour period segments." },
+  { key: "ArrowUp / ArrowDown", description: "Steps the focused segment up or down (wrapping within its unit bounds). Empty date segments start from today when provided." },
+  { key: "PageUp / PageDown", description: "Takes larger steps: 5 years, 3 months, 7 days, 3 hours, 15 minutes, or 15 seconds." },
+  { key: "Home / End", description: "Sets the focused segment to its minimum or maximum value." },
+  { key: "ArrowLeft / ArrowRight", description: "Moves focus between segments (mirrored when direction is \"rtl\"); Tab moves through segments and out of the control." },
+  { key: "Backspace / Delete", description: "Backspace removes the last typed digit, then clears the segment, then steps backward; Delete clears the focused segment." },
+  { key: "role=\"group\" + role=\"spinbutton\"", description: "Container has role=\"group\" named by label; each unit input is a spinbutton with aria-valuemin, aria-valuemax, aria-valuenow, and aria-valuetext (\"Empty\" when blank), while literal separators are hidden from assistive technology." },
+]} />
+
+## API Reference
+
+<ApiReference module="date-input" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="date-input" />
+
+## Verified Tests
+
+<VerifiedTests component="date-input" />

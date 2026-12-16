@@ -1,0 +1,65 @@
+---
+title: Switch
+description: "Turn a two-state setting on or off with a labeled native switch."
+section: components
+category: Inputs & Forms
+module: switch
+component: switch
+upstreamUrl: https://ui-sdk.dev/docs/react/components/switch
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Switch` uses Exact’s native checkbox with switch semantics. The label names the setting, and its boolean `checked` value communicates whether that setting is on.
+
+<InstallCommand module="switch" />
+
+## Usage
+
+Bind the setting to `checked` and update it from `onChange` when the user presses the switch or its label.
+
+```contract
+use Switch from "@k3th3r/exact-ui-sdk"
+
+component Connectivity
+  props
+    wifi: bool
+    onWifi: action
+  view
+    Switch(id="wifi", label="Wi-Fi", hint="", error="", checked=wifi, disabled=false, onChange=onWifi)
+```
+
+## Key Features & Behavior
+
+- **Control the setting.** The action receives the proposed boolean. Returning the previous `checked` value leaves the switch in its original state. A change from elsewhere in the app updates the same control.
+- **Explain the effect.** Use `hint` for context and `error` for a validation message. Keep the label stable as the state changes so a reader can identify the setting in either state.
+- **Disable interaction.** `disabled` also makes the label plain text. The web host draws the track and thumb together and can use the browser’s native control in forced colors.
+
+<Callout>
+  Use a switch for an immediate binary setting. If a parent choice needs to represent a partially selected group, use a checkbox with a mixed state.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Tab", description: "Tab reaches an enabled switch. Pressing its label also moves focus to the control." },
+  { key: "Space / Enter", description: "Space changes the focused switch. Enter leaves the setting unchanged." },
+  { key: "Description", description: "The switch uses aria-labelledby for its name and aria-describedby for the hint and error. A nonempty error sets aria-invalid." },
+]} />
+
+## API Reference
+
+<ApiReference module="switch" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="switch" />
+
+## Verified Tests
+
+<VerifiedTests component="switch" />

@@ -1,0 +1,78 @@
+---
+import { withBase } from '../../lib/url';
+
+export interface Props {
+  title: string;
+  href?: string;
+  badge?: string;
+  description?: string;
+}
+
+const { title, href, badge, description } = Astro.props;
+const isExternal =
+  typeof href === 'string' &&
+  (href.startsWith('http://') || href.startsWith('https://'));
+const resolvedHref = href ? (isExternal ? href : withBase(href)) : undefined;
+const hasSlot = Astro.slots.has('default');
+---
+
+{
+  resolvedHref ? (
+    <a
+      href={resolvedHref}
+      target={isExternal ? '_blank' : undefined}
+      rel={isExternal ? 'noreferrer' : undefined}
+      data-card=""
+      class="group flex flex-col justify-between gap-2 border border-frame bg-background p-4 text-foreground no-underline transition-colors outline-none hover:border-foreground hover:bg-foreground/[0.02] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-blue"
+    >
+      <div class="flex flex-col gap-1.5">
+        <div class="flex items-start justify-between gap-2">
+          <span class="text-sm font-medium text-foreground group-hover:text-blue">
+            {title}
+          </span>
+          {badge && (
+            <span class="shrink-0 border border-border bg-canvas px-1.5 py-0.5 font-mono text-[10px] tracking-[0.05em] text-subtle uppercase">
+              {badge}
+            </span>
+          )}
+        </div>
+        {description && (
+          <p class="m-0 text-xs leading-relaxed text-subtle">{description}</p>
+        )}
+        {hasSlot && (
+          <div class="text-xs leading-relaxed text-subtle [&>p]:m-0">
+            <slot />
+          </div>
+        )}
+      </div>
+      <span
+        aria-hidden="true"
+        class="font-mono text-[11px] text-subtle transition-colors group-hover:text-foreground"
+      >
+        {isExternal ? 'Open ↗' : 'Read →'}
+      </span>
+    </a>
+  ) : (
+    <div
+      data-card=""
+      class="flex flex-col gap-1.5 border border-frame bg-background p-4 text-foreground"
+    >
+      <div class="flex items-start justify-between gap-2">
+        <span class="text-sm font-medium text-foreground">{title}</span>
+        {badge && (
+          <span class="shrink-0 border border-border bg-canvas px-1.5 py-0.5 font-mono text-[10px] tracking-[0.05em] text-subtle uppercase">
+            {badge}
+          </span>
+        )}
+      </div>
+      {description && (
+        <p class="m-0 text-xs leading-relaxed text-subtle">{description}</p>
+      )}
+      {hasSlot && (
+        <div class="text-xs leading-relaxed text-subtle [&>p]:m-0">
+          <slot />
+        </div>
+      )}
+    </div>
+  )
+}

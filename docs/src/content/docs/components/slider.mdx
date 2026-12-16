@@ -1,0 +1,72 @@
+---
+title: Slider
+description: "Adjust one number or a range with draggable, keyboard-accessible thumbs."
+section: components
+category: Selection & Pickers
+module: slider
+component: slider
+upstreamUrl: https://ui-sdk.dev/docs/react/components/slider
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Slider` controls one number. `RangeSlider` takes an array of numbers and gives each thumb its own accessible name and bounds. Both report live edits and a final value through separate Contract actions.
+
+<InstallCommand module="slider" />
+
+## Usage
+
+Update volume or price in `onChange` and use `onCommit` to save once the interaction ends.
+
+```contract
+use RangeSlider, Slider from "@k3th3r/exact-ui-sdk/slider"
+
+component Room
+  props
+    volume: number
+    price: number[]
+    onVolume: action
+    onPrice: action
+    onSaveVolume: action
+    onSavePrice: action
+  view
+    column gap=16
+      Slider(id="volume", label="Volume", hint="How loud the room is.", value=volume, min=0, max=100, step=1, largeStep=0, format="decimal", orientation="horizontal", direction="ltr", disabled=false, readOnly=false, onChange=onVolume, onCommit=onSaveVolume)
+      RangeSlider(id="price", label="Price", hint="", value=price, thumbs=["Minimum price", "Maximum price"], min=0, max=100, step=1, largeStep=0, minStepsBetweenThumbs=0, format="EUR", orientation="horizontal", direction="ltr", disabled=false, readOnly=false, onChange=onPrice, onCommit=onSavePrice)
+```
+
+## Key Features & Behavior
+
+- **Define the scale.** Steps start at `min` and end at the last grid point at or below `max`. A zero `step` means one unit. Set `format` to `decimal`, `percent` or a supported currency code to localize the displayed values.
+- **Move the nearest thumb.** Pressing the track focuses and moves the closest thumb. Grabbing a thumb directly preserves the offset within it. A vertical track places the minimum at the bottom.
+- **Constrain a range.** Thumbs stay in order. With `step=5` and `minStepsBetweenThumbs=2`, adjacent values must stay at least 10 units apart. Each thumb’s accessible limits reflect its neighbors.
+
+<Callout>
+  Give `thumbs` one distinct label per value. “Minimum price” and “Maximum price” distinguish the two controls even when both show the same amount.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Tab", description: "Tab reaches the thumbs in order. Read-only thumbs stay focusable and expose aria-readonly. Disabled thumbs leave the Tab order." },
+  { key: "Arrow keys", description: "Right and Up increase the value. Left and Down decrease it. Horizontal RTL sliders reverse Left and Right. Home and End reach the thumb’s limits." },
+  { key: "Shift / Page keys", description: "Shift with an arrow, Page Up and Page Down use largeStep. Zero means ten regular steps. Releasing a held key commits one change." },
+  { key: "Value", description: "Each slider reports aria-orientation, aria-valuemin, aria-valuemax, aria-valuenow and localized aria-valuetext. The group label identifies the range." },
+]} />
+
+## API Reference
+
+<ApiReference module="slider" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="slider" />
+
+## Verified Tests
+
+<VerifiedTests component="slider" />

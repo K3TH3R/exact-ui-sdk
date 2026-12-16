@@ -1,0 +1,66 @@
+---
+title: Typeahead
+description: Timer-free incremental character search with repeated-key cycling and whitespace normalization for lists, menus, and trees.
+section: core
+category: Focus & Keys
+module: typeahead
+upstreamUrl: https://ui-sdk.dev/docs/core/behaviors/create-typeahead
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`typeahead` ports `@ui-sdk/core`'s `createTypeahead`, `isTypeaheadKey`, and `labelOf`. It accumulates typed printable characters into a query string using `performanceNow()` timestamps (requiring no background timer), matches the next item starting with the query, and cycles through items when the same character is pressed repeatedly.
+
+<InstallCommand module="typeahead" />
+
+## Usage
+
+Store a `Typeahead` value from `createTypeahead(500)` in component state and route printable keys through `isTypeaheadKey` and `typeaheadSearch`:
+
+```contract
+use createTypeahead, isTypeaheadKey, labelOf, typeaheadActive, typeaheadSearch from "@k3th3r/exact-ui-sdk/typeahead"
+
+component Fruits
+  props
+    fruits: string[]
+    onPick: action
+  state typeahead = createTypeahead(500)
+  action typed(at: number, k: string, e: KeyboardEvent)
+    if k == "Enter" or (k == " " and not typeaheadActive(typeahead, performanceNow()))
+      preventDefault()
+      onPick(at)
+    else if isTypeaheadKey(k, e)
+      if k == " "
+        preventDefault()
+      let found = typeaheadSearch(typeahead, k, fruits.map(f => labelOf(f, "")), at, performanceNow())
+      typeahead = found.typeahead
+      if found.index != -1
+        focus(`fruit-${found.index}`)
+  view
+    column role="listbox" aria-label="Fruit"
+      for f, i in fruits key=f
+        text f role="option" id=`fruit-${i}` tabindex=(i == 0 ? 0 : -1) key=typed(i)
+```
+
+## Key Concepts & Semantics
+
+- **Zero timers** — `typeaheadSearch` compares `performanceNow()` against `typeahead.typedAt`. Once `timeout` milliseconds (500 ms default) pass, the next key starts a fresh query automatically. Because `typeahead` owns no tasks, components using it work freely inside `for` loops.
+- **Repeated-key cycling vs. double letters** — Pressing `"a"` twice steps to the next item starting with `"a"`, unless a label starts with `"aa"` (e.g., `"ll"` matches `"Llama"` before cycling `"L"` items).
+- **Space continuation** — While `typeaheadActive(typeahead, performanceNow())` is `true`, Space extends a multi-word query instead of activating the focused item. Call `typeaheadReset(typeahead)` on `Escape`.
+- **Label normalization (`labelOf`)** — Collapses any run of JavaScript `\s` whitespace (including tabs, non-breaking spaces, and ideographic spaces) into a single space and trims, falling back to `ariaLabel` when visible text is empty. Pass only visible label text without shortcut hints.
+- **Scale & evaluation budget** — A search takes ~2 list steps per item (4 on repeated-character wrap). Computing `labels` in the key handler supports up to 12,000 items; hoisting `labels` into a single-item `for` wrapper extends capacity to 16,000 items within Exact's `65,536` list-step budget.
+
+<Callout type="note">
+Each letter folds via Unicode's per-character lowercase (handling Greek sigma and Cyrillic accurately), but Contract lacks `Intl.Collator` and `String.prototype.normalize`, so accented characters match only themselves (`"e"` does not match `"Éditer"`).
+</Callout>
+
+## API Reference
+
+<ApiReference module="typeahead" />
+
+## Verified Evidence
+
+<VerifiedTests helper="createTypeahead" />
