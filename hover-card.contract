@@ -53,6 +53,9 @@ fn hoverCardFireAs(t: HoverCards, kind: string): HoverCards = kind == "close" ? 
 fn hoverCardFire(t: HoverCards, now: number): HoverCards = hoverCardFireAs(t, hoverCardFirst(t, now))
 fn hoverCardTick(t: HoverCards, now: number): HoverCards = hoverCardFire(hoverCardFire(hoverCardFire(t, now), now), now)
 
+keyframes hoverCardIn
+  from opacity=0
+
 keyframes hoverCardOut
   to opacity=0 scale=0.98
 
@@ -120,7 +123,7 @@ component HoverCard
     row testId=id focusin=entered focusout=left keycapture=keys
       link id=`${id}-trigger` testId=`${id}-trigger` href=href hover=hoveredLink pointerdown=downLink
         text label
-      column id=`${id}-content` testId=`${id}-content` popover="manual" hover=hoveredCard pointerdown=downCard position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) -exact-exit-animation="hoverCardOut 100ms ease-in both" margin=0 margin-top=(side == "left" or side == "right" ? (align == "start" ? 0 : 8) : 0) margin-bottom=(side == "left" or side == "right" ? (align == "end" ? 0 : 8) : 0) margin-left=(side == "left" or side == "right" ? 0 : (align == "start" ? 0 : 8)) margin-right=(side == "left" or side == "right" ? 0 : (align == "end" ? 0 : 8)) padding-top=(side == "left" or side == "right" ? 0 : sideOffset) padding-bottom=(side == "left" or side == "right" ? 0 : sideOffset) padding-left=(side == "left" or side == "right" ? sideOffset : 0) padding-right=(side == "left" or side == "right" ? sideOffset : 0) border-width=0 background-color="transparent" overflow="visible"
+      column id=`${id}-content` testId=`${id}-content` popover="manual" hover=hoveredCard pointerdown=downCard position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) animation="hoverCardIn 100ms ease-out" -exact-exit-animation="hoverCardOut 100ms ease-in both" margin=0 margin-top=(side == "left" or side == "right" ? (align == "start" ? 0 : 8) : 0) margin-bottom=(side == "left" or side == "right" ? (align == "end" ? 0 : 8) : 0) margin-left=(side == "left" or side == "right" ? 0 : (align == "start" ? 0 : 8)) margin-right=(side == "left" or side == "right" ? 0 : (align == "end" ? 0 : 8)) padding-top=(side == "left" or side == "right" ? 0 : sideOffset) padding-bottom=(side == "left" or side == "right" ? 0 : sideOffset) padding-left=(side == "left" or side == "right" ? sideOffset : 0) padding-right=(side == "left" or side == "right" ? sideOffset : 0) border-width=0 background-color="transparent" overflow="visible"
         column testId=`${id}-card` padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" min-width="min(11rem, calc(100vw - 16px))" max-width="min(20rem, calc(100vw - 16px))" align-items="stretch"
           children
         if hoverCards.open == id

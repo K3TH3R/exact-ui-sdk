@@ -576,4 +576,382 @@ export default [
       }
     },
   },
+  {
+    name: 'Non-modal dialog trigger exposes aria-expanded and aria-controls, leaves the page accessible and clickable, stays open on outside clicks, lets Tab leave, and closes on Escape returning focus',
+    async run({ tap, one, named, press, focus, keyAtFocus, attribute, visible, exposed, ax, findings, focusedId, lastAction, evaluate, wait, equal }) {
+      await tap('page-dialog-nonmodal');
+      const trigger = await one('button', 'Open notes', EXACT);
+      equal(
+        [trigger, await attribute(trigger, 'aria-haspopup'), await attribute(trigger, 'aria-expanded'), await attribute(trigger, 'aria-controls')],
+        ['notes-trigger', 'dialog', 'false', null],
+        'the non-modal trigger before opening',
+      );
+      equal(await named('dialog', 'Quick notes', EXACT), [], 'no Quick notes dialog before opening');
+      await press('button', 'Open notes', EXACT);
+      const id = await one('dialog', 'Quick notes', EXACT);
+      const dialog = await ax(id);
+      equal(
+        [id, await visible(id), await attribute(trigger, 'aria-expanded'), await attribute(trigger, 'aria-controls')],
+        ['notes', true, 'true', 'notes'],
+        'the non-modal dialog and trigger once open',
+      );
+      equal(
+        [pick(dialog, ['role', 'name', 'description']), dialog.states.modal, await attribute(id, 'aria-modal')],
+        [{ role: 'dialog', name: 'Quick notes', description: 'Keep notes beside your work.' }, false, null],
+        'the non-modal dialog role, name, description, and absence of aria-modal',
+      );
+      equal(await findings(), [], 'findings while the non-modal dialog is open');
+      equal(await exposed('nonmodal-after'), true, 'the button After stays in the accessibility tree while the non-modal dialog is open');
+      equal(await focusedId(), 'notes', 'focus moves into the non-modal dialog on open');
+      // Outside click reaches the page and does NOT close when closeOnOutsidePress=false.
+      await press('button', 'After', EXACT);
+      equal(
+        [await lastAction(), await visible('notes'), await named('dialog', 'Quick notes', EXACT)],
+        ['nonmodal-after', true, ['notes']],
+        'clicking After runs its action and leaves the non-modal dialog open',
+      );
+      // Escape while focus is outside the non-modal dialog keeps it open.
+      await keyAtFocus('Escape');
+      await wait(100);
+      equal(await visible('notes'), true, 'Escape outside the non-modal dialog leaves it open');
+      // Tab moves through the dialog's controls and leaves naturally into the page while staying open.
+      await focus('notes');
+      await keyAtFocus('Tab');
+      equal(await focusedId(), 'notes-field', 'Tab from dialog container moves to Note field');
+      await keyAtFocus('Tab');
+      equal(await focusedId(), 'notes-save', 'Tab moves to Save note');
+      await keyAtFocus('Tab');
+      equal(await focusedId(), 'notes-close', 'Tab moves to Close notes');
+      await keyAtFocus('Tab');
+      equal(
+        [await evaluate(`Boolean(document.activeElement?.closest('[data-testid="notes"]'))`), await visible('notes')],
+        [false, true],
+        'Tab from the last control leaves the non-modal dialog while keeping it open',
+      );
+      // Composing Escape inside the non-modal dialog keeps it open; plain Escape closes and returns focus to trigger.
+      await focus('notes-field');
+      await evaluate(`document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true, cancelable: true }))`);
+      await wait(100);
+      equal(await visible('notes'), true, 'composing Escape keeps the non-modal dialog open');
+      await keyAtFocus('Escape');
+      equal(
+        [await named('dialog', 'Quick notes', EXACT), await visible('notes'), await attribute(trigger, 'aria-expanded'), await attribute(trigger, 'aria-controls'), await focusedId()],
+        [[], false, 'false', null, 'notes-trigger'],
+        'Escape closes the non-modal dialog, updates trigger state, and returns focus to the trigger',
+      );
+    },
+  },
+  {
+    name: 'Non-modal dialog with closeOnOutsidePress closes on an outside press, ignores right-clicks outside, and supports custom finalFocus',
+    async run({ tap, one, named, press, keyAtFocus, visible, focusedId, mouseClickAt, mouseAt, wait, evaluate, equal }) {
+      await tap('page-dialog-nonmodal');
+      await press('button', 'Open dismissible notes', EXACT);
+      equal([await one('dialog', 'Dismissible notes', EXACT), await visible('outside-notes')], ['outside-notes', true], 'the dismissible non-modal dialog once open');
+      await evaluate(`(() => {
+        window.__nonModalExit = null;
+        const el = document.querySelector('[data-testid="outside-notes"]');
+        new MutationObserver(() => {
+          if (el.hasAttribute('data-exiting') && !window.__nonModalExit) {
+            window.__nonModalExit = {
+              exiting: true,
+              ariaHidden: el.getAttribute('aria-hidden'),
+              inert: el.inert,
+              animations: el.getAnimations().filter((a) => a.animationName !== undefined).length,
+            };
+          }
+        }).observe(el, { attributes: true, attributeFilter: ['data-exiting'] });
+      })()`);
+      await mouseAt(5, 5, { button: 'right' });
+      await wait(100);
+      equal(await visible('outside-notes'), true, 'a right-click outside keeps the dismissible non-modal dialog open');
+      await mouseClickAt(5, 5);
+      equal(
+        [await named('dialog', 'Dismissible notes', EXACT), await visible('outside-notes'), await focusedId()],
+        [[], false, 'outside-notes-trigger'],
+        'a left-click outside closes the dismissible non-modal dialog and returns focus to its trigger',
+      );
+      equal(
+        await evaluate('window.__nonModalExit'),
+        { exiting: true, ariaHidden: 'true', inert: true, animations: 1 },
+        'the non-modal dialog played its exit animation as an inert exiting ghost on close',
+      );
+      // Custom finalFocus on NonModalDialog.
+      await press('button', 'Open custom return notes', EXACT);
+      equal([await one('dialog', 'Custom return notes', EXACT), await visible('custom-notes')], ['custom-notes', true], 'the custom return non-modal dialog once open');
+      await keyAtFocus('Escape');
+      equal(
+        [await named('dialog', 'Custom return notes', EXACT), await focusedId()],
+        [[], 'nonmodal-target'],
+        'Escape returns focus to the custom finalFocus target',
+      );
+    },
+  },
+  {
+    name: 'Non-modal dialog with trapFocus keeps Tab and Shift+Tab inside without aria-modal while leaving the page exposed and clickable, and Escape returns focus',
+    async run({ tap, one, named, press, focus, keyAtFocus, attribute, visible, exposed, ax, findings, focusedId, lastAction, equal }) {
+      await tap('page-dialog-nonmodal');
+      const trigger = await one('button', 'Open trapped panel', EXACT);
+      await press('button', 'Open trapped panel', EXACT);
+      const id = await one('dialog', 'Inspector', EXACT);
+      const dialog = await ax(id);
+      equal(
+        [id, await visible(id), await attribute(trigger, 'aria-expanded'), await attribute(trigger, 'aria-controls'), dialog.states.modal, await attribute(id, 'aria-modal')],
+        ['trapped', true, 'true', 'trapped', false, null],
+        'the trapped non-modal dialog has no aria-modal and updates its trigger',
+      );
+      equal(await findings(), [], 'findings while the trapped non-modal dialog is open');
+      equal(await exposed('nonmodal-after'), true, 'the button After remains in the accessibility tree');
+      equal(await focusedId(), 'trapped', 'focus lands on the trapped dialog container on open');
+      const walk = async (keys) => { const seen = []; for (const key of keys) { await keyAtFocus(key); seen.push(await focusedId()); } return seen; };
+      equal(
+        await walk(['Tab', 'Tab', 'Tab', 'Tab', 'Tab']),
+        ['trapped-field', 'trapped-apply', 'trapped-done', 'trapped', 'trapped-field'],
+        'Tab wraps inside the trapped non-modal dialog through the dialog container',
+      );
+      equal(
+        await walk(['Shift+Tab', 'Shift+Tab', 'Shift+Tab']),
+        ['trapped', 'trapped-done', 'trapped-apply'],
+        'Shift+Tab wraps backward inside the trapped non-modal dialog through the dialog container',
+      );
+      // Outside page stays clickable because closeOnOutsidePress=false and dialog is non-modal.
+      await press('button', 'After', EXACT);
+      equal([await lastAction(), await visible('trapped')], ['nonmodal-after', true], 'clicking After still works while the trapped non-modal dialog is open');
+      await focus('trapped-field');
+      await keyAtFocus('Escape');
+      equal(
+        [await named('dialog', 'Inspector', EXACT), await visible('trapped'), await attribute(trigger, 'aria-expanded'), await focusedId()],
+        [[], false, 'false', 'trapped-trigger'],
+        'Escape closes the trapped non-modal dialog and returns focus to its trigger',
+      );
+    },
+  },
+  {
+    name: 'DialogManaged applies custom initialFocus on open and returns focus to custom finalFocus on Escape, Close, and backdrop press, and supports self initialFocus and finalFocus none',
+    async run({ tap, one, named, press, focusNamed, keyFocused, keyAtFocus, focusedId, visible, text, mouseClickAt, attribute, findings, evaluate, equal }) {
+      await tap('page-dialog-managed');
+      await focusNamed('button', 'Open custom focus', EXACT);
+      await keyFocused('custom-trigger', 'Enter');
+      equal(
+        [await one('dialog', 'Custom focus', EXACT), await attribute('custom', 'aria-modal'), await focusedId()],
+        ['custom', 'true', 'custom-save'],
+        'DialogManaged moves initial focus to custom-save instead of the first textbox',
+      );
+      equal(await findings(), [], 'findings while DialogManaged is open');
+      await keyAtFocus('Escape');
+      equal(
+        [await named('dialog', 'Custom focus', EXACT), await focusedId(), await text('managed-closes')],
+        [[], 'custom-target', '1'],
+        'Escape returns focus to custom-target and invokes onClose',
+      );
+      await press('button', 'Open custom focus', EXACT);
+      equal(await focusedId(), 'custom-save', 'reopening applies initialFocus again');
+      await press('button', 'Close', EXACT);
+      equal(
+        [await named('dialog', 'Custom focus', EXACT), await focusedId(), await text('managed-closes')],
+        [[], 'custom-target', '2'],
+        'Close button returns focus to custom-target',
+      );
+      await press('button', 'Open custom focus', EXACT);
+      await mouseClickAt(5, 5);
+      equal(
+        [await named('dialog', 'Custom focus', EXACT), await focusedId(), await text('managed-closes')],
+        [[], 'custom-target', '3'],
+        'backdrop press returns focus to custom-target',
+      );
+      // initialFocus on the dialog itself + finalFocus="none" suppresses focus return.
+      await focusNamed('button', 'Open content focus', EXACT);
+      await keyFocused('self-focus-trigger', 'Enter');
+      equal(
+        [await one('dialog', 'Content focus', EXACT), await visible('self-focus'), await focusedId()],
+        ['self-focus', true, 'self-focus'],
+        'initialFocus set to the dialog id focuses the dialog itself on open',
+      );
+      await keyAtFocus('Shift+Tab');
+      equal(await focusedId(), 'self-focus-close', 'Shift+Tab from the focused dialog container wraps to Close');
+      await keyAtFocus('Escape');
+      equal(
+        [await named('dialog', 'Content focus', EXACT), await evaluate('document.activeElement === document.body')],
+        [[], true],
+        'finalFocus="none" suppresses focus return and leaves focus on document.body',
+      );
+    },
+  },
+  {
+    name: 'DialogManaged finalFocus recovers focus cleanly when the original trigger is disabled while open',
+    async run({ tap, one, named, press, keyAtFocus, focusedId, attribute, equal }) {
+      await tap('page-dialog-managed');
+      await press('button', 'Open removable', EXACT);
+      equal(await one('dialog', 'Recovery dialog', EXACT), 'recover', 'Recovery dialog opens');
+      await press('button', 'Disable trigger', EXACT);
+      await keyAtFocus('Escape');
+      equal(
+        [await named('dialog', 'Recovery dialog', EXACT), await attribute('recover-trigger', 'disabled'), await focusedId()],
+        [[], '', 'recover-target'],
+        'closing after disabling the trigger returns focus to recover-target',
+      );
+    },
+  },
+  {
+    name: 'DialogManaged finalFocus recovers focus cleanly when the original trigger is removed while open',
+    async run({ tap, one, named, press, keyAtFocus, focusedId, count, equal }) {
+      await tap('page-dialog-managed');
+      await press('button', 'Open removable', EXACT);
+      equal(await one('dialog', 'Recovery dialog', EXACT), 'recover', 'Recovery dialog opens');
+      await press('button', 'Remove trigger', EXACT);
+      equal(await count('[data-testid="recover-trigger"]'), 0, 'the original trigger is removed while the dialog is open');
+      await keyAtFocus('Escape');
+      equal(
+        [await named('dialog', 'Recovery dialog', EXACT), await focusedId()],
+        [[], 'recover-target'],
+        'closing after removing the trigger returns focus to recover-target',
+      );
+    },
+  },
+  {
+    name: 'Dialog carries its exit animation, stays modal while closing, and returns focus cleanly on Escape and backdrop close',
+    async run({ tap, focusNamed, keyFocused, mouseClickAt, one, named, visible, focusedId, evaluate, equal }) {
+      await tap('page-dialog');
+      await evaluate(`(() => {
+        window.__dialogExits = [];
+        const dlg = document.querySelector('[data-testid="profile"]');
+        new MutationObserver(() => {
+          if (dlg.getAttribute('data-exact-dismissing') === 'play') {
+            const anims = dlg.getAnimations().filter((a) => a.animationName !== undefined);
+            window.__dialogExits.push({
+              open: dlg.open,
+              modal: dlg.matches(':modal'),
+              exitProp: getComputedStyle(dlg).getPropertyValue('--exact-exit-animation').trim(),
+              durations: anims.map((a) => a.effect?.getComputedTiming?.().duration ?? null),
+            });
+          }
+        }).observe(dlg, { attributes: true, attributeFilter: ['data-exact-dismissing'] });
+      })()`);
+      await focusNamed('button', 'Edit profile', EXACT);
+      await keyFocused('profile-trigger', 'Enter');
+      equal([await one('dialog', 'Profile settings', EXACT), await focusedId()], ['profile', 'profile-name'], 'the dialog opens before Escape');
+      await keyFocused('profile-name', 'Escape');
+      equal(
+        [await named('dialog', 'Profile settings', EXACT), await visible('profile'), await focusedId()],
+        [[], false, 'profile-trigger'],
+        'after Escape exit completes, dialog is closed and focus returned to trigger',
+      );
+      await focusNamed('button', 'Edit profile', EXACT);
+      await keyFocused('profile-trigger', 'Enter');
+      await mouseClickAt(5, 5);
+      equal(
+        [await named('dialog', 'Profile settings', EXACT), await visible('profile'), await focusedId()],
+        [[], false, 'profile-trigger'],
+        'after backdrop exit completes, dialog is closed and focus returned to trigger',
+      );
+      const exits = await evaluate('window.__dialogExits');
+      equal(
+        exits.map((entry) => ({
+          open: entry.open,
+          modal: entry.modal,
+          hasExitProp: entry.exitProp.length > 0,
+          durations: entry.durations,
+        })),
+        [
+          { open: true, modal: true, hasExitProp: true, durations: [120] },
+          { open: true, modal: true, hasExitProp: true, durations: [120] },
+        ],
+        'the dialog stayed open and modal with its 120ms exit animation running during both Escape and backdrop close',
+      );
+    },
+  },
+  {
+    name: 'WebKit: modal dialog carries its exit animation, stays modal while closing, and returns focus cleanly on Escape and backdrop close',
+    engine: 'webkit',
+    async run({ pageAt, focusedId, focus, key, equal }) {
+      const page = await pageAt('page-dialog', { clock: 'real' });
+      await page.evaluate(() => {
+        window.__dialogExits = [];
+        const dlg = document.querySelector('[data-testid="profile"]');
+        new MutationObserver(() => {
+          if (dlg.getAttribute('data-exact-dismissing') === 'play') {
+            const anims = dlg.getAnimations().filter((a) => a.animationName !== undefined);
+            window.__dialogExits.push({
+              open: dlg.open,
+              modal: dlg.matches(':modal'),
+              exitProp: getComputedStyle(dlg).getPropertyValue('--exact-exit-animation').trim(),
+              durations: anims.map((a) => a.effect?.getComputedTiming?.().duration ?? null),
+            });
+          }
+        }).observe(dlg, { attributes: true, attributeFilter: ['data-exact-dismissing'] });
+      });
+      await focus(page, 'profile-trigger');
+      await key(page, 'Enter');
+      equal(await focusedId(page), 'profile-name', 'focus enters the dialog on Enter');
+      await key(page, 'Escape');
+      await page.waitForFunction(() => !document.querySelector('[data-testid="profile"]').open);
+      await page.waitForTimeout(50);
+      equal(
+        [await page.evaluate(() => document.querySelector('[data-testid="profile"]').open), await focusedId(page)],
+        [false, 'profile-trigger'],
+        'Escape finishes the exit animation and returns focus to the trigger',
+      );
+      await focus(page, 'profile-trigger');
+      await key(page, 'Enter');
+      await page.mouse.click(5, 5);
+      await page.waitForFunction(() => !document.querySelector('[data-testid="profile"]').open);
+      await page.waitForTimeout(50);
+      equal(
+        [await page.evaluate(() => document.querySelector('[data-testid="profile"]').open), await focusedId(page)],
+        [false, 'profile-trigger'],
+        'backdrop press finishes the exit animation and returns focus to the trigger',
+      );
+      const exits = await page.evaluate(() => window.__dialogExits);
+      equal(
+        exits.map((entry) => ({
+          open: entry.open,
+          modal: entry.modal,
+          hasExitProp: entry.exitProp.length > 0,
+          durations: entry.durations,
+        })),
+        [
+          { open: true, modal: true, hasExitProp: true, durations: [120] },
+          { open: true, modal: true, hasExitProp: true, durations: [120] },
+        ],
+        'WebKit modal dialog stayed open and modal with its 120ms exit animation playing on both Escape and backdrop close',
+      );
+    },
+  },
+  {
+    name: 'WebKit: non-modal dialog with trapFocus traps Tab and Shift+Tab without aria-modal, and DialogManaged applies initialFocus and finalFocus',
+    engine: 'webkit',
+    async run({ pageAt, focusedId, click, focus, key, equal }) {
+      const page = await pageAt('page-dialog-nonmodal');
+      await click(page, 'trapped-trigger');
+      equal(
+        [
+          await page.evaluate(() => document.querySelector('[data-testid="trapped"]').getAttribute('aria-modal')),
+          await focusedId(page),
+        ],
+        [null, 'trapped'],
+        'WebKit trapped non-modal dialog opens without aria-modal and takes focus',
+      );
+      const walk = async (keys) => { const seen = []; for (const k of keys) { await key(page, k); seen.push(await focusedId(page)); } return seen; };
+      equal(
+        await walk(['Tab', 'Tab', 'Tab', 'Tab']),
+        ['trapped-field', 'trapped-apply', 'trapped-done', 'trapped'],
+        'WebKit trapped non-modal dialog wraps Tab back to the dialog container',
+      );
+      equal(
+        await walk(['Shift+Tab', 'Shift+Tab']),
+        ['trapped-done', 'trapped-apply'],
+        'WebKit trapped non-modal dialog wraps Shift+Tab backward from the dialog container',
+      );
+      await key(page, 'Escape');
+      equal(await focusedId(page), 'trapped-trigger', 'WebKit trapped non-modal dialog returns focus on Escape');
+
+      const managed = await pageAt('page-dialog-managed', { clock: 'real' });
+      await focus(managed, 'custom-trigger');
+      await key(managed, 'Enter');
+      equal(await focusedId(managed), 'custom-save', 'WebKit DialogManaged focuses custom initialFocus on open');
+      await key(managed, 'Escape');
+      await managed.waitForFunction(() => !document.querySelector('[data-testid="custom"]').open);
+      await managed.waitForTimeout(50);
+      equal(await focusedId(managed), 'custom-target', 'WebKit DialogManaged returns focus to custom finalFocus on close');
+    },
+  },
 ];

@@ -7,6 +7,9 @@ fn popoverMarginLeft(side: string, align: string, offset: number): number = side
 fn popoverMarginRight(side: string, align: string, offset: number): number = side == "left" ? offset : side == "right" ? 8 : align == "end" ? 0 : 8
 fn popoverFrom(other: option<string>): string = match other { case some(id) => id, case none => "" }
 
+keyframes popoverIn
+  from opacity=0
+
 keyframes popoverOut
   to opacity=0 scale=0.98
 
@@ -76,7 +79,7 @@ component Popover
     row testId=id focusout=left
       button id=`${id}-trigger` testId=`${id}-trigger` popovertarget=`${id}-content` aria-haspopup="dialog" aria-expanded=open aria-controls=`${id}-content` disabled=disabled pointerdown=pointed keycapture=keyed press=pressed
         text label
-      column id=`${id}-content` testId=`${id}-content` popover="auto" role="dialog" tabindex=-1 aria-labelledby=(title == "" ? `${id}-trigger` : `${id}-title`) aria-describedby=(description == "" ? "" : `${id}-description`) position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) -exact-exit-animation="popoverOut 100ms ease-in both" margin=0 margin-top=popoverMarginTop(side, align, sideOffset) margin-bottom=popoverMarginBottom(side, align, sideOffset) margin-left=popoverMarginLeft(side, align, sideOffset) margin-right=popoverMarginRight(side, align, sideOffset) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(11rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch" focusin=entered toggle=toggled
+      column id=`${id}-content` testId=`${id}-content` popover="auto" role="dialog" tabindex=-1 aria-labelledby=(title == "" ? `${id}-trigger` : `${id}-title`) aria-describedby=(description == "" ? "" : `${id}-description`) position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) animation="popoverIn 100ms ease-out" -exact-exit-animation="popoverOut 100ms ease-in both" margin=0 margin-top=popoverMarginTop(side, align, sideOffset) margin-bottom=popoverMarginBottom(side, align, sideOffset) margin-left=popoverMarginLeft(side, align, sideOffset) margin-right=popoverMarginRight(side, align, sideOffset) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(11rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch" focusin=entered toggle=toggled
         if title != ""
           text title id=`${id}-title` testId=`${id}-title` role="heading" aria-level=2 font="-exact-headline"
         if description != ""

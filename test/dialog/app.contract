@@ -1,5 +1,5 @@
 use AlertDialog from "@k3th3r/exact-ui-sdk/alert-dialog"
-use Dialog, DialogClose, DialogTrigger from "@k3th3r/exact-ui-sdk/dialog"
+use Dialog, DialogClose, DialogManaged, DialogTrigger, NonModalDialog, NonModalDialogTrigger from "@k3th3r/exact-ui-sdk/dialog"
 use Field from "@k3th3r/exact-ui-sdk/field"
 use Input from "@k3th3r/exact-ui-sdk/input"
 use OTPInput from "@k3th3r/exact-ui-sdk/otp-input"
@@ -29,6 +29,10 @@ component Fixture
         DialogTrapsPage()
       else if page == "dialog-verify"
         VerifyDialogPage()
+      else if page == "dialog-nonmodal"
+        NonModalDialogPage(onReport=report)
+      else if page == "dialog-managed"
+        ManagedDialogPage(onReport=report)
       else
         button "Dialog page" testId="page-dialog" press=showPage("dialog")
         button "Dialog page with radios" testId="page-dialog-radios" press=showPage("dialog-radios")
@@ -37,6 +41,8 @@ component Fixture
         button "Right-to-left dialog page" testId="page-dialog-rtl" press=showPage("dialog-rtl")
         button "Verify dialog page" testId="page-dialog-verify" press=showPage("dialog-verify")
         button "Dialog traps page" testId="page-dialog-traps" press=showPage("dialog-traps")
+        button "Non-modal dialog page" testId="page-dialog-nonmodal" press=showPage("dialog-nonmodal")
+        button "Managed focus dialog page" testId="page-dialog-managed" press=showPage("dialog-managed")
       text lastAction testId="last-action" role="status" aria-label="Last action"
 
 component DialogPage
@@ -169,3 +175,114 @@ component VerifyDialogPage
       Dialog(id="proof-done", title="Verified", description="", closeOnOutsidePress=true, onClose=nothing)
         DialogClose(id="proof-done-close", dialog="proof-done", label="Done")
       text log testId="proof-log"
+
+component NonModalDialogPage
+  props
+    onReport: action
+  state notesOpen = false
+  state outsideOpen = false
+  state trappedOpen = false
+  state customOpen = false
+  state note = "Draft"
+  state filter = ""
+  state closes = 0
+  action toggleNotes
+    notesOpen = not notesOpen
+  action setNotes(next: bool)
+    notesOpen = next
+    if not next
+      closes = closes + 1
+  action closeNotes
+    notesOpen = false
+    closes = closes + 1
+    focus("notes-trigger")
+  action toggleOutside
+    outsideOpen = not outsideOpen
+  action setOutside(next: bool)
+    outsideOpen = next
+  action toggleTrapped
+    trappedOpen = not trappedOpen
+  action setTrapped(next: bool)
+    trappedOpen = next
+  action closeTrapped
+    trappedOpen = false
+    focus("trapped-trigger")
+  action toggleCustom
+    customOpen = not customOpen
+  action setCustom(next: bool)
+    customOpen = next
+  action editNote(value: string)
+    note = value
+  action editFilter(value: string)
+    filter = value
+  action nothing
+    note = note
+  view
+    column gap=8
+      button "Before" id="nonmodal-before" testId="nonmodal-before"
+      NonModalDialogTrigger(id="notes-trigger", dialog="notes", open=notesOpen, label="Open notes", onToggle=toggleNotes)
+      NonModalDialog(id="notes", open=notesOpen, title="Quick notes", description="Keep notes beside your work.", trapFocus=false, closeOnOutsidePress=false, finalFocus="", onOpenChange=setNotes)
+        Field(id="notes-field", label="Note", hint="", error="", value=note, autocomplete="off", inputMode="text", onInput=editNote, onSubmit=nothing)
+        row flex-wrap="wrap" gap=8
+          button "Save note" id="notes-save" testId="notes-save" press=onReport("save-note")
+          button "Close notes" id="notes-close" testId="notes-close" press=closeNotes
+      NonModalDialogTrigger(id="outside-notes-trigger", dialog="outside-notes", open=outsideOpen, label="Open dismissible notes", onToggle=toggleOutside)
+      NonModalDialog(id="outside-notes", open=outsideOpen, title="Dismissible notes", description="Click outside to dismiss.", trapFocus=false, closeOnOutsidePress=true, finalFocus="", onOpenChange=setOutside)
+        button "Keep" id="outside-notes-keep" testId="outside-notes-keep" press=onReport("keep")
+      NonModalDialogTrigger(id="trapped-trigger", dialog="trapped", open=trappedOpen, label="Open trapped panel", onToggle=toggleTrapped)
+      NonModalDialog(id="trapped", open=trappedOpen, title="Inspector", description="Focus stays inside while open.", trapFocus=true, closeOnOutsidePress=false, finalFocus="", onOpenChange=setTrapped)
+        Field(id="trapped-field", label="Filter", hint="", error="", value=filter, autocomplete="off", inputMode="text", onInput=editFilter, onSubmit=nothing)
+        row flex-wrap="wrap" gap=8
+          button "Apply" id="trapped-apply" testId="trapped-apply" press=onReport("apply")
+          button "Done" id="trapped-done" testId="trapped-done" press=closeTrapped
+      NonModalDialogTrigger(id="custom-notes-trigger", dialog="custom-notes", open=customOpen, label="Open custom return notes", onToggle=toggleCustom)
+      NonModalDialog(id="custom-notes", open=customOpen, title="Custom return notes", description="", trapFocus=false, closeOnOutsidePress=false, finalFocus="nonmodal-target", onOpenChange=setCustom)
+        button "Note action" id="custom-notes-action" testId="custom-notes-action" press=onReport("custom-note")
+      button "Non-modal target" id="nonmodal-target" testId="nonmodal-target"
+      button "After" id="nonmodal-after" testId="nonmodal-after" press=onReport("nonmodal-after")
+      text `${closes}` testId="nonmodal-closes"
+
+component ManagedDialogPage
+  props
+    onReport: action
+  state name = "Ada"
+  state selfTitle = "Summary"
+  state triggerDisabled = false
+  state triggerRemoved = false
+  state closes = 0
+  action editName(value: string)
+    name = value
+  action editSelfTitle(value: string)
+    selfTitle = value
+  action customClosed
+    closes = closes + 1
+  action disableTrigger
+    triggerDisabled = true
+  action removeTrigger
+    triggerRemoved = true
+  action nothing
+    name = name
+  view
+    column gap=8
+      button "Before" id="managed-before" testId="managed-before"
+      DialogTrigger(id="custom-trigger", dialog="custom", label="Open custom focus")
+      DialogManaged(id="custom", title="Custom focus", description="Focuses Save on open and returns to Custom target on close.", closeOnOutsidePress=true, initialFocus="custom-save", finalFocus="custom-target", onClose=customClosed)
+        Field(id="custom-name", label="Name", hint="", error="", value=name, autocomplete="off", inputMode="text", onInput=editName, onSubmit=nothing)
+        row flex-wrap="wrap" gap=8
+          button "Save" id="custom-save" testId="custom-save" press=onReport("custom-save")
+          DialogClose(id="custom-close", dialog="custom", label="Close")
+      button "Custom target" id="custom-target" testId="custom-target"
+      DialogTrigger(id="self-focus-trigger", dialog="self-focus", label="Open content focus")
+      DialogManaged(id="self-focus", title="Content focus", description="Focuses the dialog itself and suppresses focus return.", closeOnOutsidePress=true, initialFocus="self-focus", finalFocus="none", onClose=nothing)
+        Field(id="self-focus-name", label="Title", hint="", error="", value=selfTitle, autocomplete="off", inputMode="text", onInput=editSelfTitle, onSubmit=nothing)
+        DialogClose(id="self-focus-close", dialog="self-focus", label="Close")
+      if not triggerRemoved
+        button "Open removable" id="recover-trigger" testId="recover-trigger" commandfor="recover" command="show-modal" aria-haspopup="dialog" disabled=triggerDisabled
+      DialogManaged(id="recover", title="Recovery dialog", description="Returns focus to Recovery target even if its trigger is disabled or removed.", closeOnOutsidePress=true, initialFocus="", finalFocus="recover-target", onClose=nothing)
+        row flex-wrap="wrap" gap=8
+          button "Disable trigger" id="recover-disable" testId="recover-disable" press=disableTrigger
+          button "Remove trigger" id="recover-remove" testId="recover-remove" press=removeTrigger
+          DialogClose(id="recover-close", dialog="recover", label="Close")
+      button "Recovery target" id="recover-target" testId="recover-target"
+      button "After" id="managed-after" testId="managed-after"
+      text `${closes}` testId="managed-closes"

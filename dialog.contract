@@ -65,3 +65,150 @@ component DialogClose
   view
     button id=id testId=id commandfor=dialog command="close"
       text label
+
+component DialogManaged
+  props
+    id: string
+    title: string
+    description: string
+    closeOnOutsidePress: bool
+    initialFocus: string
+    finalFocus: string
+    onClose: action
+  slot
+  state open = false
+  state focused = ""
+  state tabbing = false
+  state back = false
+  action keys(k: string, e: KeyboardEvent)
+    tabbing = k == "Tab"
+    if k == "Tab" and e.shiftKey and not e.altKey and not e.ctrlKey and not e.metaKey and focused == id
+      back = true
+      focus(`${id}-end`)
+  action entered(e: FocusEvent)
+    if e.target != `${id}-end`
+      let opening = not open
+      open = true
+      focused = e.target
+      tabbing = false
+      if opening and initialFocus != "" and e.target != initialFocus
+        focus(initialFocus)
+  action left(e: FocusEvent)
+    match e.relatedTarget
+      case some(other)
+        focused = focused
+      case none
+        if tabbing
+          stopPropagation()
+          tabbing = false
+          focus(id)
+  action reachedEnd
+    if back
+      back = false
+    else
+      focus(id)
+  action closed
+    open = false
+    focused = ""
+    tabbing = false
+    back = false
+    if finalFocus == "none"
+      blur()
+    else if finalFocus != ""
+      focus(finalFocus)
+    onClose()
+  view
+    dialog id=id testId=id role="dialog" aria-modal=true tabindex=-1 max-width="calc(100% - 32px)" aria-labelledby=`${id}-title` aria-describedby=(description == "" ? "" : `${id}-description`) closedby=(closeOnOutsidePress ? "any" : "closerequest") -exact-exit-animation="dialogOut 120ms ease-in both" focusin=entered focusout=left keycapture=keys close=closed
+      text title id=`${id}-title` testId=`${id}-title` role="heading" aria-level=2 font="-exact-headline"
+      if description != ""
+        text description id=`${id}-description` testId=`${id}-description` role="paragraph"
+      children
+      box id=`${id}-end` testId=`${id}-end` tabindex=-1 aria-hidden=true focus=reachedEnd width=0 height=0
+
+component NonModalDialog
+  props
+    id: string
+    open: bool
+    title: string
+    description: string
+    trapFocus: bool
+    closeOnOutsidePress: bool
+    finalFocus: string
+    onOpenChange: action
+  slot
+  state focused = ""
+  state tabbing = false
+  state back = false
+  state downOutside = false
+  action dismiss
+    focused = ""
+    tabbing = false
+    back = false
+    downOutside = false
+    onOpenChange(false)
+    if finalFocus == "none"
+      blur()
+    else if finalFocus != ""
+      focus(finalFocus)
+    else
+      focus(`${id}-trigger`)
+  action keys(k: string, e: KeyboardEvent)
+    if k == "Escape" and not e.isComposing
+      preventDefault()
+      stopPropagation()
+      dismiss()
+    else if trapFocus
+      let next = k == "Tab" and not e.altKey and not e.ctrlKey and not e.metaKey
+      tabbing = next
+      if next and e.shiftKey and focused == id
+        back = true
+        focus(`${id}-end`)
+  action entered(e: FocusEvent)
+    if e.target != `${id}-end`
+      focused = e.target
+      tabbing = false
+  action left(e: FocusEvent)
+    if trapFocus and tabbing and not e.within
+      stopPropagation()
+      tabbing = false
+      focus(id)
+  action reachedEnd
+    if back
+      back = false
+    else if trapFocus
+      focus(id)
+  action panelDown
+    downOutside = false
+  action backdropDown(e: PointerEvent)
+    downOutside = e.button == 0
+  action backdropUp(e: PointerEvent)
+    if downOutside and e.button == 0
+      dismiss()
+    downOutside = false
+  action backdropCancel
+    downOutside = false
+  view
+    if open
+      if closeOnOutsidePress
+        box testId=`${id}-backdrop` position="fixed" top=0 left=0 width="100%" height="100%" z-index=10 aria-hidden=true pointerdown=backdropDown pointerup=backdropUp pointercancel=backdropCancel
+      column id=id testId=id role=(open ? "dialog" : "") tabindex=-1 autofocus=true max-width="calc(100% - 32px)" aria-labelledby=`${id}-title` aria-describedby=(description == "" ? "" : `${id}-description`) -exact-exit-animation="dialogOut 120ms ease-in both" position="relative" z-index=(closeOnOutsidePress ? 11 : 1) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" focusin=entered focusout=left keycapture=keys pointerdown=panelDown pointerup=panelDown
+        text title id=`${id}-title` testId=`${id}-title` role="heading" aria-level=2 font="-exact-headline"
+        if description != ""
+          text description id=`${id}-description` testId=`${id}-description` role="paragraph"
+        children
+        box id=`${id}-end` testId=`${id}-end` tabindex=-1 aria-hidden=true focus=reachedEnd width=0 height=0
+
+component NonModalDialogTrigger
+  props
+    id: string
+    dialog: string
+    open: bool
+    label: string
+    onToggle: action
+  action toggled
+    onToggle()
+    if not open
+      focus(dialog)
+  view
+    button id=id testId=id aria-haspopup="dialog" aria-expanded=open aria-controls=(open ? dialog : "") press=toggled
+      text label

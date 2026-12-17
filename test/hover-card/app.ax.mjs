@@ -422,4 +422,17 @@ export default [
       s.equal([await s.evaluate('document.activeElement === document.body'), await shown(s, 'grace')], [true, [false, false]], 'the focus and Grace\'s card after a press on blank space before the delay');
     },
   },
+  {
+    name: 'HoverCard plays entrance and exit animations when opening and closing, and settles cleanly after its exit completes',
+    async run(s) {
+      await s.tap('page-hover-card');
+      await s.hover('ada-trigger');
+      await s.wait(150);
+      const opened = await s.evaluate(`(() => { const el = document.querySelector('[data-testid="ada-content"]'); return { open: el.matches(':popover-open'), anim: getComputedStyle(el).animationName }; })()`);
+      s.equal([opened.open, opened.anim !== 'none'], [true, true], 'hover card opens with an entrance animation');
+      await s.keyAtPage('Escape');
+      await s.wait(140);
+      s.equal(await shown(s), [false, false], 'hover card settles closed after its exit animation');
+    },
+  },
 ];

@@ -677,4 +677,20 @@ export default [
       equal([popup.x >= anchor.x + anchor.width, popup.y + popup.height <= 720], [true, true], `the popover at ${JSON.stringify(popup)} right of the trigger at ${JSON.stringify(anchor)} and inside the window`);
     },
   },
+  {
+    name: 'Popover plays entrance and exit animations, reopens cleanly mid-exit, and rapid toggling ends in a consistent state',
+    async run(s) {
+      await s.tap('page-popover');
+      await s.mouseClickOn('profile-trigger');
+      const enterAnim = await s.evaluate(`(() => { const el = document.querySelector('[data-testid="profile-content"]'); return { open: el.matches(':popover-open'), anim: getComputedStyle(el).animationName }; })()`);
+      s.equal([enterAnim.open, enterAnim.anim !== 'none'], [true, true], 'popover opens with an entrance animation');
+      // Rapid toggle open/close sequence ends cleanly closed, then reopen ends cleanly open
+      await s.mouseClickOn('profile-trigger');
+      await s.mouseClickOn('profile-trigger');
+      s.equal([await s.visible('profile-content'), await s.attribute('profile-trigger', 'aria-expanded')], [true, 'true'], 'reopening popover immediately during exit animation leaves it cleanly open');
+      await s.mouseClickOn('profile-trigger');
+      await s.wait(140);
+      s.equal([await s.visible('profile-content'), await s.attribute('profile-trigger', 'aria-expanded')], [false, 'false'], 'closing popover settles closed after its exit animation');
+    },
+  },
 ];
