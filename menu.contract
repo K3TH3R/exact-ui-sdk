@@ -1,3 +1,5 @@
+use ariaKeyshortcuts, shortcutLabel from "./shortcuts.contract"
+
 keyframes menuOut
   to opacity=0 scale=0.98
 
@@ -37,6 +39,77 @@ component MenuItem
   view
     button id=id testId=id press=choose aria-disabled=disabled
       text label
+
+component MenuActionItem
+  props
+    id: string
+    menu: string
+    label: string
+    icon: string
+    shortcut: string
+    apple: bool
+    disabled: bool
+    onSelect: action
+  action choose
+    if not disabled
+      hidePopover(menu)
+      onSelect()
+  view
+    button id=id testId=id role="menuitem" press=choose aria-disabled=disabled aria-label=label aria-keyshortcuts=ariaKeyshortcuts(shortcut, apple) display="flex" align-items="center" gap=8
+      if icon != ""
+        image icon testId=`${id}-icon` aria-hidden=true
+      text label
+      if shortcut != ""
+        text shortcutLabel(shortcut, apple) testId=`${id}-shortcut` aria-hidden=true margin-inline-start="auto" color="-exact-secondary-label"
+
+component MenuSubmenu
+  props
+    id: string
+    parent: string
+    label: string
+    disabled: bool
+  slot
+  state open = false
+  state rtl = false
+  derive trigger = `${id}-trigger`
+  action toggled(e: ToggleEvent)
+    open = e.newState == "open"
+  action enter(k: string)
+    if not disabled
+      let panel = frame(parent)
+      let end = frame(`${id}-chevron`)
+      let fromRight = not panel.unavailable and not panel.provisional and not end.unavailable and not end.provisional and end.x + end.width / 2 < panel.x + panel.width / 2
+      if k == "" or k == (fromRight ? "ArrowLeft" : "ArrowRight")
+        if k != ""
+          preventDefault()
+          stopPropagation()
+        rtl = fromRight
+        showPopover(id, source=trigger)
+  action hovered(over: bool)
+    if over and not open
+      enter("")
+  action outside(over: bool)
+    if not over and open
+      hidePopover(id)
+  action arrow(k: string, e: KeyboardEvent)
+    if (k == "ArrowRight" or k == "ArrowLeft") and not e.isComposing and not e.altKey and not e.ctrlKey and not e.metaKey and not e.shiftKey
+      enter(k)
+  action left(e: FocusEvent)
+    if open and not e.within and e.relatedTarget != none
+      hidePopover(id)
+  action back(k: string, e: KeyboardEvent)
+    if k == (rtl ? "ArrowRight" : "ArrowLeft") and not e.isComposing and not e.altKey and not e.ctrlKey and not e.metaKey and not e.shiftKey
+      preventDefault()
+      stopPropagation()
+      hidePopover(id)
+      focus(trigger)
+  view
+    column hover=outside focusout=left
+      button id=trigger testId=trigger role="menuitem" aria-haspopup="menu" aria-expanded=open aria-controls=id aria-disabled=disabled press=enter("") hover=hovered key=arrow display="flex" align-items="center" gap=8
+        text label
+        image "symbol:forward-chevron" id=`${id}-chevron` testId=`${id}-chevron` aria-hidden=true margin-inline-start="auto"
+      column id=id testId=id popover="auto" role="menu" aria-labelledby=trigger position-area=(rtl ? "left span-bottom" : "right span-bottom") min-width="min(11rem, calc(100vw - 16px))" max-height="100%" position-try-fallbacks="flip-inline, flip-block, flip-block flip-inline" -exact-exit-animation="menuOut 100ms ease-in both" margin=0 margin-top=-4 toggle=toggled key=back
+        children
 
 component MenuCheckboxItem
   props

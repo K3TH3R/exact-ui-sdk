@@ -1,4 +1,4 @@
-use Menu, MenuCheckboxItem, MenuGroup, MenuItem, MenuRadioItem, MenuSeparator from "@k3th3r/exact-ui-sdk/menu"
+use Menu, MenuActionItem, MenuCheckboxItem, MenuGroup, MenuItem, MenuRadioItem, MenuSeparator, MenuSubmenu from "@k3th3r/exact-ui-sdk/menu"
 
 component Fixture
   state lastAction = ""
@@ -13,10 +13,27 @@ component Fixture
         MenuPage(onReport=report)
       else if page == "menu-cases"
         MenuCasesPage(onReport=report)
+        MenuActionsPage(onReport=report)
       else
         button "Menu page" testId="page-menu" press=showPage("menu")
         button "Menu cases page" testId="page-menu-cases" press=showPage("menu-cases")
       text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component MenuActionsPage
+  props
+    onReport: action
+  view
+    column
+      Menu(id="actions", label="Actions", disabled=false)
+        MenuActionItem(id="new", menu="actions", label="New file", icon="symbol:pencil", shortcut="Mod+N", apple=true, disabled=false, onSelect=onReport("new"))
+        MenuActionItem(id="erase", menu="actions", label="Erase", icon="", shortcut="Mod+Backspace", apple=false, disabled=true, onSelect=onReport("erase"))
+        MenuSubmenu(id="share", parent="actions", label="Share", disabled=false)
+          MenuItem(id="email", menu="actions", label="Email", disabled=false, onSelect=onReport("email"))
+          MenuSubmenu(id="more", parent="share", label="More", disabled=false)
+            MenuActionItem(id="embed", menu="actions", label="Embed", icon="", shortcut="", apple=false, disabled=false, onSelect=onReport("embed"))
+        MenuSubmenu(id="publish", parent="actions", label="Publish", disabled=true)
+          MenuItem(id="post", menu="actions", label="Post", disabled=false, onSelect=onReport("post"))
+        MenuItem(id="delete", menu="actions", label="Delete", disabled=false, onSelect=onReport("delete"))
 
 component MenuCasesPage
   props
