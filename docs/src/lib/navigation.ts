@@ -8,11 +8,21 @@ export interface NavItem {
   order: number;
 }
 
+export interface NavSubgroup {
+  id: string;
+  label: string;
+  href?: string;
+  items: NavItem[];
+  count: number;
+}
+
 export interface NavGroup {
   id: string;
   label: string;
   href?: string;
   items: NavItem[];
+  subgroups?: NavSubgroup[];
+  totalCount: number;
 }
 
 export interface PageNeighbor {
@@ -24,12 +34,18 @@ const SECTION_ORDER: Array<{ id: string; label: string }> = [
   { id: 'get-started', label: 'Get Started' },
   { id: 'guides', label: 'Guides' },
   { id: 'core', label: 'Core' },
-  { id: 'core/behaviors', label: 'Core · Behaviors' },
-  { id: 'core/utilities', label: 'Core · Utilities' },
-  { id: 'core/recipes', label: 'Core · Recipes' },
   { id: 'components', label: 'Components' },
   { id: 'compatibility', label: 'Compatibility' },
   { id: 'agents', label: 'Agents' },
+];
+
+const COMPONENT_CATEGORY_ORDER = [
+  'Inputs & Forms',
+  'Selection & Pickers',
+  'Overlays & Popups',
+  'Navigation & Menus',
+  'Disclosure & Layout',
+  'Feedback, Media & Data',
 ];
 
 export function inferSection(entry: CollectionEntry<'docs'>): string {
@@ -62,13 +78,15 @@ function sortNavItems(items: NavItem[]): NavItem[] {
 export function buildSidebarGroups(entries: CollectionEntry<'docs'>[]): NavGroup[] {
   const buckets = new Map<string, NavItem[]>();
   const indexHrefs = new Map<string, string>();
+  const componentCategories = new Map<string, NavItem[]>();
+  const coreBehaviorItems: NavItem[] = [];
+  const coreUtilityItems: NavItem[] = [];
 
   for (const entry of entries) {
     const slug = docIdToSlug(entry.id);
     const path = docIdToPath(entry.id);
-    const groupKey = inferSection(entry);
+    const section = inferSection(entry);
 
-    // Track overview/index pages for group headers
     if (
       slug === 'components' ||
       slug === 'core' ||
@@ -78,17 +96,52 @@ export function buildSidebarGroups(entries: CollectionEntry<'docs'>[]): NavGroup
       slug === 'guides' ||
       slug === 'agents'
     ) {
-      indexHrefs.set(groupKey, path);
+      indexHrefs.set(section, path);
     }
 
-    const list = buckets.get(groupKey) ?? [];
-    list.push({
+    const item: NavItem = {
       title: entry.data.title,
       path,
       badge: entry.data.badge,
-      order: entry.data.order ?? (slug === groupKey || slug === '' ? 0 : 100),
-    });
-    buckets.set(groupKey, list);
+      order: entry.data.order ?? (slug === section || slug === '' ? 0 : 100),
+    };
+
+    if (section === 'core/behaviors') {
+      coreBehaviorItems.push(
+        slug === 'core/behaviors' ? { ...item, title: 'Overview', order: 0 } : item,
+      );
+      continue;
+    }
+
+    if (section === 'core/utilities') {
+      coreUtilityItems.push(
+        slug === 'core/utilities' ? { ...item, title: 'Overview', order: 0 } : item,
+      );
+      continue;
+    }
+
+    if (section === 'core/recipes') {
+      const coreList = buckets.get('core') ?? [];
+      coreList.push({ ...item, order: 10 });
+      buckets.set('core', coreList);
+      continue;
+    }
+
+    if (section === 'components' && slug !== 'components') {
+      const cat = entry.data.category || 'Other';
+      const list = componentCategories.get(cat) ?? [];
+      list.push(item);
+      componentCategories.set(cat, list);
+      continue;
+    }
+
+    const list = buckets.get(section) ?? [];
+    if (slug === 'core' || slug === 'components') {
+      list.push({ ...item, title: 'Overview', order: 0 });
+    } else {
+      list.push(item);
+    }
+    buckets.set(section, list);
   }
 
   // Always include the interactive Compatibility Matrix page in the Compatibility section
@@ -102,15 +155,76 @@ export function buildSidebarGroups(entries: CollectionEntry<'docs'>[]): NavGroup
     buckets.set('compatibility', compatItems);
   }
 
+  const coreSubgroups: NavSubgroup[] = [];
+  if (coreBehaviorItems.length > 0) {
+    const sorted = sortNavItems(coreBehaviorItems);
+    const leafCount = sorted.filter((i) => i.path !== '/docs/core/behaviors').length;
+    coreSubgroups.push({
+      id: 'core/behaviors',
+      label: 'Behaviors',
+      href: indexHrefs.get('core/behaviors'),
+      items: sorted,
+      count: leafCount || sorted.length,
+    });
+  }
+  if (coreUtilityItems.length > 0) {
+    const sorted = sortNavItems(coreUtilityItems);
+    const leafCount = sorted.filter((i) => i.path !== '/docs/core/utilities').length;
+    coreSubgroups.push({
+      id: 'core/utilities',
+      label: 'Utilities',
+      href: indexHrefs.get('core/utilities'),
+      items: sorted,
+      count: leafCount || sorted.length,
+    });
+  }
+
+  const componentSubgroups: NavSubgroup[] = [];
+  const orderedCats = [
+    ...COMPONENT_CATEGORY_ORDER,
+    ...[...componentCategories.keys()]
+      .filter((c) => !COMPONENT_CATEGORY_ORDER.includes(c))
+      .sort(),
+  ];
+  for (const cat of orderedCats) {
+    const raw = componentCategories.get(cat);
+    if (!raw || raw.length === 0) continue;
+    const sorted = sortNavItems(raw);
+    componentSubgroups.push({
+      id: `components/${cat.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      label: cat,
+      items: sorted,
+      count: sorted.length,
+    });
+  }
+
   const groups: NavGroup[] = [];
   for (const def of SECTION_ORDER) {
-    const rawItems = buckets.get(def.id);
-    if (!rawItems || rawItems.length === 0) continue;
+    const rawItems = buckets.get(def.id) ?? [];
+    const subgroups =
+      def.id === 'core'
+        ? coreSubgroups
+        : def.id === 'components'
+          ? componentSubgroups
+          : undefined;
+    if (rawItems.length === 0 && (!subgroups || subgroups.length === 0)) continue;
+
+    const sortedItems = sortNavItems(rawItems);
+    const totalCount =
+      def.id === 'components'
+        ? componentSubgroups.reduce((sum, s) => sum + s.count, 0)
+        : def.id === 'core'
+          ? coreSubgroups.reduce((sum, s) => sum + s.count, 0) +
+            sortedItems.filter((i) => i.path !== '/docs/core').length
+          : sortedItems.length;
+
     groups.push({
       id: def.id,
       label: def.label,
       href: indexHrefs.get(def.id),
-      items: sortNavItems(rawItems),
+      items: sortedItems,
+      subgroups: subgroups && subgroups.length > 0 ? subgroups : undefined,
+      totalCount,
     });
   }
 
@@ -125,6 +239,13 @@ export function findNeighbors(
   for (const group of groups) {
     for (const item of group.items) {
       flat.push({ title: item.title, path: item.path });
+    }
+    if (group.subgroups) {
+      for (const subgroup of group.subgroups) {
+        for (const item of subgroup.items) {
+          flat.push({ title: item.title, path: item.path });
+        }
+      }
     }
   }
   const idx = flat.findIndex((item) => item.path === currentPath);
