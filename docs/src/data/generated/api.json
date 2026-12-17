@@ -6677,7 +6677,10 @@
     "exports": [
       "Dialog",
       "DialogClose",
-      "DialogTrigger"
+      "DialogManaged",
+      "DialogTrigger",
+      "NonModalDialog",
+      "NonModalDialogTrigger"
     ],
     "components": [
       {
@@ -6752,6 +6755,124 @@
             "type": "string"
           }
         ]
+      },
+      {
+        "name": "DialogManaged",
+        "hasSlot": true,
+        "props": [
+          {
+            "name": "id",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "title",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "description",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "closeOnOutsidePress",
+            "optional": false,
+            "type": "bool"
+          },
+          {
+            "name": "initialFocus",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "finalFocus",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "onClose",
+            "optional": false,
+            "type": "action"
+          }
+        ]
+      },
+      {
+        "name": "NonModalDialog",
+        "hasSlot": true,
+        "props": [
+          {
+            "name": "id",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "open",
+            "optional": false,
+            "type": "bool"
+          },
+          {
+            "name": "title",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "description",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "trapFocus",
+            "optional": false,
+            "type": "bool"
+          },
+          {
+            "name": "closeOnOutsidePress",
+            "optional": false,
+            "type": "bool"
+          },
+          {
+            "name": "finalFocus",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "onOpenChange",
+            "optional": false,
+            "type": "action"
+          }
+        ]
+      },
+      {
+        "name": "NonModalDialogTrigger",
+        "hasSlot": false,
+        "props": [
+          {
+            "name": "id",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "dialog",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "open",
+            "optional": false,
+            "type": "bool"
+          },
+          {
+            "name": "label",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "onToggle",
+            "optional": false,
+            "type": "action"
+          }
+        ]
       }
     ],
     "shapes": [],
@@ -6762,14 +6883,16 @@
       "paragraph"
     ],
     "ariaAttrs": [
+      "aria-controls",
       "aria-describedby",
+      "aria-expanded",
       "aria-haspopup",
       "aria-hidden",
       "aria-labelledby",
       "aria-level",
       "aria-modal"
     ],
-    "lineCount": 68
+    "lineCount": 215
   },
   "drag": {
     "slug": "drag",
@@ -9581,7 +9704,7 @@
       "aria-hidden",
       "aria-keyshortcuts"
     ],
-    "lineCount": 175
+    "lineCount": 178
   },
   "image-cropper": {
     "slug": "image-cropper",
@@ -11190,11 +11313,13 @@
     "kind": "component",
     "exports": [
       "Menu",
+      "MenuActionItem",
       "MenuCheckboxItem",
       "MenuGroup",
       "MenuItem",
       "MenuRadioItem",
-      "MenuSeparator"
+      "MenuSeparator",
+      "MenuSubmenu"
     ],
     "components": [
       {
@@ -11246,6 +11371,78 @@
             "name": "onSelect",
             "optional": false,
             "type": "action"
+          }
+        ]
+      },
+      {
+        "name": "MenuActionItem",
+        "hasSlot": false,
+        "props": [
+          {
+            "name": "id",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "menu",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "label",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "icon",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "shortcut",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "apple",
+            "optional": false,
+            "type": "bool"
+          },
+          {
+            "name": "disabled",
+            "optional": false,
+            "type": "bool"
+          },
+          {
+            "name": "onSelect",
+            "optional": false,
+            "type": "action"
+          }
+        ]
+      },
+      {
+        "name": "MenuSubmenu",
+        "hasSlot": true,
+        "props": [
+          {
+            "name": "id",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "parent",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "label",
+            "optional": false,
+            "type": "string"
+          },
+          {
+            "name": "disabled",
+            "optional": false,
+            "type": "bool"
           }
         ]
       },
@@ -11343,6 +11540,7 @@
     "roles": [
       "group",
       "menu",
+      "menuitem",
       "menuitemcheckbox",
       "menuitemradio"
     ],
@@ -11352,9 +11550,12 @@
       "aria-disabled",
       "aria-expanded",
       "aria-haspopup",
+      "aria-hidden",
+      "aria-keyshortcuts",
+      "aria-label",
       "aria-labelledby"
     ],
-    "lineCount": 83
+    "lineCount": 156
   },
   "menubar": {
     "slug": "menubar",
@@ -13470,7 +13671,7 @@
       "aria-labelledby",
       "aria-level"
     ],
-    "lineCount": 94
+    "lineCount": 97
   },
   "preferences": {
     "slug": "preferences",

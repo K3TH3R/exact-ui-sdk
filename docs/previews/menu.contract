@@ -1,20 +1,28 @@
-use Menu, MenuCheckboxItem, MenuItem, MenuSeparator from "@k3th3r/exact-ui-sdk/menu"
+use Menu, MenuActionItem, MenuCheckboxItem, MenuItem, MenuSeparator, MenuSubmenu from "@k3th3r/exact-ui-sdk/menu"
 
 component Preview
   state folder = "Inbox"
   state starred = false
+  state lastAction = "None"
   action move(next: string)
     folder = next
+    lastAction = `Moved to ${next}`
   action star(next: bool)
     starred = next
+    lastAction = next ? "Starred" : "Unstarred"
+  action run(name: string)
+    lastAction = name
 
   view
     column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label"
-      text "Studio booking confirmation" font="-exact-headline"
-      row
+      row gap=12 align-items="center"
         Menu(id="message", label="Message actions", disabled=false)
-          MenuCheckboxItem(id="star", label="Starred", checked=starred, disabled=false, onChange=star)
+          MenuActionItem(id="reply", menu="message", label="Reply", icon="symbol:pencil", shortcut="Mod+R", apple=true, disabled=false, onSelect=run("Reply"))
+          MenuActionItem(id="archive", menu="message", label="Archive", icon="", shortcut="Mod+E", apple=true, disabled=(folder == "Archive"), onSelect=move("Archive"))
+          MenuSubmenu(id="move-menu", parent="message", label="Move to", disabled=false)
+            MenuItem(id="move-inbox", menu="message", label="Inbox", disabled=(folder == "Inbox"), onSelect=move("Inbox"))
+            MenuItem(id="move-archive", menu="message", label="Archive", disabled=(folder == "Archive"), onSelect=move("Archive"))
+            MenuItem(id="move-projects", menu="message", label="Projects", disabled=(folder == "Projects"), onSelect=move("Projects"))
           MenuSeparator()
-          MenuItem(id="archive", menu="message", label="Archive", disabled=(folder == "Archive"), onSelect=move("Archive"))
-          MenuItem(id="inbox", menu="message", label="Move to inbox", disabled=(folder == "Inbox"), onSelect=move("Inbox"))
-      text `Folder: ${folder} · ${starred ? "Starred" : "Unstarred"}` role="status" color="-exact-secondary-label" font-size=13
+          MenuCheckboxItem(id="star", label="Starred", checked=starred, disabled=false, onChange=star)
+      text `Folder: ${folder} · ${starred ? "Starred" : "Unstarred"} · Last: ${lastAction}` role="status" color="-exact-secondary-label" font-size=13

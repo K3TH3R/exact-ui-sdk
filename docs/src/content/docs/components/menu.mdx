@@ -15,7 +15,7 @@ import InstallCommand from '@/components/mdx/InstallCommand.astro';
 import SpecList from '@/components/mdx/SpecList.astro';
 import Callout from '@/components/mdx/Callout.astro';
 
-`Menu` pairs a native trigger button (`aria-haspopup="menu"`, `aria-expanded`) with a native top-layer popover carrying `role="menu"` aligned below the trigger's leading edge. Compose `MenuItem`, `MenuCheckboxItem`, `MenuRadioItem`, `MenuGroup`, and `MenuSeparator` inside the slot for action menus and settings popups.
+`Menu` pairs a native trigger button (`aria-haspopup="menu"`, `aria-expanded`) with a native top-layer popover carrying `role="menu"` aligned below the trigger's leading edge. Compose `MenuItem`, `MenuActionItem`, `MenuSubmenu`, `MenuCheckboxItem`, `MenuRadioItem`, `MenuGroup`, and `MenuSeparator` inside the slot for nested action menus, shortcut hints, icons, and settings popups.
 
 <InstallCommand module="menu" />
 
@@ -40,10 +40,13 @@ component RowActions
 
 ## Key Features & Behavior
 
-- **Post-close action execution.** Selecting a `MenuItem` closes the popover and restores focus to the trigger button *before* calling `onSelect`. That means an item that opens a `Dialog` or `AlertDialog` with `showModal(id)` automatically returns focus to the menu trigger once the dialog closes.
+- **Post-close action execution.** Selecting a `MenuItem` or `MenuActionItem` closes the popover chain and restores focus to the trigger button *before* calling `onSelect`. That means an item that opens a `Dialog` or `AlertDialog` with `showModal(id)` automatically returns focus to the menu trigger once the dialog closes.
+- **Leading icons and platform shortcut hints.** `MenuActionItem` renders an optional leading `icon` (`aria-hidden=true`) and platform-formatted `shortcut` hint (`apple=true` for macOS glyphs, `false` for Windows/Linux labels), exposing `aria-keyshortcuts` while keeping the item's accessible name clean and shortcut glyphs left-to-right in RTL.
+- **Nested submenus.** Place `MenuSubmenu(id, parent, label, disabled)` inside `Menu` or another `MenuSubmenu`. Its trigger advertises `aria-haspopup="menu"`, `aria-expanded`, and `aria-controls`, opens on `ArrowRight` (`ArrowLeft` in RTL), `Enter`, `Space`, or hover, aligns its first item with the trigger, flips at viewport edges, closes one level at a time on `Escape` or `ArrowLeft`, and closes the entire chain when a leaf item with the root menu `id` is chosen.
+- **Built-in exit animation.** Both `Menu` and `MenuSubmenu` stay mounted while their `menuOut` exit animation completes.
 - **Controlled checkbox and radio items.** `MenuCheckboxItem` and `MenuRadioItem` keep the menu open when toggled so users can adjust multiple settings in one pass, reflecting whatever checked state the caller passes back.
 - **Named groups and separators.** Wrap related items in `MenuGroup(id, label)` and divide sections with `MenuSeparator()`; keyboard arrow navigation and typeahead skip group headers and separators automatically.
-- **Disabled items.** Setting `disabled=true` marks the row `aria-disabled` and ignores presses; Exact's web host arrow navigation and typeahead also skip disabled items.
+- **Disabled items.** Setting `disabled=true` marks the row or submenu trigger `aria-disabled` and ignores presses and hovers; Exact's web host arrow navigation and typeahead also skip disabled items.
 
 <Callout type="note" title="Menu vs. Select vs. NavigationMenu">
   Use `Menu` for commands and settings actions. Use `Select` or `Listbox` for choosing a value from a list, and `NavigationMenu` for site navigation links (which should not use `role="menu"`).
@@ -58,6 +61,8 @@ component RowActions
   { key: "Home / End", description: "Moves focus to the first or last enabled item in the menu." },
   { key: "Typeahead (character keys)", description: "Moves focus to the next enabled item whose label starts with the typed character." },
   { key: "Enter / Space (on item)", description: "Runs MenuItem (closing the menu and restoring focus to the trigger first) or toggles MenuCheckboxItem / MenuRadioItem while keeping the menu open." },
+  { key: "ArrowRight / Enter / Space (on submenu trigger)", description: "Opens MenuSubmenu and focuses its first enabled item (ArrowLeft opens in RTL)." },
+  { key: "ArrowLeft / Escape (in submenu)", description: "Closes only the active submenu and returns focus to its trigger (ArrowRight closes in RTL)." },
   { key: "Escape / Tab / Shift+Tab", description: "Closes the menu; Escape returns focus to the trigger, while Tab and Shift+Tab continue page Tab order from the trigger." },
   { key: "role=\"menu\" / role=\"menuitem\"", description: "Native popover exposes role=\"menu\" named by its trigger, with menuitem, menuitemcheckbox, menuitemradio, and group semantics." },
 ]} />

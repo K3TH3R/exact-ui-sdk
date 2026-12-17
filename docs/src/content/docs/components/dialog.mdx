@@ -15,7 +15,7 @@ import InstallCommand from '@/components/mdx/InstallCommand.astro';
 import SpecList from '@/components/mdx/SpecList.astro';
 import Callout from '@/components/mdx/Callout.astro';
 
-`Dialog` renders a native modal `<dialog>` (`role="dialog"`, `aria-modal="true"`) in the browser's top layer around any slotted content—including fields, `OTPInput`, `RadioGroup`, `Command`, or even nested dialogs. Open it with `DialogTrigger` or `showModal(id)`, and dismiss it with `DialogClose`, Escape, `close(id)`, or an optional outside press.
+`Dialog` renders a native modal `<dialog>` (`role="dialog"`, `aria-modal="true"`) in the browser's top layer around any slotted content—including fields, `OTPInput`, `RadioGroup`, `Command`, or nested dialogs. Use `DialogManaged` when you need explicit `initialFocus` and `finalFocus` targets, or `NonModalDialog` + `NonModalDialogTrigger` for non-modal dialogs that keep the page accessible and clickable (with optional `trapFocus` without `aria-modal`).
 
 <InstallCommand module="dialog" />
 
@@ -42,10 +42,10 @@ component Confirm
 
 ## Key Features & Behavior
 
-- **Native modal top-layer semantics.** Opening a `Dialog` hides the underlying page from the accessibility tree, keeps `position: fixed` over scrolled pages without jumping scroll position, and traps Tab and Shift+Tab inside the dialog.
-- **Smart initial focus.** Opening focuses the first focusable element inside the dialog. If the first control is a `Label`, it forwards focus to its associated control (such as a checked radio in a `RadioGroup`); if nothing inside is focusable, the dialog focuses itself.
-- **Safe dismissal rules.** Set `closeOnOutsidePress=true` to allow primary clicks on the backdrop to close the dialog; drags that start or end inside the dialog, right-clicks, and Escape presses during active IME composition leave the dialog open.
-- **Focus restoration.** Closing returns focus to `DialogTrigger` (or whichever element held focus when `showModal(id)` ran) and invokes `onClose`.
+- **Native modal top-layer semantics.** Opening a `Dialog` or `DialogManaged` hides the underlying page from the accessibility tree, stays modal while its `dialogOut` exit animation plays, and traps Tab and Shift+Tab inside the dialog.
+- **Custom initial and final focus (`DialogManaged`).** Pass `initialFocus` to focus a specific control (or the dialog container itself) on open, and `finalFocus` to return focus to a chosen fallback element (or `"none"` to blur) on close—including recovering focus cleanly if the original trigger was disabled or removed while the dialog was open.
+- **Non-modal & focus-trapping dialogs (`NonModalDialog` / `NonModalDialogTrigger`).** Render a `role="dialog"` without `aria-modal` so the page remains exposed and interactive. `NonModalDialogTrigger` advertises `aria-expanded` and `aria-controls`; set `trapFocus=true` to trap Tab/Shift+Tab without making the background inert, and `closeOnOutsidePress=true` to dismiss on primary outside clicks.
+- **Smart default focus & safe dismissal.** `Dialog` focuses the first focusable element (forwarding `Label` focus to its control, or focusing itself if empty). Drags starting or ending inside the dialog, right-clicks, and Escape during IME composition leave the dialog open.
 
 <Callout type="note" title="Disabling the currently focused control">
   If an action disables the control currently holding focus inside an open `Dialog` (for example, disabling an `OTPInput` while verifying a code), call `focus(fallbackId)` explicitly in that action so keyboard focus stays predictable across Chromium and WebKit.
@@ -58,7 +58,7 @@ component Confirm
   { key: "Escape", description: "Closes the dialog and returns focus to the opener, unless an IME composition is active." },
   { key: "Enter / Space (on DialogTrigger / DialogClose)", description: "Opens or closes the target dialog." },
   { key: "role=\"dialog\" + aria-modal=\"true\"", description: "Native modal dialog named by title and described by description while making background content inert." },
-  { key: "aria-haspopup=\"dialog\"", description: "Exposed on DialogTrigger (without aria-expanded, following WAI-ARIA dialog button semantics)." },
+  { key: "aria-haspopup=\"dialog\"", description: "Exposed on DialogTrigger (without aria-expanded) and on NonModalDialogTrigger (with aria-expanded and aria-controls)." },
 ]} />
 
 ## API Reference
