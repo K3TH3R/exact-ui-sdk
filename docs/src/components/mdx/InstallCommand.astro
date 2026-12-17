@@ -1,4 +1,6 @@
 ---
+import { Code } from 'astro:components';
+import contractGrammar from '../../grammars/exact-contract.tmLanguage.json';
 import { getApiModule, getMeta } from '../../lib/data';
 
 export interface Props {
@@ -21,7 +23,7 @@ const sampleExports =
 const contractUse = `use ${sampleExports} from "${importPath}"`;
 ---
 
-<div class="my-6 border border-frame bg-background">
+<div class="not-prose my-6 border border-frame bg-background">
   <div class="flex items-center justify-between gap-2 border-b border-border/70 px-4 py-2 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
     <span>Install</span>
     <button
@@ -32,8 +34,13 @@ const contractUse = `use ${sampleExports} from "${importPath}"`;
       Copy
     </button>
   </div>
-  <div class="overflow-x-auto px-4 py-3 font-mono text-[13px] text-foreground">
-    <code>{installCmd}</code>
+  <div class="overflow-x-auto [&_.code-copy-btn]:!hidden [&_pre]:!m-0 [&_pre]:!bg-transparent [&_pre]:!py-3 [&_pre]:!shadow-none">
+    <Code
+      code={installCmd}
+      lang="bash"
+      themes={{ light: 'github-light-default', dark: 'github-dark-default' }}
+      defaultColor={false}
+    />
   </div>
 
   <div class="flex items-center justify-between gap-2 border-t border-b border-border/70 bg-canvas/50 px-4 py-2 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
@@ -46,7 +53,12 @@ const contractUse = `use ${sampleExports} from "${importPath}"`;
       Copy
     </button>
   </div>
-  <div class="overflow-x-auto px-4 py-3 font-mono text-[13px] text-foreground">
-    <code>{contractUse}</code>
+  <div class="overflow-x-auto [&_.code-copy-btn]:!hidden [&_pre]:!m-0 [&_pre]:!bg-transparent [&_pre]:!py-3 [&_pre]:!shadow-none">
+    <Code
+      code={contractUse}
+      lang={contractGrammar as never}
+      themes={{ light: 'github-light-default', dark: 'github-dark-default' }}
+      defaultColor={false}
+    />
   </div>
 </div>

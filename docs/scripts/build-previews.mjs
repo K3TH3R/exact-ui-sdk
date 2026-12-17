@@ -33,6 +33,7 @@ if (!existsSync(webJsBuild)) {
 const args = process.argv.slice(2);
 const force = args.includes('--force');
 const noCache = args.includes('--no-cache');
+const restyleOnly = args.includes('--restyle');
 const onlyIdx = args.indexOf('--only');
 const onlySet =
   onlyIdx !== -1 && args[onlyIdx + 1]
@@ -66,18 +67,166 @@ if (!force && existsSync(cachePath)) {
   }
 }
 
-const PREVIEW_BRIDGE = `<script data-exact-preview-bridge>(function(){
+const PREVIEW_SCRIPT = `<!-- exact-preview-bridge-start --><script data-exact-preview-bridge>(function(){
 var apply=function(s){document.documentElement.style.colorScheme=(s==="light"||s==="dark")?s:"light dark";};
 try{var q=new URLSearchParams(location.search).get("scheme");var saved=q||localStorage.getItem("exact-ui-sdk-color-scheme");if(saved)apply(saved);}catch(e){}
 window.addEventListener("message",function(e){if(e.data&&e.data.type==="exact-preview-scheme")apply(e.data.scheme);});
-})();</script>
-<style data-exact-preview-style>html,body{margin:0;padding:0;background:light-dark(oklch(1 0 0),oklch(0.145 0 0));}#exact-root{box-sizing:border-box;min-height:100dvh;}</style>`;
+})();</script><!-- exact-preview-bridge-end -->`;
+
+const PREVIEW_STYLE = `<!-- exact-preview-style-start --><style data-exact-preview-style>
+:root {
+  --pv-bg: light-dark(oklch(1 0 0), oklch(0.145 0 0));
+  --pv-surface: light-dark(oklch(0.985 0 0), oklch(0.195 0 0));
+  --pv-surface-hover: light-dark(oklch(0.95 0 0), oklch(0.25 0 0));
+  --pv-elevated: light-dark(oklch(1 0 0), oklch(0.18 0 0));
+  --pv-fg: light-dark(oklch(0.145 0 0), oklch(0.965 0 0));
+  --pv-muted: light-dark(oklch(0.48 0 0), oklch(0.67 0 0));
+  --pv-border: light-dark(oklch(0.87 0 0), oklch(1 0 0 / 14%));
+  --pv-border-strong: light-dark(oklch(0.78 0 0), oklch(1 0 0 / 22%));
+  --pv-ring: light-dark(oklch(0.58 0.16 255 / 45%), oklch(0.7 0.14 255 / 55%));
+  --pv-primary-bg: light-dark(oklch(0.16 0 0), oklch(0.97 0 0));
+  --pv-primary-fg: light-dark(oklch(0.99 0 0), oklch(0.145 0 0));
+  --pv-primary-hover: light-dark(oklch(0.26 0 0), oklch(0.88 0 0));
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--pv-bg);
+  color: var(--pv-fg);
+  font-family: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+#exact-root {
+  box-sizing: border-box;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 44px 20px 24px;
+}
+#exact-root > * {
+  width: 100%;
+  box-sizing: border-box;
+}
+/* Refined UI SDK-like default buttons (leaves tabs, radios, menu items, switches, options intact) */
+#exact-root button:not([role="tab"]):not([role="radio"]):not([role="switch"]):not([role="checkbox"]):not([role="menuitem"]):not([role="menuitemcheckbox"]):not([role="menuitemradio"]):not([role="option"]):not([role="combobox"]):not([role="slider"]):not([role="spinbutton"]):not([role="gridcell"]):not([role="treeitem"]):not([aria-expanded][aria-controls*="-panel-"]) {
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--pv-border);
+  background: var(--pv-surface);
+  color: var(--pv-fg);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease, transform 80ms ease;
+}
+#exact-root button:not([role="tab"]):not([role="radio"]):not([role="switch"]):not([role="checkbox"]):not([role="menuitem"]):not([role="menuitemcheckbox"]):not([role="menuitemradio"]):not([role="option"]):not([role="combobox"]):not([role="slider"]):not([role="spinbutton"]):not([role="gridcell"]):not([role="treeitem"]):not([aria-expanded][aria-controls*="-panel-"]):hover:not(:disabled):not([aria-disabled="true"]) {
+  background: var(--pv-surface-hover);
+  border-color: var(--pv-border-strong);
+}
+#exact-root button:not([role="tab"]):not([role="radio"]):not([role="switch"]):not([role="checkbox"]):not([role="menuitem"]):not([role="menuitemcheckbox"]):not([role="menuitemradio"]):not([role="option"]):not([role="combobox"]):not([role="slider"]):not([role="spinbutton"]):not([role="gridcell"]):not([role="treeitem"]):not([aria-expanded][aria-controls*="-panel-"]):active:not(:disabled):not([aria-disabled="true"]) {
+  transform: scale(0.98);
+}
+/* Square-rounded icon-only buttons matching UI SDK / shadcn */
+#exact-root button[aria-label]:not([role="tab"]):not([role="radio"]):not([role="switch"]):not([role="checkbox"]):not([role="menuitem"]):not([role="option"]):has(> svg),
+#exact-root button[aria-label]:not([role="tab"]):not([role="radio"]):not([role="switch"]):not([role="checkbox"]):not([role="menuitem"]):not([role="option"]):has(> [aria-hidden="true"]:only-child) {
+  border-radius: 8px !important;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 8px;
+}
+/* Refined modal dialogs & alertdialogs matching UI SDK / shadcn */
+#exact-root dialog[role="dialog"],
+#exact-root dialog[role="alertdialog"] {
+  box-sizing: border-box;
+  padding: 24px !important;
+  border-radius: 12px !important;
+  border: 1px solid var(--pv-border) !important;
+  background: var(--pv-elevated) !important;
+  color: var(--pv-fg) !important;
+  box-shadow: 0 24px 64px oklch(0 0 0 / 50%) !important;
+  min-width: min(380px, calc(100vw - 32px));
+  max-width: min(440px, calc(100vw - 32px));
+}
+#exact-root dialog[role="dialog"]::backdrop,
+#exact-root dialog[role="alertdialog"]::backdrop {
+  background: oklch(0 0 0 / 55%);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+#exact-root dialog [id$="-title"] {
+  font-size: 17px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  margin-bottom: 4px;
+}
+#exact-root dialog [id$="-description"] {
+  font-size: 13.5px !important;
+  line-height: 1.5;
+  color: var(--pv-muted) !important;
+  margin-bottom: 16px;
+}
+/* Primary CTA button inside dialog footers & primary save/confirm actions */
+#exact-root dialog button[data-testid*="save"],
+#exact-root dialog button[data-testid*="confirm"],
+#exact-root button[data-testid*="primary"] {
+  background: var(--pv-primary-bg) !important;
+  color: var(--pv-primary-fg) !important;
+  border-color: transparent !important;
+}
+#exact-root dialog button[data-testid*="save"]:hover:not(:disabled),
+#exact-root dialog button[data-testid*="confirm"]:hover:not(:disabled),
+#exact-root button[data-testid*="primary"]:hover:not(:disabled) {
+  background: var(--pv-primary-hover) !important;
+}
+#exact-root dialog button[data-testid*="delete"],
+#exact-root dialog button[data-testid*="destructive"] {
+  background: light-dark(oklch(0.55 0.22 27), oklch(0.58 0.21 25)) !important;
+  color: oklch(0.99 0 0) !important;
+  border-color: transparent !important;
+}
+/* Refined text fields, textareas, and native selects */
+#exact-root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([autocomplete="one-time-code"]),
+#exact-root textarea,
+#exact-root select {
+  font-family: inherit;
+  font-size: 14px;
+  border-radius: 8px;
+  padding: 7px 12px;
+  background: light-dark(oklch(1 0 0), oklch(0.175 0 0));
+  border: 1px solid var(--pv-border-strong);
+  color: var(--pv-fg);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+#exact-root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([autocomplete="one-time-code"]):focus-visible,
+#exact-root textarea:focus-visible,
+#exact-root select:focus-visible {
+  outline: 2px solid var(--pv-ring);
+  outline-offset: 1px;
+  border-color: light-dark(oklch(0.58 0.16 255), oklch(0.7 0.14 255));
+}
+/* Refined popovers, menus, and tooltips */
+#exact-root [popover] {
+  border-radius: 10px;
+  border-color: var(--pv-border);
+  background: var(--pv-elevated);
+  box-shadow: 0 14px 36px oklch(0 0 0 / 32%);
+}
+</style><!-- exact-preview-style-end -->`;
 
 function computeInputHash(slug, contractSource) {
   const h = createHash('sha256');
-  h.update('v1\0');
+  h.update('v2\0');
   h.update(compat.exact + '\0');
-  h.update(PREVIEW_BRIDGE + '\0');
+  h.update(PREVIEW_SCRIPT + '\0');
+  h.update(PREVIEW_STYLE + '\0');
   h.update(contractSource + '\0');
   // Include referenced root .contract files
   const rootFiles = readdirSync(repoDir).filter((f) => f.endsWith('.contract')).sort();
@@ -102,12 +251,26 @@ function computeInputHash(slug, contractSource) {
 function postProcessHtml(html) {
   let out = html
     .replace(/<base href="\/">\r?\n?/i, '')
-    .replace(/<link rel="manifest" href="\.\/manifest\.json">\r?\n?/i, '');
-  const styleIdx = out.indexOf('<style>');
-  if (styleIdx !== -1) {
-    out = out.slice(0, styleIdx) + PREVIEW_BRIDGE + '\n' + out.slice(styleIdx);
+    .replace(/<link rel="manifest" href="\.\/manifest\.json">\r?\n?/i, '')
+    .replace(/<!-- exact-preview-bridge-start -->[\s\S]*?<!-- exact-preview-bridge-end -->\r?\n?/g, '')
+    .replace(/<!-- exact-preview-style-start -->[\s\S]*?<!-- exact-preview-style-end -->\r?\n?/g, '')
+    .replace(/<script data-exact-preview-bridge>[\s\S]*?<\/script>\r?\n?/g, '')
+    .replace(/<style data-exact-preview-style>[\s\S]*?<\/style>\r?\n?/g, '');
+
+  const firstStyle = out.indexOf('<style>');
+  if (firstStyle !== -1) {
+    out = out.slice(0, firstStyle) + PREVIEW_SCRIPT + '\n' + out.slice(firstStyle);
   } else {
-    out = PREVIEW_BRIDGE + '\n' + out;
+    out = PREVIEW_SCRIPT + '\n' + out;
+  }
+
+  // Inject preview polish stylesheet AFTER Exact's own <style> block so cascade overrides cleanly
+  const lastStyleEnd = out.lastIndexOf('</style>');
+  if (lastStyleEnd !== -1) {
+    const at = lastStyleEnd + '</style>'.length;
+    out = out.slice(0, at) + '\n' + PREVIEW_STYLE + out.slice(at);
+  } else {
+    out = out + '\n' + PREVIEW_STYLE;
   }
   return out;
 }
@@ -233,6 +396,24 @@ const slugs = readdirSync(previewsSrcDir)
 if (!slugs.length) {
   console.error('No matching preview .contract files found.');
   process.exit(1);
+}
+
+if (restyleOnly) {
+  let updated = 0;
+  for (const slug of slugs) {
+    const outPath = join(previewsOutDir, `${slug}.html`);
+    if (!existsSync(outPath)) continue;
+    const html = readFileSync(outPath, 'utf8');
+    writeFileSync(outPath, postProcessHtml(html));
+    const src = readFileSync(join(previewsSrcDir, `${slug}.contract`), 'utf8');
+    cache[slug] = computeInputHash(slug, src);
+    updated += 1;
+  }
+  if (!noCache) {
+    writeFileSync(cachePath, JSON.stringify(cache, null, 2) + '\n');
+  }
+  console.log(`Restyled ${updated} compiled previews in-place.`);
+  process.exit(0);
 }
 
 console.log(`Building ${slugs.length} Exact component previews (jobs=${jobs})...`);

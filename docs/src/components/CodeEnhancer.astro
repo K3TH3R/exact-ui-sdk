@@ -140,22 +140,27 @@
       if (root.dataset.previewBound === 'true') return;
       root.dataset.previewBound = 'true';
 
-      const tabs = root.querySelectorAll<HTMLButtonElement>('[data-preview-tab]');
-      const panels = root.querySelectorAll<HTMLElement>('[data-preview-panel]');
       const resetBtn = root.querySelector<HTMLButtonElement>('[data-preview-reset]');
       const iframe = root.querySelector<HTMLIFrameElement>('iframe[data-exact-preview]');
+      const codeWrap = root.querySelector<HTMLElement>('[data-preview-code-wrap]');
+      const codeFade = root.querySelector<HTMLElement>('[data-preview-code-fade]');
+      const toggleBtn = root.querySelector<HTMLButtonElement>('[data-preview-code-toggle]');
+      const collapseBar = root.querySelector<HTMLElement>('[data-preview-code-collapse-bar]');
+      const collapseBtn = root.querySelector<HTMLButtonElement>('[data-preview-code-collapse]');
 
-      tabs.forEach((tab) => {
-        tab.addEventListener('click', () => {
-          const target = tab.dataset.previewTab;
-          tabs.forEach((t) => {
-            t.setAttribute('aria-selected', t.dataset.previewTab === target ? 'true' : 'false');
-          });
-          panels.forEach((panel) => {
-            panel.hidden = panel.dataset.previewPanel !== target;
-          });
-        });
-      });
+      const setExpanded = (expanded: boolean) => {
+        root.dataset.codeExpanded = expanded ? 'true' : 'false';
+        if (codeWrap) {
+          codeWrap.style.maxHeight = expanded ? '480px' : '112px';
+          codeWrap.style.overflow = expanded ? 'auto' : 'hidden';
+        }
+        if (codeFade) codeFade.hidden = expanded;
+        if (collapseBar) collapseBar.hidden = !expanded;
+        toggleBtn?.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      };
+
+      toggleBtn?.addEventListener('click', () => setExpanded(true));
+      collapseBtn?.addEventListener('click', () => setExpanded(false));
 
       resetBtn?.addEventListener('click', () => {
         if (!iframe) return;

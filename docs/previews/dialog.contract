@@ -2,25 +2,32 @@ use Dialog, DialogClose, DialogTrigger from "@k3th3r/exact-ui-sdk/dialog"
 use Field from "@k3th3r/exact-ui-sdk/field"
 
 component Preview
-  state name = "Coastal walks"
-  state draft = "Coastal walks"
-  action edit(next: string)
-    draft = next
+  state name = "Pedro Duarte"
+  state username = "@peduarte"
+  state draftName = "Pedro Duarte"
+  state draftUsername = "@peduarte"
+  state savedCount = 0
+  action editName(next: string)
+    draftName = next
+  action editUsername(next: string)
+    draftUsername = next
   action save
-    if draft.trim() != ""
-      name = draft.trim()
-      close("rename")
+    if draftName.trim() != "" and draftUsername.trim() != ""
+      name = draftName.trim()
+      username = draftUsername.trim()
+      savedCount = savedCount + 1
+      close("edit-profile")
   action closed
-    draft = name
+    draftName = name
+    draftUsername = username
   view
-    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
-      text "Photo album" color="-exact-secondary-label" font-size=13
-      text name role="status" font="-exact-headline" color="-exact-label"
-      row
-        DialogTrigger(id="rename-trigger", dialog="rename", label="Rename album")
-      Dialog(id="rename", title="Rename album", description="", closeOnOutsidePress=true, onClose=closed)
-        column gap=12
-          Field(id="album", label="Album name", hint="", error=(draft.trim() == "" ? "Enter a name." : ""), value=draft, autocomplete="off", inputMode="text", onInput=edit, onSubmit=save)
-          row gap=8 flex-wrap="wrap"
-            DialogClose(id="rename-cancel", dialog="rename", label="Cancel")
-            button "Save" press=save disabled=(draft.trim() == "")
+    column gap=14 align-items="center" max-width="34rem" margin-inline="auto"
+      DialogTrigger(id="open-profile-dialog", dialog="edit-profile", label="Open Dialog")
+      text (savedCount == 0 ? `${name} (${username})` : `Saved: ${name} (${username})`) role="status" color="-exact-secondary-label" font-size=13
+      Dialog(id="edit-profile", title="Edit profile", description="Make changes to your profile here. Click save when you're done.", closeOnOutsidePress=true, onClose=closed)
+        column gap=14 padding-top=4
+          Field(id="profile-name", label="Name", hint="", error=(draftName.trim() == "" ? "Enter a name." : ""), value=draftName, autocomplete="name", inputMode="text", onInput=editName, onSubmit=save)
+          Field(id="profile-username", label="Username", hint="", error=(draftUsername.trim() == "" ? "Enter a username." : ""), value=draftUsername, autocomplete="username", inputMode="text", onInput=editUsername, onSubmit=save)
+          row gap=8 justify-content="flex-end" padding-top=8
+            DialogClose(id="profile-cancel", dialog="edit-profile", label="Cancel")
+            button "Save changes" testId="profile-save" press=save disabled=(draftName.trim() == "" or draftUsername.trim() == "")

@@ -1,0 +1,96 @@
+---
+import { getCompatRecord, getGapsFor } from '../lib/data';
+import { withBase } from '../lib/url';
+
+export interface Props {
+  module: string;
+  component?: string;
+}
+
+const { module: moduleSlug, component } = Astro.props;
+const compatSlug = component || moduleSlug;
+const record = getCompatRecord({ component: compatSlug });
+const { items: gaps } = getGapsFor({ module: moduleSlug });
+
+const gapCount = record?.counts.gap ?? 0;
+const partialCount = record?.counts.partial ?? 0;
+const coveredCount = record?.counts.covered ?? 0;
+const hasParityGaps = gapCount > 0 || partialCount > 0 || gaps.length > 0;
+const previewItems = gaps.slice(0, 3);
+const remainingItems = gaps.slice(3);
+---
+
+{
+  hasParityGaps && (
+    <aside
+      aria-label="UI SDK parity differences"
+      class="not-prose mt-6 mb-6 border border-s-2 border-frame border-s-[light-dark(oklch(0.68_0.15_70),oklch(0.78_0.14_75))] bg-[light-dark(oklch(0.985_0.012_85),oklch(0.185_0.018_75))]"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-4 py-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-mono text-[11px] font-medium tracking-[0.06em] text-[light-dark(oklch(0.45_0.12_65),oklch(0.84_0.12_78))] uppercase">
+            UI SDK Parity Notice
+          </span>
+          {record && (
+            <span class="font-mono text-[11px] text-muted-foreground">
+              {coveredCount} covered · {partialCount} partial · {gapCount} gap
+              {gapCount === 1 ? '' : 's'}
+            </span>
+          )}
+        </div>
+        <div class="flex items-center gap-3 font-mono text-[11px]">
+          <a
+            href="#platform-parity--known-gaps"
+            class="text-subtle underline decoration-foreground/25 underline-offset-4 hover:text-foreground"
+          >
+            Full breakdown ↓
+          </a>
+          <a
+            href={withBase('/docs/compatibility')}
+            class="text-subtle underline decoration-foreground/25 underline-offset-4 hover:text-foreground"
+          >
+            Matrix
+          </a>
+        </div>
+      </div>
+
+      {gaps.length > 0 ? (
+        <div class="px-4 py-3 text-[13.5px] leading-relaxed text-foreground/85">
+          <p class="mb-2 text-xs font-medium text-subtle">
+            Not implemented yet compared to upstream UI SDK ({gaps.length} documented{' '}
+            {gaps.length === 1 ? 'difference' : 'differences'}):
+          </p>
+          <ul class="m-0 list-disc space-y-1 pl-4">
+            {previewItems.map((item) => (
+              <li>{item}</li>
+            ))}
+          </ul>
+          {remainingItems.length > 0 && (
+            <details class="mt-2.5">
+              <summary class="cursor-pointer font-mono text-[11px] tracking-[0.04em] text-subtle uppercase select-none hover:text-foreground">
+                Show {remainingItems.length} more{' '}
+                {remainingItems.length === 1 ? 'difference' : 'differences'}
+              </summary>
+              <ul class="mt-2 mb-0 list-disc space-y-1 pl-4">
+                {remainingItems.map((item) => (
+                  <li>{item}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      ) : (
+        <p class="m-0 px-4 py-3 text-[13.5px] leading-relaxed text-foreground/85">
+          Some upstream UI SDK edge cases are tracked as partial or platform gaps in{' '}
+          <a
+            href={withBase('/docs/compatibility')}
+            class="underline decoration-foreground/30 underline-offset-4 hover:text-blue"
+          >
+            compatibility.json
+          </a>
+          .
+        </p>
+      )}
+    </aside>
+  )
+}

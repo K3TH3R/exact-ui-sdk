@@ -1,6 +1,7 @@
 ---
 import { getCollection, render, type CollectionEntry } from 'astro:content';
 import ComponentPreview from '../../components/ComponentPreview.astro';
+import ParityNotice from '../../components/ParityNotice.astro';
 import DocsLayout from '../../layouts/DocsLayout.astro';
 import { docIdToPath, docIdToSlug } from '../../lib/url';
 
@@ -35,7 +36,10 @@ const currentPath = docIdToPath(entry.id);
   headings={headings}
 >
   {entry.data.section === 'components' && entry.data.module && (
-    <ComponentPreview slug={entry.data.module} title={entry.data.title} />
+    <>
+      <ParityNotice module={entry.data.module} component={entry.data.component} />
+      <ComponentPreview slug={entry.data.module} title={entry.data.title} />
+    </>
   )}
   <Content />
 </DocsLayout>

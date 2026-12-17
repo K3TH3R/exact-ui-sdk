@@ -22,48 +22,24 @@ const label = title ? `${title} live preview` : `${slug} live preview`;
     <section
       data-component-preview=""
       data-preview-slug={slug}
-      class="not-prose my-8 border border-frame bg-background"
+      data-code-expanded="false"
+      class="not-prose my-7 overflow-hidden border border-frame bg-background"
     >
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-canvas/60 px-3 py-2">
-        <div class="flex items-center gap-2">
-          <div
-            role="tablist"
-            aria-label="Preview view"
-            class="inline-flex items-center border border-frame bg-background p-0.5"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected="true"
-              data-preview-tab="preview"
-              class="h-6 px-2.5 font-mono text-[11px] tracking-[0.04em] uppercase text-subtle transition-colors outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-blue aria-[selected=true]:bg-foreground aria-[selected=true]:text-background"
-            >
-              Preview
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected="false"
-              data-preview-tab="code"
-              class="h-6 px-2.5 font-mono text-[11px] tracking-[0.04em] uppercase text-subtle transition-colors outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-blue aria-[selected=true]:bg-foreground aria-[selected=true]:text-background"
-            >
-              Contract
-            </button>
-          </div>
-          <span class="hidden items-center gap-1.5 font-mono text-[10px] tracking-[0.06em] text-muted-foreground uppercase sm:inline-flex">
+      {/* Live compiled Exact preview stage */}
+      <div class="relative bg-background">
+        <div class="pointer-events-none absolute inset-x-3 top-2.5 z-10 flex items-center justify-between gap-2">
+          <span class="pointer-events-auto inline-flex items-center gap-1.5 border border-border/80 bg-background/90 px-2 py-0.5 font-mono text-[10px] tracking-[0.06em] text-muted-foreground uppercase backdrop-blur-xs">
             <span class="inline-block size-1.5 bg-blue" aria-hidden="true" />
-            Compiled Exact Runtime
+            Exact Live Preview
           </span>
-        </div>
 
-        <div class="flex items-center gap-1.5">
           {preview.built && (
-            <>
+            <div class="pointer-events-auto flex items-center gap-1">
               <button
                 type="button"
                 data-preview-reset=""
                 title="Reset preview state"
-                class="inline-flex h-6 items-center border border-border bg-background px-2 font-mono text-[10px] tracking-[0.05em] text-subtle uppercase transition-colors hover:border-frame hover:text-foreground"
+                class="inline-flex h-6 items-center border border-border/80 bg-background/90 px-2 font-mono text-[10px] tracking-[0.05em] text-subtle uppercase backdrop-blur-xs transition-colors hover:border-frame hover:text-foreground"
               >
                 Reset
               </button>
@@ -72,16 +48,14 @@ const label = title ? `${title} live preview` : `${slug} live preview`;
                 target="_blank"
                 rel="noreferrer"
                 title="Open compiled preview in a new tab"
-                class="inline-flex h-6 items-center border border-border bg-background px-2 font-mono text-[10px] tracking-[0.05em] text-subtle uppercase no-underline transition-colors hover:border-frame hover:text-foreground"
+                class="inline-flex h-6 items-center border border-border/80 bg-background/90 px-2 font-mono text-[10px] tracking-[0.05em] text-subtle uppercase no-underline backdrop-blur-xs transition-colors hover:border-frame hover:text-foreground"
               >
                 Open ↗
               </a>
-            </>
+            </div>
           )}
         </div>
-      </div>
 
-      <div data-preview-panel="preview" class="relative bg-background">
         {preview.built ? (
           <iframe
             data-exact-preview=""
@@ -92,25 +66,58 @@ const label = title ? `${title} live preview` : `${slug} live preview`;
             class="block w-full border-0 bg-background"
           />
         ) : (
-          <div class="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
-            <p class="font-mono text-xs text-muted-foreground uppercase tracking-[0.06em]">
+          <div class="flex flex-col items-center justify-center gap-2 px-6 py-16 text-center">
+            <p class="font-mono text-xs tracking-[0.06em] text-muted-foreground uppercase">
               Preview not compiled in this checkout
             </p>
             <p class="max-w-md text-xs text-subtle">
-              Run <code class="border border-border bg-canvas px-1 py-0.5 font-mono">npm run docs:previews</code> with a pinned Expo Exact checkout to compile interactive previews, or inspect the Contract tab.
+              Run <code class="border border-border bg-canvas px-1 py-0.5 font-mono">npm run docs:previews</code> with a pinned Expo Exact checkout to compile interactive previews.
             </p>
           </div>
         )}
       </div>
 
-      <div data-preview-panel="code" hidden class="border-t-0 bg-background">
-        <div class="max-h-[460px] overflow-auto">
+      {/* Collapsible Shiki-highlighted Contract code drawer (UI SDK / shadcn style) */}
+      <div class="relative border-t border-border/80 bg-canvas/40">
+        <div
+          data-preview-code-wrap=""
+          class="relative max-h-[112px] overflow-hidden transition-[max-height] duration-200 [&_.code-copy-btn]:z-20 [&_pre]:!m-0 [&_pre]:!max-h-none [&_pre]:!shadow-none"
+        >
           <Code
             code={preview.source}
             lang={contractGrammar as never}
             themes={{ light: 'github-light-default', dark: 'github-dark-default' }}
             defaultColor={false}
           />
+          <div
+            data-preview-code-fade=""
+            class="pointer-events-none absolute inset-x-0 bottom-0 flex h-24 items-end justify-center bg-gradient-to-t from-background via-background/85 to-transparent pb-3"
+          >
+            <button
+              type="button"
+              data-preview-code-toggle=""
+              aria-expanded="false"
+              class="pointer-events-auto inline-flex h-8 items-center gap-1.5 border border-frame bg-background px-3.5 font-mono text-[11px] font-medium tracking-[0.04em] text-foreground transition-colors hover:bg-canvas focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-blue"
+            >
+              View Code
+            </button>
+          </div>
+        </div>
+        <div
+          data-preview-code-collapse-bar=""
+          hidden
+          class="flex items-center justify-between border-t border-border/70 bg-canvas/70 px-3 py-1.5"
+        >
+          <span class="font-mono text-[10px] tracking-[0.06em] text-muted-foreground uppercase">
+            docs/previews/{slug}.contract
+          </span>
+          <button
+            type="button"
+            data-preview-code-collapse=""
+            class="inline-flex h-6 items-center border border-border bg-background px-2.5 font-mono text-[10px] tracking-[0.05em] text-subtle uppercase transition-colors hover:border-frame hover:text-foreground"
+          >
+            Hide Code
+          </button>
         </div>
       </div>
     </section>
