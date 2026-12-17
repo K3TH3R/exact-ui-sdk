@@ -1,0 +1,22 @@
+use dateInputEnglishLabels, dateInputFormatWith, timeInputFirstSegmentId from "@k3th3r/exact-ui-sdk/date-input"
+use Label from "@k3th3r/exact-ui-sdk/label"
+use TimeInput from "@k3th3r/exact-ui-sdk/time-input"
+
+component Preview
+  state time = "09:30"
+  derive clock = dateInputFormatWith("mdy", "/", 24, dateInputEnglishLabels())
+
+  action changeTime(next: string, reason: string)
+    time = next
+  action preset(next: string)
+    time = next
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label"
+      Label(id="start-label", control=timeInputFirstSegmentId("start", clock), label="Meeting time", disabled=false)
+      row gap=8 align-items="center" flex-wrap="wrap"
+        TimeInput(id="start", label="Meeting time", value=time, granularity="minute", format=clock, min="", max="", disabled=false, readOnly=false, required=false, direction="ltr", onChange=changeTime)
+        button "Noon" press=preset("12:00")
+        button "3 PM" press=preset("15:00")
+      text "Type a time or adjust each part with ↑ and ↓." color="-exact-secondary-label" font-size=13
+      text (time == "" ? "No time selected" : `Starts at ${time}`) role="status" font-weight=600

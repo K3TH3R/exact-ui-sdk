@@ -1,0 +1,22 @@
+use Autocomplete from "@k3th3r/exact-ui-sdk/autocomplete"
+use ComboboxOption from "@k3th3r/exact-ui-sdk/combobox"
+use ListboxGroup from "@k3th3r/exact-ui-sdk/listbox"
+
+fn option(value: string, label: string, group: string, keywords: string[]): ComboboxOption = ComboboxOption(value=value, label=label, keywords=keywords, disabled=false, group=group)
+fn fruitOptions(): ComboboxOption[] = [option("apple", "Apple", "orchard", ["crisp"]), option("apricot", "Apricot", "orchard", []), option("pear", "Pear", "orchard", []), option("blackberry", "Blackberry", "berries", []), option("blueberry", "Blueberry", "berries", ["bilberry"]), ComboboxOption(value="cherry", label="Cherry (out of season)", keywords=[], disabled=true, group="berries"), option("banana", "Banana", "tropical", []), option("mango", "Mango", "tropical", [])]
+fn fruitGroups(): ListboxGroup[] = [ListboxGroup(value="orchard", label="Orchard"), ListboxGroup(value="berries", label="Berries"), ListboxGroup(value="tropical", label="Tropical")]
+
+component Preview
+  state query = ""
+  state submitted = ""
+  state isOpen = false
+  action edit(next: string)
+    query = next
+  action submit(value: string)
+    submitted = value
+  action opened(open: bool)
+    isOpen = open
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      Autocomplete(id="fruit", label="Search fruits", placeholder="Type e.g. blue, bilberry, or mango…", value=query, options=fruitOptions(), groups=fruitGroups(), filter="contains", autoHighlight=true, inlineComplete=true, openOnFocus=true, submitOnSelect=false, loop=true, disabled=false, readOnly=false, empty="No matching fruits", triggerLabel="Show fruits", clearLabel="Clear", side="bottom", align="start", maxHeight="190px", onChange=edit, onSubmit=submit, onOpenChange=opened)
+      text `Value: ${query == "" ? "(empty)" : query} · Submitted: ${submitted == "" ? "—" : submitted} · List: ${isOpen ? "open" : "closed"}` role="status" color="-exact-secondary-label" font-size=13

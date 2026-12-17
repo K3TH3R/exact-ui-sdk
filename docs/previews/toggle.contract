@@ -1,0 +1,20 @@
+use Toggle, ToggleGroup, ToggleItem from "@k3th3r/exact-ui-sdk/toggle"
+
+component Preview
+  state days = ["Mon", "Wed", "Fri"]
+  state repeat = true
+  derive weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri"].map(day => ToggleItem(value=day, label=day, disabled=false))
+
+  action chooseDays(next: string[])
+    days = next
+  action setRepeat(next: bool)
+    repeat = next
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label"
+      text "Morning reminders" font-weight=600
+      ToggleGroup(id="days", label="Reminder days", value=days, toggles=weekdays, multiple=true, deselectable=true, disabled=false, orientation="horizontal", direction="ltr", loop=true, onValueChange=chooseDays)
+      row
+        Toggle(id="repeat", label="Repeat weekly", pressed=repeat, disabled=false, focusableWhenDisabled=false, onPressedChange=setRepeat)
+      column padding=12 border-radius=8 background-color="-exact-secondary-background"
+        text (days.length == 0 ? "Choose at least one day." : `${repeat ? "Every week" : "This week"} · ${days.join(", ")}`) role="status" color="-exact-secondary-label" font-size=13

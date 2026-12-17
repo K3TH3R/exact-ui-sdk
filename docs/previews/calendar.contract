@@ -1,0 +1,32 @@
+use Calendar, CalendarLabels, RangeCalendar, calendarLabels from "@k3th3r/exact-ui-sdk/calendar"
+use matchWeekdays from "@k3th3r/exact-ui-sdk/date"
+
+fn labels(): CalendarLabels = calendarLabels("Previous month", "Next month", ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])
+
+component Preview
+  state mode = "single"
+  state date = "2026-10-20"
+  state span = ["2026-10-19", "2026-10-23"]
+  state month = "2026-10"
+  state blockWeekends = false
+  derive unavailable = blockWeekends ? [matchWeekdays([0, 6])] : []
+  action pickDate(next: string, reason: string)
+    date = next
+  action pickSpan(next: string[], reason: string)
+    span = next
+  action turnMonth(next: string, reason: string)
+    month = next
+  action toggleMode
+    mode = mode == "single" ? "range" : "single"
+  action toggleWeekends
+    blockWeekends = not blockWeekends
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      row gap=8 flex-wrap="wrap"
+        button (mode == "single" ? "Switch to Range" : "Switch to Single") press=toggleMode
+        button (blockWeekends ? "Allow weekends" : "Block weekends") press=toggleWeekends
+      if mode == "single"
+        Calendar(id="cal", value=date, month=month, today="2026-10-16", min="", max="", unavailable=unavailable, weekStartsOn=0, months=1, pageBy="month", fixedWeeks=false, showOutsideDays=true, disabled=false, readOnly=false, deselectable=true, labels=labels(), direction="ltr", headingLevel=3, onValueChange=pickDate, onMonthChange=turnMonth)
+      else
+        RangeCalendar(id="cal-range", value=span, month=month, today="2026-10-16", min="", max="", unavailable=unavailable, weekStartsOn=0, months=1, pageBy="month", fixedWeeks=false, showOutsideDays=true, disabled=false, readOnly=false, minDays=2, maxDays=10, allowUnavailable=false, labels=labels(), direction="ltr", headingLevel=3, onValueChange=pickSpan, onMonthChange=turnMonth)
+      text (mode == "single" ? `Selected: ${date == "" ? "none" : date} · Month: ${month}` : `Range: ${span.length == 0 ? "none" : span.join(" to ")} · Month: ${month}`) role="status" color="-exact-secondary-label" font-size=13

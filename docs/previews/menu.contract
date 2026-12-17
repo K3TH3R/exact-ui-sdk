@@ -1,0 +1,20 @@
+use Menu, MenuCheckboxItem, MenuItem, MenuSeparator from "@k3th3r/exact-ui-sdk/menu"
+
+component Preview
+  state folder = "Inbox"
+  state starred = false
+  action move(next: string)
+    folder = next
+  action star(next: bool)
+    starred = next
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label"
+      text "Studio booking confirmation" font="-exact-headline"
+      row
+        Menu(id="message", label="Message actions", disabled=false)
+          MenuCheckboxItem(id="star", label="Starred", checked=starred, disabled=false, onChange=star)
+          MenuSeparator()
+          MenuItem(id="archive", menu="message", label="Archive", disabled=(folder == "Archive"), onSelect=move("Archive"))
+          MenuItem(id="inbox", menu="message", label="Move to inbox", disabled=(folder == "Inbox"), onSelect=move("Inbox"))
+      text `Folder: ${folder} · ${starred ? "Starred" : "Unstarred"}` role="status" color="-exact-secondary-label" font-size=13

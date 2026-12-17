@@ -1,0 +1,25 @@
+use Separator from "@k3th3r/exact-ui-sdk/separator"
+
+component Preview
+  state alignment = "Left"
+  state emphasis = "Regular"
+  action align(next: string)
+    alignment = next
+  action toggleEmphasis(next: string)
+    emphasis = emphasis == next ? "Regular" : next
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      column padding=12 gap=10 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-secondary-background"
+        row gap=8 align-items="stretch" flex-wrap="wrap"
+          row role="group" aria-label="Alignment" gap=4
+            button "Left" press=align("Left")
+            button "Center" press=align("Center")
+            button "Right" press=align("Right")
+          Separator(id="preview-sep-v", orientation="vertical", decorative=false)
+          row role="group" aria-label="Formatting" gap=4
+            button "Bold" press=toggleEmphasis("Bold")
+            button "Italic" press=toggleEmphasis("Italic")
+        Separator(id="preview-sep-h", orientation="horizontal", decorative=false)
+        text "Semantic vertical and horizontal separators divide toolbar groups and content sections." color="-exact-label" font-size=13
+        Separator(id="preview-sep-dec", orientation="horizontal", decorative=true)
+        text `Alignment: ${alignment} · Style: ${emphasis}` role="status" color="-exact-secondary-label" font-size=13

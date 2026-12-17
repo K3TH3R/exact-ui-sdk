@@ -1,0 +1,24 @@
+use NumberInput, NumberInputScrubbed from "@k3th3r/exact-ui-sdk/number-input"
+
+fn formatOpt(v: option<number>): string = match v { case some(n) => `${n}`, case none => "empty" }
+
+component Preview
+  state quantity: option<number> = some(4)
+  state budget: option<number> = some(250)
+  state lastCommit = "none"
+  action quantityChanged(next: option<number>)
+    quantity = next
+  action quantityCommitted(next: option<number>)
+    lastCommit = `quantity → ${formatOpt(next)}`
+  action budgetChanged(next: option<number>)
+    budget = next
+  action budgetCommitted(next: option<number>)
+    lastCommit = `budget → ${formatOpt(next)}`
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      row gap=16 flex-wrap="wrap" align-items="flex-end"
+        column flex=1 min-width="11rem"
+          NumberInput(id="preview-qty", label="Quantity", hint="1 to 99 · scroll wheel enabled", error="", value=quantity, min=some(1), max=some(99), step=1, largeStep=10, smallStep=0, format="decimal", wheel=true, disabled=false, readOnly=false, decrementLabel="Decrease quantity", incrementLabel="Increase quantity", decrementDisabled=false, incrementDisabled=false, onChange=quantityChanged, onCommit=quantityCommitted)
+        column flex=1 min-width="12rem"
+          NumberInputScrubbed(id="preview-budget", label="Budget", hint="Steps of $5 · Shift for $50", error="", value=budget, min=some(0), max=some(1000), step=5, largeStep=50, smallStep=1, format="USD", wheel=true, disabled=false, readOnly=false, decrementLabel="Decrease budget", incrementLabel="Increase budget", decrementDisabled=false, incrementDisabled=false, onChange=budgetChanged, onCommit=budgetCommitted, scrubLabel="Drag horizontally to scrub", scrubOrientation="horizontal", pixelsPerStep=4)
+      text `Quantity: ${formatOpt(quantity)} · Budget: ${formatOpt(budget)} · Last commit: ${lastCommit}` role="status" color="-exact-secondary-label" font-size=13

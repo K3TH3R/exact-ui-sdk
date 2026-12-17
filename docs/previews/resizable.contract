@@ -1,0 +1,50 @@
+use CollapsibleResizableHandle, Resizable, ResizableGroup, ResizableHandle, ResizablePanel, ResizablePanelSpec, resizableCollapse, resizableExpand, resizableGroup from "@k3th3r/exact-ui-sdk/resizable"
+
+fn panels(): ResizablePanelSpec[] = [
+  ResizablePanelSpec(id="preview-sidebar", defaultSize="28", minSize="18", maxSize="45", collapsible=true, collapsedSize=""),
+  ResizablePanelSpec(id="preview-editor", defaultSize="", minSize="30", maxSize="", collapsible=false, collapsedSize=""),
+  ResizablePanelSpec(id="preview-inspector", defaultSize="26", minSize="18", maxSize="40", collapsible=false, collapsedSize="")
+]
+
+fn sizesSummary(g: ResizableGroup): string = g.sizes.map(s => `${round(s)}%`).join(" / ")
+
+component Preview
+  state layout = resizableGroup("preview-workspace", panels(), [], "horizontal", "ltr", 2, 10)
+  state lastEvent = "Drag a divider, use arrow keys, or double-click"
+  action measured(next: ResizableGroup)
+    layout = next
+  action changed(next: ResizableGroup, reason: string)
+    layout = next
+    lastEvent = `${sizesSummary(next)} (${reason})`
+  action committed(next: ResizableGroup, reason: string)
+    lastEvent = `Committed ${sizesSummary(next)} (${reason})`
+  action collapseSidebar
+    let next = resizableCollapse(layout, 0)
+    layout = next
+    lastEvent = `Collapsed (${sizesSummary(next)})`
+  action expandSidebar
+    let next = resizableExpand(layout, 0)
+    layout = next
+    lastEvent = `Expanded (${sizesSummary(next)})`
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      column height=200 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 overflow="hidden" background-color="-exact-secondary-background"
+        Resizable(group=layout, onMeasure=measured, onChange=changed)
+          ResizablePanel(group=layout, index=0, label="Sidebar")
+            column padding=12 gap=4
+              text "Sidebar" font-weight=600 color="-exact-label" font-size=14
+              text "Collapsible" color="-exact-secondary-label" font-size=12
+          CollapsibleResizableHandle(group=layout, index=0, label="Resize sidebar", onChange=changed, onCommit=committed)
+          ResizablePanel(group=layout, index=1, label="Editor")
+            column padding=12 gap=4
+              text "Editor" font-weight=600 color="-exact-label" font-size=14
+              text "Min 30%" color="-exact-secondary-label" font-size=12
+          ResizableHandle(group=layout, index=1, label="Resize inspector", onChange=changed, onCommit=committed)
+          ResizablePanel(group=layout, index=2, label="Inspector")
+            column padding=12 gap=4
+              text "Inspector" font-weight=600 color="-exact-label" font-size=14
+              text "Double-click to reset" color="-exact-secondary-label" font-size=12
+      row gap=8 flex-wrap="wrap"
+        button "Collapse sidebar" press=collapseSidebar
+        button "Expand sidebar" press=expandSidebar
+      text `Sizes: ${sizesSummary(layout)} · ${lastEvent}` role="status" color="-exact-secondary-label" font-size=13

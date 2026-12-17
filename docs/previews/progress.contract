@@ -1,0 +1,22 @@
+use Progress, progressStatus from "@k3th3r/exact-ui-sdk/progress"
+
+fn shownValue(v: option<number>): string = match v { case some(n) => `${n}%`, case none => "indeterminate" }
+
+component Preview
+  state value: option<number> = some(40)
+  action stepBy(delta: number)
+    let base = match value { case some(n) => n, case none => 0 }
+    value = some(min(100, max(0, base + delta)))
+  action setIndeterminate
+    value = none
+  action reset
+    value = some(40)
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      Progress(id="preview-progress", label="Uploading bundle", value=value, min=0, max=100, text="", valueLabel="")
+      row gap=8 flex-wrap="wrap"
+        button "-10%" press=stepBy(0 - 10)
+        button "+10%" press=stepBy(10)
+        button "Indeterminate" press=setIndeterminate
+        button "Reset" press=reset
+      text `Status: ${progressStatus(value, 0, 100)} · Value: ${shownValue(value)}` role="status" color="-exact-secondary-label" font-size=13

@@ -1,0 +1,29 @@
+use Combobox, ComboboxOption from "@k3th3r/exact-ui-sdk/combobox"
+use ListboxGroup from "@k3th3r/exact-ui-sdk/listbox"
+
+fn country(value: string, label: string, group: string, keywords: string[]): ComboboxOption = ComboboxOption(value=value, label=label, keywords=keywords, disabled=false, group=group)
+fn countries(): ComboboxOption[] = [country("br", "Brazil", "americas", []), country("ca", "Canada", "americas", []), country("mx", "Mexico", "americas", []), country("fr", "France", "europe", []), country("de", "Germany", "europe", ["deutschland"]), ComboboxOption(value="dk", label="Denmark (unavailable)", keywords=[], disabled=true, group="europe"), country("jp", "Japan", "asia", ["nippon"]), country("kr", "South Korea", "asia", [])]
+fn regions(): ListboxGroup[] = [ListboxGroup(value="americas", label="Americas"), ListboxGroup(value="europe", label="Europe"), ListboxGroup(value="asia", label="Asia")]
+
+component Preview
+  state chosen = ["fr"]
+  state multiple = false
+  state isOpen = false
+  state query = ""
+  action pick(next: string[])
+    chosen = next
+  action queried(text: string)
+    query = text
+  action opened(open: bool)
+    isOpen = open
+  action toggleMultiple
+    multiple = not multiple
+    if not multiple and chosen.length > 1
+      chosen = chosen.slice(0, 1)
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      row gap=8 align-items="center" justify-content="space-between" flex-wrap="wrap"
+        text "Destination" font="-exact-headline" color="-exact-label"
+        button (multiple ? "Mode: Multi-select" : "Mode: Single-select") press=toggleMultiple
+      Combobox(id="country", label="Country", placeholder="Filter countries…", value=chosen, options=countries(), groups=regions(), multiple=multiple, filter="contains", autoHighlight="typing", loop=true, keepQuery=false, maxSelected=0, disabled=false, readOnly=false, direction="ltr", empty="No countries found", triggerLabel="Show countries", clearLabel="Clear", indicator="✓", side="bottom", align="start", maxHeight="190px", onChange=pick, onQueryChange=queried, onOpenChange=opened)
+      text `Selected: ${chosen.length == 0 ? "none" : chosen.join(", ")} · List: ${isOpen ? "open" : "closed"}` role="status" color="-exact-secondary-label" font-size=13

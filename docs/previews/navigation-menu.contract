@@ -1,0 +1,32 @@
+use NavigationMenu, NavigationMenuGroup, NavigationMenuItem, NavigationMenuLink, NavigationMenus, navigationMenuOutside, navigationMenus from "@k3th3r/exact-ui-sdk/navigation-menu"
+
+component Preview
+  state menus = navigationMenus()
+  state current = "Hours"
+  derive exhibits = NavigationMenuLink(label="Exhibitions", href="#exhibitions", description="What’s on view", current=(current == "Exhibitions"))
+  derive events = NavigationMenuLink(label="Events", href="#events", description="Workshops and tours", current=(current == "Events"))
+  derive explore = NavigationMenuItem(value="explore", label="Explore", href="", current=false, disabled=false, links=[exhibits, events])
+  derive hours = NavigationMenuItem(value="hours", label="Hours", href="#hours", current=(current == "Hours"), disabled=false, links=[])
+
+  action changed(next: NavigationMenus)
+    menus = next
+  action pressed
+    menus = navigationMenuOutside(menus, performanceNow())
+  action visit(page: string)
+    current = page
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label" pointerdown=pressed min-height="19rem"
+      NavigationMenuGroup(navigationMenus=menus, onChange=changed)
+      text "City gallery" font="-exact-headline"
+      NavigationMenu(id="gallery", label="Gallery", items=[explore, hours], orientation="horizontal", direction="ltr", delay=100, closeDelay=200, openOnHover=true, closeOnSelect=true, navigationMenus=menus, onChange=changed)
+      column gap=8 padding=16 border-radius=10 background-color="-exact-secondary-background"
+        text "Exhibitions" id="exhibitions" tabindex=-1 focus=visit("Exhibitions") font-weight=(current == "Exhibitions" ? 700 : 400)
+        text "Events" id="events" tabindex=-1 focus=visit("Events") font-weight=(current == "Events" ? 700 : 400)
+        text "Hours" id="hours" tabindex=-1 focus=visit("Hours") font-weight=(current == "Hours" ? 700 : 400)
+      if current == "Exhibitions"
+        text "Now showing · Prints of the Pacific" role="status" color="-exact-secondary-label" font-size=13
+      else if current == "Events"
+        text "Saturday · Linocut workshop at 2 PM" role="status" color="-exact-secondary-label" font-size=13
+      else
+        text "Tuesday to Sunday · 10 AM to 6 PM" role="status" color="-exact-secondary-label" font-size=13

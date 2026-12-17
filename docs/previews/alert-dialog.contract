@@ -1,0 +1,22 @@
+use AlertDialog from "@k3th3r/exact-ui-sdk/alert-dialog"
+use Button from "@k3th3r/exact-ui-sdk/button"
+
+component Preview
+  state status = "Choose an action to open a confirmation dialog."
+  action asked(kind: string)
+    status = `Reviewing: ${kind}…`
+  action confirmed(kind: string)
+    status = `Confirmed: ${kind}`
+  action cancelled(kind: string)
+    status = `Cancelled: ${kind}`
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      column gap=8 padding=16 border="1px solid -exact-separator" border-radius=10 background-color="-exact-secondary-background"
+        text "Project workspace" font="-exact-headline" color="-exact-label"
+        text "Destructive actions require explicit confirmation before continuing." color="-exact-secondary-label" font-size=14
+        row gap=8 flex-wrap="wrap" padding-top=4
+          Button(id="delete-btn", label="Delete project", icon="", command="show-modal", commandfor="delete-project", disabled=false, pending=false, onPress=asked("Delete project"))
+          Button(id="archive-btn", label="Archive project", icon="", command="show-modal", commandfor="archive-project", disabled=false, pending=false, onPress=asked("Archive project"))
+      AlertDialog(id="delete-project", title="Delete this project?", description="All environments, deployments, and logs will be permanently removed. This cannot be undone.", confirmLabel="Delete project", cancelLabel="Cancel", destructive=true, onConfirm=confirmed("Delete project"), onCancel=cancelled("Delete project"))
+      AlertDialog(id="archive-project", title="Archive this project?", description="The workspace becomes read-only until an administrator restores it.", confirmLabel="Archive", cancelLabel="Keep active", destructive=false, onConfirm=confirmed("Archive project"), onCancel=cancelled("Archive project"))
+      text status role="status" color="-exact-secondary-label" font-size=13

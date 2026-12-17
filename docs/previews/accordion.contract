@@ -1,0 +1,29 @@
+use Accordion, AccordionClose, AccordionItem, AccordionState from "@k3th3r/exact-ui-sdk/accordion"
+
+component Preview
+  state open = ["shipping"]
+  state multiple = false
+  derive faq = AccordionState(value=open, multiple=multiple, collapsible=true, disabled=false, keepMounted=false)
+  action change(next: string[])
+    open = next
+  action toggleMode
+    multiple = not multiple
+    if not multiple and open.length > 1
+      open = open.slice(0, 1)
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      row gap=8 align-items="center" justify-content="space-between" flex-wrap="wrap"
+        text "Frequently Asked Questions" font="-exact-headline" color="-exact-label"
+        button (multiple ? "Mode: Multiple" : "Mode: Single") press=toggleMode
+      Accordion(id="faq")
+        AccordionItem(accordion="faq", value="shipping", label="Shipping & delivery", level=3, state=faq, disabled=false, onValueChange=change)
+          text "Orders ship worldwide within 2 business days with tracked courier delivery." color="-exact-secondary-label"
+        AccordionItem(accordion="faq", value="returns", label="Returns & exchanges", level=3, state=faq, disabled=false, onValueChange=change)
+          text "Return any unused item within 30 days for a full refund or instant exchange." color="-exact-secondary-label"
+        AccordionItem(accordion="faq", value="warranty", label="Extended warranty (unavailable)", level=3, state=faq, disabled=true, onValueChange=change)
+          text "Extended coverage details." color="-exact-secondary-label"
+        AccordionItem(accordion="faq", value="support", label="Contact support", level=3, state=faq, disabled=false, onValueChange=change)
+          text "Reach our team Monday through Friday from 09:00 to 18:00 UTC." color="-exact-secondary-label"
+          row
+            AccordionClose(id="support-done", accordion="faq", value="support", label="Close section", state=faq, onValueChange=change)
+      text `Open: ${open.length == 0 ? "none" : open.join(", ")}` role="status" color="-exact-secondary-label" font-size=13

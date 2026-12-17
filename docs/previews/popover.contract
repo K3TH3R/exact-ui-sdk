@@ -1,0 +1,28 @@
+use Popover, PopoverClose from "@k3th3r/exact-ui-sdk/popover"
+
+component Preview
+  state name = "Ada Lovelace"
+  state saved = "Ada Lovelace"
+  state openState = "closed"
+  action edited(next: string)
+    name = next
+  action save
+    saved = name
+    hidePopover("preview-profile-content")
+  action profileChanged(open: bool)
+    openState = open ? "open (Edit profile)" : "closed"
+  action infoChanged(open: bool)
+    openState = open ? "open (Details)" : "closed"
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      row gap=8 flex-wrap="wrap" align-items="center"
+        Popover(id="preview-profile", label="Edit profile", title="Edit profile", description="Changes appear on your public card.", side="bottom", align="start", sideOffset=8, initialFocus="preview-profile-name", disabled=false, onOpenChange=profileChanged)
+          column gap=4
+            text "Display name" id="preview-profile-name-label" color="-exact-label" font-size=13
+            input id="preview-profile-name" aria-labelledby="preview-profile-name-label" value=name input=edited padding="6px 8px" border-width=1 border-style="solid" border-color="-exact-system-gray" border-radius=6 box-sizing="border-box"
+          row gap=8
+            button "Save" press=save
+            PopoverClose(id="preview-profile-close", popover="preview-profile", label="Cancel")
+        Popover(id="preview-info", label="Popover info", title="Light dismiss", description="Press Escape or click outside to close.", side="bottom", align="center", sideOffset=8, initialFocus="", disabled=false, onOpenChange=infoChanged)
+          PopoverClose(id="preview-info-close", popover="preview-info", label="Got it")
+      text `Saved name: ${saved} · Popover: ${openState}` role="status" color="-exact-secondary-label" font-size=13

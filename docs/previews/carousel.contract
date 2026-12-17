@@ -1,0 +1,43 @@
+use Carousel, CarouselChange, CarouselIndicator, CarouselIndicatorGroup, CarouselItem, CarouselNext, CarouselPrevious, CarouselValue, CarouselViewport, carouselValue from "@k3th3r/exact-ui-sdk/carousel"
+
+shape Slide
+  title: string
+  subtitle: string
+  tag: string
+
+fn slides(): Slide[] = [Slide(title="Studio Desk Lamp", subtitle="Warm dimmable LED arc with brushed aluminum base.", tag="Lighting"), Slide(title="Lounge Armchair", subtitle="Solid ash frame paired with woven wool cushions.", tag="Seating"), Slide(title="Modular Bookshelf", subtitle="Tool-free steel uprights with adjustable oak shelves.", tag="Storage"), Slide(title="Handwoven Rug", subtitle="Flat-weave natural jute finished with cotton binding.", tag="Textiles")]
+fn slideAt(i: number): Slide = match slides().at(i) { case some(s) => s, case none => Slide(title="", subtitle="", tag="") }
+
+component Preview
+  state deck: CarouselValue = carouselValue("showcase", 4)
+  state lastReason = "initial"
+  action measured(next: CarouselValue)
+    deck = next
+  action changed(next: CarouselValue, change: CarouselChange)
+    deck = next
+    lastReason = change.reason
+  action played(next: CarouselValue, reason: string)
+    deck = next
+  action settled(page: number)
+    lastReason = `settled on ${page}`
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      Carousel(value=deck, label="Featured furniture")
+        CarouselViewport(value=deck, gap=0, height="150px", onMeasure=measured, onPageChange=changed, onPlayingChange=played, onPageChangeComplete=settled)
+          for n in range(4) key=n
+            CarouselItem(value=deck, index=n, label=slideAt(n).title, basis="100%", onMeasure=measured)
+              column height="150px" padding=16 gap=6 box-sizing="border-box" border="1px solid -exact-separator" border-radius=10 background-color="-exact-secondary-background" justify-content="center"
+                text slideAt(n).tag color="-exact-secondary-label" font-size=12
+                text slideAt(n).title font="-exact-headline" color="-exact-label"
+                text slideAt(n).subtitle color="-exact-secondary-label" font-size=14
+        row gap=8 align-items="center" justify-content="space-between" flex-wrap="wrap" padding-top=8
+          row gap=8
+            CarouselPrevious(id="showcase-prev", label="Previous slide", value=deck, onPageChange=changed, onPlayingChange=played)
+              text "Previous"
+            CarouselNext(id="showcase-next", label="Next slide", value=deck, onPageChange=changed, onPlayingChange=played)
+              text "Next"
+          CarouselIndicatorGroup(value=deck, label="Choose a slide", onPageChange=changed, onPlayingChange=played)
+            for n in range(4) key=n
+              CarouselIndicator(value=deck, page=n + 1, label=`Slide ${n + 1}`, onPageChange=changed, onPlayingChange=played)
+                text `${n + 1}`
+      text `Slide ${deck.page} of 4 · ${lastReason}` role="status" color="-exact-secondary-label" font-size=13

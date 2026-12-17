@@ -1,0 +1,27 @@
+use DialogClose, DialogTrigger from "@k3th3r/exact-ui-sdk/dialog"
+use Drawer from "@k3th3r/exact-ui-sdk/drawer"
+
+component Preview
+  state minutes = 30
+  state draft = 30
+  action adjust(delta: number)
+    draft = draft + delta
+  action apply
+    minutes = draft
+    close("goal")
+  action reset(reason: string)
+    draft = minutes
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      text "Daily reading goal" font="-exact-headline" color="-exact-label"
+      text `${minutes} min per day` color="-exact-secondary-label" role="status"
+      row
+        DialogTrigger(id="goal-trigger", dialog="goal", label="Adjust goal")
+      Drawer(id="goal", title="Reading time", description="Drag down to dismiss without saving.", side="bottom", dismissible=true, closeOnOutsidePress=true, onClose=reset("close"), onDismissAttempt=reset)
+        row gap=12 align-items="center" flex-wrap="wrap"
+          button "−5" aria-label="Subtract five minutes" disabled=(draft <= 5) press=adjust(-5)
+          text `${draft} min` role="status" font="-exact-headline"
+          button "+5" aria-label="Add five minutes" disabled=(draft >= 120) press=adjust(5)
+        row gap=8 flex-wrap="wrap"
+          DialogClose(id="goal-cancel", dialog="goal", label="Cancel")
+          button "Set goal" press=apply

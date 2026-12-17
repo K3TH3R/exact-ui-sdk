@@ -1,0 +1,19 @@
+use RangeSlider, Slider from "@k3th3r/exact-ui-sdk/slider"
+
+component Preview
+  state volume = 60
+  state price = [100, 350]
+  state lastCommit = "Drag a thumb or use Arrow keys"
+  action volumeChanged(next: number)
+    volume = next
+  action volumeCommitted(next: number)
+    lastCommit = `Committed volume: ${next}`
+  action priceChanged(next: number[])
+    price = next
+  action priceCommitted(next: number[])
+    lastCommit = `Committed price: $${next.join(" – $")}`
+  view
+    column padding=20 gap=16 max-width="34rem" margin-inline="auto"
+      Slider(id="preview-volume", label="Volume", hint="Step 1 · Shift+Arrow moves by 10", value=volume, min=0, max=100, step=1, largeStep=10, format="decimal", orientation="horizontal", direction="ltr", disabled=false, readOnly=false, onChange=volumeChanged, onCommit=volumeCommitted)
+      RangeSlider(id="preview-price", label="Price range", hint="Minimum gap of $20 between thumbs", value=price, thumbs=["Minimum price", "Maximum price"], min=0, max=500, step=10, largeStep=50, minStepsBetweenThumbs=2, format="USD", orientation="horizontal", direction="ltr", disabled=false, readOnly=false, onChange=priceChanged, onCommit=priceCommitted)
+      text lastCommit role="status" color="-exact-secondary-label" font-size=13

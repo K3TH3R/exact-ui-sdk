@@ -1,0 +1,27 @@
+use Tree, TreeItem from "@k3th3r/exact-ui-sdk/tree"
+
+fn entry(name: string, level: number): TreeItem = TreeItem(value=name, label=name, level=level, branch=false, disabled=false, href="")
+
+component Preview
+  state expanded = ["Design"]
+  state checked = ["logo.svg", "brief.md"]
+  state selected = ["logo.svg"]
+  state active = "logo.svg"
+  derive files = [entry("Design", 1), entry("logo.svg", 2), entry("cover.png", 2), entry("Writing", 1), entry("intro.md", 2), entry("credits.md", 2), entry("brief.md", 1)]
+
+  action choose(next: string[])
+    selected = next
+  action expand(next: string[])
+    expanded = next
+  action check(next: string[])
+    checked = next
+  action activate(key: string)
+    active = key
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label"
+      text "Project export" font-weight=600
+      text "Check a folder to include all its files." color="-exact-secondary-label" font-size=13
+      column border-width=1 border-style="solid" border-color="-exact-separator" border-radius=10 padding=8
+        Tree(id="project", label="Project files", items=files, mode="single", value=selected, expanded=expanded, checkable=true, checked=checked, checkStrategy="leaf", activation="manual", expandOnPress=true, current="", disabled=false, focusableWhenDisabled=true, direction="ltr", onValueChange=choose, onExpandedChange=expand, onCheckedChange=check, onAction=activate)
+      text `${checked.length} of 5 files included · Active item: ${active}` role="status" color="-exact-secondary-label" font-size=13

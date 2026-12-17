@@ -429,7 +429,30 @@ const exactRequests = {
   })),
 };
 
-// 8. Aggregate meta.json
+// 8. Collect live component previews (docs/previews/*.contract + docs/public/previews/*.html)
+const previewsSrcDir = join(docsDir, 'previews');
+const previewsOutDir = join(docsDir, 'public', 'previews');
+const previewHeightsPath = join(previewsSrcDir, 'heights.json');
+const previewHeights = existsSync(previewHeightsPath)
+  ? JSON.parse(readFileSync(previewHeightsPath, 'utf8'))
+  : {};
+const previews = {};
+if (existsSync(previewsSrcDir)) {
+  for (const file of readdirSync(previewsSrcDir).filter((f) => f.endsWith('.contract')).sort()) {
+    const slug = file.slice(0, -'.contract'.length);
+    const source = readFileSync(join(previewsSrcDir, file), 'utf8').trim();
+    const htmlPath = join(previewsOutDir, `${slug}.html`);
+    const built = existsSync(htmlPath);
+    previews[slug] = {
+      slug,
+      built,
+      height: Number(previewHeights[slug] ?? 320),
+      source,
+    };
+  }
+}
+
+// 9. Aggregate meta.json
 const componentModules = Object.values(api).filter((m) => m.kind === 'component');
 const coreModules = Object.values(api).filter((m) => m.kind === 'core');
 
@@ -453,6 +476,7 @@ const meta = {
     upstreamCases: compatSummary.totals.upstreamCases,
     upstreamHelpers: compatSummary.totals.helpers.total,
     upstreamEntries: compatSummary.totals.entries.total,
+    livePreviews: Object.values(previews).filter((p) => p.built).length,
   },
 };
 
@@ -463,6 +487,7 @@ const outputs = {
   'gaps.json': { byName: gaps, bySlug: gapsBySlug },
   'snippets.json': snippets,
   'exact-requests.json': exactRequests,
+  'previews.json': previews,
 };
 
 mkdirSync(outDir, { recursive: true });

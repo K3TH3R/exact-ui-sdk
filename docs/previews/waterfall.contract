@@ -1,0 +1,33 @@
+use Waterfall, WaterfallAxis, WaterfallHeaderRow, waterfallFormat, waterfallItem, waterfallRange from "@k3th3r/exact-ui-sdk/waterfall"
+
+component Preview
+  state chosen = "app"
+  state opened = ["page", "api"]
+  derive page = waterfallItem("page", "Page", 0, 800, 1)
+  derive css = waterfallItem("css", "style.css", 45, 120, 2)
+  derive app = waterfallItem("app", "app.js", 65, 310, 2)
+  derive image = waterfallItem("image", "hero.jpg", 160, 620, 2)
+  derive api = waterfallItem("api", "API", 380, 420, 1)
+  derive profile = waterfallItem("profile", "Profile", 390, 180, 2)
+  derive feed = waterfallItem("feed", "Feed", 405, 380, 2)
+  derive spans = [page, css, app, image, api, profile, feed]
+  derive columns = "7rem 1fr"
+
+  action choose(next: string)
+    chosen = next
+  action expand(next: string[])
+    opened = next
+  action highlight(key: string, index: number)
+    chosen = key
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label"
+      text "Page load trace" font-weight=600
+      text "Select a request to inspect its timing." color="-exact-secondary-label" font-size=13
+      Waterfall(id="requests", label="Page requests", items=spans, range=[], value=chosen, expanded=opened, format=waterfallFormat(), template=columns, pageSize=0, direction="ltr", onValueChange=choose, onExpandedChange=expand, onHighlight=highlight)
+        WaterfallHeaderRow(template=columns, columns=["Request"], timeline="Elapsed time")
+          WaterfallAxis(range=waterfallRange(spans), maxTicks=3, format=waterfallFormat(), direction="ltr")
+      column padding=12 gap=4 border-radius=8 background-color="-exact-secondary-background" role="status"
+        for span in spans.filter(item => item.value == chosen) key=span.value
+          text span.label font-weight=600
+          text `Started at ${span.start} ms · Took ${span.duration} ms` color="-exact-secondary-label" font-size=13

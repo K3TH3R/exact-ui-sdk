@@ -1,0 +1,20 @@
+use Timeline, TimelineEvent from "@k3th3r/exact-ui-sdk/timeline"
+
+component Preview
+  state step = 1
+  derive placed = TimelineEvent(value="placed", title="Order placed", time="Mon, May 4", description="", status=(step == 0 ? "current" : "complete"), linkLabel="", linkHref="")
+  derive shipped = TimelineEvent(value="shipped", title="In transit", time="Tue, May 5", description="", status=(step == 0 ? "upcoming" : step == 1 ? "current" : "complete"), linkLabel="", linkHref="")
+  derive delivered = TimelineEvent(value="delivered", title="Delivery", time="Wed, May 6", description="", status=(step == 2 ? "current" : "upcoming"), linkLabel="", linkHref="")
+
+  derive update = step == 0 ? "The shop received your order." : step == 1 ? "Your parcel left the warehouse." : "Delivered to the front desk."
+
+  action advance
+    step = (step + 1) % 3
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label"
+      text "Order #1042" font-weight=600
+      Timeline(id="order", label="Delivery progress", events=[placed, shipped, delivered], orientation="vertical", direction="ltr", loop=true)
+      text update role="status" color="-exact-secondary-label" font-size=13
+      row
+        button (step == 2 ? "Start over" : "Next step") press=advance

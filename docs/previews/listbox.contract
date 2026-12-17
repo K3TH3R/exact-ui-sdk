@@ -1,0 +1,20 @@
+use Listbox, ListboxGroup, ListboxOption from "@k3th3r/exact-ui-sdk/listbox"
+
+component Preview
+  state chosen = ["Basil", "Mushrooms"]
+  derive herbs = ["Basil", "Oregano"].map(name => ListboxOption(value=name, label=name, disabled=false, group="herbs"))
+  derive vegetables = ["Peppers", "Mushrooms"].map(name => ListboxOption(value=name, label=name, disabled=false, group="vegetables"))
+  derive groups = [ListboxGroup(value="herbs", label="Herbs"), ListboxGroup(value="vegetables", label="Vegetables")]
+
+  action choose(next: string[])
+    chosen = next
+  action clear
+    chosen = []
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label"
+      row gap=8 align-items="center" justify-content="space-between"
+        text "Pizza toppings" font="-exact-headline"
+        button "Clear" press=clear disabled=(chosen.length == 0)
+      Listbox(id="toppings", label="Pizza toppings", value=chosen, options=herbs.concat(vegetables), groups=groups, multiple=true, activation="manual", orientation="vertical", direction="ltr", loop=true, deselectable=false, virtualFocus=false, disabled=false, indicator="✓", maxHeight="13rem", onChange=choose)
+      text `Selected: ${chosen.length == 0 ? "None" : chosen.join(", ")}` role="status" color="-exact-secondary-label" font-size=13

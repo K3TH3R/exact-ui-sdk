@@ -1,0 +1,19 @@
+use Collapsible, CollapsibleClose from "@k3th3r/exact-ui-sdk/collapsible"
+
+component Preview
+  state open = true
+  action change(next: bool)
+    open = next
+  action toggle
+    open = not open
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      Collapsible(id="shipment", label=(open ? "Hide shipment details" : "Show shipment details"), open=open, disabled=false, keepMounted=false, onOpenChange=change)
+        column gap=8 padding=14 border="1px solid -exact-separator" border-radius=10 background-color="-exact-secondary-background" margin-top=6
+          text "Carrier: Nordic Express · Tracking #NE-48219" font="-exact-headline" color="-exact-label"
+          text "Departed Lisbon fulfillment center on March 3. Estimated arrival within 2 business days." color="-exact-secondary-label" font-size=14
+          row
+            CollapsibleClose(id="shipment-done", collapsible="shipment", label="Collapse panel", onOpenChange=change)
+      row gap=12 align-items="center" flex-wrap="wrap"
+        button "Toggle externally" press=toggle
+        text `Panel state: ${open ? "open" : "closed"}` role="status" color="-exact-secondary-label" font-size=13

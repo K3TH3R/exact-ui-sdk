@@ -1,0 +1,17 @@
+use RadioGroup, RadioOption from "@k3th3r/exact-ui-sdk/radio"
+
+fn planOptions(): RadioOption[] = [
+  RadioOption(value="free", label="Free", description="Personal projects and prototypes.", disabled=false),
+  RadioOption(value="pro", label="Pro", description="Team collaboration and priority builds.", disabled=false),
+  RadioOption(value="team", label="Team (Unavailable)", description="Currently at capacity.", disabled=true),
+  RadioOption(value="enterprise", label="Enterprise", description="Custom limits and dedicated support.", disabled=false)
+]
+
+component Preview
+  state plan = "pro"
+  action changed(next: string)
+    plan = next
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      RadioGroup(id="preview-plan", label="Billing plan", hint="Use Arrow keys or click a label to switch.", value=plan, options=planOptions(), disabled=false, onChange=changed)
+      text `Selected plan: ${plan}` role="status" color="-exact-secondary-label" font-size=13

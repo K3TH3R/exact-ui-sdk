@@ -1,0 +1,43 @@
+use DateInput, DateInputFormat, DateTimeInput, dateInputEnglishLabels, dateInputFirstSegmentId, localeDateInputFormat from "@k3th3r/exact-ui-sdk/date-input"
+use Label from "@k3th3r/exact-ui-sdk/label"
+
+fn inputFormat(): DateInputFormat = localeDateInputFormat(dateInputEnglishLabels())
+
+component Preview
+  state withTime = false
+  state date = "2026-10-20"
+  state dateTime = "2026-10-20T14:30"
+  state lastReason = "initial"
+  action setDate(next: string, reason: string)
+    date = next
+    lastReason = reason
+  action setDateTime(next: string, reason: string)
+    dateTime = next
+    lastReason = reason
+  action toggleMode
+    withTime = not withTime
+  action useToday
+    if withTime
+      dateTime = "2026-10-16T09:00"
+    else
+      date = "2026-10-16"
+    lastReason = "preset"
+  action clear
+    if withTime
+      dateTime = ""
+    else
+      date = ""
+    lastReason = "clear"
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      column gap=6
+        Label(id="event-label", control=dateInputFirstSegmentId("event", inputFormat()), label=(withTime ? "Event date & time" : "Event date"), disabled=false)
+        if withTime
+          DateTimeInput(id="event", label="Event date & time", value=dateTime, granularity="minute", format=inputFormat(), today="2026-10-16", min="", max="", unavailable=[], disabled=false, readOnly=false, required=false, direction="ltr", onChange=setDateTime)
+        else
+          DateInput(id="event", label="Event date", value=date, format=inputFormat(), today="2026-10-16", min="", max="", unavailable=[], disabled=false, readOnly=false, required=false, direction="ltr", onChange=setDate)
+      row gap=8 flex-wrap="wrap"
+        button (withTime ? "Date only" : "Include time") press=toggleMode
+        button "Set today" press=useToday
+        button "Clear" press=clear
+      text `ISO value: ${(withTime ? dateTime : date) == "" ? "(empty)" : (withTime ? dateTime : date)} · ${lastReason}` role="status" color="-exact-secondary-label" font-size=13

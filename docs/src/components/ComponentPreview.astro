@@ -1,0 +1,118 @@
+---
+import { Code } from 'astro:components';
+import contractGrammar from '../grammars/exact-contract.tmLanguage.json';
+import { getPreview } from '../lib/data';
+import { withBase } from '../lib/url';
+
+export interface Props {
+  slug: string;
+  title?: string;
+  height?: number;
+}
+
+const { slug, title, height } = Astro.props;
+const preview = getPreview(slug);
+const previewUrl = withBase(`/previews/${slug}.html`);
+const frameHeight = height ?? preview?.height ?? 320;
+const label = title ? `${title} live preview` : `${slug} live preview`;
+---
+
+{
+  preview && (
+    <section
+      data-component-preview=""
+      data-preview-slug={slug}
+      class="not-prose my-8 border border-frame bg-background"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-canvas/60 px-3 py-2">
+        <div class="flex items-center gap-2">
+          <div
+            role="tablist"
+            aria-label="Preview view"
+            class="inline-flex items-center border border-frame bg-background p-0.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected="true"
+              data-preview-tab="preview"
+              class="h-6 px-2.5 font-mono text-[11px] tracking-[0.04em] uppercase text-subtle transition-colors outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-blue aria-[selected=true]:bg-foreground aria-[selected=true]:text-background"
+            >
+              Preview
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected="false"
+              data-preview-tab="code"
+              class="h-6 px-2.5 font-mono text-[11px] tracking-[0.04em] uppercase text-subtle transition-colors outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-blue aria-[selected=true]:bg-foreground aria-[selected=true]:text-background"
+            >
+              Contract
+            </button>
+          </div>
+          <span class="hidden items-center gap-1.5 font-mono text-[10px] tracking-[0.06em] text-muted-foreground uppercase sm:inline-flex">
+            <span class="inline-block size-1.5 bg-blue" aria-hidden="true" />
+            Compiled Exact Runtime
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          {preview.built && (
+            <>
+              <button
+                type="button"
+                data-preview-reset=""
+                title="Reset preview state"
+                class="inline-flex h-6 items-center border border-border bg-background px-2 font-mono text-[10px] tracking-[0.05em] text-subtle uppercase transition-colors hover:border-frame hover:text-foreground"
+              >
+                Reset
+              </button>
+              <a
+                href={previewUrl}
+                target="_blank"
+                rel="noreferrer"
+                title="Open compiled preview in a new tab"
+                class="inline-flex h-6 items-center border border-border bg-background px-2 font-mono text-[10px] tracking-[0.05em] text-subtle uppercase no-underline transition-colors hover:border-frame hover:text-foreground"
+              >
+                Open ↗
+              </a>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div data-preview-panel="preview" class="relative bg-background">
+        {preview.built ? (
+          <iframe
+            data-exact-preview=""
+            src={previewUrl}
+            title={label}
+            loading="lazy"
+            style={`height: ${frameHeight}px;`}
+            class="block w-full border-0 bg-background"
+          />
+        ) : (
+          <div class="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
+            <p class="font-mono text-xs text-muted-foreground uppercase tracking-[0.06em]">
+              Preview not compiled in this checkout
+            </p>
+            <p class="max-w-md text-xs text-subtle">
+              Run <code class="border border-border bg-canvas px-1 py-0.5 font-mono">npm run docs:previews</code> with a pinned Expo Exact checkout to compile interactive previews, or inspect the Contract tab.
+            </p>
+          </div>
+        )}
+      </div>
+
+      <div data-preview-panel="code" hidden class="border-t-0 bg-background">
+        <div class="max-h-[460px] overflow-auto">
+          <Code
+            code={preview.source}
+            lang={contractGrammar as never}
+            themes={{ light: 'github-light-default', dark: 'github-dark-default' }}
+            defaultColor={false}
+          />
+        </div>
+      </div>
+    </section>
+  )
+}

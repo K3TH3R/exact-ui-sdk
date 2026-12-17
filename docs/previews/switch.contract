@@ -1,0 +1,21 @@
+use Switch from "@k3th3r/exact-ui-sdk/switch"
+
+component Preview
+  state mentions = true
+  state replies = false
+
+  action setMentions(next: bool)
+    mentions = next
+  action setReplies(next: bool)
+    replies = next
+
+  derive summary = mentions and replies ? "Mentions and replies" : mentions ? "Mentions only" : replies ? "Replies only" : "Off"
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label"
+      text "Email notifications" font-weight=600
+      column gap=8 padding=12 border-radius=10 background-color="-exact-secondary-background"
+        Switch(id="mentions", label="Someone mentions me", hint="", error="", checked=mentions, disabled=false, onChange=setMentions)
+        box height=1 background-color="-exact-separator"
+        Switch(id="replies", label="Someone replies to my post", hint="", error="", checked=replies, disabled=false, onChange=setReplies)
+      text summary role="status" color="-exact-secondary-label" font-size=13

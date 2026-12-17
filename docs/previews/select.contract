@@ -1,0 +1,29 @@
+use Select, SelectOption from "@k3th3r/exact-ui-sdk/select"
+
+fn roleOptions(): SelectOption[] = [
+  SelectOption(value="viewer", label="Viewer", disabled=false),
+  SelectOption(value="member", label="Member", disabled=false),
+  SelectOption(value="admin", label="Admin", disabled=false),
+  SelectOption(value="owner", label="Owner", disabled=false),
+  SelectOption(value="billing", label="Billing (Enterprise)", disabled=true)
+]
+
+component Preview
+  state role = ""
+  state error = ""
+  action changed(next: string)
+    role = next
+    error = ""
+  action validate
+    if role == ""
+      error = "Choose a role to continue."
+  action reset
+    role = ""
+    error = ""
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      Select(id="preview-role", label="Workspace role", hint="Owners can manage members and billing.", error=error, placeholder="Choose a role", value=role, options=roleOptions(), disabled=false, onChange=changed)
+      row gap=8 flex-wrap="wrap"
+        button "Validate" press=validate
+        button "Reset" press=reset
+      text `Selected role: ${role == "" ? "none" : role}` role="status" color="-exact-secondary-label" font-size=13

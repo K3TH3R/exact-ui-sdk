@@ -1,0 +1,28 @@
+use OTPInput from "@k3th3r/exact-ui-sdk/otp-input"
+
+component Preview
+  state code = ""
+  state completed = ""
+  state error = ""
+  action changed(next: string)
+    code = next
+    error = ""
+  action finished(next: string)
+    completed = next
+    if next == "000000"
+      error = "Code 000000 is reserved. Try another."
+  action fillSample
+    code = "482910"
+    completed = "482910"
+    error = ""
+  action clear
+    code = ""
+    completed = ""
+    error = ""
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      OTPInput(id="preview-otp", label="Verification code", hint="Type or paste a 6-digit code (try 000000 to see an error).", error=error, value=code, length=6, pattern="digits", disabled=false, onChange=changed, onComplete=finished)
+      row gap=8 flex-wrap="wrap"
+        button "Fill 482910" press=fillSample
+        button "Clear" press=clear
+      text (completed != "" ? `Completed: ${completed}` : `Entered ${code.length} of 6 digits`) role="status" color="-exact-secondary-label" font-size=13

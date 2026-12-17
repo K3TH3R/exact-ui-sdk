@@ -1,0 +1,29 @@
+use ScrollArea, StickyScrollArea from "@k3th3r/exact-ui-sdk/scroll-area"
+
+component Preview
+  state mode: enum<"hover", "scroll", "auto", "always"> = "hover"
+  state messages = 14
+  action setMode(next: enum<"hover", "scroll", "auto", "always">)
+    mode = next
+  action addMessage
+    messages = messages + 1
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      row gap=8 flex-wrap="wrap" align-items="center"
+        button "Hover" aria-pressed=(mode == "hover") press=setMode("hover")
+        button "Scroll" aria-pressed=(mode == "scroll") press=setMode("scroll")
+        button "Auto" aria-pressed=(mode == "auto") press=setMode("auto")
+        button "Always" aria-pressed=(mode == "always") press=setMode("always")
+        button "Add message" press=addMessage
+      row gap=12 align-items="stretch"
+        column flex=1 min-width=0 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 overflow="hidden" background-color="-exact-secondary-background"
+          ScrollArea(id="preview-tags", label="Components", type=mode, height="200px", direction="ltr", hideDelay=600)
+            column padding=8 gap=6
+              for n in range(20) key=n
+                text `Item ${n + 1}` color="-exact-label" font-size=13
+        column flex=1 min-width=0 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 overflow="hidden" background-color="-exact-secondary-background"
+          StickyScrollArea(id="preview-feed", label="Activity feed", type="auto", height="200px", direction="ltr", hideDelay=600, jumpLabel="Jump to latest")
+            column padding=8 gap=6
+              for n in range(messages) key=n
+                text `Message #${n + 1} — synced` color="-exact-label" font-size=13
+      text `Scrollbar type: ${mode} · Feed entries: ${messages}` role="status" color="-exact-secondary-label" font-size=13

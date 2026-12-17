@@ -1,0 +1,21 @@
+use FileInputChange, FileInputDropzone, FileInputFile, FileInputList, FileInputRejection, FileInputTrigger, fileInputRules from "@k3th3r/exact-ui-sdk/file-input"
+
+component Preview
+  state files: FileInputFile[] = []
+  state error = ""
+  derive rules = fileInputRules("image/*,.pdf", true, some(3), some(5000000), none)
+
+  action changed(next: FileInputFile[], change: FileInputChange)
+    files = next
+    error = ""
+  action refused(list: FileInputRejection[], reason: string, together: bool)
+    error = `${list.length} rejected. Check file type, size and count.`
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label"
+      FileInputDropzone(id="zone", label="Attachments", dragLabel="Release to attach", value=files, rules=rules, disabled=false, onChange=changed, onReject=refused)
+        text "Drop images or PDFs here" font="-exact-headline"
+        text "Up to 3 files, 5 MB each" color="-exact-secondary-label" font-size=13
+        FileInputTrigger(id="browse", label="Choose files", value=files, rules=rules, disabled=false, onChange=changed, onReject=refused)
+      text `${files.length} of 3 attached. ${error}` role="status" color="-exact-secondary-label" font-size=13
+      FileInputList(id="attachments", label="Attached files", value=files, trigger="browse", disabled=false, direction="ltr", onChange=changed)

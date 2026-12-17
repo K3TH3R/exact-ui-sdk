@@ -1,0 +1,24 @@
+use Input, InputClear from "@k3th3r/exact-ui-sdk/input"
+use Label from "@k3th3r/exact-ui-sdk/label"
+
+component Preview
+  state query = "Lake"
+  derive albums = ["Lake Como", "Lisbon", "Lake Tahoe", "Kyoto"]
+  derive matches = albums.filter(album => album.toLowerCase().includes(query.trim().toLowerCase()))
+  action edit(next: string)
+    query = next
+  action clear
+    query = ""
+  action submit
+    query = query.trim()
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      Label(id="search-label", control="search", label="Find an album", disabled=false)
+      row gap=8 align-items="center"
+        column flex=1 min-width=0
+          Input(id="search", value=query, type="text", autocomplete="off", inputMode="search", labelledBy="search-label", describedBy="results", invalid=false, disabled=false, readOnly=false, onInput=edit, onSubmit=submit)
+        InputClear(id="clear", control="search", value=query, label="Clear search", disabled=false, readOnly=false, onClear=clear)
+      text `${matches.length} of ${albums.length} albums` id="results" role="status" color="-exact-secondary-label" font-size=13
+      column gap=4
+        for album in matches key=album
+          text album color="-exact-label"

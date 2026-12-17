@@ -1,0 +1,31 @@
+use Toolbar, ToolbarGroup, ToolbarItem from "@k3th3r/exact-ui-sdk/toolbar"
+
+component Preview
+  state formats = ["bold"]
+  state large = false
+  state title = "Field notes"
+  derive styles = ToolbarGroup(value="style", label="Text style", disabled=false, toggles="multiple", deselectable=true)
+  derive bold = ToolbarItem(value="bold", kind="toggle", label="Bold", disabled=false, focusableWhenDisabled=true, pressed=formats.includes("bold"), group="style", href="", text="")
+  derive italic = ToolbarItem(value="italic", kind="toggle", label="Italic", disabled=false, focusableWhenDisabled=true, pressed=formats.includes("italic"), group="style", href="", text="")
+  derive size = ToolbarItem(value="large", kind="toggle", label="Large", disabled=false, focusableWhenDisabled=true, pressed=large, group="", href="", text="")
+  derive field = ToolbarItem(value="title", kind="input", label="Title", disabled=false, focusableWhenDisabled=true, pressed=false, group="", href="", text=title)
+  derive reset = ToolbarItem(value="reset", kind="button", label="Reset", disabled=false, focusableWhenDisabled=true, pressed=false, group="", href="", text="")
+
+  action format(group: string, next: string[])
+    formats = next
+  action resize(item: string, next: bool)
+    large = next
+  action edit(item: string, next: string)
+    title = next
+  action restore(item: string)
+    formats = ["bold"]
+    large = false
+    title = "Field notes"
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label"
+      text "Notebook title" font-weight=600
+      Toolbar(id="editor", label="Edit title", items=[field, bold, italic, size, reset], groups=[styles], orientation="horizontal", direction="ltr", loop=true, disabled=false, onPress=restore, onPressedChange=resize, onValueChange=format, onInput=edit)
+      column padding=16 border-radius=10 background-color="-exact-secondary-background"
+        text (title == "" ? "Untitled" : title) font-weight=(formats.includes("bold") ? 700 : 400) font-style=(formats.includes("italic") ? "italic" : "normal") font-size=(large ? 26 : 18) overflow-wrap="anywhere"
+      text "Use the arrow keys to move between controls." color="-exact-secondary-label" font-size=13

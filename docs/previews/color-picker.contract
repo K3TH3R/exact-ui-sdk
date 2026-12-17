@@ -1,0 +1,26 @@
+use ColorArea, ColorInput, ColorPicker, ColorPickerValue, ColorSlider, ColorSwatch, ColorSwatchItem, ColorSwatches, colorPickerValue from "@k3th3r/exact-ui-sdk/color-picker"
+
+fn presets(): ColorSwatchItem[] = [ColorSwatchItem(value="#ef4444", label="Red"), ColorSwatchItem(value="#f59e0b", label="Amber"), ColorSwatchItem(value="#10b981", label="Emerald"), ColorSwatchItem(value="#3b82f6", label="Blue"), ColorSwatchItem(value="#8b5cf6", label="Violet"), ColorSwatchItem(value="#ec4899", label="Pink")]
+
+component Preview
+  state picker: ColorPickerValue = colorPickerValue("#3b82f6", "hsv", "", false, false, "ltr")
+  state last = "initial"
+  action changed(next: ColorPickerValue, reason: string)
+    picker = next
+    last = reason
+  action moved(next: ColorPickerValue)
+    picker = next
+  action committed(next: ColorPickerValue, reason: string)
+    picker = next
+    last = `committed (${reason})`
+  view
+    column padding=20 gap=12 max-width="24rem" margin-inline="auto"
+      ColorPicker(id="accent", picker=picker, label="Accent color")
+        ColorArea(id="accent-area", picker=picker, x="", y="", label="", onChange=changed, onColorChange=moved, onCommit=committed)
+        ColorSlider(id="accent-hue", picker=picker, channel="hue", orientation="horizontal", label="", onChange=changed, onColorChange=moved, onCommit=committed)
+        ColorSlider(id="accent-alpha", picker=picker, channel="alpha", orientation="horizontal", label="", onChange=changed, onColorChange=moved, onCommit=committed)
+        row gap=8 align-items="center"
+          ColorSwatch(id="accent-swatch", picker=picker, label="")
+          ColorInput(id="accent-input", picker=picker, label="Hex or CSS color", onChange=changed, onColorChange=moved, onCommit=committed)
+        ColorSwatches(id="accent-presets", picker=picker, label="Presets", items=presets(), onChange=changed, onColorChange=moved, onCommit=committed)
+      text `Selected: ${picker.value} · ${last}` role="status" color="-exact-secondary-label" font-size=13

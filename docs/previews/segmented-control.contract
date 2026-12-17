@@ -1,0 +1,22 @@
+use SegmentedControl, SegmentedItem from "@k3th3r/exact-ui-sdk/segmented-control"
+
+fn viewItems(): SegmentedItem[] = [
+  SegmentedItem(value="list", label="List", disabled=false),
+  SegmentedItem(value="grid", label="Grid", disabled=false),
+  SegmentedItem(value="board", label="Board", disabled=true),
+  SegmentedItem(value="calendar", label="Calendar", disabled=false)
+]
+
+fn viewSummary(v: string): string = v == "grid" ? "Card grid with thumbnail previews." : v == "calendar" ? "Schedule view organized by due date." : "Compact rows sorted by recent activity."
+
+component Preview
+  state viewMode = "list"
+  action changed(next: string)
+    viewMode = next
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      SegmentedControl(id="preview-view", label="Layout view", value=viewMode, items=viewItems(), orientation="horizontal", direction="ltr", loop=true, disabled=false, readOnly=false, onValueChange=changed)
+      column padding=12 gap=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-secondary-background"
+        text `Active view: ${viewMode}` font-weight=600 color="-exact-label"
+        text viewSummary(viewMode) color="-exact-secondary-label" font-size=13
+      text `Selected: ${viewMode} · Board is disabled · Use Arrow keys to switch` role="status" color="-exact-secondary-label" font-size=13

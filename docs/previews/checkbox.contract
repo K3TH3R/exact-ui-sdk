@@ -1,0 +1,23 @@
+use Checkbox, CheckboxGroup, CheckboxOption from "@k3th3r/exact-ui-sdk/checkbox"
+
+fn channelOptions(): CheckboxOption[] = [CheckboxOption(value="email", label="Email digests", description="Weekly summary of workspace activity.", disabled=false), CheckboxOption(value="push", label="Push alerts", description="Real-time mentions and direct replies.", disabled=false), CheckboxOption(value="security", label="Security advisories", description="Required for account administrators.", disabled=true)]
+
+component Preview
+  state channels = ["email", "security"]
+  state agreed = false
+  state error = ""
+  action setChannels(next: string[])
+    channels = next
+  action setAgreed(next: bool)
+    agreed = next
+    if next
+      error = ""
+  action save
+    error = agreed ? "" : "Accept the notification policy to save."
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      CheckboxGroup(id="channels", label="Notification channels", hint="", parentLabel="All channels", parentSummary="{count} of {total} enabled", value=channels, options=channelOptions(), disabled=false, onChange=setChannels)
+      Checkbox(id="policy", label="Accept notification policy", hint="You can update preferences anytime.", error=error, checked=agreed, disabled=false, onChange=setAgreed)
+      row gap=12 align-items="center" flex-wrap="wrap"
+        button "Save preferences" press=save
+        text `Active: ${channels.length == 0 ? "none" : channels.join(", ")}` role="status" color="-exact-secondary-label" font-size=13

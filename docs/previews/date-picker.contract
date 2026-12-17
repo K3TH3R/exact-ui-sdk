@@ -1,0 +1,28 @@
+use DatePickerClear, DatePickerLabels, DatePickerPreset, PresetDatePicker, datePickerHint, datePickerLabels, datePickerPreset from "@k3th3r/exact-ui-sdk/date-picker"
+use calendarLabels from "@k3th3r/exact-ui-sdk/calendar"
+use DateInputFormat, dateInputEnglishLabels, localeDateInputFormat from "@k3th3r/exact-ui-sdk/date-input"
+
+fn pickerFormat(): DateInputFormat = localeDateInputFormat(dateInputEnglishLabels())
+fn pickerLabels(): DatePickerLabels = datePickerLabels("Choose date", "to", calendarLabels("Previous month", "Next month", ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]))
+fn presets(): DatePickerPreset[] = [datePickerPreset("Today", ["2026-10-16"]), datePickerPreset("Next week", ["2026-10-23"]), datePickerPreset("Year end", ["2026-12-31"])]
+
+component Preview
+  state value = "2026-10-20"
+  state isOpen = false
+  state lastReason = "initial"
+  action chose(next: string, reason: string)
+    value = next
+    lastReason = reason
+  action turned(next: string, reason: string)
+    lastReason = `month ${next}`
+  action opened(next: bool, reason: string)
+    isOpen = next
+  action cleared
+    value = ""
+    lastReason = "cleared"
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      row gap=8 align-items="flex-end" flex-wrap="wrap"
+        PresetDatePicker(id="due", label="Due date", value=value, presets=presets(), today="2026-10-16", min="", max="", unavailable=[], format=pickerFormat(), hint=datePickerHint(pickerFormat()), weekStartsOn=0, months=1, pageBy="month", fixedWeeks=false, showOutsideDays=true, disabled=false, readOnly=false, closeOnSelect=true, labels=pickerLabels(), direction="ltr", headingLevel=3, side="bottom", align="start", sideOffset=4, onValueChange=chose, onMonthChange=turned, onOpenChange=opened)
+        DatePickerClear(id="due-clear", picker="due", range=false, label="Clear", disabled=(value == ""), onClear=cleared)
+      text `Selected: ${value == "" ? "none" : value} · Popover: ${isOpen ? "open" : "closed"} (${lastReason})` role="status" color="-exact-secondary-label" font-size=13

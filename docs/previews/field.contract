@@ -1,0 +1,22 @@
+use Field from "@k3th3r/exact-ui-sdk/field"
+
+component Preview
+  state name = ""
+  state error = ""
+  state saved = ""
+  action edit(next: string)
+    name = next
+    error = ""
+    saved = ""
+  action submit
+    if name.trim().length < 3
+      error = "The name is too short."
+    else
+      saved = name.trim()
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      Field(id="team", label="Team name", hint="Use at least three characters.", error=error, value=name, autocomplete="off", inputMode="text", onInput=edit, onSubmit=submit)
+      row
+        button "Save name" press=submit
+      if saved != ""
+        text `Saved as ${saved}` role="status" color="-exact-secondary-label" font-size=13

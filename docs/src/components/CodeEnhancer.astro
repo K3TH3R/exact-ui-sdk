@@ -99,6 +99,16 @@
       });
     };
 
+    const syncPreviews = (scheme: string) => {
+      document.querySelectorAll<HTMLIFrameElement>('iframe[data-exact-preview]').forEach((frame) => {
+        try {
+          frame.contentWindow?.postMessage({ type: 'exact-preview-scheme', scheme }, '*');
+        } catch {
+          // ignore cross-origin or unloaded frames
+        }
+      });
+    };
+
     const applyScheme = (scheme: string) => {
       if (!valid.has(scheme)) return;
       document.documentElement.dataset.colorScheme = scheme;
@@ -108,9 +118,14 @@
         // ignore
       }
       syncButtons(scheme);
+      syncPreviews(scheme);
     };
 
-    syncButtons(getStored());
+    const initialScheme = getStored();
+    syncButtons(initialScheme);
+    document.querySelectorAll<HTMLIFrameElement>('iframe[data-exact-preview]').forEach((frame) => {
+      frame.addEventListener('load', () => syncPreviews(getStored()));
+    });
 
     document.querySelectorAll<HTMLButtonElement>('[data-theme-value]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -120,6 +135,39 @@
     });
   }
 
+  function initComponentPreviews() {
+    document.querySelectorAll<HTMLElement>('[data-component-preview]').forEach((root) => {
+      if (root.dataset.previewBound === 'true') return;
+      root.dataset.previewBound = 'true';
+
+      const tabs = root.querySelectorAll<HTMLButtonElement>('[data-preview-tab]');
+      const panels = root.querySelectorAll<HTMLElement>('[data-preview-panel]');
+      const resetBtn = root.querySelector<HTMLButtonElement>('[data-preview-reset]');
+      const iframe = root.querySelector<HTMLIFrameElement>('iframe[data-exact-preview]');
+
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const target = tab.dataset.previewTab;
+          tabs.forEach((t) => {
+            t.setAttribute('aria-selected', t.dataset.previewTab === target ? 'true' : 'false');
+          });
+          panels.forEach((panel) => {
+            panel.hidden = panel.dataset.previewPanel !== target;
+          });
+        });
+      });
+
+      resetBtn?.addEventListener('click', () => {
+        if (!iframe) return;
+        const src = iframe.getAttribute('src');
+        if (src) {
+          iframe.setAttribute('src', src);
+        }
+      });
+    });
+  }
+
   enhanceCodeBlocks();
   initThemeControls();
+  initComponentPreviews();
 </script>

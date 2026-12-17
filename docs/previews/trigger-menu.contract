@@ -1,0 +1,26 @@
+use TriggerMenu, TriggerMenuItem, TriggerRule from "@k3th3r/exact-ui-sdk/trigger-menu"
+
+component Preview
+  state message = ""
+  state selected = ""
+  state query = ""
+  state shown = false
+  derive mention = TriggerRule(char="@", boundary="word", spaces=0, maxLength=50, filter="contains")
+  derive channel = TriggerRule(char="#", boundary="word", spaces=0, maxLength=50, filter="startsWith")
+  derive people = ["Alex Chen", "Maya Park", "Sam Rivera"].map(name => TriggerMenuItem(value=`@${name}`, label=name, keywords=[], disabled=false, group="", trigger="@"))
+  derive channels = ["design", "general", "releases"].map(name => TriggerMenuItem(value=`#${name}`, label=name, keywords=[], disabled=false, group="", trigger="#"))
+
+  action edit(next: string)
+    message = next
+  action pick(value: string)
+    selected = value
+  action search(next: string)
+    query = next
+  action opened(next: bool)
+    shown = next
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label"
+      text "Type @ for a teammate or # for a channel." color="-exact-secondary-label" font-size=13
+      TriggerMenu(id="composer", label="Team message", placeholder="Write a message…", value=message, multiline=true, triggers=[mention, channel], items=people.concat(channels), groups=[], autoHighlight=true, loop=true, empty="No matches", disabled=false, onChange=edit, onSelect=pick, onQueryChange=search, onOpenChange=opened)
+      text (shown ? (query == "" ? "Choose a suggestion" : `Searching for “${query}”`) : selected == "" ? "Use ↑ and ↓ to browse, then Enter to insert." : `Last inserted · ${selected}`) role="status" color="-exact-secondary-label" font-size=13 overflow-wrap="anywhere"

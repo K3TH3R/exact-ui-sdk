@@ -1,0 +1,27 @@
+use Menubar, MenubarGroup, MenubarItem, MenubarMenu from "@k3th3r/exact-ui-sdk/menubar"
+
+component Preview
+  state title = "Field notes"
+  state byline = true
+  state size = "Medium"
+  derive titles = ["Field notes", "Trip report"].map(name => MenubarItem(value=name, kind="item", label=name, disabled=false, checked=false, group=""))
+  derive sizes = ["Small", "Medium", "Large"].map(name => MenubarItem(value=name, kind="radio", label=name, disabled=false, checked=(size == name), group="size"))
+  derive file = MenubarMenu(value="file", label="Open", disabled=false, shortcut="", items=titles)
+  derive viewMenu = MenubarMenu(value="view", label="View", disabled=false, shortcut="", items=[MenubarItem(value="byline", kind="checkbox", label="Show author", disabled=false, checked=byline, group="")])
+  derive typeMenu = MenubarMenu(value="type", label="Text size", disabled=false, shortcut="", items=sizes)
+
+  action choose(item: string)
+    title = item
+  action checked(item: string, on: bool)
+    byline = on
+  action picked(group: string, value: string)
+    size = value
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label"
+      Menubar(id="editor", label="Document", menus=[file, viewMenu, typeMenu], groups=[MenubarGroup(value="size", label="")], orientation="horizontal", direction="ltr", loop=true, disabled=false, onSelect=choose, onCheckedChange=checked, onValueChange=picked)
+      column gap=8 padding=16 border-radius=10 background-color="-exact-secondary-background"
+        text title font-size=(size == "Small" ? 16 : size == "Medium" ? 22 : 28) font-weight=600
+        if byline
+          text "By Robin Hall" color="-exact-secondary-label" font-size=13
+      text `Text size: ${size}` role="status" color="-exact-secondary-label" font-size=13

@@ -1,0 +1,21 @@
+use Label from "@k3th3r/exact-ui-sdk/label"
+use Textarea from "@k3th3r/exact-ui-sdk/textarea"
+
+component Preview
+  state draft = "Please leave the parcel at the front desk."
+  state saved = ""
+
+  action edit(next: string)
+    draft = next
+  action save(value: string)
+    saved = value
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label"
+      Label(id="note-label", control="note", label="Delivery instructions", disabled=false)
+      column border-width=1 border-style="solid" border-color="-exact-system-gray" border-radius=8 padding=8
+        Textarea(id="note", value=draft, rows=2, autoResize=true, minHeight="3rem", maxHeight="6rem", submitShortcut="mod+enter", labelledBy="note-label", describedBy="note-hint", invalid=false, disabled=false, readOnly=false, onInput=edit, onSubmit=save)
+      text "Press Ctrl or ⌘ with Enter to save." id="note-hint" color="-exact-secondary-label" font-size=13
+      row gap=12 flex-wrap="wrap" align-items="center"
+        button "Save note" press=save(draft) disabled=(draft == saved)
+        text `${draft.length} ${draft.length == 1 ? "character" : "characters"} · ${draft == saved ? "Saved" : "Unsaved"}` role="status" color="-exact-secondary-label" font-size=13

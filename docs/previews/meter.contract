@@ -1,0 +1,20 @@
+use Meter from "@k3th3r/exact-ui-sdk/meter"
+
+component Preview
+  state used = 60
+
+  action add
+    used = used + 10
+  action remove
+    used = used - 10
+  action reset
+    used = 60
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label"
+      Meter(id="storage", label="Photo storage", value=used, min=0, max=100, text="", valueLabel=`${used} of 100 GB used`)
+      text `${100 - used} GB available of 100 GB` role="status" color="-exact-secondary-label" font-size=13
+      row gap=8 flex-wrap="wrap"
+        button "Free 10 GB" disabled=(used == 0) press=remove
+        button "Add 10 GB" disabled=(used == 100) press=add
+        button "Reset" disabled=(used == 60) press=reset

@@ -1,0 +1,32 @@
+use Tabs, TabsPanel, TabsTab, tabsSelected from "@k3th3r/exact-ui-sdk/tabs"
+
+fn schedule(): TabsTab[] = [
+  TabsTab(value="Fri", label="Fri 12", disabled=false),
+  TabsTab(value="Sat", label="Sat 13", disabled=false),
+  TabsTab(value="Sun", label="Sun 14", disabled=false)
+]
+
+component Preview
+  state day = "Fri"
+  derive selected = tabsSelected(schedule(), day)
+
+  action choose(next: string)
+    day = next
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label"
+      text "Design weekend" font-weight=600
+      Tabs(id="schedule", label="Schedule by day", value=day, tabs=schedule(), orientation="horizontal", activation="automatic", onChange=choose)
+        TabsPanel(tabs="schedule", value="Fri", selected=selected, tabStop=true)
+          column padding=16 gap=6 background-color="-exact-secondary-background" border-radius=10
+            text "Friday · Opening night" font-weight=600
+            text "6 PM · Gallery tour and artist talks"
+        TabsPanel(tabs="schedule", value="Sat", selected=selected, tabStop=true)
+          column padding=16 gap=6 background-color="-exact-secondary-background" border-radius=10
+            text "Saturday · Open studio" font-weight=600
+            text "10 AM · Screen printing workshop"
+        TabsPanel(tabs="schedule", value="Sun", selected=selected, tabStop=true)
+          column padding=16 gap=6 background-color="-exact-secondary-background" border-radius=10
+            text "Sunday · Print fair" font-weight=600
+            text "11 AM · Meet the local printmakers"
+      text "Use the left and right arrow keys to switch days." color="-exact-secondary-label" font-size=13

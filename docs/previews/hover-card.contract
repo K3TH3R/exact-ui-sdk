@@ -1,0 +1,24 @@
+use HoverCard, HoverCardGroup, HoverCards, hoverCardOutside, hoverCards from "@k3th3r/exact-ui-sdk/hover-card"
+
+component Preview
+  state cards = hoverCards()
+  state following = false
+  action changed(next: HoverCards)
+    cards = next
+  action pressed
+    cards = hoverCardOutside(cards)
+  action toggle
+    following = not following
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" pointerdown=pressed min-height="16rem"
+      HoverCardGroup(hoverCards=cards, onChange=changed)
+      text "Hover over the author or focus the link with Tab." color="-exact-secondary-label" font-size=13
+      column gap=8 padding=16 border-radius=12 background-color="-exact-secondary-background"
+        text "A field guide to coastal birds" font="-exact-headline" color="-exact-label" id="guide"
+        HoverCard(id="maya", label="@maya", href="#guide", hoverCards=cards, side="bottom", align="start", sideOffset=6, delay=250, closeDelay=300, disabled=false, onChange=changed)
+          text "Maya Chen" font="-exact-headline" color="-exact-label"
+          text "Wildlife photographer in Vancouver." color="-exact-secondary-label" font-size=13
+          button id="maya-follow" press=toggle
+            text (following ? "Unfollow" : "Follow")
+        if following
+          text "Following Maya" role="status" color="-exact-secondary-label" font-size=13

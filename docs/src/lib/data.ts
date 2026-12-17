@@ -2,6 +2,14 @@ import apiRaw from '../data/generated/api.json';
 import compatibilityRaw from '../data/generated/compatibility.json';
 import gapsRaw from '../data/generated/gaps.json';
 import metaRaw from '../data/generated/meta.json';
+import previewsRaw from '../data/generated/previews.json';
+
+export interface PreviewEntry {
+  slug: string;
+  built: boolean;
+  height: number;
+  source: string;
+}
 
 export interface ApiProp {
   name: string;
@@ -144,6 +152,12 @@ export const apiData = apiRaw as unknown as Record<string, ApiModule>;
 export const compatibilityData = compatibilityRaw as unknown as CompatibilityData;
 export const gapsData = gapsRaw as unknown as GapsData;
 export const metaData = metaRaw as unknown as MetaData;
+export const previewsData = previewsRaw as unknown as Record<string, PreviewEntry>;
+
+export function getPreview(slug?: string): PreviewEntry | undefined {
+  if (!slug) return undefined;
+  return previewsData[slug];
+}
 
 export function getMeta(): MetaData {
   return metaData;

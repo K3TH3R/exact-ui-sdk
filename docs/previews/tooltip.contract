@@ -1,0 +1,20 @@
+use Tooltip, TooltipGroup, Tooltips, tooltipOutside, tooltips from "@k3th3r/exact-ui-sdk/tooltip"
+
+component Preview
+  state tips = tooltips()
+
+  action tipped(next: Tooltips)
+    tips = next
+  action outside
+    tips = tooltipOutside(tips, performanceNow())
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label" pointerdown=outside min-height="15rem"
+      TooltipGroup(tooltips=tips, onChange=tipped)
+      text "Delivery estimates" font-weight=600
+      text "Hover, focus or tap a shipping method to see its arrival window." color="-exact-secondary-label" font-size=13
+      row gap=8 flex-wrap="wrap"
+        Tooltip(id="standard-tip", trigger="standard", label="Arrives in 3–5 business days", tooltips=tips, side="bottom", delay=350, closeDelay=100, disabled=false, toggleable=true, closeOnPress=true, onChange=tipped)
+          button "Standard" id="standard" aria-describedby="standard-tip"
+        Tooltip(id="express-tip", trigger="express", label="Arrives in 1–2 business days", tooltips=tips, side="bottom", delay=350, closeDelay=100, disabled=false, toggleable=true, closeOnPress=true, onChange=tipped)
+          button "Express" id="express" aria-describedby="express-tip"

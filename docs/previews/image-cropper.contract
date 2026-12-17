@@ -1,0 +1,26 @@
+use ImageCropper, ImageCropperFlip, ImageCropperGrid, ImageCropperRotate, ImageCropperValue, ImageCropperZoom, imageCropperValue from "@k3th3r/exact-ui-sdk/image-cropper"
+
+fn landscape(): string = "data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22900%22%20height%3D%22600%22%20viewBox%3D%220%200%20900%20600%22%3E%3Cpath%20fill%3D%22%23f9c9a1%22%20d%3D%22M0%200H900V600H0Z%22%2F%3E%3Ccircle%20fill%3D%22%23fff5be%22%20cx%3D%22580%22%20cy%3D%22210%22%20r%3D%22118%22%2F%3E%3Cpath%20fill%3D%22%23cb615b%22%20d%3D%22M0%20400L286%20115%20495%20331%20760%20148%20900%20250V600H0Z%22%2F%3E%3Cpath%20fill%3D%22%23674577%22%20d%3D%22M0%20225L450%20427%20660%20265%20900%20404V600H0Z%22%2F%3E%3Cpath%20fill%3D%22%23183f58%22%20d%3D%22M0%20475L370%20314%20590%20439%20900%20285V600H0Z%22%2F%3E%3Cpath%20fill%3D%22%235bbab5%22%20d%3D%22M0%20455H900V600H0Z%22%2F%3E%3Cpath%20stroke%3D%22%23fff5be%22%20stroke-width%3D%2210%22%20d%3D%22M505%20479H655M536%20509H616M554%20540H595%22%2F%3E%3Cpath%20fill%3D%22%23183f58%22%20d%3D%22M0%20501L500%20600H0ZM900%20512L695%20600H900Z%22%2F%3E%3C%2Fsvg%3E"
+
+component Preview
+  state cropper = imageCropperValue(landscape(), 0, 64, 64, 6, "rectangle", false)
+  state saved = ""
+
+  action changed(next: ImageCropperValue, reason: string)
+    cropper = next
+  action committed(now: ImageCropperValue, reason: string)
+    saved = `${now.crop.width} × ${now.crop.height} at (${now.crop.x}, ${now.crop.y})`
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label"
+      text "Drag the crop area or resize it by the handles." color="-exact-secondary-label" font-size=13
+      ImageCropper(id="photo", label="Landscape", cropLabel="", alt="Sunset over mountains and a turquoise lake", value=cropper, width="100%", height="16rem", handles=["nw", "n", "ne", "e", "se", "s", "sw", "w"], handleLabels=[], onChange=changed, onCommit=committed, onLoad=changed)
+        ImageCropperGrid(id="photo", shape="rectangle")
+      row gap=8 align-items="center"
+        text "Zoom" font-size=13
+        ImageCropperZoom(id="zoom", value=cropper, label="Zoom", onChange=changed, onCommit=committed)
+      row gap=8 flex-wrap="wrap"
+        ImageCropperRotate(id="rotate", value=cropper, label="Rotate", onChange=changed, onCommit=committed)
+        ImageCropperFlip(id="flip", value=cropper, direction="horizontal", label="Flip", onChange=changed, onCommit=committed)
+      if saved != ""
+        text `Crop: ${saved}` role="status" color="-exact-secondary-label" font-size=13

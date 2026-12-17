@@ -1,0 +1,27 @@
+use Toast, ToastQueue, ToastRegion, toastAdd, toastDismissAll, toastQueue from "@k3th3r/exact-ui-sdk/toast"
+
+component Preview
+  state toasts = toastQueue(2)
+  state count = 0
+
+  action notify(kind: string, title: string)
+    let next = count + 1
+    count = next
+    toasts = toastAdd(toasts, Toast(id=`notice-${next}`, title=title, description="", type=kind, action=(kind == "error" ? "Retry" : ""), duration=5000, dismissible=true), performanceNow())
+  action changed(next: ToastQueue)
+    toasts = next
+  action retry(id: string, next: ToastQueue)
+    toasts = toastAdd(next, Toast(id=id, title="Upload complete", description="", type="success", action="", duration=5000, dismissible=true), performanceNow())
+  action clear
+    toasts = toastDismissAll(toasts, performanceNow())
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label"
+      text "Upload notifications" font-weight=600
+      row gap=8 flex-wrap="wrap"
+        button "Info" press=notify("info", "Upload started")
+        button "Success" press=notify("success", "Upload complete")
+        button "Error" press=notify("error", "Upload failed")
+        button "Dismiss All" press=clear disabled=(toasts.entries.length == 0)
+      text `${toasts.entries.length} active · Hover to pause dismissal.` color="-exact-secondary-label" font-size=13
+      ToastRegion(id="toasts", label="Upload notifications", dismissLabel="Dismiss", queue=toasts, side="bottom", align="center", shortcut="F6", onChange=changed, onAction=retry)

@@ -1,0 +1,27 @@
+use Button from "@k3th3r/exact-ui-sdk/button"
+
+component Preview
+  state saves = 0
+  state pending = false
+  state disabled = false
+  state status = "Ready"
+  action save
+    pending = true
+    status = "Saving changes…"
+  action settle
+    pending = false
+    saves = saves + 1
+    status = `Saved (${saves})`
+  action rename
+    status = "Opened rename action"
+  action toggleDisabled
+    disabled = not disabled
+  task saving when pending
+    after(900, settle)
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      row gap=8 align-items="center" flex-wrap="wrap"
+        Button(id="save", label="Save changes", icon="", command="", commandfor="", disabled=disabled, pending=pending, onPress=save)
+        Button(id="rename", label="Rename item", icon="symbol:pencil", command="", commandfor="", disabled=disabled, pending=false, onPress=rename)
+        button (disabled ? "Enable buttons" : "Disable buttons") press=toggleDisabled
+      text `Status: ${status} · Busy: ${pending ? "true" : "false"} · Disabled: ${disabled ? "true" : "false"}` role="status" color="-exact-secondary-label" font-size=13

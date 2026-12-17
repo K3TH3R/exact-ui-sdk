@@ -1,0 +1,24 @@
+use Command, CommandItem from "@k3th3r/exact-ui-sdk/command"
+use ListboxGroup from "@k3th3r/exact-ui-sdk/listbox"
+
+fn cmd(value: string, label: string, group: string, shortcut: string, page: string): CommandItem = CommandItem(value=value, label=label, keywords=[], disabled=false, group=group, shortcut=shortcut, page=page)
+fn commands(): CommandItem[] = [cmd("new-doc", "New document", "actions", "Control+N", ""), CommandItem(cmd("emoji", "Insert emoji", "actions", "", ""), keywords=["smiley", "reaction"]), CommandItem(cmd("deploy", "Deploy production", "actions", "", ""), disabled=true), cmd("profile", "Open profile", "settings", "Control+P", ""), cmd("theme", "Change theme…", "settings", "", ""), cmd("theme-light", "Light", "", "", "theme"), cmd("theme-dark", "Dark", "", "", "theme"), cmd("theme-system", "System", "", "", "theme")]
+fn groups(): ListboxGroup[] = [ListboxGroup(value="actions", label="Quick Actions"), ListboxGroup(value="settings", label="Workspace")]
+
+component Preview
+  state lastRan = "—"
+  state pages: string[] = []
+  state query = ""
+  state active = ""
+  action run(value: string)
+    lastRan = value
+  action highlight(value: string)
+    active = value
+  action typed(text: string)
+    query = text
+  action paged(next: string[])
+    pages = next
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      Command(id="palette", label="Command palette", placeholder="Type a command or search (try 'theme' or 'smiley')…", items=commands(), groups=groups(), filter="fuzzy", autoHighlight=true, loop=true, defaultValue="", empty="No matching commands.", direction="ltr", maxHeight="260px", onAction=run, onHighlight=highlight, onQueryChange=typed, onPagesChange=paged)
+      text `Last command: ${lastRan} · Page: ${pages.length == 0 ? "root" : pages.join(" / ")}` role="status" color="-exact-secondary-label" font-size=13

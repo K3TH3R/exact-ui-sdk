@@ -1,0 +1,24 @@
+use TokenInput, tokenInputFormat from "@k3th3r/exact-ui-sdk/token-input"
+
+component Preview
+  state prompt = "Review [@routes.ts](file:src/routes.ts)"
+  state saved = ""
+
+  action edit(next: string, reason: string)
+    prompt = next
+  action addFile(name: string)
+    let token = tokenInputFormat("file", `src/${name}`, name)
+    prompt = prompt == "" ? token : `${prompt} ${token}`
+  action save(value: string)
+    saved = value
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto" color="-exact-label"
+      TokenInput(id="prompt", label="Code review prompt", placeholder="Describe the review", value=prompt, submitShortcut="enter", disabled=false, readOnly=false, onValueChange=edit, onSubmit=save)
+      row gap=8 flex-wrap="wrap"
+        button "+ routes.ts" press=addFile("routes.ts")
+        button "+ links.ts" press=addFile("links.ts")
+      text "Backspace removes a whole file token. Enter saves the prompt." color="-exact-secondary-label" font-size=13
+      column padding=12 gap=6 background-color="-exact-secondary-background" border-radius=8
+        text (prompt == saved ? "Saved value" : "Draft value") role="status" font-weight=600
+        text prompt overflow-wrap="anywhere" font-size=14

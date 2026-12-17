@@ -1,0 +1,28 @@
+use Avatar from "@k3th3r/exact-ui-sdk/avatar"
+
+fn adaPhoto(): string = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiBmaWxsPSIjM2I4MmY2Ii8+PGNpcmNsZSBjeD0iMzIiIGN5PSIyNCIgcj0iMTEiIGZpbGw9IiNlZmY2ZmYiLz48cGF0aCBkPSJNMTIgNThjMy0xMiAxMS0xOCAyMC0xOHMxNyA2IDIwIDE4IiBmaWxsPSIjZWZmNmZmIi8+PC9zdmc+"
+fn gracePhoto(): string = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiBmaWxsPSIjMTBiOTgxIi8+PGNpcmNsZSBjeD0iMzIiIGN5PSIyNCIgcj0iMTEiIGZpbGw9IiNlY2ZkZjUiLz48cGF0aCBkPSJNMTIgNThjMy0xMiAxMS0xOCAyMC0xOHMxNyA2IDIwIDE4IiBmaWxsPSIjZWNmZGY1Ii8+PC9zdmc+"
+
+component Preview
+  state mode = "photo"
+  state status = "loading"
+  derive src = mode == "photo" ? adaPhoto() : mode == "broken" ? "data:image/svg+xml;base64,invalid!" : ""
+  action useMode(next: string)
+    mode = next
+    if next == "none"
+      status = "idle (initials fallback)"
+  action reported(next: string)
+    status = next
+  action ignore(next: string)
+    status = status
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      row gap=16 align-items="center" flex-wrap="wrap"
+        Avatar(id="ada", src=src, alt="Ada Lovelace", fallback="AL", size="3.25rem", onStatus=reported)
+        Avatar(id="grace", src=gracePhoto(), alt="Grace Hopper", fallback="GH", size="2.75rem", onStatus=ignore)
+        Avatar(id="alan", src="", alt="Alan Turing", fallback="AT", size="2.75rem", onStatus=ignore)
+      row gap=8 flex-wrap="wrap"
+        button "Loaded photo" press=useMode("photo")
+        button "Initials only" press=useMode("none")
+        button "Broken source" press=useMode("broken")
+      text `First avatar (${mode}): ${status}` role="status" color="-exact-secondary-label" font-size=13

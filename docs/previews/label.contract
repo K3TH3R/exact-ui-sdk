@@ -1,0 +1,20 @@
+use Label from "@k3th3r/exact-ui-sdk/label"
+
+component Preview
+  state name = "Robin"
+  state focused = false
+
+  action edit(next: string)
+    name = next
+  action entered
+    focused = true
+  action left
+    focused = false
+
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      Label(id="name-label", control="name", label="Preferred name", disabled=false)
+      input id="name" type="text" value=name input=edit focus=entered blur=left
+        aria-labelledby="name-label" aria-describedby="hint" min-width=0 padding=8
+        border-width=1 border-style="solid" border-color="-exact-system-gray" border-radius=6 color="-exact-label" background-color="-exact-secondary-background"
+      text (focused ? "The name field has focus." : "Click the label to focus the field.") id="hint" role="status" color="-exact-secondary-label" font-size=13

@@ -1,0 +1,26 @@
+use Dialog, DialogClose, DialogTrigger from "@k3th3r/exact-ui-sdk/dialog"
+use Field from "@k3th3r/exact-ui-sdk/field"
+
+component Preview
+  state name = "Coastal walks"
+  state draft = "Coastal walks"
+  action edit(next: string)
+    draft = next
+  action save
+    if draft.trim() != ""
+      name = draft.trim()
+      close("rename")
+  action closed
+    draft = name
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      text "Photo album" color="-exact-secondary-label" font-size=13
+      text name role="status" font="-exact-headline" color="-exact-label"
+      row
+        DialogTrigger(id="rename-trigger", dialog="rename", label="Rename album")
+      Dialog(id="rename", title="Rename album", description="", closeOnOutsidePress=true, onClose=closed)
+        column gap=12
+          Field(id="album", label="Album name", hint="", error=(draft.trim() == "" ? "Enter a name." : ""), value=draft, autocomplete="off", inputMode="text", onInput=edit, onSubmit=save)
+          row gap=8 flex-wrap="wrap"
+            DialogClose(id="rename-cancel", dialog="rename", label="Cancel")
+            button "Save" press=save disabled=(draft.trim() == "")

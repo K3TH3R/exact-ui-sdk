@@ -1,0 +1,15 @@
+use Pagination from "@k3th3r/exact-ui-sdk/pagination"
+
+component Preview
+  state page = 4
+  state lastReason = "initial"
+  action changed(next: number, reason: string)
+    page = next
+    lastReason = reason
+  view
+    column padding=20 gap=12 max-width="34rem" margin-inline="auto"
+      column padding=12 gap=4 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-secondary-background"
+        text `Page ${page} of 12` font-weight=600 color="-exact-label"
+        text `Showing items ${(page - 1) * 10 + 1}–${page * 10} of 120` color="-exact-secondary-label" font-size=13
+      Pagination(id="preview-pages", label="Results pages", page=page, pageCount=12, siblings=1, boundaries=1, disabled=false, firstLabel="First page", previousLabel="Previous page", nextLabel="Next page", lastLabel="Last page", onChange=changed)
+      text `Current page: ${page} · Last trigger: ${lastReason}` role="status" color="-exact-secondary-label" font-size=13
