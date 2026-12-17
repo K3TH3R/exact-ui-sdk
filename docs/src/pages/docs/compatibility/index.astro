@@ -17,6 +17,24 @@ const entries = Object.values(compatibilityData.entries).sort((a, b) =>
   a.path.localeCompare(b.path),
 );
 
+function applicableStats(rows: Array<{ counts: { covered: number; partial: number; gap: number } }>) {
+  let covered = 0;
+  let partial = 0;
+  let gap = 0;
+  for (const r of rows) {
+    covered += r.counts.covered;
+    partial += r.counts.partial;
+    gap += r.counts.gap;
+  }
+  const applicable = covered + partial + gap;
+  const fullPct = applicable ? Math.round((covered / applicable) * 100) : 100;
+  const activePct = applicable ? Math.round(((covered + partial) / applicable) * 100) : 100;
+  return { covered, partial, gap, applicable, fullPct, activePct };
+}
+
+const compStats = applicableStats(components);
+const helperStats = applicableStats(helpers);
+
 function statusBadgeClass(status: string): string {
   switch (status) {
     case 'contract':
@@ -122,6 +140,59 @@ const headings = [
         </div>
       </div>
     </section>
+
+    {/* Parity framing callout */}
+    <aside
+      id="how-to-read"
+      aria-label="How parity numbers are counted"
+      class="border border-s-2 border-frame border-s-blue bg-background"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-canvas/50 px-4 py-2.5">
+        <span class="font-mono text-[11px] font-medium tracking-[0.06em] text-foreground uppercase">
+          How to read these parity numbers
+        </span>
+        <span class="font-mono text-[11px] text-subtle">
+          Core helpers: {helperStats.activePct}% covered+partial ({helperStats.fullPct}% full) · Components: {compStats.activePct}% covered+partial ({compStats.fullPct}% full)
+        </span>
+      </div>
+      <div class="grid grid-cols-1 gap-4 px-4 py-4 text-[13.5px] leading-relaxed text-foreground/85 lg:grid-cols-2 lg:gap-6">
+        <div class="space-y-2">
+          <p class="m-0">
+            Every one of the <strong>{components.length} upstream components</strong> and{' '}
+            <strong>{(totals.helpers.contract ?? 0) + (totals.helpers.recipe ?? 0)} of {helpers.length} core helpers</strong>{' '}
+            is implemented and verified against real Chromium and WebKit tests. Because this matrix grades 1:1 against all{' '}
+            <strong>{fmt(totals.upstreamCases)} individual upstream test cases</strong>, red{' '}
+            <span class="font-mono text-xs text-destructive">gap</span> counts include both unbuilt features and intentional Exact Contract differences:
+          </p>
+          <p class="m-0 text-xs text-subtle">
+            <span class="font-mono text-emerald-700 dark:text-emerald-400">cov</span> = verified by Exact tests ·{' '}
+            <span class="font-mono text-amber-700 dark:text-amber-400">part</span> = core behavior verified with a documented edge-case gap ·{' '}
+            <span class="font-mono text-destructive">gap</span> = upstream feature not implemented ·{' '}
+            <span class="font-mono text-muted-foreground">n/a</span> = JS/DOM framework internals.
+          </p>
+        </div>
+        <ul class="m-0 list-disc space-y-1.5 pl-4 text-[13px] text-foreground/80">
+          <li>
+            <strong>Native controls over custom JS widgets:</strong> <code class="font-mono text-xs">Select</code> wraps Exact’s native <code class="font-mono text-xs">&lt;select&gt;</code> for authentic iOS, macOS, Android, and web pickers; use <code class="font-mono text-xs">Combobox</code> or <code class="font-mono text-xs">Listbox</code> for searchable or multi-select lists.
+          </li>
+          <li>
+            <strong>Declarative state over detached JS controllers:</strong> UI SDK’s imperative payload controllers (<code class="font-mono text-xs">createDialogController</code>, etc.) map to caller-owned Contract state instead.
+          </li>
+          <li>
+            <strong>Explicit <code class="font-mono text-xs">Drawer</code> over auto-sheet morphing:</strong> Mobile bottom sheets are composed explicitly via <code class="font-mono text-xs">Drawer</code> / <code class="font-mono text-xs">SnapDrawer</code> rather than auto-transforming <code class="font-mono text-xs">Menu</code>, <code class="font-mono text-xs">Popover</code>, or <code class="font-mono text-xs">Select</code>.
+          </li>
+          <li>
+            <strong>Active parity backlog:</strong> Remaining component features (such as <code class="font-mono text-xs">Menu</code> submenus, non-modal <code class="font-mono text-xs">Dialog</code>, and modal <code class="font-mono text-xs">Popover</code>) are tracked openly on each component page and in{' '}
+            <a
+              href={withBase('/docs/compatibility/exact-requests')}
+              class="text-foreground underline decoration-foreground/30 underline-offset-4 hover:text-blue"
+            >
+              Exact Requests
+            </a>.
+          </li>
+        </ul>
+      </div>
+    </aside>
 
     {/* Interactive Controls */}
     <section id="matrix" class="flex flex-col gap-4" data-compat-dashboard="">
