@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Pre-push verification hook for @k3th3r/exact-ui-sdk.
+# Enable once per clone/worktree: git config core.hooksPath .githooks
+
+# 1. Guard against accidental direct pushes to main or npm-publishing v* tags.
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ] && [ "${ALLOW_MAIN_PUSH:-0}" != "1" ]; then
+    echo "pre-push: blocked direct push to main. Open a PR from a feature branch (or set ALLOW_MAIN_PUSH=1)." >&2
+    exit 1
+  fi
+  if [[ "$remote_ref" == refs/tags/v* ]] && [ "${ALLOW_RELEASE_TAG_PUSH:-0}" != "1" ]; then
+    echo "pre-push: blocked push of release tag ${remote_ref#refs/tags/} (auto-publishes to npm via OIDC). Set ALLOW_RELEASE_TAG_PUSH=1 with owner approval." >&2
+    exit 1
+  fi
+done
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+echo "[pre-push] Running secret scan..."
+npm run secret:check
+
+echo "[pre-push] Running module boundary check..."
+npm run boundary:check
+
+echo "[pre-push] Running catalog & README snippet check..."
+npm run catalog:check
+
+echo "[pre-push] Running docs sync & perfect-docs check..."
+npm run docs:check
+npm run docs:verify
+
+echo "[pre-push] Running Bombadil TypeScript check..."
+npm run bombadil:check
+
+echo "[pre-push] Running tooling unit tests..."
+node --test scripts/bombadil.test.mjs scripts/pbt.test.mjs scripts/check-docs.test.mjs scripts/check-boundaries.test.mjs scripts/check-secrets.test.mjs scripts/build-previews.test.mjs
+
+echo "[pre-push] Running pure-helper property-based tests (test:pbt)..."
+if [ -n "${EXACT:-}" ] || [ -d "$ROOT/.exact/checkout" ]; then
+  npm run test:pbt
+else
+  echo "pre-push: pinned Expo Exact checkout not found (.exact/checkout or EXACT env)." >&2
+  echo "Run 'npm run exact:setup' or pass EXACT=/path/to/exact so 'npm run test:pbt' can run." >&2
+  exit 1
+fi
+
+echo "[pre-push] All checks passed."
