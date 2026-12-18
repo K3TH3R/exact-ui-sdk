@@ -37,7 +37,6 @@ const STATIC_ASTRO_ROUTES = new Set([
   '/docs/agents/llms.txt',
 ]);
 
-const INLINED_APP_CHUNK = /^app-[A-Za-z0-9_-]+\.js$/;
 const UNHASHED_UNUSED_GLUE_FALLBACKS = new Set(['picker-glue.js', 'documents-glue.js']);
 
 function walkFiles(dir, predicate, out = []) {
@@ -371,19 +370,20 @@ function checkPreviewChunks(rootDir, errors) {
     if (!statSync(full).isFile()) continue;
     const isHtml = file.endsWith('.html');
     const raw = readFileSync(full, 'utf8');
+    const inlinedEntry = isHtml ? /\bdata-entry="\.\/(app-[A-Za-z0-9_-]+\.js)"/.exec(raw)?.[1] ?? null : null;
     const cleaned = isHtml ? raw.replace(/\bdata-entry="\.\/app-[^"]+"/g, '') : raw;
     const refs = new Set();
 
     for (const match of cleaned.matchAll(/["'`](\.\/[A-Za-z0-9_./-]+\.(?:m?js|wasm))["'`]/g)) {
       const ref = match[1].slice(2);
-      if (isHtml && (UNHASHED_UNUSED_GLUE_FALLBACKS.has(ref) || INLINED_APP_CHUNK.test(ref))) continue;
+      if (isHtml && (UNHASHED_UNUSED_GLUE_FALLBACKS.has(ref) || ref === inlinedEntry)) continue;
       refs.add(ref);
     }
     for (const match of cleaned.matchAll(
       /\bnew\s+URL\(\s*["'`](?!\/|[A-Za-z][A-Za-z0-9+.-]*:)((?:\.\/)?[A-Za-z0-9_./-]+\.(?:m?js|wasm))["'`]\s*,\s*import\.meta\.url\s*\)/g,
     )) {
       const ref = match[1].replace(/^\.\//, '');
-      if (isHtml && (UNHASHED_UNUSED_GLUE_FALLBACKS.has(ref) || INLINED_APP_CHUNK.test(ref))) continue;
+      if (isHtml && (UNHASHED_UNUSED_GLUE_FALLBACKS.has(ref) || ref === inlinedEntry)) continue;
       refs.add(ref);
     }
 

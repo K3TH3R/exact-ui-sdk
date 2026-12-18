@@ -47,12 +47,13 @@ export function copyPreviewSidecars(distDir, outDir) {
 }
 
 export function extractLocalAssetRefs(text, { isHtml = false } = {}) {
+  const inlinedEntry = isHtml ? /\bdata-entry="\.\/(app-[A-Za-z0-9_-]+\.js)"/.exec(text)?.[1] ?? null : null;
   const cleaned = isHtml ? text.replace(/\bdata-entry="\.\/app-[^"]+"/g, '') : text;
   const refs = new Set();
   // 1. Explicit ./-prefixed local module/wasm strings
   for (const match of cleaned.matchAll(/["'`](\.\/[A-Za-z0-9_./-]+\.(?:m?js|wasm))["'`]/g)) {
     const ref = match[1].slice(2);
-    if (isHtml && (UNHASHED_UNUSED_GLUE_FALLBACKS.has(ref) || INLINED_APP_CHUNK.test(ref))) continue;
+    if (isHtml && (UNHASHED_UNUSED_GLUE_FALLBACKS.has(ref) || ref === inlinedEntry)) continue;
     refs.add(ref);
   }
   // 2. Bare relative filenames in `new URL('sqlite3-worker1.mjs', import.meta.url)`
@@ -60,7 +61,7 @@ export function extractLocalAssetRefs(text, { isHtml = false } = {}) {
     /\bnew\s+URL\(\s*["'`](?!\/|[A-Za-z][A-Za-z0-9+.-]*:)((?:\.\/)?[A-Za-z0-9_./-]+\.(?:m?js|wasm))["'`]\s*,\s*import\.meta\.url\s*\)/g,
   )) {
     const ref = match[1].replace(/^\.\//, '');
-    if (isHtml && (UNHASHED_UNUSED_GLUE_FALLBACKS.has(ref) || INLINED_APP_CHUNK.test(ref))) continue;
+    if (isHtml && (UNHASHED_UNUSED_GLUE_FALLBACKS.has(ref) || ref === inlinedEntry)) continue;
     refs.add(ref);
   }
   return [...refs].sort();

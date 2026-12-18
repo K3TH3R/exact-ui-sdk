@@ -86,9 +86,12 @@ test('findDanglingPreviewChunks bites when glue js, mjs, or wasm sidecar is miss
   }
 });
 
-test('extractLocalAssetRefs handles bare relative new URL(..., import.meta.url) and ignores inlined/unused HTML fallbacks', () => {
-  const html = `<script type="module" data-entry="./app-abc123.js">import("./picker-glue.js");import("./picker-glue-clnnVJ4Y.js");</script>`;
-  assert.deepEqual(extractLocalAssetRefs(html, { isHtml: true }), ['picker-glue-clnnVJ4Y.js']);
+test('extractLocalAssetRefs handles bare relative new URL(..., import.meta.url), exempts only the inlined entry, and catches active app-*.js imports', () => {
+  const html = `<script type="module" data-entry="./app-abc123.js">import("./picker-glue.js");import("./picker-glue-clnnVJ4Y.js");import("./app-other.js");</script>`;
+  assert.deepEqual(extractLocalAssetRefs(html, { isHtml: true }), [
+    'app-other.js',
+    'picker-glue-clnnVJ4Y.js',
+  ]);
 
   const js = `new Worker(new URL("sqlite3-worker1.mjs", import.meta.url), { type: "module" }); new URL('sqlite3.wasm', import.meta.url); new URL("https://example.com/x.js", import.meta.url);`;
   assert.deepEqual(extractLocalAssetRefs(js, { isHtml: false }), ['sqlite3-worker1.mjs', 'sqlite3.wasm']);

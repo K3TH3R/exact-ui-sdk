@@ -145,6 +145,30 @@ test('pre-push commit-range scanning catches historical commit secrets, new bran
     const cleanUpdates = parsePrePushLines(`refs/heads/feat/clean ${cleanHead} refs/heads/feat/clean ${baseSha}\n`);
     const cleanCommits = collectOutgoingCommits(dir, cleanUpdates, { remoteName: 'origin' });
     assert.deepEqual(scanCommitsForSecrets(dir, cleanCommits), []);
+
+    // 4. Fail closed when git blob read throws (e.g. ENOBUFS), and still catch forbidden filenames first.
+    const enobufs = Object.assign(new Error('stdout maxBuffer length exceeded'), { code: 'ENOBUFS' });
+    const failClosed = scanCommitsForSecrets(dir, cleanCommits, {
+      readBlob: () => {
+        throw enobufs;
+      },
+    });
+    assert.equal(failClosed.length, 1);
+    assert.equal(failClosed[0].file, 'clean.mjs');
+    assert.equal(failClosed[0].rule, 'blob-read-error');
+
+    git(dir, 'checkout', '-b', 'feat/pem-fail', baseSha);
+    writeFileSync(join(dir, 'cert.pem'), 'placeholder\n');
+    git(dir, 'add', 'cert.pem');
+    git(dir, 'commit', '-m', 'add pem');
+    const pemHead = git(dir, 'rev-parse', 'HEAD');
+    const pemFindings = scanCommitsForSecrets(dir, [pemHead], {
+      readBlob: () => {
+        throw enobufs;
+      },
+    });
+    assert.ok(pemFindings.some((f) => f.file === 'cert.pem' && f.rule === 'forbidden-secret-file'));
+    assert.ok(pemFindings.some((f) => f.file === 'cert.pem' && f.rule === 'blob-read-error'));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

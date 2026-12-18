@@ -120,16 +120,21 @@ test('checkDocs bites on broken internal cross-links, broken anchors, and missin
   }
 });
 
-test('checkDocs bites on dangling preview chunk (including bare-relative new URL worker) in docs/public/previews', () => {
+test('checkDocs bites on dangling preview chunk (including bare-relative new URL worker and active app-other.js) in docs/public/previews', () => {
   const dir = makeValidFixture();
   try {
     rmSync(join(dir, 'docs', 'public', 'previews', 'picker-glue-xyz.js'));
+    writeFileSync(
+      join(dir, 'docs', 'public', 'previews', 'button.html'),
+      '<script type="module" data-entry="./app-abc123.js">import("./picker-glue-xyz.js");import("./app-other.js");</script>',
+    );
     writeFileSync(
       join(dir, 'docs', 'public', 'previews', 'sqlite3.mjs'),
       `export default () => new Worker(new URL('sqlite3-worker1.mjs', import.meta.url), { type: 'module' });`,
     );
     const errors = checkDocs(dir);
     assert.ok(errors.some((e) => e.includes('picker-glue-xyz.js') && e.includes('dangling')));
+    assert.ok(errors.some((e) => e.includes('app-other.js') && e.includes('dangling')));
     assert.ok(errors.some((e) => e.includes('sqlite3-worker1.mjs') && e.includes('dangling')));
   } finally {
     rmSync(dir, { recursive: true, force: true });

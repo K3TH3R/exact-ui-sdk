@@ -90,10 +90,10 @@ export function scanTextForSecrets(text, relPath, { includeFilenameCheck = true 
   return findings;
 }
 
-export function scanBufferForSecrets(buf, relPath) {
+export function scanBufferForSecrets(buf, relPath, { includeFilenameCheck = true } = {}) {
   const findings = [];
   // Always check forbidden filenames BEFORE skipping binary extensions or NUL bytes.
-  if (hasForbiddenFilename(relPath)) {
+  if (includeFilenameCheck && hasForbiddenFilename(relPath)) {
     findings.push({ file: relPath, line: 1, rule: 'forbidden-secret-file' });
   }
   if (BINARY_EXT.test(relPath) || buf.includes(0)) {
@@ -186,10 +186,22 @@ export function collectOutgoingCommits(rootDir, refUpdates, { remoteName = 'orig
 
 export function listCommitModifiedPaths(rootDir, commitSha) {
   // `-m` diffs merge commits against every parent so secrets introduced during merges are caught;
-  // `--root` handles initial commits; `-z` handles arbitrary filenames safely.
+  // `--diff-filter=d` excludes deleted paths; `--root` handles initial commits; `-z` handles arbitrary filenames safely.
   const raw = execFileSync(
     'git',
-    ['-C', rootDir, 'diff-tree', '--no-commit-id', '--name-status', '-r', '-m', '--root', '-z', commitSha],
+    [
+      '-C',
+      rootDir,
+      'diff-tree',
+      '--no-commit-id',
+      '--name-status',
+      '--diff-filter=d',
+      '-r',
+      '-m',
+      '--root',
+      '-z',
+      commitSha,
+    ],
     { encoding: 'utf8', maxBuffer: 1 << 26 },
   );
   const tokens = raw.split('\0');
@@ -215,21 +227,57 @@ export function listCommitModifiedPaths(rootDir, commitSha) {
   return [...paths].sort();
 }
 
-export function scanCommitsForSecrets(rootDir, commits) {
+function commitObjectType(rootDir, commitSha, relPath) {
+  try {
+    return execFileSync('git', ['-C', rootDir, 'cat-file', '-t', `${commitSha}:${relPath}`], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return null;
+  }
+}
+
+function defaultReadCommitBlob(rootDir, commitSha, relPath) {
+  return execFileSync('git', ['-C', rootDir, 'show', `${commitSha}:${relPath}`], {
+    maxBuffer: 1 << 26,
+  });
+}
+
+export function scanCommitsForSecrets(rootDir, commits, { readBlob = defaultReadCommitBlob } = {}) {
   const findings = [];
   for (const commit of commits) {
     const paths = listCommitModifiedPaths(rootDir, commit);
     for (const relPath of paths) {
+      // Distinguish genuinely absent/deleted paths (e.g. deleted on one merge parent) or submodules cleanly.
+      const objType = commitObjectType(rootDir, commit, relPath);
+      if (objType === null || objType !== 'blob') continue;
+
+      // Always check forbidden filenames BEFORE reading the blob so oversized keystores/certs still bite.
+      const forbidden = hasForbiddenFilename(relPath);
+      if (forbidden) {
+        findings.push({ commit, file: relPath, line: 1, rule: 'forbidden-secret-file' });
+        if (BINARY_EXT.test(relPath)) continue;
+      }
+
+      if (BINARY_EXT.test(relPath)) continue;
+
       let buf;
       try {
-        buf = execFileSync('git', ['-C', rootDir, 'show', `${commit}:${relPath}`], {
-          maxBuffer: 1 << 26,
+        buf = readBlob(rootDir, commit, relPath);
+      } catch (err) {
+        // Fail closed on blob read failures (e.g. ENOBUFS or non-zero git exit) instead of swallowing.
+        findings.push({
+          commit,
+          file: relPath,
+          line: 1,
+          rule: 'blob-read-error',
+          detail: err?.code || err?.message || String(err),
         });
-      } catch {
-        // Path was deleted along another merge parent; skip missing blob.
         continue;
       }
-      for (const finding of scanBufferForSecrets(buf, relPath)) {
+
+      for (const finding of scanBufferForSecrets(buf, relPath, { includeFilenameCheck: false })) {
         findings.push({ commit, ...finding });
       }
     }
