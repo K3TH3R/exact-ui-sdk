@@ -63,12 +63,17 @@ jobs:
             .exact/checkout/target
             ~/.cargo/registry
             ~/.cargo/git
+            ~/.cache/exact/binaryen
+            ~/.cache/ms-playwright
           key: ${{ runner.os }}-bombadil-exact-${{ hashFiles('compatibility.json', 'scripts/bombadil-pin.mjs') }}
           restore-keys: |
             ${{ runner.os }}-bombadil-exact-
 
       - name: Setup pinned Expo Exact checkout
         run: npm run exact:setup
+
+      - name: Setup Exact web toolchain (Rust, wasm-bindgen, Binaryen, Chromium)
+        run: bun .exact/checkout/scripts/exact.mjs setup --platform web
 
       - name: Ensure pinned Bombadil binary
         run: node scripts/bombadil-pin.mjs fetch
@@ -92,6 +97,13 @@ jobs:
             ARGS+=(--time "${{ inputs.time }}")
           fi
           bun scripts/fuzz-ui.mjs "${ARGS[@]}"
+
+      - name: Build and fuzz Astro docs site
+        if: ${{ inputs.fixture == '' }}
+        run: |
+          npm --prefix docs ci
+          DOCS_SITE_URL=http://127.0.0.1 DOCS_BASE_PATH=/ npm run docs:build
+          bun scripts/fuzz-ui.mjs --docs --time "${{ inputs.time || '20s' }}"
 
       - name: Upload Bombadil evidence and traces
         if: always()

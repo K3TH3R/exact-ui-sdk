@@ -56,6 +56,12 @@ test('parseArgs defaults to pilot suite and validates flags', () => {
   assert.equal(custom.viewportMode, 'desktop');
   assert.equal(custom.shrinkOnViolation, false);
 
+  const docsOpts = parseArgs(['--docs', '--time', '10s', '--viewport', 'desktop']);
+  assert.equal(docsOpts.docsMode, true);
+  assert.equal(docsOpts.suite, null);
+  assert.equal(docsOpts.desktopTime, '10s');
+  assert.ok(existsSync(join(ROOT, 'scripts/bombadil/specs/docs.ts')), 'missing docs Bombadil spec');
+
   assert.throws(() => parseArgs(['--time', 'forever']), /expects a duration/);
   assert.throws(() => parseArgs(['--viewport', 'tablet']), /expects 'desktop'/);
   assert.throws(() => parseArgs(['--bogus']), /unknown argument/);

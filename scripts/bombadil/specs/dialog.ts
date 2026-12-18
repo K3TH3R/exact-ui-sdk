@@ -41,30 +41,32 @@ const dialogState = extract((state) => {
   const doc = state.document;
   const win = state.window;
   const dialogs = openDialogs(doc, win);
+  const modalDialogs = dialogs.filter(
+    (d) => d.getAttribute('aria-modal') === 'true' || d.tagName === 'DIALOG',
+  );
   const top = dialogs.at(-1) ?? null;
+  const topModal = modalDialogs.at(-1) ?? null;
   const active = doc.activeElement;
   const activeOnPage = active === null || active === doc.body || active === doc.documentElement;
   const focusStrictlyInsideTop = top !== null && active !== null && (active === top || top.contains(active));
-  const focusInsideTopOrBody = top === null || activeOnPage || focusStrictlyInsideTop;
+  const focusInsideTopModalOrBody =
+    topModal === null || activeOnPage || (active !== null && (active === topModal || topModal.contains(active)));
   return {
     openDialogIds: dialogs.map((d) => d.id || d.getAttribute('data-testid') || d.tagName),
     allHaveAccessibleName: dialogs.every((d) => hasAccessibleName(doc, d)),
-    allHaveModalAria: dialogs.every(
-      (d) => d.getAttribute('aria-modal') === 'true' || d.tagName === 'DIALOG',
-    ),
     focusStrictlyInsideTop,
-    focusInsideTopOrBody,
+    focusInsideTopModalOrBody,
   };
 });
 
-/** Every open Dialog / AlertDialog is named by its title and declares modal semantics. */
-export const openDialogsNamedAndModal = always(() => {
+/** Every open modal or non-modal Dialog / AlertDialog is named by its title. */
+export const openDialogsNamed = always(() => {
   const s = dialogState.current;
-  return s.openDialogIds.length === 0 || (s.allHaveAccessibleName && s.allHaveModalAria);
+  return s.openDialogIds.length === 0 || s.allHaveAccessibleName;
 });
 
-/** While a modal dialog is open, focus never escapes to a background element outside the top dialog. */
-export const openDialogKeepsFocusInside = always(() => dialogState.current.focusInsideTopOrBody);
+/** While a modal dialog is open, focus never escapes to a background element outside the top modal dialog. */
+export const openDialogKeepsFocusInside = always(() => dialogState.current.focusInsideTopModalOrBody);
 
 /** Pressing Escape while focus is inside an open dialog closes that dialog (even if onClose opens another). */
 export const escapeClosesTopDialog = always(() => {

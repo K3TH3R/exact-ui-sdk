@@ -77,6 +77,7 @@ function requireDuration(flag, value) {
 export function parseArgs(argv) {
   const fixtures = [];
   let suite = null;
+  let docsMode = false;
   let specOverride = null;
   let desktopTime = '25s';
   let mobileTime = '15s';
@@ -90,14 +91,19 @@ export function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] ?? '';
     if (arg === '--') continue;
-    if (arg === '--fixture') {
+    if (arg === '--docs') {
+      docsMode = true;
+    } else if (arg === '--fixture') {
       const next = argv[++i];
       if (!next || next.startsWith('--')) throw new Error('--fixture requires a fixture directory such as test/dialog');
       fixtures.push(next.replace(/\/+$/, ''));
     } else if (arg === '--suite') {
       const next = argv[++i];
-      if (next !== 'pilot' && next !== 'all') throw new Error(`--suite expects 'pilot' or 'all', got '${next ?? ''}'`);
-      suite = next;
+      if (next !== 'pilot' && next !== 'all' && next !== 'docs') {
+        throw new Error(`--suite expects 'pilot', 'all', or 'docs', got '${next ?? ''}'`);
+      }
+      if (next === 'docs') docsMode = true;
+      else suite = next;
     } else if (arg === '--spec') {
       const next = argv[++i];
       if (!next || next.startsWith('--')) throw new Error('--spec requires a path to a Bombadil spec');
@@ -139,7 +145,8 @@ export function parseArgs(argv) {
 
   return {
     fixtures,
-    suite: fixtures.length > 0 ? null : (suite ?? 'pilot'),
+    docsMode,
+    suite: fixtures.length > 0 || docsMode ? null : (suite ?? 'pilot'),
     specOverride,
     desktopTime,
     mobileTime,
@@ -484,12 +491,65 @@ async function main(argv) {
     return 2;
   }
 
-  const exact = resolveExactCheckout(opts.exactOverride, opts.exactCommitOverride);
   const { bombadilBin, chromeBin } = ensureBombadil();
   if (!chromeBin) {
     console.error('fuzz-ui: no Chrome/Chromium executable found (set CHROME or install Playwright chromium)');
     return 2;
   }
+
+  const startedAt = new Date().toISOString();
+  const outDir = opts.outDir ?? join(ROOT, '.local/bombadil', `run-${startedAt.replace(/[:.]/g, '-')}`);
+  mkdirSync(outDir, { recursive: true });
+
+  const viewports = opts.viewportMode === 'desktop'
+    ? [{ label: 'desktop', width: 1280, height: 900, timeLimit: opts.desktopTime }]
+    : opts.viewportMode === 'mobile'
+      ? [{ label: 'mobile', width: 390, height: 844, timeLimit: opts.mobileTime }]
+      : [
+          { label: 'desktop', width: 1280, height: 900, timeLimit: opts.desktopTime },
+          { label: 'mobile', width: 390, height: 844, timeLimit: opts.mobileTime },
+        ];
+
+  if (opts.docsMode) {
+    const docsDist = join(ROOT, 'docs/dist');
+    if (!existsSync(join(docsDist, 'index.html'))) {
+      console.error('fuzz-ui: docs/dist/index.html not found. Run `DOCS_SITE_URL=http://127.0.0.1 DOCS_BASE_PATH=/ npm run docs:build` first.');
+      return 2;
+    }
+    const specPath = opts.specOverride ?? join(SPECS_DIR, 'docs.ts');
+    const server = await startStaticServer(docsDist);
+    const lanes = [];
+    try {
+      for (const vp of viewports) {
+        lanes.push(
+          await runBombadilLane(
+            bombadilBin,
+            chromeBin,
+            {
+              name: `docs-${vp.label}`,
+              fixture: 'docs/dist',
+              origin: server.origin,
+              specPath,
+              width: vp.width,
+              height: vp.height,
+              timeLimit: vp.timeLimit,
+            },
+            outDir,
+            opts.shrinkOnViolation,
+            opts.shrinkTime,
+          ),
+        );
+      }
+    } finally {
+      await server.close();
+    }
+    const report = buildEvidenceReport(currentCommitSha(), startedAt, lanes);
+    writeEvidenceArtifacts(outDir, report);
+    console.log(`fuzz-ui: ${report.ok ? 'PASSED' : 'FAILED'} (${lanes.filter((l) => l.ok).length}/${lanes.length} lanes) — evidence written to ${outDir} (sha256:${report.digestSha256.slice(0, 12)})`);
+    return report.ok ? 0 : 1;
+  }
+
+  const exact = resolveExactCheckout(opts.exactOverride, opts.exactCommitOverride);
 
   const fixtures = opts.fixtures.length > 0
     ? opts.fixtures
@@ -506,19 +566,6 @@ async function main(argv) {
   const { name: pkgName } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
   process.env.EXACT_FEEDBACK = '0';
   const { run } = await import(pathToFileURL(join(exact, 'scripts/app-cli.mjs')).href);
-
-  const startedAt = new Date().toISOString();
-  const outDir = opts.outDir ?? join(ROOT, '.local/bombadil', `run-${startedAt.replace(/[:.]/g, '-')}`);
-  mkdirSync(outDir, { recursive: true });
-
-  const viewports = opts.viewportMode === 'desktop'
-    ? [{ label: 'desktop', width: 1280, height: 900, timeLimit: opts.desktopTime }]
-    : opts.viewportMode === 'mobile'
-      ? [{ label: 'mobile', width: 390, height: 844, timeLimit: opts.mobileTime }]
-      : [
-          { label: 'desktop', width: 1280, height: 900, timeLimit: opts.desktopTime },
-          { label: 'mobile', width: 390, height: 844, timeLimit: opts.mobileTime },
-        ];
 
   const tempDirs = [];
   const lanes = [];
