@@ -24,6 +24,7 @@ const showcaseSlugs = [
   { slug: 'tree', name: 'Tree', category: 'Collection' },
   { slug: 'waterfall', name: 'Waterfall', category: 'Layout' },
   { slug: 'slider', name: 'Slider', category: 'Input' },
+  { slug: 'stepper', name: 'Stepper', category: 'Navigation' },
 ] as const;
 
 const showcaseItems = showcaseSlugs.map((item) => {
@@ -133,265 +134,279 @@ component RuntimePicker
       disabled=false,
       onChange=setTarget
     )`;
+
+// Shared homepage control styles: 40px controls, 14px labels, one primary per group.
+const focusRing =
+  'outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue';
+const btnBase = `inline-flex h-10 shrink-0 items-center justify-center gap-2 px-4 text-sm font-medium tracking-[-0.01em] whitespace-nowrap no-underline transition-colors ${focusRing}`;
+const btnPrimary = `${btnBase} bg-foreground text-background hover:bg-foreground/85`;
+const btnAccent = `${btnBase} bg-blue-solid text-white hover:bg-blue-solid-hover`;
+const btnSecondary = `${btnBase} border border-frame bg-background text-foreground hover:border-foreground/40 hover:bg-foreground/[0.04]`;
+const btnGroup =
+  'flex flex-col gap-2.5 min-[30rem]:flex-row min-[30rem]:flex-wrap min-[30rem]:items-center';
+const btnQuiet = `inline-flex h-9 shrink-0 items-center gap-1.5 border border-frame bg-background px-3.5 text-[13px] font-medium whitespace-nowrap text-foreground no-underline transition-colors hover:border-foreground/40 hover:bg-foreground/[0.04] ${focusRing}`;
+
+const eyebrow =
+  'font-mono text-[11px] leading-none tracking-[0.06em] text-muted-foreground uppercase';
+const sectionTitle =
+  'text-2xl leading-[1.15] font-medium tracking-[-0.03em] text-balance text-foreground sm:text-[28px] lg:text-[30px]';
+const sectionLead =
+  'max-w-[40rem] text-[15px] leading-[1.6] text-pretty text-subtle sm:text-base';
+const inlineCode =
+  '[&_code]:border [&_code]:border-border [&_code]:bg-canvas [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-[0.86em] [&_code]:whitespace-nowrap [&_code]:text-foreground';
+const metricLabel =
+  'font-mono text-[10px] leading-[1.3] tracking-[0.05em] text-muted-foreground uppercase sm:text-[11px] sm:tracking-[0.06em]';
+const metricValue =
+  'mt-2 font-mono text-2xl leading-none font-medium tracking-[-0.04em] tabular-nums sm:text-[28px]';
+const metricNote = 'mt-2 text-xs leading-snug text-subtle';
 ---
 
 <BaseLayout
   description="UI SDK behaviors and accessible components, compiled natively in Expo Exact."
 >
-  <main data-width="wide" class="container flex-1 pt-6 pb-24 sm:pt-10">
-    {/* Hero H1 */}
-    <h1 class="text-5xl leading-none font-[450] tracking-[-0.045em] text-balance sm:text-6xl sm:leading-[1.08] lg:max-w-[14em] lg:text-7xl xl:text-8xl xl:leading-[1.02]">
-      UI SDK behaviors and accessible components, compiled natively in Expo Exact.
-    </h1>
-
-    {/* 2-col Manifesto + Blueprint Code Poster */}
-    <div class="mt-8 grid grid-cols-1 gap-3 sm:mt-10 lg:grid-cols-[4fr_5fr] lg:gap-4">
-      <section class="relative flex min-w-0 flex-col justify-between gap-8 border border-frame bg-[oklch(0.965_0_0)] p-6 text-foreground dark:bg-[oklch(0.2_0_0)] sm:p-8 lg:min-h-[34rem] lg:p-10">
-        <p class="-ms-[0.04em] font-mono text-[clamp(2rem,6vw,4.5rem)] leading-[0.88] font-[450] tracking-[-0.05em]">
-          /exact-ui-sdk
-        </p>
-        <div class="flex max-w-[44rem] min-w-0 flex-col items-start gap-4 text-lg leading-[1.55] tracking-[-0.015em] text-pretty text-foreground/90 sm:text-xl [&_code]:border [&_code]:border-foreground/20 [&_code]:bg-background/60 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.8em] [&_code]:whitespace-nowrap">
-          <p class="text-xl leading-[1.4] tracking-[-0.02em] text-foreground sm:text-2xl">
-            Every interaction in Vercel’s UI SDK — roving focus, selection,
-            typeahead, gestures, overlays, and 55 accessible components —
-            authored directly in Contract.
-          </p>
-          <p>
-            Import complete primitives like <code>Dialog</code>,{' '}
-            <code>Combobox</code>, and <code>Calendar</code>, or compose
-            low-level behavior modules like <code>roving</code>,{' '}
-            <code>selection</code>, and <code>gesture</code> directly in your{' '}
-            <code>.contract</code> screens.
-          </p>
-          <p>
-            Every component and helper is tracked against the upstream UI SDK{' '}
-            <code>{meta.upstreamVersion}</code> test corpus, with transparent
-            platform parity notes and machine-readable docs for coding agents.
-          </p>
-        </div>
-      </section>
-
-      <div class="flex flex-col gap-3 lg:gap-4">
-        <div class="grid grid-cols-2 gap-3 lg:gap-4">
-          <a
-            href={withBase('/docs')}
-            class="flex h-16 items-center justify-between gap-4 bg-foreground px-4 text-lg font-[450] tracking-[-0.03em] whitespace-nowrap text-background no-underline transition-colors outline-none hover:bg-foreground/85 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-blue sm:h-20 sm:px-8 sm:text-2xl"
-          >
-            <span>Read the Docs</span>
-            <span aria-hidden="true">→</span>
-          </a>
-          <button
-            type="button"
-            data-copy-prompt=""
-            class="flex h-16 items-center justify-between gap-4 bg-blue-solid px-4 text-start text-lg font-[450] tracking-[-0.03em] whitespace-nowrap text-white transition-colors outline-none hover:bg-blue-solid-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-blue sm:h-20 sm:px-8 sm:text-2xl"
-          >
-            <span>Copy Agent Prompt</span>
-          </button>
-        </div>
-
-        {/* Blueprint Contract Code Poster */}
-        <section class="bg-blueprint relative flex min-w-0 flex-1 flex-col justify-between gap-6 border border-frame bg-background p-6 sm:p-8">
-          <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
-            <span>Contract Blueprint · {meta.packageName}</span>
-            <span class="border border-border bg-canvas px-1.5 py-0.5 text-[10px] text-foreground">
+  <main data-width="wide" class="container flex-1 pt-6 pb-16 sm:pt-8 sm:pb-20">
+    {/* Hero: one framed spec sheet — pitch | Contract sample, metrics underneath */}
+    <div class="border border-frame bg-background">
+      <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] xl:grid-cols-[minmax(0,1fr)_minmax(45rem,1.25fr)]">
+        <section class="flex min-w-0 flex-col justify-center gap-6 p-5 sm:p-8 lg:gap-7 lg:p-10 2xl:p-12">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class={eyebrow}>{meta.packageName}</span>
+            <span class="border border-border bg-canvas px-1.5 py-0.5 font-mono text-[10px] leading-none text-foreground">
               v{meta.version}
             </span>
           </div>
 
-          <div class="border border-frame bg-canvas/95">
-            <div class="flex items-center justify-between border-b border-border/70 px-4 py-2 font-mono text-[11px] text-subtle">
-              <span>runtime-picker.contract</span>
-              <button
-                type="button"
-                data-copy-text={heroContractSample}
-                class="border border-border bg-background px-2 py-0.5 text-[10px] text-foreground transition-colors hover:bg-foreground/[0.06]"
-              >
-                Copy
-              </button>
-            </div>
-            <div data-code-frame="no-copy" class="overflow-x-auto">
-              <Code
-                code={heroContractSample}
-                lang={contractGrammar as never}
-                themes={{ light: 'github-light-default', dark: 'github-dark-default' }}
-                defaultColor={false}
-              />
-            </div>
+          <h1 class="max-w-[19em] text-3xl leading-[1.1] font-medium tracking-[-0.035em] text-balance text-foreground sm:text-4xl sm:leading-[1.08] lg:text-[40px] 2xl:text-[44px]">
+            UI SDK behaviors and accessible components, compiled natively in Expo Exact.
+          </h1>
+
+          <div class={`flex max-w-[36rem] flex-col gap-3 text-[15px] leading-[1.65] text-pretty text-subtle ${inlineCode}`}>
+            <p class="text-base leading-[1.6] text-foreground/85 sm:text-[17px]">
+              Every interaction in Vercel’s UI SDK — roving focus, selection,
+              typeahead, gestures, overlays, and {meta.stats.componentModules}{' '}
+              accessible components — authored directly in Contract.
+            </p>
+            <p>
+              Import complete primitives like <code>Dialog</code>,{' '}
+              <code>Combobox</code>, and <code>Calendar</code>, or compose
+              low-level behavior modules like <code>roving</code>,{' '}
+              <code>selection</code>, and <code>gesture</code> directly in your{' '}
+              <code>.contract</code> screens. Every module is tracked against
+              the upstream UI SDK <code>{meta.upstreamVersion}</code> test
+              corpus, with transparent platform parity notes.
+            </p>
           </div>
 
-          <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 font-mono text-[11px] tracking-[0.04em] text-subtle">
-            <span>npm install {meta.packageName}</span>
+          <div class={btnGroup}>
+            <a href={withBase('/docs')} class={btnPrimary}>
+              <span>Read the Docs</span>
+              <span aria-hidden="true">→</span>
+            </a>
+            <button type="button" data-copy-prompt="" class={btnSecondary}>
+              Copy Agent Prompt
+            </button>
+          </div>
+
+          <div class="flex h-10 max-w-[26rem] min-w-0 items-center border border-border bg-canvas ps-2.5 font-mono text-[11px] text-foreground min-[26rem]:ps-3 min-[26rem]:text-[12.5px]">
+            <span aria-hidden="true" class="hidden pe-2 text-muted-foreground select-none min-[26rem]:inline">$</span>
+            <span class="scrollbar-none min-w-0 flex-1 overflow-x-auto pe-1.5 whitespace-nowrap">
+              {/* Narrow phones show the equivalent `npm i` shorthand so the command never clips. */}
+              npm <span class="min-[26rem]:hidden">i</span><span class="hidden min-[26rem]:inline">install</span>{' '}
+              {meta.packageName}
+            </span>
+            <button
+              type="button"
+              data-copy-text={`npm install ${meta.packageName}`}
+              aria-label="Copy install command"
+              class={`h-full shrink-0 border-s border-border px-2 text-[11px] text-subtle min-[26rem]:px-2.5 transition-colors hover:bg-foreground/[0.06] hover:text-foreground ${focusRing}`}
+            >
+              Copy
+            </button>
+          </div>
+        </section>
+
+        {/* Contract sample */}
+        <section
+          aria-label="Contract example"
+          class="flex min-w-0 flex-col border-t border-frame lg:border-s lg:border-t-0"
+        >
+          <div class="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-border bg-canvas ps-4 pe-2 font-mono text-[11px] text-subtle">
+            <span class="truncate">runtime-picker.contract</span>
+            <button
+              type="button"
+              data-copy-text={heroContractSample}
+              aria-label="Copy Contract example"
+              class={`inline-flex h-6 shrink-0 items-center border border-border bg-background px-2 text-[11px] text-foreground transition-colors hover:border-foreground/35 hover:bg-foreground/[0.06] ${focusRing}`}
+            >
+              Copy
+            </button>
+          </div>
+          <div data-code-frame="no-copy" data-home-code="" class="min-w-0 flex-1 overflow-x-auto">
+            <Code
+              code={heroContractSample}
+              lang={contractGrammar as never}
+              themes={{ light: 'github-light-default', dark: 'github-dark-default' }}
+              defaultColor={false}
+            />
+          </div>
+          <div class="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-border bg-canvas px-4 py-2 font-mono text-[11px] text-subtle">
+            <span class="truncate">{meta.packageName}/select</span>
             <a
               href={withBase('/docs/compatibility')}
-              class="text-foreground underline decoration-foreground/25 underline-offset-4 hover:decoration-foreground"
+              class={`text-foreground underline decoration-foreground/25 underline-offset-4 transition-colors hover:decoration-foreground ${focusRing}`}
             >
-              Inspect Parity Matrix →
+              Inspect parity matrix →
             </a>
           </div>
         </section>
       </div>
+
+      {/* Live metrics strip from meta.json */}
+      <section
+        aria-label="Package metrics"
+        class="grid grid-cols-2 gap-px border-t border-frame bg-border sm:grid-cols-3 lg:grid-cols-5"
+      >
+        <div class="bg-background p-3.5 sm:p-5">
+          <div class={metricLabel}>Component Modules</div>
+          <div class={`${metricValue} text-foreground`}>
+            {fmt(meta.stats.componentModules)}
+          </div>
+          <div class={metricNote}>
+            {fmt(meta.stats.publicComponents)} public components
+          </div>
+        </div>
+
+        <div class="bg-background p-3.5 sm:p-5">
+          <div class={metricLabel}>Core Modules</div>
+          <div class={`${metricValue} text-foreground`}>
+            {fmt(meta.stats.coreModules)}
+          </div>
+          <div class={metricNote}>
+            {fmt(meta.stats.publicFunctions)} functions · {fmt(meta.stats.publicShapes)} shapes
+          </div>
+        </div>
+
+        <div class="bg-background p-3.5 sm:p-5">
+          <div class={metricLabel}>Verified Web Tests</div>
+          <div class={`${metricValue} text-emerald-700 dark:text-emerald-400`}>
+            {fmt(meta.stats.verifiedTests)}
+          </div>
+          <div class={metricNote}>Contract + Chromium/WebKit AX</div>
+        </div>
+
+        <div class="bg-background p-3.5 sm:p-5">
+          <div class={metricLabel}>Upstream Cases</div>
+          <div class={`${metricValue} text-foreground`}>
+            {fmt(meta.stats.upstreamCases)}
+          </div>
+          <div class={metricNote}>
+            Tracked across {fmt(meta.stats.upstreamHelpers)} helpers
+          </div>
+        </div>
+
+        <div class="col-span-2 bg-background p-3.5 sm:p-5 lg:col-span-1">
+          <div class={metricLabel}>Upstream Baseline</div>
+          <div class="mt-2 font-mono text-base leading-6 sm:leading-7 font-medium tracking-[-0.02em] text-foreground">
+            UI SDK {meta.upstreamVersion}
+          </div>
+          <div class="mt-2 font-mono text-[11px] leading-snug text-subtle">
+            Exact {meta.exactCommit.slice(0, 7)}
+          </div>
+        </div>
+      </section>
     </div>
 
-    {/* Live Metrics Strip from meta.json */}
-    <section
-      aria-label="Package metrics"
-      class="mt-3 grid grid-cols-2 border border-frame bg-background sm:grid-cols-3 lg:mt-4 lg:grid-cols-5"
-    >
-      <div class="border-e border-b border-border/70 p-5 lg:border-b-0">
-        <div class="font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
-          Component Modules
-        </div>
-        <div class="mt-2 font-mono text-3xl font-[450] tracking-[-0.04em] tabular-nums text-foreground sm:text-4xl">
-          {fmt(meta.stats.componentModules)}
-        </div>
-        <div class="mt-1 text-xs text-subtle">
-          {fmt(meta.stats.publicComponents)} public components
-        </div>
-      </div>
-
-      <div class="border-b border-border/70 p-5 sm:border-e lg:border-b-0">
-        <div class="font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
-          Core Modules
-        </div>
-        <div class="mt-2 font-mono text-3xl font-[450] tracking-[-0.04em] tabular-nums text-foreground sm:text-4xl">
-          {fmt(meta.stats.coreModules)}
-        </div>
-        <div class="mt-1 text-xs text-subtle">
-          {fmt(meta.stats.publicFunctions)} functions · {fmt(meta.stats.publicShapes)} shapes
-        </div>
-      </div>
-
-      <div class="border-e border-b border-border/70 p-5 lg:border-b-0">
-        <div class="font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
-          Verified Web Tests
-        </div>
-        <div class="mt-2 font-mono text-3xl font-[450] tracking-[-0.04em] tabular-nums text-emerald-700 dark:text-emerald-400 sm:text-4xl">
-          {fmt(meta.stats.verifiedTests)}
-        </div>
-        <div class="mt-1 text-xs text-subtle">
-          Contract + Chromium/WebKit AX
-        </div>
-      </div>
-
-      <div class="border-b border-border/70 p-5 sm:border-e lg:border-b-0">
-        <div class="font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
-          Upstream Cases
-        </div>
-        <div class="mt-2 font-mono text-3xl font-[450] tracking-[-0.04em] tabular-nums text-foreground sm:text-4xl">
-          {fmt(meta.stats.upstreamCases)}
-        </div>
-        <div class="mt-1 text-xs text-subtle">
-          Tracked across {fmt(meta.stats.upstreamHelpers)} helpers
-        </div>
-      </div>
-
-      <div class="col-span-2 p-5 sm:col-span-2 lg:col-span-1">
-        <div class="font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
-          Upstream Baseline
-        </div>
-        <div class="mt-2 font-mono text-xl font-[450] tracking-[-0.03em] text-foreground sm:text-2xl">
-          UI SDK {meta.upstreamVersion}
-        </div>
-        <div class="mt-2 font-mono text-[11px] text-subtle">
-          Exact {meta.exactCommit.slice(0, 7)}
-        </div>
-      </div>
-    </section>
-
-    {/* Component Showcase Grid */}
-    <div aria-hidden="true" class="arch-rule mt-20 mb-4 sm:mt-28"></div>
-    <div class="flex flex-col justify-between gap-4 pt-3 sm:flex-row sm:items-end sm:pt-5">
-      <div class="flex flex-col gap-3">
-        <h2 class="text-4xl leading-[1.12] font-[450] tracking-[-0.045em] text-balance sm:text-6xl lg:text-7xl">
+    {/* Component showcase */}
+    <div aria-hidden="true" class="arch-rule mt-14 sm:mt-16"></div>
+    <div class="flex flex-col justify-between gap-5 pt-6 sm:flex-row sm:items-end sm:pt-7">
+      <div class="flex flex-col gap-2.5">
+        <div class={eyebrow}>01 · Components</div>
+        <h2 class={sectionTitle}>
           {meta.stats.componentModules} accessible components, ready for Exact.
         </h2>
-        <p class="max-w-[50rem] text-lg leading-[1.5] tracking-[-0.015em] text-pretty text-foreground/70 sm:text-xl lg:text-2xl">
+        <p class={sectionLead}>
           Every component ships with typed Contract props, explicit ARIA roles,
           verified web test coverage, and honest platform gap documentation.
         </p>
       </div>
-      <a
-        href={withBase('/docs/components')}
-        class="inline-flex h-11 shrink-0 items-center border border-frame bg-background px-5 font-mono text-xs tracking-[0.04em] text-foreground uppercase no-underline transition-colors hover:border-foreground/40 hover:bg-foreground hover:text-background"
-      >
-        All {meta.stats.componentModules} Components →
+      <a href={withBase('/docs/components')} class={`${btnQuiet} self-start sm:self-auto`}>
+        <span>All {meta.stats.componentModules} components</span>
+        <span aria-hidden="true">→</span>
       </a>
     </div>
 
-    <div class="mt-8 grid grid-cols-1 gap-3 sm:mt-10 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="mt-6 grid grid-cols-2 gap-2 sm:mt-8 sm:gap-3 md:grid-cols-4">
       {
         showcaseItems.map((item) => (
           <a
             href={withBase(`/docs/components/${item.slug}`)}
-            class="group flex flex-col justify-between gap-6 border border-frame bg-background p-5 text-foreground no-underline transition-colors outline-none hover:border-foreground/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
+            class={`group flex min-w-0 flex-col justify-between gap-4 border border-frame bg-background p-3.5 text-foreground no-underline transition-colors hover:border-foreground/40 sm:gap-5 sm:p-4 ${focusRing}`}
           >
-            <div class="flex items-start justify-between gap-3">
-              <div>
-                <div class="font-mono text-[10px] tracking-[0.06em] text-muted-foreground uppercase">
-                  {item.category}
-                </div>
-                <h3 class="mt-1 text-xl font-[450] tracking-[-0.03em] text-foreground group-hover:text-blue">
-                  {item.name}
-                </h3>
+            <div class="min-w-0">
+              <div class="font-mono text-[10px] leading-none tracking-[0.06em] text-muted-foreground uppercase">
+                {item.category}
               </div>
-              <span class="border border-border bg-canvas px-1.5 py-0.5 font-mono text-[10px] tracking-[0.05em] text-foreground uppercase">
-                {item.status}
-              </span>
+              <h3 class="mt-2 flex items-center justify-between gap-2 text-[15px] leading-tight font-medium tracking-[-0.015em] text-foreground sm:text-base">
+                <span class="truncate">{item.name}</span>
+                <span
+                  aria-hidden="true"
+                  class="text-sm text-foreground/30 transition-[color,translate] group-hover:translate-x-0.5 group-hover:text-blue"
+                >
+                  →
+                </span>
+              </h3>
             </div>
 
-            <div class="flex items-center justify-between border-t border-border/70 pt-3 font-mono text-[11px] text-subtle">
-              <span>{item.exportsCount} exports</span>
-              <span class="tabular-nums text-foreground">
-                {item.tests} verified tests →
-              </span>
+            <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border pt-2.5 font-mono text-[11px] leading-none text-subtle">
+              <span class="tabular-nums">{item.exportsCount} exports</span>
+              <span class="tabular-nums text-foreground">{item.tests} tests</span>
             </div>
           </a>
         ))
       }
-      <div
-        aria-hidden="true"
-        class="bg-hatch hidden border border-frame sm:block lg:hidden"
-      ></div>
     </div>
 
-    {/* Core Behaviors Overview (10 categories) */}
-    <div aria-hidden="true" class="arch-rule mt-20 mb-4 sm:mt-28"></div>
-    <div class="flex flex-col justify-between gap-4 pt-3 sm:flex-row sm:items-end sm:pt-5">
-      <div class="flex flex-col gap-3">
-        <h2 class="text-4xl leading-[1.12] font-[450] tracking-[-0.045em] text-balance sm:text-6xl lg:text-7xl">
+    {/* Core behaviors overview (10 categories) */}
+    <div aria-hidden="true" class="arch-rule mt-14 sm:mt-16"></div>
+    <div class="flex flex-col justify-between gap-5 pt-6 sm:flex-row sm:items-end sm:pt-7">
+      <div class="flex flex-col gap-2.5">
+        <div class={eyebrow}>02 · Core</div>
+        <h2 class={sectionTitle}>
           {meta.stats.coreModules} composable core behaviors.
         </h2>
-        <p class="max-w-[50rem] text-lg leading-[1.5] tracking-[-0.015em] text-pretty text-foreground/70 sm:text-xl lg:text-2xl">
+        <p class={sectionLead}>
           The pure Contract state machines and interaction primitives underneath
           every component — keyboard navigation, selection, drag, gestures,
           history, and accessibility.
         </p>
       </div>
-      <a
-        href={withBase('/docs/core/behaviors')}
-        class="inline-flex h-11 shrink-0 items-center border border-frame bg-background px-5 font-mono text-xs tracking-[0.04em] text-foreground uppercase no-underline transition-colors hover:border-foreground/40 hover:bg-foreground hover:text-background"
-      >
-        Explore Core Behaviors →
+      <a href={withBase('/docs/core/behaviors')} class={`${btnQuiet} self-start sm:self-auto`}>
+        <span>Explore core behaviors</span>
+        <span aria-hidden="true">→</span>
       </a>
     </div>
 
-    <div class="mt-8 grid grid-cols-1 border-t border-s border-frame sm:mt-10 sm:grid-cols-2 lg:grid-cols-5">
+    <div class="mt-6 grid grid-cols-1 gap-px border border-frame bg-border sm:mt-8 sm:grid-cols-2 lg:grid-cols-5">
       {
         behaviorCategories.map((cat) => (
           <a
             href={withBase('/docs/core/behaviors')}
-            class="group flex flex-col justify-between gap-4 border-e border-b border-frame bg-background p-5 text-foreground no-underline transition-colors outline-none hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue"
+            class="group flex flex-col justify-between gap-3 bg-background p-4 text-foreground no-underline transition-colors outline-none hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue sm:gap-4 sm:p-5"
           >
             <div>
-              <div class="font-mono text-[11px] text-subtle">{cat.index}</div>
-              <h3 class="mt-2 text-base font-medium tracking-[-0.02em] text-foreground group-hover:text-blue">
-                {cat.title}
-              </h3>
-              <p class="mt-2 text-xs leading-relaxed text-subtle">
+              <div class="flex items-baseline gap-2.5 lg:flex-col lg:gap-3">
+                <span class="font-mono text-[11px] leading-none text-muted-foreground tabular-nums">
+                  {cat.index}
+                </span>
+                <h3 class="text-[15px] leading-tight font-medium tracking-[-0.015em] text-foreground transition-colors group-hover:text-blue">
+                  {cat.title}
+                </h3>
+              </div>
+              <p class="mt-1.5 text-[13px] leading-[1.55] text-pretty text-subtle">
                 {cat.summary}
               </p>
             </div>
-            <div class="font-mono text-[11px] text-foreground/75">
+            <div class="font-mono text-[11px] leading-[1.5] text-foreground/70">
               {cat.modules}
             </div>
           </a>
@@ -399,114 +414,106 @@ component RuntimePicker
       }
     </div>
 
-    {/* Built for Coding Agents */}
-    <div aria-hidden="true" class="arch-rule mt-20 mb-4 sm:mt-28"></div>
-    <div class="flex flex-col gap-3 pt-3 sm:pt-5">
-      <h2 class="text-4xl leading-[1.12] font-[450] tracking-[-0.045em] text-balance sm:text-6xl lg:text-7xl">
-        Built for coding agents from day one.
-      </h2>
-      <p class="max-w-[50rem] text-lg leading-[1.5] tracking-[-0.015em] text-pretty text-foreground/70 sm:text-xl lg:text-2xl">
+    {/* Built for coding agents */}
+    <div aria-hidden="true" class="arch-rule mt-14 sm:mt-16"></div>
+    <div class="flex flex-col gap-2.5 pt-6 sm:pt-7">
+      <div class={eyebrow}>03 · Agents</div>
+      <h2 class={sectionTitle}>Built for coding agents from day one.</h2>
+      <p class={`${sectionLead} ${inlineCode}`}>
         Every page renders as clean raw Markdown with exact Contract prop
         signatures appended automatically. Point your agent at{' '}
-        <code class="font-mono text-[0.85em] text-foreground">/llms.txt</code>{' '}
-        and let it assemble verified Exact screens without guesswork.
+        <code>/llms.txt</code> and let it assemble verified Exact screens
+        without guesswork.
       </p>
     </div>
 
-    <div class="mt-8 grid grid-cols-1 gap-3 sm:mt-10 lg:grid-cols-[5fr_4fr] lg:gap-4">
-      <section class="bg-grid-pattern flex flex-col justify-between gap-6 border border-frame bg-background p-6 sm:p-8">
-        <div class="font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
+    <div class="mt-6 grid grid-cols-1 gap-3 sm:mt-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
+      <section class="bg-blueprint flex min-w-0 flex-col gap-4 border border-frame bg-background p-4 sm:p-6">
+        <div class={`${eyebrow} -mx-1.5 w-fit bg-background px-1.5 py-1`}>
           Machine-Readable Endpoints
         </div>
-        <div class="divide-y divide-border/70 border border-frame bg-canvas font-mono text-xs">
-          <a
-            href={withBase('/llms.txt')}
-            class="flex items-center justify-between gap-4 px-4 py-3 text-foreground no-underline transition-colors hover:bg-background"
-          >
-            <span>/llms.txt</span>
-            <span class="text-subtle">Master agent index →</span>
-          </a>
-          <a
-            href={withBase('/docs/components/llms.txt')}
-            class="flex items-center justify-between gap-4 px-4 py-3 text-foreground no-underline transition-colors hover:bg-background"
-          >
-            <span>/docs/components/llms.txt</span>
-            <span class="text-subtle">All 55 component specs →</span>
-          </a>
-          <a
-            href={withBase('/docs/core/llms.txt')}
-            class="flex items-center justify-between gap-4 px-4 py-3 text-foreground no-underline transition-colors hover:bg-background"
-          >
-            <span>/docs/core/llms.txt</span>
-            <span class="text-subtle">Core behaviors & recipes →</span>
-          </a>
-          <a
-            href={withBase('/docs/agents')}
-            class="flex items-center justify-between gap-4 px-4 py-3 text-foreground no-underline transition-colors hover:bg-background"
-          >
-            <span>/docs/agents</span>
-            <span class="text-subtle">Agent playbook & rules →</span>
-          </a>
+        <div class="divide-y divide-border border border-frame bg-background">
+          {
+            [
+              { href: '/llms.txt', note: 'Master agent index' },
+              {
+                href: '/docs/components/llms.txt',
+                note: `All ${meta.stats.componentModules} component specs`,
+              },
+              { href: '/docs/core/llms.txt', note: 'Core behaviors & recipes' },
+              { href: '/docs/agents', note: 'Agent playbook & rules' },
+            ].map((endpoint) => (
+              <a
+                href={withBase(endpoint.href)}
+                class="group flex flex-col gap-1 px-4 py-3 text-foreground no-underline transition-colors outline-none hover:bg-canvas focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+              >
+                <span class="font-mono text-[12.5px] break-all">{endpoint.href}</span>
+                <span class="flex shrink-0 items-center gap-1.5 text-[13px] text-subtle">
+                  <span>{endpoint.note}</span>
+                  <span aria-hidden="true" class="transition-colors group-hover:text-blue">→</span>
+                </span>
+              </a>
+            ))
+          }
         </div>
       </section>
 
-      <section class="flex flex-col justify-between gap-6 border border-frame bg-background p-6 sm:p-8">
+      <section class="flex min-w-0 flex-col justify-between gap-6 border border-frame bg-background p-5 sm:p-6">
         <div>
-          <div class="font-mono text-[11px] tracking-[0.06em] text-muted-foreground uppercase">
-            One-Step Agent Setup
-          </div>
-          <h3 class="mt-2 text-2xl font-[450] tracking-[-0.03em] text-foreground">
+          <div class={eyebrow}>One-Step Agent Setup</div>
+          <h3 class="mt-3 text-lg leading-snug font-medium tracking-[-0.02em] text-balance text-foreground">
             Give your agent Exact UI SDK context in one paste.
           </h3>
-          <p class="mt-2 text-sm leading-relaxed text-subtle">
+          <p class={`mt-2 text-sm leading-[1.6] text-pretty text-subtle ${inlineCode}`}>
             Includes package install, Contract <code>use</code> import syntax,
             edge-contrast <code>-exact-system-gray</code> conventions, and direct
             links to every raw <code>.md</code> API reference.
           </p>
         </div>
-        <div class="flex flex-wrap gap-3">
-          <button
-            type="button"
-            data-copy-prompt=""
-            class="inline-flex h-11 items-center bg-blue-solid px-5 text-sm font-medium text-white transition-colors hover:bg-blue-solid-hover"
-          >
+        <div class={btnGroup}>
+          <button type="button" data-copy-prompt="" class={btnAccent}>
             Copy Agent Prompt
           </button>
-          <a
-            href={withBase('/docs/agents')}
-            class="inline-flex h-11 items-center border border-frame px-5 text-sm font-medium text-foreground no-underline transition-colors hover:border-foreground/40"
-          >
+          <a href={withBase('/docs/agents')} class={btnSecondary}>
             Read Agent Guide
           </a>
         </div>
       </section>
     </div>
 
-    {/* Start Building Architectural Hatch Poster */}
-    <section class="bg-hatch group/start relative mt-4 flex min-h-[16rem] flex-col justify-end border border-frame bg-background p-6 sm:min-h-[22rem] sm:p-10">
-      <a
-        href={withBase('/docs')}
-        class="w-fit text-[clamp(2.5rem,10vw,8.5rem)] leading-[0.86] font-[450] tracking-[-0.06em] text-foreground no-underline underline-offset-[0.08em] outline-none after:absolute after:inset-0 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue"
-      >
-        Start building.
-      </a>
+    {/* Closing call to action */}
+    <section class="bg-hatch mt-14 flex flex-col gap-6 border border-frame bg-background p-6 sm:mt-16 sm:p-8 lg:flex-row lg:items-center lg:justify-between lg:p-10">
+      <div class="flex flex-col gap-2">
+        <h2 class={sectionTitle}>Start building.</h2>
+        <p class="max-w-[34rem] text-[15px] leading-[1.6] text-pretty text-subtle sm:text-base">
+          Follow the{' '}
+          <a
+            href={withBase('/docs')}
+            class={`text-foreground underline decoration-foreground/25 underline-offset-[3px] transition-colors hover:decoration-foreground ${focusRing}`}
+          >
+            getting started guide
+          </a>
+          , browse the component catalog, or hand your coding agent the setup
+          prompt.
+        </p>
+      </div>
+      <div class={`${btnGroup} lg:shrink-0`}>
+        <a href={withBase('/docs/components')} class={btnPrimary}>
+          <span>Browse Components</span>
+          <span aria-hidden="true">→</span>
+        </a>
+        <button type="button" data-copy-prompt="" class={btnSecondary}>
+          Copy Agent Prompt
+        </button>
+      </div>
     </section>
-
-    <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:mt-4 lg:gap-4">
-      <a
-        href={withBase('/docs/components')}
-        class="flex h-16 items-center justify-between bg-foreground px-6 text-xl font-[450] tracking-[-0.03em] whitespace-nowrap text-background no-underline transition-colors outline-none hover:bg-foreground/85 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-blue sm:h-20 sm:px-8 sm:text-2xl"
-      >
-        <span>Browse Components</span>
-        <span aria-hidden="true">→</span>
-      </a>
-      <button
-        type="button"
-        data-copy-prompt=""
-        class="flex h-16 items-center justify-between gap-4 bg-blue-solid px-6 text-start text-xl font-[450] tracking-[-0.03em] whitespace-nowrap text-white transition-colors outline-none hover:bg-blue-solid-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-blue sm:h-20 sm:px-8 sm:text-2xl"
-      >
-        <span>Copy Agent Prompt</span>
-      </button>
-    </div>
   </main>
 </BaseLayout>
+
+<style is:global>
+  /* Homepage only: the hero sample has no floating copy button, so drop the
+     trailing gutter global.css reserves for it and let every line fit. */
+  [data-home-code] pre.astro-code code {
+    padding-inline-end: var(--code-pad);
+  }
+</style>
