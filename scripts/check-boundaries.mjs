@@ -37,6 +37,7 @@ export function classifyZone(relPath) {
   if (norm.startsWith('docs/scripts/')) return 'docs-scripts';
   if (norm.startsWith('docs/')) return 'docs-config';
   if (norm.startsWith('scripts/')) return 'scripts';
+  if (norm.startsWith('corpus/')) return 'corpus';
   if (norm.startsWith('test/')) return 'test';
   return 'root';
 }
@@ -45,6 +46,10 @@ function isAllowedCrossZone(fromRel, fromZone, toZone) {
   if (fromZone === toZone) return true;
   // Unit tests in scripts/*.test.mjs are allowed to import build/sync tooling in docs/scripts/
   if (fromZone === 'scripts' && /\.test\.mjs$/.test(fromRel) && toZone === 'docs-scripts') {
+    return true;
+  }
+  // Root catalog.mjs orchestrator may import its helper modules from scripts/
+  if (fromZone === 'root' && fromRel === 'catalog.mjs' && toZone === 'scripts') {
     return true;
   }
   return false;
@@ -167,25 +172,38 @@ export function findCycles(graph) {
 export function checkBoundaries(rootDir = ROOT) {
   const errors = [];
 
-  // 1. Root *.contract acyclic dependency graph & no escaping imports
-  const contractFiles = existsSync(rootDir)
-    ? readdirSync(rootDir).filter((f) => f.endsWith('.contract')).sort()
-    : [];
+  // 1. Package *.contract acyclic dependency graph & no escaping imports (src/** or root in test fixtures)
+  const srcDir = join(rootDir, 'src');
+  const useSrc = existsSync(srcDir);
+  const contractRoot = useSrc ? srcDir : rootDir;
+  const contractFiles = useSrc
+    ? walkFiles(srcDir, (_, name) => name.endsWith('.contract')).sort()
+    : existsSync(rootDir)
+      ? readdirSync(rootDir).filter((f) => f.endsWith('.contract')).map((f) => join(rootDir, f)).sort()
+      : [];
   const contractGraph = new Map();
-  for (const file of contractFiles) {
-    const text = readFileSync(join(rootDir, file), 'utf8');
+  for (const full of contractFiles) {
+    const rel = normalize(relative(rootDir, full)).replace(/\\/g, '/');
+    const text = readFileSync(full, 'utf8');
     const deps = [];
     for (const m of text.matchAll(/^use\s+.+?\s+from\s+"([^"]+)"/gm)) {
       const target = m[1];
-      if (target.startsWith('../') || target.includes('/docs/') || target.includes('/scripts/')) {
-        errors.push(`${file}: forbidden cross-boundary Contract import "${target}"`);
+      if (!target.startsWith('.')) continue;
+      const resolvedFull = resolve(dirname(full), target);
+      const resolvedRel = normalize(relative(rootDir, resolvedFull)).replace(/\\/g, '/');
+      const escapesBoundary =
+        resolvedRel.startsWith('..') ||
+        (useSrc && !resolvedRel.startsWith('src/')) ||
+        resolvedRel.startsWith('docs/') ||
+        resolvedRel.startsWith('scripts/') ||
+        resolvedRel.startsWith('test/');
+      if (escapesBoundary) {
+        errors.push(`${rel}: forbidden cross-boundary Contract import "${target}"`);
         continue;
       }
-      if (target.startsWith('./')) {
-        deps.push(target.slice(2));
-      }
+      deps.push(resolvedRel);
     }
-    contractGraph.set(file, deps);
+    contractGraph.set(rel, deps);
   }
   for (const cycle of findCycles(contractGraph)) {
     errors.push(`Circular Contract dependency: ${cycle.join(' -> ')}`);

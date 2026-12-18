@@ -345,16 +345,22 @@ async function main() {
   const compat = JSON.parse(readFileSync(join(repoDir, 'compatibility.json'), 'utf8'));
   const pkg = JSON.parse(readFileSync(join(repoDir, 'package.json'), 'utf8'));
 
-  // Stage a clean, minimal copy of @k3th3r/exact-ui-sdk (only package.json + *.contract)
+  // Stage a clean, minimal copy of @k3th3r/exact-ui-sdk (only package.json + src/**/*.contract)
   // so Exact never recursively scans .exact/, node_modules/, test/, or docs/ when resolving file: deps.
   const sdkStageDir = mkdtempSync(join(tmpdir(), 'exact-preview-sdk-'));
   const cleanupSdkStage = () => rmSync(sdkStageDir, { recursive: true, force: true });
   process.on('exit', cleanupSdkStage);
   writeFileSync(join(sdkStageDir, 'package.json'), readFileSync(join(repoDir, 'package.json')));
-  for (const f of readdirSync(repoDir)) {
-    if (f.endsWith('.contract')) {
-      writeFileSync(join(sdkStageDir, f), readFileSync(join(repoDir, f)));
-    }
+  const exportedTargets = Object.values(pkg.exports ?? {}).filter(
+    (t) => typeof t === 'string' && t.endsWith('.contract'),
+  );
+  for (const target of exportedTargets) {
+    const rel = target.replace(/^\.\//, '');
+    const srcFile = join(repoDir, rel);
+    if (!existsSync(srcFile)) continue;
+    const dstFile = join(sdkStageDir, rel);
+    mkdirSync(dirname(dstFile), { recursive: true });
+    writeFileSync(dstFile, readFileSync(srcFile));
   }
 
   // Read existing cache
@@ -374,20 +380,27 @@ async function main() {
     h.update(PREVIEW_SCRIPT + '\0');
     h.update(PREVIEW_STYLE + '\0');
     h.update(contractSource + '\0');
-    const rootFiles = readdirSync(repoDir).filter((f) => f.endsWith('.contract')).sort();
-    for (const rf of rootFiles) {
+    const entries = Object.entries(pkg.exports ?? {})
+      .filter(([, target]) => typeof target === 'string' && target.endsWith('.contract'))
+      .sort(([a], [b]) => a.localeCompare(b));
+    for (const [subpath, target] of entries) {
+      const modSlug = subpath === '.' ? null : subpath.replace(/^\.\//, '');
+      const rel = target.replace(/^\.\//, '');
       if (
-        contractSource.includes(`${pkg.name}/${rf.slice(0, -'.contract'.length)}"`) ||
+        (modSlug && contractSource.includes(`${pkg.name}/${modSlug}"`)) ||
         contractSource.includes(`"${pkg.name}"`)
       ) {
-        h.update(rf + '\0');
-        h.update(readFileSync(join(repoDir, rf)));
+        h.update(rel + '\0');
+        h.update(readFileSync(join(repoDir, rel)));
       }
     }
-    const own = join(repoDir, `${slug}.contract`);
-    if (existsSync(own)) {
-      h.update(`own:${slug}\0`);
-      h.update(readFileSync(own));
+    const ownTarget = pkg.exports?.[`./${slug}`];
+    if (typeof ownTarget === 'string') {
+      const own = join(repoDir, ownTarget.replace(/^\.\//, ''));
+      if (existsSync(own)) {
+        h.update(`own:${slug}\0`);
+        h.update(readFileSync(own));
+      }
     }
     return h.digest('hex');
   }
