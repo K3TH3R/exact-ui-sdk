@@ -64,8 +64,11 @@ fn sliderHoldTo(offset: number, at: number, r: SliderRange): number = sliderSnap
 fn sliderActive(g: SliderGrab): number = g.index >= 0 ? g.index : sliderAt(g.stack, 0)
 fn sliderPercent(value: number, r: SliderRange): number = r.max > r.min ? round(((clamp(value, r.min, r.max) - r.min) / (r.max - r.min)) * 100 * 10000) / 10000 : 0
 fn sliderFinite(f: number): number = f - f == 0 ? clamp(f, 0, 1) : 0
+fn sliderRawFinite(f: number): number = f - f == 0 ? f : 0
 fn sliderFraction(x: number, y: number, left: number, top: number, width: number, height: number, rtl: bool, vertical: bool): number = sliderFinite(vertical ? (top + height - y) / height : rtl ? (left + width - x) / width : (x - left) / width)
+fn sliderRawFraction(x: number, y: number, left: number, top: number, width: number, height: number, rtl: bool, vertical: bool): number = sliderRawFinite(vertical ? (top + height - y) / height : rtl ? (left + width - x) / width : (x - left) / width)
 fn sliderValueAt(fraction: number, r: SliderRange): number = r.min + clamp(fraction, 0, 1) * (r.max - r.min)
+fn sliderRawValueAt(fraction: number, r: SliderRange): number = r.min + fraction * (r.max - r.min)
 fn sliderHit(found: option<string>, prefix: string): number = match found { case some(f) => (f.startsWith(prefix) ? match parseNumber(f.slice(prefix.length)) { case some(n) => n, case none => 0 - 1 } : 0 - 1), case none => 0 - 1 }
 fn sliderThumbLeft(percent: number, rtl: bool, vertical: bool): string = vertical ? "-8px" : `calc(${rtl ? 100 - percent : percent}% - 10px)`
 fn sliderThumbBottom(percent: number, vertical: bool): string = vertical ? `calc(${percent}% - 10px)` : "auto"
@@ -124,7 +127,7 @@ component SliderOne
       preventDefault()
       let box = frame(`${id}-track`)
       if not box.unavailable and not box.provisional
-        let hold = sliderHoldAt(value, sliderValueAt(sliderFraction(e.clientX, e.clientY, box.x, box.y, box.width, box.height, direction == "rtl", orientation == "vertical"), r), elementFromPoint(e.clientX, e.clientY) == some(`${id}-thumb`), r)
+        let hold = sliderHoldAt(value, sliderRawValueAt(sliderRawFraction(e.clientX, e.clientY, box.x, box.y, box.width, box.height, direction == "rtl", orientation == "vertical"), r), elementFromPoint(e.clientX, e.clientY) == some(`${id}-thumb`), r)
         dragging = true
         pointer = e.pointerId
         startX = e.clientX
@@ -142,7 +145,7 @@ component SliderOne
     if dragging and e.pointerId == pointer and not swallow and (sliderDistance(e.clientX, startX) >= 3 or sliderDistance(e.clientY, startY) >= 3)
       swallow = true
     if dragging and e.pointerId == pointer and not disabled and not readOnly
-      let next = sliderHoldTo(offset, sliderValueAt(sliderFraction(e.clientX, e.clientY, left, top, width, height, direction == "rtl", orientation == "vertical"), r), r)
+      let next = sliderHoldTo(offset, sliderRawValueAt(sliderRawFraction(e.clientX, e.clientY, left, top, width, height, direction == "rtl", orientation == "vertical"), r), r)
       if next != value
         onChange(next)
   action pointerEnded(e: PointerEvent)
@@ -314,7 +317,7 @@ component RangeSliderBody
       preventDefault()
       let box = frame(`${id}-track`)
       if not box.unavailable and not box.provisional
-        let g = sliderGrab(values, sliderValueAt(sliderFraction(e.clientX, e.clientY, box.x, box.y, box.width, box.height, direction == "rtl", orientation == "vertical"), r), sliderHit(elementFromPoint(e.clientX, e.clientY), `${id}-thumb-`), r)
+        let g = sliderGrab(values, sliderRawValueAt(sliderRawFraction(e.clientX, e.clientY, box.x, box.y, box.width, box.height, direction == "rtl", orientation == "vertical"), r), sliderHit(elementFromPoint(e.clientX, e.clientY), `${id}-thumb-`), r)
         dragging = true
         pointer = e.pointerId
         startX = e.clientX
@@ -335,7 +338,7 @@ component RangeSliderBody
     if dragging and e.pointerId == pointer and not swallow and (sliderDistance(e.clientX, startX) >= 3 or sliderDistance(e.clientY, startY) >= 3)
       swallow = true
     if dragging and e.pointerId == pointer and not disabled and not readOnly
-      let g = sliderDragTo(values, index, stack, offset, sliderValueAt(sliderFraction(e.clientX, e.clientY, left, top, width, height, direction == "rtl", orientation == "vertical"), r), r)
+      let g = sliderDragTo(values, index, stack, offset, sliderRawValueAt(sliderRawFraction(e.clientX, e.clientY, left, top, width, height, direction == "rtl", orientation == "vertical"), r), r)
       if g.index >= 0 and index < 0
         index = g.index
         focus(`${id}-thumb-${g.index}`, preventScroll=true)

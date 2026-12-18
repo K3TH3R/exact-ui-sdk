@@ -40,19 +40,22 @@ shape ToastQueue
   refocus: string
   away: bool
   held: bool
+  pauseOnHover: bool
+  pauseOnWindowBlur: bool
   polite: ToastAnnouncer
   assertive: ToastAnnouncer
 
 fn toastSilent(): ToastAnnouncer = ToastAnnouncer(text="", phase="", batches=[], writeAt=0, wroteAt=-1000, delay=0)
-fn toastQueue(max: number): ToastQueue = ToastQueue(entries=[], max=max(1, max), since=0, hovered=false, focused=false, focusedOn="", focusedAt=0, refocus="", away=false, held=false, polite=toastSilent(), assertive=toastSilent())
-fn toastEntries(q: ToastQueue, entries: ToastEntry[]): ToastQueue = ToastQueue(entries=entries, max=q.max, since=q.since, hovered=q.hovered, focused=q.focused, focusedOn=q.focusedOn, focusedAt=q.focusedAt, refocus=q.refocus, away=q.away, held=q.held, polite=q.polite, assertive=q.assertive)
-fn toastSpeakers(q: ToastQueue, polite: ToastAnnouncer, assertive: ToastAnnouncer): ToastQueue = ToastQueue(entries=q.entries, max=q.max, since=q.since, hovered=q.hovered, focused=q.focused, focusedOn=q.focusedOn, focusedAt=q.focusedAt, refocus=q.refocus, away=q.away, held=q.held, polite=polite, assertive=assertive)
+fn toastQueue(max: number): ToastQueue = toastQueueWith(max, true, true)
+fn toastQueueWith(max: number, pauseOnHover: bool, pauseOnWindowBlur: bool): ToastQueue = ToastQueue(entries=[], max=max(1, max), since=0, hovered=false, focused=false, focusedOn="", focusedAt=0, refocus="", away=false, held=false, pauseOnHover=pauseOnHover, pauseOnWindowBlur=pauseOnWindowBlur, polite=toastSilent(), assertive=toastSilent())
+fn toastEntries(q: ToastQueue, entries: ToastEntry[]): ToastQueue = ToastQueue(entries=entries, max=q.max, since=q.since, hovered=q.hovered, focused=q.focused, focusedOn=q.focusedOn, focusedAt=q.focusedAt, refocus=q.refocus, away=q.away, held=q.held, pauseOnHover=q.pauseOnHover, pauseOnWindowBlur=q.pauseOnWindowBlur, polite=q.polite, assertive=q.assertive)
+fn toastSpeakers(q: ToastQueue, polite: ToastAnnouncer, assertive: ToastAnnouncer): ToastQueue = ToastQueue(entries=q.entries, max=q.max, since=q.since, hovered=q.hovered, focused=q.focused, focusedOn=q.focusedOn, focusedAt=q.focusedAt, refocus=q.refocus, away=q.away, held=q.held, pauseOnHover=q.pauseOnHover, pauseOnWindowBlur=q.pauseOnWindowBlur, polite=polite, assertive=assertive)
 fn toastAttention(q: ToastQueue, hovered: bool, focused: bool, focusedOn: string, away: bool, held: bool): ToastQueue = toastFocusing(q, hovered, focused, focusedOn, (focusedOn == "" ? q.focusedAt : max(0, toastIds(q).indexOf(focusedOn))), (focused ? "" : q.refocus), away, held)
-fn toastFocusing(q: ToastQueue, hovered: bool, focused: bool, focusedOn: string, focusedAt: number, refocus: string, away: bool, held: bool): ToastQueue = ToastQueue(entries=q.entries, max=q.max, since=q.since, hovered=hovered, focused=focused, focusedOn=focusedOn, focusedAt=focusedAt, refocus=refocus, away=away, held=held, polite=q.polite, assertive=q.assertive)
-fn toastSince(q: ToastQueue, entries: ToastEntry[], since: number): ToastQueue = ToastQueue(entries=entries, max=q.max, since=since, hovered=q.hovered, focused=q.focused, focusedOn=q.focusedOn, focusedAt=q.focusedAt, refocus=q.refocus, away=q.away, held=q.held, polite=q.polite, assertive=q.assertive)
+fn toastFocusing(q: ToastQueue, hovered: bool, focused: bool, focusedOn: string, focusedAt: number, refocus: string, away: bool, held: bool): ToastQueue = ToastQueue(entries=q.entries, max=q.max, since=q.since, hovered=hovered, focused=focused, focusedOn=focusedOn, focusedAt=focusedAt, refocus=refocus, away=away, held=held, pauseOnHover=q.pauseOnHover, pauseOnWindowBlur=q.pauseOnWindowBlur, polite=q.polite, assertive=q.assertive)
+fn toastSince(q: ToastQueue, entries: ToastEntry[], since: number): ToastQueue = ToastQueue(entries=entries, max=q.max, since=since, hovered=q.hovered, focused=q.focused, focusedOn=q.focusedOn, focusedAt=q.focusedAt, refocus=q.refocus, away=q.away, held=q.held, pauseOnHover=q.pauseOnHover, pauseOnWindowBlur=q.pauseOnWindowBlur, polite=q.polite, assertive=q.assertive)
 fn toastShown(q: ToastQueue): ToastEntry[] = q.entries.slice(0, q.max)
 fn toastTimed(e: ToastEntry): bool = e.toast.duration > 0 and e.toast.type != "loading"
-fn toastPaused(q: ToastQueue): bool = q.hovered or q.focused or q.away
+fn toastPaused(q: ToastQueue): bool = (q.pauseOnHover and q.hovered) or q.focused or (q.pauseOnWindowBlur and q.away)
 fn toastCounting(q: ToastQueue): bool = not toastPaused(q) and toastShown(q).filter(e => toastTimed(e)).length > 0
 fn toastSpent(q: ToastQueue, elapsed: number): ToastEntry[] = q.entries.map((e, i) => i < q.max and toastTimed(e) ? ToastEntry(toast=e.toast, left=e.left - elapsed, heard=e.heard) : e)
 fn toastElapse(q: ToastQueue, now: number): ToastQueue = toastSince(q, (toastCounting(q) ? toastSpent(q, now - q.since).filter(e => not toastTimed(e) or e.left > 0) : q.entries), now)

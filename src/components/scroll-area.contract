@@ -30,7 +30,7 @@ fn scrollAreaPage(client: number): number = max(1, round(client * 0.875))
 fn scrollAreaWheel(delta: number, mode: number, lineHeight: number, page: number): number = mode == 1 ? delta * lineHeight : mode == 2 ? delta * page : delta
 fn scrollAreaCanScroll(toward: number, position: number, client: number, scroll: number): bool = toward < 0 ? position > 0 : toward > 0 and scrollAreaMax(client, scroll) - position >= 1
 fn scrollAreaShown(type: string, overflow: bool, hovering: bool, scrolling: bool, dragging: bool): bool = type == "always" ? true : not overflow ? false : type == "auto" or dragging or scrolling ? true : type == "hover" and hovering
-fn scrollAreaFollows(following: bool, delta: number, after: number): bool = following ? after < 1 or delta >= 0 : after < 1 and delta > 0
+fn scrollAreaFollows(following: bool, delta: number, after: number): bool = following ? after <= 1 or delta >= 0 : after <= 1 and delta > 0
 fn scrollAreaTowardStart(k: string, shiftKey: bool, editing: bool): bool = editing ? false : k == "ArrowUp" or k == "PageUp" or k == "Home" or (k == " " and shiftKey)
 fn scrollAreaMainAxis(overflowX: bool, overflowY: bool): string = overflowX and not overflowY ? "x" : "y"
 fn scrollAreaScale(screen: number, layout: number): number = screen > 0 and layout > 0 ? screen / layout : 1

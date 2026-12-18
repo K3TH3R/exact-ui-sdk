@@ -1807,6 +1807,7 @@ Not implemented in `Autocomplete`:
 - a `debug` option that logs each change
 - a callback once the list has finished opening or closing
 - the highlighted suggestion reported to the caller
+- submitting the chosen suggestion on select
 
 ## Load options as someone types
 
@@ -2341,6 +2342,50 @@ Not implemented in `Tabs`:
 - data attributes
 - a `debug` option that logs each change
 
+## Guide someone through steps
+
+`Stepper` renders a named `group` holding a `list` of `StepperStep` trigger buttons, with its slot holding `StepperPanel` regions and `StepperPrevious` / `StepperNext` navigation controls. Each step button is named by its title (`aria-labelledby`) and described by its description (`aria-describedby`), with decorative indicators and separators marked `aria-hidden="true"`. The current step carries `aria-current="step"`, and unreachable or disabled steps carry `aria-disabled="true"` while staying focusable so keyboard and screen reader users can discover upcoming steps. The list holds a single roving Tab stop on the active step (updating automatically after `StepperNext` or `StepperPrevious`), moving focus with ArrowLeft/ArrowRight in horizontal mode (reversed when `rtl=true`), ArrowUp/ArrowDown in vertical mode, Home/End, and wrapping when `loop=true`. With `linear=true`, users can move back to any earlier step, advance to the next enabled step, or jump past steps explicitly marked `completed=true`; with `linear=false`, any non-disabled step is reachable. Disabled steps are skipped by `StepperPrevious` and `StepperNext`. `StepperPanel` mounts only the current panel by default; with `keepMounted=true`, inactive panels stay in the DOM hidden from view and Tab order while preserving typed input state. Native hosts remain unverified.
+
+```contract
+use Stepper, StepperNext, StepperPanel, StepperPrevious, StepperStep, stepperCurrent, stepperStep from "@k3th3r/exact-ui-sdk"
+
+component CheckoutFlow
+  state step = "address"
+  derive steps = [
+    stepperStep("address", "Address", "Where it ships", "1", false, false),
+    stepperStep("shipping", "Shipping", "How fast it comes", "2", false, false),
+    stepperStep("payment", "Payment", "How you pay", "3", false, false),
+    stepperStep("review", "Review", "Check and place it", "4", false, false)
+  ]
+  derive current = stepperCurrent(steps, step)
+
+  action changed(next: string, reason: string)
+    step = next
+
+  view
+    Stepper(id="checkout", label="Checkout", steps=steps, value=step, orientation="horizontal", linear=true, loop=true, rtl=false, onValueChange=changed)
+      StepperPanel(id="checkout", value="address", current=current, keepMounted=false)
+        text "Enter your shipping address."
+      StepperPanel(id="checkout", value="shipping", current=current, keepMounted=false)
+        text "Choose a delivery speed."
+      StepperPanel(id="checkout", value="payment", current=current, keepMounted=false)
+        text "Add a payment method."
+      StepperPanel(id="checkout", value="review", current=current, keepMounted=false)
+        text "Review and place your order."
+      row gap=8
+        StepperPrevious(id="checkout-previous", steps=steps, current=current, label="Back", onValueChange=changed)
+        StepperNext(id="checkout-next", steps=steps, current=current, label="Next", onValueChange=changed)
+```
+
+Not implemented in `Stepper`:
+
+- a controller
+- data attributes
+- custom rendering
+- server rendering verification
+- screen reader announcements verification
+- a `debug` option that logs each change
+
 ## Show and hide a panel
 
 `Collapsible` is a disclosure: a native button, its trigger, that shows and hides the panel its slot holds. The trigger shows `label`, says whether the panel is open through `aria-expanded`, and names the panel in `aria-controls` while the panel is in the page. A click or tap on the trigger, or Enter or Space while it has focus, reports the other state through `onOpenChange`, and focus stays on the trigger: the press focuses it, as upstream does because Safari does not focus a button it clicks. The caller owns `open`, so a caller that keeps the old value refuses the change, as upstream's canceled one, and any other control that changes `open` opens or closes it, as upstream's controller does. A closed panel leaves the page, so Tab skips what it holds and state kept by a component inside it starts again when it reopens; a field whose value the caller holds, as most do, reopens showing that value. With `keepMounted` the closed panel stays in the page as `display: none`, out of sight, out of the accessibility tree and out of the Tab order, and keeps what it holds; the display is the element's own inline style, so a page rule that sets the panel's display does not show it while it is closed unless the rule is `!important`, which shows it and puts what it holds back in the accessibility tree and the Tab order, where upstream's rule for its `hidden` panel still hides it. `disabled` stops the trigger from opening or closing the panel while it stays a Tab stop and reports `aria-disabled`, and the caller can still change `open`.
@@ -2774,6 +2819,7 @@ Not implemented in `ToastRegion`:
 - a cancel button with its own label and action
 - actions rendered as links
 - dismiss reasons and keeping a toast open
+- closing a non-dismissible toast from a Close part inside it
 - a priority apart from the type
 - toasts above a modal dialog
 - announcing a toast added while a modal dialog it does not hold for is open

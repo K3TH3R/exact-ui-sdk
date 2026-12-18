@@ -8,7 +8,7 @@ Accessible UI components, core interaction behaviors, and utilities built for [E
 
 ## Highlights
 
-- **55+ accessible components** compiled natively for Expo Exact — dialogs, menus with nested submenus, popovers, drawers, comboboxes, date/color pickers, trees, carousels, image croppers, and more.
+- **56 accessible components** compiled natively for Expo Exact — dialogs, menus with nested submenus, popovers, drawers, steppers, comboboxes, date/color pickers, trees, carousels, image croppers, and more.
 - **39 reusable core modules** — pure Contract state machines and utilities for roving focus, selection, typeahead, drag/reorder, gestures, viewport pan/zoom, color math, and date math.
 - **Verified against upstream** — 2,900+ automated web & accessibility checks across Chromium and WebKit, differential corpora against upstream UI SDK, property-based tests (PBT), and Antithesis Bombadil UI fuzzing.
 - **Agent-ready docs** — every documentation page ships as raw `.md`, plus concatenated `llms.txt` bundles for coding agents.
