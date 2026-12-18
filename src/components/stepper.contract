@@ -1,0 +1,134 @@
+use idPart from "../core/behaviors/attrs.contract"
+use RovingItem, rovingKey from "../core/behaviors/roving.contract"
+
+shape StepperStep
+  value: string
+  title: string
+  description: string
+  indicator: string
+  disabled: bool
+  completed: bool
+
+shape StepperRow
+  step: StepperStep
+  part: string
+  status: string
+  reachable: bool
+  stop: bool
+  badge: string
+  last: bool
+
+fn stepperStep(value: string, title: string, description: string, indicator: string, disabled: bool, completed: bool): StepperStep = StepperStep(value=value, title=title, description=description, indicator=indicator, disabled=disabled, completed=completed)
+fn stepperIndex(steps: StepperStep[], value: string): number = steps.map(s => s.value).indexOf(value)
+fn stepperCurrent(steps: StepperStep[], value: string): string = value != "" and stepperIndex(steps, value) >= 0 ? value : match steps.at(0) { case some(s) => s.value, case none => "" }
+fn stepperStepAt(steps: StepperStep[], at: number): option<StepperStep> = at < 0 ? none : steps.at(at)
+fn stepperStatusAt(steps: StepperStep[], now: number, at: number): string = at < 0 ? "upcoming" : at == now ? "current" : match stepperStepAt(steps, at) { case some(s) => (s.completed or (now >= 0 and at < now) ? "complete" : "upcoming"), case none => "upcoming" }
+fn stepperStatus(steps: StepperStep[], current: string, stepValue: string): string = stepperStatusAt(steps, stepperIndex(steps, stepperCurrent(steps, current)), stepperIndex(steps, stepValue))
+fn stepperReachableAt(steps: StepperStep[], now: number, at: number, linear: bool): bool = match stepperStepAt(steps, at) { case some(s) => (s.disabled ? false : not linear ? true : now < 0 ? false : at <= now + 1 ? true : steps.slice(now + 1, at).filter(mid => not mid.disabled and not mid.completed).length == 0), case none => false }
+fn stepperReachable(steps: StepperStep[], current: string, targetValue: string, linear: bool): bool = stepperReachableAt(steps, stepperIndex(steps, stepperCurrent(steps, current)), stepperIndex(steps, targetValue), linear)
+fn stepperNextAt(steps: StepperStep[], now: number): string = now < 0 ? "" : match steps.slice(now + 1, steps.length).filter(s => not s.disabled).at(0) { case some(s) => s.value, case none => "" }
+fn stepperNext(steps: StepperStep[], current: string): string = stepperNextAt(steps, stepperIndex(steps, stepperCurrent(steps, current)))
+fn stepperLastValue(steps: StepperStep[]): string = steps.length == 0 ? "" : match steps.at(steps.length - 1) { case some(s) => s.value, case none => "" }
+fn stepperPreviousAt(steps: StepperStep[], now: number): string = now <= 0 ? "" : stepperLastValue(steps.slice(0, now).filter(s => not s.disabled))
+fn stepperPrevious(steps: StepperStep[], current: string): string = stepperPreviousAt(steps, stepperIndex(steps, stepperCurrent(steps, current)))
+fn stepperHasNext(steps: StepperStep[], current: string): bool = stepperNext(steps, current) != ""
+fn stepperHasPrevious(steps: StepperStep[], current: string): bool = stepperPrevious(steps, current) != ""
+fn stepperRoving(steps: StepperStep[]): RovingItem[] = steps.map(s => RovingItem(key=s.value, disabled=false, focusable=true, preferred=false))
+fn stepperMoveFocus(steps: StepperStep[], focused: string, key: string, orientation: string, rtl: bool, loop: bool): string = rovingKey(stepperRoving(steps), focused, key, orientation, rtl, loop, false, false)
+fn stepperRowsAt(steps: StepperStep[], now: number, stop: string, linear: bool): StepperRow[] = steps.map((s, i) => StepperRow(step=s, part=idPart(s.value), status=stepperStatusAt(steps, now, i), reachable=stepperReachableAt(steps, now, i, linear), stop=(s.value == stop), badge=(s.indicator != "" ? s.indicator : `${i + 1}`), last=(i == steps.length - 1)))
+fn stepperRows(steps: StepperStep[], current: string, stop: string, linear: bool): StepperRow[] = stepperRowsAt(steps, stepperIndex(steps, stepperCurrent(steps, current)), stop, linear)
+
+component Stepper
+  props
+    id: string
+    label: string
+    steps: StepperStep[]
+    value: string
+    orientation: enum<"horizontal", "vertical">
+    linear: bool
+    loop: bool
+    rtl: bool
+    onValueChange: action
+  slot
+  derive current = stepperCurrent(steps, value)
+  state focused = ""
+  derive stop = focused != "" and stepperIndex(steps, focused) >= 0 ? focused : current
+  action entered(stepValue: string)
+    focused = stepValue
+  action left(stepValue: string)
+    if focused == stepValue
+      focused = ""
+  action pressed(stepValue: string)
+    if stepperReachable(steps, current, stepValue, linear)
+      focused = stepValue
+      focus(`${id}-trigger-${idPart(stepValue)}`)
+      if stepValue != current
+        onValueChange(stepValue, "item-press")
+  action keyed(stepValue: string, k: string, e: KeyboardEvent)
+    if not e.isComposing and not e.altKey and not e.ctrlKey and not e.metaKey and not e.shiftKey
+      let to = stepperMoveFocus(steps, stepValue, k, orientation, rtl, loop)
+      if to != ""
+        preventDefault()
+        if to != stepValue
+          focused = to
+          focus(`${id}-trigger-${idPart(to)}`)
+  view
+    column id=id testId=id role="group" aria-label=label direction=(rtl ? "rtl" : "ltr") gap=12 min-width=0
+      column id=`${id}-list` testId=`${id}-list` role="list" flex-direction=(orientation == "vertical" ? "column" : "row") flex-wrap=(orientation == "vertical" ? "nowrap" : "wrap") align-items=(orientation == "vertical" ? "stretch" : "flex-start") gap=8 min-width=0
+        for row in stepperRows(steps, current, stop, linear) key=row.step.value
+          column id=`${id}-item-${row.part}` testId=`${id}-item-${row.part}` role="listitem" flex-direction=(orientation == "vertical" ? "column" : "row") align-items=(orientation == "vertical" ? "stretch" : "center") gap=8 min-width=0
+            button id=`${id}-trigger-${row.part}` testId=`${id}-trigger-${row.part}` tabindex=(row.stop ? 0 : -1) aria-current=(row.status == "current" ? "step" : "") aria-disabled=(not row.reachable) aria-labelledby=(row.step.title != "" ? `${id}-title-${row.part}` : "") aria-describedby=(row.step.description != "" ? `${id}-description-${row.part}` : "") press=pressed(row.step.value) key=keyed(row.step.value) focus=entered(row.step.value) blur=left(row.step.value) display="flex" flex-direction="row" align-items="center" gap=8 padding-left=8 padding-right=10 padding-top=6 padding-bottom=6 border-radius=8 opacity=(row.reachable ? 1 : 0.5) text-align="start" min-width=0
+              text row.badge id=`${id}-indicator-${row.part}` testId=`${id}-indicator-${row.part}` aria-hidden=true min-width="1.5rem" padding-left=6 padding-right=6 padding-top=2 padding-bottom=2 text-align="center" border-radius=999 border-width=1 border-style="solid" border-color=(row.status == "upcoming" ? "-exact-separator" : "AccentColor") background-color=(row.status == "upcoming" ? "transparent" : "AccentColor") color=(row.status == "upcoming" ? "-exact-label" : "AccentColorText") font-weight=600 flex-shrink=0
+              column gap=2 min-width=0
+                text row.step.title id=`${id}-title-${row.part}` testId=`${id}-title-${row.part}` font-weight=(row.status == "current" ? 700 : 600)
+                if row.step.description != ""
+                  text row.step.description id=`${id}-description-${row.part}` testId=`${id}-description-${row.part}` color="-exact-secondary-label" font="-exact-footnote"
+            if not row.last
+              box id=`${id}-separator-${row.part}` testId=`${id}-separator-${row.part}` aria-hidden=true flex-shrink=0 width=(orientation == "vertical" ? 2 : 16) height=(orientation == "vertical" ? 16 : 2) margin-inline-start=(orientation == "vertical" ? 19 : 0) background-color=(row.status == "complete" ? "AccentColor" : "-exact-separator")
+      children
+
+component StepperPanel
+  props
+    id: string
+    value: string
+    current: string
+    keepMounted: bool
+  slot
+  derive part = idPart(value)
+  derive active = value == current
+  view
+    if active or keepMounted
+      column id=`${id}-panel-${part}` testId=`${id}-panel-${part}` role="group" aria-labelledby=`${id}-title-${part}` display=(active ? "flex" : "none") gap=8 min-width=0
+        children
+
+component StepperPrevious
+  props
+    id: string
+    steps: StepperStep[]
+    current: string
+    label: string
+    onValueChange: action
+  derive prev = stepperPrevious(steps, current)
+  derive canGo = prev != ""
+  action go
+    if prev != ""
+      onValueChange(prev, "previous-press")
+  view
+    button id=id testId=id aria-disabled=(not canGo) press=go opacity=(canGo ? 1 : 0.5)
+      text label
+
+component StepperNext
+  props
+    id: string
+    steps: StepperStep[]
+    current: string
+    label: string
+    onValueChange: action
+  derive next = stepperNext(steps, current)
+  derive canGo = next != ""
+  action go
+    if next != ""
+      onValueChange(next, "next-press")
+  view
+    button id=id testId=id aria-disabled=(not canGo) press=go opacity=(canGo ? 1 : 0.5)
+      text label

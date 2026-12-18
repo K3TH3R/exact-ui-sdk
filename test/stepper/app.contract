@@ -1,0 +1,138 @@
+use Input from "@k3th3r/exact-ui-sdk/input"
+use Label from "@k3th3r/exact-ui-sdk/label"
+use Stepper, StepperNext, StepperPanel, StepperPrevious, StepperStep, stepperCurrent, stepperReachable, stepperStep from "@k3th3r/exact-ui-sdk/stepper"
+
+fn checkoutSteps(completedShipping: bool, disabledPayment: bool, disabledShipping: bool): StepperStep[] = [
+  stepperStep("address", "Address", "Where it ships", "1", false, false),
+  stepperStep("shipping", "Shipping", "How fast it comes", "2", disabledShipping, completedShipping),
+  stepperStep("payment", "Payment", "How you pay", "3", disabledPayment, false),
+  stepperStep("review", "Review", "Check and place it", "4", false, false)
+]
+
+component Fixture
+  state page = "all"
+  action showPage(name: string)
+    page = name
+  view
+    column testId="page-root" gap=8 padding=12
+      if page == "stepper"
+        StepperPage(onBack=showPage("all"), start="", orientation="horizontal", linear=true, loop=true, rtl=false, keepMounted=false, completedShipping=false, disabledPayment=false, disabledShipping=false, cancel="")
+      else if page == "stepper-completed"
+        StepperPage(onBack=showPage("all"), start="address", orientation="horizontal", linear=true, loop=true, rtl=false, keepMounted=false, completedShipping=true, disabledPayment=false, disabledShipping=false, cancel="")
+      else if page == "stepper-free"
+        StepperPage(onBack=showPage("all"), start="address", orientation="horizontal", linear=false, loop=true, rtl=false, keepMounted=false, completedShipping=false, disabledPayment=true, disabledShipping=false, cancel="")
+      else if page == "stepper-vertical"
+        StepperPage(onBack=showPage("all"), start="shipping", orientation="vertical", linear=true, loop=true, rtl=false, keepMounted=false, completedShipping=false, disabledPayment=false, disabledShipping=false, cancel="")
+      else if page == "stepper-no-loop"
+        StepperPage(onBack=showPage("all"), start="address", orientation="horizontal", linear=true, loop=false, rtl=false, keepMounted=false, completedShipping=false, disabledPayment=false, disabledShipping=false, cancel="")
+      else if page == "stepper-rtl"
+        StepperPage(onBack=showPage("all"), start="address", orientation="horizontal", linear=true, loop=true, rtl=true, keepMounted=false, completedShipping=false, disabledPayment=false, disabledShipping=false, cancel="")
+      else if page == "stepper-vertical-rtl"
+        StepperPage(onBack=showPage("all"), start="address", orientation="vertical", linear=true, loop=true, rtl=true, keepMounted=false, completedShipping=false, disabledPayment=false, disabledShipping=false, cancel="")
+      else if page == "stepper-keep-mounted"
+        StepperPage(onBack=showPage("all"), start="address", orientation="horizontal", linear=true, loop=true, rtl=false, keepMounted=true, completedShipping=false, disabledPayment=false, disabledShipping=false, cancel="")
+      else if page == "stepper-cancel"
+        StepperPage(onBack=showPage("all"), start="address", orientation="horizontal", linear=true, loop=true, rtl=false, keepMounted=false, completedShipping=false, disabledPayment=false, disabledShipping=false, cancel="shipping")
+      else if page == "stepper-disabled-skip"
+        StepperPage(onBack=showPage("all"), start="address", orientation="horizontal", linear=true, loop=true, rtl=false, keepMounted=false, completedShipping=false, disabledPayment=false, disabledShipping=true, cancel="")
+      else if page == "stepper-ids"
+        StepperIdsPage(onBack=showPage("all"))
+      else
+        button "Stepper page" testId="page-stepper" press=showPage("stepper")
+        button "Stepper completed page" testId="page-stepper-completed" press=showPage("stepper-completed")
+        button "Stepper non-linear page" testId="page-stepper-free" press=showPage("stepper-free")
+        button "Stepper vertical page" testId="page-stepper-vertical" press=showPage("stepper-vertical")
+        button "Stepper no-loop page" testId="page-stepper-no-loop" press=showPage("stepper-no-loop")
+        button "Stepper RTL page" testId="page-stepper-rtl" press=showPage("stepper-rtl")
+        button "Stepper vertical RTL page" testId="page-stepper-vertical-rtl" press=showPage("stepper-vertical-rtl")
+        button "Stepper keepMounted page" testId="page-stepper-keep-mounted" press=showPage("stepper-keep-mounted")
+        button "Stepper cancel page" testId="page-stepper-cancel" press=showPage("stepper-cancel")
+        button "Stepper disabled-skip page" testId="page-stepper-disabled-skip" press=showPage("stepper-disabled-skip")
+        button "Stepper special IDs page" testId="page-stepper-ids" press=showPage("stepper-ids")
+
+component StepperAddressDraft
+  state note = ""
+  action edit(next: string)
+    note = next
+  action keep
+    note = note
+  view
+    column gap=6
+      text "Address form" testId="address-form-text"
+      Label(id="address-note-label", control="address-note", label="Street address", disabled=false)
+      Input(id="address-note", value=note, type="text", autocomplete="street-address", inputMode="text", labelledBy="address-note-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=edit, onSubmit=keep)
+
+component StepperPage
+  props
+    onBack: action
+    start: string
+    orientation: enum<"horizontal", "vertical">
+    linear: bool
+    loop: bool
+    rtl: bool
+    keepMounted: bool
+    completedShipping: bool
+    disabledPayment: bool
+    disabledShipping: bool
+    cancel: string
+  state value = start
+  state changes = ""
+  state lastAction = ""
+  derive steps = checkoutSteps(completedShipping, disabledPayment, disabledShipping)
+  derive current = stepperCurrent(steps, value)
+  action changed(next: string, reason: string)
+    if next != cancel
+      value = next
+      let entry = `${next}:${reason}`
+      changes = changes == "" ? entry : `${changes} ${entry}`
+      lastAction = entry
+  action goToReview
+    if stepperReachable(steps, current, "review", linear) and "review" != current
+      changed("review", "imperative")
+  view
+    column gap=12 testId="stepper-page"
+      button "Before" id="stepper-before" testId="stepper-before"
+      Stepper(id="checkout", label="Checkout", steps=steps, value=value, orientation=orientation, linear=linear, loop=loop, rtl=rtl, onValueChange=changed)
+        StepperPanel(id="checkout", value="address", current=current, keepMounted=keepMounted)
+          if keepMounted
+            StepperAddressDraft()
+          else
+            text "Address form" testId="address-form-text"
+        StepperPanel(id="checkout", value="shipping", current=current, keepMounted=keepMounted)
+          text "Shipping form" testId="shipping-form-text"
+        StepperPanel(id="checkout", value="payment", current=current, keepMounted=keepMounted)
+          text "Payment form" testId="payment-form-text"
+        StepperPanel(id="checkout", value="review", current=current, keepMounted=keepMounted)
+          text "Review order" testId="review-form-text"
+        row gap=8 flex-wrap="wrap"
+          StepperPrevious(id="checkout-previous", steps=steps, current=current, label="Back", onValueChange=changed)
+          StepperNext(id="checkout-next", steps=steps, current=current, label="Next", onValueChange=changed)
+      column gap=8
+        button "Go to Review" id="stepper-go-review" testId="stepper-go-review" press=goToReview
+        button "After" id="stepper-after" testId="stepper-after"
+        button "Back to all pages" id="stepper-back" testId="stepper-back" press=onBack
+      text changes testId="changes"
+      text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component StepperIdsPage
+  props
+    onBack: action
+  state value = "step 1"
+  derive steps = [
+    stepperStep("step 1", "First step", "Has a space", "", false, false),
+    stepperStep("100%", "Full step", "Has a percent", "", false, false),
+    stepperStep("plain", "Plain step", "", "", false, false)
+  ]
+  derive current = stepperCurrent(steps, value)
+  action changed(next: string, reason: string)
+    value = next
+  view
+    column gap=12 testId="stepper-ids-page"
+      Stepper(id="spaced", label="Spaced steps", steps=steps, value=value, orientation="horizontal", linear=false, loop=true, rtl=false, onValueChange=changed)
+        StepperPanel(id="spaced", value="step 1", current=current, keepMounted=false)
+          text "First panel"
+        StepperPanel(id="spaced", value="100%", current=current, keepMounted=false)
+          text "Full panel"
+        StepperPanel(id="spaced", value="plain", current=current, keepMounted=false)
+          text "Plain panel"
+      button "Back to all pages" id="stepper-back" testId="stepper-back" press=onBack

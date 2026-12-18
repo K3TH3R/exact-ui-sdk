@@ -36,7 +36,7 @@ git config core.hooksPath .githooks # Enables the pre-push verification hook
 - **Never push directly to `main`.** Always create a feature branch and open a pull request.
 - **Never push any `v*` tag without explicit owner approval.** Pushing a `v*` tag triggers [release.yml](.github/workflows/release.yml) and auto-publishes `@k3th3r/exact-ui-sdk` to npm via OIDC Trusted Publishing.
 - **Never hand-copy preview chunks** (`*-glue-*.js`, `*.mjs`, `*.wasm`) into `docs/public/previews/`. Run `npm run docs:previews` (or `npm run docs:verify-and-preview`), which copies sidecar chunks and verifies zero dangling references automatically.
-- After editing any `.contract` example, `README.md`, or `compatibility.json`, run `npm run catalog:update` + `npm run docs:sync` and verify `npm run catalog:check` and `npm run docs:check` pass.
+- After editing any `.contract` example, `docs/REFERENCE.md`, or `compatibility.json`, run `npm run catalog:update` + `npm run docs:sync` and verify `npm run catalog:check` and `npm run docs:check` pass.
 - Check [exact-requests.md](exact-requests.md) before adding heavy workarounds for upstream Expo Exact gaps.
 
 ## Rule-to-Enforcer Table
@@ -46,9 +46,9 @@ Every non-negotiable repo invariant is backed by a deterministic automated enfor
 | Rule | Enforcer | Where It Runs |
 | --- | --- | --- |
 | Text inputs/textareas use `-exact-system-gray` (≥3:1), never `-exact-separator` | `npm run catalog:check` ([catalog.mjs](catalog.mjs)) | Pre-push, CI, Release |
-| `CATALOG.md`, `compatibility.json`, README snippets & `package.json` exports stay in sync | `npm run catalog:check` ([catalog.mjs](catalog.mjs)) | Pre-push, CI, Release |
+| `CATALOG.md`, `compatibility.json`, reference snippets & `package.json` exports stay in sync | `npm run catalog:check` ([catalog.mjs](catalog.mjs)) | Pre-push, CI, Release |
 | Generated Astro docs data (`docs/src/data/generated/*.json`) stays in sync | `npm run docs:check` ([docs/scripts/sync-docs-data.mjs](docs/scripts/sync-docs-data.mjs)) | Pre-push, CI |
-| Every exported `.contract` has a docs page; zero broken cross-links, anchors, or `index.contract` symbols | `npm run docs:verify` ([scripts/check-docs.mjs](scripts/check-docs.mjs)) | Pre-push, CI |
+| Every exported `.contract` has a docs page; zero broken cross-links, anchors, or `src/index.contract` symbols | `npm run docs:verify` ([scripts/check-docs.mjs](scripts/check-docs.mjs)) | Pre-push, CI |
 | Zero dangling `--inline` preview dynamic chunks (`*-glue-*.js`, `*.mjs`, `*.wasm`) | `npm run docs:previews:check` ([docs/scripts/build-previews.mjs](docs/scripts/build-previews.mjs)) & `npm run docs:verify` | Pre-push, CI |
 | Zero cross-package deep imports and zero circular runtime / Contract dependencies | `npm run boundary:check` ([scripts/check-boundaries.mjs](scripts/check-boundaries.mjs)) | Pre-push, CI |
 | Zero private keys, tokens, or tracked credential files | `npm run secret:check` ([scripts/check-secrets.mjs](scripts/check-secrets.mjs)) | Pre-push, CI, Release |

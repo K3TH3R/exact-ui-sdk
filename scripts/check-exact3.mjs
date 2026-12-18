@@ -17,9 +17,18 @@ if (!existsSync(bin)) {
   process.exit(2);
 }
 
-const files = readdirSync(root)
-  .filter((f) => f.endsWith('.contract'))
-  .sort();
+function walkContracts(dir, prefix = '') {
+  const out = [];
+  if (!existsSync(dir)) return out;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) out.push(...walkContracts(join(dir, entry.name), rel));
+    else if (entry.name.endsWith('.contract')) out.push(rel);
+  }
+  return out.sort();
+}
+
+const files = walkContracts(join(root, 'src'), 'src');
 
 const codeCounts = new Map();
 const perFile = [];

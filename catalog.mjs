@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join, normalize, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const [mode, checkout] = process.argv.slice(2);
@@ -11,15 +11,27 @@ const dir = import.meta.dirname;
 const pins = JSON.parse(readFileSync(join(dir, 'compatibility.json'), 'utf8'));
 const source = 'https://github.com/vercel-labs/ui/blob/' + pins.upstream + '/';
 
+function walkContracts(baseDir, prefix = '') {
+  const out = [];
+  if (!existsSync(baseDir)) return out;
+  for (const entry of readdirSync(baseDir, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) out.push(...walkContracts(join(baseDir, entry.name), rel));
+    else if (entry.name.endsWith('.contract')) out.push(rel);
+  }
+  return out.sort();
+}
+const sources = walkContracts(join(dir, 'src'), 'src');
+
 // A field a person types into is edged in -exact-system-gray, which keeps 3:1 against the page in
 // both schemes; the hairline -exact-separator is for dividers and the edges of panels.
-const faintFields = readdirSync(dir).filter((file) => file.endsWith('.contract')).flatMap((file) =>
+const faintFields = sources.flatMap((file) =>
   readFileSync(join(dir, file), 'utf8').split('\n').flatMap((line, at) =>
     /^\s*(input|textarea)\s/.test(line) && /border[a-z-]*-color=/.test(line) && line.includes('"-exact-separator"') ? [`${file}:${at + 1}`] : []));
 if (faintFields.length) throw new Error(`a text field is edged in -exact-separator, which is under 3:1 against the page; use -exact-system-gray: ${faintFields.join(', ')}`);
 const docs = 'apps/docs/content/docs/';
 const componentDir = docs + 'react/components';
-const snapshot = join(dir, 'upstream-inventory.json');
+const snapshot = join(dir, 'scripts/upstream-inventory.json');
 const TEST_FILE = /^(tests\/specs\/.+\.spec\.tsx?|packages\/core\/test\/.+\.test\.tsx?)$/;
 const SPEC = /^tests\/specs\//;
 const DOCS_SPEC = /^tests\/docs\/([^/]+)\.spec\.ts$/;
@@ -47,7 +59,7 @@ function readEntry(upstream, read, path, file) {
 }
 
 async function readUpstream() {
-  const { Upstream, fixtureComponentsOf } = await import('./upstream-cases.mjs');
+  const { Upstream, fixtureComponentsOf } = await import('./scripts/upstream-cases.mjs');
   const git = (...args) => execFileSync('git', ['-C', checkout, ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
   const file = (path) => git('show', pins.upstream + ':' + path);
   const files = git('ls-tree', '--name-only', pins.upstream + ':' + componentDir);
@@ -197,9 +209,15 @@ for (const name of new Set(testNames)) {
 const testFile = (name) => testFiles.get(name) ?? null;
 
 const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
-const sources = readdirSync(dir).filter((file) => file.endsWith('.contract')).sort();
-const exportsWanted = Object.fromEntries([['.', './index.contract'], ...sources.filter((file) => file !== 'index.contract').map((file) => ['./' + file.slice(0, -'.contract'.length), './' + file])]);
-if (JSON.stringify(manifest.exports) !== JSON.stringify(exportsWanted)) throw new Error(`package.json exports must be ${JSON.stringify(exportsWanted)}: "." for index.contract and one subpath for each other .contract file, in name order.`);
+const sourceSet = new Set(sources);
+const exportsWanted = Object.fromEntries([
+  ['.', './src/index.contract'],
+  ...sources
+    .filter((file) => file !== 'src/index.contract')
+    .map((file) => ['./' + basename(file, '.contract'), './' + file])
+    .sort((a, b) => a[0].localeCompare(b[0])),
+]);
+if (JSON.stringify(manifest.exports) !== JSON.stringify(exportsWanted)) throw new Error(`package.json exports must be ${JSON.stringify(exportsWanted)}: "." for src/index.contract and one subpath for each other src/**/*.contract file, in name order.`);
 const usesOf = (path) => [...readFileSync(path, 'utf8').matchAll(/^use\s.+\sfrom\s+"([^"]+)"/gm)].map((match) => match[1]);
 const closure = (files) => {
   const found = new Set();
@@ -207,8 +225,11 @@ const closure = (files) => {
     if (found.has(file)) return;
     found.add(file);
     for (const used of usesOf(join(dir, file))) {
-      if (!/^\.\/[a-z-]+\.contract$/.test(used) || !sources.includes(used.slice(2))) throw new Error(`${file} uses ${used}, which is not a .contract file of this package.`);
-      visit(used.slice(2));
+      const resolved = normalize(join(dirname(file), used)).replace(/\\/g, '/');
+      if (!used.startsWith('.') || !resolved.endsWith('.contract') || !sourceSet.has(resolved)) {
+        throw new Error(`${file} uses ${used}, which is not a .contract file of this package.`);
+      }
+      visit(resolved);
     }
   };
   files.forEach(visit);
@@ -234,7 +255,7 @@ const webTestInputs = [
   '',
 ].join('\n');
 
-const readme = readFileSync(join(dir, 'README.md'), 'utf8');
+const readme = readFileSync(join(dir, 'docs/REFERENCE.md'), 'utf8');
 function readmeGaps(componentName) {
   const lines = readme.split('\n');
   const start = lines.indexOf(`Not implemented in \`${componentName}\`:`);
@@ -334,7 +355,7 @@ function gapCells(entry, component, unit) {
   }
   unitCoverage.push([unit, mappedCases(component, entry, unit)]);
   const named = tests.map((name) => `[${name}](${testFile(name)})`).join('<br>');
-  return `[Gap](README.md#${entry.gap}) | ${named || '—'}`;
+  return `[Gap](docs/REFERENCE.md#${entry.gap}) | ${named || '—'}`;
 }
 const anchorOf = (line) => line.replace(/^#+ /, '').trim().toLowerCase().replace(/[^\p{L}\p{N} -]/gu, '').replaceAll(' ', '-');
 function sectionText(anchor) {
@@ -347,7 +368,7 @@ function inapplicableCells(entry, component, unit) {
   if (!unit || ['implementation', 'recipe', 'gap', 'tests'].some((key) => key in entry)) throw new Error(`${component}: inapplicable stands alone, for an entry point with no implementation, recipe, gap or tests`);
   if (!sectionText(entry.inapplicable).includes('`' + unit + '`')) throw new Error(`${component}: its inapplicable names ${entry.inapplicable}, which is no section of the README that names \`${unit}\``);
   unitCoverage.push([unit, mappedCases(component, entry, unit)]);
-  return `[Inapplicable](README.md#${entry.inapplicable}) | —`;
+  return `[Inapplicable](docs/REFERENCE.md#${entry.inapplicable}) | —`;
 }
 function evidenceCells(entry, component, unit = null) {
   if (!entry) return '— | —';
@@ -356,7 +377,7 @@ function evidenceCells(entry, component, unit = null) {
     throw new Error(`${component}: a recipe stands for a helper or an entry point without an implementation`);
   }
   if ('gap' in entry) return gapCells(entry, component, unit);
-  const home = entry.recipe === undefined ? entry.implementation : `README.md#${entry.recipe}`;
+  const home = entry.recipe === undefined ? entry.implementation : `docs/REFERENCE.md#${entry.recipe}`;
   const found = entry.recipe === undefined ? existsSync(join(dir, entry.implementation ?? '')) : readmeAnchors.has(entry.recipe);
   if (!found || !entry.tests?.length) {
     throw new Error(`Missing implementation, recipe section or named tests for ${home}`);
@@ -416,10 +437,10 @@ for (const [unit, counts] of unitCoverage) {
 }
 lines.push('', `## Named helpers (${helperNames.length})`, '', '| Helper | Exact implementation or recipe | Web evidence |', '| --- | --- | --- |', ...helperRows);
 lines.push('', '## Other core package entry points', '', 'These exports also belong to the pinned release. An em dash means the entry point has no recorded compatibility test.', '', '| Entry point | Exact implementation or recipe | Web evidence |', '| --- | --- | --- |', ...entryRows);
-const { presetVariantsMatch } = await import(pathToFileURL(join(dir, 'date-picker-presets.mjs')).href);
-const stalePresets = presetVariantsMatch(readFileSync(join(dir, 'date-picker.contract'), 'utf8'));
-if (stalePresets.length) throw new Error(`${stalePresets.join(' and ')} in date-picker.contract differ from what date-picker-presets.mjs makes of DatePicker and DateRangePicker. Run node date-picker-presets.mjs --write.`);
-const { snippetDrift } = await import(pathToFileURL(join(dir, 'readme-snippets.mjs')).href);
+const { presetVariantsMatch } = await import(pathToFileURL(join(dir, 'scripts/date-picker-presets.mjs')).href);
+const stalePresets = presetVariantsMatch(readFileSync(join(dir, 'src/components/date-picker.contract'), 'utf8'));
+if (stalePresets.length) throw new Error(`${stalePresets.join(' and ')} in src/components/date-picker.contract differ from what scripts/date-picker-presets.mjs makes of DatePicker and DateRangePicker. Run node scripts/date-picker-presets.mjs --write.`);
+const { snippetDrift } = await import(pathToFileURL(join(dir, 'scripts/readme-snippets.mjs')).href);
 const drifted = snippetDrift(dir, readme);
 if (drifted.length) throw new Error(`README examples differ from the apps that check them:\n${drifted.join('\n')}`);
 const rendered = lines.join('\n') + '\n';

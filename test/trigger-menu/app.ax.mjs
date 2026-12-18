@@ -195,7 +195,7 @@ export default [
       await t.select(FIELD, 3, 3);
       await type(t, '@al');
       await t.keyAtFocus('Enter');
-      t.equal(await t.value(FIELD), 'hi @Alice Smith  there', 'the text after choosing Alice Smith before there');
+      t.equal(await t.value(FIELD), 'hi @Alice Smith there', 'the text after choosing Alice Smith before there');
     },
   },
   {

@@ -10,18 +10,21 @@ const outDir = join(docsDir, 'src', 'data', 'generated');
 
 const pkg = JSON.parse(readFileSync(join(repoDir, 'package.json'), 'utf8'));
 const compat = JSON.parse(readFileSync(join(repoDir, 'compatibility.json'), 'utf8'));
-const inventory = JSON.parse(readFileSync(join(repoDir, 'upstream-inventory.json'), 'utf8'));
-const readme = readFileSync(join(repoDir, 'README.md'), 'utf8');
+const inventory = JSON.parse(readFileSync(join(repoDir, 'scripts', 'upstream-inventory.json'), 'utf8'));
+const readme = readFileSync(join(repoDir, 'docs', 'REFERENCE.md'), 'utf8');
 const exactRequestsMd = readFileSync(join(repoDir, 'exact-requests.md'), 'utf8');
-const indexContract = readFileSync(join(repoDir, 'index.contract'), 'utf8');
+const indexRel = (pkg.exports?.['.'] ?? './src/index.contract').replace(/^\.\//, '');
+const indexContract = readFileSync(join(repoDir, indexRel), 'utf8');
+const indexDir = dirname(indexRel);
 
-// 1. Parse index.contract for authoritative public exports per module
+// 1. Parse src/index.contract for authoritative public exports per module
 const publicExportsByFile = new Map();
 for (const line of indexContract.split('\n')) {
-  const m = /^use\s+(.+?)\s+from\s+"\.\/([a-z0-9-]+\.contract)"/.exec(line.trim());
+  const m = /^use\s+(.+?)\s+from\s+"(\.[^"]+\.contract)"/.exec(line.trim());
   if (!m) continue;
   const names = m[1].split(',').map((s) => s.trim()).filter(Boolean);
-  publicExportsByFile.set(m[2], new Set(names));
+  const resolved = join(indexDir, m[2]).replace(/\\/g, '/');
+  publicExportsByFile.set(resolved, new Set(names));
 }
 
 // 2. Collect verified test names -> files (same rules as catalog.mjs)
@@ -156,17 +159,20 @@ function parseContractFile(filePath, publicSet) {
 }
 
 const upstreamComponentSet = new Set(inventory.components);
-const contractFiles = readdirSync(repoDir)
-  .filter((f) => f.endsWith('.contract') && f !== 'index.contract')
-  .sort();
+const exportedModules = Object.entries(pkg.exports ?? {})
+  .filter(([subpath, target]) => subpath !== '.' && typeof target === 'string' && target.endsWith('.contract'))
+  .map(([subpath, target]) => ({
+    slug: subpath.replace(/^\.\//, ''),
+    file: target.replace(/^\.\//, ''),
+  }))
+  .sort((a, b) => a.slug.localeCompare(b.slug));
 
 const api = {};
 let totalPublicComponents = 0;
 let totalPublicShapes = 0;
 let totalPublicFns = 0;
 
-for (const file of contractFiles) {
-  const slug = file.slice(0, -'.contract'.length);
+for (const { slug, file } of exportedModules) {
   const publicSet = publicExportsByFile.get(file) ?? null;
   const parsed = parseContractFile(join(repoDir, file), publicSet);
   const isComponentModule =
@@ -468,7 +474,7 @@ const meta = {
     componentModules: componentModules.length,
     upstreamComponents: inventory.components.length,
     coreModules: coreModules.length,
-    totalModules: contractFiles.length,
+    totalModules: exportedModules.length,
     publicComponents: totalPublicComponents,
     publicShapes: totalPublicShapes,
     publicFunctions: totalPublicFns,

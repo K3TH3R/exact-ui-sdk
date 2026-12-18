@@ -1,0 +1,88 @@
+---
+title: Stepper
+description: "Guide users through a multi-step flow with linear progression, roving keyboard focus, and step panels."
+section: components
+category: Navigation & Menus
+module: stepper
+component: stepper
+upstreamUrl: https://ui-sdk.dev/docs/react/components/stepper
+---
+
+import ApiReference from '@/components/mdx/ApiReference.astro';
+import VerifiedTests from '@/components/mdx/VerifiedTests.astro';
+import ParityGaps from '@/components/mdx/ParityGaps.astro';
+import InstallCommand from '@/components/mdx/InstallCommand.astro';
+import SpecList from '@/components/mdx/SpecList.astro';
+import Callout from '@/components/mdx/Callout.astro';
+
+`Stepper` renders a labeled group containing an ordered list of `StepperStep` triggers with a single roving tab stop, paired with `StepperPanel` regions and `StepperPrevious` / `StepperNext` navigation controls.
+
+<InstallCommand module="stepper" />
+
+## Usage
+
+Define the steps once and pass the resolved `stepperCurrent(steps, step)` value to each `StepperPanel`, `StepperPrevious`, and `StepperNext`. Store the next step from `onValueChange` in caller state, or decline a transition to validate the current step first.
+
+```contract
+use Stepper, StepperNext, StepperPanel, StepperPrevious, StepperStep, stepperCurrent, stepperStep from "@k3th3r/exact-ui-sdk/stepper"
+
+component CheckoutFlow
+  state step = "address"
+  derive steps = [
+    stepperStep("address", "Address", "Where it ships", "1", false, false),
+    stepperStep("shipping", "Shipping", "How fast it comes", "2", false, false),
+    stepperStep("payment", "Payment", "How you pay", "3", false, false),
+    stepperStep("review", "Review", "Check and place it", "4", false, false)
+  ]
+  derive current = stepperCurrent(steps, step)
+
+  action changed(next: string, reason: string)
+    step = next
+
+  view
+    Stepper(id="checkout", label="Checkout", steps=steps, value=step, orientation="horizontal", linear=true, loop=true, rtl=false, onValueChange=changed)
+      StepperPanel(id="checkout", value="address", current=current, keepMounted=false)
+        text "Enter your shipping address."
+      StepperPanel(id="checkout", value="shipping", current=current, keepMounted=false)
+        text "Choose a delivery speed."
+      StepperPanel(id="checkout", value="payment", current=current, keepMounted=false)
+        text "Add a payment method."
+      StepperPanel(id="checkout", value="review", current=current, keepMounted=false)
+        text "Review and place your order."
+      row gap=8
+        StepperPrevious(id="checkout-previous", steps=steps, current=current, label="Back", onValueChange=changed)
+        StepperNext(id="checkout-next", steps=steps, current=current, label="Next", onValueChange=changed)
+```
+
+## Key Features & Behavior
+
+- **Linear and non-linear progression.** With `linear=true`, users can move back to any earlier step, advance to the next enabled step, or jump past steps explicitly marked `completed=true`. Set `linear=false` to let users pick any non-disabled step in any order.
+- **Disabled and completed steps.** Disabled steps are never reachable and are automatically skipped by `StepperPrevious` and `StepperNext`. Steps before the current one report `"complete"` status via `stepperStatus`, and future steps marked `completed=true` also report `"complete"`.
+- **Panel mounting control.** Only the current `StepperPanel` is mounted by default. Set `keepMounted=true` to keep inactive panels in the DOM (hidden with `display: none` and skipped by Tab) so draft input state survives step switches.
+- **Change reasons.** `onValueChange(next, reason)` reports `"item-press"`, `"next-press"`, or `"previous-press"` so callers can gate or validate transitions.
+
+<Callout>
+  Keep each step’s `value` unique and pass the same `id` prop to `Stepper` and every `StepperPanel` so `aria-labelledby` links each panel to its step title cleanly.
+</Callout>
+
+## Keyboard & Accessibility
+
+<SpecList items={[
+  { key: "Structure & naming", description: "The stepper is a named group containing a list of step items. Each trigger button is named by its title via aria-labelledby and described by its description via aria-describedby. Decorative indicators and separators carry aria-hidden=\"true\"." },
+  { key: "Current & unreachable steps", description: "The active step sets aria-current=\"step\" and its panel is a group labeled by the step title. Unreachable or disabled steps set aria-disabled=\"true\" while remaining focusable so screen reader users can discover upcoming steps." },
+  { key: "Tab", description: "The step list uses a single roving tab stop on the current step (updating automatically after Next or Back) and never traps Tab." },
+  { key: "Arrow keys / Home / End", description: "ArrowLeft and ArrowRight move across horizontal steps (reversing when rtl=true); ArrowUp and ArrowDown move across vertical steps. Home and End jump to the first and last steps; set loop=false to stop at the ends." },
+  { key: "Enter / Space", description: "Activates the focused step when reachable and ignores disabled or out-of-reach steps." },
+]} />
+
+## API Reference
+
+<ApiReference module="stepper" />
+
+## Platform Parity & Known Gaps
+
+<ParityGaps module="stepper" />
+
+## Verified Tests
+
+<VerifiedTests component="stepper" />

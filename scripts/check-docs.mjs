@@ -19,6 +19,7 @@ const ROOT_MARKDOWN_FILES = [
   'CATALOG.md',
   'CONTRIBUTING.md',
   'exact-requests.md',
+  'EXACT3_MIGRATION.md',
   'AGENTS.md',
   'CODING_STANDARDS.md',
 ];
@@ -132,26 +133,34 @@ function checkExportDocParity(rootDir, errors) {
     }
   }
 
-  // Every root *.contract (except index.contract) must be exported
-  for (const entry of readdirSync(rootDir).sort()) {
-    if (!entry.endsWith('.contract') || entry === 'index.contract') continue;
-    const slug = entry.slice(0, -'.contract'.length);
+  // Every package *.contract under src/ (or root in minimal test fixtures) must be exported
+  const indexRel = typeof exportsObj['.'] === 'string' ? exportsObj['.'].replace(/^\.\//, '') : 'index.contract';
+  const contractRoot = existsSync(join(rootDir, 'src')) ? join(rootDir, 'src') : rootDir;
+  const contractFiles = contractRoot === rootDir
+    ? readdirSync(rootDir).filter((e) => e.endsWith('.contract')).map((e) => join(rootDir, e)).sort()
+    : walkFiles(contractRoot, (_, name) => name.endsWith('.contract')).sort();
+  for (const full of contractFiles) {
+    const rel = relative(rootDir, full).replace(/\\/g, '/');
+    if (rel === indexRel) continue;
+    const base = rel.split('/').pop();
+    const slug = base.slice(0, -'.contract'.length);
     if (!exportSlugs.has(slug)) {
-      errors.push(`Root contract "${entry}" is not exported in package.json "exports"`);
+      errors.push(`Contract "${rel}" is not exported in package.json "exports"`);
     }
   }
 
   // Verify index.contract re-exports exist in their source .contract files
-  const indexPath = join(rootDir, 'index.contract');
+  const indexPath = join(rootDir, indexRel);
   if (existsSync(indexPath)) {
     const indexSrc = readFileSync(indexPath, 'utf8');
+    const indexDir = dirname(indexPath);
     for (const line of indexSrc.split('\n')) {
-      const m = /^use\s+(.+?)\s+from\s+"\.\/([a-z0-9-]+\.contract)"/.exec(line.trim());
+      const m = /^use\s+(.+?)\s+from\s+"(\.[^"]+\.contract)"/.exec(line.trim());
       if (!m) continue;
-      const sourceFile = m[2];
-      const fullSource = join(rootDir, sourceFile);
+      const sourceRef = m[2];
+      const fullSource = resolve(indexDir, sourceRef);
       if (!existsSync(fullSource)) {
-        errors.push(`index.contract imports missing file "./${sourceFile}"`);
+        errors.push(`${indexRel} imports missing file "${sourceRef}"`);
         continue;
       }
       const text = readFileSync(fullSource, 'utf8');
@@ -160,7 +169,7 @@ function checkExportDocParity(rootDir, errors) {
       );
       for (const symbol of m[1].split(',').map((s) => s.trim()).filter(Boolean)) {
         if (!decls.has(symbol)) {
-          errors.push(`index.contract re-exports "${symbol}" from "./${sourceFile}", but no declaration was found`);
+          errors.push(`${indexRel} re-exports "${symbol}" from "${sourceRef}", but no declaration was found`);
         }
       }
     }

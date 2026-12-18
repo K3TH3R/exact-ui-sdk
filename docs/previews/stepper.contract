@@ -1,0 +1,33 @@
+use Stepper, StepperNext, StepperPanel, StepperPrevious, StepperStep, stepperCurrent, stepperStep from "@k3th3r/exact-ui-sdk/stepper"
+
+fn checkout(): StepperStep[] = [
+  stepperStep("address", "Address", "Where it ships", "1", false, false),
+  stepperStep("shipping", "Shipping", "Delivery speed", "2", false, false),
+  stepperStep("payment", "Payment", "Card details", "3", false, false),
+  stepperStep("review", "Review", "Place order", "4", false, false)
+]
+
+component Preview
+  state step = "address"
+  state lastReason = "initial"
+  derive steps = checkout()
+  derive current = stepperCurrent(steps, step)
+  action changed(next: string, reason: string)
+    step = next
+    lastReason = reason
+  view
+    column padding=20 gap=12 max-width="38rem" margin-inline="auto" color="-exact-label"
+      text "Checkout" font-weight=600
+      Stepper(id="checkout", label="Checkout", steps=steps, value=step, orientation="horizontal", linear=true, loop=true, rtl=false, onValueChange=changed)
+        StepperPanel(id="checkout", value="address", current=current, keepMounted=false)
+          text "742 Evergreen Terrace · Portland, OR" padding=12 background-color="-exact-secondary-background" border-radius=10
+        StepperPanel(id="checkout", value="shipping", current=current, keepMounted=false)
+          text "Express courier · Arrives in 2 business days" padding=12 background-color="-exact-secondary-background" border-radius=10
+        StepperPanel(id="checkout", value="payment", current=current, keepMounted=false)
+          text "Visa ending in 4242" padding=12 background-color="-exact-secondary-background" border-radius=10
+        StepperPanel(id="checkout", value="review", current=current, keepMounted=false)
+          text "Ready to place your order." padding=12 background-color="-exact-secondary-background" border-radius=10
+        row gap=8 flex-wrap="wrap"
+          StepperPrevious(id="checkout-prev", steps=steps, current=current, label="Back", onValueChange=changed)
+          StepperNext(id="checkout-next", steps=steps, current=current, label="Next", onValueChange=changed)
+      text `Current step: ${current} · Last trigger: ${lastReason}` role="status" color="-exact-secondary-label" font-size=13
