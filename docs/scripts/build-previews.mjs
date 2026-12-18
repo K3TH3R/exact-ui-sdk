@@ -8,6 +8,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -21,50 +22,104 @@ const previewsSrcDir = join(docsDir, 'previews');
 const previewsOutDir = join(docsDir, 'public', 'previews');
 const cachePath = join(docsDir, '.preview-cache.json');
 
-const exactDir = resolve(process.env.EXACT || join(repoDir, '.exact', 'checkout'));
-const webJsBuild = join(exactDir, 'host', 'web-js', 'build.mjs');
-if (!existsSync(webJsBuild)) {
-  console.error(
-    `Exact web-js builder not found at ${webJsBuild}.\nRun \`npm run exact:setup\` or set EXACT=/path/to/exact.`,
-  );
-  process.exit(1);
+const INLINED_APP_CHUNK = /^app-[A-Za-z0-9_-]+\.js$/;
+// Exact leaves unhashed fallback strings like `./picker-glue.js` in lazy branches
+// when a preview does not use the capability; active chunks are always content-hashed
+// (e.g. `picker-glue-clnnVJ4Y.js`, `documents-glue-jBuv7t4P.js`).
+const UNHASHED_UNUSED_GLUE_FALLBACKS = new Set(['picker-glue.js', 'documents-glue.js']);
+
+export function isSidecarChunk(filename) {
+  if (INLINED_APP_CHUNK.test(filename)) return false;
+  return filename.endsWith('.js') || filename.endsWith('.mjs') || filename.endsWith('.wasm');
 }
 
-const args = process.argv.slice(2);
-const force = args.includes('--force');
-const noCache = args.includes('--no-cache');
-const restyleOnly = args.includes('--restyle');
-const onlyIdx = args.indexOf('--only');
-const onlySet =
-  onlyIdx !== -1 && args[onlyIdx + 1]
-    ? new Set(args[onlyIdx + 1].split(',').map((s) => s.trim()).filter(Boolean))
-    : null;
-const jobsIdx = args.indexOf('--jobs');
-const jobs = Math.max(1, Number(jobsIdx !== -1 ? args[jobsIdx + 1] : 4) || 4);
-
-const compat = JSON.parse(readFileSync(join(repoDir, 'compatibility.json'), 'utf8'));
-const pkg = JSON.parse(readFileSync(join(repoDir, 'package.json'), 'utf8'));
-
-// Stage a clean, minimal copy of @k3th3r/exact-ui-sdk (only package.json + *.contract)
-// so Exact never recursively scans .exact/, node_modules/, test/, or docs/ when resolving file: deps.
-const sdkStageDir = mkdtempSync(join(tmpdir(), 'exact-preview-sdk-'));
-const cleanupSdkStage = () => rmSync(sdkStageDir, { recursive: true, force: true });
-process.on('exit', cleanupSdkStage);
-writeFileSync(join(sdkStageDir, 'package.json'), readFileSync(join(repoDir, 'package.json')));
-for (const f of readdirSync(repoDir)) {
-  if (f.endsWith('.contract')) {
-    writeFileSync(join(sdkStageDir, f), readFileSync(join(repoDir, f)));
+export function copyPreviewSidecars(distDir, outDir) {
+  mkdirSync(outDir, { recursive: true });
+  const copied = [];
+  for (const entry of readdirSync(distDir).sort()) {
+    const src = join(distDir, entry);
+    if (!statSync(src).isFile()) continue;
+    if (!isSidecarChunk(entry)) continue;
+    writeFileSync(join(outDir, entry), readFileSync(src));
+    copied.push(entry);
   }
+  return copied;
 }
 
-// Read existing cache
-let cache = {};
-if (!force && existsSync(cachePath)) {
-  try {
-    cache = JSON.parse(readFileSync(cachePath, 'utf8'));
-  } catch {
-    cache = {};
+export function extractLocalAssetRefs(text, { isHtml = false } = {}) {
+  // Strip only the inlined `data-entry="./app-*.js"` attribute itself so any active
+  // `import("./app-*.js")` call in HTML body still gets verified.
+  const cleaned = isHtml ? text.replace(/\bdata-entry="\.\/app-[^"]+"/g, '') : text;
+  const refs = new Set();
+  // 1. Explicit ./-prefixed local module/wasm strings
+  for (const match of cleaned.matchAll(/["'`](\.\/[A-Za-z0-9_./-]+\.(?:m?js|wasm))["'`]/g)) {
+    const ref = match[1].slice(2);
+    if (isHtml && UNHASHED_UNUSED_GLUE_FALLBACKS.has(ref)) continue;
+    refs.add(ref);
   }
+  // 2. Bare relative filenames in `new URL('sqlite3-worker1.mjs', import.meta.url)`
+  for (const match of cleaned.matchAll(
+    /\bnew\s+URL\(\s*["'`](?!\/|[A-Za-z][A-Za-z0-9+.-]*:)((?:\.\/)?[A-Za-z0-9_./-]+\.(?:m?js|wasm))["'`]\s*,\s*import\.meta\.url\s*\)/g,
+  )) {
+    const ref = match[1].replace(/^\.\//, '');
+    if (isHtml && UNHASHED_UNUSED_GLUE_FALLBACKS.has(ref)) continue;
+    refs.add(ref);
+  }
+  return [...refs].sort();
+}
+
+export function findDanglingTransitiveChunks(outDir, entryFile) {
+  if (!existsSync(outDir)) return [{ file: entryFile, ref: entryFile }];
+  const entryPath = join(outDir, entryFile);
+  if (!existsSync(entryPath) || !statSync(entryPath).isFile()) {
+    return [{ file: entryFile, ref: entryFile }];
+  }
+
+  const visited = new Set([entryFile]);
+  const queue = [entryFile];
+  const missing = [];
+
+  while (queue.length) {
+    const file = queue.shift();
+    if (!file.endsWith('.html') && !file.endsWith('.js') && !file.endsWith('.mjs')) continue;
+    const refs = extractLocalAssetRefs(readFileSync(join(outDir, file), 'utf8'), {
+      isHtml: file.endsWith('.html'),
+    });
+    for (const ref of refs) {
+      const target = join(outDir, ref);
+      if (!existsSync(target) || !statSync(target).isFile()) {
+        missing.push({ file, ref });
+        continue;
+      }
+      if (!visited.has(ref)) {
+        visited.add(ref);
+        queue.push(ref);
+      }
+    }
+  }
+  return missing;
+}
+
+export function findDanglingPreviewChunks(outDir, { files = null } = {}) {
+  if (!existsSync(outDir)) return [];
+  const present = new Set(readdirSync(outDir));
+  const targets = (
+    files ?? readdirSync(outDir).filter((f) => f.endsWith('.html') || f.endsWith('.js') || f.endsWith('.mjs'))
+  ).sort();
+
+  const missing = [];
+  for (const file of targets) {
+    const full = join(outDir, file);
+    if (!existsSync(full) || !statSync(full).isFile()) continue;
+    const isHtml = file.endsWith('.html');
+    const refs = extractLocalAssetRefs(readFileSync(full, 'utf8'), { isHtml });
+    for (const ref of refs) {
+      if (!present.has(ref) && !existsSync(join(outDir, ref))) {
+        missing.push({ file, ref });
+      }
+    }
+  }
+  return missing;
 }
 
 const PREVIEW_SCRIPT = `<!-- exact-preview-bridge-start --><script data-exact-preview-bridge>(function(){
@@ -221,34 +276,7 @@ html, body {
 }
 </style><!-- exact-preview-style-end -->`;
 
-function computeInputHash(slug, contractSource) {
-  const h = createHash('sha256');
-  h.update('v2\0');
-  h.update(compat.exact + '\0');
-  h.update(PREVIEW_SCRIPT + '\0');
-  h.update(PREVIEW_STYLE + '\0');
-  h.update(contractSource + '\0');
-  // Include referenced root .contract files
-  const rootFiles = readdirSync(repoDir).filter((f) => f.endsWith('.contract')).sort();
-  for (const rf of rootFiles) {
-    if (
-      contractSource.includes(`${pkg.name}/${rf.slice(0, -'.contract'.length)}"`) ||
-      contractSource.includes(`"${pkg.name}"`)
-    ) {
-      h.update(rf + '\0');
-      h.update(readFileSync(join(repoDir, rf)));
-    }
-  }
-  // Always include the module's own .contract if present
-  const own = join(repoDir, `${slug}.contract`);
-  if (existsSync(own)) {
-    h.update(`own:${slug}\0`);
-    h.update(readFileSync(own));
-  }
-  return h.digest('hex');
-}
-
-function postProcessHtml(html) {
+export function postProcessHtml(html) {
   let out = html
     .replace(/<base href="\/">\r?\n?/i, '')
     .replace(/<link rel="manifest" href="\.\/manifest\.json">\r?\n?/i, '')
@@ -275,191 +303,295 @@ function postProcessHtml(html) {
   return out;
 }
 
-function buildOne(slug) {
-  return new Promise((resolvePromise) => {
-    const srcPath = join(previewsSrcDir, `${slug}.contract`);
-    const outPath = join(previewsOutDir, `${slug}.html`);
-    const source = readFileSync(srcPath, 'utf8');
-    const hash = computeInputHash(slug, source);
-
-    if (!force && cache[slug] === hash && existsSync(outPath)) {
-      resolvePromise({ slug, status: 'cached', bytes: readFileSync(outPath).length, warnings: [] });
-      return;
+async function main() {
+  const args = process.argv.slice(2);
+  if (args.includes('--verify-chunks')) {
+    const dangling = findDanglingPreviewChunks(previewsOutDir);
+    if (dangling.length) {
+      console.error('Dangling preview dynamic chunk references detected in docs/public/previews:');
+      for (const { file, ref } of dangling) {
+        console.error(`  - ${file} references missing ./${ref}`);
+      }
+      console.error('Run `npm run docs:previews -- --force` to rebuild and copy sidecar chunks.');
+      process.exit(1);
     }
+    const htmlCount = existsSync(previewsOutDir)
+      ? readdirSync(previewsOutDir).filter((f) => f.endsWith('.html')).length
+      : 0;
+    console.log(`preview chunks verified: ${htmlCount} preview pages, 0 dangling sidecar references`);
+    return;
+  }
 
-    const stageDir = mkdtempSync(join(tmpdir(), `exact-preview-${slug}-`));
-    const distDir = join(stageDir, 'dist');
-    const cleanup = () => rmSync(stageDir, { recursive: true, force: true });
+  const exactDir = resolve(process.env.EXACT || join(repoDir, '.exact', 'checkout'));
+  const webJsBuild = join(exactDir, 'host', 'web-js', 'build.mjs');
+  if (!existsSync(webJsBuild)) {
+    console.error(
+      `Exact web-js builder not found at ${webJsBuild}.\nRun \`npm run exact:setup\` or set EXACT=/path/to/exact.`,
+    );
+    process.exit(1);
+  }
 
+  const force = args.includes('--force');
+  const noCache = args.includes('--no-cache');
+  const restyleOnly = args.includes('--restyle');
+  const onlyIdx = args.indexOf('--only');
+  const onlySet =
+    onlyIdx !== -1 && args[onlyIdx + 1]
+      ? new Set(args[onlyIdx + 1].split(',').map((s) => s.trim()).filter(Boolean))
+      : null;
+  const jobsIdx = args.indexOf('--jobs');
+  const jobs = Math.max(1, Number(jobsIdx !== -1 ? args[jobsIdx + 1] : 4) || 4);
+
+  const compat = JSON.parse(readFileSync(join(repoDir, 'compatibility.json'), 'utf8'));
+  const pkg = JSON.parse(readFileSync(join(repoDir, 'package.json'), 'utf8'));
+
+  // Stage a clean, minimal copy of @k3th3r/exact-ui-sdk (only package.json + *.contract)
+  // so Exact never recursively scans .exact/, node_modules/, test/, or docs/ when resolving file: deps.
+  const sdkStageDir = mkdtempSync(join(tmpdir(), 'exact-preview-sdk-'));
+  const cleanupSdkStage = () => rmSync(sdkStageDir, { recursive: true, force: true });
+  process.on('exit', cleanupSdkStage);
+  writeFileSync(join(sdkStageDir, 'package.json'), readFileSync(join(repoDir, 'package.json')));
+  for (const f of readdirSync(repoDir)) {
+    if (f.endsWith('.contract')) {
+      writeFileSync(join(sdkStageDir, f), readFileSync(join(repoDir, f)));
+    }
+  }
+
+  // Read existing cache
+  let cache = {};
+  if (!force && existsSync(cachePath)) {
     try {
-      mkdirSync(join(stageDir, 'node_modules', '@k3th3r'), { recursive: true });
-      symlinkSync(sdkStageDir, join(stageDir, 'node_modules', '@k3th3r', 'exact-ui-sdk'), 'dir');
-      writeFileSync(
-        join(stageDir, 'package.json'),
-        JSON.stringify({
-          name: `preview-${slug}`,
-          private: true,
-          dependencies: { [pkg.name]: 'file:' + sdkStageDir },
-        }),
-      );
-      const appJsonExtraPath = join(previewsSrcDir, `${slug}.app.json`);
-      const extra = existsSync(appJsonExtraPath)
-        ? JSON.parse(readFileSync(appJsonExtraPath, 'utf8'))
-        : {};
-      writeFileSync(
-        join(stageDir, 'app.json'),
-        JSON.stringify({
-          name: `${slug} preview`,
-          app: { id: `dev.exactuisdk.preview.${slug.replace(/[^a-z0-9]/gi, '')}`, name: `${slug} preview` },
-          host: { web: {} },
-          ...extra,
-        }),
-      );
-      writeFileSync(join(stageDir, 'app.contract'), source);
+      cache = JSON.parse(readFileSync(cachePath, 'utf8'));
+    } catch {
+      cache = {};
+    }
+  }
 
-      const t0 = Date.now();
-      const child = spawn(
-        'bun',
-        [webJsBuild, stageDir, '--out', distDir, '--production', '--inline', '--render', 'none'],
-        {
-          env: {
-            ...process.env,
-            EXACT: exactDir,
-            EXACT2: exactDir,
-            EXACT_FEEDBACK: '0',
+  function computeInputHash(slug, contractSource) {
+    const h = createHash('sha256');
+    h.update('v3\0');
+    h.update(compat.exact + '\0');
+    h.update(PREVIEW_SCRIPT + '\0');
+    h.update(PREVIEW_STYLE + '\0');
+    h.update(contractSource + '\0');
+    const rootFiles = readdirSync(repoDir).filter((f) => f.endsWith('.contract')).sort();
+    for (const rf of rootFiles) {
+      if (
+        contractSource.includes(`${pkg.name}/${rf.slice(0, -'.contract'.length)}"`) ||
+        contractSource.includes(`"${pkg.name}"`)
+      ) {
+        h.update(rf + '\0');
+        h.update(readFileSync(join(repoDir, rf)));
+      }
+    }
+    const own = join(repoDir, `${slug}.contract`);
+    if (existsSync(own)) {
+      h.update(`own:${slug}\0`);
+      h.update(readFileSync(own));
+    }
+    return h.digest('hex');
+  }
+
+  function buildOne(slug) {
+    return new Promise((resolvePromise) => {
+      const srcPath = join(previewsSrcDir, `${slug}.contract`);
+      const outPath = join(previewsOutDir, `${slug}.html`);
+      const source = readFileSync(srcPath, 'utf8');
+      const hash = computeInputHash(slug, source);
+
+      // Only accept a cache hit if the HTML AND its full transitive sidecar closure exist on disk.
+      const hasDanglingForSlug =
+        existsSync(outPath) &&
+        findDanglingTransitiveChunks(previewsOutDir, `${slug}.html`).length > 0;
+      if (!force && cache[slug] === hash && existsSync(outPath) && !hasDanglingForSlug) {
+        resolvePromise({ slug, status: 'cached', bytes: readFileSync(outPath).length, warnings: [] });
+        return;
+      }
+
+      const stageDir = mkdtempSync(join(tmpdir(), `exact-preview-${slug}-`));
+      const distDir = join(stageDir, 'dist');
+      const cleanup = () => rmSync(stageDir, { recursive: true, force: true });
+
+      try {
+        mkdirSync(join(stageDir, 'node_modules', '@k3th3r'), { recursive: true });
+        symlinkSync(sdkStageDir, join(stageDir, 'node_modules', '@k3th3r', 'exact-ui-sdk'), 'dir');
+        writeFileSync(
+          join(stageDir, 'package.json'),
+          JSON.stringify({
+            name: `preview-${slug}`,
+            private: true,
+            dependencies: { [pkg.name]: 'file:' + sdkStageDir },
+          }),
+        );
+        const appJsonExtraPath = join(previewsSrcDir, `${slug}.app.json`);
+        const extra = existsSync(appJsonExtraPath)
+          ? JSON.parse(readFileSync(appJsonExtraPath, 'utf8'))
+          : {};
+        writeFileSync(
+          join(stageDir, 'app.json'),
+          JSON.stringify({
+            name: `${slug} preview`,
+            app: { id: `dev.exactuisdk.preview.${slug.replace(/[^a-z0-9]/gi, '')}`, name: `${slug} preview` },
+            host: { web: {} },
+            ...extra,
+          }),
+        );
+        writeFileSync(join(stageDir, 'app.contract'), source);
+
+        const t0 = Date.now();
+        const child = spawn(
+          'bun',
+          [webJsBuild, stageDir, '--out', distDir, '--production', '--inline', '--render', 'none'],
+          {
+            env: {
+              ...process.env,
+              EXACT: exactDir,
+              EXACT2: exactDir,
+              EXACT_FEEDBACK: '0',
+            },
+            stdio: ['ignore', 'pipe', 'pipe'],
           },
-          stdio: ['ignore', 'pipe', 'pipe'],
-        },
-      );
+        );
 
-      let stdout = '';
-      let stderr = '';
-      child.stdout.on('data', (d) => (stdout += d));
-      child.stderr.on('data', (d) => (stderr += d));
-      child.on('close', (code) => {
-        const ms = Date.now() - t0;
-        const indexHtml = join(distDir, 'index.html');
-        if (code !== 0 || !existsSync(indexHtml)) {
+        let stdout = '';
+        let stderr = '';
+        child.stdout.on('data', (d) => (stdout += d));
+        child.stderr.on('data', (d) => (stderr += d));
+        child.on('close', (code) => {
+          const ms = Date.now() - t0;
+          const indexHtml = join(distDir, 'index.html');
+          if (code !== 0 || !existsSync(indexHtml)) {
+            cleanup();
+            resolvePromise({
+              slug,
+              status: 'failed',
+              code,
+              ms,
+              error: (stderr || stdout || `exit ${code}`).trim(),
+            });
+            return;
+          }
+          const finalHtml = postProcessHtml(readFileSync(indexHtml, 'utf8'));
+          mkdirSync(previewsOutDir, { recursive: true });
+          writeFileSync(outPath, finalHtml);
+          // Automatically copy every dynamic JS/MJS/WASM sidecar chunk emitted beside index.html
+          // (e.g. documents-glue-*.js, picker-glue-*.js, sqlite3.mjs, *.wasm) so --inline previews never 404.
+          const sidecars = copyPreviewSidecars(distDir, previewsOutDir);
+          cache[slug] = hash;
           cleanup();
+          const warnings = stderr
+            .split('\n')
+            .map((l) => l.trim())
+            .filter((l) => l.includes('warning ['));
           resolvePromise({
             slug,
-            status: 'failed',
-            code,
+            status: 'built',
             ms,
-            error: (stderr || stdout || `exit ${code}`).trim(),
+            bytes: Buffer.byteLength(finalHtml, 'utf8'),
+            sidecars,
+            warnings,
           });
-          return;
-        }
-        const finalHtml = postProcessHtml(readFileSync(indexHtml, 'utf8'));
-        mkdirSync(previewsOutDir, { recursive: true });
-        writeFileSync(outPath, finalHtml);
-        // Copy any lazy/dynamic JS or WASM chunks emitted beside index.html (e.g. documents-glue-*.js, picker-glue-*.js)
-        for (const entry of readdirSync(distDir)) {
-          if (entry.endsWith('.js') && !/^app-[A-Za-z0-9_-]+\.js$/.test(entry)) {
-            writeFileSync(join(previewsOutDir, entry), readFileSync(join(distDir, entry)));
-          } else if (entry.endsWith('.wasm')) {
-            writeFileSync(join(previewsOutDir, entry), readFileSync(join(distDir, entry)));
-          }
-        }
-        cache[slug] = hash;
-        cleanup();
-        const warnings = stderr
-          .split('\n')
-          .map((l) => l.trim())
-          .filter((l) => l.includes('warning ['));
-        resolvePromise({
-          slug,
-          status: 'built',
-          ms,
-          bytes: Buffer.byteLength(finalHtml, 'utf8'),
-          warnings,
         });
-      });
-    } catch (err) {
-      cleanup();
-      resolvePromise({ slug, status: 'failed', error: String(err) });
-    }
-  });
-}
-
-if (!existsSync(previewsSrcDir)) {
-  console.log('No docs/previews directory found.');
-  process.exit(0);
-}
-
-const slugs = readdirSync(previewsSrcDir)
-  .filter((f) => f.endsWith('.contract'))
-  .map((f) => f.slice(0, -'.contract'.length))
-  .filter((s) => !onlySet || onlySet.has(s))
-  .sort();
-
-if (!slugs.length) {
-  console.error('No matching preview .contract files found.');
-  process.exit(1);
-}
-
-if (restyleOnly) {
-  let updated = 0;
-  for (const slug of slugs) {
-    const outPath = join(previewsOutDir, `${slug}.html`);
-    if (!existsSync(outPath)) continue;
-    const html = readFileSync(outPath, 'utf8');
-    writeFileSync(outPath, postProcessHtml(html));
-    const src = readFileSync(join(previewsSrcDir, `${slug}.contract`), 'utf8');
-    cache[slug] = computeInputHash(slug, src);
-    updated += 1;
+      } catch (err) {
+        cleanup();
+        resolvePromise({ slug, status: 'failed', error: String(err) });
+      }
+    });
   }
+
+  if (!existsSync(previewsSrcDir)) {
+    console.log('No docs/previews directory found.');
+    process.exit(0);
+  }
+
+  const slugs = readdirSync(previewsSrcDir)
+    .filter((f) => f.endsWith('.contract'))
+    .map((f) => f.slice(0, -'.contract'.length))
+    .filter((s) => !onlySet || onlySet.has(s))
+    .sort();
+
+  if (!slugs.length) {
+    console.error('No matching preview .contract files found.');
+    process.exit(1);
+  }
+
+  if (restyleOnly) {
+    let updated = 0;
+    for (const slug of slugs) {
+      const outPath = join(previewsOutDir, `${slug}.html`);
+      if (!existsSync(outPath)) continue;
+      const html = readFileSync(outPath, 'utf8');
+      writeFileSync(outPath, postProcessHtml(html));
+      const src = readFileSync(join(previewsSrcDir, `${slug}.contract`), 'utf8');
+      cache[slug] = computeInputHash(slug, src);
+      updated += 1;
+    }
+    if (!noCache) {
+      writeFileSync(cachePath, JSON.stringify(cache, null, 2) + '\n');
+    }
+    console.log(`Restyled ${updated} compiled previews in-place.`);
+    process.exit(0);
+  }
+
+  console.log(`Building ${slugs.length} Exact component previews (jobs=${jobs})...`);
+  const tStart = Date.now();
+  const queue = [...slugs];
+  const results = [];
+
+  async function worker() {
+    while (queue.length) {
+      const slug = queue.shift();
+      const res = await buildOne(slug);
+      results.push(res);
+      if (res.status === 'built') {
+        const kb = (res.bytes / 1024).toFixed(1);
+        const warn = res.warnings.length ? ` (${res.warnings.length} warnings)` : '';
+        const chunks = res.sidecars?.length ? ` + ${res.sidecars.length} sidecars` : '';
+        console.log(`  ✓ ${res.slug} — ${kb} KB in ${(res.ms / 1000).toFixed(1)}s${chunks}${warn}`);
+      } else if (res.status === 'cached') {
+        console.log(`  · ${res.slug} — cached (${(res.bytes / 1024).toFixed(1)} KB)`);
+      } else {
+        console.error(`  ✗ ${res.slug} — FAILED:\n${res.error}`);
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(jobs, slugs.length) }, () => worker()));
   if (!noCache) {
-    writeFileSync(cachePath, JSON.stringify(cache, null, 2) + '\n');
-  }
-  console.log(`Restyled ${updated} compiled previews in-place.`);
-  process.exit(0);
-}
-
-console.log(`Building ${slugs.length} Exact component previews (jobs=${jobs})...`);
-const tStart = Date.now();
-const queue = [...slugs];
-const results = [];
-
-async function worker() {
-  while (queue.length) {
-    const slug = queue.shift();
-    const res = await buildOne(slug);
-    results.push(res);
-    if (res.status === 'built') {
-      const kb = (res.bytes / 1024).toFixed(1);
-      const warn = res.warnings.length ? ` (${res.warnings.length} warnings)` : '';
-      console.log(`  ✓ ${res.slug} — ${kb} KB in ${(res.ms / 1000).toFixed(1)}s${warn}`);
-    } else if (res.status === 'cached') {
-      console.log(`  · ${res.slug} — cached (${(res.bytes / 1024).toFixed(1)} KB)`);
-    } else {
-      console.error(`  ✗ ${res.slug} — FAILED:\n${res.error}`);
+    let latest = {};
+    if (existsSync(cachePath)) {
+      try {
+        latest = JSON.parse(readFileSync(cachePath, 'utf8'));
+      } catch {
+        latest = {};
+      }
     }
+    writeFileSync(cachePath, JSON.stringify({ ...latest, ...cache }, null, 2) + '\n');
   }
-}
 
-await Promise.all(Array.from({ length: Math.min(jobs, slugs.length) }, () => worker()));
-if (!noCache) {
-  let latest = {};
-  if (existsSync(cachePath)) {
-    try {
-      latest = JSON.parse(readFileSync(cachePath, 'utf8'));
-    } catch {
-      latest = {};
+  const built = results.filter((r) => r.status === 'built').length;
+  const cached = results.filter((r) => r.status === 'cached').length;
+  const failed = results.filter((r) => r.status === 'failed');
+  const totalKb = (results.reduce((s, r) => s + (r.bytes || 0), 0) / 1024).toFixed(0);
+  console.log(
+    `\nPreviews done in ${((Date.now() - tStart) / 1000).toFixed(1)}s: ${built} built, ${cached} cached, ${failed.length} failed (${totalKb} KB total)`,
+  );
+
+  if (failed.length) {
+    console.error('Failed previews:', failed.map((f) => f.slug).join(', '));
+    process.exit(1);
+  }
+
+  const dangling = findDanglingPreviewChunks(previewsOutDir);
+  if (dangling.length) {
+    console.error('Dangling preview dynamic chunk references detected after build:');
+    for (const { file, ref } of dangling) {
+      console.error(`  - ${file} references missing ./${ref}`);
     }
+    process.exit(1);
   }
-  writeFileSync(cachePath, JSON.stringify({ ...latest, ...cache }, null, 2) + '\n');
 }
 
-const built = results.filter((r) => r.status === 'built').length;
-const cached = results.filter((r) => r.status === 'cached').length;
-const failed = results.filter((r) => r.status === 'failed');
-const totalKb = (results.reduce((s, r) => s + (r.bytes || 0), 0) / 1024).toFixed(0);
-console.log(
-  `\nPreviews done in ${((Date.now() - tStart) / 1000).toFixed(1)}s: ${built} built, ${cached} cached, ${failed.length} failed (${totalKb} KB total)`,
-);
-
-if (failed.length) {
-  console.error('Failed previews:', failed.map((f) => f.slug).join(', '));
-  process.exit(1);
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main();
 }

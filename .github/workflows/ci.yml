@@ -5,9 +5,12 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   catalog:
-    name: Catalog & README snippet checks
+    name: Catalog, guardrails & unit checks
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,12 +20,15 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-package-lock
+      - run: npm run secret:check
+      - run: npm run boundary:check
       - run: npm run catalog:check
+      - run: npm run docs:verify
       - run: npm run bombadil:check
-      - run: node --test scripts/bombadil.test.mjs scripts/pbt.test.mjs
+      - run: npm run test:unit
 
   docs:
-    name: Astro docs sync & build
+    name: Astro docs sync, links & build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -34,5 +40,54 @@ jobs:
       - run: npm install --no-package-lock
       - run: npm --prefix docs ci
       - run: npm run docs:check
+      - run: npm run docs:verify
       - run: npm run docs:build
       - run: npx tsc -p docs/tsconfig.json --noEmit
+
+  pbt-and-web-smoke:
+    name: Pure-helper PBT & Chromium web smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Setup pinned Expo Exact checkout
+        run: npm run exact:setup
+      - name: Cache Exact build artifacts & web toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            .exact/checkout/target
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/exact/binaryen
+            ~/.cache/ms-playwright
+          key: ${{ runner.os }}-exact-web-${{ hashFiles('compatibility.json') }}
+          restore-keys: |
+            ${{ runner.os }}-exact-web-
+      - name: Setup Exact web toolchain (Rust, wasm-bindgen, Binaryen, Chromium)
+        run: bun .exact/checkout/scripts/exact.mjs setup --platform web
+      - name: Run pure-helper property-based tests
+        env:
+          EXACT: ${{ github.workspace }}/.exact/checkout
+        run: npm run test:pbt
+      - name: Run fast headless Chromium web smoke suite
+        env:
+          EXACT: ${{ github.workspace }}/.exact/checkout
+        run: |
+          echo "::group::Chromium smoke — test/button"
+          bun test-web.mjs --fixture test/button --chromium-only
+          echo "::endgroup::"
+          echo "::group::Chromium smoke — test/dialog (Escape & focus)"
+          bun test-web.mjs --fixture test/dialog --chromium-only --grep "Escape"
+          echo "::endgroup::"
+          echo "::group::Chromium smoke — test/tabs (ArrowRight & RTL)"
+          bun test-web.mjs --fixture test/tabs --chromium-only --grep "Right"
+          echo "::endgroup::"

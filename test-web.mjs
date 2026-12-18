@@ -26,6 +26,7 @@ const apps = holdsApp(fixtures) ? [fixtures] : existsSync(join(subject, fixtures
 if (!apps.length) throw new Error(`${fixtures} holds no app.contract, and no directory in it does.`);
 const dirs = [];
 const grep = option('--grep', 'the text a test or check name contains');
+const chromiumOnly = process.argv.includes('--chromium-only');
 const shards = Number(process.env.TEST_TOTAL_SHARDS ?? 1);
 const shard = Number(process.env.TEST_SHARD_INDEX ?? 0);
 if (process.env.TEST_SHARD_STATUS_FILE) writeFileSync(process.env.TEST_SHARD_STATUS_FILE, '');
@@ -689,7 +690,7 @@ try {
     const ax = join(appDir, 'app.ax.mjs');
     const all = existsSync(ax) ? (await import(pathToFileURL(ax).href)).default : [];
     if (apps.length > 1 && !partial) console.log(`${app}:`);
-    const chosen = select(app, { tests: blocks, checks: all.filter((check) => !check.engine), webkitChecks: all.filter((check) => check.engine === 'webkit') });
+    const chosen = select(app, { tests: blocks, checks: all.filter((check) => !check.engine), webkitChecks: chromiumOnly ? [] : all.filter((check) => check.engine === 'webkit') });
     if (!chosen) continue;
     matched = true;
     const hasTests = Boolean(testFiles.length && (!partial || chosen.tests.length));
