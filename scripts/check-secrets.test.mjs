@@ -1,10 +1,30 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { scanRepoSecrets, scanTextForSecrets } from './check-secrets.mjs';
+import {
+  collectOutgoingCommits,
+  parsePrePushLines,
+  scanCommitsForSecrets,
+  scanRepoSecrets,
+  scanTextForSecrets,
+} from './check-secrets.mjs';
+
+function git(cwd, ...args) {
+  return execFileSync('git', ['-C', cwd, ...args], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: 'Test',
+      GIT_AUTHOR_EMAIL: 'test@example.com',
+      GIT_COMMITTER_NAME: 'Test',
+      GIT_COMMITTER_EMAIL: 'test@example.com',
+    },
+  }).trim();
+}
 
 test('scanTextForSecrets bites on private keys, GitHub/npm/AWS/GCP/Slack tokens, and hardcoded secrets', () => {
   // Construct synthetic tokens dynamically so this test file itself stays clean.
@@ -39,12 +59,19 @@ test('scanTextForSecrets bites on forbidden secret filenames and ignores safe pl
   assert.deepEqual(scanTextForSecrets(safe, 'docs/guide.md'), []);
 });
 
-test('scanRepoSecrets scans given files and skips binary files', () => {
+test('scanRepoSecrets bites on binary forbidden filenames (.p12) before skipping binaries', () => {
   const dir = mkdtempSync(join(tmpdir(), 'exact-secrets-'));
   try {
     writeFileSync(join(dir, 'clean.mjs'), 'export const x = 42;\n');
     writeFileSync(join(dir, 'bin.wasm'), Buffer.from([0, 97, 115, 109, 0]));
     assert.deepEqual(scanRepoSecrets(dir, ['clean.mjs', 'bin.wasm']), []);
+
+    // Binary PKCS#12 keystore containing NUL bytes must still bite on forbidden-secret-file.
+    writeFileSync(join(dir, 'signing-cert.p12'), Buffer.from([0x30, 0x82, 0x00, 0x01, 0x02, 0x00]));
+    const p12Findings = scanRepoSecrets(dir, ['clean.mjs', 'signing-cert.p12']);
+    assert.equal(p12Findings.length, 1);
+    assert.equal(p12Findings[0].file, 'signing-cert.p12');
+    assert.equal(p12Findings[0].rule, 'forbidden-secret-file');
 
     const bad = `const token = "${'npm_' + 'A'.repeat(36)}";\n`;
     writeFileSync(join(dir, 'leak.mjs'), bad);
@@ -52,6 +79,72 @@ test('scanRepoSecrets scans given files and skips binary files', () => {
     assert.equal(findings.length, 1);
     assert.equal(findings[0].file, 'leak.mjs');
     assert.equal(findings[0].rule, 'npm-token');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('pre-push commit-range scanning catches historical commit secrets, new branches, binary .p12, and merge commits', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'exact-prepush-git-'));
+  try {
+    git(dir, 'init', '-b', 'main');
+    writeFileSync(join(dir, 'app.mjs'), 'export const v = 1;\n');
+    git(dir, 'add', 'app.mjs');
+    git(dir, 'commit', '-m', 'init');
+    const baseSha = git(dir, 'rev-parse', 'HEAD');
+    // Simulate origin/main at baseSha
+    git(dir, 'update-ref', 'refs/remotes/origin/main', baseSha);
+
+    // 1. Brand-new branch: commit a secret, then remove it in HEAD — blob scanner MUST still catch it.
+    git(dir, 'checkout', '-b', 'feat/leak');
+    writeFileSync(join(dir, 'secret.mjs'), `export const t = "${'npm_' + 'Z'.repeat(36)}";\n`);
+    git(dir, 'add', 'secret.mjs');
+    git(dir, 'commit', '-m', 'add secret');
+    writeFileSync(join(dir, 'secret.mjs'), 'export const t = "removed";\n');
+    git(dir, 'add', 'secret.mjs');
+    git(dir, 'commit', '-m', 'remove secret in head');
+    const leakHead = git(dir, 'rev-parse', 'HEAD');
+
+    const zeroSha = '0'.repeat(baseSha.length);
+    const newBranchUpdates = parsePrePushLines(`refs/heads/feat/leak ${leakHead} refs/heads/feat/leak ${zeroSha}\n`);
+    const newBranchCommits = collectOutgoingCommits(dir, newBranchUpdates, { remoteName: 'origin' });
+    assert.equal(newBranchCommits.length, 2);
+    const leakFindings = scanCommitsForSecrets(dir, newBranchCommits);
+    assert.ok(leakFindings.some((f) => f.file === 'secret.mjs' && f.rule === 'npm-token'));
+
+    // 2. Existing remote branch update with a merge commit introducing a binary .p12 keystore.
+    git(dir, 'checkout', 'main');
+    git(dir, 'checkout', '-b', 'feat/side');
+    writeFileSync(join(dir, 'side.mjs'), 'export const s = 1;\n');
+    git(dir, 'add', 'side.mjs');
+    git(dir, 'commit', '-m', 'side work');
+
+    git(dir, 'checkout', '-b', 'feat/merge-target', baseSha);
+    writeFileSync(join(dir, 'main-side.mjs'), 'export const m = 1;\n');
+    git(dir, 'add', 'main-side.mjs');
+    git(dir, 'commit', '-m', 'target work');
+    const beforeMergeSha = git(dir, 'rev-parse', 'HEAD');
+
+    git(dir, 'merge', '--no-ff', '--no-commit', 'feat/side');
+    writeFileSync(join(dir, 'release.p12'), Buffer.from([0x30, 0x00, 0x01, 0x00]));
+    git(dir, 'add', 'release.p12');
+    git(dir, 'commit', '-m', 'merge side with binary p12');
+    const mergeHead = git(dir, 'rev-parse', 'HEAD');
+
+    const mergeUpdates = parsePrePushLines(`refs/heads/feat/merge-target ${mergeHead} refs/heads/feat/merge-target ${beforeMergeSha}\n`);
+    const mergeCommits = collectOutgoingCommits(dir, mergeUpdates, { remoteName: 'origin' });
+    const mergeFindings = scanCommitsForSecrets(dir, mergeCommits);
+    assert.ok(mergeFindings.some((f) => f.commit === mergeHead && f.file === 'release.p12' && f.rule === 'forbidden-secret-file'));
+
+    // 3. Clean commit range passes with zero findings.
+    git(dir, 'checkout', '-b', 'feat/clean', baseSha);
+    writeFileSync(join(dir, 'clean.mjs'), 'export const ok = true;\n');
+    git(dir, 'add', 'clean.mjs');
+    git(dir, 'commit', '-m', 'clean change');
+    const cleanHead = git(dir, 'rev-parse', 'HEAD');
+    const cleanUpdates = parsePrePushLines(`refs/heads/feat/clean ${cleanHead} refs/heads/feat/clean ${baseSha}\n`);
+    const cleanCommits = collectOutgoingCommits(dir, cleanUpdates, { remoteName: 'origin' });
+    assert.deepEqual(scanCommitsForSecrets(dir, cleanCommits), []);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

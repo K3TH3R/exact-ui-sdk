@@ -190,8 +190,26 @@ function checkExportDocParity(rootDir, errors) {
 
       const content = readFileSync(join(dir, file), 'utf8');
       const fm = parseFrontmatter(content);
-      if (fm.module && !exportSlugs.has(fm.module)) {
+      if (!fm.module) {
+        errors.push(`Module docs page "${rel}" is missing required frontmatter module="${slug}"`);
+      } else if (fm.module !== slug) {
+        errors.push(
+          `Frontmatter module="${fm.module}" in "${rel}" does not match page slug "${slug}"`,
+        );
+      } else if (!exportSlugs.has(fm.module)) {
         errors.push(`Frontmatter module="${fm.module}" in "${rel}" is not exported in package.json`);
+      }
+      if (fm.component && !exportSlugs.has(fm.component)) {
+        errors.push(`Frontmatter component="${fm.component}" in "${rel}" is not exported in package.json`);
+      }
+      if (sub === 'components') {
+        const previewSrc = join(rootDir, 'docs', 'previews', `${slug}.contract`);
+        const previewHtml = join(rootDir, 'docs', 'public', 'previews', `${slug}.html`);
+        if (existsSync(previewSrc) && !existsSync(previewHtml)) {
+          errors.push(
+            `Component page "${rel}" has preview source docs/previews/${slug}.contract without compiled docs/public/previews/${slug}.html`,
+          );
+        }
       }
     }
   }
@@ -204,6 +222,7 @@ function checkExportDocParity(rootDir, errors) {
 
   // Verify MDX component props (<ApiReference module="..."/>, <InstallCommand module="..."/>, <ComponentPreview slug="..."/>)
   const previewsDir = join(rootDir, 'docs', 'previews');
+  const previewsPublicDir = join(rootDir, 'docs', 'public', 'previews');
   const mdxFiles = walkFiles(docsContentDir, (_, name) => name.endsWith('.mdx') || name.endsWith('.md')).sort();
   for (const full of mdxFiles) {
     const rel = relative(rootDir, full);
@@ -215,8 +234,12 @@ function checkExportDocParity(rootDir, errors) {
     }
     if (existsSync(previewsDir)) {
       for (const m of clean.matchAll(/<ComponentPreview\b[^>]*\bslug=["']([^"']+)["']/g)) {
-        if (!existsSync(join(previewsDir, `${m[1]}.contract`))) {
-          errors.push(`${rel} references <ComponentPreview slug="${m[1]}" /> without docs/previews/${m[1]}.contract`);
+        const previewSlug = m[1];
+        if (!existsSync(join(previewsDir, `${previewSlug}.contract`))) {
+          errors.push(`${rel} references <ComponentPreview slug="${previewSlug}" /> without docs/previews/${previewSlug}.contract`);
+        }
+        if (!existsSync(join(previewsPublicDir, `${previewSlug}.html`))) {
+          errors.push(`${rel} references <ComponentPreview slug="${previewSlug}" /> without compiled docs/public/previews/${previewSlug}.html`);
         }
       }
     }
@@ -349,9 +372,22 @@ function checkPreviewChunks(rootDir, errors) {
     const isHtml = file.endsWith('.html');
     const raw = readFileSync(full, 'utf8');
     const cleaned = isHtml ? raw.replace(/\bdata-entry="\.\/app-[^"]+"/g, '') : raw;
+    const refs = new Set();
+
     for (const match of cleaned.matchAll(/["'`](\.\/[A-Za-z0-9_./-]+\.(?:m?js|wasm))["'`]/g)) {
       const ref = match[1].slice(2);
       if (isHtml && (UNHASHED_UNUSED_GLUE_FALLBACKS.has(ref) || INLINED_APP_CHUNK.test(ref))) continue;
+      refs.add(ref);
+    }
+    for (const match of cleaned.matchAll(
+      /\bnew\s+URL\(\s*["'`](?!\/|[A-Za-z][A-Za-z0-9+.-]*:)((?:\.\/)?[A-Za-z0-9_./-]+\.(?:m?js|wasm))["'`]\s*,\s*import\.meta\.url\s*\)/g,
+    )) {
+      const ref = match[1].replace(/^\.\//, '');
+      if (isHtml && (UNHASHED_UNUSED_GLUE_FALLBACKS.has(ref) || INLINED_APP_CHUNK.test(ref))) continue;
+      refs.add(ref);
+    }
+
+    for (const ref of [...refs].sort()) {
       if (!present.has(ref) && !existsSync(join(outDir, ref))) {
         errors.push(`docs/public/previews/${file}: dangling dynamic chunk reference "./${ref}"`);
       }

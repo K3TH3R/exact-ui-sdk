@@ -8,6 +8,7 @@ import {
   copyPreviewSidecars,
   extractLocalAssetRefs,
   findDanglingPreviewChunks,
+  findDanglingTransitiveChunks,
   isSidecarChunk,
 } from '../docs/scripts/build-previews.mjs';
 import { buildVerifyPlan } from './docs-verify-and-preview.mjs';
@@ -85,9 +86,48 @@ test('findDanglingPreviewChunks bites when glue js, mjs, or wasm sidecar is miss
   }
 });
 
-test('extractLocalAssetRefs ignores inlined data-entry and unhashed unused glue fallback in HTML', () => {
+test('extractLocalAssetRefs handles bare relative new URL(..., import.meta.url) and ignores inlined/unused HTML fallbacks', () => {
   const html = `<script type="module" data-entry="./app-abc123.js">import("./picker-glue.js");import("./picker-glue-clnnVJ4Y.js");</script>`;
   assert.deepEqual(extractLocalAssetRefs(html, { isHtml: true }), ['picker-glue-clnnVJ4Y.js']);
+
+  const js = `new Worker(new URL("sqlite3-worker1.mjs", import.meta.url), { type: "module" }); new URL('sqlite3.wasm', import.meta.url); new URL("https://example.com/x.js", import.meta.url);`;
+  assert.deepEqual(extractLocalAssetRefs(js, { isHtml: false }), ['sqlite3-worker1.mjs', 'sqlite3.wasm']);
+});
+
+test('findDanglingPreviewChunks and findDanglingTransitiveChunks bite on missing bare-relative workers and transitive sidecars', () => {
+  const out = makeTempDir('exact-preview-transitive-');
+  try {
+    writeFileSync(
+      join(out, 'file-input.html'),
+      `<script type="module" data-entry="./app-BiV4rUg9.js">import(new URL('./documents-glue-jBuv7t4P.js', import.meta.url).href);</script>`,
+    );
+    writeFileSync(join(out, 'documents-glue-jBuv7t4P.js'), `import './storage-worker.js';`);
+    writeFileSync(join(out, 'storage-worker.js'), `import sqlite3Init from './sqlite3.mjs';`);
+    writeFileSync(
+      join(out, 'sqlite3.mjs'),
+      `export default () => new Worker(new URL('sqlite3-worker1.mjs', import.meta.url), { type: 'module' });`,
+    );
+
+    // Bare relative worker sqlite3-worker1.mjs is missing -> both full scan and transitive closure bite.
+    assert.deepEqual(findDanglingPreviewChunks(out), [
+      { file: 'sqlite3.mjs', ref: 'sqlite3-worker1.mjs' },
+    ]);
+    assert.deepEqual(findDanglingTransitiveChunks(out, 'file-input.html'), [
+      { file: 'sqlite3.mjs', ref: 'sqlite3-worker1.mjs' },
+    ]);
+
+    // Adding sqlite3-worker1.mjs makes the full transitive closure pass.
+    writeFileSync(join(out, 'sqlite3-worker1.mjs'), 'export {};');
+    assert.deepEqual(findDanglingTransitiveChunks(out, 'file-input.html'), []);
+
+    // Removing intermediate transitive chunk sqlite3.mjs invalidates file-input.html cache closure.
+    rmSync(join(out, 'sqlite3.mjs'));
+    assert.deepEqual(findDanglingTransitiveChunks(out, 'file-input.html'), [
+      { file: 'storage-worker.js', ref: 'sqlite3.mjs' },
+    ]);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 });
 
 test('buildVerifyPlan validates Exact availability and flags', () => {

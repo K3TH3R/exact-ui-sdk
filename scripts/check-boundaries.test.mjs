@@ -13,6 +13,16 @@ function makeRepoFixture() {
   mkdirSync(join(dir, 'scripts'), { recursive: true });
   mkdirSync(join(dir, 'test', 'button'), { recursive: true });
 
+  writeFileSync(
+    join(dir, 'package.json'),
+    JSON.stringify({
+      name: '@k3th3r/exact-ui-sdk',
+      exports: {
+        '.': './index.contract',
+        './button': './button.contract',
+      },
+    }),
+  );
   writeFileSync(join(dir, 'base.contract'), 'fn ok(): number = 1\n');
   writeFileSync(join(dir, 'button.contract'), 'use ok from "./base.contract"\ncomponent Button\n');
   writeFileSync(join(dir, 'test', 'button', 'app.contract'), 'use Button from "@k3th3r/exact-ui-sdk"\n');
@@ -32,12 +42,12 @@ test('checkBoundaries passes on a clean layered fixture', () => {
   }
 });
 
-test('checkBoundaries bites on cross-package deep imports and relative contract escapes', () => {
+test('checkBoundaries bites on cross-package deep imports, relative escapes, and undeclared SDK subpaths', () => {
   const dir = makeRepoFixture();
   try {
     writeFileSync(
       join(dir, 'docs', 'src', 'lib', 'bad.ts'),
-      'import { h } from "../../../scripts/helper.mjs";\nexport const bad = h;\n',
+      'import h, { type HelperType } from "../../../scripts/helper.mjs";\nexport const bad = h;\n',
     );
     writeFileSync(
       join(dir, 'scripts', 'bad-script.mjs'),
@@ -45,12 +55,16 @@ test('checkBoundaries bites on cross-package deep imports and relative contract 
     );
     writeFileSync(
       join(dir, 'test', 'button', 'app.contract'),
-      'use Button from "../../button.contract"\n',
+      [
+        'use Button from "../../button.contract"',
+        'use Secret from "@k3th3r/exact-ui-sdk/internal-secret"',
+      ].join('\n') + '\n',
     );
     const errors = checkBoundaries(dir);
     assert.ok(errors.some((e) => e.includes('docs/src/lib/bad.ts') && e.includes('forbidden cross-boundary')));
     assert.ok(errors.some((e) => e.includes('scripts/bad-script.mjs') && e.includes('forbidden cross-boundary')));
     assert.ok(errors.some((e) => e.includes('test/button/app.contract') && e.includes('bypasses package exports')));
+    assert.ok(errors.some((e) => e.includes('test/button/app.contract') && e.includes('undeclared package subpath')));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -72,13 +86,14 @@ test('checkBoundaries bites on circular runtime JS/TS and Contract dependencies'
   }
 });
 
-test('extractRuntimeImports ignores type-only imports so type-only references never false-positive', () => {
+test('extractRuntimeImports ignores pure type-only imports while preserving default + type-only named imports', () => {
   const src = `
     import type { Foo } from './foo';
     import { type Bar, type Baz } from './bar';
+    import DefaultVal, { type OnlyType } from './default-with-type';
     import { real } from './real';
   `;
-  assert.deepEqual(extractRuntimeImports(src), ['./real']);
+  assert.deepEqual(extractRuntimeImports(src), ['./default-with-type', './real']);
 
   const g = new Map([
     ['a', ['b']],

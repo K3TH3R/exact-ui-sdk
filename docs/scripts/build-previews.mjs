@@ -49,12 +49,53 @@ export function copyPreviewSidecars(distDir, outDir) {
 export function extractLocalAssetRefs(text, { isHtml = false } = {}) {
   const cleaned = isHtml ? text.replace(/\bdata-entry="\.\/app-[^"]+"/g, '') : text;
   const refs = new Set();
+  // 1. Explicit ./-prefixed local module/wasm strings
   for (const match of cleaned.matchAll(/["'`](\.\/[A-Za-z0-9_./-]+\.(?:m?js|wasm))["'`]/g)) {
     const ref = match[1].slice(2);
-    if (isHtml && UNHASHED_UNUSED_GLUE_FALLBACKS.has(ref)) continue;
+    if (isHtml && (UNHASHED_UNUSED_GLUE_FALLBACKS.has(ref) || INLINED_APP_CHUNK.test(ref))) continue;
+    refs.add(ref);
+  }
+  // 2. Bare relative filenames in `new URL('sqlite3-worker1.mjs', import.meta.url)`
+  for (const match of cleaned.matchAll(
+    /\bnew\s+URL\(\s*["'`](?!\/|[A-Za-z][A-Za-z0-9+.-]*:)((?:\.\/)?[A-Za-z0-9_./-]+\.(?:m?js|wasm))["'`]\s*,\s*import\.meta\.url\s*\)/g,
+  )) {
+    const ref = match[1].replace(/^\.\//, '');
+    if (isHtml && (UNHASHED_UNUSED_GLUE_FALLBACKS.has(ref) || INLINED_APP_CHUNK.test(ref))) continue;
     refs.add(ref);
   }
   return [...refs].sort();
+}
+
+export function findDanglingTransitiveChunks(outDir, entryFile) {
+  if (!existsSync(outDir)) return [{ file: entryFile, ref: entryFile }];
+  const entryPath = join(outDir, entryFile);
+  if (!existsSync(entryPath) || !statSync(entryPath).isFile()) {
+    return [{ file: entryFile, ref: entryFile }];
+  }
+
+  const visited = new Set([entryFile]);
+  const queue = [entryFile];
+  const missing = [];
+
+  while (queue.length) {
+    const file = queue.shift();
+    if (!file.endsWith('.html') && !file.endsWith('.js') && !file.endsWith('.mjs')) continue;
+    const refs = extractLocalAssetRefs(readFileSync(join(outDir, file), 'utf8'), {
+      isHtml: file.endsWith('.html'),
+    });
+    for (const ref of refs) {
+      const target = join(outDir, ref);
+      if (!existsSync(target) || !statSync(target).isFile()) {
+        missing.push({ file, ref });
+        continue;
+      }
+      if (!visited.has(ref)) {
+        visited.add(ref);
+        queue.push(ref);
+      }
+    }
+  }
+  return missing;
 }
 
 export function findDanglingPreviewChunks(outDir, { files = null } = {}) {
@@ -356,10 +397,10 @@ async function main() {
       const source = readFileSync(srcPath, 'utf8');
       const hash = computeInputHash(slug, source);
 
-      // Only accept a cache hit if the HTML AND every dynamic sidecar chunk it references exist on disk.
+      // Only accept a cache hit if the HTML AND its full transitive sidecar closure exist on disk.
       const hasDanglingForSlug =
         existsSync(outPath) &&
-        findDanglingPreviewChunks(previewsOutDir, { files: [`${slug}.html`] }).length > 0;
+        findDanglingTransitiveChunks(previewsOutDir, `${slug}.html`).length > 0;
       if (!force && cache[slug] === hash && existsSync(outPath) && !hasDanglingForSlug) {
         resolvePromise({ slug, status: 'cached', bytes: readFileSync(outPath).length, warnings: [] });
         return;

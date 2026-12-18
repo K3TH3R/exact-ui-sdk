@@ -76,11 +76,20 @@ export function extractRuntimeImports(source, { isAstro = false } = {}) {
       /\b(import|export)\s+(?!type\b)(?:[^'";]*?\s+from\s+)?["']([^"']+)["']/g,
     )) {
       const clause = m[0];
-      // Skip `import { type Foo, type Bar } from '...'` where every named import is type-only
-      const named = /\{\s*([^}]+)\s*\}/.exec(clause);
-      if (named) {
-        const items = named[1].split(',').map((s) => s.trim()).filter(Boolean);
-        if (items.length > 0 && items.every((item) => /^type\s+/.test(item))) continue;
+      // Skip pure type-only named imports like `import { type Foo, type Bar } from '...'`,
+      // while preserving default/namespace imports combined with type-only named imports
+      // such as `import Foo, { type Bar } from '...'`.
+      const bindingMatch = /\b(?:import|export)\s+([\s\S]*?)\s+from\s+["']/.exec(clause);
+      if (bindingMatch) {
+        const bindings = bindingMatch[1].trim();
+        if (/^\{[\s\S]*\}$/.test(bindings)) {
+          const items = bindings
+            .slice(1, -1)
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+          if (items.length > 0 && items.every((item) => /^type\s+/.test(item))) continue;
+        }
       }
       specs.push(m[2]);
     }
@@ -182,7 +191,17 @@ export function checkBoundaries(rootDir = ROOT) {
     errors.push(`Circular Contract dependency: ${cycle.join(' -> ')}`);
   }
 
-  // 2. test/**/*.contract must use public package exports, never relative `../` to root contracts
+  // 2. test/**/*.contract must use declared public package exports, never relative `../` or undeclared subpaths
+  const pkgPath = join(rootDir, 'package.json');
+  let pkgName = null;
+  let declaredExports = null;
+  if (existsSync(pkgPath)) {
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+    if (typeof pkg.name === 'string') pkgName = pkg.name;
+    if (pkg.exports && typeof pkg.exports === 'object') {
+      declaredExports = new Set(Object.keys(pkg.exports));
+    }
+  }
   const testDir = join(rootDir, 'test');
   const testContracts = walkFiles(testDir, (_, name) => name.endsWith('.contract')).sort();
   for (const full of testContracts) {
@@ -192,6 +211,15 @@ export function checkBoundaries(rootDir = ROOT) {
       const target = m[1];
       if (target.startsWith('../')) {
         errors.push(`${rel}: bypasses package exports with relative import "${target}"`);
+      } else if (pkgName && declaredExports) {
+        if (target === pkgName && !declaredExports.has('.')) {
+          errors.push(`${rel}: imports undeclared root export "${target}"`);
+        } else if (target.startsWith(`${pkgName}/`)) {
+          const subpath = `./${target.slice(pkgName.length + 1)}`;
+          if (!declaredExports.has(subpath)) {
+            errors.push(`${rel}: imports undeclared package subpath "${target}" (missing "${subpath}" in package.json exports)`);
+          }
+        }
       }
     }
   }

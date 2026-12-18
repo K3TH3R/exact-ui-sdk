@@ -58,18 +58,22 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
-      - name: Cache Exact build artifacts
+      - name: Setup pinned Expo Exact checkout
+        run: npm run exact:setup
+      - name: Cache Exact build artifacts & web toolchain
         uses: actions/cache@v4
         with:
           path: |
             .exact/checkout/target
             ~/.cargo/registry
             ~/.cargo/git
-          key: ${{ runner.os }}-exact-${{ hashFiles('compatibility.json') }}
+            ~/.cache/exact/binaryen
+            ~/.cache/ms-playwright
+          key: ${{ runner.os }}-exact-web-${{ hashFiles('compatibility.json') }}
           restore-keys: |
-            ${{ runner.os }}-exact-
-      - name: Setup pinned Expo Exact checkout
-        run: npm run exact:setup
+            ${{ runner.os }}-exact-web-
+      - name: Setup Exact web toolchain (Rust, wasm-bindgen, Binaryen, Chromium)
+        run: bun .exact/checkout/scripts/exact.mjs setup --platform web
       - name: Run pure-helper property-based tests
         env:
           EXACT: ${{ github.workspace }}/.exact/checkout

@@ -120,12 +120,45 @@ test('checkDocs bites on broken internal cross-links, broken anchors, and missin
   }
 });
 
-test('checkDocs bites on dangling preview chunk in docs/public/previews', () => {
+test('checkDocs bites on dangling preview chunk (including bare-relative new URL worker) in docs/public/previews', () => {
   const dir = makeValidFixture();
   try {
     rmSync(join(dir, 'docs', 'public', 'previews', 'picker-glue-xyz.js'));
+    writeFileSync(
+      join(dir, 'docs', 'public', 'previews', 'sqlite3.mjs'),
+      `export default () => new Worker(new URL('sqlite3-worker1.mjs', import.meta.url), { type: 'module' });`,
+    );
     const errors = checkDocs(dir);
     assert.ok(errors.some((e) => e.includes('picker-glue-xyz.js') && e.includes('dangling')));
+    assert.ok(errors.some((e) => e.includes('sqlite3-worker1.mjs') && e.includes('dangling')));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('checkDocs bites on module page identity mismatch and missing compiled ComponentPreview HTML', () => {
+  const dir = makeValidFixture();
+  try {
+    writeFileSync(
+      join(dir, 'docs', 'src', 'content', 'docs', 'components', 'button.mdx'),
+      [
+        '---',
+        'title: Button',
+        'module: roving',
+        '---',
+        '<ComponentPreview slug="button" />',
+      ].join('\n'),
+    );
+    rmSync(join(dir, 'docs', 'public', 'previews', 'button.html'));
+    const errors = checkDocs(dir);
+    assert.ok(
+      errors.some((e) => e.includes('button.mdx') && e.includes('does not match page slug "button"')),
+      `expected identity mismatch error: ${errors}`,
+    );
+    assert.ok(
+      errors.some((e) => e.includes('docs/public/previews/button.html')),
+      `expected missing compiled preview HTML error: ${errors}`,
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
