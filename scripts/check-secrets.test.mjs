@@ -169,6 +169,25 @@ test('pre-push commit-range scanning catches historical commit secrets, new bran
     });
     assert.ok(pemFindings.some((f) => f.file === 'cert.pem' && f.rule === 'forbidden-secret-file'));
     assert.ok(pemFindings.some((f) => f.file === 'cert.pem' && f.rule === 'blob-read-error'));
+
+    // 5. Fail closed when git cat-file -t fails, and still report forbidden filenames before cat-file runs.
+    const catFileErr = new Error('fatal: git cat-file failed');
+    const catFileFailClean = scanCommitsForSecrets(dir, cleanCommits, {
+      getObjectType: () => {
+        throw catFileErr;
+      },
+    });
+    assert.equal(catFileFailClean.length, 1);
+    assert.equal(catFileFailClean[0].file, 'clean.mjs');
+    assert.equal(catFileFailClean[0].rule, 'blob-read-error');
+
+    const catFileFailPem = scanCommitsForSecrets(dir, [pemHead], {
+      getObjectType: () => {
+        throw catFileErr;
+      },
+    });
+    assert.ok(catFileFailPem.some((f) => f.file === 'cert.pem' && f.rule === 'forbidden-secret-file'));
+    assert.ok(catFileFailPem.some((f) => f.file === 'cert.pem' && f.rule === 'blob-read-error'));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

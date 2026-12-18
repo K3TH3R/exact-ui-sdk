@@ -227,15 +227,11 @@ export function listCommitModifiedPaths(rootDir, commitSha) {
   return [...paths].sort();
 }
 
-function commitObjectType(rootDir, commitSha, relPath) {
-  try {
-    return execFileSync('git', ['-C', rootDir, 'cat-file', '-t', `${commitSha}:${relPath}`], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-  } catch {
-    return null;
-  }
+function defaultCommitObjectType(rootDir, commitSha, relPath) {
+  return execFileSync('git', ['-C', rootDir, 'cat-file', '-t', `${commitSha}:${relPath}`], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
 }
 
 function defaultReadCommitBlob(rootDir, commitSha, relPath) {
@@ -244,21 +240,37 @@ function defaultReadCommitBlob(rootDir, commitSha, relPath) {
   });
 }
 
-export function scanCommitsForSecrets(rootDir, commits, { readBlob = defaultReadCommitBlob } = {}) {
+export function scanCommitsForSecrets(
+  rootDir,
+  commits,
+  { getObjectType = defaultCommitObjectType, readBlob = defaultReadCommitBlob } = {},
+) {
   const findings = [];
   for (const commit of commits) {
     const paths = listCommitModifiedPaths(rootDir, commit);
     for (const relPath of paths) {
-      // Distinguish genuinely absent/deleted paths (e.g. deleted on one merge parent) or submodules cleanly.
-      const objType = commitObjectType(rootDir, commit, relPath);
-      if (objType === null || objType !== 'blob') continue;
-
-      // Always check forbidden filenames BEFORE reading the blob so oversized keystores/certs still bite.
+      // Always check forbidden filenames BEFORE calling git cat-file / git show.
       const forbidden = hasForbiddenFilename(relPath);
       if (forbidden) {
         findings.push({ commit, file: relPath, line: 1, rule: 'forbidden-secret-file' });
         if (BINARY_EXT.test(relPath)) continue;
       }
+
+      // `diff-tree --diff-filter=d` only emits paths present in the commit; fail closed if cat-file fails.
+      let objType;
+      try {
+        objType = getObjectType(rootDir, commit, relPath);
+      } catch (err) {
+        findings.push({
+          commit,
+          file: relPath,
+          line: 1,
+          rule: 'blob-read-error',
+          detail: err?.code || err?.message || String(err),
+        });
+        continue;
+      }
+      if (objType !== 'blob') continue;
 
       if (BINARY_EXT.test(relPath)) continue;
 
