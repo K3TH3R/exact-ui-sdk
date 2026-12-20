@@ -42,7 +42,9 @@ export const menuActions = createSdkActions({
 const menuState = extract((state) => {
   const doc = state.document;
   const win = state.window;
-  const openMenus = Array.from(doc.querySelectorAll('[role="menu"]')).filter((el) => isElementVisible(win, el));
+  const openMenus = Array.from(doc.querySelectorAll('[role="menu"]')).filter(
+    (el) => isElementVisible(win, el) && (!el.hasAttribute('popover') || el.matches(':popover-open')),
+  );
   const openRootMenus = openMenus.filter((menu) => {
     const parent = menu.parentElement?.closest('[role="menu"]') ?? null;
     return parent === null;

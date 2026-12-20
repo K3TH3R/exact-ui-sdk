@@ -67,7 +67,7 @@ export interface SdkActionOptions {
 }
 
 export function isElementVisible(win: Window, el: Element): boolean {
-  if (el.hasAttribute('hidden')) return false;
+  if (el.hasAttribute('hidden') || el.closest('[data-exiting]') !== null) return false;
   const rect = el.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return false;
   if (rect.bottom <= 0 || rect.right <= 0 || rect.top >= win.innerHeight || rect.left >= win.innerWidth) {
@@ -80,7 +80,7 @@ export function isElementVisible(win: Window, el: Element): boolean {
 export function isElementHiddenOrInert(win: Window, el: Element): boolean {
   let cur: Element | null = el;
   while (cur !== null) {
-    if (cur.hasAttribute('hidden') || cur.hasAttribute('inert')) return true;
+    if (cur.hasAttribute('hidden') || cur.hasAttribute('inert') || cur.hasAttribute('data-exiting')) return true;
     const style = win.getComputedStyle(cur);
     if (style.display === 'none' || style.visibility === 'hidden') return true;
     cur = cur.parentElement;
@@ -144,6 +144,7 @@ export function findDuplicateIds(doc: Document): string[] {
   const seen = new Set<string>();
   const duplicates = new Set<string>();
   for (const el of Array.from(doc.querySelectorAll('[id]'))) {
+    if (el.closest('[data-exiting]') !== null) continue;
     const id = el.getAttribute('id');
     if (!id) continue;
     if (seen.has(id)) duplicates.add(id);

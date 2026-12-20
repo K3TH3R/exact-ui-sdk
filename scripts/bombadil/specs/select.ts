@@ -18,6 +18,10 @@ export {
 } from '../sdk-base.ts';
 
 export const selectActions = createSdkActions({
+  // Exclude `page-select-cancel`, whose caller intentionally refuses every `onChange` so
+  // `value` stays `""` (keeping the disabled placeholder) while the native `<select>` retains
+  // the refused choice until `value` changes (see `test/select/app.ax.mjs`).
+  pageButtonPattern: /^page-select(?:-banana|-grape|-disabled)?$/,
   keys: [
     KEY_CODES.Tab,
     KEY_CODES.Enter,
