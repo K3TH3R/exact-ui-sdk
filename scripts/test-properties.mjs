@@ -81,7 +81,12 @@ function resolveExactCheckout(override) {
   if (!candidate) throw new Error('Set EXACT to the pinned Expo Exact checkout (or run `npm run exact:setup`).');
   const exact = realpathSync(candidate);
   const pin = JSON.parse(readFileSync(join(ROOT, 'compatibility.json'), 'utf8')).exact;
-  const revision = execFileSync('git', ['-C', exact, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  const gitEnv = { ...process.env };
+  delete gitEnv.GIT_DIR;
+  delete gitEnv.GIT_WORK_TREE;
+  delete gitEnv.GIT_INDEX_FILE;
+  delete gitEnv.GIT_COMMON_DIR;
+  const revision = execFileSync('git', ['-C', exact, 'rev-parse', 'HEAD'], { encoding: 'utf8', env: gitEnv }).trim();
   if (revision !== pin) throw new Error(`test-properties requires Exact ${pin}. Found ${revision} at ${exact}.`);
   return exact;
 }

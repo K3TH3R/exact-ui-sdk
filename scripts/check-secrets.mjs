@@ -103,10 +103,20 @@ export function scanBufferForSecrets(buf, relPath, { includeFilenameCheck = true
   return findings;
 }
 
+function cleanGitEnv() {
+  const env = { ...process.env };
+  delete env.GIT_DIR;
+  delete env.GIT_WORK_TREE;
+  delete env.GIT_INDEX_FILE;
+  delete env.GIT_COMMON_DIR;
+  return env;
+}
+
 export function listTrackedFiles(rootDir = ROOT) {
   const out = execFileSync('git', ['-C', rootDir, 'ls-files', '-z'], {
     encoding: 'utf8',
     maxBuffer: 1 << 26,
+    env: cleanGitEnv(),
   });
   return out.split('\0').filter(Boolean);
 }
@@ -154,7 +164,7 @@ export function parsePrePushLines(stdinText) {
 
 function hasCommit(rootDir, sha) {
   try {
-    execFileSync('git', ['-C', rootDir, 'cat-file', '-e', `${sha}^{commit}`], { stdio: 'ignore' });
+    execFileSync('git', ['-C', rootDir, 'cat-file', '-e', `${sha}^{commit}`], { stdio: 'ignore', env: cleanGitEnv() });
     return true;
   } catch {
     return false;
@@ -173,7 +183,7 @@ export function collectOutgoingCommits(rootDir, refUpdates, { remoteName = 'orig
     } else {
       args = ['-C', rootDir, 'rev-list', localSha, '--not', `--remotes=${remoteName}`];
     }
-    const out = execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 26 });
+    const out = execFileSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 26, env: cleanGitEnv() });
     for (const sha of out.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)) {
       if (!seen.has(sha)) {
         seen.add(sha);
@@ -202,7 +212,7 @@ export function listCommitModifiedPaths(rootDir, commitSha) {
       '-z',
       commitSha,
     ],
-    { encoding: 'utf8', maxBuffer: 1 << 26 },
+    { encoding: 'utf8', maxBuffer: 1 << 26, env: cleanGitEnv() },
   );
   const tokens = raw.split('\0');
   const paths = new Set();
@@ -231,12 +241,14 @@ function defaultCommitObjectType(rootDir, commitSha, relPath) {
   return execFileSync('git', ['-C', rootDir, 'cat-file', '-t', `${commitSha}:${relPath}`], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
+    env: cleanGitEnv(),
   }).trim();
 }
 
 function defaultReadCommitBlob(rootDir, commitSha, relPath) {
   return execFileSync('git', ['-C', rootDir, 'show', `${commitSha}:${relPath}`], {
     maxBuffer: 1 << 26,
+    env: cleanGitEnv(),
   });
 }
 

@@ -1,6 +1,6 @@
 # Exact 3 (`main`) Migration Readiness Plan
 
-As of `v0.9.0`, `@k3th3r/exact-ui-sdk` pins `expo/exact`'s `exact2-release` branch (`5a5f6815227ae5027c361a8662c3232726b671b`), where all 95 `.contract` modules, 2,912 verified web/accessibility checks, and 22 PBT properties pass cleanly.
+As of `v0.9.0`, `@k3th3r/exact-ui-sdk` pins `expo/exact`'s `exact2-release` branch (`83a3c4f89a4629112ce03d86db538dfdd53f6eab`), where all 95 `.contract` modules, 2,912 verified web/accessibility checks, and 22 PBT properties pass cleanly.
 
 Upstream `expo/exact` has switched `main` to **Exact 3** (assessed at `e4fd9cbfee498c45341e78d144c39624d40dfc93`). Full migration to Exact 3 requires resolving three categories of breaking changes and runtime gaps:
 
