@@ -89,12 +89,16 @@ component Fixture
     toasts = toastHold(toasts, false, performanceNow())
   action toastDialogClosed
     lastAction = "dialog closed"
+  state pageEscapes = 0
+  action pageKey(k: string, e: KeyboardEvent)
+    if k == "Escape"
+      pageEscapes = pageEscapes + 1
   task regionAway when regionLeaving
     after(300, leaveRegion)
   task promise when saving != ""
     after(300, settlePromise)
   view
-    column testId="page-root"
+    column testId="page-root" key=pageKey
       if page == "toast"
         ToastPage(spaced=spaced, notify=notify, saveWithPromise=saveWithPromise, dismissAll=dismissAllToasts, updateAfterClose=updateAfterClose, back=showPage("all"), dismissNewest=dismissNewest, dismissFocused=dismissFocused, raceUpdate=raceUpdate, twoApart=twoApart, updateBeforeRead=updateBeforeRead, addAndDismiss=addAndDismiss, hold=holdToasts, release=releaseToasts, dialogClosed=toastDialogClosed, acts=toastActs)
       else
@@ -114,6 +118,7 @@ component Fixture
         button "Remove the notifications region in 300 ms" testId="toast-region-away" press=leaveRegionSoon
         button "Bring the notifications region back" testId="toast-region-back" press=returnRegion
       text `${toasts.hovered ? "hovered" : "-"} ${toasts.focused ? "focused" : "-"} ${toasts.away ? "away" : "-"}` testId="toast-flags"
+      text `${pageEscapes}` testId="page-escapes"
       if regionShown
         ToastRegion(id="toasts", label="Notifications", dismissLabel="Dismiss", queue=toasts, side=(toastSide == "top" ? "top" : "bottom"), align=(toastAlign == "start" ? "start" : toastAlign == "center" ? "center" : "end"), shortcut=toastShortcut, onChange=changeToasts, onAction=toastActed)
 

@@ -1,4 +1,4 @@
-//#region .exact/checkout/host/web/navigation/network.js
+//#region ../../../../Dev/exact-ui-sdk/.exact/checkout/host/web/navigation/network.js
 let documentOrigin;
 function browserOrigin() {
 	if (!globalThis.document) return void 0;

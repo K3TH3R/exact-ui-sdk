@@ -888,4 +888,17 @@ export default [
       equal(await heard(), ['Spaced 5. Spaced 4. Spaced 3. Spaced 2. Spaced 1', '', 'Spaced 6'], 'every text the polite region held');
     },
   },
+  {
+    name: 'Toast Escape on a focused dismissible toast stops propagation so a page Escape listener does not fire',
+    async run({ tap, press, keyAtPage, keyAtFocus, named, text, evaluate, equal }) {
+      await tap('page-toast');
+      await press('button', 'Show toast', EXACT);
+      await keyAtPage('F6');
+      await evaluate(`(() => { window.__pageEscapePrevented = []; window.__onPageEsc = (e) => { if (e.key === 'Escape') window.__pageEscapePrevented.push(e.defaultPrevented); }; document.addEventListener('keydown', window.__onPageEsc); })()`);
+      const beforeEscapes = await text('page-escapes');
+      await keyAtFocus('Escape');
+      const prevented = await evaluate(`(() => { document.removeEventListener('keydown', window.__onPageEsc); return window.__pageEscapePrevented; })()`);
+      equal([await named('listitem', 'Event created'), await text('page-escapes'), prevented], [[], beforeEscapes, [true]], 'the toast dismissed, ancestor key handler did not fire, and Escape was defaultPrevented');
+    },
+  },
 ];

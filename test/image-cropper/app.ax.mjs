@@ -850,4 +850,15 @@ export default [
       s.equal([first !== '', second !== '', first !== second, await counts(s)], [true, true, true, '2 changes, 0 commits, 1 loads'], `the requests ${first} and ${second}`);
     },
   },
+  {
+    name: 'ImageCropper uses touch-action auto when disabled and none when interactive',
+    async run(s) {
+      await open(s, 'page-disabled');
+      const disabledTouch = await s.evaluate(`getComputedStyle(document.querySelector('[data-testid="photo-selection"]')).touchAction`);
+      await s.tap('home');
+      await open(s, 'page-box');
+      const activeTouch = await s.evaluate(`getComputedStyle(document.querySelector('[data-testid="photo-selection"]')).touchAction`);
+      s.equal([disabledTouch, activeTouch], ['auto', 'none'], 'touch-action on selection when disabled vs interactive');
+    },
+  },
 ];

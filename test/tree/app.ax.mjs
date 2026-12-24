@@ -571,4 +571,12 @@ export default [
       equal([await page.locator(`[data-testid="${item('components')}"]`).getAttribute('aria-selected'), await page.locator(`[data-testid="${item('components')}"]`).getAttribute('aria-expanded')], ['true', 'true'], 'components after Enter');
     },
   },
+  {
+    name: 'Tree disabled link item omits href and sets aria-disabled so clicking it does not navigate',
+    async run(t) {
+      await t.tap('page-tree-links-disabled');
+      const labelId = part('label', 'installation');
+      t.equal([await t.attribute(labelId, 'role'), await t.attribute(labelId, 'aria-disabled'), await t.attribute(labelId, 'href')], ['link', 'true', null], 'the disabled link label role, aria-disabled, and href');
+    },
+  },
 ];

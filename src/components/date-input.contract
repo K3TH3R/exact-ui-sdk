@@ -113,6 +113,10 @@ shape DateValueParts
   time: string
   ok: bool
 
+shape DatePeriodMatch
+  word: string
+  period: number
+
 
 shape DateInputCtx
   kind: string
@@ -306,7 +310,18 @@ fn dateOnlyPasted(text: string, c: DateInputCtx): string = dateOnlyPastedOr(date
 fn dateTimedFromDate(date: string, c: DateInputCtx): string = date == "" ? "" : `${date}T00:00${c.types.includes("second") ? ":00" : ""}`
 fn dateTimedPastedOr(iso: string, text: string, c: DateInputCtx): string = iso != "" ? iso : dateTimedFromDate(datePasteDate(dateInputRuns(text), dateOrderFor(c.order)), c)
 fn dateTimedPasted(text: string, c: DateInputCtx): string = dateTimedPastedOr(dateTimedValue(dateTimedFields(dateTimedParts(text), c.types, c.hourCycle), c.types, c.hourCycle), text, c)
-fn dateTimePasted(text: string, c: DateInputCtx): string = dateTimeValue(dateTimeFields(timeOnlyParts(text), c.types, c.hourCycle), c.types, c.hourCycle)
+fn dateTimePlain(text: string): string = dateInputPlain(text).replaceAll("\t", " ").replaceAll("\n", " ").replaceAll("\u{D}", " ").trim().split(" ").filter(x => x != "").join(" ").toLowerCase()
+fn datePeriodCandidates(periods: string[]): DatePeriodMatch[] = periods.concat(["AM", "PM"]).map((name, i) => DatePeriodMatch(word=dateTimePlain(name), period=dateMod(i, 2))).filter(m => m.word != "")
+fn datePeriodFound(rest: string, periods: string[]): DatePeriodMatch = match sortBy(datePeriodCandidates(periods).filter(m => rest.startsWith(m.word) or rest.endsWith(m.word)), m => 0 - m.word.length).at(0) { case some(m) => m, case none => DatePeriodMatch(word="", period=-1) }
+fn dateTimeStrip(rest: string, word: string): string = word == "" ? rest : rest.startsWith(word) ? rest.slice(word.length).trim() : rest.slice(0, rest.length - word.length).trim()
+fn dateTimeClockParts(s: string): string[] = s.split(":")
+fn dateTimeClockOk(parts: string[]): bool = (parts.length == 2 or parts.length == 3) and (dateInputAt(parts, 0).length == 1 or dateInputAt(parts, 0).length == 2) and dateInputDigitsOnly(dateInputAt(parts, 0)) and dateInputAt(parts, 1).length == 2 and dateInputDigitsOnly(dateInputAt(parts, 1)) and (parts.length == 2 or (dateInputAt(parts, 2).length == 2 and dateInputDigitsOnly(dateInputAt(parts, 2))))
+fn dateTimeBuild(hour: number, minute: string, second: string, period: number): string = period >= 0 ? (hour < 1 or hour > 12 ? "" : `${datePad(dateMod(hour, 12) + period * 12, 2)}:${minute}${second == "" ? "" : `:${second}`}`) : `${datePad(hour, 2)}:${minute}${second == "" ? "" : `:${second}`}`
+fn dateTimeFromClock(parts: string[], period: number): string = not dateTimeClockOk(parts) ? "" : dateTimeBuild(dateNumber(dateInputAt(parts, 0)), dateInputAt(parts, 1), parts.length == 3 ? dateInputAt(parts, 2) : "", period)
+fn dateParseTimeWith(rest: string, m: DatePeriodMatch): string = dateTimeFromClock(dateTimeClockParts(dateTimeStrip(rest, m.word)), m.period)
+fn dateParseTime(text: string, periods: string[]): string = dateParseTimeWith(dateTimePlain(text), datePeriodFound(dateTimePlain(text), periods))
+fn dateTimePastedOr(iso: string, text: string, c: DateInputCtx): string = iso != "" ? iso : dateTimeValue(dateTimeFields(timeOnlyParts(dateParseTime(text, c.periods)), c.types, c.hourCycle), c.types, c.hourCycle)
+fn dateTimePasted(text: string, c: DateInputCtx): string = dateTimePastedOr(dateTimeValue(dateTimeFields(timeOnlyParts(text), c.types, c.hourCycle), c.types, c.hourCycle), text, c)
 fn dateTypes(kind: string, granularity: string, hourCycle: number): string[] = (kind == "date" ? ["year", "month", "day"] : []).concat(dateClockTypes(kind == "time" and granularity == "day" ? "minute" : granularity, hourCycle))
 fn dateNormalize(value: string, kind: string, types: string[], hourCycle: number): string = kind == "time" ? dateTimeValue(dateTimeFields(timeOnlyParts(value), types, hourCycle), types, hourCycle) : types.includes("hour") ? dateTimedValue(dateTimedFields(dateTimedParts(value), types, hourCycle), types, hourCycle) : dateOnlyValue(dateOnlyFields(dateOnlyParts(value)))
 
