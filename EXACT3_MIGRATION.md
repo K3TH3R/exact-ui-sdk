@@ -1,6 +1,6 @@
 # Exact 3 (`main`) Migration Readiness Plan
 
-As of `v0.9.0`, `@k3th3r/exact-ui-sdk` pins `expo/exact`'s `exact2-release` branch (`83a3c4f89a4629112ce03d86db538dfdd53f6eab`), where all 96 `.contract` modules, 2,912 verified web/accessibility checks, and 22 PBT properties pass cleanly.
+As of `v0.10.0`, `@k3th3r/exact-ui-sdk` pins `expo/exact`'s `exact2-release` branch (`83a3c4f89a4629112ce03d86db538dfdd53f6eab`), where all 96 `.contract` modules, 2,935 verified web/accessibility checks, and 22 PBT properties pass cleanly.
 
 Upstream `expo/exact` `main` (**Exact 3**) was empirically assessed at [`7190a9c6a7715574d03480812f9c7f5ea0d40d41`](https://github.com/expo/exact/commit/7190a9c6a7715574d03480812f9c7f5ea0d40d41) using the built `exact` binary (`cargo build --bin exact`), `exact migrate --write`, `exact check`, and `exact --static-web build` across all 96 `src/` modules, `scripts/pbt/app.contract`, and all 136 `test/` fixtures.
 
