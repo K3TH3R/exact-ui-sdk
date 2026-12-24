@@ -148,6 +148,10 @@ component DatePicker
       keyOpened = true
       showPopover(`${id}-content`, source=`${id}-trigger`)
   action picked(shown: string, date: string, allowed: bool)
+    typed = false
+    bad = false
+    draft = ""
+    draftFor = date
     if date != value
       onValueChange(date, "item-press")
     month = shown
@@ -354,6 +358,10 @@ component PresetDatePicker
       keyOpened = true
       showPopover(`${id}-content`, source=`${id}-trigger`)
   action picked(shown: string, date: string, allowed: bool)
+    typed = false
+    bad = false
+    draft = ""
+    draftFor = date
     if date != value
       onValueChange(date, "item-press")
     month = shown
@@ -583,6 +591,14 @@ component DateRangePicker
       anchorFor = value
       kept = false
     else if allowed
+      startTyped = false
+      endTyped = false
+      startBad = false
+      endBad = false
+      startText = ""
+      endText = ""
+      draftFor = calendarRangeTo(live, date)
+      kept = false
       anchor = ""
       hover = ""
       if calendarRangeTo(live, date) != dates
@@ -849,6 +865,14 @@ component PresetDateRangePicker
       anchorFor = value
       kept = false
     else if allowed
+      startTyped = false
+      endTyped = false
+      startBad = false
+      endBad = false
+      startText = ""
+      endText = ""
+      draftFor = calendarRangeTo(live, date)
+      kept = false
       anchor = ""
       hover = ""
       if calendarRangeTo(live, date) != dates

@@ -754,4 +754,19 @@ export default [
       w.equal([opened, await w.focusedId(page), await page.locator('[data-testid="dp-input"]').inputValue(), await page.locator('[data-testid="last-action"]').textContent()], [day('2026-10-20'), 'dp-trigger', '10/21/2026', 'open: false (item-press)'], 'the focus as it opened, and the focus, the text and the last action after ArrowRight and Enter');
     },
   },
+  {
+    name: 'DatePicker drops typed invalid text once the value changes externally and does not restore it if the value returns',
+    async run(s) {
+      await s.tap('page-picker-value');
+      await enter(s, 'dp-input', 'not a date');
+      const before = [await s.attribute('dp-input', 'aria-invalid'), await s.value('dp-input')];
+      await s.tap('picker-elsewhere');
+      const afterElsewhere = [await s.attribute('dp-input', 'aria-invalid'), await s.value('dp-input')];
+      await s.tap('dp-trigger');
+      await s.tap('dp-calendar-previous');
+      await s.tap(day('2026-10-20'));
+      const returned = [await s.attribute('dp-input', 'aria-invalid'), await s.value('dp-input')];
+      s.equal([before, afterElsewhere, returned], [['true', 'not a date'], ['false', '11/05/2026'], ['false', '10/20/2026']], 'invalid draft before change, formatted value after external change, and formatted value after returning to 2026-10-20');
+    },
+  },
 ];

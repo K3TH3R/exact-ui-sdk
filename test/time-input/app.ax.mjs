@@ -289,14 +289,18 @@ export default [
     },
   },
   {
-    name: 'TimeInput paste takes the time of an ISO date and time, and refuses a time with AM or PM, as upstream',
+    name: 'TimeInput paste takes the time of an ISO date and time, and a locale-formatted time with AM or PM',
     async run(s) {
       await open(s, 'time=09:00');
       await s.focus(seg('hour'));
       await s.scriptPaste('02:30 PM');
-      const refused = [await s.text('time-input-value'), await s.text('time-input-changes')];
+      const pm = await s.text('time-input-value');
+      await s.scriptPaste('12:00 AM');
+      const midnight = await s.text('time-input-value');
+      await s.scriptPaste('13:00 PM');
+      const refused = await s.text('time-input-value');
       await s.scriptPaste('2026-11-02T14:30');
-      s.equal([refused, await s.text('time-input-value')], [['09:00', '0'], '14:30'], 'the value and changes after pasting 02:30 PM, and the value after pasting 2026-11-02T14:30');
+      s.equal([pm, midnight, refused, await s.text('time-input-value')], ['14:30', '00:00', '00:00', '14:30'], 'the values after pasting 02:30 PM, 12:00 AM, invalid 13:00 PM, and 2026-11-02T14:30');
     },
   },
 ];

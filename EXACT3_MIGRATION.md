@@ -26,14 +26,14 @@ Run `EXACT3_BIN=/path/to/exact node scripts/check-exact3.mjs` to measure exact p
 - `4` `analyze-root-props`
 - `2` `type-each-list`
 
-## 2. Exact 3 Web Runtime Blockers (Upstream)
+## 2. Exact 3 Web Runtime Status (Upstream)
 
-Assessed at `expo/exact@e4fd9cbfee498c45341e78d144c39624d40dfc93`:
+Initial blockers assessed at `expo/exact@e4fd9cbfee498c45341e78d144c39624d40dfc93` have largely landed on Exact 3 `main`:
 
-1. **`-exact-exit-animation` refused on web** (`web/ELEMENTS-AND-STYLES.md:79`): blocks exit animations currently adopted by `Dialog`, `Drawer`, `SnapDrawer`, `HoverCard`, `Menu`, `Popover`, and `Tooltip`.
-2. **`atoms` / `atomFaces` restricted & refused on web** (`contract/lower/src/atoms.rs:17`, `web/src/props.rs:312`): compiler requires literal `markup="markdown"` and the web projector refuses atom behavior, blocking `TokenInput` and `TokenInputMenu`.
-3. **Web session virtual clock refused** (`session/web/src/lib.rs:199`): `exact clock web +<ms>` is explicitly refused by the web host, whereas timer-driven accessibility checks (`Tooltip`, `HoverCard`, `Toast`, `AvatarDelayed`, `Announcements`, `Hold`) require deterministic virtual time (workable via `globalThis.exactClock` injection in Playwright).
-4. **Slot exposures** (`contract/syntax/src/parser/component.rs:237`): plain and named `slot` work, while Exact 2's slot-exposure provider block (`expo/exact#3272`) is not yet present.
+1. **Resolved — `-exact-exit-animation` web beta waiver (`expo/exact#7836`, closed)**: Exact 3 `main` now accepts `-exact-exit-animation` and layout transitions on the web without playback, unblocking compilation of `Dialog`, `Drawer`, `SnapDrawer`, `HoverCard`, `Menu`, `Popover`, and `Tooltip`.
+2. **Resolved — plain-text `textarea` `atoms`/`atomFaces` + `role="none"` (`expo/exact#2789`, closed)**: Exact 3 `main` supports plain-text `textarea` `atoms`/`atomFaces` and `role="none"`, unblocking `TokenInput` and `TokenInputMenu`.
+3. **Resolved — `slot:` binding blocks (`expo/exact#3272`, closed)**: Exact 3 `main` supports `slot:` binding blocks for compound part exposures.
+4. **Remaining — Web session virtual clock**: `exact clock web +<ms>` is refused by the web host (`session/web/src/lib.rs:199`), whereas timer-driven accessibility checks (`Tooltip`, `HoverCard`, `Toast`, `AvatarDelayed`, `Announcements`, `Hold`) require deterministic virtual time (workable via `globalThis.exactClock` injection in Playwright).
 
 ## 3. Test Harness & Setup Porting
 
@@ -45,7 +45,6 @@ Exact 3 replaces Exact 2's `scripts/agent.mjs`, `scripts/app-cli.mjs`, `scripts/
 
 ## Sequence to Land Exact 3
 
-1. Track upstream resolution of web `-exact-exit-animation` and web `atoms`/`atomFaces` (or design lossless fallback behavior).
-2. Convert `.contract` sources and `test/` fixtures to Slate v1 and verify `exact check web` across all 135 fixtures.
-3. Port `scripts/setup-exact.mjs`, `test-web.mjs`, `scripts/test-properties.mjs`, and `scripts/fuzz-ui.mjs` to the Exact 3 CLI + Playwright driver.
-4. Re-verify full web, WebKit, PBT, and Bombadil suites, then bump `compatibility.json` `"exact"` to Exact 3 `main` in the next release.
+1. Convert `.contract` sources and `test/` fixtures to Slate v1 and verify `exact check web` across all 135 fixtures (upstream web blockers `#2789`, `#3272`, and `#7836` have now landed on Exact 3 `main`).
+2. Port `scripts/setup-exact.mjs`, `test-web.mjs`, `scripts/test-properties.mjs`, and `scripts/fuzz-ui.mjs` to the Exact 3 CLI + Playwright driver (with `globalThis.exactClock` injection for timer-driven checks).
+3. Re-verify full web, WebKit, PBT, and Bombadil suites, then bump `compatibility.json` `"exact"` to Exact 3 `main` in the next release.

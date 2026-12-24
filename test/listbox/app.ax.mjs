@@ -1334,4 +1334,16 @@ export default [
       }
     },
   },
+  {
+    name: 'Listbox virtualFocus does not scroll the list when pointermove highlights an option',
+    async run(t) {
+      await open(t, 'toppings long nested virtual-focus activation=manual');
+      await t.evaluate(`(() => { const list = document.querySelector('[data-testid="toppings"]'); list.focus({ preventScroll: true }); list.scrollTop = 10; })()`);
+      await t.keyAtPage('ArrowDown');
+      const beforeScroll = await t.evaluate(`(() => { const list = document.querySelector('[data-testid="toppings"]'); list.scrollTop = 10; return list.scrollTop; })()`);
+      await t.evaluate(`document.querySelector('[data-testid="${option('topping-1')}"]').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }))`);
+      const after = await t.evaluate(`[document.querySelector('[data-testid="toppings"]').getAttribute('aria-activedescendant'), document.querySelector('[data-testid="toppings"]').scrollTop]`);
+      t.equal(after, [option('topping-1'), beforeScroll], 'aria-activedescendant moved to Topping 1 without scrolling the list');
+    },
+  },
 ];
