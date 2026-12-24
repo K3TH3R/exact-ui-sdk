@@ -63,7 +63,7 @@ function parseContractFile(filePath, publicSet) {
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
 
-    // shape Name
+    // shape Name (legacy) or type Name = { ... } (Contract Slate v1)
     const shapeMatch = /^shape\s+(\w+)\b/.exec(line);
     if (shapeMatch) {
       const name = shapeMatch[1];
@@ -80,6 +80,30 @@ function parseContractFile(filePath, publicSet) {
       if (!publicSet || publicSet.has(name)) {
         shapes.push({ name, fields });
       }
+      continue;
+    }
+
+    const typeMatch = /^type\s+(\w+)\s*=\s*\{(.*)$/.exec(line);
+    if (typeMatch) {
+      const name = typeMatch[1];
+      const fields = [];
+      let body = typeMatch[2];
+      let j = i;
+      while (!body.includes('}') && j + 1 < lines.length) {
+        j += 1;
+        body += '\n' + lines[j];
+      }
+      const inner = body.slice(0, body.indexOf('}') === -1 ? body.length : body.indexOf('}'));
+      for (const rawPart of inner.split(/[\n,]/)) {
+        const trimmed = rawPart.replace(/\/\/.*$/, '').trim();
+        if (!trimmed) continue;
+        const fm = /^(\w+)(\??):\s*(.+)$/.exec(trimmed);
+        if (fm) fields.push({ name: fm[1], optional: fm[2] === '?', type: fm[3].trim() });
+      }
+      if (!publicSet || publicSet.has(name)) {
+        shapes.push({ name, fields });
+      }
+      i = j;
       continue;
     }
 
@@ -131,8 +155,8 @@ function parseContractFile(filePath, publicSet) {
       continue;
     }
 
-    // fn name(params): retType = ...
-    const fnMatch = /^fn\s+(\w+)\s*\(([^)]*)\)\s*:\s*([^=]+?)(?:\s*=|$)/.exec(line);
+    // fn name(params) -> retType = ... (Slate v1) or fn name(params): retType = ... (legacy)
+    const fnMatch = /^fn\s+(\w+)\s*\(([^)]*)\)\s*(?:->|:)\s*([^=]+?)(?:\s*=|$)/.exec(line);
     if (fnMatch) {
       const name = fnMatch[1];
       if (!publicSet || publicSet.has(name)) {
