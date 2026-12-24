@@ -1,6 +1,17 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -9,6 +20,7 @@ const bin =
   process.env.EXACT3_BIN ||
   join(root, '.exact', 'checkout-v3', 'target', 'debug', 'exact');
 const jsonOut = process.argv.includes('--json');
+const scanFixtures = process.argv.includes('--fixtures');
 
 if (!existsSync(bin)) {
   console.error(
@@ -26,6 +38,81 @@ function walkContracts(dir, prefix = '') {
     else if (entry.name.endsWith('.contract')) out.push(rel);
   }
   return out.sort();
+}
+
+if (scanFixtures) {
+  const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const apps = readdirSync(join(root, 'test'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && existsSync(join(root, 'test', entry.name, 'app.contract')))
+    .map((entry) => `test/${entry.name}`)
+    .sort();
+  const reasonCounts = new Map();
+  const passedApps = [];
+  const failedApps = [];
+  for (const app of apps) {
+    const dir = mkdtempSync(join(tmpdir(), 'exact3-fixture-'));
+    try {
+      cpSync(join(root, app), dir, { recursive: true, dereference: true });
+      const dep = join(dir, 'node_modules', pkg.name);
+      mkdirSync(dirname(dep), { recursive: true });
+      symlinkSync(root, dep, 'dir');
+      writeFileSync(
+        join(dir, 'package.json'),
+        JSON.stringify({ name: 'probe', private: true, dependencies: { [pkg.name]: 'file:' + root } }),
+      );
+      const extra = existsSync(join(root, app, 'app.json'))
+        ? JSON.parse(readFileSync(join(root, app, 'app.json'), 'utf8'))
+        : {};
+      writeFileSync(
+        join(dir, 'app.json'),
+        JSON.stringify({
+          name: 'Controls',
+          app: { id: 'dev.example.controls', name: 'Controls' },
+          host: { web: {} },
+          ...extra,
+        }),
+      );
+      try {
+        execFileSync(bin, ['--static-web', 'build', dir, '--out', join(dir, 'dist'), '--dev', '--json'], {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
+        passedApps.push(app);
+      } catch (err) {
+        failedApps.push(app);
+        let msgs = [];
+        try {
+          const env = JSON.parse(String(err.stdout || '{}'));
+          msgs = (env.findings || []).map((f) => String(f.message || '').split(';')[0].slice(0, 100));
+        } catch {
+          msgs = [String(err.stdout || err.stderr || err.message).slice(0, 100)];
+        }
+        for (const msg of new Set(msgs.filter(Boolean))) {
+          reasonCounts.set(msg, (reasonCounts.get(msg) ?? 0) + 1);
+        }
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  const fixtureSummary = {
+    exact3Binary: resolve(bin),
+    totalFixtures: apps.length,
+    passed: passedApps.length,
+    failed: failedApps.length,
+    passedFixtures: passedApps,
+    topReasons: Object.fromEntries([...reasonCounts.entries()].sort((a, b) => b[1] - a[1])),
+  };
+  if (jsonOut) {
+    console.log(JSON.stringify(fixtureSummary, null, 2));
+  } else {
+    console.log(`Exact 3 static-web build: ${fixtureSummary.passed}/${fixtureSummary.totalFixtures} fixtures pass`);
+    console.log('Top refusal reasons (by fixture count):');
+    for (const [reason, count] of Object.entries(fixtureSummary.topReasons).slice(0, 25)) {
+      console.log(`  ${String(count).padStart(4)}  ${reason}`);
+    }
+  }
+  process.exit(0);
 }
 
 const files = walkContracts(join(root, 'src'), 'src');

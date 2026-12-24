@@ -29,4 +29,10 @@ Exact provides these at the pin (`83a3c4f8`, on `expo/exact`'s `exact2-release` 
 
 ## Filed
 
-No open upstream requests remain; `expo/exact#2789`, `expo/exact#3272`, and `expo/exact#7836` have all closed on Exact 3 `main` (see [EXACT3_MIGRATION.md](EXACT3_MIGRATION.md)).
+| Request | Link | Next step |
+| --- | --- | --- |
+| Exact 3 web: play `-exact-exit-animation` on unmounted elements and closing dialogs (compilation unblocked by `#7836` beta waiver without playback). | https://github.com/expo/exact/issues/7667 | Track post-beta web playback for `Dialog`, `Drawer`, `SnapDrawer`, `HoverCard`, `Menu`, `Popover`, and `Tooltip` |
+| Exact 3: restore WAI-ARIA attributes (`aria-multiselectable`, `aria-readonly`, `aria-posinset`, `aria-setsize`) and `press` on ARIA-roled `row`/`text`. | https://github.com/expo/exact/issues/9771 | Unblocks 26 composite list/tree/grid fixtures (`Listbox`, `Tree`, `Waterfall`, `Combobox`, `Menu`) on Exact 3 |
+| Exact 3: restore `FocusEvent.within` and `compositionstart` on `input`/`textarea`. | https://github.com/expo/exact/issues/9772 | Unblocks 25 overlay/IME fixtures (`Dialog`, `Drawer`, `Menu`, `Popover`, `NavigationMenu`, `TriggerMenu`, `Combobox`, `TokenInput`) on Exact 3 |
+| Exact 3: restore scoped CSS custom properties (`--*`), `position="fixed"`, `min-width="max-content"`, and logical spacing/inset properties. | https://github.com/expo/exact/issues/9773 | Unblocks 18+ fixtures (`Carousel`, `ColorPicker`, `ImageCropper`, `Rating`, `Resizable`, `ScrollArea`, `Slider`, `Waterfall`, overlays, RTL layouts) on Exact 3 |
+| Exact 3: restore math/locale stdlib helpers (`sqrt`, `cbrt`, `sin`, `cos`, `atan2`, `exp`, `formatShortcut`, `formatDate` weekday/month) and lift/avoid the 32,768-step inline `fn` expansion cap. | https://github.com/expo/exact/issues/9774 | Unblocks `color-math` / `npm run test:pbt`, `ColorPicker`, `gesture`, `viewport`, `shortcuts`, and `date` on Exact 3 (alongside `foldAccents` in `expo/exact#9681`) |
