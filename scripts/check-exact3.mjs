@@ -8,7 +8,6 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -54,11 +53,12 @@ if (scanFixtures) {
     try {
       cpSync(join(root, app), dir, { recursive: true, dereference: true });
       const dep = join(dir, 'node_modules', pkg.name);
-      mkdirSync(dirname(dep), { recursive: true });
-      symlinkSync(root, dep, 'dir');
+      mkdirSync(dep, { recursive: true });
+      cpSync(join(root, 'package.json'), join(dep, 'package.json'));
+      cpSync(join(root, 'src'), join(dep, 'src'), { recursive: true });
       writeFileSync(
         join(dir, 'package.json'),
-        JSON.stringify({ name: 'probe', private: true, dependencies: { [pkg.name]: 'file:' + root } }),
+        JSON.stringify({ name: 'probe', private: true, dependencies: { [pkg.name]: pkg.version } }),
       );
       const extra = existsSync(join(root, app, 'app.json'))
         ? JSON.parse(readFileSync(join(root, app, 'app.json'), 'utf8'))
