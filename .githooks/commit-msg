@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Commit-msg hook for @k3th3r/exact-ui-sdk: enforce Conventional Commits.
+# Enable once per clone/worktree: git config core.hooksPath .githooks
+
+MSG_FILE="${1:?missing commit message file}"
+SUBJECT="$(head -n 1 "$MSG_FILE" | tr -d '\r')"
+
+# Allow git-generated merge, revert, and autosquash subjects.
+if [[ "$SUBJECT" =~ ^(Merge\ |Revert\ \"|fixup!\ |squash!\ ) ]]; then
+  exit 0
+fi
+
+PATTERN='^(feat|fix|docs|chore|refactor|test|ci|perf|build|style|revert)(\([a-z0-9._/-]+\))?!?: .+$'
+if [[ ! "$SUBJECT" =~ $PATTERN ]]; then
+  cat >&2 <<'EOF'
+commit-msg: subject must follow Conventional Commits:
+  <type>[optional (scope)][!]: <short summary>
+
+Allowed types: feat, fix, docs, chore, refactor, test, ci, perf, build, style, revert
+Example:
+  docs(exact3): mark expo/exact#7667 resolved upstream
+
+  - Move #7667 to Resolved upstream in exact-requests.md
+  - Sync docs/src/data/generated/exact-requests.json
+EOF
+  exit 1
+fi
