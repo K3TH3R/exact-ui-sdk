@@ -2,15 +2,19 @@
 
 As of `v0.10.0`, `@k3th3r/exact-ui-sdk` pins `expo/exact`'s `exact2-release` branch (`83a3c4f89a4629112ce03d86db538dfdd53f6eab`), where all 96 `.contract` modules, 2,935 verified web/accessibility checks, and 22 PBT properties pass cleanly.
 
-Upstream `expo/exact` `main` (**Exact 3**) was empirically assessed at [`7190a9c6a7715574d03480812f9c7f5ea0d40d41`](https://github.com/expo/exact/commit/7190a9c6a7715574d03480812f9c7f5ea0d40d41) using the built `exact` binary (`cargo build --bin exact`), `exact migrate --write`, `exact check`, and `exact --static-web build` across all 96 `src/` modules, `scripts/pbt/app.contract`, and all 136 `test/` fixtures.
+Upstream `expo/exact` `main` (**Exact 3**) was most recently empirically assessed at [`722a96c9efebf3ef4374f93725d057b6c26d398d`](https://github.com/expo/exact/commit/722a96c9efebf3ef4374f93725d057b6c26d398d) (up from [`7190a9c6a7`](https://github.com/expo/exact/commit/7190a9c6a7715574d03480812f9c7f5ea0d40d41)) using the built `exact` binary (`cargo build --bin exact`), `exact migrate --write`, `exact check`, and `exact --static-web build` across all 96 `src/` modules, `scripts/pbt/app.contract`, and all 136 `test/` fixtures.
 
-## 1. Previously Tracked Blockers — Resolved Upstream (`7190a9c6a7`)
+## 1. Previously Tracked Blockers — Resolved Upstream (`7190a9c6a7` → `722a96c9ef`)
 
-All three original Exact 3 blockers are now **resolved** on `expo/exact@7190a9c6a7`:
+The following blockers are now **verified resolved** on `expo/exact@722a96c9ef`:
 
 1. **`atoms` / `atomFaces` / `role="none"` on plain-text `textarea` (`expo/exact#2789`)**: verified passing on `TokenInput` (`src/components/token-input.contract`).
 2. **`slot:` binding blocks (`expo/exact#3272`, `LLP 1035.005.000 D9`)**: verified supported by the Exact 3 parser/lowerer.
-3. **`-exact-exit-animation` on `<dialog>` (`expo/exact#7836`)**: verified accepted on web without refusal for `Dialog` and `Drawer` (web beta waiver emits non-blocking `MOTION_IGNORED`; nodes unmount immediately without playback).
+3. **`-exact-exit-animation` on `<dialog>` (`expo/exact#7836` / `#7667`)**: verified accepted on web without refusal for `Dialog`, `Drawer`, and `SnapDrawer` (web beta waiver emits non-blocking `MOTION_IGNORED`; nodes unmount immediately without playback).
+4. **WAI-ARIA attributes (`expo/exact#9771`)**: `aria-multiselectable`, `aria-readonly`, `aria-posinset`, `aria-setsize` (plus grid/carousel ARIA attrs) — **0 remaining errors**.
+5. **`FocusEvent.within` (`expo/exact#9772`)**: verified on web across `focusin`/`focusout`/`focus`/`blur` — **0 remaining errors**.
+6. **Layout/CSS attributes (`expo/exact#9773`)**: `position="fixed"`, `min-width="max-content"`, and logical spacing/inset properties (`padding-inline-*`, `margin-inline-*`, `inset-inline-*`) — **0 remaining errors**.
+7. **Math stdlib (`expo/exact#9774`)**: `sqrt`, `cbrt`, `sin`, `cos`, `atan2`, `exp`, `log`, `pow`, plus `formatDate(..., 0, "weekday" | "weekday-narrow")` and `aria-keyshortcuts="Mod+..."`. An isolated `color-math.contract` app now **passes** under the 32,768-step inline cap.
 
 ## 2. Contract Slate v1 Syntax Migration (`LLP 1248` / `LLP 1249`)
 
@@ -33,29 +37,37 @@ Baseline at `7190a9c6a7` across all 96 `src/**/*.contract` modules (`0/96` passi
 - `2` `lower-attr-value`
 - `2` `type-each-list`
 
-Running `exact migrate --write` across all 289 non-test `.contract` files (`src/`, `test/`, `docs/previews/`, `scripts/pbt/`) succeeded on **272/289** files (`16` refused on `[migrate-scoped-property]`, `1` refused on `persist window` in `test/preferences/app.contract`).
+Running `exact migrate --write` across all 320 `.contract` files (`src/`, `test/`, `docs/previews/`, `scripts/pbt/`) at `722a96c9ef` succeeded on **303/320** files (`16` refused on `[migrate-scoped-property]`, `1` refused on `persist window` in `test/preferences/app.contract`).
 
 Mechanical Exact 3 renames also required across `.contract` files:
-- Element event `key=` → `keydown=` (LLP 1017 §8.1; 151 sites across 73 files)
+- Element event `key=` → `keydown=` (LLP 1017 §8.1; 153 sites)
 - Removed `pointercancel=` attribute (covered by `pointerup`; 61 sites)
-- Legacy record copy `TypeName(base, k=v)` → `base with { k: v }` (LLP 1249; not yet rewritten by `exact migrate`)
+- Legacy record copy `TypeName(base, k=v)` → `(base with { k: v })` (LLP 1249; 707 sites across 55 files; not yet rewritten by `exact migrate`)
 - Literal arguments required for `.toFixed(N)` (0–100) and `formatNumber(..., "currency", "USD")` / `formatNumber(..., "decimal", N)`
 
-## 3. Newly Discovered Exact 3 Blockers (`7190a9c6a7`)
+## 3. Remaining Exact 3 Blockers (`722a96c9ef`)
 
-After running `exact migrate --write` and the mechanical renames above, scanning all 136 `test/` fixtures and `scripts/pbt/app.contract` with `exact --static-web build` passed **3/136** fixtures (`test/popover-server`, `test/preferences-server`, `test/testing`) and revealed **9 concrete upstream compiler/runtime gaps** that currently block a full green migration:
+After running `exact migrate --write` and the mechanical renames above, scanning all 136 `test/` fixtures with `exact --static-web build` passes **12/136** fixtures (up from **3/136** at `7190a9c6a7`: `drag`, `focus`, `focus-server`, `history-corpus`, `popover-server`, `popup-recipes`, `preferences-server`, `scroll-lock`, `selection`, `separator`, `spatial`, `testing`).
 
-| # | Exact 3 Refusal / Gap | Scope Hit | Upstream Issue | Details |
+### Still Open on Filed Issues
+
+| # | Exact 3 Refusal / Gap | Fixtures Hit | Upstream Issue | Details |
 | --- | --- | --- | --- | --- |
-| 1 | **Scoped CSS custom properties (`--*`) removed** | 8 core components + 8 test fixtures (`carousel`, `color-picker`, `image-cropper`, `rating`, `resizable`, `scroll-area`, `slider`, `waterfall`) | [`#9773`](https://github.com/expo/exact/issues/9773) | `[migrate-scoped-property]` and `` `box` has no attribute `--*` ``. Tests assert runtime `getComputedStyle(el).getPropertyValue(...)` for `--rating-fill`, `--carousel-progress`, `--color-picker-color`, `--slider-thumb-position`, `--scroll-area-overflow-*`, etc. |
-| 2 | **Missing WAI-ARIA attributes** | 26 fixtures (`listbox`, `tree`, `waterfall`, multi-select pickers) | [`#9771`](https://github.com/expo/exact/issues/9771) | `` `column` has no attribute `aria-multiselectable` `` ("Contract does not carry it yet"), `` `column` has no attribute `aria-readonly` ``, `` `row` has no attribute `aria-posinset` `` / `aria-setsize`. |
-| 3 | **`compositionstart` removed on `input` / `textarea`** | 15 fixtures (`trigger-menu`, `combobox`, `token-input`, etc.) | [`#9772`](https://github.com/expo/exact/issues/9772) | `` `input` has no attribute `compositionstart` `` / `` `textarea` has no attribute `compositionstart` ``. |
-| 4 | **`FocusEvent.within` removed** | 10 fixtures (`dialog`, `drawer`, `menu`, `popover`, `navigation-menu`, etc.) | [`#9772`](https://github.com/expo/exact/issues/9772) | `` `FocusEvent` has no field `within`; available fields: `target`, `relatedTarget` ``. |
-| 5 | **`press` refused on ARIA-roled `text` / `row`** | 26 fixtures | [`#9771`](https://github.com/expo/exact/issues/9771) | `` `press` on a `text`/`row`, which is no control `` even when explicit ARIA roles (`option`, `treeitem`, `gridcell`, `menuitem`) are set. |
-| 6 | **Math / string / locale stdlib removed + 32768-step inline `fn` expansion cap** | Blocks `npm run test:pbt` (`color-math`, `gesture`, `viewport`, `shortcuts`, `text-match`, `date`) | [`#9774`](https://github.com/expo/exact/issues/9774), [`#9681`](https://github.com/expo/exact/issues/9681) | `sqrt`, `cbrt`, `sin`, `cos`, `atan2`, `exp`, `formatShortcut`, `foldAccents` (`#9681`), and `formatDate(..., "weekday"\|"month")` were removed from Contract stdlib. Even with pure-Contract Newton/Taylor replacements, Exact 3 inlines every `fn` call and `src/core/utilities/color-math.contract` exceeds the `32768`-step inline expansion limit. |
-| 7 | **Removed layout/CSS attributes** | 10+ fixtures | [`#9773`](https://github.com/expo/exact/issues/9773) | `position="fixed"` refused (6 fixtures), `min-width="max-content"` refused (2 fixtures), logical CSS properties (`margin-inline-start`, `padding-inline-start`, `padding-inline-end`, `inset-inline-start`) refused. |
-| 8 | **Per-request SSR & `persist window` & child `exactTime`** | 8 `*server*` fixtures + `preferences` + 2 timer fixtures | [`#7777`](https://github.com/expo/exact/issues/7777) (`persist window`) | Exact 2 `host/web-js/render.mjs` (including `Sec-CH-Prefers-Color-Scheme` per-request rendering) is replaced by static pre-rendering (`--static-web`); `persist window` fails to parse; `exactTime` is restricted to the root component. |
-| 9 | **`FileInput` picker event type & strict `aria-disabled` bool** | 6 fixtures (`file-input`, etc.) | SDK-side adaptation | `fiTake` / `fileInputFromPicked` expect `Picked[]` where Exact 3 passes `string[]` (or vice versa); `aria-disabled` strictly requires `bool`. |
+| 1 | **`exact migrate` refuses `--*` custom properties** | 32 fixtures (16 files) | [`#9773`](https://github.com/expo/exact/issues/9773) | Web compiler now accepts `--*` custom properties on elements, but `exact migrate --write` still refuses all 16 files with `[migrate-scoped-property]`. |
+| 2 | **`press` refused on non-roled `text` / `row`** | 22 fixtures (`20` `text`, `2` `row`) | [`#9771`](https://github.com/expo/exact/issues/9771) | Clickable label `text` (`label.contract`, `radio.contract`) and tooltip wrapper `row press=activated` (`tooltip.contract`). |
+| 3 | **`foldAccents` missing from stdlib** | 17 fixtures | [`#9681`](https://github.com/expo/exact/issues/9681) | Blocks `text-match` and search/filter widgets. |
+| 4 | **`compositionstart` removed on `input` / `textarea`** | 11 fixtures | [`#9772`](https://github.com/expo/exact/issues/9772) | `input` (`11`) and `textarea` (`4`) still reject `compositionstart`. |
+| 5 | **`formatDate` missing `"weekday-short"`/`"month"`/`"month-short"` & missing `formatShortcut`** | 9 + 5 fixtures | [`#9774`](https://github.com/expo/exact/issues/9774) | `formatDate` accepts `"weekday"`/`"weekday-narrow"` but not `"weekday-short"`/`"month"`/`"month-short"`; `formatShortcut` still unknown. |
+| 6 | **`persist window` parse error & root-only `exactTime`** | 1 + 1 fixtures | [`#7777`](https://github.com/expo/exact/issues/7777) | `persist window` fails in `test/preferences/app.contract`; `exactTime` restricted to root. |
+| 7 | **SDK-side adaptations** | 5 + 4 + 2 fixtures | SDK-side | Literal `.toFixed(N)`, strict `aria-disabled` `bool`, `FileInput` `Picked[]` vs `string[]`, and splitting `scripts/pbt/app.contract` `evalColor` out of one giant `evalLine` view expression. |
+
+### Newly Unmasked Static-Web Blockers (`722a96c9ef`)
+
+Clearing `#9771`–`#9774` surfaced the next layer of Exact 3 static-web gaps (to triage/file once `#9771`/`#9772`/`#9774`/`#9681` land):
+
+- **Enclosing-arm task/action capture** (9 fixtures): `Task ... reads ..., which belongs to an enclosing arm`.
+- **Dynamic/conditional/duplicate `id` references** (8 fixtures): `announce`, `grid-focus`, `input-hints`, `meter`, `motion`, `progress`, `roving`, `timeline`, `toast`.
+- **Missing static-web host resources/commands**: `ElementFromPoint` / `ElementsFromPoint` (4: `auto-scroll`, `cell-range`, `drag-preview`, `lasso`), `stopPropagation` / `preventDefault` web lowering (3: `announce`, `cell-range`, `toast`), `copy`/`paste` + `clipboard.write` (`cell-range`), `FormatDecimal` (1), `estimatedItemWidth`/`scrollFollowEnd`/`scrollStart` (1).
 
 ## 4. Test Harness & Setup Porting (Ready Once Blockers Clear)
 
