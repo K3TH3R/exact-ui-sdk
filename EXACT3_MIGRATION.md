@@ -8,13 +8,14 @@ Upstream `expo/exact` `main` (**Exact 3**) was most recently empirically assesse
 
 The following blockers are now **verified resolved** on `expo/exact@722a96c9ef`:
 
-1. **`atoms` / `atomFaces` / `role="none"` on plain-text `textarea` (`expo/exact#2789`)**: verified passing on `TokenInput` (`src/components/token-input.contract`).
+1. **`atoms` / `atomFaces` / `role="none"` on plain-text `textarea` (`expo/exact#7668` closed for web; `#2789` reopened for native iOS/macOS `atomFaces`)**: verified passing on web for `TokenInput` (`src/components/token-input.contract`).
 2. **`slot:` binding blocks (`expo/exact#3272`, `LLP 1035.005.000 D9`)**: verified supported by the Exact 3 parser/lowerer.
-3. **`-exact-exit-animation` on `<dialog>` (`expo/exact#7836` / `#7667`)**: verified accepted on web without refusal for `Dialog`, `Drawer`, and `SnapDrawer` (web beta waiver emits non-blocking `MOTION_IGNORED`; nodes unmount immediately without playback).
+3. **`-exact-exit-animation` on `<dialog>` and popovers (`expo/exact#7667`, closed in [`b3f271a4b0`](https://github.com/expo/exact/commit/b3f271a4b0d2c8ab6601e7c514eba09614ab8961))**: full web playback landed for `Dialog`, `Drawer`, `SnapDrawer`, `HoverCard`, `Menu`, `Popover`, and `Tooltip` (stays modal through the last frame for `<dialog>`, closes immediately for app/input on popovers, supports unequal `scale`, reusable styles, conditional values, reduced motion, and no longer emits `web.motion-ignored`).
 4. **WAI-ARIA attributes (`expo/exact#9771`)**: `aria-multiselectable`, `aria-readonly`, `aria-posinset`, `aria-setsize` (plus grid/carousel ARIA attrs) — **0 remaining errors**.
 5. **`FocusEvent.within` (`expo/exact#9772`)**: verified on web across `focusin`/`focusout`/`focus`/`blur` — **0 remaining errors**.
-6. **Layout/CSS attributes (`expo/exact#9773`)**: `position="fixed"`, `min-width="max-content"`, and logical spacing/inset properties (`padding-inline-*`, `margin-inline-*`, `inset-inline-*`) — **0 remaining errors**.
+6. **Layout/CSS attributes (`expo/exact#9773` / `#2788`)**: `position="fixed"`, `min-width="max-content"`, and logical spacing/inset properties (`padding-inline-*`, `margin-inline-*`, `inset-inline-*`) — **0 remaining errors** (`#2788` remains open only for logical popover `position-area="block-end span-inline-end"`).
 7. **Math stdlib (`expo/exact#9774`)**: `sqrt`, `cbrt`, `sin`, `cos`, `atan2`, `exp`, `log`, `pow`, plus `formatDate(..., 0, "weekday" | "weekday-narrow")` and `aria-keyshortcuts="Mod+..."`. An isolated `color-math.contract` app now **passes** under the 32,768-step inline cap.
+8. **Keyed `change(action)` tasks in `for` rows (`expo/exact#2776`, closed)**: components with local `state` can now run keyed `change(action)` tasks inside data `for` loops across web and native.
 
 ## 2. Contract Slate v1 Syntax Migration (`LLP 1248` / `LLP 1249`)
 
