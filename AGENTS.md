@@ -34,6 +34,8 @@ git config core.hooksPath .githooks # Enables the pre-push verification hook
 ## Branching, PR, & Release Discipline
 
 - **Never push directly to `main`.** Always create a feature branch and open a pull request.
+- **Use Conventional Commits for all commits and PR titles:** `<type>[optional (scope)][!]: <short summary>` (`feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`, `perf`, `build`, `style`, `revert`), enforced by [.githooks/commit-msg](.githooks/commit-msg).
+- **Always include a commit body and avoid empty PR descriptions:** Include a short bulleted body (`What changed` / `Verification`) on commits, prefer a single squashed commit for small PRs so GitHub auto-fills the PR title and body, and when providing a manual GitHub PR link, use `https://github.com/K3TH3R/exact-ui-sdk/compare/main...<branch>?expand=1&title=<urlencoded>&body=<urlencoded>` so the PR opens pre-populated (fallback template: [.github/pull_request_template.md](.github/pull_request_template.md)).
 - **Never push any `v*` tag without explicit owner approval.** Pushing a `v*` tag triggers [release.yml](.github/workflows/release.yml) and auto-publishes `@k3th3r/exact-ui-sdk` to npm via OIDC Trusted Publishing.
 - **Never hand-copy preview chunks** (`*-glue-*.js`, `*.mjs`, `*.wasm`) into `docs/public/previews/`. Run `npm run docs:previews` (or `npm run docs:verify-and-preview`), which copies sidecar chunks and verifies zero dangling references automatically.
 - After editing any `.contract` example, `docs/REFERENCE.md`, or `compatibility.json`, run `npm run catalog:update` + `npm run docs:sync` and verify `npm run catalog:check` and `npm run docs:check` pass.
@@ -56,4 +58,5 @@ Every non-negotiable repo invariant is backed by a deterministic automated enfor
 | Bombadil spec type-safety & tooling invariants | `npm run bombadil:check` & `npm run test:unit` | Pre-push, CI, Nightly |
 | Interactive web & ARIA behavior (Chromium smoke in CI; Chromium + WebKit locally) | `bun test-web.mjs` ([test-web.mjs](test-web.mjs)) | CI smoke, local dev |
 | Astro docs static build & TypeScript strictness | `npm run docs:build` & `npx tsc -p docs/tsconfig.json --noEmit` | CI, Pages deploy |
+| Conventional Commits subject format (`type(scope): summary`) | [.githooks/commit-msg](.githooks/commit-msg) | Local commit |
 | No unapproved `main` or `v*` tag pushes; release tags match `package.json` version | [.githooks/pre-push](.githooks/pre-push) & [.github/workflows/release.yml](.github/workflows/release.yml) | Local push, Release |
