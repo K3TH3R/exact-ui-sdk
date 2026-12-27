@@ -575,6 +575,7 @@ export default [
     async run(t) {
       await t.tap('page-corpus');
       t.equal(await t.text('trigger-helpers'), '83|@#/', 'the look-behind of @ and [[ with an 80-letter query, and full-width triggers normalized');
+      t.equal(await t.text('trigger-insertions'), '@|@|@|@| @|@|null|null|null', 'triggerInsertion across word, anywhere, start, line and missing rules');
       const mismatches = [];
       for (const chunk of chunks(CORPUS.findTriggerMatch.rows, 50)) {
         await feed(t, 'match-corpus', chunk.map(([text, rules, offset]) => [escapeLine(text), rulesLine(rules), offset].join('\t')).join('\n'));

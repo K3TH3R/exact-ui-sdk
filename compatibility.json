@@ -1,5 +1,5 @@
 {
-  "upstream": "d85944b9462a77849e8809ce5025a7ef3f87b7eb",
+  "upstream": "2a56517229e010de193ccfef3430bd0f41fe78da",
   "exact": "83a3c4f89a4629112ce03d86db538dfdd53f6eab",
   "components": {
     "accordion": {
@@ -1282,7 +1282,27 @@
           "autocomplete headless › a canceled change keeps the text": [
             "Autocomplete a value set by its caller is what filters, a refused change keeps the caller's text filtering, and so does text the caller puts in place of the typed text"
           ],
-          "autocomplete headless › with submitOnSelect, a controlled field submits the chosen suggestion": "gap: submitting the chosen suggestion on select"
+          "autocomplete headless › with submitOnSelect, a controlled field submits the chosen suggestion": "gap: submitting the chosen suggestion on select",
+          "autocomplete headless › the first match is highlighted while typing by default": {
+            "tests": [
+              "Autocomplete filtering, inline completion, highlight, open state, submitted text and reported values follow upstream's autocomplete over every event sequence in the recorded corpus"
+            ],
+            "inapplicable": "tests the JavaScript primitive's default autoHighlight option; a Contract component takes every prop from its caller, and the corpus covers autoHighlight on and off"
+          },
+          "autocomplete headless › emptying the text drops the highlight, so Enter submits the empty text": [
+            "Autocomplete filtering, inline completion, highlight, open state, submitted text and reported values follow upstream's autocomplete over every event sequence in the recorded corpus"
+          ],
+          "autocomplete headless › a suggestion that is the text wins over an earlier partial match": [
+            "Autocomplete filtering, inline completion, highlight, open state, submitted text and reported values follow upstream's autocomplete over every event sequence in the recorded corpus"
+          ],
+          "autocomplete headless › text set from code highlights nothing": [
+            "Autocomplete filtering, inline completion, highlight, open state, submitted text and reported values follow upstream's autocomplete over every event sequence in the recorded corpus"
+          ],
+          "autocomplete headless › autoHighlight: false highlights nothing while typing": [
+            "Autocomplete filtering, inline completion, highlight, open state, submitted text and reported values follow upstream's autocomplete over every event sequence in the recorded corpus"
+          ],
+          "autocomplete headless › the empty part stays hidden while suggestions load and after a load fails": "gap: asynchronous results, a loading status and loading more at the end",
+          "autocomplete headless › the empty part shows once a load ends with no suggestions, until some arrive": "gap: asynchronous results, a loading status and loading more at the end"
         },
         "packages/core/test/controlled-open.test.ts": {
           "autocomplete open from its first render mounts its content": "gap: open from the start"
@@ -2782,7 +2802,9 @@
           "calendar › a range previews to the focused day once the pointer leaves the days": [
             "Calendar month grids follow upstream's gridWeeks over every grid in the recorded corpus: week start, leading and trailing days, five or six weeks, and outside days hidden at inner edges"
           ],
-          "calendar › a day cell shows the number alone in locales that write a unit after it": "inapplicable: tests Intl.DateTimeFormat locale suffixes in JS; Calendar formats day numbers directly via formatNumber(..., 'decimal')"
+          "calendar › a day cell shows the number alone in locales that write a unit after it": "inapplicable: tests Intl.DateTimeFormat locale suffixes in JS; Calendar formats day numbers directly via formatNumber(..., 'decimal')",
+          "calendar › with only today to pick it, the server renders no month and the client picks today's": "gap: today left out of a page rendered on the server until the browser's own date is known: the calendar marks the `today` its caller passes, which on a server comes from the server's clock",
+          "calendar › a select whose options render after the client picks the month shows that month": "gap: today left out of a page rendered on the server until the browser's own date is known: the calendar marks the `today` its caller passes, which on a server comes from the server's clock"
         },
         "packages/core/test/date-picker.test.ts": {
           "datePicker › a typed date in the locale's order becomes the value on blur, and shows in that format": "unrelated: tests Date Picker's field, popup, presets and form, which compose Calendar; mapped under date-picker",
@@ -4219,7 +4241,8 @@
             "Checkbox group value and parent state follow upstream's checkbox group over every press in the recorded corpus"
           ],
           "tab stop › a checkbox writes a tabindex only on an element that takes no focus": "inapplicable: tests upstream's JavaScript primitive DOM lifecycle or browser adapter details not modeled in the Contract component",
-          "tab stop › a switch writes a tabindex only on an element that takes no focus": "inapplicable: tests upstream's JavaScript primitive DOM lifecycle or browser adapter details not modeled in the Contract component"
+          "tab stop › a switch writes a tabindex only on an element that takes no focus": "inapplicable: tests upstream's JavaScript primitive DOM lifecycle or browser adapter details not modeled in the Contract component",
+          "input root › a checkbox or switch rendered as an <input> warns, and a button doesn't": "inapplicable: tests a development warning when a caller renders a headless control as an <input>; Contract renders the control itself"
         },
         "packages/core/test/controlled-reset.test.ts": {
           "a controlled select with no default keeps its value on a form reset": "unrelated: is about Select",
@@ -5835,7 +5858,31 @@
           "arrows still reach unchosen items once a multiple combobox is at maxSelected": [
             "Combobox multiple with maxSelected disables the other options once reached, and a press on one changes nothing, while the arrows still reach them"
           ],
-          "autoHighlight highlights the match for a controlled query once it arrives": "gap: a controlled query"
+          "autoHighlight highlights the match for a controlled query once it arrives": "gap: a controlled query",
+          "highlights the first match while typing by default, so Enter chooses it": {
+            "tests": [
+              "Combobox with autoHighlight highlights the first enabled match from the first keystroke, so Enter chooses it, and passes over a disabled match",
+              "Combobox filtering, highlight, open state, shown text and reported values follow upstream's combobox over every event sequence in the recorded corpus"
+            ],
+            "inapplicable": "tests the JavaScript primitive's default autoHighlight option; a Contract component takes every prop from its caller"
+          },
+          "emptying the text drops the highlight typing placed, so Enter chooses nothing": [
+            "Combobox filtering, highlight, open state, shown text and reported values follow upstream's combobox over every event sequence in the recorded corpus"
+          ],
+          "an item whose label is the text wins over an earlier partial match": [
+            "Combobox filtering, highlight, open state, shown text and reported values follow upstream's combobox over every event sequence in the recorded corpus"
+          ],
+          "clearing drops the highlight typing placed, so Enter chooses nothing": [
+            "Combobox filtering, highlight, open state, shown text and reported values follow upstream's combobox over every event sequence in the recorded corpus"
+          ],
+          "autoHighlight: false highlights nothing while typing": [
+            "Combobox filtering, highlight, open state, shown text and reported values follow upstream's combobox over every event sequence in the recorded corpus"
+          ],
+          "with allowCustomValue, typing highlights nothing unless autoHighlight is set": "gap: text typed that matches no option kept as the value",
+          "text set from code highlights nothing, so Enter chooses nothing": "gap: a controlled query",
+          "text set from code drops the highlight typing placed": "gap: a controlled query",
+          "autoHighlight: \"always\" still highlights the first match of text set from code": "gap: a controlled query",
+          "a controlled query replaced from code after typing highlights nothing": "gap: a controlled query"
         },
         "packages/core/test/combobox-native-label.test.ts": {
           "a click on a native label for the input leaves the list closed": [
@@ -5880,7 +5927,9 @@
           "a create option whose onCreate returns a Promise › resolving after the list closed and reopened leaves it open": "gap: a create option",
           "a create option whose onCreate returns a Promise › with multiple, text typed while it was pending stays": "gap: a create option",
           "combobox headless › a selected item renamed while its value stays shows its new label": "inapplicable: tests upstream's JavaScript primitive DOM lifecycle or browser adapter details not modeled in the Contract component",
-          "combobox headless › renaming the selected item keeps the text the user typed": "inapplicable: tests upstream's JavaScript primitive DOM lifecycle or browser adapter details not modeled in the Contract component"
+          "combobox headless › renaming the selected item keeps the text the user typed": "inapplicable: tests upstream's JavaScript primitive DOM lifecycle or browser adapter details not modeled in the Contract component",
+          "combobox headless › the empty part stays hidden while items load and after a load fails": "gap: asynchronous results, a loading status and loading more at the end",
+          "combobox headless › the empty part shows once a load ends with no items, until items arrive": "gap: asynchronous results, a loading status and loading more at the end"
         },
         "packages/core/test/controlled-open.test.ts": {
           "combobox open from its first render mounts its content": "gap: open from the start"
@@ -6769,7 +6818,8 @@
           "text typed after a filter keeps filtering from it while composing": "unrelated: a case of combobox-composition, which uses combobox only as a supporting fixture",
           "composing over a selected value's label keeps the items, not the empty list's": "unrelated: a case of combobox-composition, which uses combobox only as a supporting fixture",
           "an Android keyboard composing each word filters as it's typed": "unrelated: a case of combobox-composition, which uses combobox only as a supporting fixture",
-          "Hangul composing each syllable filters as it's typed": "unrelated: a case of combobox-composition, which uses combobox only as a supporting fixture"
+          "Hangul composing each syllable filters as it's typed": "unrelated: a case of combobox-composition, which uses combobox only as a supporting fixture",
+          "a composition that opens the list highlights nothing until it ends": "inapplicable: drives the JavaScript primitive during an IME composition; Contract's Combobox highlights committed input and leaves composing keys to the IME"
         },
         "packages/core/test/combobox-exit-query.test.ts": {
           "a single combobox's list keeps the typed filter while it animates out": "gap: change reasons and canceling them",
@@ -6989,7 +7039,8 @@
           ],
           "command headless › with filter off, the highlight waits for the items the app sends for the text": [
             "Command fuzzyScore, matchRanges and matchSegments answer as upstream's over every text and query in the recorded corpus"
-          ]
+          ],
+          "command headless › the empty part waits for a load to end with no commands": "gap: results loading, with a busy list and a status"
         },
         "packages/core/test/controller-writes.test.ts": {
           "value writes say whether the value changed › command": "gap: a controller"
@@ -7390,7 +7441,8 @@
           "a command the pointer highlights stays where it is, and the arrow keys still scroll": "inapplicable: tests upstream's JS scrollIntoView spy; Command pointer hover clears reveal in Contract"
         },
         "packages/core/test/listbox-rows.test.ts": {
-          "loading more › a new search whose first page is as long as the last ask asks again in a command": "unrelated: a case of listbox-rows, which uses command only as a supporting fixture"
+          "loading more › a new search whose first page is as long as the last ask asks again in a command": "unrelated: a case of listbox-rows, which uses command only as a supporting fixture",
+          "loading more › a search that comes back to its text asks again": "unrelated: a case of listbox-rows, which uses command only as a supporting fixture"
         },
         "packages/core/test/popup-in-form.test.ts": {
           "Enter in a command search with nothing highlighted submits no form": [
@@ -7886,6 +7938,9 @@
         },
         "tests/specs/agent.rules.spec.ts": {
           "an agent reaches what date-input lists by name, and reads the page React renders": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/field-selects.test.ts": {
+          "date input segments select on their own field › no part misses a change": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation"
         }
       },
       "tests": [
@@ -9364,7 +9419,8 @@
           "focus stays in the dialog when its focused element can't keep it (inert-host)": "inapplicable: tests browser DOM, shadow root, iframe, form, or JavaScript binding internals that Contract does not expose",
           "focus stays in the dialog when its focused element can't keep it (closed-class)": "inapplicable: tests upstream's JavaScript primitive DOM lifecycle or browser adapter details not modeled in the Contract component",
           "focus stays in the dialog when its focused element can't keep it (closed-data)": "inapplicable: tests upstream's JavaScript primitive DOM lifecycle or browser adapter details not modeled in the Contract component",
-          "focus › Tab from inside an iframe in a shadow root at the end wraps around the dialog": "inapplicable: tests upstream's JavaScript primitive DOM lifecycle or browser adapter details not modeled in the Contract component"
+          "focus › Tab from inside an iframe in a shadow root at the end wraps around the dialog": "inapplicable: tests upstream's JavaScript primitive DOM lifecycle or browser adapter details not modeled in the Contract component",
+          "modal › Shift+Tab from the body before the page turns inert stays in the dialog": "inapplicable: tests JavaScript inert timing on a non-native modal; Exact's native modal dialog traps focus in the top layer as soon as showModal runs"
         },
         "tests/specs/dialog.sr.spec.ts": {
           "announcements while using the dialog with a keyboard": {
@@ -9636,7 +9692,9 @@
           "opened through `open` › it opens with snap points changed with it, before they're handed over": "gap: open from the start",
           "opened through `open` › it opens with a default snap point changed with it, before they're handed over": "gap: open from the start",
           "an open drawer whose snap point and default both leave its snap points moves to the first left": "gap: snap points changed while it is open, which take effect at its next resize or opening",
-          "an open drawer whose snap points become empty keeps a snap point": "gap: snap points changed while it is open, which take effect at its next resize or opening"
+          "an open drawer whose snap points become empty keeps a snap point": "gap: snap points changed while it is open, which take effect at its next resize or opening",
+          "side › a side passed later lands as it does for a drawer made with it": "inapplicable: changes an option on a live JavaScript primitive; Contract renders each side prop directly",
+          "side › a preview with a new side shows it": "gap: a controller with payloads, and triggers and outlets outside the drawer"
         },
         "packages/core/test/focus-return-everywhere.test.ts": {
           "drawer › Escape gives focus back to the trigger a key opened it from": [
@@ -9923,7 +9981,8 @@
           "scroll-snap driver › a scroll no finger drove, like scrollIntoView, leaves it open where it rested": "inapplicable: tests browser trackpad wheel-scroll / scroll-snap DOM events handled natively by Exact's host",
           "scroll-snap driver › focus moving below the fold at a middle snap point grows it to show the focused element": "inapplicable: tests browser trackpad wheel-scroll / scroll-snap DOM events handled natively by Exact's host",
           "focus › focusing a scrolling area inside the drawer leaves it where it is": "inapplicable: tests upstream's JavaScript DOM/popover/sheet/renderer layer, which belongs to its own runtime",
-          "pressing › a mouse press on a control at the bottom of the scroll area leaves the area where it is": "inapplicable: tests upstream's JavaScript DOM/popover/sheet/renderer layer, which belongs to its own runtime"
+          "pressing › a mouse press on a control at the bottom of the scroll area leaves the area where it is": "inapplicable: tests upstream's JavaScript DOM/popover/sheet/renderer layer, which belongs to its own runtime",
+          "pressing › by touch › a tap on text in a tall focusable block leaves the area where it is": "gap: moving the drawer from scrollable content by touch, and handing a drag over between the content and the drawer"
         },
         "tests/specs/drawer.kitchen-sink.spec.ts": {
           "every kitchen sink variant opens against its edge and closes": {
@@ -10225,6 +10284,10 @@
         },
         "packages/core/test/drawer-backdrop-before-sheet.test.ts": {
           "a drawer closes on a press on its backdrop before its sheet code arrives": "inapplicable: tests upstream's JavaScript DOM/popover/sheet/renderer layer, which belongs to its own runtime"
+        },
+        "packages/core/test/drawer-side-rtl.test.ts": {
+          "in right to left, new options keep the side the sheet laid out, and a new side resolves the same way": "gap: sides that follow the writing direction",
+          "in right to left, a drawer laid out at the bottom resolves start to the right": "gap: sides that follow the writing direction"
         }
       },
       "tests": [
@@ -14295,7 +14358,8 @@
           "Android's back gesture › Back closes nested submenus one at a time, top first": "gap: submenu hover-intent safe triangle, portalled or controlled submenus, and keeping focus on a hovered submenu trigger",
           "submenu › focus stays in the submenu when its focused element leaves the page": "gap: submenu hover-intent safe triangle, portalled or controlled submenus, and keeping focus on a hovered submenu trigger",
           "submenu with a pointer › resting on a sibling item on the way to the submenu moves to it after 100ms": "gap: submenu hover-intent safe triangle, portalled or controlled submenus, and keeping focus on a hovered submenu trigger",
-          "submenu with a pointer › an item the pointer reaches before the frame after the press keeps focus": "gap: submenu hover-intent safe triangle, portalled or controlled submenus, and keeping focus on a hovered submenu trigger"
+          "submenu with a pointer › an item the pointer reaches before the frame after the press keeps focus": "gap: submenu hover-intent safe triangle, portalled or controlled submenus, and keeping focus on a hovered submenu trigger",
+          "submenu with a pointer › typing after hovering the submenu trigger searches the submenu": "gap: submenu hover-intent safe triangle, portalled or controlled submenus, and keeping focus on a hovered submenu trigger"
         },
         "tests/specs/menu.sr.spec.ts": {
           "announcements while using the menu with a keyboard": {
@@ -14556,6 +14620,10 @@
         },
         "packages/core/test/popup-press-focus-nested.test.ts": {
           "a press open leaves focus in a nested popup rendered elsewhere that took it before the frame": "inapplicable: tests upstream's JavaScript DOM/popover/sheet/renderer layer, which belongs to its own runtime"
+        },
+        "packages/core/test/submenu-pointer-typeahead.test.ts": {
+          "typing after a hover opens a submenu searches the submenu": "gap: submenu hover-intent safe triangle, portalled or controlled submenus, and keeping focus on a hovered submenu trigger",
+          "typing after a click opens a submenu searches the submenu": "gap: submenu hover-intent safe triangle, portalled or controlled submenus, and keeping focus on a hovered submenu trigger"
         }
       },
       "tests": [
@@ -15928,7 +15996,8 @@
           "pointer › moving along the bar to another trigger switches before the pointer rests": "inapplicable: tests upstream's JavaScript primitive DOM lifecycle or browser adapter details not modeled in the Contract component",
           "pointer › resting on another trigger on the way to the open panel switches to it after 100ms": "inapplicable: tests upstream's JavaScript primitive DOM lifecycle or browser adapter details not modeled in the Contract component",
           "keyboard › Tab from the last item past an open panel closes it without going back in when nothing follows the navigation": "inapplicable: tests upstream's JavaScript primitive DOM lifecycle or browser adapter details not modeled in the Contract component",
-          "web.css › a disabled trigger looks disabled and doesn't fill on hover": "inapplicable: tests upstream's optional web.css stylesheet and CSS hit-target rules, which Contract components do not ship"
+          "web.css › a disabled trigger looks disabled and doesn't fill on hover": "inapplicable: tests upstream's optional web.css stylesheet and CSS hit-target rules, which Contract components do not ship",
+          "viewport › switching panels resizes the viewport without a ResizeObserver loop": "gap: a viewport that holds the open panel, takes its size and moves between triggers"
         },
         "tests/specs/navigation-menu.sr.spec.ts": {
           "announcements while opening a panel and tabbing through it": {
@@ -16841,6 +16910,9 @@
         },
         "packages/core/test/controlled-chain-steps.test.ts": {
           "a controlled number input incremented twice asks for 1, then 2": "inapplicable: tests upstream's JavaScript same-tick controlled-change batching (createChange latest), which belongs to its imperative JS runtime"
+        },
+        "packages/core/test/field-selects.test.ts": {
+          "number input parts skip what they don't show › no part misses a change": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation"
         }
       },
       "tests": [
@@ -19659,7 +19731,9 @@
           "focus stays in the popover when its focused element can't keep it (closed-data)": "gap: caller-configured animations, ::backdrop transitions and infinite exit safety",
           "a popover shown as a sheet renders no arrow, which would point at nothing": "gap: caller-configured animations, ::backdrop transitions and infinite exit safety",
           "a field that focuses as the content mounts › doesn't scroll the page": "gap: caller-configured animations, ::backdrop transitions and infinite exit safety",
-          "a field that focuses as the content mounts › doesn't scroll the box around its container": "gap: caller-configured animations, ::backdrop transitions and infinite exit safety"
+          "a field that focuses as the content mounts › doesn't scroll the box around its container": "gap: caller-configured animations, ::backdrop transitions and infinite exit safety",
+          "positioning › the popover stays where it was when its trigger is removed": "inapplicable: tests JavaScript positioning cleanup when a trigger DOM node is removed while open; Exact positions popovers with CSS anchor positioning",
+          "animation › a popover reopened while it transitions out eases back from where it was": "gap: caller-configured animations, ::backdrop transitions and infinite exit safety"
         },
         "tests/specs/popover.sr.spec.ts": {
           "announcements while using the popover with a keyboard": {
@@ -19859,6 +19933,12 @@
         },
         "packages/core/test/popover-tap-hover-trigger.test.ts": {
           "a tap on another trigger of a popover that opens on hover moves it there": "inapplicable: tests upstream's JavaScript DOM/popover/sheet/renderer layer, which belongs to its own runtime"
+        },
+        "packages/core/test/popup-unmount-report-later.test.ts": {
+          "content removed mid-exit reports the close after its cleanup": "gap: caller-configured animations, ::backdrop transitions and infinite exit safety"
+        },
+        "packages/core/test/shadow-root-styles.test.ts": {
+          "a popover's content in a shadow root gets the hidden rule and the popover reset there": "gap: rendering into a container or in place"
         }
       },
       "include": [
@@ -23074,7 +23154,8 @@
         "packages/core/test/select.test.ts": {
           "select headless › clearing a read-only or disabled select keeps its value": "gap: a clear button",
           "select headless › a canceled clear keeps the value": "gap: a clear button",
-          "select headless › a controller hands its event to onValueChange": "gap: a controller with payloads and triggers outside the select"
+          "select headless › a controller hands its event to onValueChange": "gap: a controller with payloads and triggers outside the select",
+          "select headless › the empty part waits for a load to end with no items": "gap: a search field in the list, with recent items, result counts and asynchronous results"
         },
         "packages/core/test/selects.test.ts": {
           "listbox items select on the highlight › select": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
@@ -23935,6 +24016,9 @@
         "packages/core/test/value-icon-late.test.ts": {
           "a select's value icon shows what its item's icon renders later": "inapplicable: tests upstream's JavaScript primitive DOM lifecycle or browser adapter details not modeled in the Contract component",
           "a select's value icon keeps its copy when the icon is emptied as its item leaves": "inapplicable: tests upstream's JavaScript primitive DOM lifecycle or browser adapter details not modeled in the Contract component"
+        },
+        "packages/core/test/field-selects.test.ts": {
+          "a select's value hears its value and labels › no part misses a change": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation"
         }
       },
       "tests": [
@@ -24254,7 +24338,9 @@
           "a slider drag the browser cancels still commits where it got to": [
             "Slider a touch drag the browser cancels still commits where it got to"
           ],
-          "a new press on a slider that the old drag's commit disabled, like through a fieldset, changes nothing": "inapplicable: needs a pointer release the browser never delivers, where Exact's host ends every press with its release, a cancel, the pointer leaving the document or the window's blur"
+          "a new press on a slider that the old drag's commit disabled, like through a fieldset, changes nothing": "inapplicable: needs a pointer release the browser never delivers, where Exact's host ends every press with its release, a cancel, the pointer leaving the document or the window's blur",
+          "a pointerup that a parent stops still ends a slider's drag, and commits where it got to": "inapplicable: tests capture-phase window listeners in upstream's JavaScript drag session; Exact's pointer capture delivers pointerup and pointercancel to the dragging element",
+          "a pointercancel that a parent stops still ends a slider's drag, and commits where it got to": "inapplicable: tests capture-phase window listeners in upstream's JavaScript drag session; Exact's pointer capture delivers pointerup and pointercancel to the dragging element"
         },
         "packages/core/test/fieldset.test.ts": {
           "a disabled fieldset disables Slider, and enabling it enables it again": "gap: disabling by a field set"
@@ -25448,7 +25534,8 @@
           "a switch or checkbox lists no value when it submits the default": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
         },
         "packages/core/test/checkbox.test.ts": {
-          "tab stop › a switch writes a tabindex only on an element that takes no focus": "unrelated: a case of checkbox, which uses switch only as a supporting fixture"
+          "tab stop › a switch writes a tabindex only on an element that takes no focus": "unrelated: a case of checkbox, which uses switch only as a supporting fixture",
+          "input root › a checkbox or switch rendered as an <input> warns, and a button doesn't": "inapplicable: tests a development warning when a caller renders a headless control as an <input>; Contract renders the control itself"
         },
         "packages/core/test/keyless-keydown-everywhere.test.ts": {
           "switch, as it starts: a keydown with no key throws nothing": "inapplicable: tests JavaScript DOM keydown events with no `key` property; Exact's keyboard events always supply a typed string key",
@@ -27793,7 +27880,19 @@
               "Toast pauses its timer while the window has no focus or the page is hidden, each on its own"
             ],
             "inapplicable": "drives the JavaScript primitive's internal API; Exact supports pauseOnWindowBlur via toastQueueWith(max, pauseOnHover, pauseOnWindowBlur) and toastPaused"
-          }
+          },
+          "the region's shortcut moves focus to its newest toast, and again back where it was": [
+            "Toast region takes the shortcut it is given and names it, and none turns it off",
+            "Toast region sends Tab past the last toast back where F6 came from"
+          ],
+          "a shortcut two regions share moves focus to the newest toast, in the region bound first": "unrelated: a case of toast-attention, which uses toast only as a supporting fixture",
+          "a shortcut two regions share moves focus to the newest toast, in the region bound last": "unrelated: a case of toast-attention, which uses toast only as a supporting fixture",
+          "a shortcut two regions share skips the region left with no toasts": "unrelated: a case of toast-attention, which uses toast only as a supporting fixture",
+          "a shared shortcut pressed inside a region goes back where focus was, though another region has a newer toast": "unrelated: a case of toast-attention, which uses toast only as a supporting fixture",
+          "a region's own shortcut moves focus to it, though a region with another shortcut has a newer toast": "unrelated: a case of toast-attention, which uses toast only as a supporting fixture",
+          "a newer toast in a region with no shortcut leaves another region's shortcut alone": "unrelated: a case of toast-attention, which uses toast only as a supporting fixture",
+          "a key two regions write differently, like F6 and f6, moves focus to the newest toast": "unrelated: a case of toast-attention, which uses toast only as a supporting fixture",
+          "a key only one region takes moves focus to it, though a region it shares another key with has a newer toast": "unrelated: a case of toast-attention, which uses toast only as a supporting fixture"
         },
         "packages/core/test/toast-duration.test.ts": {
           "a toast carries its duration, and one that stays carries none": "unrelated: a case of toast-duration, which uses toast only as a supporting fixture",
@@ -30148,6 +30247,14 @@
         },
         "packages/core/test/tooltip-reset-asleep.test.ts": {
           "a closed tooltip writes its popover reset before the first open, so opening doesn't restyle the page": "inapplicable: tests upstream's JavaScript DOM/popover/sheet/renderer layer, which belongs to its own runtime"
+        },
+        "packages/core/test/tooltip-escape-handled.test.ts": {
+          "the trigger's ancestors hear the Escape that closes a tooltip as handled": [
+            "Tooltip Escape on the trigger closes an open tooltip with defaultPrevented set for ancestors, and leaves Escape unhandled while closed"
+          ],
+          "Escape on the trigger of a closed tooltip stays the page's": [
+            "Tooltip Escape on the trigger closes an open tooltip with defaultPrevented set for ancestors, and leaves Escape unhandled while closed"
+          ]
         }
       },
       "tests": [
@@ -30192,7 +30299,8 @@
         "Tooltip on a link or a text area stays open on Space and while text is typed, and a toggleable one follows its trigger's activation rather than the press",
         "WebKit: tooltip on a link or a text area stays open on Space and while text is typed, and a toggleable one follows its trigger's activation rather than the press",
         "Server markup of Tooltip already describes its trigger by the closed tooltip, and has the roles and states of the browser's build",
-        "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens"
+        "Server popups page served by render.mjs --serve: the browser takes it over keeping every element, focus and the markup's roles and states, and each popup then opens",
+        "Tooltip Escape on the trigger closes an open tooltip with defaultPrevented set for ancestors, and leaves Escape unhandled while closed"
       ],
       "include": [
         "tests/docs/tooltip.spec.ts: every framework has the same tooltip examples",
@@ -30653,7 +30761,8 @@
           ],
           "expanding and collapsing › with keepMounted, groups collapsed as they expand are hidden": "inapplicable: tests upstream's JavaScript primitive DOM lifecycle or browser adapter details not modeled in the Contract component",
           "a pending item dims its row once, and not the rows in it": "inapplicable: tests upstream's optional web.css stylesheet and CSS hit-target rules, which Contract components do not ship",
-          "web.css › an item's checkbox shows checked, unchecked and mixed": "inapplicable: tests upstream's optional web.css stylesheet and CSS hit-target rules, which Contract components do not ship"
+          "web.css › an item's checkbox shows checked, unchecked and mixed": "inapplicable: tests upstream's optional web.css stylesheet and CSS hit-target rules, which Contract components do not ship",
+          "web.css › the indicator turns its built-in chevron, never an svg of its own": "inapplicable: tests upstream's web.css stylesheet rule for custom indicator SVGs, which this package does not ship"
         },
         "tests/specs/tree.sr.spec.ts": {
           "announcements while using the tree with a keyboard": {
@@ -30983,6 +31092,30 @@
           ],
           "mapDismissed › random edits never leave a range that ends before its trigger": [
             "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "triggerInsertion › after \"\" a word trigger is typed as \"@\"": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "triggerInsertion › after \"Ask about pricing \" a word trigger is typed as \"@\"": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "triggerInsertion › after \"line\\n\" a word trigger is typed as \"@\"": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "triggerInsertion › after \"(\" a word trigger is typed as \"@\"": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "triggerInsertion › after \"Ask about pricing\" a word trigger is typed as \" @\"": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "triggerInsertion › a trigger that matches anywhere takes no space": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "triggerInsertion › a start or line trigger past its boundary can't match, with a space or without": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
+          ],
+          "triggerInsertion › a trigger no rule has can't match": [
+            "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
           ]
         },
         "packages/core/test/trigger-menu.test.ts": {
@@ -31030,7 +31163,13 @@
           "choosing › choosing a disabled argument suggestion takes nothing": "inapplicable: tests upstream's JavaScript primitive DOM lifecycle or browser adapter details not modeled in the Contract component",
           "choosing › choosing before a space takes its place, so the text keeps one space": [
             "Trigger Menu a click on a person inserts it, keeping focus and the caret in the field, and text after the caret stays where it was"
-          ]
+          ],
+          "controller › open() at the start of the field types the trigger and opens the menu": "gap: a controller",
+          "controller › open() after a space types the trigger alone": "gap: a controller",
+          "controller › open() right after a word types a space and the trigger as one edit, and opens the menu": "gap: a controller",
+          "controller › open() right after a word types no space before a trigger that matches anywhere": "gap: a controller",
+          "controller › open() types nothing where the trigger can't match": "gap: a controller",
+          "controller › open() over a match for the trigger types nothing and opens it": "gap: a controller"
         },
         "tests/docs/trigger-menu.spec.ts": {
           "every trigger-menu example works in react": {
@@ -31432,7 +31571,8 @@
           ],
           "a menu with nothing matching opens once the status option is loading": [
             "Trigger Menu findTriggerMatch and mapDismissed answer as upstream's over every text, rule set and edit in the recorded corpus"
-          ]
+          ],
+          "the empty part waits for the status option to be idle": "gap: items loaded for the query, with a loading state"
         },
         "tests/specs/agent.rules.spec.ts": {
           "an agent reaches what trigger-menu lists by name, and reads the page React renders": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
@@ -35686,7 +35826,8 @@
           "findableText slots › after disconnecting, refresh shows the new text too": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page",
           "findableText slots › filtering bound rows out and refreshing doesn't read past the end": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page",
           "findableText slots › rows that scroll away give their text back even when the framework never runs the cleanup": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page",
-          "findableText slots › without the layers, slots show plain text": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page"
+          "findableText slots › without the layers, slots show plain text": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page",
+          "findableText slots › a match far along a wide row scrolls the piece that matched into view": "gap: find in page reaching the rows that aren't mounted, which Exact's list leaves out of the page"
         },
         "packages/core/test/virtualizer-jump.test.ts": {
           "rows measured after a jump leave the scroller where the jump put it": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
@@ -35700,7 +35841,8 @@
           "a smooth scrollToIndex from a row's own key handler keeps its row at the top": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
           "a scrollToIndex the scroller's scroll-behavior makes smooth keeps its row at the top": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
           "a smooth scrollToIndex whose scroll ends short of its row leaves a later jump a jump": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
-          "a horizontal scrollToIndex that can't go past the end leaves a later jump a jump": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive"
+          "a horizontal scrollToIndex that can't go past the end leaves a later jump a jump": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
+          "a measured row across the top edge that grows leaves the scroller where it is": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list"
         },
         "packages/core/test/virtualizer-measure-cost.test.ts": {
           "measuring a row doesn't read every row's key again": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
@@ -35727,6 +35869,28 @@
           "scrollToIndex in a right to left list scrolls toward the end": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
           "a row above the fold that grows in a right to left list keeps the rows in view still": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
           "a find in page match in a right to left list lays its stand-in over the row": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list"
+        },
+        "packages/core/test/virtualizer-jump-layouts.test.ts": {
+          "a jump to the end follows its row: right to left": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
+          "a jump to the end follows its row: lanes": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
+          "a jump to the end follows its row: right to left lanes": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
+          "a jump to the start follows its row: right to left": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
+          "a jump to the start follows its row: lanes": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
+          "a jump to the start follows its row: right to left lanes": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
+          "a jump follows its row when one resizes: right to left": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
+          "a jump follows its row when one resizes: lanes": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
+          "a jump follows its row when one resizes: right to left lanes": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list"
+        },
+        "packages/core/test/virtualizer-lanes.test.ts": {
+          "each row goes in the lane that ends first": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
+          "a list of lanes renders the rows of every lane in view": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
+          "a row measured at another size keeps every row in its lane": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
+          "a row above the fold that grows keeps the top row in view still": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
+          "a measured row across the top edge that grows leaves the scroller where it is": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
+          "a number of lanes that isn't finite counts as one lane": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
+          "measuring rows in a list of lanes doesn't read every row's key again": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
+          "a new number of lanes lays the list out again": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
+          "the last row measured bigger grows the list": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list"
         }
       }
     },
@@ -35767,7 +35931,9 @@
           "createStickToBottom › one row alone stays still when a row goes in above it": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
           "createStickToBottom › prepend called after older rows went in above leaves them where they are": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
           "createStickToBottom › prepend while a change is still unmeasured keeps the distance it last measured": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
-          "createStickToBottom › prepend right after a scroll, before its event, keeps the new position": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive"
+          "createStickToBottom › prepend right after a scroll, before its event, keeps the new position": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
+          "createStickToBottom › a scroll up nobody made, as when content shrinks and grows back in one frame, keeps following": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
+          "createStickToBottom › a drag on a custom scrollbar beside the scroller lets go": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive"
         }
       }
     },
@@ -37146,7 +37312,9 @@
           ],
           "bindHold › cleanup stops a press under way without calling onEnd": "inapplicable: a cleanup that unbinds the press; a component that leaves the page takes its press with it and calls nothing",
           "bindHold › a held touch press doesn't click when the click comes a task after the release, and a tap after it does": "inapplicable: tests upstream's JavaScript DOM/popover/sheet/renderer layer, which belongs to its own runtime",
-          "bindHold › a held mouse press lets a click a task after its release through": "inapplicable: tests upstream's JavaScript DOM/popover/sheet/renderer layer, which belongs to its own runtime"
+          "bindHold › a held mouse press lets a click a task after its release through": "inapplicable: tests upstream's JavaScript DOM/popover/sheet/renderer layer, which belongs to its own runtime",
+          "bindHold › a pointerup that a handler in the page stops still ends the press": "inapplicable: tests capture-phase window listeners in upstream's JavaScript bindHold; Exact's pointer capture delivers pointerup and pointercancel to the pressed element",
+          "bindHold › a pointercancel that a handler in the page stops still ends the press": "inapplicable: tests capture-phase window listeners in upstream's JavaScript bindHold; Exact's pointer capture delivers pointerup and pointercancel to the pressed element"
         }
       }
     },
@@ -37498,7 +37666,8 @@
           "animateOut › an exit stopped after it settles leaves inert as its owner last wrote it": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive"
         },
         "packages/core/test/animate-in.test.ts": {
-          "an enter that exits in the same task jumps to its start before the exit": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive"
+          "an enter that exits in the same task jumps to its start before the exit": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
+          "an exit holds for a settle timed from a release well behind the timeline, like a swipe on a slow phone": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive"
         },
         "packages/core/test/modal-page-inert.test.ts": {
           "an exit animation on a held element isn't taken for the page's write": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive"
@@ -39604,7 +39773,16 @@
           "the region's shortcut expands the stack after a pointer press": "unrelated: a case of toast-attention, mapped under its own component or helper entry",
           "keyboard focus coming back from a popup expands the stack": "unrelated: a case of toast-attention, mapped under its own component or helper entry",
           "turning pauseOnHover off while the pointer is on the region resumes the timers, and on again pauses them": "unrelated: a case of toast, mapped under its own component or helper entry",
-          "turning pauseOnWindowBlur off while the window is away resumes the timers": "unrelated: a case of toast, mapped under its own component or helper entry"
+          "turning pauseOnWindowBlur off while the window is away resumes the timers": "unrelated: a case of toast, mapped under its own component or helper entry",
+          "the region's shortcut moves focus to its newest toast, and again back where it was": "unrelated: a case of toast, about toast region focus shortcuts",
+          "a shortcut two regions share moves focus to the newest toast, in the region bound first": "unrelated: a case of toast, about toast region focus shortcuts",
+          "a shortcut two regions share moves focus to the newest toast, in the region bound last": "unrelated: a case of toast, about toast region focus shortcuts",
+          "a shortcut two regions share skips the region left with no toasts": "unrelated: a case of toast, about toast region focus shortcuts",
+          "a shared shortcut pressed inside a region goes back where focus was, though another region has a newer toast": "unrelated: a case of toast, about toast region focus shortcuts",
+          "a region's own shortcut moves focus to it, though a region with another shortcut has a newer toast": "unrelated: a case of toast, about toast region focus shortcuts",
+          "a newer toast in a region with no shortcut leaves another region's shortcut alone": "unrelated: a case of toast, about toast region focus shortcuts",
+          "a key two regions write differently, like F6 and f6, moves focus to the newest toast": "unrelated: a case of toast, about toast region focus shortcuts",
+          "a key only one region takes moves focus to it, though a region it shares another key with has a newer toast": "unrelated: a case of toast, about toast region focus shortcuts"
         },
         "packages/core/test/toast-duration.test.ts": {
           "a toast carries its duration, and one that stays carries none": "unrelated: a case of toast-duration, mapped under its own component or helper entry",
@@ -40203,7 +40381,8 @@
         "Number a key's move applied with stepBy is what a slider does",
         "Number stepFromKey with horizontal arrows leaves Up and Down to the page",
         "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German",
-        "WebKit: number parsing, formatting, steps, scales and keys follow upstream's over the English answers in the recorded corpus"
+        "WebKit: number parsing, formatting, steps, scales and keys follow upstream's over the English answers in the recorded corpus",
+        "Number stepValue, maxOnGrid and snapToStep step through decimals on grids starting off zero and cap large maximums"
       ],
       "upstream": {
         "packages/core/test/number.test.ts": {
@@ -40327,6 +40506,18 @@
           "scrubbing › eases toward a point: unchanged at the threshold, faster as it closes in, and onto the point": "gap: snap points, scrubTo and easing",
           "scrubbing › a step stops at the first point it reaches ahead, and leaves the point it's on": "gap: snap points, scrubTo and easing",
           "parsing › rejects a group separator after the decimal one": [
+            "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+          ],
+          "steps › steps through decimals on a grid that starts off zero": [
+            "Number stepValue, maxOnGrid and snapToStep step through decimals on grids starting off zero and cap large maximums",
+            "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+          ],
+          "steps › reaches a decimal max on a grid that starts off zero": [
+            "Number stepValue, maxOnGrid and snapToStep step through decimals on grids starting off zero and cap large maximums",
+            "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+          ],
+          "steps › keeps the top of the grid within a large max": [
+            "Number stepValue, maxOnGrid and snapToStep step through decimals on grids starting off zero and cap large maximums",
             "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
           ]
         }
@@ -42585,7 +42776,9 @@
           "calendar › the year select labels a year below 100 as that year": "unrelated: a case of calendar, which reaches the renderer entry only through the kernel pieces it binds its parts with",
           "calendar › picking a month or a year turns the calendar there, kept between min and max": "unrelated: a case of calendar, which reaches the renderer entry only through the kernel pieces it binds its parts with",
           "calendar › a range previews to the focused day once the pointer leaves the days": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
-          "calendar › a day cell shows the number alone in locales that write a unit after it": "inapplicable: tests upstream's JavaScript renderer package (@ui-sdk/core/renderer), which is not part of this Contract SDK"
+          "calendar › a day cell shows the number alone in locales that write a unit after it": "inapplicable: tests upstream's JavaScript renderer package (@ui-sdk/core/renderer), which is not part of this Contract SDK",
+          "calendar › with only today to pick it, the server renders no month and the client picks today's": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "calendar › a select whose options render after the client picks the month shows that month": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
         },
         "packages/core/test/canvas-blocks.test.ts": {
           "createViewport › converts screen points to canvas points and back": "unrelated: a case of createConnect, createViewport, definePrimitive, which reaches the renderer entry only through the kernel pieces it binds its parts with",
@@ -42631,7 +42824,8 @@
           "checkbox group › a required group counts only the checked checkboxes that submit, not disabled or missing ones": "unrelated: a case of checkbox, which reaches the renderer entry only through the kernel pieces it binds its parts with",
           "checkbox group › a checkbox whose value changes counts under its new value": "unrelated: a case of checkbox, which reaches the renderer entry only through the kernel pieces it binds its parts with",
           "tab stop › a checkbox writes a tabindex only on an element that takes no focus": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
-          "tab stop › a switch writes a tabindex only on an element that takes no focus": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with"
+          "tab stop › a switch writes a tabindex only on an element that takes no focus": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
+          "input root › a checkbox or switch rendered as an <input> warns, and a button doesn't": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
         },
         "packages/core/test/collapsible.test.ts": {
           "collapsible › renders closed by default, with the panel out of the page": "unrelated: a case of collapsible, which reaches the renderer entry only through the kernel pieces it binds its parts with",
@@ -42667,7 +42861,8 @@
         },
         "packages/core/test/command.test.ts": {
           "command data › pages are the items of the command with that value": "unrelated: a case of command, which reaches the renderer entry only through the kernel pieces it binds its parts with",
-          "command headless › Enter runs the highlighted command, and a Promise marks it pending": "unrelated: a case of command, which reaches the renderer entry only through the kernel pieces it binds its parts with"
+          "command headless › Enter runs the highlighted command, and a Promise marks it pending": "unrelated: a case of command, which reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "command headless › the empty part waits for a load to end with no commands": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
         },
         "packages/core/test/controlled-lists.test.ts": {
           "a data list changed in place reaches the instance as a new list": "unrelated: a case of listbox, which reaches the renderer entry only through the kernel pieces it binds its parts with",
@@ -42797,7 +42992,8 @@
           "snap points while closed › a snap point set while closed is where it opens next": "unrelated: a case of drawer, which reaches the renderer entry only through the kernel pieces it binds its parts with",
           "snap points while closed › an uncontrolled drawer opens at its default snap point again once it unmounts": "unrelated: a case of drawer, which reaches the renderer entry only through the kernel pieces it binds its parts with",
           "opened through `open` › initial open state includes snap and modality for {\"open\":true}": "unrelated: a case of drawer, which reaches the renderer entry only through the kernel pieces it binds its parts with",
-          "opened through `open` › initial open state includes snap and modality for {\"defaultOpen\":true}": "unrelated: a case of drawer, which reaches the renderer entry only through the kernel pieces it binds its parts with"
+          "opened through `open` › initial open state includes snap and modality for {\"defaultOpen\":true}": "unrelated: a case of drawer, which reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "side › a side passed later lands as it does for a drawer made with it": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
         },
         "packages/core/test/experiment-blocks.test.ts": {
           "spatialMove and createMove › arrows go to the nearest card on screen": "unrelated: a case of createChange, createMove, createRovingFocus, definePrimitive, spatialMove, which reaches the renderer entry only through the kernel pieces it binds its parts with",
@@ -43693,7 +43889,13 @@
           "matching › maxVisible caps items inside groups too": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
           "choosing › choosing an argument's suggestion takes that one, not the highlighted one": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
           "choosing › choosing a disabled argument suggestion takes nothing": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
-          "choosing › choosing before a space takes its place, so the text keeps one space": "inapplicable: tests upstream's framework renderer adapter, which Exact Contract replaces natively"
+          "choosing › choosing before a space takes its place, so the text keeps one space": "inapplicable: tests upstream's framework renderer adapter, which Exact Contract replaces natively",
+          "controller › open() at the start of the field types the trigger and opens the menu": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "controller › open() after a space types the trigger alone": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "controller › open() right after a word types a space and the trigger as one edit, and opens the menu": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "controller › open() right after a word types no space before a trigger that matches anywhere": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "controller › open() types nothing where the trigger can't match": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "controller › open() over a match for the trigger types nothing and opens it": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
         },
         "packages/core/test/unchanged-render.test.ts": {
           "tabs › does nothing when rendered again unchanged": "unrelated: a case of tabs, which reaches the renderer entry only through the kernel pieces it binds its parts with",
@@ -44018,7 +44220,9 @@
         },
         "packages/core/test/combobox.test.ts": {
           "a create option whose onCreate returns a Promise › resolving after the list closed and reopened leaves it open": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
-          "a create option whose onCreate returns a Promise › with multiple, text typed while it was pending stays": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with"
+          "a create option whose onCreate returns a Promise › with multiple, text typed while it was pending stays": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
+          "combobox headless › the empty part stays hidden while items load and after a load fails": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "combobox headless › the empty part shows once a load ends with no items, until items arrive": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
         },
         "packages/core/test/composition-highlight.test.ts": {
           "a select's search that commits a composition highlights a match the committed text shows": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
@@ -44046,7 +44250,10 @@
           "a first write keeps a state another part on the element wrote, like an open popover trigger that's also a tooltip trigger": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
           "a first write keeps a data attribute that isn't the other half of a state, like a star's data-partial or an author's data-disabled": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
           "live attributes never take off an author's attribute": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
-          "a blank aria-label leaves a made label naming the element": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with"
+          "a blank aria-label leaves a made label naming the element": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
+          "a part's button type gives way to a submit or reset type it didn't write": "inapplicable: a case of the kernel's attribute writing and state comparison, which the framework adapters build on; Exact writes a component's attributes and compares its state itself, and Contract exposes neither",
+          "a part's button type gives way to another part's submit, and replaces its own": "inapplicable: a case of the kernel's attribute writing and state comparison, which the framework adapters build on; Exact writes a component's attributes and compares its state itself, and Contract exposes neither",
+          "a part's next write reads its type once, and keeps a submit the author set since": "inapplicable: a case of the kernel's attribute writing and state comparison, which the framework adapters build on; Exact writes a component's attributes and compares its state itself, and Contract exposes neither"
         },
         "packages/core/test/gauge-value-hidden.test.ts": {
           "the visible value of a progress bar and a meter is hidden from screen readers": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with"
@@ -44251,7 +44458,16 @@
           "the region's shortcut expands the stack after a pointer press": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
           "keyboard focus coming back from a popup expands the stack": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
           "turning pauseOnHover off while the pointer is on the region resumes the timers, and on again pauses them": "inapplicable: tests upstream's framework renderer adapter, which Exact Contract replaces natively",
-          "turning pauseOnWindowBlur off while the window is away resumes the timers": "inapplicable: tests upstream's framework renderer adapter, which Exact Contract replaces natively"
+          "turning pauseOnWindowBlur off while the window is away resumes the timers": "inapplicable: tests upstream's framework renderer adapter, which Exact Contract replaces natively",
+          "the region's shortcut moves focus to its newest toast, and again back where it was": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "a shortcut two regions share moves focus to the newest toast, in the region bound first": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "a shortcut two regions share moves focus to the newest toast, in the region bound last": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "a shortcut two regions share skips the region left with no toasts": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "a shared shortcut pressed inside a region goes back where focus was, though another region has a newer toast": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "a region's own shortcut moves focus to it, though a region with another shortcut has a newer toast": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "a newer toast in a region with no shortcut leaves another region's shortcut alone": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "a key two regions write differently, like F6 and f6, moves focus to the newest toast": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "a key only one region takes moves focus to it, though a region it shares another key with has a newer toast": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
         },
         "packages/core/test/toast-duration.test.ts": {
           "a toast carries its duration, and one that stays carries none": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
@@ -44310,7 +44526,8 @@
         },
         "packages/core/test/trigger-menu-status-option.test.ts": {
           "a menu loading with nothing matching closes once the status option is idle": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
-          "a menu with nothing matching opens once the status option is loading": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with"
+          "a menu with nothing matching opens once the status option is loading": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
+          "the empty part waits for the status option to be idle": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
         },
         "packages/core/test/viewport-pan.test.ts": {
           "fit centers a box in the room a padding per side leaves": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
@@ -44408,6 +44625,28 @@
         },
         "packages/core/test/toolbar-hidden.test.ts": {
           "arrow keys skip buttons the page hides": "inapplicable: tests upstream's JavaScript renderer package (@ui-sdk/core/renderer), which is not part of this Contract SDK"
+        },
+        "packages/core/test/autocomplete.test.ts": {
+          "autocomplete headless › the empty part stays hidden while suggestions load and after a load fails": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "autocomplete headless › the empty part shows once a load ends with no suggestions, until some arrive": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
+        },
+        "packages/core/test/field-selects.test.ts": {
+          "date input segments select on their own field › no part misses a change": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "number input parts skip what they don't show › no part misses a change": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "a select's value hears its value and labels › no part misses a change": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
+        },
+        "packages/core/test/popup-unmount-report-later.test.ts": {
+          "content removed mid-exit reports the close after its cleanup": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
+        },
+        "packages/core/test/select.test.ts": {
+          "select headless › the empty part waits for a load to end with no items": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
+        },
+        "packages/core/test/shadow-root-styles.test.ts": {
+          "a popover's content in a shadow root gets the hidden rule and the popover reset there": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
+        },
+        "packages/core/test/tooltip-escape-handled.test.ts": {
+          "the trigger's ancestors hear the Escape that closes a tooltip as handled": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "Escape on the trigger of a closed tooltip stays the page's": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
         }
       }
     },
@@ -44609,7 +44848,9 @@
           "calendar › the year select labels a year below 100 as that year": "unrelated: a case of calendar, which uses the testing kit only to mount and drive what it tests",
           "calendar › picking a month or a year turns the calendar there, kept between min and max": "unrelated: a case of calendar, which uses the testing kit only to mount and drive what it tests",
           "calendar › a range previews to the focused day once the pointer leaves the days": "unrelated: uses upstream's testing kit only to mount and drive what the test checks",
-          "calendar › a day cell shows the number alone in locales that write a unit after it": "inapplicable: tests upstream's JavaScript testing harness (@ui-sdk/core/testing), which is not part of this Contract SDK"
+          "calendar › a day cell shows the number alone in locales that write a unit after it": "inapplicable: tests upstream's JavaScript testing harness (@ui-sdk/core/testing), which is not part of this Contract SDK",
+          "calendar › with only today to pick it, the server renders no month and the client picks today's": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "calendar › a select whose options render after the client picks the month shows that month": "unrelated: uses the testing kit only to mount and drive what it tests"
         },
         "packages/core/test/carousel-snap.test.ts": {
           "slides grouped into pages snap one by one again once a page holds one slide": "unrelated: a case of carousel, which uses the testing kit only to mount and drive what it tests"
@@ -44735,14 +44976,25 @@
           "a highlight the user moved back to the first match stays as results arrive": "unrelated: a case of combobox, which uses the testing kit only to mount and drive what it tests",
           "turning autoHighlight on after typing highlights the best match": "unrelated: a case of combobox, which uses the testing kit only to mount and drive what it tests",
           "arrows still reach unchosen items once a multiple combobox is at maxSelected": "unrelated: a case of combobox, which uses the testing kit only to mount and drive what it tests",
-          "autoHighlight highlights the match for a controlled query once it arrives": "unrelated: a case of combobox, which uses the testing kit only to mount and drive what it tests"
+          "autoHighlight highlights the match for a controlled query once it arrives": "unrelated: a case of combobox, which uses the testing kit only to mount and drive what it tests",
+          "highlights the first match while typing by default, so Enter chooses it": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "emptying the text drops the highlight typing placed, so Enter chooses nothing": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "an item whose label is the text wins over an earlier partial match": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "clearing drops the highlight typing placed, so Enter chooses nothing": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "with allowCustomValue, typing highlights nothing unless autoHighlight is set": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "autoHighlight: false highlights nothing while typing": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "text set from code highlights nothing, so Enter chooses nothing": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "text set from code drops the highlight typing placed": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "autoHighlight: \"always\" still highlights the first match of text set from code": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a controlled query replaced from code after typing highlights nothing": "unrelated: uses the testing kit only to mount and drive what it tests"
         },
         "packages/core/test/combobox-native-label.test.ts": {
           "a click on a native label for the input leaves the list closed": "unrelated: a case of combobox, which uses the testing kit only to mount and drive what it tests",
           "a click on the input inside a native label still opens the list": "unrelated: a case of combobox, which uses the testing kit only to mount and drive what it tests"
         },
         "packages/core/test/command.test.ts": {
-          "command headless › Enter runs the highlighted command, and a Promise marks it pending": "unrelated: a case of command, which uses the testing kit only to mount and drive what it tests"
+          "command headless › Enter runs the highlighted command, and a Promise marks it pending": "unrelated: a case of command, which uses the testing kit only to mount and drive what it tests",
+          "command headless › the empty part waits for a load to end with no commands": "unrelated: uses the testing kit only to mount and drive what it tests"
         },
         "packages/core/test/create-listbox.test.ts": {
           "createListbox › options render their attributes on the server, before anything binds": "unrelated: a case of @ui-sdk/core/renderer, createListbox, definePrimitive, which uses the testing kit only to mount and drive what it tests",
@@ -45102,7 +45354,9 @@
           "a touch press while a mouse drags a slider leaves the drag to the mouse": "unrelated: a case of slider, which uses the testing kit only to mount and drive what it tests",
           "a slider drag the browser cancels still commits where it got to": "unrelated: a case of slider, which uses the testing kit only to mount and drive what it tests",
           "a new press on a slider that the old drag's commit disabled, like through a fieldset, changes nothing": "unrelated: a case of slider, which uses the testing kit only to mount and drive what it tests",
-          "a new press on a stepper that the old hold's commit disabled steps nothing": "unrelated: a case of number-input, which uses the testing kit only to mount and drive what it tests"
+          "a new press on a stepper that the old hold's commit disabled steps nothing": "unrelated: a case of number-input, which uses the testing kit only to mount and drive what it tests",
+          "a pointerup that a parent stops still ends a slider's drag, and commits where it got to": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a pointercancel that a parent stops still ends a slider's drag, and commits where it got to": "unrelated: uses the testing kit only to mount and drive what it tests"
         },
         "packages/core/test/drawer-snap-points.test.ts": {
           "an open drawer whose snap point leaves its snap points rests on the first new one": "unrelated: a case of drawer, which uses the testing kit only to mount and drive what it tests",
@@ -45112,7 +45366,8 @@
           "snap points while closed › a snap point set while closed is where it opens next": "unrelated: a case of drawer, which uses the testing kit only to mount and drive what it tests",
           "snap points while closed › an uncontrolled drawer opens at its default snap point again once it unmounts": "unrelated: a case of drawer, which uses the testing kit only to mount and drive what it tests",
           "opened through `open` › initial open state includes snap and modality for {\"open\":true}": "unrelated: a case of drawer, which uses the testing kit only to mount and drive what it tests",
-          "opened through `open` › initial open state includes snap and modality for {\"defaultOpen\":true}": "unrelated: a case of drawer, which uses the testing kit only to mount and drive what it tests"
+          "opened through `open` › initial open state includes snap and modality for {\"defaultOpen\":true}": "unrelated: a case of drawer, which uses the testing kit only to mount and drive what it tests",
+          "side › a side passed later lands as it does for a drawer made with it": "unrelated: uses the testing kit only to mount and drive what it tests"
         },
         "packages/core/test/field-control-name.test.ts": {
           "the control the field named follows the field's new name": "unrelated: a case of field, which uses the testing kit only to mount and drive what it tests",
@@ -46371,7 +46626,8 @@
           "text typed after a filter keeps filtering from it while composing": "unrelated: uses upstream's testing kit only to mount and drive what the test checks",
           "composing over a selected value's label keeps the items, not the empty list's": "unrelated: uses upstream's testing kit only to mount and drive what the test checks",
           "an Android keyboard composing each word filters as it's typed": "unrelated: uses upstream's testing kit only to mount and drive what the test checks",
-          "Hangul composing each syllable filters as it's typed": "unrelated: uses upstream's testing kit only to mount and drive what the test checks"
+          "Hangul composing each syllable filters as it's typed": "unrelated: uses upstream's testing kit only to mount and drive what the test checks",
+          "a composition that opens the list highlights nothing until it ends": "unrelated: uses the testing kit only to mount and drive what it tests"
         },
         "packages/core/test/combobox-exit-query.test.ts": {
           "a single combobox's list keeps the typed filter while it animates out": "unrelated: uses upstream's testing kit only to mount and drive what the test checks",
@@ -46760,7 +47016,16 @@
           "the region's shortcut expands the stack after a pointer press": "unrelated: uses upstream's testing kit only to mount and drive what the test checks",
           "keyboard focus coming back from a popup expands the stack": "unrelated: uses upstream's testing kit only to mount and drive what the test checks",
           "turning pauseOnHover off while the pointer is on the region resumes the timers, and on again pauses them": "inapplicable: tests upstream's @ui-sdk/core/testing DOM pattern checker, which Exact's built-in verify/ax checks replace",
-          "turning pauseOnWindowBlur off while the window is away resumes the timers": "inapplicable: tests upstream's @ui-sdk/core/testing DOM pattern checker, which Exact's built-in verify/ax checks replace"
+          "turning pauseOnWindowBlur off while the window is away resumes the timers": "inapplicable: tests upstream's @ui-sdk/core/testing DOM pattern checker, which Exact's built-in verify/ax checks replace",
+          "the region's shortcut moves focus to its newest toast, and again back where it was": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a shortcut two regions share moves focus to the newest toast, in the region bound first": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a shortcut two regions share moves focus to the newest toast, in the region bound last": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a shortcut two regions share skips the region left with no toasts": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a shared shortcut pressed inside a region goes back where focus was, though another region has a newer toast": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a region's own shortcut moves focus to it, though a region with another shortcut has a newer toast": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a newer toast in a region with no shortcut leaves another region's shortcut alone": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a key two regions write differently, like F6 and f6, moves focus to the newest toast": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a key only one region takes moves focus to it, though a region it shares another key with has a newer toast": "unrelated: uses the testing kit only to mount and drive what it tests"
         },
         "packages/core/test/toast-progress.test.ts": {
           "a toast's progress shows only while a timer runs it out": "unrelated: uses upstream's testing kit only to mount and drive what the test checks",
@@ -46841,6 +47106,29 @@
         },
         "packages/core/test/tooltip-reset-asleep.test.ts": {
           "a closed tooltip writes its popover reset before the first open, so opening doesn't restyle the page": "inapplicable: tests upstream's JavaScript testing harness (@ui-sdk/core/testing), which is not part of this Contract SDK"
+        },
+        "packages/core/test/autocomplete.test.ts": {
+          "autocomplete headless › the empty part stays hidden while suggestions load and after a load fails": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "autocomplete headless › the empty part shows once a load ends with no suggestions, until some arrive": "unrelated: uses the testing kit only to mount and drive what it tests"
+        },
+        "packages/core/test/combobox.test.ts": {
+          "combobox headless › the empty part stays hidden while items load and after a load fails": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "combobox headless › the empty part shows once a load ends with no items, until items arrive": "unrelated: uses the testing kit only to mount and drive what it tests"
+        },
+        "packages/core/test/field-selects.test.ts": {
+          "date input segments select on their own field › no part misses a change": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "number input parts skip what they don't show › no part misses a change": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a select's value hears its value and labels › no part misses a change": "unrelated: uses the testing kit only to mount and drive what it tests"
+        },
+        "packages/core/test/select.test.ts": {
+          "select headless › the empty part waits for a load to end with no items": "unrelated: uses the testing kit only to mount and drive what it tests"
+        },
+        "packages/core/test/submenu-pointer-typeahead.test.ts": {
+          "typing after a hover opens a submenu searches the submenu": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "typing after a click opens a submenu searches the submenu": "unrelated: uses the testing kit only to mount and drive what it tests"
+        },
+        "packages/core/test/trigger-menu-status-option.test.ts": {
+          "the empty part waits for the status option to be idle": "unrelated: uses the testing kit only to mount and drive what it tests"
         }
       }
     },
