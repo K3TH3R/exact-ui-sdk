@@ -73,6 +73,10 @@ component Tooltip
   action keys(k: string, e: KeyboardEvent)
     pointing = false
     touched = false
+    if k == "Escape" and tooltips.open == id and not e.isComposing
+      preventDefault()
+      hidePopover(id)
+      onChange(tooltipClose(tooltips, id, performanceNow()))
   action activated
     if not disabled
       if not toggleable and closeOnPress and tooltips.open == id
@@ -95,7 +99,8 @@ component Tooltip
       column id=id testId=id popover="manual" role="tooltip" position-area=tooltipArea(side) position-try-fallbacks=tooltipFlips(side) -exact-exit-animation="tooltipOut 100ms ease-in both" margin=0 padding=(side == "left" or side == "right" ? "0px 4px" : "4px 0px") border-width=0 background-color="transparent" overflow="visible"
         column padding="4px 8px" border-radius=6 border-width=1 border-style="solid" border-color="-exact-separator" background-color="-exact-background" max-width="min(20rem, calc(100vw - 16px))"
           text label testId=`${id}-text`
-        button testId=`${id}-escape` aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+        if tooltips.open == id and tooltips.by != "focus"
+          button testId=`${id}-escape` aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
 
 component TooltipGroup
   props

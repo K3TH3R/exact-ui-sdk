@@ -1,4 +1,4 @@
-use TriggerDismissed, TriggerKeys, TriggerMatch, TriggerMemory, TriggerMenu, TriggerMenuItem, TriggerResult, TriggerRule, TriggerView, findTriggerMatch, mapDismissed, triggerEntries, triggerFresh, triggerInput, triggerKey, triggerLeave, triggerLookBehind, triggerNormal, triggerPress, triggerSelected from "@k3th3r/exact-ui-sdk/trigger-menu"
+use TriggerDismissed, TriggerKeys, TriggerMatch, TriggerMemory, TriggerMenu, TriggerMenuItem, TriggerResult, TriggerRule, TriggerView, findTriggerMatch, mapDismissed, triggerEntries, triggerFresh, triggerInput, triggerInsertion, triggerKey, triggerLeave, triggerLookBehind, triggerNormal, triggerPress, triggerSelected from "@k3th3r/exact-ui-sdk/trigger-menu"
 use ListboxGroup, listboxAt from "@k3th3r/exact-ui-sdk/listbox"
 
 fn pageId(config: string): string = `page-${config.replaceAll(" ", "_").replaceAll("=", "-").replaceAll(",", "-")}`
@@ -100,6 +100,8 @@ fn corpusRule(text: string): TriggerRule = TriggerRule(char=listboxAt(text.split
 fn corpusRules(line: string): TriggerRule[] = corpusField(line, 1) == "" ? [] : corpusField(line, 1).split("|").map(t => corpusRule(t))
 fn corpusMatchText(m: TriggerMatch): string = m.found ? `${m.rule}:${m.trigger}:${m.start}:${m.end}:${m.query}` : "none"
 fn corpusMatchRow(line: string): string = corpusMatchText(findTriggerMatch(corpusField(line, 0).replaceAll("\\n", "\n"), corpusNumber(corpusField(line, 2)), corpusRules(line)))
+fn corpusInsert(text: string, rules: TriggerRule[], char: string): string = match triggerInsertion(text, 0, rules, char) { case some(s) => s, case none => "null" }
+fn corpusInsertions(): string = [corpusInsert("", [TriggerRule(char="@", boundary="word", spaces=0, maxLength=50, filter="contains")], "@"), corpusInsert("Ask about pricing ", [TriggerRule(char="@", boundary="word", spaces=0, maxLength=50, filter="contains")], "@"), corpusInsert("line\n", [TriggerRule(char="@", boundary="word", spaces=0, maxLength=50, filter="contains")], "@"), corpusInsert("(", [TriggerRule(char="@", boundary="word", spaces=0, maxLength=50, filter="contains")], "@"), corpusInsert("Ask about pricing", [TriggerRule(char="@", boundary="word", spaces=0, maxLength=50, filter="contains")], "@"), corpusInsert("pricing", [TriggerRule(char="@", boundary="anywhere", spaces=0, maxLength=50, filter="contains")], "@"), corpusInsert("hi", [TriggerRule(char="/", boundary="start", spaces=0, maxLength=50, filter="contains")], "/"), corpusInsert("hi", [TriggerRule(char="#", boundary="line", spaces=0, maxLength=50, filter="contains")], "#"), corpusInsert("hi ", [TriggerRule(char="@", boundary="word", spaces=0, maxLength=50, filter="contains")], "#")].join("|")
 fn corpusDismissed(line: string): string = match mapDismissed(TriggerDismissed(trigger=corpusField(line, 0), start=corpusNumber(corpusField(line, 1)), end=corpusNumber(corpusField(line, 2))), corpusNumber(corpusField(line, 3)), corpusNumber(corpusField(line, 4)), corpusNumber(corpusField(line, 5))) { case some(d) => `${d.start}-${d.end}`, case none => "none" }
 
 shape SeqStep
@@ -140,6 +142,7 @@ component CorpusPage
   view
     column gap=4
       text `${triggerLookBehind([TriggerRule(char="@", boundary="word", spaces=0, maxLength=50, filter="contains"), TriggerRule(char="[[", boundary="word", spaces=0, maxLength=80, filter="contains")])}|${triggerNormal("＠＃／")}` testId="trigger-helpers"
+      text corpusInsertions() testId="trigger-insertions"
       textarea id="match-corpus" testId="match-corpus" aria-label="Match corpus" value=matches input=feedMatches width="100%" min-width=0 box-sizing="border-box"
       for line, i in (matches == "" ? [] : matches.split("\n")) key=i
         text corpusMatchRow(line) testId=`match-corpus-${i}`

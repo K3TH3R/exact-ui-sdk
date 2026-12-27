@@ -63,40 +63,60 @@
     },
     {
       "request": "Exact 3: restore math/locale stdlib helpers (`sqrt`, `cbrt`, `sin`, `cos`, `atan2`, `exp`, `log`, `pow`, `formatShortcut`, `formatDate` month/weekday) and outline repeated web `fn`s (`expo/exact#9774`, closed).",
-      "impact": "`color-math`, `scripts/pbt/app.contract`, `calendar-alone`, `undo`, `gesture`, `viewport`, and `shortcuts` compile with 0 stdlib or 32k-step expansion errors (`foldAccents` remains tracked in `expo/exact#9681`)",
+      "impact": "`color-math`, `scripts/pbt/app.contract`, `calendar-alone`, `undo`, `gesture`, `viewport`, and `shortcuts` compile with 0 stdlib or 32k-step expansion errors",
       "resolvedBy": "Closed in `expo/exact#9774` ([`9cadb4733b`](https://github.com/expo/exact/commit/9cadb4733b) & Exact 3 `main`, verified at [`0b814053b9`](https://github.com/expo/exact/commit/0b814053b9465f0a89621426402d376f9eb82156))"
+    },
+    {
+      "request": "Exact 3: restore `foldAccents(text)` (and `normalize(\"NFKC\")`) on all hosts (`expo/exact#9681`, closed).",
+      "impact": "`text-match`, `typeahead`, and all 21 search/filter fixtures compile with 0 `foldAccents` errors on Exact 3",
+      "resolvedBy": "[`b8b6301955`](https://github.com/expo/exact/commit/b8b630195503fa58543cad901f2aaf6f124fba8d) (closed `expo/exact#9681`, verified at [`f01a997ad5`](https://github.com/expo/exact/commit/f01a997ad59bee5933e4c5a09a3d2afb131ad690))"
+    },
+    {
+      "request": "Exact 3: expose page/locale facts (`exactViewport().anyPointer`/`anyHover`/`hover`/`visualViewport`, `exactTime().direction`/non-empty `resolvedLocale`, `langOf(id)`, `canonicalLocale(tag)`) (`expo/exact#2794`, closed).",
+      "impact": "Locale, RTL, pointer-capability, and visual-viewport widgets read native page facts on Exact 3",
+      "resolvedBy": "[`d7235be281`](https://github.com/expo/exact/commit/d7235be281ecdc7f438a5c52c1ee111e63a43eac) (closed `expo/exact#2794`)"
+    },
+    {
+      "request": "Exact 3 static-web: lower `elementFromPoint`, `elementsFromPoint`, and non-windowed `intersect=` (`expo/exact#11293`, closed).",
+      "impact": "`ScrollArea`, `Rating`, `AutoScroll`, `DragPreview`, `Lasso`, `Carousel`, and `CellRange` compile with 0 geometry/`intersect` errors (`elementFromPoint` returns `string?`; full-width slides use `intersect-margin=\"0px -50%\"`)",
+      "resolvedBy": "Closed in `expo/exact#11293` (verified at [`f01a997ad5`](https://github.com/expo/exact/commit/f01a997ad59bee5933e4c5a09a3d2afb131ad690))"
+    },
+    {
+      "request": "Exact 3 static-web: restore `PointerEvent.isPrimary`, `ImageLoadEvent` on `image ... load=`, and `stopPropagation`/`preventDefault` in `focusin`/`focusout`/`copy`/helper actions (`expo/exact#11294`, closed).",
+      "impact": "`Menu` passes; `Hold`, `ImageCropper`, `Dialog`, `Announce`, `Toast`, and `CellRange` compile with 0 event/command errors",
+      "resolvedBy": "[`83dddea1df`](https://github.com/expo/exact/commit/83dddea1df62bc918b2ee0672f8d4be72f90f273) (closed `expo/exact#11294`, verified at [`f01a997ad5`](https://github.com/expo/exact/commit/f01a997ad59bee5933e4c5a09a3d2afb131ad690))"
+    },
+    {
+      "request": "Exact 3 static-web: support `copy=`, `paste=`, and `cut=` on focusable interactive containers (`role=\"grid\"` `tabindex=0`) and drop cascading `Handler census` noise (`expo/exact#11295`, closed).",
+      "impact": "`CellRange` and `readme-lists` compile with 0 clipboard handler errors (`paste=` uses `ClipboardEvent`; `copyText` uses `clipboard.write` grant)",
+      "resolvedBy": "[`83dddea1df`](https://github.com/expo/exact/commit/83dddea1df62bc918b2ee0672f8d4be72f90f273) + Dec 27 `cut=` follow-up (closed `expo/exact#11295`, verified at [`f01a997ad5`](https://github.com/expo/exact/commit/f01a997ad59bee5933e4c5a09a3d2afb131ad690))"
+    },
+    {
+      "request": "Exact 3 static-web: lower `formatDecimal` and horizontal virtualized lists (`display=\"flex\" flex-direction=\"row\" estimated-item-width=...`) (`expo/exact#11296`, closed).",
+      "impact": "`test/long-lists` compiles with 0 `formatDecimal` or horizontal list errors (`formatDecimal` expects integer smallest units; kebab-case `estimated-item-width`)",
+      "resolvedBy": "Closed in `expo/exact#11296` (verified at [`f01a997ad5`](https://github.com/expo/exact/commit/f01a997ad59bee5933e4c5a09a3d2afb131ad690))"
+    },
+    {
+      "request": "Exact 3 web: restore `FocusEvent.within` and `compositionstart` on `input`/`textarea` (`expo/exact#9772` open for non-web hosts only).",
+      "impact": "All 15 IME/input fixtures compile with 0 `compositionstart` or `FocusEvent.within` errors on Exact 3 web (`compositionstart` also landed on Android/iOS/macOS; `within` also on Android/Linux)",
+      "resolvedBy": "Exact 3 `main` (verified at [`f01a997ad5`](https://github.com/expo/exact/commit/f01a997ad59bee5933e4c5a09a3d2afb131ad690))"
     }
   ],
   "filed": [
     {
       "request": "Exact 3: restore WAI-ARIA attributes (`aria-multiselectable`, `aria-readonly`, `aria-posinset`, `aria-setsize`) and `press` on ARIA-roled `row`/`text`.",
       "link": "https://github.com/expo/exact/issues/9771",
-      "nextStep": "ARIA attrs resolved; remaining `press` on non-roled `text`/`row` unblocks 27 fixtures (`Label`, `Radio`, `Tooltip`, etc.) on Exact 3"
+      "nextStep": "All 9 ARIA attrs + widget-roled `press=` resolved on web (and Android TalkBack + partial Linux); remaining non-roled clickable `text`/`row` unblocks 29 fixture hits (`Label`, `Radio`, `Tooltip`, etc.) on Exact 3"
     },
     {
       "request": "Exact 3: restore `FocusEvent.within` and `compositionstart` on `input`/`textarea`.",
       "link": "https://github.com/expo/exact/issues/9772",
-      "nextStep": "`FocusEvent.within` resolved; remaining `compositionstart` on `input`/`textarea` unblocks 15 IME/input fixtures on Exact 3"
+      "nextStep": "**Web unblocked** (`FocusEvent.within` resolved on web/Android/Linux; `compositionstart` resolved on web/Android/iOS/macOS); stays open for iOS/macOS/Windows parity"
     },
     {
-      "request": "Exact 3 static-web: lower `elementFromPoint`, `elementsFromPoint`, and non-windowed `intersect=`.",
-      "link": "https://github.com/expo/exact/issues/11293",
-      "nextStep": "Unblocks 9 fixtures (`ScrollArea`, `Rating`, `CellRange`, `Lasso`, `AutoScroll`, `DragPreview`, `Carousel`) on Exact 3"
-    },
-    {
-      "request": "Exact 3 static-web: restore `PointerEvent.isPrimary`, `ImageLoadEvent` on `load=`, and `stopPropagation`/`preventDefault` in focus/copy/helper actions.",
-      "link": "https://github.com/expo/exact/issues/11294",
-      "nextStep": "Unblocks 9 fixtures (`Hold`, `ImageCropper`, `Dialog`, `Announce`, `Toast`, `CellRange`, `Menu`) on Exact 3"
-    },
-    {
-      "request": "Exact 3 static-web: support `copy=` and `paste=` on focusable interactive containers (`role=\"grid\"`).",
-      "link": "https://github.com/expo/exact/issues/11295",
-      "nextStep": "Unblocks 2 data-grid clipboard fixtures (`CellRange`, `readme-lists`) on Exact 3"
-    },
-    {
-      "request": "Exact 3 static-web: lower `formatDecimal` and horizontal virtualized list `estimatedItemWidth`.",
-      "link": "https://github.com/expo/exact/issues/11296",
-      "nextStep": "Unblocks `test/long-lists` on Exact 3"
+      "request": "Exact 3: restore `MouseEvent.pointerType`, `target`, `defaultPrevented`, and `getModifierState` on web/native (`#2778` parity).",
+      "link": "https://github.com/expo/exact/pull/12518",
+      "nextStep": "Open upstream PR in flight; landing it unblocks 16 fixtures hitting `MouseEvent.pointerType` on Exact 3"
     }
   ]
 }

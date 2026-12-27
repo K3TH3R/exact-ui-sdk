@@ -95,10 +95,13 @@ component HoverCard
     cardTouched = e.pointerType == "touch"
     cardPressed = true
     onChange(hoverCardPressed(hoverCards, id))
-  action keys(k: string)
+  action keys(k: string, e: KeyboardEvent)
     pointing = false
     touched = false
     cardPressed = false
+    if k == "Escape" and hoverCards.open == id and not e.isComposing
+      preventDefault()
+      escaped()
   action entered(e: FocusEvent)
     if e.target == `${id}-trigger`
       if not pointing and not disabled

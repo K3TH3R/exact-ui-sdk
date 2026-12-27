@@ -86,7 +86,7 @@ async function runCombobox(row) {
   let calls = [];
   const options = () => ({
     id: 'c', items, value, multiple: config.multiple, filter: config.filter, loop: config.loop, keepQuery: config.keepQuery,
-    ...(config.auto === 'none' ? {} : { autoHighlight: config.auto === 'typing' ? true : config.auto }),
+    autoHighlight: config.auto === 'none' ? false : config.auto === 'typing' ? true : config.auto,
     ...(config.max ? { maxSelected: config.max } : {}),
     onValueChange: (next, details) => { calls.push(`v:${listOf(next).join('+')}`); if (config.refuse && !config.multiple) details.cancel(); else if (!config.refuse) asked = next; },
     onQueryChange: (next) => { if (!(config.refuse && !config.multiple)) calls.push(`q:${next}`); },

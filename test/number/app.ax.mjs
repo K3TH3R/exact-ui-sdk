@@ -53,6 +53,14 @@ export default [
     },
   },
   {
+    name: 'Number stepValue, maxOnGrid and snapToStep step through decimals on grids starting off zero and cap large maximums',
+    async run(s) {
+      s.equal(await inLocale(s, 'en', ['number-off-zero']), ['36.4 40 36.6 36'], 'stepping up and down by 0.1 between 36 and 40');
+      s.equal(await inLocale(s, 'en', ['number-off-zero-max']), ['90.6 90.6 90.6'], 'maxOnGrid, stepBy max and snapToStep on 88 to 90.6 by 0.1');
+      s.equal(await inLocale(s, 'en', ['number-large-max']), ['2017983360.787 2017983360.787'], 'maxOnGrid and snapToStep stay within a large decimal max');
+    },
+  },
+  {
     name: 'Number formatNumberText writes the app\'s locale, and nothing for no value',
     async run(s) {
       s.equal(await inLocale(s, 'en', ['number-format']), ['1,234.5||'], '1234.5 and no value in English');

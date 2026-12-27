@@ -76,6 +76,20 @@ export default [
     },
   },
   {
+    name: 'Tooltip Escape on the trigger closes an open tooltip with defaultPrevented set for ancestors, and leaves Escape unhandled while closed',
+    async run({ tap, focus, keyAtFocus, evaluate, text, equal }) {
+      await tap('page-tooltip');
+      await evaluate(`(() => { window.__escSeen = []; window.__escListen = (e) => { if (e.key === 'Escape') window.__escSeen.push(e.defaultPrevented); }; document.body.addEventListener('keydown', window.__escListen); })()`);
+      await focus('save');
+      equal(await text('tooltip-state'), 'save-tip|focus|', 'tooltip opened on focus');
+      await keyAtFocus('Escape');
+      equal(await text('tooltip-state'), '||', 'tooltip closed on Escape at trigger');
+      await keyAtFocus('Escape');
+      const seen = await evaluate(`(() => { document.body.removeEventListener('keydown', window.__escListen); return window.__escSeen; })()`);
+      equal(seen, [true, false], 'ancestor heard defaultPrevented true while open, then false while closed');
+    },
+  },
+  {
     name: 'Tooltip opened by keyboard focus inside an open popover closes alone on Escape, and the popover stays open',
     async run({ tap, keyAtPage, focusedId, evaluate, text, equal }) {
       await tap('page-tooltip');
