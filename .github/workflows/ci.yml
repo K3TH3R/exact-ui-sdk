@@ -49,8 +49,43 @@ jobs:
       - run: npm run docs:build
       - run: npx tsc -p docs/tsconfig.json --noEmit
 
+  changes:
+    name: Detect docs-only change
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.detect.outputs.code }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+        env:
+          GIT_DEFAULT_HASH: sha256
+      # The PBT and Chromium smoke job reads src/, test/, scripts/, package.json and compatibility.json.
+      # It is skipped only when every changed file is documentation or repository housekeeping; anything
+      # else, and any case where the diff cannot be computed, runs it.
+      - name: Detect whether anything outside docs changed
+        id: detect
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          code=true
+          if [ -n "$BASE" ] && { git cat-file -e "$BASE^{commit}" 2>/dev/null || git fetch --no-tags --depth=1 origin "$BASE" 2>/dev/null; }; then
+            if files=$(git diff --name-only "$BASE" HEAD) && [ -n "$files" ]; then
+              if printf '%s\n' "$files" | grep -qvE '^(docs/|\.githooks/|.*\.md$|LICENSE$|\.github/pull_request_template\.md$|\.github/workflows/pages\.yml$)'; then
+                code=true
+              else
+                code=false
+              fi
+              printf '%s\n' "$files"
+            fi
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   pbt-and-web-smoke:
     name: Pure-helper PBT & Chromium web smoke
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
