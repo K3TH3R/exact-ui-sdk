@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request supersedes the run for the previous one; pushes to main always run to completion.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   catalog:
     name: Catalog, guardrails & unit checks
@@ -60,6 +65,11 @@ jobs:
           bun-version: 1.4.5
       - name: Setup pinned Expo Exact checkout
         run: npm run exact:setup
+      # Key on the pinned Exact commit, not the whole of compatibility.json: that file also records per-test
+      # metadata, so most edits to it leave the pin (and every cached path) unchanged.
+      - name: Read pinned Exact commit
+        id: exact-pin
+        run: echo "commit=$(node -p "require('./compatibility.json').exact")" >> "$GITHUB_OUTPUT"
       - name: Cache Exact build artifacts & web toolchain
         uses: actions/cache@v6
         with:
@@ -69,7 +79,7 @@ jobs:
             ~/.cargo/git
             ~/.cache/exact/binaryen
             ~/.cache/ms-playwright
-          key: ${{ runner.os }}-exact-web-${{ hashFiles('compatibility.json') }}
+          key: ${{ runner.os }}-exact-web-${{ steps.exact-pin.outputs.commit }}
           restore-keys: |
             ${{ runner.os }}-exact-web-
       - name: Setup Exact web toolchain (Rust, wasm-bindgen, Binaryen, Chromium)
