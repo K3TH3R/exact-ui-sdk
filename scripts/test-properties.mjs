@@ -10,7 +10,7 @@
  * Usage:
  *   EXACT=.exact/checkout bun scripts/test-properties.mjs [--seed <int>] [--cases <n>] [--module <name>]
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
   cpSync,
@@ -25,8 +25,9 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import {
@@ -102,11 +103,48 @@ function stageFixture(pkgName) {
   cpSync(join(ROOT, 'scripts/pbt'), dir, { recursive: true, dereference: true });
   writable(dir);
   const dependency = join(dir, 'node_modules', pkgName);
-  mkdirSync(dirname(dependency), { recursive: true });
-  symlinkSync(ROOT, dependency, 'dir');
-  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'pbt', private: true, dependencies: { [pkgName]: `file:${ROOT}` } }));
-  writeFileSync(join(dir, 'app.json'), JSON.stringify({ name: 'PBT', app: { id: 'dev.example.pbt', name: 'PBT' }, host: { web: {} } }));
+  mkdirSync(dependency, { recursive: true });
+  cpSync(join(ROOT, 'package.json'), join(dependency, 'package.json'));
+  cpSync(join(ROOT, 'src'), join(dependency, 'src'), { recursive: true });
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'pbt', private: true, dependencies: { [pkgName]: '*' } }));
+  writeFileSync(join(dir, 'app.json'), JSON.stringify({ name: 'PBT', app: { id: 'dev.example.pbt', name: 'PBT' }, web_mounted_references: true, host: { web: {} } }));
   return dir;
+}
+
+function resolveExactBin(exact) {
+  const candidates = [
+    process.env.EXACT_BIN,
+    join(exact, 'target', 'release', 'exact'),
+    join(exact, 'target', 'debug', 'exact'),
+  ].filter(Boolean);
+  for (const bin of candidates) {
+    if (existsSync(bin)) return bin;
+  }
+  throw new Error(`Exact 3 binary not found under ${exact}/target/{debug,release}/exact. Run \`npm run exact:setup\`.`);
+}
+
+async function startStaticServer(distDir) {
+  const mime = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.mjs': 'application/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.wasm': 'application/wasm' };
+  const server = createServer((req, res) => {
+    const clean = decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/').replace(/^\/+/, '');
+    const file = join(distDir, clean || 'index.html');
+    if (!existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404);
+      res.end('Not Found');
+      return;
+    }
+    res.writeHead(200, { 'content-type': mime[extname(file).toLowerCase()] ?? 'application/octet-stream' });
+    res.end(readFileSync(file));
+  });
+  await new Promise((resolveListen, rejectListen) => {
+    server.once('error', rejectListen);
+    server.listen(0, '127.0.0.1', resolveListen);
+  });
+  const addr = server.address();
+  return {
+    origin: `http://127.0.0.1:${addr.port}`,
+    close: () => new Promise((done) => server.close(() => done())),
+  };
 }
 
 const cmd = (...parts) => parts.map((p) => String(p).replace(/[\n\u001F]/g, ' ')).join(SEP);
@@ -723,30 +761,75 @@ async function main(argv) {
   }
 
   const exact = resolveExactCheckout(opts.exactOverride);
+  const exactBin = resolveExactBin(exact);
   const { name: pkgName } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-  process.env.EXACT_FEEDBACK = '0';
-  const { run } = await import(pathToFileURL(join(exact, 'scripts/app-cli.mjs')).href);
 
   const dir = stageFixture(pkgName);
-  const previousAppDir = process.env.EXACT_APP_DIR;
   try {
-    const built = await run({ dir, name: 'controls', exact2: exact, args: ['web-build'] });
-    if (built) {
+    const webDist = join(dir, 'target', 'web-dist');
+    const built = spawnSync(
+      exactBin,
+      ['--static-web', 'build', dir, '--out', webDist, '--dev', '--test-hooks', '--json'],
+      { encoding: 'utf8', env: { ...process.env, EXACT_FEEDBACK: '0' } },
+    );
+    if (built.status !== 0) {
       console.error('test-properties: failed to build scripts/pbt/app.contract');
+      console.error((built.stdout || built.stderr || '').slice(0, 1500));
       return 1;
     }
-    const webDist = join(dir, 'target/web-dist');
-    process.env.EXACT_APP_DIR = dir;
-    const { open } = await import(pathToFileURL(join(exact, 'scripts/agent.mjs')).href);
-    const s = await open({ host: 'web', app: 'controls', webDist });
+    const server = await startStaticServer(webDist);
+    const { cdpBrowser, closeSharedCdpBrowsers } = await import(pathToFileURL(join(exact, 'tools/browser/launch.mjs')).href);
+    const browser = await cdpBrowser({ args: ['--no-sandbox'] });
+    const runtimeErrorLog = [];
+    const onException = (params) => {
+      const desc = params?.exceptionDetails?.exception?.description || params?.exceptionDetails?.text || 'exception';
+      runtimeErrorLog.push(`exception: ${desc}`);
+    };
+    const onConsole = (params) => {
+      if (params?.type === 'error') {
+        const text = (params.args ?? []).map((a) => a.value ?? a.description ?? '').join(' ');
+        runtimeErrorLog.push(`console.error: ${text}`);
+      }
+    };
     try {
-      await s.clock('settle');
+      const { sessionId } = await browser.page('about:blank');
+      const send = (method, params = {}) => browser.cdp.send(method, params, sessionId);
+      const evaluate = async (expression) => {
+        const res = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+        if (res.exceptionDetails) {
+          throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'evaluate failed');
+        }
+        return res.result?.value;
+      };
+      const onCdpEvent = (msg) => {
+        if (msg.sessionId && msg.sessionId !== sessionId) return;
+        if (msg.method === 'Runtime.exceptionThrown') onException(msg.params);
+        else if (msg.method === 'Runtime.consoleAPICalled') onConsole(msg.params);
+      };
+      browser.cdp.listeners.push(onCdpEvent);
+      await send('Page.enable');
+      await send('Runtime.enable');
+      await send('Page.navigate', { url: `${server.origin}/` });
+      // Wait for the Exact 3 app to mount pbt-in
+      await evaluate(`new Promise((resolve, reject) => {
+        const deadline = Date.now() + 15000;
+        const tick = () => {
+          if (document.querySelector('[data-testid="pbt-in"]')) return resolve(true);
+          if (Date.now() > deadline) return reject(new Error('pbt-in did not mount'));
+          setTimeout(tick, 20);
+        };
+        tick();
+      })`);
 
       const evalBatch = async (lines) => {
         if (lines.length === 0) return [];
-        await s.carrier.evaluate(`((el, value) => { el.value = value; el.dispatchEvent(new InputEvent('input', { inputType: 'insertText', bubbles: true })); })(document.querySelector('[data-testid="pbt-in"]'), ${JSON.stringify(lines.join('\n'))})`);
-        await s.clock('settle');
-        return s.carrier.evaluate(`[...(document.querySelector('[data-testid="pbt-out"]')?.children ?? [])].map((node) => node.textContent ?? '')`);
+        await evaluate(`(async () => {
+          const el = document.querySelector('[data-testid="pbt-in"]');
+          el.value = ${JSON.stringify(lines.join('\n'))};
+          el.dispatchEvent(new InputEvent('input', { inputType: 'insertText', bubbles: true }));
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        })()`);
+        return evaluate(`[...(document.querySelector('[data-testid="pbt-out"]')?.children ?? [])].map((node) => node.textContent ?? '')`);
       };
 
       const rng = createRng(opts.seed);
@@ -760,7 +843,6 @@ async function main(argv) {
       let failed = 0;
       let totalCases = 0;
       let seenHostErrors = 0;
-      let seenTrapLines = 0;
       for (const prop of props) {
         const inputs = Array.from({ length: opts.cases }, () => prop.gen());
         const encodedPerCase = inputs.map((input) => prop.encode(input));
@@ -783,15 +865,9 @@ async function main(argv) {
         }
         totalCases += inputs.length;
 
-        const logs = await s.logs({ all: true });
-        const allHostErrors = logs.host.filter((line) => PAGE_ERROR.test(line));
-        const allTrapLines = (logs.lines ?? []).filter((line) => REFUSED_TRAP.test(line));
-        const runtimeErrors = [
-          ...allHostErrors.slice(seenHostErrors),
-          ...allTrapLines.slice(seenTrapLines),
-        ];
+        const allHostErrors = runtimeErrorLog.filter((line) => PAGE_ERROR.test(line) || REFUSED_TRAP.test(line));
+        const runtimeErrors = allHostErrors.slice(seenHostErrors);
         seenHostErrors = allHostErrors.length;
-        seenTrapLines = allTrapLines.length;
 
         if (!failure && runtimeErrors.length === 0) {
           console.log(`pbt [${prop.module}] ${prop.name}: ok (${inputs.length} cases)`);
@@ -828,11 +904,11 @@ async function main(argv) {
       console.log(`test-properties: ${props.length - failed}/${props.length} properties passed (${totalCases} generated cases, seed=${opts.seed})`);
       return failed === 0 ? 0 : 1;
     } finally {
-      await s.close();
+      await browser.close();
+      await closeSharedCdpBrowsers();
+      await server.close();
     }
   } finally {
-    if (previousAppDir === undefined) delete process.env.EXACT_APP_DIR;
-    else process.env.EXACT_APP_DIR = previousAppDir;
     rmSync(dir, { recursive: true, force: true });
   }
 }

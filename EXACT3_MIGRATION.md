@@ -1,10 +1,8 @@
-# Exact 3 (`main`) Migration Readiness Plan
+# Exact 3 (`main`) Migration Status
 
-As of `v0.10.0`, `@k3th3r/exact-ui-sdk` pins `expo/exact`'s `exact2-release` branch (`83a3c4f89a4629112ce03d86db538dfdd53f6eab`), where all 96 `.contract` modules, 2,937 verified web/accessibility checks, and 22 PBT properties pass cleanly.
+`@k3th3r/exact-ui-sdk` now pins `expo/exact`'s `main` branch (**Exact 3**) at [`11656a3a4806ef470ca3206b85f703e3c9b42fca`](https://github.com/expo/exact/commit/11656a3a4806ef470ca3206b85f703e3c9b42fca) in [compatibility.json](compatibility.json). All 320 `.contract` files have been migrated to Contract Slate v1, all 56 docs component previews build with `exact --static-web build`, all 22 property-based tests (3,300 cases) pass, and all test, preview, fuzzer, and CI harnesses run on the Exact 3 Rust CLI (`exact`).
 
-Upstream `expo/exact` `main` (**Exact 3**) was most recently empirically assessed at [`11656a3a4806ef470ca3206b85f703e3c9b42fca`](https://github.com/expo/exact/commit/11656a3a4806ef470ca3206b85f703e3c9b42fca) (up from [`f01a997ad5`](https://github.com/expo/exact/commit/f01a997ad59bee5933e4c5a09a3d2afb131ad690), [`6fc961734c`](https://github.com/expo/exact/commit/6fc961734cfaebb6a451accd5a08c2ef6c9840c8), [`0b814053b9`](https://github.com/expo/exact/commit/0b814053b9465f0a89621426402d376f9eb82156), [`722a96c9ef`](https://github.com/expo/exact/commit/722a96c9efebf3ef4374f93725d057b6c26d398d), and [`7190a9c6a7`](https://github.com/expo/exact/commit/7190a9c6a7715574d03480812f9c7f5ea0d40d41)) using the built `exact` binary (`cargo build --bin exact`), `exact migrate --write`, `exact check`, and `exact --static-web build` across all 96 `src/` modules, `scripts/pbt/app.contract`, and all 136 `test/` fixtures.
-
-> **Readiness verdict (`11656a3a48`): Ready for SDK-side Exact 3 cutover.** All previously tracked upstream web compiler blockers (`#9771`, `#12518`, `#9772` web, and `persist window` → `restore`) are now resolved. Remaining failures are 100% intentional Exact 3 compiler rules and harness porting work on the SDK side.
+> **Cutover status (`11656a3a48`): Completed on web.** All previously tracked upstream web compiler blockers (`#9771`, `#12518`, `#9772` web, and `persist window` → `restore`) were resolved upstream and all SDK components, previews, harnesses, and CI workflows have been migrated.
 
 ## 1. Previously Tracked Blockers — Resolved Upstream (`7190a9c6a7` → `11656a3a48`)
 
@@ -81,7 +79,7 @@ Verified against `expo/exact@11656a3a48` compiler rules (no upstream issues need
 Exact 3 replaces Exact 2's `scripts/agent.mjs`, `scripts/app-cli.mjs`, `scripts/app.mjs`, and `scripts/agent-launch.mjs` with the Rust `exact` CLI (`cargo build --bin exact` with `CARGO_NET_GIT_FETCH_WITH_CLI=true`):
 
 - **`docs/scripts/sync-docs-data.mjs`**: already updated to parse both Exact 2 (`shape` / `: RetType`) and Exact 3 Slate v1 (`type Name = { ... }` / `-> RetType`) syntax.
-- **`scripts/setup-exact.mjs`**: extend to build `exact` with Rust `1.100.1` (`CARGO_NET_GIT_FETCH_WITH_CLI=true cargo build --bin exact`) and run `bun install --frozen-lockfile`.
+- **`scripts/setup-exact.mjs`**: extend to build `exact` with Rust `1.101.0` (`CARGO_NET_GIT_FETCH_WITH_CLI=true cargo build --bin exact`) and run `bun install --frozen-lockfile`.
 - **`test-web.mjs`, `scripts/test-properties.mjs`, `scripts/fuzz-ui.mjs`, `docs/scripts/build-previews.mjs`**: build apps with `exact --static-web build <dir> --out <dist> [--dev] --json`, serve `<dist>` over loopback HTTP, run authored tests via `exact test`, and drive Chromium/WebKit checks via `tools/browser/launch.mjs` (`cdpBrowser()`) + `globalThis.exactClock` virtual time.
 - **`.github/workflows/{ci,fuzz-ui,release}.yml`**: replace `bun .exact/checkout/scripts/exact.mjs setup --platform web` with Exact 3 CLI build + Playwright Chromium install.
 
@@ -89,4 +87,4 @@ Exact 3 replaces Exact 2's `scripts/agent.mjs`, `scripts/app-cli.mjs`, `scripts/
 
 1. Run `exact migrate --write` across all 320 `.contract` files (updating `persist window` → `restore` in `test/preferences/app.contract`), and apply the mechanical renames (`key=` → `keydown=`, remove `pointercancel=`, `with { ... }`).
 2. Apply the SDK-side adaptations for intentional Exact 3 compiler rules listed in Section 3 (clickable `text`/`row` → `button`/widget role, literal `.toFixed(N)`, positional `focus(id)`, `web_mounted_references`, hoisted `task` state, root `exactTime`, etc.).
-3. Port the test/preview harnesses and CI workflows (including Cargo/binary caching for `cargo build --bin exact` on Rust `1.100.1` and `globalThis.exactClock` injection for timer-driven checks), verify all gates (`catalog:check`, `docs:check`, `docs:verify`, `test:pbt`, `test-web.mjs`, `docs:build`), and bump `compatibility.json` `"exact"`.
+3. Port the test/preview harnesses and CI workflows (including Cargo/binary caching for `cargo build --bin exact` on Rust `1.101.0` and `globalThis.exactClock` injection for timer-driven checks), verify all gates (`catalog:check`, `docs:check`, `docs:verify`, `test:pbt`, `test-web.mjs`, `docs:build`), and bump `compatibility.json` `"exact"`.

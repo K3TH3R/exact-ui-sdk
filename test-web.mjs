@@ -1,7 +1,8 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { dirname, extname, join, relative } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { pathToFileURL } from 'node:url';
@@ -91,12 +92,264 @@ function fixture(appDir) {
   cpSync(appDir, dir, { recursive: true, dereference: true });
   writable(dir);
   const dependency = join(dir, 'node_modules', name);
-  mkdirSync(dirname(dependency), { recursive: true });
+  mkdirSync(dependency, { recursive: true });
   const source = process.env.TEST_TARGET ? declaredCopy() : subject;
-  symlinkSync(source, dependency, 'dir');
-  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fixture', private: true, dependencies: { [name]: 'file:' + source } }));
-  writeFileSync(join(dir, 'app.json'), JSON.stringify({ name: 'Controls', app: { id: 'dev.example.controls', name: 'Controls' }, host: { web: {} }, ...(existsSync(join(appDir, 'app.json')) ? (({ data, intents, host }) => ({ data, intents, host: { web: { head: host?.web?.head } } }))(JSON.parse(readFileSync(join(appDir, 'app.json'), 'utf8'))) : {}) }));
+  cpSync(join(source, 'package.json'), join(dependency, 'package.json'));
+  cpSync(join(source, 'src'), join(dependency, 'src'), { recursive: true });
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'fixture', private: true, dependencies: { [name]: '*' } }));
+  writeFileSync(join(dir, 'app.json'), JSON.stringify({ name: 'Controls', app: { id: 'dev.example.controls', name: 'Controls' }, web_mounted_references: true, host: { web: {} }, ...(existsSync(join(appDir, 'app.json')) ? (({ data, intents, host }) => ({ data, intents, host: { web: { head: host?.web?.head } } }))(JSON.parse(readFileSync(join(appDir, 'app.json'), 'utf8'))) : {}) }));
   return dir;
+}
+
+function resolveExactBin() {
+  const candidates = [
+    process.env.EXACT_BIN,
+    join(exact, 'target', 'release', 'exact'),
+    join(exact, 'target', 'debug', 'exact'),
+  ].filter(Boolean);
+  for (const bin of candidates) {
+    if (existsSync(bin)) return bin;
+  }
+  throw new Error(`Exact 3 binary not found under ${exact}/target/{debug,release}/exact. Run \`npm run exact:setup\`.`);
+}
+
+function buildStaticWebFixture(exactBin, dir) {
+  const webDist = join(dir, 'target', 'web-dist');
+  const res = spawnSync(
+    exactBin,
+    ['--static-web', 'build', dir, '--out', webDist, '--dev', '--test-hooks', '--json'],
+    { encoding: 'utf8', env: { ...process.env, EXACT_FEEDBACK: '0' } },
+  );
+  if (res.status !== 0) {
+    console.error((res.stdout || res.stderr || '').slice(0, 1500));
+  }
+  return { status: res.status ?? 1, webDist };
+}
+
+async function startStaticServer(distDir) {
+  const mime = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.mjs': 'application/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.css': 'text/css; charset=utf-8', '.wasm': 'application/wasm' };
+  const server = createServer((req, res) => {
+    const clean = decodeURIComponent((req.url ?? '/').split('?')[0] ?? '/').replace(/^\/+/, '');
+    const file = join(distDir, clean || 'index.html');
+    if (!existsSync(file) || !statSync(file).isFile()) {
+      res.writeHead(404);
+      res.end('Not Found');
+      return;
+    }
+    res.writeHead(200, { 'content-type': mime[extname(file).toLowerCase()] ?? 'application/octet-stream' });
+    res.end(readFileSync(file));
+  });
+  await new Promise((resolveListen, rejectListen) => {
+    server.once('error', rejectListen);
+    server.listen(0, '127.0.0.1', resolveListen);
+  });
+  const addr = server.address();
+  return {
+    origin: `http://127.0.0.1:${addr.port}`,
+    close: () => new Promise((done) => server.close(() => done())),
+  };
+}
+
+const KEY_INFO = {
+  Tab: ['Tab', 9], Enter: ['Enter', 13, '\r'], Escape: ['Escape', 27], Backspace: ['Backspace', 8],
+  Delete: ['Delete', 46], ' ': ['Space', 32, ' '], Space: ['Space', 32, ' '],
+  ArrowUp: ['ArrowUp', 38], ArrowDown: ['ArrowDown', 40], ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39],
+  Home: ['Home', 36], End: ['End', 35], PageUp: ['PageUp', 33], PageDown: ['PageDown', 34],
+};
+
+async function openExact3Session(webDist, { features = [] } = {}) {
+  const server = await startStaticServer(webDist);
+  const { cdpBrowser } = await import(pathToFileURL(join(exact, 'tools/browser/launch.mjs')).href);
+  const args = ['--no-sandbox', ...(features.length ? [`--enable-features=${features.join(',')}`] : [])];
+  const browser = await cdpBrowser({ args });
+  const hostLog = [];
+  const { sessionId } = await browser.page('about:blank');
+  const call = (method, params = {}) => browser.cdp.send(method, params, sessionId);
+  const evaluate = async (expression) => {
+    const res = await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (res.exceptionDetails) {
+      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text || 'evaluate failed');
+    }
+    return res.result?.value;
+  };
+  const onEvent = (msg) => {
+    if (msg.sessionId && msg.sessionId !== sessionId) return;
+    if (msg.method === 'Runtime.exceptionThrown') {
+      hostLog.push(`exception: ${msg.params?.exceptionDetails?.exception?.description || msg.params?.exceptionDetails?.text || 'exception'}`);
+    } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params?.type === 'error') {
+      const text = (msg.params.args ?? []).map((a) => a.value ?? a.description ?? '').join(' ');
+      hostLog.push(`console.error: ${text}`);
+    }
+  };
+  browser.cdp.listeners.push(onEvent);
+  await call('Page.enable');
+  await call('Runtime.enable');
+  await call('DOM.enable');
+  await call('Accessibility.enable');
+  await call('Emulation.setFocusEmulationEnabled', { enabled: true });
+  await call('Emulation.setDeviceMetricsOverride', { width: 1000, height: 900, deviceScaleFactor: 1, mobile: false });
+  await call('Page.navigate', { url: `${server.origin}/` });
+  await evaluate(`new Promise((resolve) => {
+    const ready = () => { if (document.body && document.body.children.length > 0) return resolve(true); setTimeout(ready, 15); };
+    ready();
+  })`);
+
+  const settle = async () => {
+    await evaluate(`(async () => {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const finite = (document.getAnimations?.() ?? []).filter((a) => {
+        const t = a.effect?.getComputedTiming?.();
+        return t && Number.isFinite(t.activeDuration) && t.activeDuration > 0 && a.playState === 'running';
+      });
+      if (finite.length) {
+        await Promise.race([
+          Promise.allSettled(finite.map((a) => a.finished)),
+          new Promise((r) => setTimeout(r, 500)),
+        ]);
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      }
+    })()`);
+  };
+
+  const queryEl = (testId) => `document.querySelector('[data-testid=${JSON.stringify(testId)}]')`;
+
+  return {
+    carrier: { evaluate, call },
+    clock: async (cmd) => {
+      if (cmd === 'settle') {
+        await settle();
+        return;
+      }
+      if (typeof cmd === 'string' && cmd.startsWith('+')) {
+        const ms = Number(cmd.slice(1));
+        await evaluate(`(async () => {
+          if (typeof globalThis.exactClockNow === 'number') globalThis.exactClockNow += ${ms};
+          await new Promise((r) => setTimeout(r, ${Math.min(ms, 20)}));
+        })()`);
+        await settle();
+      }
+    },
+    tap: async (testId, opts = {}) => {
+      const box = await evaluate(`((el) => {
+        if (!el) throw new Error('tap: element not found: ' + ${JSON.stringify(testId)});
+        el.scrollIntoView({ block: 'center', inline: 'center' });
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      })(${queryEl(testId)})`);
+      const modifiers = opts.modifiers ?? 0;
+      const clicks = opts.dblclick ? 2 : 1;
+      for (let c = 1; c <= clicks; c += 1) {
+        await call('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.x, y: box.y, button: 'left', buttons: 1, clickCount: c, modifiers });
+        await call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x, y: box.y, button: 'left', buttons: 0, clickCount: c, modifiers });
+      }
+      await settle();
+    },
+    type: async (testId, input) => {
+      await evaluate(`((el) => {
+        if (!el) throw new Error('type: element not found: ' + ${JSON.stringify(testId)});
+        if (document.activeElement !== el) el.focus();
+      })(${queryEl(testId)})`);
+      if (typeof input === 'string') {
+        await call('Input.insertText', { text: input });
+      } else if (input && typeof input.key === 'string') {
+        const parts = input.key.split('+');
+        const raw = parts.pop();
+        const held = { Alt: ['AltLeft', 18, 1], Control: ['ControlLeft', 17, 2], Meta: ['MetaLeft', 91, 4], Shift: ['ShiftLeft', 16, 8] };
+        let modifiers = 0;
+        for (const mod of parts) {
+          if (mod in held) {
+            const [heldCode, heldVk, bit] = held[mod];
+            modifiers |= bit;
+            await call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: mod, code: heldCode, windowsVirtualKeyCode: heldVk, modifiers });
+          }
+        }
+        const info = KEY_INFO[raw];
+        const key = raw === 'Space' ? ' ' : raw;
+        const code = info ? info[0] : (raw.length === 1 && /[a-zA-Z]/.test(raw) ? `Key${raw.toUpperCase()}` : raw);
+        const vk = info ? info[1] : (raw.length === 1 ? raw.toUpperCase().charCodeAt(0) : 0);
+        const text = info?.[2] ?? (raw.length === 1 && modifiers === 0 ? raw : undefined);
+        await call('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, modifiers, ...(text ? { text, unmodifiedText: text } : {}) });
+        await call('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, modifiers });
+        for (const mod of [...parts].reverse()) {
+          if (mod in held) {
+            const [heldCode, heldVk, bit] = held[mod];
+            modifiers &= ~bit;
+            await call('Input.dispatchKeyEvent', { type: 'keyUp', key: mod, code: heldCode, windowsVirtualKeyCode: heldVk, modifiers });
+          }
+        }
+      }
+      await settle();
+    },
+    prefer: async (facts) => {
+      if (facts?.reducedMotion != null) {
+        await call('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: facts.reducedMotion ? 'reduce' : 'no-preference' }] });
+      }
+      await settle();
+    },
+    tree: async () => {
+      const [{ root }, { nodes }] = await Promise.all([
+        call('DOM.getDocument', { depth: -1, pierce: true }),
+        call('Accessibility.getFullAXTree', {}),
+      ]);
+      const byBackend = new Map();
+      const walkDom = (node) => {
+        if (!node) return;
+        const attrs = {};
+        if (Array.isArray(node.attributes)) {
+          for (let i = 0; i < node.attributes.length; i += 2) {
+            attrs[node.attributes[i]] = node.attributes[i + 1];
+          }
+        }
+        if (node.backendNodeId != null) byBackend.set(node.backendNodeId, { testId: attrs['data-testid'] ?? null, domId: attrs.id ?? null });
+        if (node.children) for (const ch of node.children) walkDom(ch);
+        if (node.shadowRoots) for (const sr of node.shadowRoots) walkDom(sr);
+      };
+      walkDom(root);
+      const axIndexByNodeId = new Map();
+      const elements = [];
+      for (const n of nodes ?? []) {
+        if (n.ignored) continue;
+        const role = n.role?.value ?? '';
+        if (!role || role === 'none' || role === 'generic' || role === 'InlineTextBox' || role === 'StaticText' || role === 'RootWebArea') continue;
+        const domInfo = n.backendDOMNodeId != null ? byBackend.get(n.backendDOMNodeId) : null;
+        const states = {};
+        for (const p of n.properties ?? []) {
+          if (p.value?.type === 'boolean' || p.value?.type === 'booleanOrUndefined') {
+            if (p.value.value === true || p.value.value === false) states[p.name] = p.value.value;
+          } else if (p.value?.type === 'tristate') {
+            states[p.name] = p.value.value === 'true' ? true : p.value.value === 'false' ? false : p.value.value;
+          } else if (p.value?.type === 'idref' && p.value.relatedNodes?.[0]?.backendDOMNodeId != null) {
+            states[p.name] = p.value.relatedNodes[0].backendDOMNodeId;
+          } else if (p.value?.value !== undefined) {
+            states[p.name] = p.value.value;
+          }
+        }
+        const i = elements.length;
+        axIndexByNodeId.set(n.nodeId, i);
+        elements.push({
+          i,
+          id: n.backendDOMNodeId ?? null,
+          role: role === 'textField' ? 'textbox' : role,
+          name: n.name?.value ?? '',
+          ...(n.description?.value ? { description: n.description.value } : {}),
+          value: n.value?.value ?? null,
+          testId: domInfo?.testId ?? null,
+          domId: domInfo?.domId ?? null,
+          via: domInfo?.testId ? 'self' : 'none',
+          parent: axIndexByNodeId.get(n.parentId) ?? null,
+          states,
+        });
+      }
+      return { ax: { elements, findings: [], truncated: false, coverage: { complete: true } } };
+    },
+    logs: async () => ({ host: [...hostLog], lines: [] }),
+    close: async () => {
+      const idx = browser.cdp.listeners.indexOf(onEvent);
+      if (idx >= 0) browser.cdp.listeners.splice(idx, 1);
+      await browser.close();
+      await server.close();
+    },
+  };
 }
 
 const PAGE_ERROR = /^(console\.error|exception|error):/;
@@ -177,7 +430,7 @@ function session(s) {
   const named = async (role, name, options) => (await matches(role, name, options)).map(own);
   const namedIn = async (container, role, name, options) => {
     const found = await matches(role, name, options);
-    const inside = await s.carrier.evaluate(`((card, ids) => ids.map((id) => { const el = id == null ? null : exact.views.get(id); return Boolean(card && el && card.contains(el)); }))(${query(container)}, ${JSON.stringify(found.map((element) => element.id))})`);
+    const inside = await s.carrier.evaluate(`((card, testIds) => testIds.map((tid) => { const el = tid ? document.querySelector('[data-testid=' + JSON.stringify(tid) + ']') : null; return Boolean(card && el && card.contains(el)); }))(${query(container)}, ${JSON.stringify(found.map((element) => element.testId))})`);
     return found.filter((_, index) => inside[index]).map(own);
   };
   const single = (found, what) => {
@@ -385,8 +638,8 @@ function session(s) {
         modifiers |= bit;
         await s.carrier.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: modifier, code: heldCode, windowsVirtualKeyCode: heldKey, modifiers });
       }
-      await s.carrier.call('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: name, code, windowsVirtualKeyCode, modifiers });
-      await s.carrier.call('Input.dispatchKeyEvent', { type: 'keyUp', key: name, code, windowsVirtualKeyCode, modifiers });
+      await s.carrier.call('Input.dispatchKeyEvent', { type: 'keyDown', key: name, code, windowsVirtualKeyCode, nativeVirtualKeyCode: windowsVirtualKeyCode, modifiers });
+      await s.carrier.call('Input.dispatchKeyEvent', { type: 'keyUp', key: name, code, windowsVirtualKeyCode, nativeVirtualKeyCode: windowsVirtualKeyCode, modifiers });
       for (const modifier of [...parts].reverse()) {
         const [heldCode, heldKey, bit] = held[modifier];
         modifiers &= ~bit;
@@ -575,25 +828,15 @@ function webkitSession(browser, url) {
   };
 }
 
-async function runIsolated(run, dir, args) {
-  const environment = { ...process.env };
-  try {
-    return await run({ dir, name: 'controls', exact2: exact, args });
-  } finally {
-    for (const key of Object.keys(process.env)) if (!(key in environment)) delete process.env[key];
-    Object.assign(process.env, environment);
-  }
-}
-
-function runWebTests(authoredTests, dir, webDist) {
-  const files = authoredTests(dir);
+function runWebTests(exactBin, dir) {
+  const files = readdirSync(dir).filter((f) => f.endsWith('.test.contract')).sort().map((f) => join(dir, f));
   let failed = 0;
-  for (const file of files.length ? files : [join(dir, 'app.test.contract')]) {
+  for (const file of files) {
     if (files.length > 1) console.log(`# ${relative(process.cwd(), file)}`);
-    const result = spawnSync(process.execPath, [join(exact, 'scripts/agent.mjs'), 'web', '--app', 'controls', '--test', file], {
+    const result = spawnSync(exactBin, ['test', 'web', file], {
       cwd: dir,
       stdio: 'inherit',
-      env: { ...process.env, HERMES_LEAN_SYS_OFFLINE: '1', EXACT_APP_DIR: dir, EXACT: exact, EXACT2: exact, EXACT_WEB_DIST: webDist },
+      env: { ...process.env, EXACT_FEEDBACK: '0' },
     });
     if (result.error) throw result.error;
     failed = (result.status ?? 1) || failed;
@@ -601,83 +844,74 @@ function runWebTests(authoredTests, dir, webDist) {
   return failed;
 }
 
-const withFeatures = async (features, start) => { if (!features?.length) return start(); const before = process.env.CHROME, { chromium } = await import(pathToFileURL(join(exact, 'scripts/agent-launch.mjs')).href), wrapper = join(mkdtempSync(join(tmpdir(), 'exact-ui-sdk-chrome-')), 'chrome'); dirs.push(dirname(wrapper)); writeFileSync(wrapper, `#!/bin/sh\nexec ${JSON.stringify(chromium().executable)} --enable-features=${features.join(',')} "$@"\n`, { mode: 0o755 }); process.env.CHROME = wrapper; try { return await start(); } finally { if (before === undefined) delete process.env.CHROME; else process.env.CHROME = before; } };
 async function runChecks(dir, webDist, checks, webkitChecks) {
   pageErrors.length = 0;
-  const previousAppDir = process.env.EXACT_APP_DIR;
-  process.env.EXACT_APP_DIR = dir;
-  try {
-    const { open } = await import(pathToFileURL(join(exact, 'scripts/agent.mjs')).href);
-    let failed = 0;
-    for (const check of checks) {
-      const s = await withFeatures(check.features, () => open({ host: 'web', app: 'controls', webDist })); let passed = false;
-      try {
-        await s.clock('settle');
-        await check.run(session(s));
-        passed = true;
-      } catch (error) {
+  let failed = 0;
+  for (const check of checks) {
+    const s = await openExact3Session(webDist, { features: check.features ?? [] });
+    let passed = false;
+    try {
+      await s.clock('settle');
+      await check.run(session(s));
+      passed = true;
+    } catch (error) {
+      failed += 1;
+      console.log(`check "${check.name}": FAIL\n  ${error.message}`);
+    } finally {
+      const errors = (await hostErrors(s)).filter((line) => !(check.expectedErrors ?? []).includes(line.replace(/^(console\.error|exception|error): (exact: request \d+ )?/, '')));
+      pageErrors.push(...errors.map((line) => `${check.name}: ${line}`));
+      if (passed && errors.length) {
         failed += 1;
-        console.log(`check "${check.name}": FAIL\n  ${error.message}`);
-      } finally {
-        const errors = (await hostErrors(s)).filter((line) => !(check.expectedErrors ?? []).includes(line.replace(/^(console\.error|exception|error): (exact: request \d+ )?/, '')));
-        pageErrors.push(...errors.map((line) => `${check.name}: ${line}`));
-        if (passed && errors.length) {
-          failed += 1;
-          console.log(`check "${check.name}": FAIL\n  console errors and page errors in its session: ${JSON.stringify(errors)}`);
-        } else if (passed) console.log(`check "${check.name}": ok`);
-        await s.close();
-      }
+        console.log(`check "${check.name}": FAIL\n  console errors and page errors in its session: ${JSON.stringify(errors)}`);
+      } else if (passed) console.log(`check "${check.name}": ok`);
+      await s.close();
     }
-    let webkitRuns = 0;
-    if (webkitChecks.length) {
-      const server = await open({ host: 'web', app: 'controls', webDist });
-      const url = await server.carrier.evaluate('location.href');
-      const clients = [join(exact, 'node_modules/playwright-core'), ...(process.env.EXACT_UI_SDK_WEBKIT_CLIENTS ?? '').split(':').filter(Boolean)];
-      try {
-        for (const client of clients) {
-          const { webkit } = await import(pathToFileURL(join(client, 'index.mjs')).href);
-          let browser;
-          try {
-            browser = await webkit.launch();
-          } catch (error) {
-            throw new Error(`the WebKit checks need Playwright's WebKit: node ${join(client, 'cli.js')} install webkit\n  ${error.message.split('\n')[0]}`);
-          }
-          const build = JSON.parse(readFileSync(join(client, 'browsers.json'), 'utf8')).browsers.find((entry) => entry.name === 'webkit').revision;
-          try {
-            for (const check of webkitChecks) {
-              const w = webkitSession(browser, url);
-              webkitRuns += 1;
-              try {
-                await check.run(w);
-                w.equal(w.errors(), [], 'console errors and page errors in WebKit');
-                console.log(`check "${check.name}" (WebKit ${build}): ok`);
-              } catch (error) {
-                failed += 1;
-                console.log(`check "${check.name}" (WebKit ${build}): FAIL\n  ${error.message}`);
-              } finally {
-                await w.close();
-              }
-            }
-          } finally {
-            await browser.close();
-          }
-        }
-      } finally {
-        await server.close();
-      }
-    }
-    console.log(`${checks.length + webkitRuns - failed} passed, ${failed} failed`);
-    return failed;
-  } finally {
-    if (previousAppDir === undefined) delete process.env.EXACT_APP_DIR;
-    else process.env.EXACT_APP_DIR = previousAppDir;
   }
+  let webkitRuns = 0;
+  if (webkitChecks.length) {
+    const server = await startStaticServer(webDist);
+    const url = `${server.origin}/`;
+    const clients = [join(exact, 'node_modules/playwright-core'), ...(process.env.EXACT_UI_SDK_WEBKIT_CLIENTS ?? '').split(':').filter(Boolean)];
+    try {
+      for (const client of clients) {
+        const { webkit } = await import(pathToFileURL(join(client, 'index.mjs')).href);
+        let browser;
+        try {
+          browser = await webkit.launch();
+        } catch (error) {
+          throw new Error(`the WebKit checks need Playwright's WebKit: node ${join(client, 'cli.js')} install webkit\n  ${error.message.split('\n')[0]}`);
+        }
+        const build = JSON.parse(readFileSync(join(client, 'browsers.json'), 'utf8')).browsers.find((entry) => entry.name === 'webkit').revision;
+        try {
+          for (const check of webkitChecks) {
+            const w = webkitSession(browser, url);
+            webkitRuns += 1;
+            try {
+              await check.run(w);
+              w.equal(w.errors(), [], 'console errors and page errors in WebKit');
+              console.log(`check "${check.name}" (WebKit ${build}): ok`);
+            } catch (error) {
+              failed += 1;
+              console.log(`check "${check.name}" (WebKit ${build}): FAIL\n  ${error.message}`);
+            } finally {
+              await w.close();
+            }
+          }
+        } finally {
+          await browser.close();
+        }
+      }
+    } finally {
+      await server.close();
+    }
+  }
+  console.log(`${checks.length + webkitRuns - failed} passed, ${failed} failed`);
+  return failed;
 }
 
 try {
   process.env.EXACT_FEEDBACK = '0';
-  const { run } = await import(pathToFileURL(join(exact, 'scripts/app-cli.mjs')).href);
-  const { authoredTests } = await import(pathToFileURL(join(exact, 'scripts/app.mjs')).href);
+  const exactBin = resolveExactBin();
   const partial = grep !== null || shards > 1;
   let failed = false;
   let matched = false;
@@ -701,14 +935,13 @@ try {
       if (shared.length) throw new Error(`${app}/app.test.contract can be run in part only while no top-level line other than a test follows its first test; found ${shared.map((line) => `line ${line}`).join(', ')}.`);
       writeFileSync(join(dir, 'app.test.contract'), [...head, ...chosen.tests.flatMap((block) => block.lines), ''].join('\n'));
     }
-    const built = await runIsolated(run, dir, ['web-build']);
+    const { status: built, webDist } = buildStaticWebFixture(exactBin, dir);
     if (built) {
       if (hasChecks) throw new Error('the accessibility checks could not build the fixture');
       failed = true;
       continue;
     }
-    const webDist = join(dir, 'target/web-dist');
-    const tests = hasTests ? runWebTests(authoredTests, dir, webDist) : 0;
+    const tests = hasTests ? runWebTests(exactBin, dir) : 0;
     const checks = hasChecks ? await runChecks(dir, webDist, chosen.checks, chosen.webkitChecks) : 0;
     if (tests || checks) failed = true;
   }
@@ -718,5 +951,7 @@ try {
   }
   process.exitCode = failed ? 1 : 0;
 } finally {
+  const { closeSharedCdpBrowsers } = await import(pathToFileURL(join(exact, 'tools/browser/launch.mjs')).href).catch(() => ({}));
+  if (closeSharedCdpBrowsers) await closeSharedCdpBrowsers().catch(() => {});
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 }

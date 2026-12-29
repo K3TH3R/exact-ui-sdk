@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const component = (source, name) => {
-  const start = source.indexOf(`component ${name}\n`);
+  const start = source.indexOf(`component ${name}:\n`);
   if (start === -1) throw new Error(`date-picker.contract has no component ${name}`);
   const end = source.indexOf('\ncomponent ', start + 1);
   return source.slice(start, end === -1 ? source.length : end + 1);
@@ -16,34 +16,38 @@ const kinds = {
   PresetDatePicker: {
     base: 'DatePicker',
     after: '    value: string\n',
-    action: `  action choosePreset(date: string, off: bool, shown: string)
-    if not off
+    action: `  action choosePreset(date: string, off: bool, shown: string):
+    if !off:
       typed = false
       bad = false
-      if date != value
+      if date != value:
         onValueChange(date, "preset-press")
       let to = date == "" ? shown : calendarMonthToShow(date, shown, calendarMonthCount(months), pageBy)
       month = to
       monthFor = date
-      if to != shown
+      if to != shown:
         onMonthChange(to, "preset-press")
-      if closeOnSelect
+      if closeOnSelect:
         closing = "preset-press"
         hidePopover(\`\${id}-content\`)
 `,
     row: [
-      'for checked in [calendarChecked(presets.map(p => calendarFirst(p.value)))] key="checked"',
-      '  for offs in [presets.map((p, i) => datePickerPresetOff(calendarAt(checked, i), p.value.length, ok, unavailable, disabled, readOnly))] key="offs"',
-      '    row gap=8 flex-wrap="wrap" max-width="100%"',
-      '      for p, i in presets key=p.label',
-      '        button p.label id=`${id}-preset-${i}` testId=`${id}-preset-${i}` aria-pressed=(calendarFirst(p.value) == calendarAt(ok, 2)) disabled=(offs.at(i) == some(true)) press=choosePreset(calendarAt(checked, i), offs.at(i) == some(true), shown)',
+      'for checked in [calendarChecked(presets.map(p => calendarFirst(p.value)))] key="checked":',
+      '  for offs in [presets.map((p, i) => datePickerPresetOff(calendarAt(checked, i), p.value.length, ok, unavailable, disabled, readOnly))] key="offs":',
+      '    row gap=8 flex-wrap="wrap" max-width="100%":',
+      '      for p, i in presets key=p.label:',
+      '        button p.label id=`${id}-preset-${i}`',
+      '          testId=`${id}-preset-${i}`',
+      '          aria-pressed=(calendarFirst(p.value) == calendarAt(ok, 2))',
+      '          disabled=(offs.at(i) == some(true))',
+      '          press=choosePreset(calendarAt(checked, i), offs.at(i) == some(true), shown)',
     ],
   },
   PresetDateRangePicker: {
     base: 'DateRangePicker',
     after: '    value: string[]\n',
-    action: `  action choosePreset(picked: string[], off: bool, shown: string, current: string[])
-    if not off
+    action: `  action choosePreset(picked: string[], off: bool, shown: string, current: string[]):
+    if !off:
       startTyped = false
       endTyped = false
       startBad = false
@@ -51,23 +55,27 @@ const kinds = {
       anchor = ""
       hover = ""
       kept = false
-      if picked != current
+      if picked != current:
         onValueChange(picked, "preset-press")
       let to = picked.length == 0 ? shown : calendarMonthToShow(calendarFirst(picked), shown, calendarMonthCount(months), pageBy)
       month = to
       monthFor = picked
-      if to != shown
+      if to != shown:
         onMonthChange(to, "preset-press")
-      if closeOnSelect
+      if closeOnSelect:
         closing = "preset-press"
         hidePopover(\`\${id}-content\`)
 `,
     row: [
-      'for rows in [presets.map(p => calendarRangeValue(p.value))] key="rows"',
-      '  for offs in [presets.map((p, i) => dateRangePresetOff(p.value, match rows.at(i) { case some(r) => r, case none => [] }, ok, unavailable, minDays, maxDays, allowUnavailable, disabled, readOnly))] key="offs"',
-      '    row gap=8 flex-wrap="wrap" max-width="100%"',
-      '      for p, i in presets key=p.label',
-      '        button p.label id=`${id}-preset-${i}` testId=`${id}-preset-${i}` aria-pressed=((match rows.at(i) { case some(r) => r, case none => [] }) == dates) disabled=(offs.at(i) == some(true)) press=choosePreset(match rows.at(i) { case some(r) => r, case none => [] }, offs.at(i) == some(true), shown, dates)',
+      'for rows in [presets.map(p => calendarRangeValue(p.value))] key="rows":',
+      '  for offs in [presets.map((p, i) => dateRangePresetOff(p.value, match rows.at(i) { case some(r) => r, case none => [] }, ok, unavailable, minDays, maxDays, allowUnavailable, disabled, readOnly))] key="offs":',
+      '    row gap=8 flex-wrap="wrap" max-width="100%":',
+      '      for p, i in presets key=p.label:',
+      '        button p.label id=`${id}-preset-${i}`',
+      '          testId=`${id}-preset-${i}`',
+      '          aria-pressed=((match rows.at(i) { case some(r) => r, case none => [] }) == dates)',
+      '          disabled=(offs.at(i) == some(true))',
+      '          press=choosePreset(match rows.at(i) { case some(r) => r, case none => [] }, offs.at(i) == some(true), shown, dates)',
     ],
   },
 };
@@ -75,10 +83,10 @@ const kinds = {
 export function presetVariant(source, name) {
   const { base, after, action, row } = kinds[name];
   let text = component(source, base);
-  text = once(text, `component ${base}\n`, `component ${name}\n`, `${base}'s header`);
+  text = once(text, `component ${base}:\n`, `component ${name}:\n`, `${base}'s header`);
   text = once(text, after, `${after}    presets: DatePickerPreset[]\n`, `${base}'s value prop`);
   text = once(text, '  slot\n', '', `${base}'s slot`);
-  text = once(text, '  view\n', `${action}  view\n`, `${base}'s view`);
+  text = once(text, '  view:\n', `${action}  view:\n`, `${base}'s view`);
   const line = text.split('\n').find((l) => l.trim() === 'children');
   const indent = line.slice(0, line.indexOf('children'));
   return once(text, `${line}\n`, row.map((l) => indent + l).join('\n') + '\n', `${base}'s children`);

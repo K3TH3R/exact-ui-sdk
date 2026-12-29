@@ -1,5 +1,5 @@
-component AlertDialog
-  props
+component AlertDialog:
+  props:
     id: string
     title: string
     description: string
@@ -10,32 +10,40 @@ component AlertDialog
     onCancel: action
   state focused = ""
   state confirmed = false
-  action accept
+  action accept:
     confirmed = true
-  action closed
-    if confirmed
+  action closed:
+    if confirmed:
       confirmed = false
       onConfirm()
-    else
+    else:
       onCancel()
-  action track(e: FocusEvent)
+  action track(e: FocusEvent):
     focused = e.target
-  action cycle(k: string, e: KeyboardEvent)
-    if k == "Tab"
+  action cycle(k: string, e: KeyboardEvent):
+    if k == "Tab":
       preventDefault()
-      if focused == `${id}-cancel`
+      if focused == `${id}-cancel`:
         focus(`${id}-confirm`)
-      else if focused == `${id}-confirm`
+      elif focused == `${id}-confirm`:
         focus(`${id}-cancel`)
-      else if e.shiftKey
+      elif e.shiftKey:
         focus(`${id}-confirm`)
-      else
+      else:
         focus(`${id}-cancel`)
-  view
-    dialog id=id testId=id role="alertdialog" max-width="calc(100% - 32px)" aria-modal=true aria-labelledby=`${id}-title` aria-describedby=`${id}-description` focusin=track keycapture=cycle close=closed
-      text title id=`${id}-title` testId=`${id}-title` role="heading" aria-level=2 font="-exact-headline" hyphens="auto"
-      text description id=`${id}-description` testId=`${id}-description` role="paragraph" hyphens="auto"
-      button id=`${id}-cancel` commandfor=id command="close" testId=`${id}-cancel`
+  view:
+    dialog id=id testId=id role="alertdialog" max-width="calc(100% - 32px)" aria-modal=true aria-labelledby=`${id}-title` aria-describedby=`${id}-description` focusin=track keycapture=cycle close=closed:
+      text title id=`${id}-title`
+        testId=`${id}-title`
+        role="heading"
+        aria-level=2
+        font="-exact-headline"
+        hyphens="auto"
+      text description id=`${id}-description`
+        testId=`${id}-description`
+        role="paragraph"
+        hyphens="auto"
+      button id=`${id}-cancel` commandfor=id command="close" testId=`${id}-cancel`:
         text cancelLabel hyphens="auto"
-      button id=`${id}-confirm` press=accept destructive=destructive commandfor=id command="close" testId=`${id}-confirm`
+      button id=`${id}-confirm` press=accept destructive=destructive commandfor=id command="close" testId=`${id}-confirm`:
         text confirmLabel hyphens="auto"

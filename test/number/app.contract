@@ -1,30 +1,30 @@
 use NumberMove, NumberRange, clamp, decimalsOf, formatNumberText, fractionOf, isPartialNumber, maxOnGrid, parseNumberText, roundTo, snapToStep, stepBy, stepFromKey, stepValue, valueAt, wrap from "@k3th3r/exact-ui-sdk/number"
 
-fn shown(n: option<number>): string = match n { case some(v) => `${v}`, case none => "null" }
-fn cell(cells: string[], at: number): string = match cells.at(at) { case some(c) => c, case none => "" }
-fn figure(text: string): number = match parseNumber(text) { case some(n) => n, case none => 0 }
-fn bound(text: string): option<number> = text == "" ? none : parseNumber(text)
-fn moved(m: NumberMove): string = m.kind == "bound" ? `bound ${m.bound}` : m.kind == "step" ? `step ${m.direction} ${m.size}` : "none"
-fn rangeOf(lo: option<number>, hi: option<number>, step: number, largeStep: number, smallStep: number): NumberRange = NumberRange(min=lo, max=hi, step=step, largeStep=largeStep, smallStep=smallStep)
-fn keyed(key: string, shift: bool, alt: bool): NumberMove = stepFromKey(key, shift, alt, false, "horizontal", "ltr", "all")
-fn slider(key: string, value: number, shift: bool): string = shown(stepBy(value, keyed(key, shift, false), rangeOf(some(0), some(100), 5, 20, 0)))
-fn step2(v: number, d: number, lo: number, hi: number, s: number): number = stepValue(stepValue(v, d, some(lo), some(hi), s), d, some(lo), some(hi), s)
-fn step4(v: number, d: number, lo: number, hi: number, s: number): number = step2(step2(v, d, lo, hi, s), d, lo, hi, s)
-fn step10(v: number, d: number, lo: number, hi: number, s: number): number = step2(step4(step4(v, d, lo, hi, s), d, lo, hi, s), d, lo, hi, s)
-fn step40(v: number, d: number, lo: number, hi: number, s: number): number = step10(step10(step10(step10(v, d, lo, hi, s), d, lo, hi, s), d, lo, hi, s), d, lo, hi, s)
-fn corpusAnswer(c: string[]): string = cell(c, 0) == "parse" ? shown(parseNumberText(cell(c, 2), cell(c, 3))) : cell(c, 0) == "partial" ? `${isPartialNumber(cell(c, 2), cell(c, 3), cell(c, 4) == "true")}` : cell(c, 0) == "format" ? formatNumberText(some(figure(cell(c, 2))), cell(c, 3), figure(cell(c, 4))) : corpusSteps(c)
-fn corpusSteps(c: string[]): string = cell(c, 0) == "decimals" ? `${decimalsOf(figure(cell(c, 2)))}` : cell(c, 0) == "round" ? `${roundTo(figure(cell(c, 2)), figure(cell(c, 3)))}` : cell(c, 0) == "snap" ? `${snapToStep(figure(cell(c, 2)), bound(cell(c, 3)), bound(cell(c, 4)), figure(cell(c, 5)))}` : cell(c, 0) == "step" ? `${stepValue(figure(cell(c, 2)), figure(cell(c, 3)), bound(cell(c, 4)), bound(cell(c, 5)), figure(cell(c, 6)))}` : corpusMoves(c)
-fn corpusMoves(c: string[]): string = cell(c, 0) == "top" ? shown(maxOnGrid(bound(cell(c, 2)), bound(cell(c, 3)), figure(cell(c, 4)))) : cell(c, 0) == "wrap" ? `${wrap(figure(cell(c, 2)), figure(cell(c, 3)), figure(cell(c, 4)))}` : cell(c, 0) == "by" ? shown(stepBy(figure(cell(c, 2)), NumberMove(kind=cell(c, 3), direction=figure(cell(c, 4)), size=cell(c, 5), bound=cell(c, 6)), rangeOf(bound(cell(c, 7)), bound(cell(c, 8)), figure(cell(c, 9)), figure(cell(c, 10)), figure(cell(c, 11))))) : cell(c, 0) == "fraction" ? `${fractionOf(figure(cell(c, 2)), figure(cell(c, 3)), figure(cell(c, 4)))}` : cell(c, 0) == "at" ? `${valueAt(figure(cell(c, 2)), figure(cell(c, 3)), figure(cell(c, 4)))}` : cell(c, 0) == "key" ? moved(stepFromKey(cell(c, 2), cell(c, 3) == "true", cell(c, 4) == "true", cell(c, 5) == "true", cell(c, 6), cell(c, 7), cell(c, 8))) : "unknown"
+fn shown(n: number?) -> string = match n { case some(v) => `${v}`, case none => "null" }
+fn cell(cells: string[], at: number) -> string = match cells.at(at) { case some(c) => c, case none => "" }
+fn figure(text: string) -> number = match parseNumber(text) { case some(n) => n, case none => 0 }
+fn bound(text: string) -> number? = text == "" ? none : parseNumber(text)
+fn moved(m: NumberMove) -> string = m.kind == "bound" ? `bound ${m.bound}` : m.kind == "step" ? `step ${m.direction} ${m.size}` : "none"
+fn rangeOf(lo: number?, hi: number?, step: number, largeStep: number, smallStep: number) -> NumberRange = NumberRange(min=lo, max=hi, step=step, largeStep=largeStep, smallStep=smallStep)
+fn keyed(key: string, shift: bool, alt: bool) -> NumberMove = stepFromKey(key, shift, alt, false, "horizontal", "ltr", "all")
+fn slider(key: string, value: number, shift: bool) -> string = shown(stepBy(value, keyed(key, shift, false), rangeOf(some(0), some(100), 5, 20, 0)))
+fn step2(v: number, d: number, lo: number, hi: number, s: number) -> number = stepValue(stepValue(v, d, some(lo), some(hi), s), d, some(lo), some(hi), s)
+fn step4(v: number, d: number, lo: number, hi: number, s: number) -> number = step2(step2(v, d, lo, hi, s), d, lo, hi, s)
+fn step10(v: number, d: number, lo: number, hi: number, s: number) -> number = step2(step4(step4(v, d, lo, hi, s), d, lo, hi, s), d, lo, hi, s)
+fn step40(v: number, d: number, lo: number, hi: number, s: number) -> number = step10(step10(step10(step10(v, d, lo, hi, s), d, lo, hi, s), d, lo, hi, s), d, lo, hi, s)
+fn corpusAnswer(c: string[]) -> string = cell(c, 0) == "parse" ? shown(parseNumberText(cell(c, 2), cell(c, 3))) : cell(c, 0) == "partial" ? `${isPartialNumber(cell(c, 2), cell(c, 3), cell(c, 4) == "true")}` : cell(c, 0) == "format" ? formatNumberText(some(figure(cell(c, 2))), cell(c, 3), figure(cell(c, 4))) : corpusSteps(c)
+fn corpusSteps(c: string[]) -> string = cell(c, 0) == "decimals" ? `${decimalsOf(figure(cell(c, 2)))}` : cell(c, 0) == "round" ? `${roundTo(figure(cell(c, 2)), figure(cell(c, 3)))}` : cell(c, 0) == "snap" ? `${snapToStep(figure(cell(c, 2)), bound(cell(c, 3)), bound(cell(c, 4)), figure(cell(c, 5)))}` : cell(c, 0) == "step" ? `${stepValue(figure(cell(c, 2)), figure(cell(c, 3)), bound(cell(c, 4)), bound(cell(c, 5)), figure(cell(c, 6)))}` : corpusMoves(c)
+fn corpusMoves(c: string[]) -> string = cell(c, 0) == "top" ? shown(maxOnGrid(bound(cell(c, 2)), bound(cell(c, 3)), figure(cell(c, 4)))) : cell(c, 0) == "wrap" ? `${wrap(figure(cell(c, 2)), figure(cell(c, 3)), figure(cell(c, 4)))}` : cell(c, 0) == "by" ? shown(stepBy(figure(cell(c, 2)), NumberMove(kind=cell(c, 3), direction=figure(cell(c, 4)), size=cell(c, 5), bound=cell(c, 6)), rangeOf(bound(cell(c, 7)), bound(cell(c, 8)), figure(cell(c, 9)), figure(cell(c, 10)), figure(cell(c, 11))))) : cell(c, 0) == "fraction" ? `${fractionOf(figure(cell(c, 2)), figure(cell(c, 3)), figure(cell(c, 4)))}` : cell(c, 0) == "at" ? `${valueAt(figure(cell(c, 2)), figure(cell(c, 3)), figure(cell(c, 4)))}` : cell(c, 0) == "key" ? moved(stepFromKey(cell(c, 2), cell(c, 3) == "true", cell(c, 4) == "true", cell(c, 5) == "true", cell(c, 6), cell(c, 7), cell(c, 8))) : "unknown"
 
-component Fixture
+component Fixture:
   state page = "all"
-  action showPage(name: string)
+  action showPage(name: string):
     page = name
-  action locale(tag: string)
+  action locale(tag: string):
     setLocale(tag)
-  view
-    column testId="page-root"
-      row gap=4 flex-wrap="wrap"
+  view:
+    column testId="page-root":
+      row gap=4 flex-wrap="wrap":
         button "English" testId="locale-en" press=locale("")
         button "Deutsch" testId="locale-de" press=locale("de")
         button "Français" testId="locale-fr" press=locale("fr")
@@ -32,17 +32,17 @@ component Fixture
         button "Österreichisches Deutsch" testId="locale-de-AT" press=locale("de-AT")
         button "العربية" testId="locale-ar-EG" press=locale("ar-EG")
         button "فارسی" testId="locale-fa" press=locale("fa")
-      if page == "number"
+      if page == "number":
         ExamplesPage()
-      else if page == "number-corpus"
+      elif page == "number-corpus":
         CorpusPage()
-      else
+      else:
         button "Number examples page" testId="page-number" press=showPage("number")
         button "Number corpus page" testId="page-number-corpus" press=showPage("number-corpus")
 
-component ExamplesPage
-  view
-    column gap=4 align-items="flex-start"
+component ExamplesPage:
+  view:
+    column gap=4 align-items="flex-start":
       text `${decimalsOf(1)} ${decimalsOf(0.25)} ${decimalsOf(0.0000001)} ${decimalsOf(0.00000015)}` testId="number-decimals"
       text `${shown(maxOnGrid(some(0), some(100), 3))} ${snapToStep(100, some(0), some(100), 3)}` testId="number-top"
       text `${stepValue(1.5, 1, some(0), some(10), 1)} ${stepValue(1.5, 0 - 1, some(0), some(10), 1)} ${stepValue(2, 1, some(0), some(10), 1)} ${stepValue(10, 1, some(0), some(10), 1)}` testId="number-step-up"
@@ -72,19 +72,26 @@ component ExamplesPage
       text `${slider("ArrowRight", 50, false)} ${slider("ArrowRight", 50, true)} ${slider("End", 50, false)} ${slider("Tab", 50, false)}` testId="number-key-slider"
       text `${moved(stepFromKey("ArrowUp", false, false, false, "horizontal", "ltr", "horizontal"))}|${moved(stepFromKey("ArrowDown", false, false, false, "horizontal", "ltr", "horizontal"))}|${moved(stepFromKey("ArrowRight", false, false, false, "horizontal", "ltr", "horizontal"))}|${moved(stepFromKey("ArrowRight", false, false, false, "horizontal", "rtl", "horizontal"))}` testId="number-key-horizontal"
 
-component CorpusPage
+component CorpusPage:
   state corpus = ""
-  action edited(value: string)
+  action edited(value: string):
     corpus = value
-  view
-    column gap=4
-      textarea id="number-corpus" testId="number-corpus" aria-label="Number corpus" value=corpus input=edited width="100%" min-width=0 box-sizing="border-box"
-      for line, i in corpus.split("\n").filter(l => l != "") key=i
+  view:
+    column gap=4:
+      textarea id="number-corpus"
+        testId="number-corpus"
+        aria-label="Number corpus"
+        value=corpus
+        input=edited
+        width="100%"
+        min-width=0
+        box-sizing="border-box"
+      for line, i in corpus.split("\n").filter(l => l != "") key=i:
         CorpusRow(id=`corpus-${i}`, cells=line.split(";"))
 
-component CorpusRow
-  props
+component CorpusRow:
+  props:
     id: string
     cells: string[]
-  view
+  view:
     text corpusAnswer(cells) testId=id aria-hidden=true

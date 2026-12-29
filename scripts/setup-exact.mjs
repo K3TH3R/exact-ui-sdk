@@ -22,14 +22,23 @@ const tryRun = (cmd, args, cwd) => {
   }
 };
 
-mkdirSync(dirname(target), { recursive: true });
+mkdirSync(target, { recursive: true });
 if (!existsSync(join(target, '.git'))) {
-  run('git', ['clone', '--filter=blob:none', '--no-checkout', repoUrl, target], root);
+  run('git', ['init'], target);
+  run('git', ['remote', 'add', 'origin', repoUrl], target);
 }
-if (!tryRun('git', ['fetch', 'origin', commit], target)) {
-  run('git', ['fetch', 'origin', 'exact2-release'], target);
+if (!tryRun('git', ['fetch', '--depth=1', 'origin', commit], target)) {
+  run('git', ['fetch', 'origin', 'main'], target);
 }
-run('git', ['checkout', '--detach', commit], target);
+run('git', ['checkout', '--force', '--detach', commit], target);
 run('bun', ['install', '--frozen-lockfile'], target);
-console.log(`Exact checkout ready at ${target} (${commit.slice(0, 9)})`);
+const exactBin = join(target, 'target', 'debug', 'exact');
+if (!existsSync(exactBin) || process.env.EXACT_REBUILD === '1') {
+  execFileSync('cargo', ['build', '--bin', 'exact'], {
+    cwd: target,
+    stdio: 'inherit',
+    env: { ...process.env, CARGO_NET_GIT_FETCH_WITH_CLI: 'true' },
+  });
+}
+console.log(`Exact 3 checkout ready at ${target} (${commit.slice(0, 9)})`);
 console.log(`Run tests with: EXACT=${target} bun test-web.mjs --fixture test/button`);

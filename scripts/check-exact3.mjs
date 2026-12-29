@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const bin =
   process.env.EXACT3_BIN ||
-  join(root, '.exact', 'checkout-v3', 'target', 'debug', 'exact');
+  join(root, '.exact', 'checkout', 'target', 'debug', 'exact');
 const jsonOut = process.argv.includes('--json');
 const scanFixtures = process.argv.includes('--fixtures');
 
@@ -68,6 +68,7 @@ if (scanFixtures) {
         JSON.stringify({
           name: 'Controls',
           app: { id: 'dev.example.controls', name: 'Controls' },
+          web_mounted_references: true,
           host: { web: {} },
           ...extra,
         }),
@@ -79,14 +80,23 @@ if (scanFixtures) {
         });
         passedApps.push(app);
       } catch (err) {
-        failedApps.push(app);
         let msgs = [];
+        let detailed = [];
         try {
           const env = JSON.parse(String(err.stdout || '{}'));
-          msgs = (env.findings || []).map((f) => String(f.message || '').split(';')[0].slice(0, 100));
+          detailed = (env.findings || []).map((f) => ({
+            code: f.code,
+            file: f.file,
+            line: f.line,
+            message: String(f.message || ''),
+          }));
+          msgs = detailed.map((f) => f.message.split(';')[0].slice(0, 100));
         } catch {
-          msgs = [String(err.stdout || err.stderr || err.message).slice(0, 100)];
+          const raw = String(err.stdout || err.stderr || err.message).slice(0, 200);
+          msgs = [raw.slice(0, 100)];
+          detailed = [{ message: raw }];
         }
+        failedApps.push({ fixture: app, findings: detailed });
         for (const msg of new Set(msgs.filter(Boolean))) {
           reasonCounts.set(msg, (reasonCounts.get(msg) ?? 0) + 1);
         }
@@ -101,6 +111,7 @@ if (scanFixtures) {
     passed: passedApps.length,
     failed: failedApps.length,
     passedFixtures: passedApps,
+    failedFixtures: failedApps,
     topReasons: Object.fromEntries([...reasonCounts.entries()].sort((a, b) => b[1] - a[1])),
   };
   if (jsonOut) {

@@ -1,7 +1,7 @@
-fn inputClearOnEscape(k: string, value: string, disabled: bool, readOnly: bool, composing: bool): bool = k == "Escape" and not composing and value != "" and not disabled and not readOnly
+fn inputClearOnEscape(k: string, value: string, disabled: bool, readOnly: bool, composing: bool) -> bool = k == "Escape" && !composing && value != "" && !disabled && !readOnly
 
-component Input
-  props
+component Input:
+  props:
     id: string
     value: string
     type: string
@@ -14,13 +14,24 @@ component Input
     readOnly: bool
     onInput: action
     onSubmit: action
-  view
-    input id=id testId=id type=type value=value input=onInput submit=onSubmit min-width=0
-      inputmode=inputMode autocomplete=autocomplete disabled=disabled readonly=readOnly
-      aria-labelledby=labelledBy aria-describedby=describedBy aria-invalid=invalid
+  view:
+    input id=id
+      testId=id
+      type=type
+      value=value
+      input=onInput
+      submit=onSubmit
+      min-width=0
+      inputmode=inputMode
+      autocomplete=autocomplete
+      disabled=disabled
+      readonly=readOnly
+      aria-labelledby=labelledBy
+      aria-describedby=describedBy
+      aria-invalid=invalid
 
-component InputClear
-  props
+component InputClear:
+  props:
     id: string
     control: string
     value: string
@@ -28,16 +39,16 @@ component InputClear
     disabled: bool
     readOnly: bool
     onClear: action
-  action clear
+  action clear:
     onClear()
     focus(control)
-  view
-    if value != "" and not disabled and not readOnly
-      button id=id testId=id press=clear aria-label=label
+  view:
+    if value != "" && !disabled && !readOnly:
+      button id=id testId=id press=clear aria-label=label:
         text "×" aria-hidden=true
 
-component InputGroup
-  props
+component InputGroup:
+  props:
     id: string
     value: string
     type: string
@@ -52,18 +63,38 @@ component InputGroup
     onInput: action
     onSubmit: action
     onClear: action
-  action cleared
-    if not disabled and not readOnly and value != ""
+  action cleared:
+    if !disabled && !readOnly && value != "":
       onClear()
       focus(id)
-  action keyed(k: string, e: KeyboardEvent)
-    if clearLabel != "" and inputClearOnEscape(k, value, disabled, readOnly, e.isComposing)
+  action keyed(k: string, e: KeyboardEvent):
+    if clearLabel != "" && inputClearOnEscape(k, value, disabled, readOnly, e.isComposing):
       preventDefault()
       cleared()
-  view
-    row id=`${id}-group` testId=`${id}-group` align-items="center" gap=4
-      input id=id testId=id type=type value=value input=onInput submit=onSubmit key=keyed min-width=0
-        inputmode=inputMode autocomplete=autocomplete disabled=disabled readonly=readOnly
-        aria-labelledby=labelledBy aria-describedby=describedBy aria-invalid=invalid
-      if clearLabel != ""
-        InputClear(id=`${id}-clear`, control=id, value=value, label=clearLabel, disabled=disabled, readOnly=readOnly, onClear=onClear)
+  view:
+    row id=`${id}-group` testId=`${id}-group` align-items="center" gap=4:
+      input id=id
+        testId=id
+        type=type
+        value=value
+        input=onInput
+        submit=onSubmit
+        keydown=keyed
+        min-width=0
+        inputmode=inputMode
+        autocomplete=autocomplete
+        disabled=disabled
+        readonly=readOnly
+        aria-labelledby=labelledBy
+        aria-describedby=describedBy
+        aria-invalid=invalid
+      if clearLabel != "":
+        InputClear(
+          id=`${id}-clear`,
+          control=id,
+          value=value,
+          label=clearLabel,
+          disabled=disabled,
+          readOnly=readOnly,
+          onClear=onClear
+        )
