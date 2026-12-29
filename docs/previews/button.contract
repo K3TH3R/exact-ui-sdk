@@ -1,23 +1,24 @@
 use Button from "@k3th3r/exact-ui-sdk/button"
 
-component Preview
+component Preview:
   state pending = false
   state clicks = 0
   state status = "Click a button to test press and pending states."
-  action submit
+  action submit:
     pending = true
     status = "Submitting…"
-  action settle
+  action settle:
+    let next = clicks + 1
     pending = false
-    clicks = clicks + 1
-    status = `Saved (${clicks})`
-  action upload
+    clicks = next
+    status = `Saved (${next})`
+  action upload:
     status = "Triggered icon action"
-  task submitting when pending
+  task submitting when pending:
     after(900, settle)
-  view
-    column gap=14 align-items="center" max-width="34rem" margin-inline="auto"
-      row gap=8 align-items="center" justify-content="center" flex-wrap="wrap"
+  view:
+    column gap=14 align-items="center" max-width="34rem" margin-inline="auto":
+      row gap=8 align-items="center" justify-content="center" flex-wrap="wrap":
         Button(id="primary-action", label=(pending ? "Saving…" : "Button"), icon="", command="", commandfor="", disabled=false, pending=pending, onPress=submit)
         Button(id="icon-action", label="Upload", icon="symbol:arrow.up", command="", commandfor="", disabled=false, pending=false, onPress=upload)
       text status role="status" color="-exact-secondary-label" font-size=13

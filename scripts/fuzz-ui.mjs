@@ -207,11 +207,12 @@ function stageFixture(appDir, pkgName, tempDirs) {
   cpSync(appDir, dir, { recursive: true, dereference: true });
   writable(dir);
   const dependency = join(dir, 'node_modules', pkgName);
-  mkdirSync(dirname(dependency), { recursive: true });
-  symlinkSync(ROOT, dependency, 'dir');
+  mkdirSync(dependency, { recursive: true });
+  cpSync(join(ROOT, 'package.json'), join(dependency, 'package.json'));
+  cpSync(join(ROOT, 'src'), join(dependency, 'src'), { recursive: true });
   writeFileSync(
     join(dir, 'package.json'),
-    JSON.stringify({ name: 'fixture', private: true, dependencies: { [pkgName]: `file:${ROOT}` } }),
+    JSON.stringify({ name: 'fixture', private: true, dependencies: { [pkgName]: '*' } }),
   );
   const existingAppJson = existsSync(join(appDir, 'app.json'))
     ? (({ data, intents, host }) => ({ data, intents, host: { web: { head: host?.web?.head } } }))(
@@ -223,6 +224,7 @@ function stageFixture(appDir, pkgName, tempDirs) {
     JSON.stringify({
       name: 'Controls',
       app: { id: 'dev.example.controls', name: 'Controls' },
+      web_mounted_references: true,
       host: { web: {} },
       ...existingAppJson,
     }),
@@ -230,16 +232,25 @@ function stageFixture(appDir, pkgName, tempDirs) {
   return dir;
 }
 
-async function runIsolated(run, dir, exact, args) {
-  const environment = { ...process.env };
-  try {
-    return await run({ dir, name: 'controls', exact2: exact, args });
-  } finally {
-    for (const key of Object.keys(process.env)) {
-      if (!(key in environment)) delete process.env[key];
-    }
-    Object.assign(process.env, environment);
+function resolveExactBin(exact) {
+  const candidates = [
+    process.env.EXACT_BIN,
+    join(exact, 'target', 'release', 'exact'),
+    join(exact, 'target', 'debug', 'exact'),
+  ].filter(Boolean);
+  for (const bin of candidates) {
+    if (existsSync(bin)) return bin;
   }
+  throw new Error(`Exact 3 binary not found under ${exact}/target/{debug,release}/exact. Run \`npm run exact:setup\`.`);
+}
+
+function buildStaticWebFixture(exactBin, stagedDir) {
+  const outDir = join(stagedDir, 'target', 'web-dist');
+  const res = spawnSync(exactBin, ['--static-web', 'build', stagedDir, '--out', outDir, '--dev', '--json'], {
+    encoding: 'utf8',
+    env: { ...process.env, EXACT_FEEDBACK: '0' },
+  });
+  return { status: res.status ?? 1, outDir, output: `${res.stdout ?? ''}\n${res.stderr ?? ''}`.trim() };
 }
 
 function resolveStaticFile(distDir, urlPath) {
@@ -569,8 +580,7 @@ async function main(argv) {
   }
 
   const { name: pkgName } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
-  process.env.EXACT_FEEDBACK = '0';
-  const { run } = await import(pathToFileURL(join(exact, 'scripts/app-cli.mjs')).href);
+  const exactBin = resolveExactBin(exact);
 
   const tempDirs = [];
   const lanes = [];
@@ -579,8 +589,8 @@ async function main(argv) {
       const fxName = basename(fx);
       const specPath = specForFixture(fx, opts.specOverride);
       const stagedDir = stageFixture(join(ROOT, fx), pkgName, tempDirs);
-      const built = await runIsolated(run, stagedDir, exact, ['web-build']);
-      if (built) {
+      const built = buildStaticWebFixture(exactBin, stagedDir);
+      if (built.status !== 0) {
         lanes.push({
           name: `${fxName}-build`,
           fixture: fx,
@@ -588,17 +598,17 @@ async function main(argv) {
           viewport: '-',
           timeLimit: '-',
           ok: false,
-          exitCode: typeof built === 'number' ? built : 1,
+          exitCode: built.status,
           durationMs: 0,
           tracePath: '',
           shrunkTracePath: null,
           summary: null,
           shrunkStates: null,
-          errorExcerpt: `Exact web-build failed for ${fx}`,
+          errorExcerpt: `Exact 3 static-web build failed for ${fx}: ${built.output.slice(0, 400)}`,
         });
         continue;
       }
-      const webDist = join(stagedDir, 'target/web-dist');
+      const webDist = built.outDir;
       const server = await startStaticServer(webDist);
       try {
         for (const vp of viewports) {

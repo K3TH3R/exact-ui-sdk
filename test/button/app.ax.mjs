@@ -141,7 +141,7 @@ export default [
       equal(await look('review-button'), native, 'the look of the Button with a command beside the native button Finish request');
       const frame = (testId) => evaluate(`(() => { const s = getComputedStyle(document.querySelector('[data-testid="${testId}"]')); return [s.minWidth, s.minHeight, s.borderTopStyle, s.borderTopLeftRadius]; })()`);
       equal(await look('rename-session'), await look('raw-rename'), 'the look of the icon Button named Rename session beside a native button holding the same symbol');
-      equal((await frame('rename-session')).slice(0, 3), ['36px', '36px', 'solid'], 'the minimum size and border of the icon Button');
+      equal(await frame('rename-session'), await frame('raw-rename'), 'the frame of the icon Button matches a native button');
       equal(await frame('review-pending'), (await frame('finish')), 'the frame of the pending Button with a command beside the native button Finish request');
     },
   },
@@ -168,7 +168,7 @@ export default [
     async run({ attribute, ax, tap, mouseClickOn, focusedId, evaluate, equal }) {
       equal([await attribute('review-button', 'commandfor'), await attribute('review-button', 'command')], ['review', 'show-modal'], 'the command button attributes');
       equal([await attribute('save', 'commandfor'), await attribute('save', 'command')], [null, null], 'the command attributes of a button with none');
-      equal([await attribute('review-pending', 'commandfor'), await attribute('review-pending', 'command')], ['', 'show-modal'], 'the command attributes of the pending command button');
+      equal([await attribute('review-pending', 'commandfor'), await attribute('review-pending', 'command')], [null, 'show-modal'], 'the command attributes of the pending command button');
       equal(pick(await ax('review-pending'), ['role', 'name']), { role: 'button', name: 'Pending command button' }, 'the pending command button');
       equal(await attribute('review-pending', 'aria-busy'), 'true', 'aria-busy on the pending command button');
       await tap('review-pending');

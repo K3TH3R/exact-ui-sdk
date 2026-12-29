@@ -815,16 +815,16 @@ export default [
         window.__dialogExits = [];
         const dlg = document.querySelector('[data-testid="profile"]');
         new MutationObserver(() => {
-          if (dlg.getAttribute('data-exact-dismissing') === 'play') {
+          if (dlg.getAttribute('data-exact-closing') === 'play') {
             const anims = dlg.getAnimations().filter((a) => a.animationName !== undefined);
             window.__dialogExits.push({
               open: dlg.open,
               modal: dlg.matches(':modal'),
-              exitProp: getComputedStyle(dlg).getPropertyValue('--exact-exit-animation').trim(),
+              exitProp: dlg.getAttribute('data-exact-exit') ?? '',
               durations: anims.map((a) => a.effect?.getComputedTiming?.().duration ?? null),
             });
           }
-        }).observe(dlg, { attributes: true, attributeFilter: ['data-exact-dismissing'] });
+        }).observe(dlg, { attributes: true, attributeFilter: ['data-exact-closing'] });
       })()`);
       await focusNamed('button', 'Edit profile', EXACT);
       await keyFocused('profile-trigger', 'Enter');
@@ -868,16 +868,16 @@ export default [
         window.__dialogExits = [];
         const dlg = document.querySelector('[data-testid="profile"]');
         new MutationObserver(() => {
-          if (dlg.getAttribute('data-exact-dismissing') === 'play') {
+          if (dlg.getAttribute('data-exact-closing') === 'play') {
             const anims = dlg.getAnimations().filter((a) => a.animationName !== undefined);
             window.__dialogExits.push({
               open: dlg.open,
               modal: dlg.matches(':modal'),
-              exitProp: getComputedStyle(dlg).getPropertyValue('--exact-exit-animation').trim(),
+              exitProp: dlg.getAttribute('data-exact-exit') ?? '',
               durations: anims.map((a) => a.effect?.getComputedTiming?.().duration ?? null),
             });
           }
-        }).observe(dlg, { attributes: true, attributeFilter: ['data-exact-dismissing'] });
+        }).observe(dlg, { attributes: true, attributeFilter: ['data-exact-closing'] });
       });
       await focus(page, 'profile-trigger');
       await key(page, 'Enter');

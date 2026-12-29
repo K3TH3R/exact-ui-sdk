@@ -5,48 +5,51 @@ use Input from "@k3th3r/exact-ui-sdk/input"
 use OTPInput from "@k3th3r/exact-ui-sdk/otp-input"
 use RadioGroup, RadioOption from "@k3th3r/exact-ui-sdk/radio"
 
-component Fixture
+component Fixture:
   state lastAction = ""
   state page = "all"
-  action report(text: string)
+  action report(text: string):
     lastAction = text
-  action showPage(name: string)
+  action showPage(name: string):
     page = name
-  view
-    column testId="page-root"
-      if page == "dialog"
+  view:
+    column testId="page-root":
+      if page == "dialog":
         DialogPage(onReport=report, nested=false, outside=true, radios=false)
-      else if page == "dialog-radios"
+      elif page == "dialog-radios":
         DialogPage(onReport=report, nested=false, outside=true, radios=true)
-      else if page == "dialog-nested"
+      elif page == "dialog-nested":
         DialogPage(onReport=report, nested=true, outside=true, radios=false)
-      else if page == "dialog-outside"
+      elif page == "dialog-outside":
         DialogPage(onReport=report, nested=false, outside=false, radios=false)
-      else if page == "dialog-rtl"
-        column direction="rtl"
+      elif page == "dialog-rtl":
+        column direction="rtl":
           DialogPage(onReport=report, nested=false, outside=true, radios=false)
-      else if page == "dialog-traps"
+      elif page == "dialog-traps":
         DialogTrapsPage()
-      else if page == "dialog-verify"
+      elif page == "dialog-verify":
         VerifyDialogPage()
-      else if page == "dialog-nonmodal"
+      elif page == "dialog-nonmodal":
         NonModalDialogPage(onReport=report)
-      else if page == "dialog-managed"
+      elif page == "dialog-managed":
         ManagedDialogPage(onReport=report)
-      else
+      else:
         button "Dialog page" testId="page-dialog" press=showPage("dialog")
         button "Dialog page with radios" testId="page-dialog-radios" press=showPage("dialog-radios")
         button "Nested dialog page" testId="page-dialog-nested" press=showPage("dialog-nested")
-        button "Dialog page without outside presses" testId="page-dialog-outside" press=showPage("dialog-outside")
+        button "Dialog page without outside presses" testId="page-dialog-outside"
+          press=showPage("dialog-outside")
         button "Right-to-left dialog page" testId="page-dialog-rtl" press=showPage("dialog-rtl")
         button "Verify dialog page" testId="page-dialog-verify" press=showPage("dialog-verify")
         button "Dialog traps page" testId="page-dialog-traps" press=showPage("dialog-traps")
-        button "Non-modal dialog page" testId="page-dialog-nonmodal" press=showPage("dialog-nonmodal")
-        button "Managed focus dialog page" testId="page-dialog-managed" press=showPage("dialog-managed")
+        button "Non-modal dialog page" testId="page-dialog-nonmodal"
+          press=showPage("dialog-nonmodal")
+        button "Managed focus dialog page" testId="page-dialog-managed"
+          press=showPage("dialog-managed")
       text lastAction testId="last-action" role="status" aria-label="Last action"
 
-component DialogPage
-  props
+component DialogPage:
+  props:
     onReport: action
     nested: bool
     outside: bool
@@ -55,41 +58,82 @@ component DialogPage
   state speed = "standard"
   state closes = 0
   state nestedCloses = 0
-  action edit(value: string)
+  action edit(value: string):
     name = value
-  action pickSpeed(next: string)
+  action pickSpeed(next: string):
     speed = next
-  action closed
+  action closed:
     closes = closes + 1
-  action nestedClosed
+  action nestedClosed:
     nestedCloses = nestedCloses + 1
-  action fromCode
+  action fromCode:
     showModal("profile")
-  action nothing
+  action nothing:
     name = name
-  view
-    column
+  view:
+    column:
       button "Before" testId="dialog-before"
       DialogTrigger(id="profile-trigger", dialog="profile", label="Edit profile")
-      Dialog(id="profile", title="Profile settings", description="Make changes to your profile.", closeOnOutsidePress=outside, onClose=closed)
-        Field(id="profile-name", label="Display name", hint="", error="", value=name, autocomplete="off", inputMode="text", onInput=edit, onSubmit=nothing)
-        row flex-wrap="wrap" gap=8
+      Dialog(
+        id="profile",
+        title="Profile settings",
+        description="Make changes to your profile.",
+        closeOnOutsidePress=outside,
+        onClose=closed
+      ):
+        Field(
+          id="profile-name",
+          label="Display name",
+          hint="",
+          error="",
+          value=name,
+          autocomplete="off",
+          inputMode="text",
+          onInput=edit,
+          onSubmit=nothing
+        )
+        row flex-wrap="wrap" gap=8:
           button "Save" id="profile-save" testId="profile-save" press=onReport("save")
           DialogClose(id="profile-close", dialog="profile", label="Close")
-        if nested
+        if nested:
           DialogTrigger(id="advanced-trigger", dialog="advanced", label="Advanced")
-          Dialog(id="advanced", title="Advanced settings", description="", closeOnOutsidePress=outside, onClose=nestedClosed)
+          Dialog(
+            id="advanced",
+            title="Advanced settings",
+            description="",
+            closeOnOutsidePress=outside,
+            onClose=nestedClosed
+          ):
             DialogClose(id="advanced-done", dialog="advanced", label="Done")
-        if radios
-          RadioGroup(id="profile-speed", label="Speed", hint="", value=speed, options=[RadioOption(value="standard", label="Standard", description="", disabled=false), RadioOption(value="express", label="Express", description="", disabled=false)], disabled=false, onChange=pickSpeed)
-      button "Delete project" testId="dialog-project-trigger" commandfor="dialog-project" command="show-modal"
-      AlertDialog(id="dialog-project", title="Delete project?", description="This permanently deletes the project and its files.", confirmLabel="Delete", cancelLabel="Cancel", destructive=true, onConfirm=onReport("delete"), onCancel=nothing)
+        if radios:
+          RadioGroup(
+            id="profile-speed",
+            label="Speed",
+            hint="",
+            value=speed,
+            options=[RadioOption(value="standard", label="Standard", description="", disabled=false), RadioOption(value="express", label="Express", description="", disabled=false)],
+            disabled=false,
+            onChange=pickSpeed
+          )
+      button "Delete project" testId="dialog-project-trigger"
+        commandfor="dialog-project"
+        command="show-modal"
+      AlertDialog(
+        id="dialog-project",
+        title="Delete project?",
+        description="This permanently deletes the project and its files.",
+        confirmLabel="Delete",
+        cancelLabel="Cancel",
+        destructive=true,
+        onConfirm=onReport("delete"),
+        onCancel=nothing
+      )
       button "After" testId="dialog-after"
       button "Open with controller" testId="dialog-from-code" press=fromCode
       text `${closes}` testId="dialog-closes"
       text `${nestedCloses}` testId="dialog-nested-closes"
 
-component DialogTrapsPage
+component DialogTrapsPage:
   state speed = "express"
   state code = ""
   state locked = false
@@ -97,87 +141,168 @@ component DialogTrapsPage
   state held = false
   state finished = false
   state gone = false
-  action goAway
+  action goAway:
     gone = true
-  action pickSpeed(next: string)
+  action pickSpeed(next: string):
     speed = next
-  action edit(value: string)
+  action edit(value: string):
     code = value
-  action lock
-    locked = not locked
-  action remove
+  action lock:
+    locked = !locked
+  action remove:
     removed = true
-  action hold
+  action hold:
     held = true
-  action finish
+  action finish:
     finished = true
-  action nothing
+  action nothing:
     code = code
-  view
-    column
+  view:
+    column:
       button "Before" testId="traps-before"
       DialogTrigger(id="speed-trigger", dialog="speed", label="Choose speed")
-      Dialog(id="speed", title="Shipping speed", description="", closeOnOutsidePress=true, onClose=nothing)
-        RadioGroup(id="speed-choice", label="Speed", hint="", value=speed, options=[RadioOption(value="standard", label="Standard", description="", disabled=false), RadioOption(value="express", label="Express", description="", disabled=false)], disabled=false, onChange=pickSpeed)
+      Dialog(
+        id="speed",
+        title="Shipping speed",
+        description="",
+        closeOnOutsidePress=true,
+        onClose=nothing
+      ):
+        RadioGroup(
+          id="speed-choice",
+          label="Speed",
+          hint="",
+          value=speed,
+          options=[RadioOption(value="standard", label="Standard", description="", disabled=false), RadioOption(value="express", label="Express", description="", disabled=false)],
+          disabled=false,
+          onChange=pickSpeed
+        )
         DialogClose(id="speed-close", dialog="speed", label="Close")
       DialogTrigger(id="lock-trigger", dialog="lock", label="Enter code")
-      Dialog(id="lock", title="Code", description="", closeOnOutsidePress=true, onClose=nothing)
-        if not removed
-          Input(id="lock-code", value=code, type="text", autocomplete="off", inputMode="text", labelledBy="lock-title", describedBy="", invalid=false, disabled=locked, readOnly=false, onInput=edit, onSubmit=nothing)
+      Dialog(id="lock", title="Code", description="", closeOnOutsidePress=true, onClose=nothing):
+        if !removed:
+          Input(
+            id="lock-code",
+            value=code,
+            type="text",
+            autocomplete="off",
+            inputMode="text",
+            labelledBy="lock-title",
+            describedBy="",
+            invalid=false,
+            disabled=locked,
+            readOnly=false,
+            onInput=edit,
+            onSubmit=nothing
+          )
         button "Lock" id="lock-toggle" testId="lock-toggle" press=lock
         button "Hold" id="lock-hold" testId="lock-hold" press=hold disabled=held
         button "Remove code" id="lock-remove" testId="lock-remove" press=remove
         DialogClose(id="lock-close", dialog="lock", label="Close")
         button "Finish" id="lock-finish" testId="lock-finish" press=finish disabled=finished
       DialogTrigger(id="empty-trigger", dialog="empty", label="Show notice")
-      Dialog(id="empty", title="Notice", description="Press Escape to close.", closeOnOutsidePress=true, onClose=nothing)
+      Dialog(
+        id="empty",
+        title="Notice",
+        description="Press Escape to close.",
+        closeOnOutsidePress=true,
+        onClose=nothing
+      )
       DialogTrigger(id="five-trigger", dialog="five", label="Five buttons")
-      Dialog(id="five", title="Five", description="", closeOnOutsidePress=true, onClose=nothing)
+      Dialog(id="five", title="Five", description="", closeOnOutsidePress=true, onClose=nothing):
         button "One" id="five-1" testId="five-1"
         button "Two" id="five-2" testId="five-2"
-        if not gone
+        if !gone:
           button "Three" id="five-3" testId="five-3" press=goAway
         button "Four" id="five-4" testId="five-4"
         button "Five" id="five-5" testId="five-5"
       DialogTrigger(id="busy-trigger", dialog="busy", label="Verify while busy")
-      Dialog(id="busy", title="Checking your code", description="", closeOnOutsidePress=false, onClose=nothing)
-        OTPInput(id="busy-code", label="Verification code", hint="", error="", value="123456", length=6, pattern="digits", disabled=true, onChange=edit, onComplete=edit)
+      Dialog(
+        id="busy",
+        title="Checking your code",
+        description="",
+        closeOnOutsidePress=false,
+        onClose=nothing
+      ):
+        OTPInput(
+          id="busy-code",
+          label="Verification code",
+          hint="",
+          error="",
+          value="123456",
+          length=6,
+          pattern="digits",
+          disabled=true,
+          onChange=edit,
+          onComplete=edit
+        )
         DialogClose(id="busy-cancel", dialog="busy", label="Cancel")
       DialogTrigger(id="plans-trigger", dialog="plans", label="See plans")
-      Dialog(id="plans", title="Plans", description="", closeOnOutsidePress=true, onClose=nothing)
-        RadioGroup(id="plans-choice", label="Plan", hint="", value="pro", options=[RadioOption(value="free", label="Free", description="", disabled=false), RadioOption(value="pro", label="Pro", description="", disabled=false)], disabled=true, onChange=pickSpeed)
+      Dialog(id="plans", title="Plans", description="", closeOnOutsidePress=true, onClose=nothing):
+        RadioGroup(
+          id="plans-choice",
+          label="Plan",
+          hint="",
+          value="pro",
+          options=[RadioOption(value="free", label="Free", description="", disabled=false), RadioOption(value="pro", label="Pro", description="", disabled=false)],
+          disabled=true,
+          onChange=pickSpeed
+        )
         DialogClose(id="plans-close", dialog="plans", label="Close")
       button "After" testId="traps-after"
 
-component VerifyDialogPage
+component VerifyDialogPage:
   state code = ""
   state log = ""
   state verified = false
-  action edit(value: string)
+  action edit(value: string):
     code = value
-  action complete(value: string)
+  action complete(value: string):
     log = `${log}complete ${value};`
     verified = true
     close("proof")
-  action closed
+  action closed:
     code = ""
     log = verified ? `${log}closed;` : `${log}cancelled;`
     verified = false
     showModal("proof-done")
-  action nothing
+  action nothing:
     code = code
-  view
-    column
+  view:
+    column:
       DialogTrigger(id="proof-trigger", dialog="proof", label="Verify it is you")
-      Dialog(id="proof", title="Confirm it is you", description="Enter the code we sent.", closeOnOutsidePress=true, onClose=closed)
-        OTPInput(id="proof-code", label="Verification code", hint="", error="", value=code, length=6, pattern="digits", disabled=false, onChange=edit, onComplete=complete)
+      Dialog(
+        id="proof",
+        title="Confirm it is you",
+        description="Enter the code we sent.",
+        closeOnOutsidePress=true,
+        onClose=closed
+      ):
+        OTPInput(
+          id="proof-code",
+          label="Verification code",
+          hint="",
+          error="",
+          value=code,
+          length=6,
+          pattern="digits",
+          disabled=false,
+          onChange=edit,
+          onComplete=complete
+        )
         DialogClose(id="proof-cancel", dialog="proof", label="Cancel")
-      Dialog(id="proof-done", title="Verified", description="", closeOnOutsidePress=true, onClose=nothing)
+      Dialog(
+        id="proof-done",
+        title="Verified",
+        description="",
+        closeOnOutsidePress=true,
+        onClose=nothing
+      ):
         DialogClose(id="proof-done-close", dialog="proof-done", label="Done")
       text log testId="proof-log"
 
-component NonModalDialogPage
-  props
+component NonModalDialogPage:
+  props:
     onReport: action
   state notesOpen = false
   state outsideOpen = false
@@ -186,101 +311,234 @@ component NonModalDialogPage
   state note = "Draft"
   state filter = ""
   state closes = 0
-  action toggleNotes
-    notesOpen = not notesOpen
-  action setNotes(next: bool)
+  action toggleNotes:
+    notesOpen = !notesOpen
+  action setNotes(next: bool):
     notesOpen = next
-    if not next
+    if !next:
       closes = closes + 1
-  action closeNotes
+  action closeNotes:
     notesOpen = false
     closes = closes + 1
     focus("notes-trigger")
-  action toggleOutside
-    outsideOpen = not outsideOpen
-  action setOutside(next: bool)
+  action toggleOutside:
+    outsideOpen = !outsideOpen
+  action setOutside(next: bool):
     outsideOpen = next
-  action toggleTrapped
-    trappedOpen = not trappedOpen
-  action setTrapped(next: bool)
+  action toggleTrapped:
+    trappedOpen = !trappedOpen
+  action setTrapped(next: bool):
     trappedOpen = next
-  action closeTrapped
+  action closeTrapped:
     trappedOpen = false
     focus("trapped-trigger")
-  action toggleCustom
-    customOpen = not customOpen
-  action setCustom(next: bool)
+  action toggleCustom:
+    customOpen = !customOpen
+  action setCustom(next: bool):
     customOpen = next
-  action editNote(value: string)
+  action editNote(value: string):
     note = value
-  action editFilter(value: string)
+  action editFilter(value: string):
     filter = value
-  action nothing
+  action nothing:
     note = note
-  view
-    column gap=8
+  view:
+    column gap=8:
       button "Before" id="nonmodal-before" testId="nonmodal-before"
-      NonModalDialogTrigger(id="notes-trigger", dialog="notes", open=notesOpen, label="Open notes", onToggle=toggleNotes)
-      NonModalDialog(id="notes", open=notesOpen, title="Quick notes", description="Keep notes beside your work.", trapFocus=false, closeOnOutsidePress=false, finalFocus="", onOpenChange=setNotes)
-        Field(id="notes-field", label="Note", hint="", error="", value=note, autocomplete="off", inputMode="text", onInput=editNote, onSubmit=nothing)
-        row flex-wrap="wrap" gap=8
+      NonModalDialogTrigger(
+        id="notes-trigger",
+        dialog="notes",
+        open=notesOpen,
+        label="Open notes",
+        onToggle=toggleNotes
+      )
+      NonModalDialog(
+        id="notes",
+        open=notesOpen,
+        title="Quick notes",
+        description="Keep notes beside your work.",
+        trapFocus=false,
+        closeOnOutsidePress=false,
+        finalFocus="",
+        onOpenChange=setNotes
+      ):
+        Field(
+          id="notes-field",
+          label="Note",
+          hint="",
+          error="",
+          value=note,
+          autocomplete="off",
+          inputMode="text",
+          onInput=editNote,
+          onSubmit=nothing
+        )
+        row flex-wrap="wrap" gap=8:
           button "Save note" id="notes-save" testId="notes-save" press=onReport("save-note")
           button "Close notes" id="notes-close" testId="notes-close" press=closeNotes
-      NonModalDialogTrigger(id="outside-notes-trigger", dialog="outside-notes", open=outsideOpen, label="Open dismissible notes", onToggle=toggleOutside)
-      NonModalDialog(id="outside-notes", open=outsideOpen, title="Dismissible notes", description="Click outside to dismiss.", trapFocus=false, closeOnOutsidePress=true, finalFocus="", onOpenChange=setOutside)
+      NonModalDialogTrigger(
+        id="outside-notes-trigger",
+        dialog="outside-notes",
+        open=outsideOpen,
+        label="Open dismissible notes",
+        onToggle=toggleOutside
+      )
+      NonModalDialog(
+        id="outside-notes",
+        open=outsideOpen,
+        title="Dismissible notes",
+        description="Click outside to dismiss.",
+        trapFocus=false,
+        closeOnOutsidePress=true,
+        finalFocus="",
+        onOpenChange=setOutside
+      ):
         button "Keep" id="outside-notes-keep" testId="outside-notes-keep" press=onReport("keep")
-      NonModalDialogTrigger(id="trapped-trigger", dialog="trapped", open=trappedOpen, label="Open trapped panel", onToggle=toggleTrapped)
-      NonModalDialog(id="trapped", open=trappedOpen, title="Inspector", description="Focus stays inside while open.", trapFocus=true, closeOnOutsidePress=false, finalFocus="", onOpenChange=setTrapped)
-        Field(id="trapped-field", label="Filter", hint="", error="", value=filter, autocomplete="off", inputMode="text", onInput=editFilter, onSubmit=nothing)
-        row flex-wrap="wrap" gap=8
+      NonModalDialogTrigger(
+        id="trapped-trigger",
+        dialog="trapped",
+        open=trappedOpen,
+        label="Open trapped panel",
+        onToggle=toggleTrapped
+      )
+      NonModalDialog(
+        id="trapped",
+        open=trappedOpen,
+        title="Inspector",
+        description="Focus stays inside while open.",
+        trapFocus=true,
+        closeOnOutsidePress=false,
+        finalFocus="",
+        onOpenChange=setTrapped
+      ):
+        Field(
+          id="trapped-field",
+          label="Filter",
+          hint="",
+          error="",
+          value=filter,
+          autocomplete="off",
+          inputMode="text",
+          onInput=editFilter,
+          onSubmit=nothing
+        )
+        row flex-wrap="wrap" gap=8:
           button "Apply" id="trapped-apply" testId="trapped-apply" press=onReport("apply")
           button "Done" id="trapped-done" testId="trapped-done" press=closeTrapped
-      NonModalDialogTrigger(id="custom-notes-trigger", dialog="custom-notes", open=customOpen, label="Open custom return notes", onToggle=toggleCustom)
-      NonModalDialog(id="custom-notes", open=customOpen, title="Custom return notes", description="", trapFocus=false, closeOnOutsidePress=false, finalFocus="nonmodal-target", onOpenChange=setCustom)
-        button "Note action" id="custom-notes-action" testId="custom-notes-action" press=onReport("custom-note")
+      NonModalDialogTrigger(
+        id="custom-notes-trigger",
+        dialog="custom-notes",
+        open=customOpen,
+        label="Open custom return notes",
+        onToggle=toggleCustom
+      )
+      NonModalDialog(
+        id="custom-notes",
+        open=customOpen,
+        title="Custom return notes",
+        description="",
+        trapFocus=false,
+        closeOnOutsidePress=false,
+        finalFocus="nonmodal-target",
+        onOpenChange=setCustom
+      ):
+        button "Note action" id="custom-notes-action"
+          testId="custom-notes-action"
+          press=onReport("custom-note")
       button "Non-modal target" id="nonmodal-target" testId="nonmodal-target"
       button "After" id="nonmodal-after" testId="nonmodal-after" press=onReport("nonmodal-after")
       text `${closes}` testId="nonmodal-closes"
 
-component ManagedDialogPage
-  props
+component ManagedDialogPage:
+  props:
     onReport: action
   state name = "Ada"
   state selfTitle = "Summary"
   state triggerDisabled = false
   state triggerRemoved = false
   state closes = 0
-  action editName(value: string)
+  action editName(value: string):
     name = value
-  action editSelfTitle(value: string)
+  action editSelfTitle(value: string):
     selfTitle = value
-  action customClosed
+  action customClosed:
     closes = closes + 1
-  action disableTrigger
+  action disableTrigger:
     triggerDisabled = true
-  action removeTrigger
+  action removeTrigger:
     triggerRemoved = true
-  action nothing
+  action nothing:
     name = name
-  view
-    column gap=8
+  view:
+    column gap=8:
       button "Before" id="managed-before" testId="managed-before"
       DialogTrigger(id="custom-trigger", dialog="custom", label="Open custom focus")
-      DialogManaged(id="custom", title="Custom focus", description="Focuses Save on open and returns to Custom target on close.", closeOnOutsidePress=true, initialFocus="custom-save", finalFocus="custom-target", onClose=customClosed)
-        Field(id="custom-name", label="Name", hint="", error="", value=name, autocomplete="off", inputMode="text", onInput=editName, onSubmit=nothing)
-        row flex-wrap="wrap" gap=8
+      DialogManaged(
+        id="custom",
+        title="Custom focus",
+        description="Focuses Save on open and returns to Custom target on close.",
+        closeOnOutsidePress=true,
+        initialFocus="custom-save",
+        finalFocus="custom-target",
+        onClose=customClosed
+      ):
+        Field(
+          id="custom-name",
+          label="Name",
+          hint="",
+          error="",
+          value=name,
+          autocomplete="off",
+          inputMode="text",
+          onInput=editName,
+          onSubmit=nothing
+        )
+        row flex-wrap="wrap" gap=8:
           button "Save" id="custom-save" testId="custom-save" press=onReport("custom-save")
           DialogClose(id="custom-close", dialog="custom", label="Close")
       button "Custom target" id="custom-target" testId="custom-target"
       DialogTrigger(id="self-focus-trigger", dialog="self-focus", label="Open content focus")
-      DialogManaged(id="self-focus", title="Content focus", description="Focuses the dialog itself and suppresses focus return.", closeOnOutsidePress=true, initialFocus="self-focus", finalFocus="none", onClose=nothing)
-        Field(id="self-focus-name", label="Title", hint="", error="", value=selfTitle, autocomplete="off", inputMode="text", onInput=editSelfTitle, onSubmit=nothing)
+      DialogManaged(
+        id="self-focus",
+        title="Content focus",
+        description="Focuses the dialog itself and suppresses focus return.",
+        closeOnOutsidePress=true,
+        initialFocus="self-focus",
+        finalFocus="none",
+        onClose=nothing
+      ):
+        Field(
+          id="self-focus-name",
+          label="Title",
+          hint="",
+          error="",
+          value=selfTitle,
+          autocomplete="off",
+          inputMode="text",
+          onInput=editSelfTitle,
+          onSubmit=nothing
+        )
         DialogClose(id="self-focus-close", dialog="self-focus", label="Close")
-      if not triggerRemoved
-        button "Open removable" id="recover-trigger" testId="recover-trigger" commandfor="recover" command="show-modal" aria-haspopup="dialog" disabled=triggerDisabled
-      DialogManaged(id="recover", title="Recovery dialog", description="Returns focus to Recovery target even if its trigger is disabled or removed.", closeOnOutsidePress=true, initialFocus="", finalFocus="recover-target", onClose=nothing)
-        row flex-wrap="wrap" gap=8
-          button "Disable trigger" id="recover-disable" testId="recover-disable" press=disableTrigger
+      if !triggerRemoved:
+        button "Open removable" id="recover-trigger"
+          testId="recover-trigger"
+          commandfor="recover"
+          command="show-modal"
+          aria-haspopup="dialog"
+          disabled=triggerDisabled
+      DialogManaged(
+        id="recover",
+        title="Recovery dialog",
+        description="Returns focus to Recovery target even if its trigger is disabled or removed.",
+        closeOnOutsidePress=true,
+        initialFocus="",
+        finalFocus="recover-target",
+        onClose=nothing
+      ):
+        row flex-wrap="wrap" gap=8:
+          button "Disable trigger" id="recover-disable"
+            testId="recover-disable"
+            press=disableTrigger
           button "Remove trigger" id="recover-remove" testId="recover-remove" press=removeTrigger
           DialogClose(id="recover-close", dialog="recover", label="Close")
       button "Recovery target" id="recover-target" testId="recover-target"

@@ -1,10 +1,8 @@
-# Exact 3 (`main`) Migration Readiness Plan
+# Exact 3 (`main`) Migration Status
 
-As of `v0.10.0`, `@k3th3r/exact-ui-sdk` pins `expo/exact`'s `exact2-release` branch (`83a3c4f89a4629112ce03d86db538dfdd53f6eab`), where all 96 `.contract` modules, 2,937 verified web/accessibility checks, and 22 PBT properties pass cleanly.
+`@k3th3r/exact-ui-sdk` now pins `expo/exact`'s `main` branch (**Exact 3**) at [`11656a3a4806ef470ca3206b85f703e3c9b42fca`](https://github.com/expo/exact/commit/11656a3a4806ef470ca3206b85f703e3c9b42fca) in [compatibility.json](compatibility.json). All 320 `.contract` files have been migrated to Contract Slate v1, all 56 docs component previews build with `exact --static-web build`, all 22 property-based tests (3,300 cases) pass, and all test, preview, fuzzer, and CI harnesses run on the Exact 3 Rust CLI (`exact`).
 
-Upstream `expo/exact` `main` (**Exact 3**) was most recently empirically assessed at [`11656a3a4806ef470ca3206b85f703e3c9b42fca`](https://github.com/expo/exact/commit/11656a3a4806ef470ca3206b85f703e3c9b42fca) (up from [`f01a997ad5`](https://github.com/expo/exact/commit/f01a997ad59bee5933e4c5a09a3d2afb131ad690), [`6fc961734c`](https://github.com/expo/exact/commit/6fc961734cfaebb6a451accd5a08c2ef6c9840c8), [`0b814053b9`](https://github.com/expo/exact/commit/0b814053b9465f0a89621426402d376f9eb82156), [`722a96c9ef`](https://github.com/expo/exact/commit/722a96c9efebf3ef4374f93725d057b6c26d398d), and [`7190a9c6a7`](https://github.com/expo/exact/commit/7190a9c6a7715574d03480812f9c7f5ea0d40d41)) using the built `exact` binary (`cargo build --bin exact`), `exact migrate --write`, `exact check`, and `exact --static-web build` across all 96 `src/` modules, `scripts/pbt/app.contract`, and all 136 `test/` fixtures.
-
-> **Readiness verdict (`11656a3a48`): Ready for SDK-side Exact 3 cutover.** All previously tracked upstream web compiler blockers (`#9771`, `#12518`, `#9772` web, and `persist window` → `restore`) are now resolved. Remaining failures are 100% intentional Exact 3 compiler rules and harness porting work on the SDK side.
+> **Cutover status (`11656a3a48`): Completed on web.** All previously tracked upstream web compiler blockers (`#9771`, `#12518`, `#9772` web, and `persist window` → `restore`) were resolved upstream and all SDK components, previews, harnesses, and CI workflows have been migrated.
 
 ## 1. Previously Tracked Blockers — Resolved Upstream (`7190a9c6a7` → `11656a3a48`)
 

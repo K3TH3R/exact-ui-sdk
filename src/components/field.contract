@@ -1,10 +1,10 @@
 use Input from "./input.contract"
 use Label from "./label.contract"
 
-fn fieldDescription(id: string, error: string): string = error == "" ? `${id}-hint` : `${id}-hint ${id}-error`
+fn fieldDescription(id: string, error: string) -> string = error == "" ? `${id}-hint` : `${id}-hint ${id}-error`
 
-component Field
-  props
+component Field:
+  props:
     id: string
     label: string
     hint: string
@@ -14,18 +14,31 @@ component Field
     inputMode: string
     onInput: action
     onSubmit: action
-  view
-    column
+  view:
+    column:
       Label(id=`${id}-label`, control=id, label=label, disabled=false)
-      Input(id=id, value=value, type="text", autocomplete=autocomplete, inputMode=inputMode, labelledBy=`${id}-label`, describedBy=fieldDescription(id, error), invalid=(error != ""), disabled=false, readOnly=false, onInput=onInput, onSubmit=onSubmit)
+      Input(
+        id=id,
+        value=value,
+        type="text",
+        autocomplete=autocomplete,
+        inputMode=inputMode,
+        labelledBy=`${id}-label`,
+        describedBy=fieldDescription(id, error),
+        invalid=(error != ""),
+        disabled=false,
+        readOnly=false,
+        onInput=onInput,
+        onSubmit=onSubmit
+      )
       FieldMessages(id=id, hint=hint, error=error)
 
-component FieldMessages
-  props
+component FieldMessages:
+  props:
     id: string
     hint: string
     error: string
-  view
-    column
+  view:
+    column:
       text hint id=`${id}-hint` testId=`${id}-hint`
       text error id=`${id}-error` testId=`${id}-error` aria-live="polite"

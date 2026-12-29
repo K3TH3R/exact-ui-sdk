@@ -2,6 +2,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -36,13 +37,24 @@ export function isSidecarChunk(filename) {
 export function copyPreviewSidecars(distDir, outDir) {
   mkdirSync(outDir, { recursive: true });
   const copied = [];
-  for (const entry of readdirSync(distDir).sort()) {
-    const src = join(distDir, entry);
-    if (!statSync(src).isFile()) continue;
-    if (!isSidecarChunk(entry)) continue;
-    writeFileSync(join(outDir, entry), readFileSync(src));
-    copied.push(entry);
-  }
+  const walk = (dir, relPrefix = '') => {
+    for (const entry of readdirSync(dir).sort()) {
+      const src = join(dir, entry);
+      const rel = relPrefix ? `${relPrefix}/${entry}` : entry;
+      const st = statSync(src);
+      if (st.isDirectory()) {
+        walk(src, rel);
+        continue;
+      }
+      if (!st.isFile()) continue;
+      if (!isSidecarChunk(entry)) continue;
+      const dest = join(outDir, rel);
+      mkdirSync(dirname(dest), { recursive: true });
+      writeFileSync(dest, readFileSync(src));
+      copied.push(rel);
+    }
+  };
+  walk(distDir);
   return copied;
 }
 
@@ -153,7 +165,7 @@ html, body {
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
 }
-#exact-root {
+body {
   box-sizing: border-box;
   min-height: 100dvh;
   display: flex;
@@ -162,12 +174,12 @@ html, body {
   align-items: center;
   padding: 44px 20px 24px;
 }
-#exact-root > * {
+body > :first-child {
   width: 100%;
   box-sizing: border-box;
 }
 /* Refined UI SDK-like default buttons (leaves tabs, radios, menu items, switches, options intact) */
-#exact-root button:not([role="tab"]):not([role="radio"]):not([role="switch"]):not([role="checkbox"]):not([role="menuitem"]):not([role="menuitemcheckbox"]):not([role="menuitemradio"]):not([role="option"]):not([role="combobox"]):not([role="slider"]):not([role="spinbutton"]):not([role="gridcell"]):not([role="treeitem"]):not([aria-expanded][aria-controls*="-panel-"]) {
+body button:not([role="tab"]):not([role="radio"]):not([role="switch"]):not([role="checkbox"]):not([role="menuitem"]):not([role="menuitemcheckbox"]):not([role="menuitemradio"]):not([role="option"]):not([role="combobox"]):not([role="slider"]):not([role="spinbutton"]):not([role="gridcell"]):not([role="treeitem"]):not([aria-expanded][aria-controls*="-panel-"]) {
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 500;
@@ -181,24 +193,24 @@ html, body {
   cursor: pointer;
   transition: background-color 120ms ease, border-color 120ms ease, opacity 120ms ease, transform 80ms ease;
 }
-#exact-root button:not([role="tab"]):not([role="radio"]):not([role="switch"]):not([role="checkbox"]):not([role="menuitem"]):not([role="menuitemcheckbox"]):not([role="menuitemradio"]):not([role="option"]):not([role="combobox"]):not([role="slider"]):not([role="spinbutton"]):not([role="gridcell"]):not([role="treeitem"]):not([aria-expanded][aria-controls*="-panel-"]):hover:not(:disabled):not([aria-disabled="true"]) {
+body button:not([role="tab"]):not([role="radio"]):not([role="switch"]):not([role="checkbox"]):not([role="menuitem"]):not([role="menuitemcheckbox"]):not([role="menuitemradio"]):not([role="option"]):not([role="combobox"]):not([role="slider"]):not([role="spinbutton"]):not([role="gridcell"]):not([role="treeitem"]):not([aria-expanded][aria-controls*="-panel-"]):hover:not(:disabled):not([aria-disabled="true"]) {
   background: var(--pv-surface-hover);
   border-color: var(--pv-border-strong);
 }
-#exact-root button:not([role="tab"]):not([role="radio"]):not([role="switch"]):not([role="checkbox"]):not([role="menuitem"]):not([role="menuitemcheckbox"]):not([role="menuitemradio"]):not([role="option"]):not([role="combobox"]):not([role="slider"]):not([role="spinbutton"]):not([role="gridcell"]):not([role="treeitem"]):not([aria-expanded][aria-controls*="-panel-"]):active:not(:disabled):not([aria-disabled="true"]) {
+body button:not([role="tab"]):not([role="radio"]):not([role="switch"]):not([role="checkbox"]):not([role="menuitem"]):not([role="menuitemcheckbox"]):not([role="menuitemradio"]):not([role="option"]):not([role="combobox"]):not([role="slider"]):not([role="spinbutton"]):not([role="gridcell"]):not([role="treeitem"]):not([aria-expanded][aria-controls*="-panel-"]):active:not(:disabled):not([aria-disabled="true"]) {
   transform: scale(0.98);
 }
 /* Square-rounded icon-only buttons matching UI SDK / shadcn */
-#exact-root button[aria-label]:not([role="tab"]):not([role="radio"]):not([role="switch"]):not([role="checkbox"]):not([role="menuitem"]):not([role="option"]):has(> svg),
-#exact-root button[aria-label]:not([role="tab"]):not([role="radio"]):not([role="switch"]):not([role="checkbox"]):not([role="menuitem"]):not([role="option"]):has(> [aria-hidden="true"]:only-child) {
+body button[aria-label]:not([role="tab"]):not([role="radio"]):not([role="switch"]):not([role="checkbox"]):not([role="menuitem"]):not([role="option"]):has(> svg),
+body button[aria-label]:not([role="tab"]):not([role="radio"]):not([role="switch"]):not([role="checkbox"]):not([role="menuitem"]):not([role="option"]):has(> [aria-hidden="true"]:only-child) {
   border-radius: 8px !important;
   min-width: 36px;
   min-height: 36px;
   padding: 0 8px;
 }
 /* Refined modal dialogs & alertdialogs matching UI SDK / shadcn */
-#exact-root dialog[role="dialog"],
-#exact-root dialog[role="alertdialog"] {
+body dialog[role="dialog"],
+body dialog[role="alertdialog"] {
   box-sizing: border-box;
   padding: 24px !important;
   border-radius: 12px !important;
@@ -209,48 +221,48 @@ html, body {
   min-width: min(380px, calc(100vw - 32px));
   max-width: min(440px, calc(100vw - 32px));
 }
-#exact-root dialog[role="dialog"]::backdrop,
-#exact-root dialog[role="alertdialog"]::backdrop {
+body dialog[role="dialog"]::backdrop,
+body dialog[role="alertdialog"]::backdrop {
   background: oklch(0 0 0 / 55%);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
 }
-#exact-root dialog [id$="-title"] {
+body dialog [id$="-title"] {
   font-size: 17px !important;
   font-weight: 600 !important;
   letter-spacing: -0.015em;
   line-height: 1.3;
   margin-bottom: 4px;
 }
-#exact-root dialog [id$="-description"] {
+body dialog [id$="-description"] {
   font-size: 13.5px !important;
   line-height: 1.5;
   color: var(--pv-muted) !important;
   margin-bottom: 16px;
 }
 /* Primary CTA button inside dialog footers & primary save/confirm actions */
-#exact-root dialog button[data-testid*="save"],
-#exact-root dialog button[data-testid*="confirm"],
-#exact-root button[data-testid*="primary"] {
+body dialog button[data-testid*="save"],
+body dialog button[data-testid*="confirm"],
+body button[data-testid*="primary"] {
   background: var(--pv-primary-bg) !important;
   color: var(--pv-primary-fg) !important;
   border-color: transparent !important;
 }
-#exact-root dialog button[data-testid*="save"]:hover:not(:disabled),
-#exact-root dialog button[data-testid*="confirm"]:hover:not(:disabled),
-#exact-root button[data-testid*="primary"]:hover:not(:disabled) {
+body dialog button[data-testid*="save"]:hover:not(:disabled),
+body dialog button[data-testid*="confirm"]:hover:not(:disabled),
+body button[data-testid*="primary"]:hover:not(:disabled) {
   background: var(--pv-primary-hover) !important;
 }
-#exact-root dialog button[data-testid*="delete"],
-#exact-root dialog button[data-testid*="destructive"] {
+body dialog button[data-testid*="delete"],
+body dialog button[data-testid*="destructive"] {
   background: light-dark(oklch(0.55 0.22 27), oklch(0.58 0.21 25)) !important;
   color: oklch(0.99 0 0) !important;
   border-color: transparent !important;
 }
 /* Refined text fields, textareas, and native selects */
-#exact-root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([autocomplete="one-time-code"]),
-#exact-root textarea,
-#exact-root select {
+body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([autocomplete="one-time-code"]),
+body textarea,
+body select {
   font-family: inherit;
   font-size: 14px;
   border-radius: 8px;
@@ -260,15 +272,15 @@ html, body {
   color: var(--pv-fg);
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
-#exact-root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([autocomplete="one-time-code"]):focus-visible,
-#exact-root textarea:focus-visible,
-#exact-root select:focus-visible {
+body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([autocomplete="one-time-code"]):focus-visible,
+body textarea:focus-visible,
+body select:focus-visible {
   outline: 2px solid var(--pv-ring);
   outline-offset: 1px;
   border-color: light-dark(oklch(0.58 0.16 255), oklch(0.7 0.14 255));
 }
 /* Refined popovers, menus, and tooltips */
-#exact-root [popover] {
+body [popover] {
   border-radius: 10px;
   border-color: var(--pv-border);
   background: var(--pv-elevated);
@@ -323,10 +335,14 @@ async function main() {
   }
 
   const exactDir = resolve(process.env.EXACT || join(repoDir, '.exact', 'checkout'));
-  const webJsBuild = join(exactDir, 'host', 'web-js', 'build.mjs');
-  if (!existsSync(webJsBuild)) {
+  const exactBin =
+    process.env.EXACT_BIN ||
+    (existsSync(join(exactDir, 'target', 'release', 'exact'))
+      ? join(exactDir, 'target', 'release', 'exact')
+      : join(exactDir, 'target', 'debug', 'exact'));
+  if (!existsSync(exactBin)) {
     console.error(
-      `Exact web-js builder not found at ${webJsBuild}.\nRun \`npm run exact:setup\` or set EXACT=/path/to/exact.`,
+      `Exact 3 binary not found at ${exactBin}.\nRun \`npm run exact:setup\` or set EXACT=/path/to/exact.`,
     );
     process.exit(1);
   }
@@ -375,7 +391,7 @@ async function main() {
 
   function computeInputHash(slug, contractSource) {
     const h = createHash('sha256');
-    h.update('v3\0');
+    h.update('v4-exact3\0');
     h.update(compat.exact + '\0');
     h.update(PREVIEW_SCRIPT + '\0');
     h.update(PREVIEW_STYLE + '\0');
@@ -426,14 +442,15 @@ async function main() {
       const cleanup = () => rmSync(stageDir, { recursive: true, force: true });
 
       try {
-        mkdirSync(join(stageDir, 'node_modules', '@k3th3r'), { recursive: true });
-        symlinkSync(sdkStageDir, join(stageDir, 'node_modules', '@k3th3r', 'exact-ui-sdk'), 'dir');
+        const depDir = join(stageDir, 'node_modules', '@k3th3r', 'exact-ui-sdk');
+        mkdirSync(depDir, { recursive: true });
+        cpSync(sdkStageDir, depDir, { recursive: true });
         writeFileSync(
           join(stageDir, 'package.json'),
           JSON.stringify({
             name: `preview-${slug}`,
             private: true,
-            dependencies: { [pkg.name]: 'file:' + sdkStageDir },
+            dependencies: { [pkg.name]: pkg.version },
           }),
         );
         const appJsonExtraPath = join(previewsSrcDir, `${slug}.app.json`);
@@ -445,21 +462,30 @@ async function main() {
           JSON.stringify({
             name: `${slug} preview`,
             app: { id: `dev.exactuisdk.preview.${slug.replace(/[^a-z0-9]/gi, '')}`, name: `${slug} preview` },
+            web_mounted_references: true,
             host: { web: {} },
             ...extra,
           }),
         );
         writeFileSync(join(stageDir, 'app.contract'), source);
+        const webModPath = join(previewsSrcDir, `${slug}.web.mjs`);
+        if (existsSync(webModPath)) {
+          mkdirSync(join(stageDir, 'modules', 'web'), { recursive: true });
+          writeFileSync(join(stageDir, 'modules', 'web', 'index.mjs'), readFileSync(webModPath));
+        }
 
         const t0 = Date.now();
+        const buildArgs = ['--static-web', 'build', stageDir, '--out', distDir, '--json'];
+        if (exactBin.includes('/target/debug/')) {
+          buildArgs.splice(3, 0, '--dev');
+        }
         const child = spawn(
-          'bun',
-          [webJsBuild, stageDir, '--out', distDir, '--production', '--inline', '--render', 'none'],
+          exactBin,
+          buildArgs,
           {
             env: {
               ...process.env,
               EXACT: exactDir,
-              EXACT2: exactDir,
               EXACT_FEEDBACK: '0',
             },
             stdio: ['ignore', 'pipe', 'pipe'],

@@ -1,5 +1,5 @@
-component Collapsible
-  props
+component Collapsible:
+  props:
     id: string
     label: string
     open: bool
@@ -7,27 +7,27 @@ component Collapsible
     keepMounted: bool
     onOpenChange: action
   slot
-  action toggle
-    if not disabled
+  action toggle:
+    if !disabled:
       focus(`${id}-trigger`)
-      onOpenChange(not open)
-  view
-    column id=id testId=id align-items="stretch"
-      button id=`${id}-trigger` testId=`${id}-trigger` aria-expanded=open aria-controls=((open or keepMounted) ? `${id}-panel` : "") aria-disabled=disabled press=toggle align-self="flex-start"
+      onOpenChange(!open)
+  view:
+    column id=id testId=id align-items="stretch":
+      button id=`${id}-trigger` testId=`${id}-trigger` aria-expanded=open aria-controls=((open || keepMounted) ? `${id}-panel` : "") aria-disabled=disabled press=toggle align-self="flex-start":
         text label
-      if open or keepMounted
-        column id=`${id}-panel` testId=`${id}-panel` display=(open ? "flex" : "none") gap=8
+      if open || keepMounted:
+        column id=`${id}-panel` testId=`${id}-panel` display=(open ? "flex" : "none") gap=8:
           children
 
-component CollapsibleClose
-  props
+component CollapsibleClose:
+  props:
     id: string
     collapsible: string
     label: string
     onOpenChange: action
-  action close
+  action close:
     focus(`${collapsible}-trigger`)
     onOpenChange(false)
-  view
-    button id=id testId=id press=close
+  view:
+    button id=id testId=id press=close:
       text label

@@ -1,20 +1,20 @@
-fn popoverResolveSide(side: string, rtl: bool): string = side == "inline-start" ? (rtl ? "right" : "left") : side == "inline-end" ? (rtl ? "left" : "right") : side
-fn popoverArea(side: string, align: string): string = side == "top" ? (align == "start" ? "top span-right" : align == "end" ? "top span-left" : "top") : side == "left" ? (align == "start" ? "left span-bottom" : align == "end" ? "left span-top" : "left") : side == "right" ? (align == "start" ? "right span-bottom" : align == "end" ? "right span-top" : "right") : (align == "start" ? "bottom span-right" : align == "end" ? "bottom span-left" : "bottom")
-fn popoverFlips(side: string, align: string): string = side == "left" or side == "right" ? (align == "center" ? "flip-inline" : "flip-inline, flip-inline flip-block") : (align == "center" ? "flip-block" : "flip-block, flip-block flip-inline")
-fn popoverMarginTop(side: string, align: string, offset: number): number = side == "bottom" ? offset : side == "top" ? 8 : align == "start" ? 0 : 8
-fn popoverMarginBottom(side: string, align: string, offset: number): number = side == "top" ? offset : side == "bottom" ? 8 : align == "end" ? 0 : 8
-fn popoverMarginLeft(side: string, align: string, offset: number): number = side == "right" ? offset : side == "left" ? 8 : align == "start" ? 0 : 8
-fn popoverMarginRight(side: string, align: string, offset: number): number = side == "left" ? offset : side == "right" ? 8 : align == "end" ? 0 : 8
-fn popoverFrom(other: option<string>): string = match other { case some(id) => id, case none => "" }
+fn popoverResolveSide(side: string, rtl: bool) -> string = side == "inline-start" ? (rtl ? "right" : "left") : side == "inline-end" ? (rtl ? "left" : "right") : side
+fn popoverArea(side: string, align: string) -> string = side == "top" ? (align == "start" ? "top span-right" : align == "end" ? "top span-left" : "top") : side == "left" ? (align == "start" ? "left span-bottom" : align == "end" ? "left span-top" : "left") : side == "right" ? (align == "start" ? "right span-bottom" : align == "end" ? "right span-top" : "right") : (align == "start" ? "bottom span-right" : align == "end" ? "bottom span-left" : "bottom")
+fn popoverFlips(side: string, align: string) -> string = side == "left" || side == "right" ? (align == "center" ? "flip-inline" : "flip-inline, flip-inline flip-block") : (align == "center" ? "flip-block" : "flip-block, flip-block flip-inline")
+fn popoverMarginTop(side: string, align: string, offset: number) -> number = side == "bottom" ? offset : side == "top" ? 8 : align == "start" ? 0 : 8
+fn popoverMarginBottom(side: string, align: string, offset: number) -> number = side == "top" ? offset : side == "bottom" ? 8 : align == "end" ? 0 : 8
+fn popoverMarginLeft(side: string, align: string, offset: number) -> number = side == "right" ? offset : side == "left" ? 8 : align == "start" ? 0 : 8
+fn popoverMarginRight(side: string, align: string, offset: number) -> number = side == "left" ? offset : side == "right" ? 8 : align == "end" ? 0 : 8
+fn popoverFrom(other: string?) -> string = match other { case some(id) => id, case none => "" }
 
-keyframes popoverIn
+keyframes popoverIn:
   from opacity=0
 
-keyframes popoverOut
+keyframes popoverOut:
   to opacity=0 scale=0.98
 
-component Popover
-  props
+component Popover:
+  props:
     id: string
     label: string
     title: string
@@ -32,65 +32,69 @@ component Popover
   state fromTrigger = false
   state capturing = false
   state returnTo = ""
-  action pointed(e: PointerEvent)
+  action pointed(e: PointerEvent):
     touch = e.pointerType == "touch"
-  action keyed(k: string)
+  action keyed(k: string):
     touch = false
-  action pressed
+  action pressed:
     fromTrigger = true
     focus(`${id}-trigger`)
-  action toggled(e: ToggleEvent)
+  action toggled(e: ToggleEvent):
     let next = e.newState == "open"
     open = next
-    if next
+    if next:
       lost = false
       returnTo = `${id}-trigger`
-      capturing = not fromTrigger
-      if touch or initialFocus == ""
+      capturing = !fromTrigger
+      if touch || initialFocus == "":
         focus(`${id}-content`)
-      else if initialFocus != `${id}-trigger`
+      elif initialFocus != `${id}-trigger`:
         focus(initialFocus)
         selectText(initialFocus)
-    else if lost
+    elif lost:
       lost = false
       focus(returnTo)
     touch = false
     fromTrigger = false
     onOpenChange(next)
-  action entered(e: FocusEvent)
+  action entered(e: FocusEvent):
     let from = popoverFrom(e.relatedTarget)
     let wasCapturing = capturing
     lost = false
     capturing = false
-    if wasCapturing and from != ""
+    if wasCapturing && from != "":
       returnTo = from
-  action left(e: FocusEvent)
-    if not e.within
-      match e.relatedTarget
-        case some(other)
-          if open
+  action left(e: FocusEvent):
+    if !e.within:
+      match e.relatedTarget:
+        some(other):
+          if open:
             hidePopover(`${id}-content`)
-        case none
-          if open
+        none:
+          if open:
             lost = true
-          else if e.target != `${id}-trigger` and returnTo != ""
+          elif e.target != `${id}-trigger` && returnTo != "":
             focus(returnTo)
-  view
-    row testId=id focusout=left
-      button id=`${id}-trigger` testId=`${id}-trigger` popovertarget=`${id}-content` aria-haspopup="dialog" aria-expanded=open aria-controls=`${id}-content` disabled=disabled pointerdown=pointed keycapture=keyed press=pressed
+  view:
+    row testId=id focusout=left:
+      button id=`${id}-trigger` testId=`${id}-trigger` popovertarget=`${id}-content` aria-haspopup="dialog" aria-expanded=open aria-controls=`${id}-content` disabled=disabled pointerdown=pointed keycapture=keyed press=pressed:
         text label
-      column id=`${id}-content` testId=`${id}-content` popover="auto" role="dialog" tabindex=-1 aria-labelledby=(title == "" ? `${id}-trigger` : `${id}-title`) aria-describedby=(description == "" ? "" : `${id}-description`) position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) animation="popoverIn 100ms ease-out" -exact-exit-animation="popoverOut 100ms ease-in both" margin=0 margin-top=popoverMarginTop(side, align, sideOffset) margin-bottom=popoverMarginBottom(side, align, sideOffset) margin-left=popoverMarginLeft(side, align, sideOffset) margin-right=popoverMarginRight(side, align, sideOffset) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(11rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch" focusin=entered toggle=toggled
-        if title != ""
-          text title id=`${id}-title` testId=`${id}-title` role="heading" aria-level=2 font="-exact-headline"
-        if description != ""
+      column id=`${id}-content` testId=`${id}-content` popover="auto" role="dialog" tabindex=-1 aria-labelledby=(title == "" ? `${id}-trigger` : `${id}-title`) aria-describedby=(description == "" ? "" : `${id}-description`) position-area=popoverArea(side, align) position-try-fallbacks=popoverFlips(side, align) animation="popoverIn 100ms ease-out" -exact-exit-animation="popoverOut 100ms ease-in both" margin=0 margin-top=popoverMarginTop(side, align, sideOffset) margin-bottom=popoverMarginBottom(side, align, sideOffset) margin-left=popoverMarginLeft(side, align, sideOffset) margin-right=popoverMarginRight(side, align, sideOffset) padding=12 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background" overflow="visible" min-width="min(11rem, calc(100vw - 16px))" max-width="min(24rem, calc(100vw - 16px))" align-items="stretch" focusin=entered toggle=toggled:
+        if title != "":
+          text title id=`${id}-title`
+            testId=`${id}-title`
+            role="heading"
+            aria-level=2
+            font="-exact-headline"
+        if description != "":
           text description id=`${id}-description` testId=`${id}-description` role="paragraph"
         children
 
-component PopoverClose
-  props
+component PopoverClose:
+  props:
     id: string
     popover: string
     label: string
-  view
-    button id=id testId=id popovertarget=`${popover}-content` popovertargetaction="hide"
+  view:
+    button id=id testId=id popovertarget=`${popover}-content` popovertargetaction="hide":
       text label

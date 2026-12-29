@@ -1230,46 +1230,47 @@ Not implemented in `createVirtualizer`:
 Upstream's `createStickToBottom` follows new content while the reader is at the end. Exact's list does with `scroll-start="end"` and `scrollFollowEnd=true`: it opens at the end, follows rows that arrive and text that grows while it rests there, stops following once the reader scrolls up, and keeps the rows in view where they are as rows above them are added or removed, as CSS scroll anchoring does, which is what upstream's `prepend()` arranges before older messages load. The `scroll` event's `ScrollEvent` says whether the reader is at the end: as upstream's does, the caller stops following when a scroll moves up away from the end and follows again when one reaches it, a reader's own scroll back down included, and `scrollIntoView("log-id", lastKey, block="end", behavior="smooth")` takes them back there. Turning `scrollFollowEnd` off is upstream's `release()`. Content that arrives below a reader who is away sends no `scroll`, since the offset stays, so the caller marks it unseen as it adds it.
 
 ```contract
-shape Line
-  id: number
-  text: string
+type Line = {
+  id: number,
+  text: string,
+}
 
-component Log
+component Log:
   state lines: Line[] = []
   state next = 0
   state following = true
   state away = false
   state unseen = false
   state lastTop = 0
-  action moved(x: number, y: number, e: ScrollEvent)
+  action moved(x: number, y: number, e: ScrollEvent):
     away = e.scrollHeight - e.scrollTop - e.clientHeight > 8
-    if e.scrollHeight - e.scrollTop - e.clientHeight <= 8
+    if e.scrollHeight - e.scrollTop - e.clientHeight <= 8:
       unseen = false
       following = true
-    else if e.scrollTop < lastTop - 1
+    elif e.scrollTop < lastTop - 1:
       following = false
     lastTop = e.scrollTop
-  action arrived()
+  action arrived():
     lines = lines.concat([Line(id=next, text=`Line ${next}`)])
     next = next + 1
-    if not following
+    if !following:
       unseen = true
       away = true
-  action latest()
+  action latest():
     following = true
     unseen = false
-    match lines.at(-1)
-      case some(l)
+    match lines.at(-1):
+      some(l):
         scrollIntoView("log", l.id, block="end", behavior="smooth")
-      case none
+      none:
         unseen = false
-  view
-    column gap=8
-      list virtualized=true id="log" role="log" aria-label="Log" appearance="none" height=240 estimated-item-height=32 scroll-start="end" scrollFollowEnd=following scroll=moved
-        for l in lines key=l.id
+  view:
+    column gap=8:
+      list virtualized=true id="log" role="log" aria-label="Log" listStyle="none" height=240 estimated-item-height=32 scroll-start="end" scrollFollowEnd=true scroll=moved:
+        for l in lines key=l.id:
           text l.text padding=6
       button "Add a line" press=arrived
-      if unseen
+      if unseen:
         button "Jump to latest" press=latest
 ```
 
@@ -1318,11 +1319,12 @@ Not implemented in `createListbox`:
 Upstream's `bindScrollPicker` turns a scrolling listbox into a wheel whose centre option is its value. In Exact the wheel is a scroller with `scroll-snap-type="y mandatory"`, room above and below for the first and last options to reach the centre, and options of one height with `scroll-snap-align="center"`, so the browser snaps it. Its `scroll` action works out the centre option from `scrollTop` and the option's height and chooses it as it passes, its `scrollend` action settles on the nearest option that is enabled, leaning toward the way it was moving, as upstream's `nearestEnabled` does, and the keys, Home, End and the Page keys, and a press choose an option and glide to it with `scrollIntoView(…, block="center", behavior="smooth")` while a latch keeps the scroll from choosing the options it passes. A page is the options that fit in the list less one, `round(height / spacing) - 1`, as upstream's measures it: the key's action reads the list's and the first and last options' boxes with `frame()`, so a list of 180 px over options of 36 px pages by four. Under the reduced-motion preference, which `exactViewport().prefersReducedMotion` reads, the wheel jumps there with `behavior="instant"`, as upstream's does. A keyed task on the value glides to a value set from outside without reporting a change, and a task on mount centres the chosen option. Each option's `--picker-offset` is its distance from the centre in options, for CSS to draw the wheel.
 
 ```contract
-shape Motion
-  prefersReducedMotion: bool
+type Motion = {
+  prefersReducedMotion: bool,
+}
 
-component Wheel
-  props
+component Wheel:
+  props:
     id: string
     options: string[]
     value: string
@@ -1331,42 +1333,51 @@ component Wheel
   state size = 36
   state target = -1
   resource motion = exactViewport() as shape Motion
-  action glide(to: number)
-    if motion.prefersReducedMotion
+  action glide(to: number):
+    if motion.prefersReducedMotion:
       scrollIntoView(`${id}-${to}`, block="center", behavior="instant")
-    else
+    else:
       scrollIntoView(`${id}-${to}`, block="center", behavior="smooth")
-  action place()
+  action place():
     scrollIntoView(`${id}-${options.indexOf(value)}`, block="center", behavior="instant")
-  action scrolled(x: number, y: number, e: ScrollEvent)
+  action scrolled(x: number, y: number, e: ScrollEvent):
     let step = options.length > 1 ? max(1, (e.scrollHeight - e.clientHeight) / (options.length - 1)) : 36
     top = e.scrollTop
     size = step
-    if target < 0 and options.indexOf(value) != max(0, min(options.length - 1, round(e.scrollTop / step)))
+    if target < 0 && options.indexOf(value) != max(0, min(options.length - 1, round(e.scrollTop / step))):
       onChange(match options.at(max(0, min(options.length - 1, round(e.scrollTop / step)))) { case some(o) => o, case none => value })
-  action settled()
+  action settled():
     target = -1
-  action go(to: number)
-    if to >= 0 and to < options.length and to != options.indexOf(value)
+  action go(to: number):
+    if to >= 0 && to < options.length && to != options.indexOf(value):
       target = to
       onChange(match options.at(to) { case some(o) => o, case none => value })
       glide(to)
-  action keyed(k: string)
+  action keyed(k: string):
     let box = frame(id)
     let first = frame(`${id}-0`)
     let last = frame(`${id}-${options.length - 1}`)
     let spacing = options.length > 1 ? (last.y + last.height / 2 - first.y - first.height / 2) / (options.length - 1) : 0
     let page = spacing > 0 ? max(1, round(box.height / spacing) - 1) : 1
     let at = options.indexOf(value)
-    if k == "ArrowDown" or k == "ArrowUp" or k == "PageDown" or k == "PageUp"
+    if k == "ArrowDown" || k == "ArrowUp" || k == "PageDown" || k == "PageUp":
       preventDefault()
       go(max(0, min(options.length - 1, at + (k == "ArrowDown" ? 1 : k == "ArrowUp" ? -1 : k == "PageDown" ? page : 0 - page))))
-  task start key=true
+  task start key=true:
     change(place)
-  view
-    column id=id role="listbox" aria-label="Hour" aria-activedescendant=`${id}-${options.indexOf(value)}` tabindex=0 height="11.25rem" overflow="auto" padding-top="4.5rem" padding-bottom="4.5rem" box-sizing="border-box" scroll-snap-type="y mandatory" scroll=scrolled scrollend=settled key=keyed
-      for o, i in options key=o
-        text o id=`${id}-${i}` role="option" aria-selected=(o == value) height="2.25rem" line-height="2.25rem" text-align="center" flex-shrink=0 scroll-snap-align="center" press=go(i) --picker-offset=(i - top / size)
+  view:
+    column id=id role="listbox" aria-label="Hour" aria-activedescendant=`${id}-${options.indexOf(value)}` tabindex=0 height="11.25rem" overflow="auto" padding-top="4.5rem" padding-bottom="4.5rem" box-sizing="border-box" scroll-snap-type="y mandatory" scroll=scrolled scrollend=settled keydown=keyed:
+      for o, i in options key=o:
+        text o id=`${id}-${i}`
+          role="option"
+          aria-selected=(o == value)
+          height="2.25rem"
+          line-height="2.25rem"
+          text-align="center"
+          flex-shrink=0
+          scroll-snap-align="center"
+          press=go(i)
+          --picker-offset=(i - top / size)
 ```
 
 The option's height comes from the scroll range, `(scrollHeight - clientHeight) / (count - 1)`, which a transform around the list doesn't scale, and sizes in `rem` keep the wheel whole at the largest text size. The list-editing app checks an hour wheel built this way, with 03 and 04 disabled: the chosen hour centred from the start with nothing chosen, the offsets, a mouse wheel choosing the hour it stops on, a scroll that stops on a disabled hour settling on the nearest enabled one, the keys and a press each choosing once and gliding there, past disabled hours, with every hour each key reported listed, Page Down from 07 landing on 11, a jump under reduced motion, in Chromium by the scroll it asks for and in WebKit 2388 by every offset the wheel passes, a value set from outside gliding there with no change reported, and a minute wheel inside a scaled box centring its minute.
@@ -1385,62 +1396,68 @@ Not implemented in `bindScrollPicker`:
 Upstream's `createInlineEdit` runs an editing session over items. In Exact the session is the caller's state: the key of the record being edited, never its place in the list, and the text typed. An item's Enter or F2, a double click or a character typed on it starts editing, the field rendered in the item's place in the same action that `focus` reaches and whose text `setSelectionRange` selects, or that holds the typed character with the caret after it. Enter or F2 with Control, Alt or Meta held starts nothing. In the field, no key acts while an input method is composing (`e.isComposing`); otherwise Enter saves, Escape puts the text back and, with `stopPropagation()`, keeps the press from a popup around the list, as upstream's does, and Tab and focus leaving save, Tab moving on to the next field and Shift+Tab back to the one before; the caller's own check keeps the editor open by not ending the session, text left as it was ends it without saving, and after Enter or Escape focus goes back to the item, or, when a Rename button that started editing has gone, to the focusable row around the field, as upstream's falls back to the focusable element around its input. The session ends in the action that saves, so the `focusout` the field sends as it leaves the page finds nothing to save twice. Rows the caller adds or removes around the record leave the session on it, and when the caller removes the record itself, the field leaves the page and its `focusout` ends the session without saving, as upstream's input leaves with its item; a key that finds the record gone starts a new session.
 
 ```contract
-shape Playlist
-  id: number
-  name: string
+type Playlist = {
+  id: number,
+  name: string,
+}
 
-fn nameOf(list: Playlist[], id: number): string = match list.filter(p => p.id == id).at(0) { case some(p) => p.name, case none => "" }
-fn holds(list: Playlist[], id: number): bool = id >= 0 and list.filter(p => p.id == id).length > 0
+fn nameOf(list: Playlist[], id: number) -> string = match list.filter(p => p.id == id).at(0) { case some(p) => p.name, case none => "" }
+fn holds(list: Playlist[], id: number) -> bool = id >= 0 && list.filter(p => p.id == id).length > 0
 
-component Playlists
-  props
+component Playlists:
+  props:
     playlists: Playlist[]
     onRename: action
   state editing = -1
   state draft = ""
-  action began(id: number)
+  action began(id: number):
     editing = id
     draft = nameOf(playlists, id)
     focus("rename")
     setSelectionRange("rename", 0, -1)
-  action ended(back: bool)
+  action ended(back: bool):
     let id = editing
-    if not holds(playlists, id)
+    if !holds(playlists, id):
       editing = -1
-    else if draft.trim() != ""
-      if draft != nameOf(playlists, id)
+    elif draft.trim() != "":
+      if draft != nameOf(playlists, id):
         onRename(id, draft)
       editing = -1
-      if back
+      if back:
         focus(`playlist-${id}`)
-  action itemKey(id: number, k: string, e: KeyboardEvent)
-    if not holds(playlists, editing) and (k == "Enter" or k == "F2") and not e.ctrlKey and not e.metaKey and not e.altKey
+  action itemKey(id: number, k: string, e: KeyboardEvent):
+    if !holds(playlists, editing) && (k == "Enter" || k == "F2") && !e.ctrlKey && !e.metaKey && !e.altKey:
       preventDefault()
       began(id)
-  action typed(next: string)
+  action typed(next: string):
     draft = next
-  action fieldKey(k: string, e: KeyboardEvent)
-    if k == "Enter" and not e.isComposing
+  action fieldKey(k: string, e: KeyboardEvent):
+    if k == "Enter" && !e.isComposing:
       preventDefault()
       ended(true)
-    else if k == "Escape" and not e.isComposing
+    elif k == "Escape" && !e.isComposing:
       let id = editing
       preventDefault()
       stopPropagation()
       editing = -1
-      if holds(playlists, id)
+      if holds(playlists, id):
         focus(`playlist-${id}`)
-  action left(e: FocusEvent)
-    if editing >= 0
+  action left(e: FocusEvent):
+    if editing >= 0:
       ended(false)
-  view
-    column role="list" aria-label="Playlists"
-      for p in playlists key=p.id
-        row role="listitem"
-          if editing == p.id
-            input id="rename" aria-label=`Rename ${p.name}` value=draft input=typed key=fieldKey focusout=left
-          else
-            text p.name id=`playlist-${p.id}` tabindex=0 key=itemKey(p.id) dblclick=began(p.id)
+  view:
+    column role="list" aria-label="Playlists":
+      for p in playlists key=p.id:
+        row role="listitem":
+          if editing == p.id:
+            input id="rename"
+              aria-label=`Rename ${p.name}`
+              value=draft
+              input=typed
+              keydown=fieldKey
+              focusout=left
+          else:
+            text p.name id=`playlist-${p.id}` tabindex=0 keydown=itemKey(p.id) dblclick=began(p.id) gesture="tap(taps=2)"
 ```
 
 The list-editing app checks a playlist and a product's fields built this way: Enter starts with the text selected and Enter saves once with focus back on the item, Enter or F2 with a modifier starting nothing, an input method's Enter saving nothing and its Escape and Tab keeping the editor open with the text, a typed character starting over, Escape that the page around the list does not hear, a double click, a row removed above the record being edited leaving Enter to save that record, the record itself removed ending the session with nothing saved, blank text that keeps editing even through Tab, unchanged text, focus leaving saving once without pulling focus back, Rename that leaves while it edits, with Enter and Escape then focusing the row around the field, Tab saving and moving on to the next field and Shift+Tab back to the one before, a price that must be a number and a read-only value.
@@ -1819,57 +1836,87 @@ MovieSearch below serves a `Combobox` with `filter="none"` from a data source, `
 use AsyncOptions, asyncOptions, asyncOptionsFailed, asyncOptionsFire, asyncOptionsLoadMore, asyncOptionsLoaded, asyncOptionsReload, asyncOptionsSetQuery from "@k3th3r/exact-ui-sdk/async-options"
 use Combobox, ComboboxOption from "@k3th3r/exact-ui-sdk/combobox"
 
-shape MoviePage
-  ask: number
-  titles: string[]
-  more: bool
+type MoviePage = {
+  ask: number,
+  titles: string[],
+  more: bool,
+}
 
-fn movieStatus(movies: AsyncOptions): string = movies.status == "error" ? movies.error : movies.query.trim().length < movies.minLength ? "Type two letters to search." : movies.status == "loading" ? "Loading movies…" : `${movies.items.length} ${movies.items.length == 1 ? "movie" : "movies"}`
+fn movieStatus(movies: AsyncOptions) -> string = movies.status == "error" ? movies.error : movies.query.trim().length < movies.minLength ? "Type two letters to search." : movies.status == "loading" ? "Loading movies…" : `${movies.items.length} ${movies.items.length == 1 ? "movie" : "movies"}`
 
-component MovieSearch
+component MovieSearch:
   state movies = asyncOptions("", 2)
   state picked: string[] = []
   state listOpen = false
   mutation searched as shape MoviePage then landed
-  action asked(next: AsyncOptions)
-    if next.ask != movies.ask
+  action asked(next: AsyncOptions):
+    if next.ask != movies.ask:
       send searched = searchMovies(next.query, next.page, next.ask)
     movies = next
-  action typed(text: string)
+  action typed(text: string):
     let next = text == "" ? movies : asyncOptionsSetQuery(movies, text)
-    if movies.running and not next.running
+    if movies.running && !next.running:
       searched = none
     movies = next
-  action paused
+  action paused:
     asked(asyncOptionsFire(movies))
-  action retried
+  action retried:
     asked(asyncOptionsReload(movies))
     focus("movie")
-  action more
+  action more:
     asked(asyncOptionsLoadMore(movies))
     focus("movie")
-  action landed
+  action landed:
     movies = match searched { case some(p) => asyncOptionsLoaded(movies, p.ask, p.titles, p.more), case none => movies }
-  action lost
-    if failed(searched)
+  action lost:
+    if failed(searched):
       movies = asyncOptionsFailed(movies, movies.ask, "Couldn't load movies.")
-  action chose(next: string[])
+  action chose(next: string[]):
     picked = next
-  action opened(open: bool)
+  action opened(open: bool):
     listOpen = open
-  task pause when movies.waiting key=movies.query
+  task pause when movies.waiting key=movies.query:
     after(200, paused)
-  task failing key=failed(searched)
+  task failing key=failed(searched):
     change(lost)
-  view
-    column gap=8
-      row gap=8 flex-wrap="wrap" align-items="center"
-        text movieStatus(movies) testId="movie-status" role="status" aria-live="polite" aria-atomic=true
-        if movies.status == "error"
+  view:
+    column gap=8:
+      row gap=8 flex-wrap="wrap" align-items="center":
+        text movieStatus(movies) testId="movie-status"
+          role="status"
+          aria-live="polite"
+          aria-atomic=true
+        if movies.status == "error":
           button "Try again" testId="movie-retry" retainFocus=true press=retried
-        if movies.hasMore and movies.status == "idle"
+        if movies.hasMore && movies.status == "idle":
           button "More movies" testId="movie-more" retainFocus=true press=more
-      Combobox(id="movie", label="Movie", placeholder="Search movies", value=picked, options=movies.items.map(t => ComboboxOption(value=t, label=t, keywords=[], disabled=false, group="")), groups=[], multiple=false, filter="none", autoHighlight="none", loop=true, keepQuery=false, maxSelected=0, disabled=false, readOnly=false, direction="ltr", empty="", triggerLabel="", clearLabel="", indicator="", side="bottom", align="start", maxHeight="240px", onChange=chose, onQueryChange=typed, onOpenChange=opened)
+      Combobox(
+        id="movie",
+        label="Movie",
+        placeholder="Search movies",
+        value=picked,
+        options=movies.items.map(t => ComboboxOption(value=t, label=t, keywords=[], disabled=false, group="")),
+        groups=[],
+        multiple=false,
+        filter="none",
+        autoHighlight="none",
+        loop=true,
+        keepQuery=false,
+        maxSelected=0,
+        disabled=false,
+        readOnly=false,
+        direction="ltr",
+        empty="",
+        triggerLabel="",
+        clearLabel="",
+        indicator="",
+        side="bottom",
+        align="start",
+        maxHeight="240px",
+        onChange=chose,
+        onQueryChange=typed,
+        onOpenChange=opened
+      )
 ```
 
 The app's data module answers `searchMovies(query, page, ask)` with `{ ask, titles, more }`, three titles a page, and fails by throwing. The async-options app holds MovieSearch above buttons that answer, or fail, the newest or the oldest request its data module holds back. Its checks find the status saying it loads from the first key; one request for `al` once typing paused and one for `alie`, none for `ali` typed 100 ms before it; the options for `alie` once that answer lands and still after the answer for `al` arrives late; nothing asked for one letter, and one letter clearing the options and dropping the load for `ja` running before it; the options kept while the next text loads and after its load fails, Try again loading it again, and More movies adding the second and third page with the list open and leaving once the last is in; a movie chosen with ArrowDown and Enter, whose title Combobox hands back as the text, asked for once; the request for `ja` ended once the text is `j`, so its failure arriving later changes nothing and logs nothing, which fails once `typed` stops setting the mutation to `none`; after a failed search and after a first page with more, Shift+Tab from the field reaching Try again or More movies with the status unchanged, and Enter on it asking once and putting focus back in the field; and, of every live region on the page, only the status line holding text, which says "Loading movies…", "3 movies", "Loading movies…" and "Couldn't load movies." once each over a search and a second one that fails. A source that answers nothing, `null`, fails, since its reply lacks the shape, and the recipe says the load failed, where upstream's ends idle with no items. Exact logs each failed request on a development page's console (host/web-js/resources.js), which those checks expect, each by its whole message, so any other failure still fails them.
@@ -2947,22 +2994,22 @@ Not implemented in `keepFocus`:
 ```contract
 use RovingItem, rovingKey, rovingStop from "@k3th3r/exact-ui-sdk/roving"
 
-component Tags
-  props
+component Tags:
+  props:
     tags: string[]
   state remembered = ""
-  action moved(at: string, k: string, e: KeyboardEvent)
-    let to = rovingKey(tags.map(t => RovingItem(key=t, disabled=false, focusable=true, preferred=false)), at, k, "horizontal", false, false, e.altKey, e.ctrlKey or e.metaKey)
-    if to != ""
+  action moved(at: string, k: string, e: KeyboardEvent):
+    let to = rovingKey(tags.map(t => RovingItem(key=t, disabled=false, focusable=true, preferred=false)), at, k, "horizontal", false, false, e.altKey, e.ctrlKey || e.metaKey)
+    if to != "":
       preventDefault()
       focus(`tag-${to}`)
-  action entered(at: string)
+  action entered(at: string):
     remembered = at
-  view
-    row role="toolbar" aria-label="Tags"
-      for stop in [rovingStop(tags.map(t => RovingItem(key=t, disabled=false, focusable=true, preferred=false)), remembered)] key=0
-        for t in tags key=t
-          button t id=`tag-${t}` tabindex=(stop == t ? 0 : -1) key=moved(t) focus=entered(t)
+  view:
+    row role="toolbar" aria-label="Tags":
+      for stop in [rovingStop(tags.map(t => RovingItem(key=t, disabled=false, focusable=true, preferred=false)), remembered)] key=0:
+        for t in tags key=t:
+          button t id=`tag-${t}` tabindex=(stop == t ? 0 : -1) keydown=moved(t) focus=entered(t)
 ```
 
 Work the stop out once in the expression the items render from, as here, rather than in a `derive` each item reads (DeriveReads). A focus handler that remembers the item focused last keeps the stop on it, as upstream's group does by default; a group that should return to its selected item, as tabs do, passes no remembered item and marks that item `preferred`. Remembering an item without moving focus, as upstream's `remember` does for a toolbar action a shortcut used, is a write of that key alone. Exact's `focus(id)` reaches an element the same action renders (FocusCommand), so a move to an item the key itself brings in, such as the first day of next month, needs nothing more. Upstream's group waits for an item it hasn't bound only until the next task, since a framework renders a key's update before then, and an item that binds later never takes focus: the stop goes back to the group's rules. For a move to an item that is not rendered yet, keep the target and the item focus left, render the target as the stop while it waits, so no rendered item has it, as upstream does, and run a task `after(1, …)`, Exact's soonest timer, which runs after the commit that armed it as the web's `setTimeout(f, 0)` does: there `rovingLands(items, pending, from, focused)` says whether focus should follow, which it does when the item has rendered and focus is still on `from` or on the page, and otherwise the stop goes back to the group's rules, and an item that renders after that deadline leaves focus and the stop where they are. The [test app](test/roving/app.contract) does this. An action that changes the key of an item whose row stays, such as a rename in a group keyed by name, moves `remembered` to the new key with it, so the stop stays on the row focus is on, as upstream's group does for an element bound again under a new key; a group keyed by something its items keep, such as their IDs, needs nothing. Toolbar, Menubar and Tree rove the same way, each with its own items.
@@ -3018,27 +3065,31 @@ Not implemented in `spatialMove`:
 ```contract
 use GridCell, gridCell, gridFirst, gridKey, gridTabIndex from "@k3th3r/exact-ui-sdk/grid-focus"
 
-component Seats
-  props
+component Seats:
+  props:
     taken: GridCell[]
-  state active: option<GridCell> = none
-  action moved(row: number, col: number, k: string, e: KeyboardEvent)
+  state active: GridCell? = none
+  action moved(row: number, col: number, k: string, e: KeyboardEvent):
     let move = gridKey(active, k, e, false, 3, 6, 10, taken)
-    if move.handled
+    if move.handled:
       preventDefault()
-    if move.moves
+    if move.moves:
       active = some(move.to)
       focus(`seat-${move.to.row}-${move.to.col}`)
-  action pressed(row: number, col: number)
-    if taken.filter(t => t.row == row and t.col == col).length == 0
+  action pressed(row: number, col: number):
+    if taken.filter(t => t.row == row && t.col == col).length == 0:
       active = some(gridCell(row, col))
-  view
-    for first in [gridFirst(3, 6, taken)] key=0
-      column role="grid" aria-label="Seats"
-        for r in range(3) key=r
-          row role="row"
-            for c in range(6) key=c
-              text `${r}:${c}` role="gridcell" id=`seat-${r}-${c}` tabindex=gridTabIndex(active, first, gridCell(r, c)) key=moved(r, c) press=pressed(r, c)
+  view:
+    for first in [gridFirst(3, 6, taken)] key=0:
+      column role="grid" aria-label="Seats":
+        for r in range(3) key=r:
+          row role="row":
+            for c in range(6) key=c:
+              text `${r}:${c}` role="gridcell"
+                id=`seat-${r}-${c}`
+                tabindex=gridTabIndex(active, first, gridCell(r, c))
+                keydown=moved(r, c)
+                press=pressed(r, c)
 ```
 
 `gridTabIndex(active, first, cell)` is the cell's `tabindex` and `gridIsActive(active, cell)` whether it is the active one, which keeps the active cell marked once focus leaves the grid. A press on a cell that isn't disabled makes it active in the caller's own action, as `pressed` does above and upstream's grid does on a press, so the arrows start from the cell pressed. A large grid that renders only some rows reveals the target in the key's action before it calls `focus(id)`, which reaches the cell the same action renders, as upstream's `reveal` does. `gridKeyWith(active, key, ctrl, alt, shift, rtl, rows, cols, pageSize, disabled)` takes the modifiers as flags, with Command counted as Control. The supported input is a grid's size and its disabled cells as data, a list of `GridCell`s; the keys, the tab stop and the moves answer as upstream's do over a recorded corpus.
@@ -3062,41 +3113,47 @@ Upstream's `byCell` lets a move notify only the cell it leaves and the one it la
 ```contract
 use SelectionState, SelectionStep, selectionChoose, selectionExtend, selectionFresh, selectionMarked, selectionToggle, selectionToggleAll from "@k3th3r/exact-ui-sdk/selection"
 
-component Files
-  props
+component Files:
+  props:
     files: string[]
     value: string[]
     onChange: action
   state sel: SelectionState = selectionFresh()
   state focused = ""
-  state prior: option<string> = none
-  action asked(step: SelectionStep)
+  state prior: string? = none
+  action asked(step: SelectionStep):
     sel = step.selection
-    if step.changed
+    if step.changed:
       onChange(step.value)
-  action down(e: PointerEvent)
+  action down(e: PointerEvent):
     prior = some(focused)
-  action entered(key: string)
+  action entered(key: string):
     focused = key
-  action pressed(key: string, e: MouseEvent)
+  action pressed(key: string, e: MouseEvent):
     let from = match prior { case some(p) => p, case none => focused }
     prior = none
     focused = key
-    asked(e.shiftKey ? selectionExtend(value, sel, key, (from == "" ? none : some(from)), true, true, files, []) : (e.ctrlKey or e.metaKey) ? selectionToggle(value, sel, key, true, []) : selectionChoose(value, sel, key, []))
-  action keyed(key: string, k: string, e: KeyboardEvent)
-    if (e.ctrlKey or e.metaKey) and k.toLowerCase() == "a"
+    asked(e.shiftKey ? selectionExtend(value, sel, key, (from == "" ? none : some(from)), true, true, files, []) : (e.ctrlKey || e.metaKey) ? selectionToggle(value, sel, key, true, []) : selectionChoose(value, sel, key, []))
+  action keyed(key: string, k: string, e: KeyboardEvent):
+    if (e.ctrlKey || e.metaKey) && k.toLowerCase() == "a":
       preventDefault()
       asked(selectionToggleAll(value, sel, true, files, []))
-    else if k == " "
+    elif k == " ":
       preventDefault()
       asked(selectionToggle(value, sel, key, true, []))
-  view
-    column
-      for marks in [selectionMarked(files, value)] key=0
-        column role="listbox" aria-label="Files"
+  view:
+    column:
+      for marks in [selectionMarked(files, value)] key=0:
+        column role="listbox" aria-label="Files":
           for stop in [files.includes(focused) ? focused : (match files.at(0) { case some(f) => f, case none => "" })] key=0
-            for f, i in files key=f
-              text f role="option" aria-selected=(match marks.at(i) { case some(m) => m, case none => false }) tabindex=(f == stop ? 0 : -1) pointerdown=down focus=entered(f) press=pressed(f) key=keyed(f)
+            for f, i in files key=f:
+              text f role="option"
+                aria-selected=(match marks.at(i) { case some(m) => m, case none => false })
+                tabindex=(f == stop ? 0 : -1)
+                pointerdown=down
+                focus=entered(f)
+                press=pressed(f)
+                keydown=keyed(f)
 ```
 
 Focus reaching an option, by the keyboard or a script, makes it where a Shift range starts when there is no anchor, as upstream's roving focus tells its selection; a press reads where focus was at its `pointerdown`, since the press's own focus has moved it by the time `press` runs. The option focus was on keeps the Tab stop, and when the caller removes it, the first option left takes it. A component can't see whether its caller kept a change, so the state remembers the anchor it had before the last change it asked for, and each call works out which anchor holds from the value it is given: the newest while the value holds the members it asked for, in any order, the one before it while the value is still what it was, so a refused change moves no anchor, and none once a value from outside, with other members, has replaced it, as upstream's subscription to the store starts ranges over. `selectionMarked(order, value)` says whether each key of `order` is selected, worked out once for the rows, as the example's one-item `for` does, where a row's own `value.includes(key)` would scan the value for every row (DeriveReads). The calls compare lists by sorting them, about five list steps a key of the lists they compare, so within Exact's budget of 65,536 a single action selects every key of a list of 4,000 with Control+A and clears them again, where the second Control+A over 5,000 is refused, and selects a Shift range across 5,000 keys and not 6,000 (ListHelpers); the selection app checks a list of 2,000 files, a Shift+click after focus entered the list by the keyboard and the Tab stop moving on when the caller removes its option. The supported input is an order and a value of keys that each list holds once; the calls answer as upstream's `createSelection` does over a recorded corpus of chooses, toggles, ranges, select-alls, anchors moved by hand, refused changes and values set from outside.
@@ -3115,48 +3172,70 @@ Not implemented in `createSelection`:
 ```contract
 use LassoDraft, LassoDrag, lassoDraft, lassoItem, lassoMoved, lassoPast, lassoStart, lassoTouched from "@k3th3r/exact-ui-sdk/lasso"
 
-component Board
-  props
+component Board:
+  props:
     cards: string[]
     value: string[]
     onChange: action
-  state drag: option<LassoDrag> = none
-  state draft: option<LassoDraft> = none
-  action down(e: PointerEvent)
+  state drag: LassoDrag? = none
+  state draft: LassoDraft? = none
+  action down(e: PointerEvent):
     let box = frame("board")
-    if e.button == 0 and elementFromPoint(e.clientX, e.clientY) == some("board")
+    if e.button == 0 && elementFromPoint(e.clientX, e.clientY) == some("board"):
       drag = some(lassoStart(e.clientX - box.x, e.clientY - box.y, e.pointerId, (e.shiftKey ? value : []), cards.map(c => frame(`card-${c}`)).map((g, i) => lassoItem(match cards.at(i) { case some(c) => c, case none => "" }, g.x - box.x, g.y - box.y, g.width, g.height)), []))
       focus("board")
-  action moved(e: PointerEvent)
+  action moved(e: PointerEvent):
     let box = frame("board")
-    match drag
-      case some(d)
-        if d.pointer == e.pointerId and lassoPast(d, e.clientX - box.x, e.clientY - box.y)
+    match drag:
+      some(d):
+        if d.pointer == e.pointerId && lassoPast(d, e.clientX - box.x, e.clientY - box.y):
           drag = some(lassoMoved(d))
           draft = some(lassoDraft(d, e.clientX - box.x, e.clientY - box.y))
-      case none
+      none:
         drag = none
-  action lifted(e: PointerEvent)
+  action lifted(e: PointerEvent):
     let last = draft
     drag = none
     draft = none
-    match last
-      case some(d)
+    match last:
+      some(d):
         onChange(d.keys)
-      case none
+      none:
         drag = none
-  action canceled()
+  action canceled():
     drag = none
     draft = none
-  view
-    column
-      column id="board" tabindex=-1 position="relative" height=220 touch-action="none" user-select="none" pointerdown=down pointermove=moved pointerup=lifted pointercancel=canceled
-        for c, i in cards key=c
-          text c id=`card-${c}` position="absolute" left=(i * 64 + 8) top=8 width=56 height=40 background-color=(lassoTouched(draft, c) ? "Highlight" : "Canvas")
+  view:
+    column:
+      column id="board" tabindex=-1 position="relative" height=220 touch-action="none" user-select="none" pointerdown=down pointermove=moved pointerup=lifted:
+        for c, i in cards key=c:
+          text c id=`card-${c}`
+            position="absolute"
+            left=(i * 64 + 8)
+            top=8
+            width=56
+            height=40
+            background-color=(lassoTouched(draft, c) ? "Highlight" : "Canvas")
         for d in (match draft { case some(x) => [x], case none => [] }) key=0
-          column aria-hidden=true position="absolute" pointer-events="none" left=d.left top=d.top width=(d.right - d.left) height=(d.bottom - d.top) border="1px dashed AccentColor"
-      if draft != none
-        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+          column aria-hidden=true
+            position="absolute"
+            pointer-events="none"
+            left=d.left
+            top=d.top
+            width=(d.right - d.left)
+            height=(d.bottom - d.top)
+            border="1px dashed AccentColor"
+      if draft != none:
+        button aria-keyshortcuts="Escape"
+          aria-hidden=true
+          tabindex=-1
+          press=canceled
+          position="absolute"
+          width=1
+          height=1
+          overflow="hidden"
+          opacity=0
+          pointer-events="none"
 ```
 
 The surface holds the pointer from its `pointerdown`, so its moves follow the pointer wherever it goes and the press on a card, which has its own `id`, starts nothing. Exact hands the surface none of a second touch's events while the first is down, a pointer that isn't primary, so a second finger leaves the rectangle to the first, as the lasso app's two-finger check shows, and a new press after a lift that went missing starts a rectangle of its own, as upstream's does. The rectangle is a part rendered while a draft exists, positioned from the surface's padding box and taking no pointer (`pointer-events="none"`), as upstream's style positions it; the lasso app checks both, that a second finger's lift changes nothing and the first finger's lift makes one change, and that Escape lets go after Tab has moved focus off the surface mid-rectangle. `lassoStart` leaves the locked items out by searching one text of their keys, each encoded with `encodeURIComponent` and set between `|`s, since a search within text takes no list steps, and the hit test filters the items once a move, a list step an item (ListHelpers): one action that starts over 10,000 items with 1,000 locked and works out a draft holds within Exact's budget of 65,536 list steps, and one over 12,000 is refused, which the lasso app checks at 10,000. The supported input is up to 10,000 items whose keys each appear once and are well-formed text, which `encodeURIComponent` takes, and whose boxes don't move while a rectangle is drawn; the drafts, the keys a lift asks for and what it announces answer as upstream's `createLasso` does over a recorded corpus of drags, with Shift, locked items, refused changes, Escape and cancelled pointers.
@@ -3175,56 +3254,63 @@ Not implemented in `createLasso`:
 use GridCell, gridCell, gridFirst, gridTabIndex from "@k3th3r/exact-ui-sdk/grid-focus"
 use CellRange, cellRangeAttrs, cellRangeKey, cellRangePainted, cellRangePressed from "@k3th3r/exact-ui-sdk/cell-range"
 
-fn cellOf(hit: option<string>): option<GridCell> = match hit { case some(h) => (h.startsWith("cell-") ? some(gridCell(match parseNumber(match h.split("-").at(1) { case some(r) => r, case none => "" }) { case some(r) => r, case none => -1 }, match parseNumber(match h.split("-").at(2) { case some(c) => c, case none => "" }) { case some(c) => c, case none => -1 })) : none), case none => none }
+fn cellOf(hit: string?) -> GridCell? = match hit { case some(h) => (h.startsWith("cell-") ? some(gridCell(match parseNumber(match h.split("-").at(1) { case some(r) => r, case none => "" }) { case some(r) => r, case none => -1 }, match parseNumber(match h.split("-").at(2) { case some(c) => c, case none => "" }) { case some(c) => c, case none => -1 })) : none), case none => none }
 
-component Sheet
-  props
+component Sheet:
+  props:
     onSay: action
-  state active: option<GridCell> = none
-  state cells: option<CellRange> = none
-  state drag: option<GridCell> = none
-  action keyed(r: number, c: number, k: string, e: KeyboardEvent)
+  state active: GridCell? = none
+  state cells: CellRange? = none
+  state drag: GridCell? = none
+  action keyed(r: number, c: number, k: string, e: KeyboardEvent):
     let step = cellRangeKey(cells, active, k, e, false, 5, 4, 10, [])
-    if step.prevent
+    if step.prevent:
       preventDefault()
-    if step.changes
+    if step.changes:
       cells = step.range
-    if step.moves
+    if step.moves:
       active = some(step.to)
       focus(`cell-${step.to.row}-${step.to.col}`)
-    if step.message != ""
+    if step.message != "":
       onSay(step.message)
-  action down(r: number, c: number, e: PointerEvent)
-    if e.button == 0
+  action down(r: number, c: number, e: PointerEvent):
+    if e.button == 0:
       let press = cellRangePressed(cells, active, gridCell(r, c), e.shiftKey)
-      if press.prevent
+      if press.prevent:
         preventDefault()
-      if press.changes
+      if press.changes:
         cells = press.range
-      if press.focus
+      if press.focus:
         active = some(gridCell(r, c))
       drag = press.drag ? some(gridCell(r, c)) : none
-  action moved(r: number, c: number, e: PointerEvent)
-    match drag
-      case some(start)
-        match cellOf(elementFromPoint(e.clientX, e.clientY))
-          case some(hit)
+  action moved(r: number, c: number, e: PointerEvent):
+    match drag:
+      some(start):
+        match cellOf(elementFromPoint(e.clientX, e.clientY)):
+          some(hit):
             cells = cellRangePainted(cells, start, hit).range
-          case none
+          none:
             drag = drag
-      case none
+      none:
         drag = none
-  action lifted(r: number, c: number)
+  action lifted(r: number, c: number):
     drag = none
-  view
-    column
-      for first in [gridFirst(5, 4, [])] key=0
-        column role="grid" aria-label="Sheet" touch-action="none" user-select="none"
-          for r in range(5) key=r
-            row role="row"
-              for c in range(4) key=c
-                for at in [cellRangeAttrs(cells, gridCell(r, c))] key=0
-                  text `${r * 4 + c}` role="gridcell" id=`cell-${r}-${c}` tabindex=gridTabIndex(active, first, gridCell(r, c)) aria-selected=at.selected key=keyed(r, c) pointerdown=down(r, c) pointermove=moved(r, c) pointerup=lifted(r, c) pointercancel=lifted(r, c)
+  view:
+    column:
+      for first in [gridFirst(5, 4, [])] key=0:
+        column role="grid" aria-label="Sheet" touch-action="none" user-select="none":
+          for r in range(5) key=r:
+            row role="row":
+              for c in range(4) key=c:
+                for at in [cellRangeAttrs(cells, gridCell(r, c))] key=0:
+                  text `${r * 4 + c}` role="gridcell"
+                    id=`cell-${r}-${c}`
+                    tabindex=gridTabIndex(active, first, gridCell(r, c))
+                    aria-selected=at.selected
+                    keydown=keyed(r, c)
+                    pointerdown=down(r, c)
+                    pointermove=moved(r, c)
+                    pointerup=lifted(r, c)
 ```
 
 The pressed cell holds the pointer, so its moves follow the pointer across the grid, and `elementFromPoint` names the cell under it. `data-selected` and `data-range-edge` are written once the app declares the words in its app.json `data` list (KernelHelpers). A large grid that renders only some rows reveals the cell a key's range reaches, `range.end`, in that action, as grid focus does. The supported input is a grid's size and its disabled cells as data, as for grid focus; the keys, the ranges selected from code, the bounds, every cell's marks, the announcements and the text answer as upstream's `createCellRange` does over a recorded corpus of key sequences and ranges selected from code on generated grids.
@@ -3249,42 +3335,45 @@ Upstream's `byCellRange` lets a range change reach only the cells that join or l
 use CellBounds, CellRange, cellRangeBounds, cellRangePressed, cellRangeText, textToCells from "@k3th3r/exact-ui-sdk/cell-range"
 use GridCell, gridCell from "@k3th3r/exact-ui-sdk/grid-focus"
 
-fn cellAt(rows: string[][], r: number, c: number): string = match rows.at(r) { case some(row) => (match row.at(c) { case some(v) => v, case none => "" }), case none => "" }
-fn widthAt(rows: string[][], r: number): number = match rows.at(r) { case some(row) => row.length, case none => 0 }
-fn pastedInto(values: string[][], b: CellBounds, rows: string[][]): string[][] = values.map((row, r) => row.map((v, c) => (r >= b.top and c >= b.left and r - b.top < rows.length and c - b.left < widthAt(rows, r - b.top)) ? cellAt(rows, r - b.top, c - b.left) : v))
-fn stopAt(active: option<GridCell>, r: number, c: number): number = match active { case some(a) => (a.row == r and a.col == c ? 0 : -1), case none => (r == 0 and c == 0 ? 0 : -1) }
+fn cellAt(rows: string[][], r: number, c: number) -> string = match rows.at(r) { case some(row) => (match row.at(c) { case some(v) => v, case none => "" }), case none => "" }
+fn widthAt(rows: string[][], r: number) -> number = match rows.at(r) { case some(row) => row.length, case none => 0 }
+fn pastedInto(values: string[][], b: CellBounds, rows: string[][]) -> string[][] = values.map((row, r) => row.map((v, c) => (r >= b.top && c >= b.left && r - b.top < rows.length && c - b.left < widthAt(rows, r - b.top)) ? cellAt(rows, r - b.top, c - b.left) : v))
+fn stopAt(active: GridCell?, r: number, c: number) -> number = match active { case some(a) => (a.row == r && a.col == c ? 0 : -1), case none => (r == 0 && c == 0 ? 0 : -1) }
 
-component PasteSheet
+component PasteSheet:
   state values: string[][] = [["1", "2"], ["3", "4"]]
-  state active: option<GridCell> = none
-  state cells: option<CellRange> = none
-  action entered(r: number, c: number)
+  state active: GridCell? = none
+  state cells: CellRange? = none
+  action entered(r: number, c: number):
     active = some(gridCell(r, c))
-  action down(r: number, c: number, e: PointerEvent)
-    if e.button == 0
+  action down(r: number, c: number, e: PointerEvent):
+    if e.button == 0:
       let press = cellRangePressed(cells, active, gridCell(r, c), e.shiftKey)
-      if press.prevent
+      if press.prevent:
         preventDefault()
-      if press.changes
+      if press.changes:
         cells = press.range
-      if press.focus
+      if press.focus:
         active = some(gridCell(r, c))
-  action copied(e: ClipboardEvent)
+  action copied(e: ClipboardEvent):
     preventDefault()
     copyText(cellRangeText(cells, active, values))
-  action pasted(e: ClipboardEvent)
+  action pasted(e: ClipboardEvent):
     preventDefault()
-    match cellRangeBounds(cells, active)
-      case some(b)
+    match cellRangeBounds(cells, active):
+      some(b):
         values = pastedInto(values, b, textToCells(e.text))
-      case none
+      none:
         values = values
-  view
-    column role="grid" aria-label="Sheet" copy=copied paste=pasted
-      for row, r in values key=r
-        row role="row"
-          for v, c in row key=c
-            text v role="gridcell" tabindex=stopAt(active, r, c) focus=entered(r, c) pointerdown=down(r, c)
+  view:
+    column role="grid" aria-label="Sheet" copy=copied paste=pasted:
+      for row, r in values key=r:
+        row role="row":
+          for v, c in row key=c:
+            text v role="gridcell"
+              tabindex=stopAt(active, r, c)
+              focus=entered(r, c)
+              pointerdown=down(r, c)
 ```
 
 `textToCells` reads text as upstream's does, character by character in effect: a quote opens a quoted value only at the start of a cell, two quotes inside one are a quote, and a newline that ends the text is not another row. Without loops it splits the text at its quotes and works out, for every quote, which of five states the reading is in, by composing the state changes of the pieces before it in doubling rounds, a list step a quote a round, so a paste of 800 rows of two cells, one of them quoted over two lines, 1,600 quotes in all, reads in one evaluation and one of 1,600 rows is past the budget (ListHelpers). The supported input is text that holds neither U+F8FE nor U+F8FF, the private-use characters it marks cells and rows with; over a recorded corpus of texts of letters, tabs, newlines, carriage returns and quotes, and of copies of generated grids, both functions answer as upstream's do.
@@ -3300,56 +3389,85 @@ Not implemented in `textToCells`:
 ```contract
 use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
 
-component Splitter
-  props
+component Splitter:
+  props:
     width: number
     onChange: action
-  state drag: option<DragPointer> = none
+  state drag: DragPointer? = none
   state draft = -1
-  action down(e: PointerEvent)
-    if e.button == 0 and drag == none
+  action down(e: PointerEvent):
+    if e.button == 0 && drag == none:
       drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
-  action moved(e: PointerEvent)
-    match drag
-      case some(d)
-        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+  action moved(e: PointerEvent):
+    match drag:
+      some(d):
+        if dragOwns(d, e.pointerId) && dragLost(e.pointerType, e.buttons):
           lifted(e)
-        else if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+        elif dragOwns(d, e.pointerId) && dragReaches(d, e.clientX, e.clientY):
           drag = some(dragFollowed(d, e.clientX, e.clientY))
           draft = max(120, min(300, width + e.clientX - d.x))
-      case none
+      none:
         drag = none
-  action lifted(e: PointerEvent)
+  action lifted(e: PointerEvent):
     let kept = draft
-    match drag
-      case some(d)
-        if dragOwns(d, e.pointerId)
+    match drag:
+      some(d):
+        if dragOwns(d, e.pointerId):
           drag = none
           draft = -1
-          if kept >= 0 and kept != width
+          if kept >= 0 && kept != width:
             onChange(kept)
-      case none
+      none:
         drag = none
-  action canceled()
+  action canceled():
     drag = none
     draft = -1
-  action ended(e: PointerEvent)
-    match drag
-      case some(d)
-        if dragOwns(d, e.pointerId)
+  action ended(e: PointerEvent):
+    match drag:
+      some(d):
+        if dragOwns(d, e.pointerId):
           canceled()
-      case none
+      none:
         drag = none
-  action keyed(k: string, e: KeyboardEvent)
-    if k == "ArrowLeft" or k == "ArrowRight"
+  action keyed(k: string, e: KeyboardEvent):
+    if k == "ArrowLeft" || k == "ArrowRight":
       preventDefault()
       onChange(max(120, min(300, width + (k == "ArrowLeft" ? 0 - 10 : 10))))
-  view
-    row height=120 position="relative"
-      column width=(draft >= 0 ? draft : width) testId="splitter-panel" aria-hidden=true background-color="-exact-fill"
-      column id="splitter" testId="splitter" role="separator" aria-label="Sidebar width" aria-orientation="vertical" aria-valuenow=round(draft >= 0 ? draft : width) aria-valuemin=120 aria-valuemax=300 tabindex=0 width=8 align-self="stretch" background-color="-exact-separator" touch-action="none" user-select="none" pointerdown=down pointermove=moved pointerup=lifted pointercancel=ended key=keyed
+  view:
+    row height=120 position="relative":
+      column width=(draft >= 0 ? draft : width)
+        testId="splitter-panel"
+        aria-hidden=true
+        background-color="-exact-fill"
+      column id="splitter"
+        testId="splitter"
+        role="separator"
+        aria-label="Sidebar width"
+        aria-orientation="vertical"
+        aria-valuenow=round(draft >= 0 ? draft : width)
+        aria-valuemin=120
+        aria-valuemax=300
+        tabindex=0
+        width=8
+        align-self="stretch"
+        background-color="-exact-separator"
+        touch-action="none"
+        user-select="none"
+        pointerdown=down
+        pointermove=moved
+        pointerup=lifted
+        keydown=keyed
       if (match drag { case some(d) => dragListens(d), case none => false })
-        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+        button aria-keyshortcuts="Escape"
+          aria-hidden=true
+          tabindex=-1
+          press=canceled
+          position="absolute"
+          width=1
+          height=1
+          overflow="hidden"
+          opacity=0
+          pointer-events="none"
 ```
 
 A press that ends where it began sends that element its `press` after a drag too, where upstream swallows the click a drag's release sends (DragHelpers), so an element that both drags and presses guards its `press` as upstream's `swallowNextClick` does: at a lift after a drag it keeps `d.dragged`, which takes the click of that release, and a task `after(1, …)`, Exact's soonest timer, clears it; at Escape it keeps the pointer that dragged, `d.pointer`, and arms the guard only at that pointer's own `pointerup`, so a tap of another pointer goes through, a key such as Shift leaves the guard as it is, the click of that release is taken, and the same task clears a guard whose release sent no click, so a later click from a script or assistive technology goes through; its `pointerdown` and Enter or Space clear the guard too. The drag app's card does this, and its checks press it after a drag, after a drag that Escape cancelled, with Shift pressed before the release, with a finger's tap while the mouse is still held, with a script's click after a release away from the card and with the keyboard. The splitter follows a mouse, a touch and a pen, puts the width back on Escape after Tab has moved focus away and on the window's `blur` or the pointer leaving the window, asks for the width once at the lift and moves 10 px for each arrow. Its follow, start, end and cancel answer as upstream's `bindDrag` does over a recorded corpus of presses, moves, Escapes, lifts and cancels with thresholds of 0, 3, 4 and 10 px and with an `onStart` that accepts or refuses.
@@ -3370,20 +3488,21 @@ use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragR
 use ReorderDraft, ReorderRect, reorderColumns, reorderCurrent, reorderGrab, reorderHas, reorderIndexAt, reorderKey, reorderMarks, reorderMessage, reorderNumberAt, reorderOrder, reorderPlaces, reorderSaid, reorderTo from "@k3th3r/exact-ui-sdk/reorder"
 use RovingItem, rovingKey, rovingStop from "@k3th3r/exact-ui-sdk/roving"
 
-shape SortableRun
-  order: string[]
-  moving: string
-  stop: string
-  picked: string
-  off: string
+type SortableRun = {
+  order: string[],
+  moving: string,
+  stop: string,
+  picked: string,
+  off: string,
+}
 
-fn sortableId(id: string, key: string): string = `${id}-${encodeURIComponent(key)}`
-fn sortableGroup(group: string[], key: string): string[] = group.includes(key) ? group : [key]
-fn sortableShown(draft: option<ReorderDraft>, settling: option<ReorderDraft>, value: string[], before: string[]): string[] = match settling { case some(s) => (draft == none and value == before ? s.order : reorderOrder(draft, value)), case none => reorderOrder(draft, value) }
-fn sortableRun(order: string[], draft: option<ReorderDraft>, focused: string, group: string[], disabled: string[]): SortableRun = SortableRun(order=order, moving=(match draft { case some(d) => reorderMarks(d.keys), case none => "" }), stop=rovingStop(order.map(k => RovingItem(key=k, disabled=false, focusable=true, preferred=false)), focused), picked=reorderMarks(group), off=reorderMarks(disabled))
+fn sortableId(id: string, key: string) -> string = `${id}-${encodeURIComponent(key)}`
+fn sortableGroup(group: string[], key: string) -> string[] = group.includes(key) ? group : [key]
+fn sortableShown(draft: ReorderDraft?, settling: ReorderDraft?, value: string[], before: string[]) -> string[] = match settling { case some(s) => (draft == none && value == before ? s.order : reorderOrder(draft, value)), case none => reorderOrder(draft, value) }
+fn sortableRun(order: string[], draft: ReorderDraft?, focused: string, group: string[], disabled: string[]) -> SortableRun = SortableRun(order=order, moving=(match draft { case some(d) => reorderMarks(d.keys), case none => "" }), stop=rovingStop(order.map(k => RovingItem(key=k, disabled=false, focusable=true, preferred=false)), focused), picked=reorderMarks(group), off=reorderMarks(disabled))
 
-component Sortable
-  props
+component Sortable:
+  props:
     id: string
     label: string
     value: string[]
@@ -3395,11 +3514,11 @@ component Sortable
     onChange: action
     onCheck: action
     onSay: action
-  state draft: option<ReorderDraft> = none
-  state settling: option<ReorderDraft> = none
+  state draft: ReorderDraft? = none
+  state settling: ReorderDraft? = none
   state before: string[] = []
-  state drag: option<DragPointer> = none
-  state pressed: option<ReorderDraft> = none
+  state drag: DragPointer? = none
+  state pressed: ReorderDraft? = none
   state dragKey = ""
   state focused = ""
   state startX = 0
@@ -3408,87 +3527,87 @@ component Sortable
   state lastY = 0
   state dx = 0
   state dy = 0
-  action say(type: enum<"grab", "move", "drop", "cancel">, d: ReorderDraft, order: string[])
+  action say(type: enum<"grab", "move", "drop", "cancel">, d: ReorderDraft, order: string[]):
     onSay(reorderMessage(reorderSaid(type, d.key, d.key, order, d.keys.length)))
-  action dropped(d: ReorderDraft, reason: string)
+  action dropped(d: ReorderDraft, reason: string):
     draft = none
     drag = none
     dx = 0
     dy = 0
-    if d.order == value
+    if d.order == value:
       say("drop", d, d.order)
-    else
+    else:
       settling = some(d)
       before = value
       onChange(d.order, reason)
-  action settled()
-    match settling
-      case some(s)
+  action settled():
+    match settling:
+      some(s):
         settling = none
-        if value != before
+        if value != before:
           say("drop", s, s.order)
-        else
+        else:
           say("cancel", s, value)
-      case none
+      none:
         settling = none
-  action canceled(d: ReorderDraft)
+  action canceled(d: ReorderDraft):
     draft = none
     drag = none
     dx = 0
     dy = 0
     say("cancel", d, value)
-  action moveTo(d: ReorderDraft, index: number)
+  action moveTo(d: ReorderDraft, index: number):
     let next = reorderTo(d, index)
     draft = some(next)
-    if next.order != d.order
+    if next.order != d.order:
       say("move", next, next.order)
-  action keyed(k: string, name: string, e: KeyboardEvent)
+  action keyed(k: string, name: string, e: KeyboardEvent):
     let cur = reorderCurrent(draft, value)
     let order = reorderOrder(draft, value)
-    let r = reorderKey(cur, name, e.altKey or e.ctrlKey or e.metaKey, orientation, direction == "rtl", (orientation == "grid" ? reorderColumns(order.map(x => frame(sortableId(id, x)).y)) : 1))
-    if r.prevent
+    let r = reorderKey(cur, name, e.altKey || e.ctrlKey || e.metaKey, orientation, direction == "rtl", (orientation == "grid" ? reorderColumns(order.map(x => frame(sortableId(id, x)).y)) : 1))
+    if r.prevent:
       preventDefault()
-    if r.kind == "pass"
-      let to = rovingKey(order.map(x => RovingItem(key=x, disabled=false, focusable=true, preferred=false)), k, name, (orientation == "vertical" ? "vertical" : "horizontal"), direction == "rtl", false, e.altKey, e.ctrlKey or e.metaKey)
-      if to != ""
+    if r.kind == "pass":
+      let to = rovingKey(order.map(x => RovingItem(key=x, disabled=false, focusable=true, preferred=false)), k, name, (orientation == "vertical" ? "vertical" : "horizontal"), direction == "rtl", false, e.altKey, e.ctrlKey || e.metaKey)
+      if to != "":
         preventDefault()
         focused = to
         focus(sortableId(id, to))
-    else if r.kind == "grab"
-      match reorderGrab(value, k, sortableGroup(group, k), disabled, false)
-        case some(g)
+    elif r.kind == "grab":
+      match reorderGrab(value, k, sortableGroup(group, k), disabled, false):
+        some(g):
           preventDefault()
           draft = some(g)
           say("grab", g, g.order)
-        case none
+        none:
           draft = none
-    else
-      match cur
-        case some(d)
-          if r.kind == "move"
+    else:
+      match cur:
+        some(d):
+          if r.kind == "move":
             moveTo(d, r.index)
             focus(sortableId(id, d.key))
-          else if r.kind == "drop"
+          elif r.kind == "drop":
             dropped(d, "move-key")
             focus(sortableId(id, d.key))
-          else if r.kind == "cancel"
+          elif r.kind == "cancel":
             stopPropagation()
             canceled(d)
             focus(sortableId(id, d.key))
-          else if r.kind == "tab"
+          elif r.kind == "tab":
             canceled(d)
-        case none
+        none:
           draft = none
-  action down(k: string, e: PointerEvent)
+  action down(k: string, e: PointerEvent):
     let cur = reorderCurrent(draft, value)
     let started = match drag { case some(p) => p.started, case none => false }
-    if e.button == 0 and dragTakes(drag, e.pointerId, e.pointerType) and reorderOrder(draft, value).includes(k)
-      if cur == none or started
+    if e.button == 0 && dragTakes(drag, e.pointerId, e.pointerType) && reorderOrder(draft, value).includes(k):
+      if cur == none || started:
         let at = frame(sortableId(id, k))
-        match cur
-          case some(d)
+        match cur:
+          some(d):
             say("cancel", d, value)
-          case none
+          none:
             dragKey = k
         draft = none
         dx = 0
@@ -3498,11 +3617,11 @@ component Sortable
         dragKey = k
         startX = at.x
         startY = at.y
-      else
+      else:
         drag = none
-  action track(d: ReorderDraft, p: DragPointer, x: number, y: number, first: bool)
+  action track(d: ReorderDraft, p: DragPointer, x: number, y: number, first: bool):
     let marks = reorderMarks(d.keys)
-    let rects = d.order.filter(k => not reorderHas(marks, k)).map(k => frame(sortableId(id, k))).map(g => ReorderRect(left=g.x, top=g.y, right=g.x + g.width, bottom=g.y + g.height))
+    let rects = d.order.filter(k => !reorderHas(marks, k)).map(k => frame(sortableId(id, k))).map(g => ReorderRect(left=g.x, top=g.y, right=g.x + g.width, bottom=g.y + g.height))
     let at = frame(sortableId(id, d.key))
     let next = reorderTo(d, reorderIndexAt(rects, x, y, orientation, direction == "rtl"))
     drag = some(dragFollowed(p, x, y))
@@ -3511,110 +3630,125 @@ component Sortable
     dx = x - p.x - (at.x - dx - startX)
     dy = y - p.y - (at.y - dy - startY)
     draft = some(next)
-    if next.order != d.order
+    if next.order != d.order:
       say("move", next, next.order)
-    else if first
+    elif first:
       say("grab", d, d.order)
-  action moved(k: string, e: PointerEvent)
-    match drag
-      case some(p)
-        if dragOwns(p, e.pointerId) and dragLost(e.pointerType, e.buttons)
+  action moved(k: string, e: PointerEvent):
+    match drag:
+      some(p):
+        if dragOwns(p, e.pointerId) && dragLost(e.pointerType, e.buttons):
           lifted(k, e)
-        else if dragOwns(p, e.pointerId) and dragStarts(p, e.clientX, e.clientY)
-          match reorderCurrent(pressed, value)
-            case some(g)
+        elif dragOwns(p, e.pointerId) && dragStarts(p, e.clientX, e.clientY):
+          match reorderCurrent(pressed, value):
+            some(g):
               track(g, p, e.clientX, e.clientY, true)
-            case none
+            none:
               drag = none
-        else if dragOwns(p, e.pointerId) and dragReaches(p, e.clientX, e.clientY)
-          match reorderCurrent(draft, value)
-            case some(d)
+        elif dragOwns(p, e.pointerId) && dragReaches(p, e.clientX, e.clientY):
+          match reorderCurrent(draft, value):
+            some(d):
               track(d, p, e.clientX, e.clientY, false)
-            case none
+            none:
               drag = some(dragFollowed(p, e.clientX, e.clientY))
-      case none
+      none:
         drag = none
-  action placed()
-    match drag
-      case some(p)
+  action placed():
+    match drag:
+      some(p):
         let at = frame(sortableId(id, dragKey))
         dx = lastX - p.x - (at.x - dx - startX)
         dy = lastY - p.y - (at.y - dy - startY)
-      case none
+      none:
         drag = none
-  action lifted(k: string, e: PointerEvent)
-    match drag
-      case some(p)
-        if dragOwns(p, e.pointerId)
+  action lifted(k: string, e: PointerEvent):
+    match drag:
+      some(p):
+        if dragOwns(p, e.pointerId):
           drag = none
           dx = 0
           dy = 0
-          match reorderCurrent(draft, value)
-            case some(d)
-              if p.started
+          match reorderCurrent(draft, value):
+            some(d):
+              if p.started:
                 dropped(d, "drag")
-            case none
+            none:
               drag = none
-      case none
+      none:
         drag = none
-  action ended(k: string, e: PointerEvent)
-    match drag
-      case some(p)
-        if dragOwns(p, e.pointerId)
+  action ended(k: string, e: PointerEvent):
+    match drag:
+      some(p):
+        if dragOwns(p, e.pointerId):
           escaped()
-      case none
+      none:
         drag = none
-  action escaped()
-    match drag
-      case some(p)
+  action escaped():
+    match drag:
+      some(p):
         drag = none
         dx = 0
         dy = 0
-        match reorderCurrent(draft, value)
-          case some(d)
-            if p.started
+        match reorderCurrent(draft, value):
+          some(d):
+            if p.started:
               canceled(d)
-          case none
+          none:
             drag = none
-      case none
+      none:
         drag = none
-  action rebased()
-    let gone = drag != none and not value.includes(dragKey)
+  action rebased():
+    let gone = drag != none && !value.includes(dragKey)
     draft = reorderCurrent(draft, value)
-    pressed = (drag != none and not gone ? reorderCurrent(pressed, value) : none)
-    if gone
+    pressed = (drag != none && !gone ? reorderCurrent(pressed, value) : none)
+    if gone:
       drag = none
       dx = 0
       dy = 0
-  action held(e: PointerEvent)
+  action held(e: PointerEvent):
     stopPropagation()
-  action kept(name: string, e: KeyboardEvent)
-    if name == " "
+  action kept(name: string, e: KeyboardEvent):
+    if name == " ":
       stopPropagation()
-  action checked(k: string, on: bool)
+  action checked(k: string, on: bool):
     onCheck(k, on)
-  action focusedOn(k: string)
+  action focusedOn(k: string):
     focused = k
-  task settle when settling != none
+  task settle when settling != none:
     after(1, settled)
-  task rebase key=value.join("\u{1f}")
+  task rebase key=value.join("\u{1f}"):
     change(rebased)
-  task place key=reorderOrder(draft, value).join("\u{1f}")
+  task place key=reorderOrder(draft, value).join("\u{1f}"):
     change(placed)
-  view
-    column gap=4
+  view:
+    column gap=4:
       text label id=`${id}-label`
-      text "Press Space or Enter to pick an item up, the arrows to move it, Space or Enter to drop it and Escape to put it back." id=`${id}-help` font-size="-exact-footnote"
-      for run in [sortableRun(sortableShown(draft, settling, value, before), draft, focused, group, disabled)] key=0
-        for places in [(drag != none ? reorderPlaces(value, run.order) : [])] key=0
-          row id=id testId=id role="listbox" aria-labelledby=`${id}-label` aria-orientation=(orientation == "vertical" ? "vertical" : "horizontal") direction=direction flex-direction=(orientation == "vertical" ? "column" : "row") flex-wrap=(orientation == "grid" ? "wrap" : "nowrap") gap=4
-            for k, i in (drag != none ? value : run.order) key=k
-              row id=sortableId(id, k) testId=sortableId(id, k) role="option" order=(drag != none ? reorderNumberAt(places, i) : i) aria-selected=reorderHas(run.moving, k) aria-disabled=reorderHas(run.off, k) aria-describedby=`${id}-help` tabindex=(k == run.stop ? 0 : -1) gap=8 align-items="center" padding=8 min-width="min(8rem, 100%)" box-sizing="border-box" border="1px solid -exact-separator" background-color=(reorderHas(run.moving, k) ? "-exact-fill" : "-exact-background") position="relative" z-index=(drag != none and k == dragKey ? 1 : 0) translate=(drag != none and k == dragKey ? `${dx}px ${dy}px` : "0px 0px") touch-action="none" user-select="none" key=keyed(k) focus=focusedOn(k) pointerdown=down(k) pointermove=moved(k) pointerup=lifted(k) pointercancel=ended(k)
-                if checkable
-                  input type="checkbox" aria-label=`Check ${k}` checked=reorderHas(run.picked, k) change=checked(k) pointerdown=held key=kept
+      text "Press Space or Enter to pick an item up, the arrows to move it, Space or Enter to drop it and Escape to put it back." id=`${id}-help`
+        font-size="-exact-footnote"
+      for run in [sortableRun(sortableShown(draft, settling, value, before), draft, focused, group, disabled)] key=0:
+        for places in [(drag != none ? reorderPlaces(value, run.order) : [])] key=0:
+          row id=id testId=id role="listbox" aria-labelledby=`${id}-label` aria-orientation=(orientation == "vertical" ? "vertical" : "horizontal") direction=direction flex-direction=(orientation == "vertical" ? "column" : "row") flex-wrap=(orientation == "grid" ? "wrap" : "nowrap") gap=4:
+            for k, i in (drag != none ? value : run.order) key=k:
+              row id=sortableId(id, k) testId=sortableId(id, k) role="option" order=(drag != none ? reorderNumberAt(places, i) : i) aria-selected=reorderHas(run.moving, k) aria-disabled=reorderHas(run.off, k) aria-describedby=`${id}-help` tabindex=(k == run.stop ? 0 : -1) gap=8 align-items="center" padding=8 min-width="min(8rem, 100%)" box-sizing="border-box" border="1px solid -exact-separator" background-color=(reorderHas(run.moving, k) ? "-exact-fill" : "-exact-background") position="relative" z-index=(drag != none && k == dragKey ? 1 : 0) translate=(drag != none && k == dragKey ? `${dx}px ${dy}px` : "0px 0px") touch-action="none" user-select="none" keydown=keyed(k) focus=focusedOn(k) pointerdown=down(k) pointermove=moved(k) pointerup=lifted(k):
+                if checkable:
+                  input type="checkbox"
+                    aria-label=`Check ${k}`
+                    checked=reorderHas(run.picked, k)
+                    change=checked(k)
+                    pointerdown=held
+                    keydown=kept
                 text k
       if (match drag { case some(p) => dragListens(p), case none => false })
-        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+        button aria-keyshortcuts="Escape"
+          aria-hidden=true
+          tabindex=-1
+          press=escaped
+          position="absolute"
+          width=1
+          height=1
+          overflow="hidden"
+          opacity=0
+          pointer-events="none"
 ```
 
 The items are a `listbox` of `option`s with `aria-selected` on the moving ones and a help text each describes, which upstream's demo also uses; the roving focus moves with the arrows until an item is picked up, the moved item keeps focus, which Exact keeps on a keyed element its `for` moves, and Sortable focuses it again after a move, a drop and Escape, as upstream's `keepFocus` does. Each item holds the pointer it pressed, and Exact ends a drag as cancelled once a touch's capture is lost, which a row the `for` moves in the document loses (DragHelpers), so while a pointer drags, Sortable keeps its rows in the value's order and draws them in the draft's with `order`, from `reorderPlaces`, and its moves follow the pointer while the list reorders around it; the keyboard's moves, which hold no pointer, move the rows themselves. During a pointer drag assistive technology reads the rows in the value's order, where upstream renders the draft's, since Exact carries no `aria-posinset` (`lower-unknown-attr`); the announcements say where the item is. `frame()` reads each other item as drawn, and the dragged item's `translate` keeps it under the pointer, worked out again by a `change` task once the new order renders, as upstream's `--drag-x` and `--drag-y` are. A checkbox inside an item stops its `pointerdown` and its Space, so its press and Space check it without picking the item up, where upstream's handlers skip a press or key something already prevented and its group demo's checkbox takes no focus. Escape during a drag puts the item back wherever focus is, as do a `pointercancel` of the pointer it holds, the window's `blur` and the pointer leaving the window; an owner's value without the held item ends the drag, and with it the Escape shortcut, and a second finger or a mouse press during a touch drag leaves the drag to the finger. Sortable picks the item up, with the selection it gathers, at the press, so the move that starts a drag only finds its place, which reads one `frame()` an item and takes about 9 list steps an item in one evaluation (EvaluationBudget): a pointer drag near the top of the list worked at 7,250 items, with one item or two selected, and was refused at 7,500, and a drag further down takes up to two more steps an item; the keyboard worked at 16,250 items, and at 13,000 with two selected. Membership in the moving keys, the selection and the disabled keys is one text each, every key encoded with `encodeURIComponent`, searched with `includes`, which takes no list steps. The supported input is up to 6,000 items whose keys each appear once and are well-formed text, laid out vertically, in a row or in a grid that wraps; the reorder app checks a pointer drag of one item and of two selected, and the keyboard, at 6,000. Sortable's picks, moves, drops, returns and announcements answer as upstream's `createReorder` does over a recorded corpus of sessions of keys, staged calls, moves from code, owner changes and pointer drags over vertical, horizontal and grid layouts, right to left included, with groups, disabled items and refused changes. After each step the corpus keeps the announcement upstream's live region reads, the step's last, since upstream's `announce` replaces a text still waiting at the same priority, so a drag's first move that already reorders is heard as the move alone, as Sortable says it. The corpus calls upstream's `grab`, `moveTo`, `drop` and `cancel` directly, which Sortable has no surface for, so the reorder app replays it through pure functions that take Sortable's steps in Sortable's order, and its own checks drive Sortable, a first move that already reorders included.
@@ -3640,24 +3774,26 @@ use reorderDropIndex, reorderHas, reorderMarks, reorderNumberAt, reorderPlaces f
 use TreeReorderDraft, TreeReorderMessage, TreeReorderRow, treeReorderAim, treeReorderCurrent, treeReorderGrab, treeReorderIndex, treeReorderKeyIn, treeReorderMessage, treeReorderParent, treeReorderPlace, treeReorderPosition, treeReorderRebase, treeReorderRows, treeReorderSaid, treeReorderSideways, treeReorderSlots from "@k3th3r/exact-ui-sdk/tree-reorder"
 use RovingItem, rovingKey, rovingStop from "@k3th3r/exact-ui-sdk/roving"
 
-shape OutlineRun
-  rows: TreeReorderRow[]
-  moving: string
-  stop: string
+type OutlineRun = {
+  rows: TreeReorderRow[],
+  moving: string,
+  stop: string,
+}
 
-shape OutlinePlaced
-  rows: TreeReorderRow[]
-  places: number[]
+type OutlinePlaced = {
+  rows: TreeReorderRow[],
+  places: number[],
+}
 
-fn outlineId(id: string, key: string): string = `${id}-${encodeURIComponent(key)}`
-fn outlineSay(m: option<TreeReorderMessage>): string = match m { case some(x) => treeReorderMessage(x), case none => "" }
-fn outlineRun(rows: TreeReorderRow[], hidden: string, draft: option<TreeReorderDraft>, focused: string): OutlineRun = OutlineRun(rows=rows.filter(r => not reorderHas(hidden, r.key)), moving=(match draft { case some(d) => reorderMarks(d.keys), case none => "" }), stop=rovingStop(rows.filter(r => not reorderHas(hidden, r.key)).map(r => RovingItem(key=r.key, disabled=false, focusable=true, preferred=false)), focused))
-fn outlineShown(draft: option<TreeReorderDraft>, settling: option<TreeReorderDraft>, rows: TreeReorderRow[], before: TreeReorderRow[], maxDepth: number): TreeReorderRow[] = match settling { case some(s) => (draft == none and rows == before ? s.rows : treeReorderRows(draft, rows, maxDepth)), case none => treeReorderRows(draft, rows, maxDepth) }
-fn outlinePlacedIn(shown: TreeReorderRow[], places: number[]): OutlinePlaced = OutlinePlaced(rows=places.map(p => match shown.at(p) { case some(r) => r, case none => TreeReorderRow(key="", depth=0) }), places=places)
-fn outlinePlaced(held: bool, rows: TreeReorderRow[], hidden: string, shown: TreeReorderRow[]): OutlinePlaced = held ? outlinePlacedIn(shown, reorderPlaces(rows.filter(r => not reorderHas(hidden, r.key)).map(r => r.key), shown.map(r => r.key))) : OutlinePlaced(rows=shown, places=[])
+fn outlineId(id: string, key: string) -> string = `${id}-${encodeURIComponent(key)}`
+fn outlineSay(m: TreeReorderMessage?) -> string = match m { case some(x) => treeReorderMessage(x), case none => "" }
+fn outlineRun(rows: TreeReorderRow[], hidden: string, draft: TreeReorderDraft?, focused: string) -> OutlineRun = OutlineRun(rows=rows.filter(r => !reorderHas(hidden, r.key)), moving=(match draft { case some(d) => reorderMarks(d.keys), case none => "" }), stop=rovingStop(rows.filter(r => !reorderHas(hidden, r.key)).map(r => RovingItem(key=r.key, disabled=false, focusable=true, preferred=false)), focused))
+fn outlineShown(draft: TreeReorderDraft?, settling: TreeReorderDraft?, rows: TreeReorderRow[], before: TreeReorderRow[], maxDepth: number) -> TreeReorderRow[] = match settling { case some(s) => (draft == none && rows == before ? s.rows : treeReorderRows(draft, rows, maxDepth)), case none => treeReorderRows(draft, rows, maxDepth) }
+fn outlinePlacedIn(shown: TreeReorderRow[], places: number[]) -> OutlinePlaced = OutlinePlaced(rows=places.map(p => match shown.at(p) { case some(r) => r, case none => TreeReorderRow(key="", depth=0) }), places=places)
+fn outlinePlaced(held: bool, rows: TreeReorderRow[], hidden: string, shown: TreeReorderRow[]) -> OutlinePlaced = held ? outlinePlacedIn(shown, reorderPlaces(rows.filter(r => !reorderHas(hidden, r.key)).map(r => r.key), shown.map(r => r.key))) : OutlinePlaced(rows=shown, places=[])
 
-component Outline
-  props
+component Outline:
+  props:
     id: string
     label: string
     rows: TreeReorderRow[]
@@ -3667,183 +3803,193 @@ component Outline
     direction: enum<"ltr", "rtl">
     onChange: action
     onSay: action
-  state draft: option<TreeReorderDraft> = none
-  state settling: option<TreeReorderDraft> = none
+  state draft: TreeReorderDraft? = none
+  state settling: TreeReorderDraft? = none
   state before: TreeReorderRow[] = []
-  state drag: option<DragPointer> = none
+  state drag: DragPointer? = none
   state dragKey = ""
   state startDepth = 0
   state aim = 0
   state focused = ""
-  action say(type: enum<"grab", "move", "drop", "cancel">, key: string, shown: TreeReorderRow[])
+  action say(type: enum<"grab", "move", "drop", "cancel">, key: string, shown: TreeReorderRow[]):
     onSay(outlineSay(treeReorderSaid(type, key, shown)))
-  action dropped(d: TreeReorderDraft, reason: string)
+  action dropped(d: TreeReorderDraft, reason: string):
     draft = none
     drag = none
-    if d.rows == rows
+    if d.rows == rows:
       say("drop", d.key, d.rows)
-    else
+    else:
       settling = some(d)
       before = rows
       onChange(d.rows, reason, d.key, treeReorderParent(d.rows, d.key), treeReorderPosition(d.rows, d.key))
-  action settled()
-    match settling
-      case some(s)
+  action settled():
+    match settling:
+      some(s):
         settling = none
-        if rows != before
+        if rows != before:
           say("drop", s.key, s.rows)
-        else
+        else:
           say("cancel", s.key, rows)
-      case none
+      none:
         settling = none
-  action canceled(d: TreeReorderDraft)
+  action canceled(d: TreeReorderDraft):
     draft = none
     drag = none
     say("cancel", d.key, rows)
-  action keyed(k: string, name: string, e: KeyboardEvent)
+  action keyed(k: string, name: string, e: KeyboardEvent):
     let cur = treeReorderCurrent(draft, rows, maxDepth)
-    let step = treeReorderKeyIn(cur, name, e.altKey or e.ctrlKey or e.metaKey, direction == "rtl", hidden, aim, maxDepth)
-    if step.kind == "pass"
-      let shown = rows.filter(r => not hidden.includes(r.key))
-      let to = rovingKey(shown.map(r => RovingItem(key=r.key, disabled=false, focusable=true, preferred=false)), k, name, "vertical", false, false, e.altKey, e.ctrlKey or e.metaKey)
-      if to != ""
+    let step = treeReorderKeyIn(cur, name, e.altKey || e.ctrlKey || e.metaKey, direction == "rtl", hidden, aim, maxDepth)
+    if step.kind == "pass":
+      let shown = rows.filter(r => !hidden.includes(r.key))
+      let to = rovingKey(shown.map(r => RovingItem(key=r.key, disabled=false, focusable=true, preferred=false)), k, name, "vertical", false, false, e.altKey, e.ctrlKey || e.metaKey)
+      if to != "":
         preventDefault()
         focused = to
         focus(outlineId(id, to))
-    else if step.kind == "grab"
-      match treeReorderGrab(rows, k, disabled, false)
-        case some(g)
+    elif step.kind == "grab":
+      match treeReorderGrab(rows, k, disabled, false):
+        some(g):
           preventDefault()
           draft = some(g)
           aim = treeReorderAim(g)
           say("grab", g.key, g.rows)
-        case none
+        none:
           draft = none
-    else
-      match cur
-        case some(d)
-          if step.kind == "place"
+    else:
+      match cur:
+        some(d):
+          if step.kind == "place":
             preventDefault()
             let next = treeReorderPlace(d, step.slot, step.depth, hidden, maxDepth)
             draft = some(next)
-            if next.rows != d.rows
+            if next.rows != d.rows:
               say("move", next.key, next.rows)
-              if step.aims
+              if step.aims:
                 aim = treeReorderAim(next)
             focus(outlineId(id, d.key))
-          else if step.kind == "drop"
+          elif step.kind == "drop":
             preventDefault()
             dropped(d, "move-key")
             focus(outlineId(id, d.key))
-          else if step.kind == "cancel"
+          elif step.kind == "cancel":
             preventDefault()
             stopPropagation()
             canceled(d)
             focus(outlineId(id, d.key))
-          else if step.kind == "tab"
+          elif step.kind == "tab":
             canceled(d)
-        case none
+        none:
           draft = none
-  action down(k: string, e: PointerEvent)
+  action down(k: string, e: PointerEvent):
     let cur = treeReorderCurrent(draft, rows, maxDepth)
     let started = match drag { case some(p) => p.started, case none => false }
-    if e.button == 0 and dragTakes(drag, e.pointerId, e.pointerType)
-      if cur == none or started
-        match cur
-          case some(d)
+    if e.button == 0 && dragTakes(drag, e.pointerId, e.pointerType):
+      if cur == none || started:
+        match cur:
+          some(d):
             say("cancel", d.key, rows)
-          case none
+          none:
             dragKey = k
         draft = none
         drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), true))
         dragKey = k
-      else
+      else:
         drag = none
-  action track(d: TreeReorderDraft, p: DragPointer, x: number, y: number, first: bool, from: number)
+  action track(d: TreeReorderDraft, p: DragPointer, x: number, y: number, first: bool, from: number):
     let middles = treeReorderSlots(d, hidden).others.map(r => frame(outlineId(id, r.key))).map(g => g.y + g.height / 2)
     let next = treeReorderPlace(d, reorderDropIndex(middles, y, false), treeReorderSideways(from, x - p.x, direction == "rtl", 24), hidden, maxDepth)
     drag = some(dragFollowed(p, x, y))
     draft = some(next)
-    if next.rows != d.rows
+    if next.rows != d.rows:
       say("move", next.key, next.rows)
-    else if first
+    elif first:
       say("grab", d.key, d.rows)
-  action moved(k: string, e: PointerEvent)
-    match drag
-      case some(p)
-        if dragOwns(p, e.pointerId) and dragLost(e.pointerType, e.buttons)
+  action moved(k: string, e: PointerEvent):
+    match drag:
+      some(p):
+        if dragOwns(p, e.pointerId) && dragLost(e.pointerType, e.buttons):
           lifted(k, e)
-        else if dragOwns(p, e.pointerId) and dragStarts(p, e.clientX, e.clientY)
-          match treeReorderGrab(rows, dragKey, disabled, true)
-            case some(g)
+        elif dragOwns(p, e.pointerId) && dragStarts(p, e.clientX, e.clientY):
+          match treeReorderGrab(rows, dragKey, disabled, true):
+            some(g):
               startDepth = treeReorderAim(g)
               aim = treeReorderAim(g)
               track(g, p, e.clientX, e.clientY, true, treeReorderAim(g))
-            case none
+            none:
               drag = none
-        else if dragOwns(p, e.pointerId) and dragReaches(p, e.clientX, e.clientY)
-          match treeReorderCurrent(draft, rows, maxDepth)
-            case some(d)
+        elif dragOwns(p, e.pointerId) && dragReaches(p, e.clientX, e.clientY):
+          match treeReorderCurrent(draft, rows, maxDepth):
+            some(d):
               track(d, p, e.clientX, e.clientY, false, startDepth)
-            case none
+            none:
               drag = some(dragFollowed(p, e.clientX, e.clientY))
-      case none
+      none:
         drag = none
-  action lifted(k: string, e: PointerEvent)
-    match drag
-      case some(p)
-        if dragOwns(p, e.pointerId)
+  action lifted(k: string, e: PointerEvent):
+    match drag:
+      some(p):
+        if dragOwns(p, e.pointerId):
           drag = none
-          match treeReorderCurrent(draft, rows, maxDepth)
-            case some(d)
-              if p.started
+          match treeReorderCurrent(draft, rows, maxDepth):
+            some(d):
+              if p.started:
                 dropped(d, "drag")
-            case none
+            none:
               drag = none
-      case none
+      none:
         drag = none
-  action ended(k: string, e: PointerEvent)
-    match drag
-      case some(p)
-        if dragOwns(p, e.pointerId)
+  action ended(k: string, e: PointerEvent):
+    match drag:
+      some(p):
+        if dragOwns(p, e.pointerId):
           escaped()
-      case none
+      none:
         drag = none
-  action escaped()
-    match drag
-      case some(p)
+  action escaped():
+    match drag:
+      some(p):
         drag = none
-        match treeReorderCurrent(draft, rows, maxDepth)
-          case some(d)
-            if p.started
+        match treeReorderCurrent(draft, rows, maxDepth):
+          some(d):
+            if p.started:
               canceled(d)
-          case none
+          none:
             drag = none
-      case none
+      none:
         drag = none
-  action rebased()
-    let gone = drag != none and treeReorderIndex(rows, dragKey) < 0
+  action rebased():
+    let gone = drag != none && treeReorderIndex(rows, dragKey) < 0
     draft = treeReorderCurrent(draft, rows, maxDepth)
-    if gone
+    if gone:
       drag = none
-  action focusedOn(k: string)
+  action focusedOn(k: string):
     focused = k
-  task settle when settling != none
+  task settle when settling != none:
     after(1, settled)
-  task rebase key=rows.map(r => `${r.key}:${r.depth}`).join("\u{1f}")
+  task rebase key=rows.map(r => `${r.key}:${r.depth}`).join("\u{1f}"):
     change(rebased)
-  view
-    column gap=4
+  view:
+    column gap=4:
       text label id=`${id}-label`
-      text "Press Space or Enter to pick a row up with its children, Up and Down to move it, Left and Right to change its level, Space or Enter to drop it and Escape to put it back." id=`${id}-help` font-size="-exact-footnote"
-      for run in [outlineRun(outlineShown(draft, settling, rows, before, maxDepth), reorderMarks(hidden), draft, focused)] key=0
-        for placed in [outlinePlaced(drag != none, rows, reorderMarks(hidden), run.rows)] key=0
-          column id=id testId=id role="tree" aria-labelledby=`${id}-label` direction=direction gap=2
-            for r, i in placed.rows key=r.key
-              row id=outlineId(id, r.key) testId=outlineId(id, r.key) role="treeitem" order=(drag != none ? reorderNumberAt(placed.places, i) : i) aria-level=r.depth + 1 aria-selected=reorderHas(run.moving, r.key) aria-disabled=disabled.includes(r.key) aria-describedby=`${id}-help` tabindex=(r.key == run.stop ? 0 : -1) padding-top=4 padding-bottom=4 padding-left=(direction == "rtl" ? 8 : 8 + r.depth * 24) padding-right=(direction == "rtl" ? 8 + r.depth * 24 : 8) background-color=(reorderHas(run.moving, r.key) ? "-exact-fill" : "-exact-background") touch-action="none" user-select="none" key=keyed(r.key) focus=focusedOn(r.key) pointerdown=down(r.key) pointermove=moved(r.key) pointerup=lifted(r.key) pointercancel=ended(r.key)
+      text "Press Space or Enter to pick a row up with its children, Up and Down to move it, Left and Right to change its level, Space or Enter to drop it and Escape to put it back." id=`${id}-help`
+        font-size="-exact-footnote"
+      for run in [outlineRun(outlineShown(draft, settling, rows, before, maxDepth), reorderMarks(hidden), draft, focused)] key=0:
+        for placed in [outlinePlaced(drag != none, rows, reorderMarks(hidden), run.rows)] key=0:
+          column id=id testId=id role="tree" aria-labelledby=`${id}-label` direction=direction gap=2:
+            for r, i in placed.rows key=r.key:
+              row id=outlineId(id, r.key) testId=outlineId(id, r.key) role="treeitem" order=(drag != none ? reorderNumberAt(placed.places, i) : i) aria-level=r.depth + 1 aria-selected=reorderHas(run.moving, r.key) aria-disabled=disabled.includes(r.key) aria-describedby=`${id}-help` tabindex=(r.key == run.stop ? 0 : -1) padding-top=4 padding-bottom=4 padding-left=(direction == "rtl" ? 8 : 8 + r.depth * 24) padding-right=(direction == "rtl" ? 8 + r.depth * 24 : 8) background-color=(reorderHas(run.moving, r.key) ? "-exact-fill" : "-exact-background") touch-action="none" user-select="none" keydown=keyed(r.key) focus=focusedOn(r.key) pointerdown=down(r.key) pointermove=moved(r.key) pointerup=lifted(r.key):
                 text r.key
       if (match drag { case some(p) => dragListens(p), case none => false })
-        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+        button aria-keyshortcuts="Escape"
+          aria-hidden=true
+          tabindex=-1
+          press=escaped
+          position="absolute"
+          width=1
+          height=1
+          overflow="hidden"
+          opacity=0
+          pointer-events="none"
 ```
 
 The rows are `treeitem`s of a `tree`, with `aria-level`, `aria-selected` on the moving block and the roving focus of a list; Exact's host gives a tree no keys of its own (MenubarTree). The change Outline asks for carries the reason, the row that moved, its new parent (`none` at the top) and its place among the parent's children, as upstream's details do, and the drop is announced once its value answers, as [Sortable's](#keep-a-dropped-order-until-the-callers-value-arrives) is. With a maximum depth, a row held at the top by the limit above a deeper row adopts that row, as upstream's range allows, and upstream's hold after the move then takes the row back from a later move that would carry the adopted row away; Outline does the same, so its rows answer as upstream's. Its steps search the outline several times a move, between 44 and 65 list steps a row in one evaluation, so a keyboard move and a drag hold 1,000 rows and are refused at 1,500, which the tree-reorder app checks at 1,000. While a pointer drags, Outline keeps its rows in the value's order and draws them in the draft's with `order`, as [Sortable](#reorder-a-list) does, so a touch keeps its row through a fast move; a value without the held row ends the drag, and with it the Escape shortcut, and a second finger or a mouse press during a touch drag leaves it to the finger. The supported input is up to 1,000 rows whose keys each appear once and are well-formed text, with depths from 0 that grow by at most one from each row to the next; its picks, places, drops, returns and announcements answer as upstream's `createTreeReorder` does over a recorded corpus of sessions with closed branches, maximum depths, right to left, a row that can't be picked up, owner changes, moves from code and pointer drags, which the tree-reorder app replays as [Sortable's](#reorder-a-list) is, with the announcement the live region reads.
@@ -3864,21 +4010,22 @@ use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragR
 use reorderDropIndex from "@k3th3r/exact-ui-sdk/reorder"
 use TransferDraft, TransferList, TransferRect, transferCurrent, transferGrab, transferIn, transferIndex, transferInserted, transferItems, transferKey, transferListAt, transferListWith, transferLists, transferMessage, transferMoveTo, transferSaid, transferTo from "@k3th3r/exact-ui-sdk/transfer"
 
-fn boardId(id: string, key: string): string = `${id}-${encodeURIComponent(key)}`
-fn boardAccepting(lists: TransferList[], key: string, limited: string[], limit: number): string[] = lists.filter(l => not limited.includes(l.key) or l.items.filter(k => k != key).length < limit).map(l => l.key)
-shape BoardCard
-  key: string
-  card: string
-  ghost: bool
-  source: bool
+fn boardId(id: string, key: string) -> string = `${id}-${encodeURIComponent(key)}`
+fn boardAccepting(lists: TransferList[], key: string, limited: string[], limit: number) -> string[] = lists.filter(l => !limited.includes(l.key) || l.items.filter(k => k != key).length < limit).map(l => l.key)
+type BoardCard = {
+  key: string,
+  card: string,
+  ghost: bool,
+  source: bool,
+}
 
-fn boardCardsOf(l: TransferList, key: string, from: string, original: TransferList[]): BoardCard[] = l.key == from and not l.items.includes(key) ? transferInserted(l.items, key, transferItems(original, from).indexOf(key)).map(k => BoardCard(key=k, card=k, ghost=false, source=(k == key))) : l.items.map(k => BoardCard(key=(l.key != from and k == key ? `${k}\u{1f}` : k), card=k, ghost=(l.key != from and k == key), source=false))
-fn boardCards(l: TransferList, dragging: bool, key: string, from: string, original: TransferList[]): BoardCard[] = dragging ? boardCardsOf(l, key, from, original) : l.items.map(k => BoardCard(key=k, card=k, ghost=false, source=false))
-fn boardShown(draft: option<TransferDraft>, settling: option<TransferDraft>, lists: TransferList[], before: TransferList[], accepting: string[]): TransferList[] = match settling { case some(s) => (draft == none and lists == before ? s.lists : transferLists(draft, lists, accepting)), case none => transferLists(draft, lists, accepting) }
-fn boardAcceptingFor(draft: option<TransferDraft>, value: TransferList[], limited: string[], limit: number): string[] = match draft { case some(d) => boardAccepting(value, d.key, limited, limit), case none => [] }
+fn boardCardsOf(l: TransferList, key: string, from: string, original: TransferList[]) -> BoardCard[] = l.key == from && !l.items.includes(key) ? transferInserted(l.items, key, transferItems(original, from).indexOf(key)).map(k => BoardCard(key=k, card=k, ghost=false, source=(k == key))) : l.items.map(k => BoardCard(key=(l.key != from && k == key ? `${k}\u{1f}` : k), card=k, ghost=(l.key != from && k == key), source=false))
+fn boardCards(l: TransferList, dragging: bool, key: string, from: string, original: TransferList[]) -> BoardCard[] = dragging ? boardCardsOf(l, key, from, original) : l.items.map(k => BoardCard(key=k, card=k, ghost=false, source=false))
+fn boardShown(draft: TransferDraft?, settling: TransferDraft?, lists: TransferList[], before: TransferList[], accepting: string[]) -> TransferList[] = match settling { case some(s) => (draft == none && lists == before ? s.lists : transferLists(draft, lists, accepting)), case none => transferLists(draft, lists, accepting) }
+fn boardAcceptingFor(draft: TransferDraft?, value: TransferList[], limited: string[], limit: number) -> string[] = match draft { case some(d) => boardAccepting(value, d.key, limited, limit), case none => [] }
 
-component Board
-  props
+component Board:
+  props:
     id: string
     label: string
     lists: TransferList[]
@@ -3889,10 +4036,10 @@ component Board
     onChange: action
     onDone: action
     onSay: action
-  state draft: option<TransferDraft> = none
-  state settling: option<TransferDraft> = none
+  state draft: TransferDraft? = none
+  state settling: TransferDraft? = none
   state before: TransferList[] = []
-  state drag: option<DragPointer> = none
+  state drag: DragPointer? = none
   state dragKey = ""
   state focusedHandle = false
   state refocus = false
@@ -3901,83 +4048,83 @@ component Board
   state width = 0
   state lastX = 0
   state lastY = 0
-  action say(type: enum<"grab", "move", "drop", "cancel">, key: string, shown: TransferList[])
+  action say(type: enum<"grab", "move", "drop", "cancel">, key: string, shown: TransferList[]):
     onSay(transferMessage(transferSaid(type, key, shown)))
-  action dropped(d: TransferDraft, reason: string)
+  action dropped(d: TransferDraft, reason: string):
     draft = none
     drag = none
     hidePopover(`${id}-copy`)
-    if d.lists == lists
+    if d.lists == lists:
       say("drop", d.key, d.lists)
-    else
+    else:
       settling = some(d)
       before = lists
-      refocus = not d.pointer or focusedHandle
+      refocus = !d.pointer || focusedHandle
       onChange(d.lists, reason, d.key, d.from, transferTo(d), transferIndex(d))
-  action settled()
-    match settling
-      case some(s)
+  action settled():
+    match settling:
+      some(s):
         settling = none
-        if lists != before
+        if lists != before:
           say("drop", s.key, s.lists)
-        else
+        else:
           say("cancel", s.key, lists)
-          if refocus
+          if refocus:
             focus(`${boardId(id, s.key)}-handle`)
-      case none
+      none:
         settling = none
-  action canceled(d: TransferDraft)
+  action canceled(d: TransferDraft):
     draft = none
     drag = none
     hidePopover(`${id}-copy`)
     say("cancel", d.key, lists)
-  action keyed(k: string, name: string, e: KeyboardEvent)
+  action keyed(k: string, name: string, e: KeyboardEvent):
     let cur = transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit))
-    let step = transferKey(cur, name, e.altKey or e.ctrlKey or e.metaKey, direction == "rtl", lists.map(l => l.key), (match cur { case some(d) => boardAccepting(lists, d.key, limited, limit), case none => [] }))
-    if step.prevent
+    let step = transferKey(cur, name, e.altKey || e.ctrlKey || e.metaKey, direction == "rtl", lists.map(l => l.key), (match cur { case some(d) => boardAccepting(lists, d.key, limited, limit), case none => [] }))
+    if step.prevent:
       preventDefault()
-    if step.kind == "grab"
-      match transferGrab(lists, k, disabled, false)
-        case some(g)
+    if step.kind == "grab":
+      match transferGrab(lists, k, disabled, false):
+        some(g):
           preventDefault()
           draft = some(g)
           say("grab", g.key, g.lists)
-        case none
+        none:
           draft = none
-    else
-      match cur
-        case some(d)
-          if step.kind == "move"
-            match transferMoveTo(d, step.list, step.index, boardAccepting(lists, d.key, limited, limit))
-              case some(next)
+    else:
+      match cur:
+        some(d):
+          if step.kind == "move":
+            match transferMoveTo(d, step.list, step.index, boardAccepting(lists, d.key, limited, limit)):
+              some(next):
                 draft = some(next)
                 say("move", next.key, next.lists)
-              case none
+              none:
                 draft = some(d)
             focus(`${boardId(id, d.key)}-handle`)
-          else if step.kind == "drop"
+          elif step.kind == "drop":
             dropped(d, "move-key")
             focus(`${boardId(id, d.key)}-handle`)
-          else if step.kind == "cancel"
+          elif step.kind == "cancel":
             stopPropagation()
             canceled(d)
             focus(`${boardId(id, d.key)}-handle`)
-          else if step.kind == "tab"
+          elif step.kind == "tab":
             canceled(d)
-        case none
+        none:
           draft = none
-  action down(e: PointerEvent)
+  action down(e: PointerEvent):
     let cur = transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit))
     let started = match drag { case some(p) => p.started, case none => false }
     let hit = match elementFromPoint(e.clientX, e.clientY) { case some(h) => h, case none => "" }
     let k = match lists.map(l => l.items).flat().filter(c => `${boardId(id, c)}-handle` == hit).at(0) { case some(c) => c, case none => "" }
-    if e.button == 0 and drag == none and k != ""
-      if cur == none or started
+    if e.button == 0 && drag == none && k != "":
+      if cur == none || started:
         let at = frame(boardId(id, k))
-        match cur
-          case some(d)
+        match cur:
+          some(d):
             say("cancel", d.key, lists)
-          case none
+          none:
             dragKey = k
         draft = none
         drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), true))
@@ -3985,9 +4132,9 @@ component Board
         startX = at.x
         startY = at.y
         width = at.width
-      else
+      else:
         drag = none
-  action track(d: TransferDraft, p: DragPointer, x: number, y: number, first: bool)
+  action track(d: TransferDraft, p: DragPointer, x: number, y: number, first: bool):
     let rects = lists.map(l => frame(`${id}-list-${encodeURIComponent(l.key)}`)).map((g, i) => TransferRect(list=(match lists.at(i) { case some(l) => l.key, case none => "" }), left=g.x, top=g.y, right=g.x + g.width, bottom=g.y + g.height))
     let list = match transferListAt(rects, x, y) { case some(l) => l, case none => transferIn(d) }
     let middles = transferItems(d.lists, list).filter(k => k != d.key).map(k => frame(boardId(id, k))).map(g => g.y + g.height / 2)
@@ -3995,105 +4142,140 @@ component Board
     drag = some(dragFollowed(p, x, y))
     lastX = x
     lastY = y
-    match next
-      case some(n)
+    match next:
+      some(n):
         draft = some(n)
         say("move", n.key, n.lists)
-      case none
+      none:
         draft = some(d)
-        if first
+        if first:
           say("grab", d.key, d.lists)
-  action moved(e: PointerEvent)
-    match drag
-      case some(p)
-        if dragOwns(p, e.pointerId) and dragLost(e.pointerType, e.buttons)
+  action moved(e: PointerEvent):
+    match drag:
+      some(p):
+        if dragOwns(p, e.pointerId) && dragLost(e.pointerType, e.buttons):
           lifted(e)
-        else if dragOwns(p, e.pointerId) and dragStarts(p, e.clientX, e.clientY)
-          match transferGrab(lists, dragKey, disabled, true)
-            case some(g)
+        elif dragOwns(p, e.pointerId) && dragStarts(p, e.clientX, e.clientY):
+          match transferGrab(lists, dragKey, disabled, true):
+            some(g):
               showPopover(`${id}-copy`)
               track(g, p, e.clientX, e.clientY, true)
-            case none
+            none:
               drag = none
-        else if dragOwns(p, e.pointerId) and dragReaches(p, e.clientX, e.clientY)
-          match transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit))
-            case some(d)
+        elif dragOwns(p, e.pointerId) && dragReaches(p, e.clientX, e.clientY):
+          match transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit)):
+            some(d):
               track(d, p, e.clientX, e.clientY, false)
-            case none
+            none:
               drag = some(dragFollowed(p, e.clientX, e.clientY))
-      case none
+      none:
         drag = none
-  action lifted(e: PointerEvent)
-    match drag
-      case some(p)
-        if dragOwns(p, e.pointerId)
+  action lifted(e: PointerEvent):
+    match drag:
+      some(p):
+        if dragOwns(p, e.pointerId):
           drag = none
-          match transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit))
-            case some(d)
-              if p.started
+          match transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit)):
+            some(d):
+              if p.started:
                 dropped(d, "drag")
-                if focusedHandle
+                if focusedHandle:
                   focus(`${boardId(id, d.key)}-handle`)
-            case none
+            none:
               hidePopover(`${id}-copy`)
-      case none
+      none:
         drag = none
-  action ended(e: PointerEvent)
-    match drag
-      case some(p)
-        if dragOwns(p, e.pointerId)
+  action ended(e: PointerEvent):
+    match drag:
+      some(p):
+        if dragOwns(p, e.pointerId):
           escaped()
-      case none
+      none:
         drag = none
-  action escaped()
-    match drag
-      case some(p)
+  action escaped():
+    match drag:
+      some(p):
         drag = none
-        match transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit))
-          case some(d)
-            if p.started
+        match transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit)):
+          some(d):
+            if p.started:
               canceled(d)
-          case none
+          none:
             hidePopover(`${id}-copy`)
-      case none
+      none:
         drag = none
-  action rebased()
+  action rebased():
     let cur = transferCurrent(draft, lists, boardAcceptingFor(draft, lists, limited, limit))
-    let vanished = (draft != none and cur == none) or transferListWith(lists, dragKey) == none
+    let vanished = (draft != none && cur == none) || transferListWith(lists, dragKey) == none
     draft = cur
-    if drag != none and vanished
+    if drag != none && vanished:
       drag = none
       hidePopover(`${id}-copy`)
-  action handleFocus(on: bool)
+  action handleFocus(on: bool):
     focusedHandle = on
-  action handleBlurred(e: FocusEvent)
+  action handleBlurred(e: FocusEvent):
     focusedHandle = false
-  task settle when settling != none
+  task settle when settling != none:
     after(1, settled)
-  task rebase key=lists.map(l => `${l.key}=${l.items.join(",")}`).join("\u{1f}")
+  task rebase key=lists.map(l => `${l.key}=${l.items.join(",")}`).join("\u{1f}"):
     change(rebased)
-  view
-    column gap=8 position="relative"
+  view:
+    column gap=8 position="relative":
       text label id=`${id}-label`
-      text "Press Space or Enter on a card's handle to pick it up, Up and Down to move it in its list, Left and Right to move it to the next list, Space or Enter to drop it and Escape to put it back." id=`${id}-help` font-size="-exact-footnote"
-      row id=id testId=id role="group" aria-labelledby=`${id}-label` direction=direction gap=8 flex-wrap="wrap" align-items="flex-start" pointerdown=down pointermove=moved pointerup=lifted pointercancel=ended
-        for l in boardShown(draft, settling, lists, before, boardAcceptingFor(draft, lists, limited, limit)) key=l.key
-          column id=`${id}-list-${encodeURIComponent(l.key)}` testId=`${id}-list-${encodeURIComponent(l.key)}` role="list" aria-label=l.key gap=4 padding=8 min-width="min(9rem, 100%)" min-height=160 box-sizing="border-box" border="1px solid -exact-separator"
+      text "Press Space or Enter on a card's handle to pick it up, Up and Down to move it in its list, Left and Right to move it to the next list, Space or Enter to drop it and Escape to put it back." id=`${id}-help`
+        font-size="-exact-footnote"
+      row id=id testId=id role="group" aria-labelledby=`${id}-label` direction=direction gap=8 flex-wrap="wrap" align-items="flex-start" pointerdown=down pointermove=moved pointerup=lifted:
+        for l in boardShown(draft, settling, lists, before, boardAcceptingFor(draft, lists, limited, limit)) key=l.key:
+          column id=`${id}-list-${encodeURIComponent(l.key)}` testId=`${id}-list-${encodeURIComponent(l.key)}` role="list" aria-label=l.key gap=4 padding=8 min-width="min(9rem, 100%)" min-height=160 box-sizing="border-box" border="1px solid -exact-separator":
             text l.key font-weight=600
             for c in boardCards(l, (match drag { case some(p) => p.started, case none => false }), dragKey, (match draft { case some(d) => d.from, case none => "" }), lists) key=c.key
-              if c.ghost
-                row testId=`${boardId(id, c.card)}-drop` aria-hidden=true padding=4 border="1px dashed -exact-separator"
+              if c.ghost:
+                row testId=`${boardId(id, c.card)}-drop` aria-hidden=true padding=4 border="1px dashed -exact-separator":
                   text c.card
-              else
-                row id=boardId(id, c.card) testId=boardId(id, c.card) role="listitem" gap=4 flex-wrap="wrap" align-items="center" padding=4 border="1px solid -exact-separator" opacity=(c.source ? 0.4 : 1)
-                  button "⠿" id=`${boardId(id, c.card)}-handle` testId=`${boardId(id, c.card)}-handle` aria-label=`Move ${c.card}` aria-describedby=`${id}-help` aria-disabled=disabled.includes(c.card) touch-action="none" user-select="none" key=keyed(c.card) focus=handleFocus(true) focusout=handleBlurred
+              else:
+                row id=boardId(id, c.card) testId=boardId(id, c.card) role="listitem" gap=4 flex-wrap="wrap" align-items="center" padding=4 border="1px solid -exact-separator" opacity=(c.source ? 0.4 : 1):
+                  button "⠿" id=`${boardId(id, c.card)}-handle`
+                    testId=`${boardId(id, c.card)}-handle`
+                    aria-label=`Move ${c.card}`
+                    aria-describedby=`${id}-help`
+                    aria-disabled=disabled.includes(c.card)
+                    touch-action="none"
+                    user-select="none"
+                    keydown=keyed(c.card)
+                    focus=handleFocus(true)
+                    focusout=handleBlurred
                   text c.card testId=`${boardId(id, c.card)}-name` flex-grow=1
-                  button "Done" testId=`${boardId(id, c.card)}-done` aria-label=`Move ${c.card} to Done` press=onDone(c.card)
-      column id=`${id}-copy` testId=`${id}-copy` popover="manual" aria-hidden=true inert=true left=startX top=startY width=width box-sizing="border-box" margin=0 translate=`${lastX - (match drag { case some(p) => p.x, case none => 0 })}px ${lastY - (match drag { case some(p) => p.y, case none => 0 })}px` pointer-events="none" padding=4 border="1px solid -exact-separator" background-color="-exact-background"
+                  button "Done" testId=`${boardId(id, c.card)}-done`
+                    aria-label=`Move ${c.card} to Done`
+                    press=onDone(c.card)
+      column id=`${id}-copy`
+        testId=`${id}-copy`
+        popover="manual"
+        aria-hidden=true
+        inert=true
+        left=startX
+        top=startY
+        width=width
+        box-sizing="border-box"
+        margin=0
+        translate=`${lastX - (match drag { case some(p) => p.x, case none => 0 })}px ${lastY - (match drag { case some(p) => p.y, case none => 0 })}px`
+        pointer-events="none"
+        padding=4
+        border="1px solid -exact-separator"
+        background-color="-exact-background"
         if (match drag { case some(p) => p.started, case none => false })
           text dragKey
       if (match drag { case some(p) => dragListens(p), case none => false })
-        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=escaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+        button aria-keyshortcuts="Escape"
+          aria-hidden=true
+          tabindex=-1
+          press=escaped
+          position="absolute"
+          width=1
+          height=1
+          overflow="hidden"
+          opacity=0
+          pointer-events="none"
 ```
 
 Each card has a handle, a `button` with the keys, so focus stays on the handle as the card moves into another list and Board focuses it again there, as upstream's `focusLater` does. The board holds the pointer: its `pointerdown` hears a press on a handle and finds the card from `elementFromPoint`, as [Select with a rectangle](#select-with-a-rectangle) tells a card from empty space. A touch is captured by the element it pressed, and Exact ends a drag whose capture is lost as cancelled (DragHelpers), so while a pointer drags a card, Board keeps the card in the list it came from, dimmed, and draws a placeholder, hidden from assistive technology, where it would drop, where upstream renders the card itself there; a drop or a cancel renders it in its list again. Where a mouse press focuses the handle it pressed, as Chromium's does, that handle keeps focus through the drag, so the card stays where assistive technology reads it, in the list it came from, until it drops, and the announcements say where it would go. A board could instead render every card in one keyed `for`, each placed in its list's column with `grid-column` and `grid-row`, which keeps a touch through a card's move to another list, since the card stays under the same parent; its cards would then sit outside their lists' `role="list"` elements, and Exact refuses `aria-owns` (`lower-unknown-attr`), which would give each list its cards again, so Board keeps a `for` in each list, and with it the lists assistive technology reads. A copy of the card follows the pointer in the top layer, as [Drag a copy of an item](#drag-a-copy-of-an-item) shows; when the owner's lists drop the card or the list it is over, the drag ends at once, closing the copy and the Escape shortcut, and a second finger or a mouse press during a touch drag leaves the drag to the finger. The drop is announced once its value answers, as Sortable's is, and when the owner keeps its lists, the card goes back with focus on its handle, as upstream's refused drop focuses it; a drop asks once, with the card, the list it came from, the list it went to and its place there. Moving a card reads every card a few times, and Left and Right ask of each list after the card's only whether it takes the card, then move it into the first that does, so 2,000 cards in one list, or in forty lists of fifty, move a card with the keyboard and the mouse, which the transfer app checks; 11,800 cards, in one list or forty, moved a card with the keyboard, as did a mouse in one list, with no step refused. The supported input is up to 2,000 cards in lists whose item keys each appear once, across all lists, and are well-formed text; its picks, moves, drops, returns and announcements answer as upstream's `createTransfer` does over a recorded corpus of sessions with list limits, a card that can't be picked up, right to left, owner changes, moves from code and pointer drags across lists, which the transfer app replays as [Sortable's](#reorder-a-list) is, with the announcement the live region reads.
@@ -4111,14 +4293,14 @@ Upstream's `bindDragPreview` clones an element into the page's top layer and mov
 ```contract
 use DragPointer, dragFollowed, dragListens, dragOwns, dragPress, dragReaches, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
 
-fn tagId(k: string): string = `tag-${encodeURIComponent(k)}`
+fn tagId(k: string) -> string = `tag-${encodeURIComponent(k)}`
 
-component TagNote
-  props
+component TagNote:
+  props:
     tags: string[]
     added: string[]
     onAdd: action
-  state drag: option<DragPointer> = none
+  state drag: DragPointer? = none
   state tag = ""
   state fromX = 0
   state fromY = 0
@@ -4126,9 +4308,9 @@ component TagNote
   state x = 0
   state y = 0
   state over = false
-  action down(k: string, e: PointerEvent)
+  action down(k: string, e: PointerEvent):
     let at = frame(tagId(k))
-    if e.button == 0 and drag == none
+    if e.button == 0 && drag == none:
       drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
       tag = k
       fromX = at.x
@@ -4136,58 +4318,96 @@ component TagNote
       width = at.width
       x = e.clientX
       y = e.clientY
-  action moved(e: PointerEvent)
-    match drag
-      case some(d)
-        if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
-          if not d.started
+  action moved(e: PointerEvent):
+    match drag:
+      some(d):
+        if dragOwns(d, e.pointerId) && dragReaches(d, e.clientX, e.clientY):
+          if !d.started:
             showPopover("tag-copy")
           drag = some(dragFollowed(d, e.clientX, e.clientY))
           x = e.clientX
           y = e.clientY
           over = elementsFromPoint(e.clientX, e.clientY).includes("note")
-      case none
+      none:
         drag = none
-  action lifted(e: PointerEvent)
+  action lifted(e: PointerEvent):
     let dropped = tag
     let onNote = over
-    match drag
-      case some(d)
-        if dragOwns(d, e.pointerId)
+    match drag:
+      some(d):
+        if dragOwns(d, e.pointerId):
           drag = none
           over = false
           hidePopover("tag-copy")
-          if d.started and onNote
+          if d.started && onNote:
             onAdd(dropped)
-      case none
+      none:
         drag = none
-  action canceled()
+  action canceled():
     drag = none
     over = false
     hidePopover("tag-copy")
-  action ended(e: PointerEvent)
-    match drag
-      case some(d)
-        if dragOwns(d, e.pointerId)
+  action ended(e: PointerEvent):
+    match drag:
+      some(d):
+        if dragOwns(d, e.pointerId):
           canceled()
-      case none
+      none:
         drag = none
-  action keyed(k: string, name: string, e: KeyboardEvent)
-    if name == "Enter" or name == " "
+  action keyed(k: string, name: string, e: KeyboardEvent):
+    if name == "Enter" || name == " ":
       preventDefault()
       onAdd(k)
-  view
-    column gap=8 position="relative"
-      row gap=8 flex-wrap="wrap"
-        for k in tags key=k
-          button k id=tagId(k) testId=tagId(k) padding="4px 12px" border-radius=12 color="AccentColorText" background-color="AccentColor" touch-action="none" user-select="none" key=keyed(k) pointerdown=down(k) pointermove=moved pointerup=lifted pointercancel=ended
-      column id="note" testId="note" role="region" aria-label="Note" gap=4 padding=12 min-height=120 border-width=2 border-style=(over ? "dashed" : "solid") border-color=(over ? "AccentColor" : "-exact-separator")
+  view:
+    column gap=8 position="relative":
+      row gap=8 flex-wrap="wrap":
+        for k in tags key=k:
+          button k id=tagId(k)
+            testId=tagId(k)
+            padding="4px 12px"
+            border-radius=12
+            color="AccentColorText"
+            background-color="AccentColor"
+            touch-action="none"
+            user-select="none"
+            keydown=keyed(k)
+            pointerdown=down(k)
+            pointermove=moved
+            pointerup=lifted
+      column id="note" testId="note" role="region" aria-label="Note" gap=4 padding=12 min-height=120 border-width=2 border-style=(over ? "dashed" : "solid") border-color=(over ? "AccentColor" : "-exact-separator"):
         text "Note"
         text (added.length == 0 ? "No tags yet" : added.join(", ")) testId="note-tags"
-      column id="tag-copy" testId="tag-copy" popover="manual" aria-hidden=true inert=true pointer-events="none" left=fromX top=fromY width=width box-sizing="border-box" margin=0 translate=`${x - (match drag { case some(d) => d.x, case none => x })}px ${y - (match drag { case some(d) => d.y, case none => y })}px` padding="4px 12px" border-radius=12 border-width=2 border-style="solid" border-color=(over ? "CanvasText" : "transparent") color="AccentColorText" background-color="AccentColor"
+      column id="tag-copy"
+        testId="tag-copy"
+        popover="manual"
+        aria-hidden=true
+        inert=true
+        pointer-events="none"
+        left=fromX
+        top=fromY
+        width=width
+        box-sizing="border-box"
+        margin=0
+        translate=`${x - (match drag { case some(d) => d.x, case none => x })}px ${y - (match drag { case some(d) => d.y, case none => y })}px`
+        padding="4px 12px"
+        border-radius=12
+        border-width=2
+        border-style="solid"
+        border-color=(over ? "CanvasText" : "transparent")
+        color="AccentColorText"
+        background-color="AccentColor"
         text tag
       if (match drag { case some(d) => dragListens(d), case none => false })
-        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+        button aria-keyshortcuts="Escape"
+          aria-hidden=true
+          tabindex=-1
+          press=canceled
+          position="absolute"
+          width=1
+          height=1
+          overflow="hidden"
+          opacity=0
+          pointer-events="none"
 ```
 
 The copy shows it is over the note with its own border, as upstream's demo toggles `data-over` on its copy, and a tag released over the note is added once; Escape, wherever focus is, or a release elsewhere adds nothing, another pointer's press or cancel leaves the drag to the pointer that started it, and Enter or Space on a tag adds it. A copy drawn from the caller's data carries none of the element's ids or form controls, so upstream's stripping of ids and of named radio groups and `details` from its clone has nothing to do here; a reordered list's copy can show how many items move together, as the drag-preview app's playlist does with upstream's `data-drag-count`, while the items themselves show where they would drop.
@@ -4204,14 +4424,14 @@ Not implemented in `bindDragPreview`:
 use DragPointer, dragFollowed, dragListens, dragOwns, dragPress, dragReaches, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
 use autoScrollDy, autoScrollMoves, autoScrollPort, autoScrollTick from "@k3th3r/exact-ui-sdk/auto-scroll"
 
-fn chapterId(c: string): string = `chapter-${encodeURIComponent(c)}`
+fn chapterId(c: string) -> string = `chapter-${encodeURIComponent(c)}`
 
-component Chapters
-  props
+component Chapters:
+  props:
     chapters: string[]
     marked: string
     onMark: action
-  state drag: option<DragPointer> = none
+  state drag: DragPointer? = none
   state fromX = 0
   state fromY = 0
   state x = 0
@@ -4221,87 +4441,114 @@ component Chapters
   state port = 0
   state content = 0
   state scrolling = false
-  action aimed(px: number, py: number)
+  action aimed(px: number, py: number):
     let hit = match elementFromPoint(px, py) { case some(h) => h, case none => "" }
     over = match chapters.filter(c => chapterId(c) == hit).at(0) { case some(c) => c, case none => "" }
-  action down(e: PointerEvent)
+  action down(e: PointerEvent):
     let at = frame("bookmark")
-    if e.button == 0 and drag == none
+    if e.button == 0 && drag == none:
       drag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
       fromX = at.x
       fromY = at.y
       x = e.clientX
       y = e.clientY
-  action moved(e: PointerEvent)
-    match drag
-      case some(d)
-        if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
-          if not d.started
+  action moved(e: PointerEvent):
+    match drag:
+      some(d):
+        if dragOwns(d, e.pointerId) && dragReaches(d, e.clientX, e.clientY):
+          if !d.started:
             showPopover("bookmark-copy")
           drag = some(dragFollowed(d, e.clientX, e.clientY))
           x = e.clientX
           y = e.clientY
           scrolling = true
           aimed(e.clientX, e.clientY)
-      case none
+      none:
         drag = none
-  action lifted(e: PointerEvent)
+  action lifted(e: PointerEvent):
     let target = over
-    match drag
-      case some(d)
-        if dragOwns(d, e.pointerId)
+    match drag:
+      some(d):
+        if dragOwns(d, e.pointerId):
           drag = none
           scrolling = false
           over = ""
           hidePopover("bookmark-copy")
-          if d.started and target != ""
+          if d.started && target != "":
             onMark(target)
-      case none
+      none:
         drag = none
-  action canceled()
+  action canceled():
     drag = none
     scrolling = false
     over = ""
     hidePopover("bookmark-copy")
-  action ended(e: PointerEvent)
-    match drag
-      case some(d)
-        if dragOwns(d, e.pointerId)
+  action ended(e: PointerEvent):
+    match drag:
+      some(d):
+        if dragOwns(d, e.pointerId):
           canceled()
-      case none
+      none:
         drag = none
-  action tick()
+  action tick():
     let g = frame("chapters")
     let t = autoScrollTick((elementsFromPoint(x, y).includes("chapters") ? [autoScrollPort("chapters", g.x, g.y, g.width, g.height, 0, top, 0, content, 0, port)] : []), x, y, 48, 16)
-    if autoScrollMoves(t)
+    if autoScrollMoves(t):
       scrollBy("chapters", 0, autoScrollDy(t, "chapters"))
-    else
+    else:
       scrolling = false
-  action scrolled(sx: number, sy: number, e: ScrollEvent)
+  action scrolled(sx: number, sy: number, e: ScrollEvent):
     top = e.scrollTop
     content = e.scrollHeight
     port = e.clientHeight
-    if drag != none
+    if drag != none:
       aimed(x, y)
-  action portSized(w: number, h: number)
+  action portSized(w: number, h: number):
     port = h
-  action contentSized(w: number, h: number)
+  action contentSized(w: number, h: number):
     content = h
-  task scroll when scrolling
+  task scroll when scrolling:
     every(frame, tick)
-  view
-    column gap=8 position="relative"
-      button "Bookmark" id="bookmark" testId="bookmark" touch-action="none" user-select="none" pointerdown=down pointermove=moved pointerup=lifted pointercancel=ended
-      column id="chapters" testId="chapters" role="list" aria-label="Chapters" height=240 overflow="auto" border="1px solid -exact-separator" resize=portSized scroll=scrolled
-        column resize=contentSized
-          for c in chapters key=c
-            row id=chapterId(c) testId=chapterId(c) role="listitem" gap=8 align-items="center" flex-wrap="wrap" padding=12 background-color=(c == over ? "-exact-fill" : "-exact-background")
+  view:
+    column gap=8 position="relative":
+      button "Bookmark" id="bookmark"
+        testId="bookmark"
+        touch-action="none"
+        user-select="none"
+        pointerdown=down
+        pointermove=moved
+        pointerup=lifted
+      column id="chapters" testId="chapters" role="list" aria-label="Chapters" height=240 overflow="auto" border="1px solid -exact-separator" resize=portSized scroll=scrolled:
+        column resize=contentSized:
+          for c in chapters key=c:
+            row id=chapterId(c) testId=chapterId(c) role="listitem" gap=8 align-items="center" flex-wrap="wrap" padding=12 background-color=(c == over ? "-exact-fill" : "-exact-background"):
               text `${c}${c == marked ? ", bookmarked" : ""}` flex-grow=1
               button `Bookmark ${c}` testId=`${chapterId(c)}-mark` press=onMark(c)
-      column id="bookmark-copy" testId="bookmark-copy" popover="manual" aria-hidden=true inert=true pointer-events="none" left=fromX top=fromY margin=0 translate=`${x - (match drag { case some(d) => d.x, case none => x })}px ${y - (match drag { case some(d) => d.y, case none => y })}px` padding=8 border="1px solid -exact-separator" background-color="-exact-background"
+      column id="bookmark-copy"
+        testId="bookmark-copy"
+        popover="manual"
+        aria-hidden=true
+        inert=true
+        pointer-events="none"
+        left=fromX
+        top=fromY
+        margin=0
+        translate=`${x - (match drag { case some(d) => d.x, case none => x })}px ${y - (match drag { case some(d) => d.y, case none => y })}px`
+        padding=8
+        border="1px solid -exact-separator"
+        background-color="-exact-background"
         text "Bookmark"
       if (match drag { case some(d) => dragListens(d), case none => false })
-        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=canceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+        button aria-keyshortcuts="Escape"
+          aria-hidden=true
+          tabindex=-1
+          press=canceled
+          position="absolute"
+          width=1
+          height=1
+          overflow="hidden"
+          opacity=0
+          pointer-events="none"
 ```
 
 `elementsFromPoint(x, y)` lists the boxes under the pointer front to back, ancestors included, so a scroller is passed only while the pointer is over it, and it passes over the copy, which takes no pointer, as upstream's `ignore` skips the dragged copy. The chapters app checks that a drag held near the bottom edge scrolls a frame at a time, that the chapter the scroll brings under the pointer is the one a lift bookmarks, that the list stops at its end and scrolls back near the top, that it stays still while the pointer is outside it, and that Escape stops it. An app whose page scrolls in a `scroll` of its own passes it as the last port, as upstream falls back to the window. Its ticks answer as upstream's `createAutoScroll` does over a recorded corpus of nested scrollers, right to left among them, scrollers that clip without scrolling, the page, edges, speeds and positions held for up to six frames, whose scrollers round the offsets they are set to as Chromium's do; its checks scroll a right-to-left scroller and hand a step under half a pixel from an inner scroller to the outer one in Chromium and WebKit.
@@ -4320,13 +4567,13 @@ Not implemented in `createAutoScroll`:
 use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragTakes, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
 use MoveBounds, MoveDraft, MoveNudge, MovePoint, moveBy, moveDraftAt, moveDrops, moveGroup, moveMessageOf, moveMoved, moveNudge, moveTranslate from "@k3th3r/exact-ui-sdk/move"
 
-fn stickerId(key: string): string = `sticker-${encodeURIComponent(key)}`
-fn stickerFace(key: string): string = key == "Cactus" ? "🌵" : key == "Lemon" ? "🍋" : key == "Rocket" ? "🚀" : key == "Anchor" ? "⚓" : key.slice(0, 1)
-fn stickersHave(points: MovePoint[], key: string): bool = points.filter(p => p.key == key).length > 0
-fn stickersMarks(points: MovePoint[]): string = `|${points.map(p => encodeURIComponent(p.key)).join("|")}|`
+fn stickerId(key: string) -> string = `sticker-${encodeURIComponent(key)}`
+fn stickerFace(key: string) -> string = key == "Cactus" ? "🌵" : key == "Lemon" ? "🍋" : key == "Rocket" ? "🚀" : key == "Anchor" ? "⚓" : key.slice(0, 1)
+fn stickersHave(points: MovePoint[], key: string) -> bool = points.filter(p => p.key == key).length > 0
+fn stickersMarks(points: MovePoint[]) -> string = `|${points.map(p => encodeURIComponent(p.key)).join("|")}|`
 
-component Stickers
-  props
+component Stickers:
+  props:
     label: string
     points: MovePoint[]
     selected: string[]
@@ -4337,121 +4584,154 @@ component Stickers
     onMove: action
     onPick: action
     onSay: action
-  state stDrag: option<DragPointer> = none
-  state stDraft: option<MoveDraft> = none
+  state stDrag: DragPointer? = none
+  state stDraft: MoveDraft? = none
   state stDragKey = ""
   state stSwallow = false
   state stReleased = false
   state stEscapedPointer = 0 - 1
   state stSaid: string[] = []
   state stBefore: MovePoint[] = []
-  action stDown(key: string, e: PointerEvent)
-    let stTakes = e.button == 0 and dragTakes(stDrag, e.pointerId, e.pointerType)
-    let stPicking = stTakes and not selected.includes(key) and not e.shiftKey
+  action stDown(key: string, e: PointerEvent):
+    let stTakes = e.button == 0 && dragTakes(stDrag, e.pointerId, e.pointerType)
+    let stPicking = stTakes && !selected.includes(key) && !e.shiftKey
     stReleased = false
     stSwallow = stPicking
-    if e.pointerId == stEscapedPointer
+    if e.pointerId == stEscapedPointer:
       stEscapedPointer = 0 - 1
-    if stTakes
+    if stTakes:
       stDraft = none
-      if stPicking
+      if stPicking:
         onPick(key, false)
-      if not disabled.includes(key)
+      if !disabled.includes(key):
         stDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
         stDragKey = key
-  action stMoved(e: PointerEvent)
-    match stDrag
-      case some(d)
-        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+  action stMoved(e: PointerEvent):
+    match stDrag:
+      some(d):
+        if dragOwns(d, e.pointerId) && dragLost(e.pointerType, e.buttons):
           stLifted(e)
-        else if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+        elif dragOwns(d, e.pointerId) && dragReaches(d, e.clientX, e.clientY):
           stDrag = some(dragFollowed(d, e.clientX, e.clientY))
           stDraft = some(moveDraftAt(match stDraft { case some(m) => m.keys, case none => moveGroup(stDragKey, selected, disabled) }, d.x, d.y, e.clientX, e.clientY, scale))
-      case none
+      none:
         stDrag = none
-  action stLifted(e: PointerEvent)
+  action stLifted(e: PointerEvent):
     let stEscapedHere = e.pointerId == stEscapedPointer
     let stWas = stDraft
     stReleased = true
-    if stEscapedHere
+    if stEscapedHere:
       stEscapedPointer = 0 - 1
-    match stDrag
-      case some(d)
-        if dragOwns(d, e.pointerId)
+    match stDrag:
+      some(d):
+        if dragOwns(d, e.pointerId):
           stDrag = none
           stDraft = none
-          stSwallow = stSwallow or stEscapedHere or d.dragged
-          match stWas
-            case some(m)
-              if moveDrops(m)
+          stSwallow = stSwallow || stEscapedHere || d.dragged
+          match stWas:
+            some(m):
+              if moveDrops(m):
                 stDropping(m, stickersMarks(points))
-            case none
+            none:
               stDraft = none
-        else
-          stSwallow = stSwallow or stEscapedHere
-      case none
-        stSwallow = stSwallow or stEscapedHere
-  action stDropping(m: MoveDraft, marks: string)
+        else:
+          stSwallow = stSwallow || stEscapedHere
+      none:
+        stSwallow = stSwallow || stEscapedHere
+  action stDropping(m: MoveDraft, marks: string):
     let keys = m.keys.filter(k => marks.includes(`|${encodeURIComponent(k)}|`))
     stDropped(moveBy(points, keys, m.dx, m.dy, step, bounds), keys, "drag")
-  action stDropped(next: MovePoint[], keys: string[], reason: string)
-    if next != points
+  action stDropped(next: MovePoint[], keys: string[], reason: string):
+    if next != points:
       stBefore = points
       stSaid = keys
       onMove(next, reason)
-  action stSettled()
+  action stSettled():
     let stMessage = moveMessageOf(points, stSaid, stSaid.length == 1 ? (match stSaid.at(0) { case some(k) => k, case none => "" }) : "")
-    if stMessage != "" and moveMoved(stBefore, points, stSaid)
+    if stMessage != "" && moveMoved(stBefore, points, stSaid):
       onSay(stMessage)
     stSaid = []
     stBefore = []
-  action stCanceled(e: PointerEvent)
-    match stDrag
-      case some(d)
-        if dragOwns(d, e.pointerId)
+  action stCanceled(e: PointerEvent):
+    match stDrag:
+      some(d):
+        if dragOwns(d, e.pointerId):
           stDrag = none
           stDraft = none
-      case none
+      none:
         stDrag = none
-  action stEscaped()
-    match stDrag
-      case some(d)
+  action stEscaped():
+    match stDrag:
+      some(d):
         stEscapedPointer = d.dragged ? d.pointer : 0 - 1
-      case none
+      none:
         stEscapedPointer = 0 - 1
     stDrag = none
     stDraft = none
-  action stKeyed(key: string, k: string, e: KeyboardEvent)
+  action stKeyed(key: string, k: string, e: KeyboardEvent):
     let n = moveNudge(k, e.altKey, e.shiftKey, step, 0, disabled.includes(key))
-    if n.handled
+    if n.handled:
       preventDefault()
       stNudged(moveGroup(key, selected, disabled), n)
-    else if (k == " " or k == "Enter") and not e.repeat
+    elif (k == " " || k == "Enter") && !e.repeat:
       preventDefault()
       onPick(key, e.shiftKey)
-  action stNudged(keys: string[], n: MoveNudge)
+  action stNudged(keys: string[], n: MoveNudge):
     stDropped(moveBy(points, keys, n.dx, n.dy, step, bounds), keys, "move-key")
-  action stPressed(key: string, e: MouseEvent)
-    if stSwallow
+  action stPressed(key: string, e: MouseEvent):
+    if stSwallow:
       stSwallow = false
-    else
+    else:
       onPick(key, e.shiftKey)
-  action stCleared()
+  action stCleared():
     stSwallow = false
     stReleased = false
-  task stExpire when stReleased and stSwallow
+  task stExpire when stReleased && stSwallow:
     after(1, stCleared)
-  task stGone when stDrag != none and not stickersHave(points, stDragKey)
+  task stGone when stDrag != none && !stickersHave(points, stDragKey):
     after(1, stEscaped)
-  task stSettle when stSaid.length > 0
+  task stSettle when stSaid.length > 0:
     after(1, stSettled)
-  view
-    box role="group" aria-label=label position="relative" width=320 height=200 scale=scale transform-origin="0px 0px" border="1px solid -exact-separator" background-color="-exact-fill" touch-action="none" user-select="none"
-      for p in points key=p.key
-        button stickerFace(p.key) id=stickerId(p.key) aria-label=p.key testId=stickerId(p.key) aria-pressed=selected.includes(p.key) aria-describedby="stickers-hint" position="absolute" left=p.x top=p.y width=48 height=48 padding=0 font-size="min(-exact-title2, 24px)" translate=moveTranslate(stDraft, p.key) opacity=(disabled.includes(p.key) ? 0.6 : 1) touch-action="none" pointerdown=stDown(p.key) pointermove=stMoved pointerup=stLifted pointercancel=stCanceled key=stKeyed(p.key) press=stPressed(p.key)
-      text "Alt and an arrow moves the stickers you select, with Shift ten steps." id="stickers-hint" position="absolute" width=1 height=1 overflow="hidden" opacity=0
+  view:
+    box role="group" aria-label=label position="relative" width=320 height=200 scale=scale transform-origin="0px 0px" border="1px solid -exact-separator" background-color="-exact-fill" touch-action="none" user-select="none":
+      for p in points key=p.key:
+        button stickerFace(p.key) id=stickerId(p.key)
+          aria-label=p.key
+          testId=stickerId(p.key)
+          aria-pressed=selected.includes(p.key)
+          aria-describedby="stickers-hint"
+          position="absolute"
+          left=p.x
+          top=p.y
+          width=48
+          height=48
+          padding=0
+          font-size="min(-exact-title2, 24px)"
+          translate=moveTranslate(stDraft, p.key)
+          opacity=(disabled.includes(p.key) ? 0.6 : 1)
+          touch-action="none"
+          pointerdown=stDown(p.key)
+          pointermove=stMoved
+          pointerup=stLifted
+          keydown=stKeyed(p.key)
+          press=stPressed(p.key)
+      text "Alt and an arrow moves the stickers you select, with Shift ten steps." id="stickers-hint"
+        position="absolute"
+        width=1
+        height=1
+        overflow="hidden"
+        opacity=0
       if (match stDrag { case some(d) => dragListens(d), case none => false })
-        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=stEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+        button aria-keyshortcuts="Escape"
+          aria-hidden=true
+          tabindex=-1
+          press=stEscaped
+          position="absolute"
+          width=1
+          height=1
+          overflow="hidden"
+          opacity=0
+          pointer-events="none"
 ```
 
 `Stickers` keeps one drag for all its stickers, as upstream's drag session does, so a second finger on another sticker reaches its press and `dragTakes` turns it down. The stickers that move are the group when the drag passes its threshold, as upstream's `onStart` takes it, so a selection the caller changes mid-drag leaves the drag as it began. A press on a sticker outside the selection selects it alone before the drag, as upstream's group example selects on `pointerdown`, and takes that press's own click, so a click selects once; Shift with a click adds or removes one; Space or Enter selects the focused sticker. A drop's click is taken too, since a button hears its `press` after a drag (DragHelpers), and so is the release after Escape, which the hidden `aria-keyshortcuts` button takes wherever focus is. Each sticker moves by `translate` while it drags and keeps its element, so it keeps the pointer. A sticker the caller removes mid-drag ends the drag after a task, with no change, and a caller that keeps the old points shows them again at the drop. A drop or a nudge asks once through `onMove` and, a task later, reads the caller's points: if any of the stickers it moved changed place, it says where the first of them is then, as upstream announces only when `set` takes the change, so a refused move says nothing, a caller that stores another place than the one asked is heard saying the place it stored, and a change the caller makes to other stickers in that moment is not taken for the move; a caller that takes a move later than that task is not heard. The stickers are buttons named by their keys, described by a hint that says Alt with an arrow moves them, and draw an emoji at a capped size so the largest text leaves them their place. The move app's checks drag with a mouse, a finger and a pen, nudge with the keyboard, move a selection with a pinned sticker in it, drag on a board drawn at half size, move stickers from code, refuse a move and a nudge and say nothing, refuse a nudge while removing another sticker and say nothing, change the selection mid-drag, drag a selection of 6,000, nudge and drop 5,000 with bounds of their own, place a sticker the points lack, remove a sticker mid-drag, cancel with Escape, the window's `blur` and the pointer leaving the window, and keep a second finger, landing before or after the first has moved, from moving anything. Its moves, keys and drags answer as upstream's `createMove` does over a recorded corpus of 540, with steps of 0.5 to 20, scales of 0.5 to 2, shared and per-key bounds, disabled keys, selections and moves of a key the points lack. The drop finds the dragged keys the points still hold once, in the points' keys joined into one text, and `moveBy` marks the moving keys, the points' keys and the bounds' keys the same way, so a nudge or a drop takes a few list steps for each point, each moving key and each bound: as shown, with one bound for every sticker, a selection of 6,500 stickers nudged and dropped in one evaluation and 7,000 stopped, past the 65,536 list steps one evaluation may take, with nothing moved or said, and with a bound for each sticker 5,000 did and 5,500 stopped (probes, DirectManipulation).
@@ -4468,13 +4748,13 @@ Not implemented in `createMove`:
 use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragTakes, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
 use ResizeBox, ResizeDraft, ResizeItem, ResizeLimits, resizeBoxOf, resizeCursor, resizeDraftOf, resizeDragging, resizeFitted, resizeMessage, resizeNudge, resizeOf, resizeSet, resizeShown, resizeSnapped from "@k3th3r/exact-ui-sdk/resize"
 
-fn frameId(key: string): string = `frame-${encodeURIComponent(key)}`
-fn frameHandles(): string[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"]
-fn frameHandleName(h: string): string = h == "n" ? "top" : h == "s" ? "bottom" : h == "e" ? "right" : h == "w" ? "left" : h == "ne" ? "top right" : h == "nw" ? "top left" : h == "se" ? "bottom right" : "bottom left"
-fn frameAt(h: string, side: string, other: string): string = h.includes(side) ? "0%" : h.includes(other) ? "100%" : "50%"
+fn frameId(key: string) -> string = `frame-${encodeURIComponent(key)}`
+fn frameHandles() -> string[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"]
+fn frameHandleName(h: string) -> string = h == "n" ? "top" : h == "s" ? "bottom" : h == "e" ? "right" : h == "w" ? "left" : h == "ne" ? "top right" : h == "nw" ? "top left" : h == "se" ? "bottom right" : "bottom left"
+fn frameAt(h: string, side: string, other: string) -> string = h.includes(side) ? "0%" : h.includes(other) ? "100%" : "50%"
 
-component Frames
-  props
+component Frames:
+  props:
     label: string
     items: ResizeItem[]
     limits: ResizeLimits
@@ -4484,106 +4764,133 @@ component Frames
     scale: number
     onChange: action
     onSay: action
-  state frDrag: option<DragPointer> = none
-  state frDraft: option<ResizeDraft> = none
+  state frDrag: DragPointer? = none
+  state frDraft: ResizeDraft? = none
   state frGrabKey = ""
   state frGrabHandle = ""
   state frFrom = resizeBoxOf(0, 0, 0, 0)
   state frSaidKey = ""
   state frSaidHandle = ""
   state frBefore: ResizeItem[] = []
-  action frDown(key: string, handle: string, e: PointerEvent)
-    if handle != "move"
+  action frDown(key: string, handle: string, e: PointerEvent):
+    if handle != "move":
       stopPropagation()
-    if e.button == 0 and dragTakes(frDrag, e.pointerId, e.pointerType) and not disabled.includes(key)
-      match resizeOf(items, key)
-        case some(b)
+    if e.button == 0 && dragTakes(frDrag, e.pointerId, e.pointerType) && !disabled.includes(key):
+      match resizeOf(items, key):
+        some(b):
           frDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
           frDraft = none
           frGrabKey = key
           frGrabHandle = handle
           frFrom = b
-        case none
+        none:
           frDrag = none
-  action frMoved(e: PointerEvent)
-    match frDrag
-      case some(d)
-        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+  action frMoved(e: PointerEvent):
+    match frDrag:
+      some(d):
+        if dragOwns(d, e.pointerId) && dragLost(e.pointerType, e.buttons):
           frLifted(e)
-        else if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+        elif dragOwns(d, e.pointerId) && dragReaches(d, e.clientX, e.clientY):
           frDrag = some(dragFollowed(d, e.clientX, e.clientY))
           frDraft = some(resizeDraftOf(frGrabKey, frGrabHandle, frFrom, d.x, d.y, e.clientX, e.clientY, scale, limits, e.shiftKey))
-      case none
+      none:
         frDrag = none
-  action frLifted(e: PointerEvent)
+  action frLifted(e: PointerEvent):
     let frWas = frDraft
-    match frDrag
-      case some(d)
-        if dragOwns(d, e.pointerId)
+    match frDrag:
+      some(d):
+        if dragOwns(d, e.pointerId):
           frDrag = none
           frDraft = none
-          match frWas
-            case some(r)
+          match frWas:
+            some(r):
               frChanged(r.key, r.handle, resizeSnapped(r.box, step), "drag")
-            case none
+            none:
               frDraft = none
-      case none
+      none:
         frDrag = none
-  action frChanged(key: string, handle: string, next: ResizeBox, reason: string)
-    match resizeOf(items, key)
-      case some(b)
-        if next != b
+  action frChanged(key: string, handle: string, next: ResizeBox, reason: string):
+    match resizeOf(items, key):
+      some(b):
+        if next != b:
           frBefore = items
           frSaidKey = key
           frSaidHandle = handle
           onChange(resizeSet(items, key, next), reason)
-      case none
+      none:
         frDrag = none
-  action frCanceled(e: PointerEvent)
-    match frDrag
-      case some(d)
-        if dragOwns(d, e.pointerId)
+  action frCanceled(e: PointerEvent):
+    match frDrag:
+      some(d):
+        if dragOwns(d, e.pointerId):
           frDrag = none
           frDraft = none
-      case none
+      none:
         frDrag = none
-  action frEscaped()
+  action frEscaped():
     frDrag = none
     frDraft = none
-  action frSettled()
-    match resizeOf(items, frSaidKey)
-      case some(b)
-        if resizeOf(frBefore, frSaidKey) != some(b)
+  action frSettled():
+    match resizeOf(items, frSaidKey):
+      some(b):
+        if resizeOf(frBefore, frSaidKey) != some(b):
           onSay(resizeMessage(frSaidKey, frSaidHandle, b))
-      case none
+      none:
         frBefore = []
     frSaidKey = ""
     frBefore = []
-  action frKeyed(key: string, handle: string, k: string, e: KeyboardEvent)
+  action frKeyed(key: string, handle: string, k: string, e: KeyboardEvent):
     let n = resizeNudge(k, handle, e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, step, largeStep)
-    if handle != "move" and (n.handled or resizeNudge(k, "move", e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, step, largeStep).handled)
+    if handle != "move" && (n.handled || resizeNudge(k, "move", e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, step, largeStep).handled):
       stopPropagation()
-    if n.handled
+    if n.handled:
       preventDefault()
-      if not disabled.includes(key)
-        match resizeOf(items, key)
-          case some(b)
+      if !disabled.includes(key):
+        match resizeOf(items, key):
+          some(b):
             frChanged(key, handle, resizeFitted(b, handle, n.dx, n.dy, limits, false), "resize-key")
-          case none
+          none:
             frDrag = none
-  task frSettle when frSaidKey != ""
+  task frSettle when frSaidKey != "":
     after(1, frSettled)
-  task frGone when frDrag != none and resizeOf(items, frGrabKey) == none
+  task frGone when frDrag != none && resizeOf(items, frGrabKey) == none:
     after(1, frEscaped)
-  view
-    box role="group" aria-label=label position="relative" width=320 height=200 scale=scale transform-origin="0px 0px" border="1px solid -exact-separator" background-color="-exact-fill" user-select="none"
-      for it in items key=it.key
-        for b in [resizeShown(frDraft, it.key, it.box)] key=it.key
-          box id=frameId(it.key) testId=frameId(it.key) role="group" aria-label=`${it.key}, ${round(b.width)} by ${round(b.height)}` tabindex=0 position="absolute" --resize-x=(resizeDragging(frDraft, it.key) != "" ? some(`${b.x}px`) : none) --resize-y=(resizeDragging(frDraft, it.key) != "" ? some(`${b.y}px`) : none) --resize-width=(resizeDragging(frDraft, it.key) != "" ? some(`${b.width}px`) : none) --resize-height=(resizeDragging(frDraft, it.key) != "" ? some(`${b.height}px`) : none) left=b.x top=b.y width=b.width height=b.height box-sizing="border-box" border="2px solid AccentColor" opacity=(disabled.includes(it.key) ? 0.6 : 1) cursor="move" touch-action="none" pointerdown=frDown(it.key, "move") pointermove=frMoved pointerup=frLifted pointercancel=frCanceled key=frKeyed(it.key, "move")
-            for h in frameHandles() key=h
-              button data-resize-handle=h id=`${frameId(it.key)}-${h}` testId=`${frameId(it.key)}-${h}` aria-label=`Resize ${it.key} ${frameHandleName(h)}` position="absolute" left=frameAt(h, "w", "e") top=frameAt(h, "n", "s") translate="-50% -50%" width=14 height=14 padding=0 border="1px solid AccentColor" background-color="-exact-background" cursor=resizeCursor(h) touch-action="none" pointerdown=frDown(it.key, h) pointermove=frMoved pointerup=frLifted pointercancel=frCanceled key=frKeyed(it.key, h)
+  view:
+    box role="group" aria-label=label position="relative" width=320 height=200 scale=scale transform-origin="0px 0px" border="1px solid -exact-separator" background-color="-exact-fill" user-select="none":
+      for it in items key=it.key:
+        for b in [resizeShown(frDraft, it.key, it.box)] key=it.key:
+          box id=frameId(it.key) testId=frameId(it.key) role="group" aria-label=`${it.key}, ${round(b.width)} by ${round(b.height)}` tabindex=0 position="absolute" --resize-x=(resizeDragging(frDraft, it.key) != "" ? some(`${b.x}px`) : none) --resize-y=(resizeDragging(frDraft, it.key) != "" ? some(`${b.y}px`) : none) --resize-width=(resizeDragging(frDraft, it.key) != "" ? some(`${b.width}px`) : none) --resize-height=(resizeDragging(frDraft, it.key) != "" ? some(`${b.height}px`) : none) left=b.x top=b.y width=b.width height=b.height box-sizing="border-box" border="2px solid AccentColor" opacity=(disabled.includes(it.key) ? 0.6 : 1) cursor="move" touch-action="none" pointerdown=frDown(it.key, "move") pointermove=frMoved pointerup=frLifted keydown=frKeyed(it.key, "move"):
+            for h in frameHandles() key=h:
+              button data-resize-handle=h
+                id=`${frameId(it.key)}-${h}`
+                testId=`${frameId(it.key)}-${h}`
+                aria-label=`Resize ${it.key} ${frameHandleName(h)}`
+                position="absolute"
+                left=frameAt(h, "w", "e")
+                top=frameAt(h, "n", "s")
+                translate="-50% -50%"
+                width=14
+                height=14
+                padding=0
+                border="1px solid AccentColor"
+                background-color="-exact-background"
+                cursor=resizeCursor(h)
+                touch-action="none"
+                pointerdown=frDown(it.key, h)
+                pointermove=frMoved
+                pointerup=frLifted
+                keydown=frKeyed(it.key, h)
       if (match frDrag { case some(d) => dragListens(d), case none => false })
-        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=frEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+        button aria-keyshortcuts="Escape"
+          aria-hidden=true
+          tabindex=-1
+          press=frEscaped
+          position="absolute"
+          width=1
+          height=1
+          overflow="hidden"
+          opacity=0
+          pointer-events="none"
 ```
 
 `Frames` keeps one drag for all its boxes, so a second finger on another box is turned down. Each handle is a button named for its box and corner, such as "Resize Frame bottom right", and carries upstream's `data-resize-handle` with its handle, a word the app declares in its app.json `data` (KernelHelpers); its `pointerdown` stops at the handle, and so do the keys it acts on and the arrows the box's own move would take, as upstream's box ignores events from the handles inside it, so Escape and other keys reach the page from an idle handle. The box is a focusable group named with its size, and its arrows move it. Each box keeps its element while the draft moves it, so it keeps the pointer, and while it drags it carries the draft as upstream's `style` does, `--resize-x`, `--resize-y`, `--resize-width` and `--resize-height` in pixels; the drop asks once, on the grid, and Escape, the window's `blur` or the pointer leaving the window puts the box back. A box the caller removes mid-drag ends the drag a task later, so another finger can drag the next box. A drop or a key reads the caller's box a task after it asks and, if that box changed, says its size or place then, as upstream announces only when `set` takes the change, so a refused change says nothing and a caller that stores another size than the one asked, such as one snapped to its own grid, is heard saying the size it stored. The resize app's checks resize and move with a mouse, a finger and a pen, keep the ratio with Shift and with 16:9 kept, step with the arrows, refuse a drop and a key and say nothing, say the width a caller snapped, read the custom properties and the handles' words, let Escape reach the page from an idle handle, let a finger drag another window after the caller closes the one held, change a window from code and work on a desktop drawn at three quarters of its size with a locked window. Its resizes, keys and drags answer as upstream's `createResize` does over a recorded corpus of 640, with bounds, minimum and maximum sizes, ratios, steps and scales and boxes set from code, some for a key the boxes lack, and each handle has upstream's cursor.
@@ -4600,28 +4907,29 @@ Not implemented in `createResize`:
 ```contract
 use SwipeDraft, SwipeOpen, SwipeSample, swipeCanStart, swipeKey, swipeOffset, swipeOpenOffset, swipePicks, swipePlaced, swipeRoom, swipeRunsFull, swipeSampled, swipeSettles, swipeSideOf, swipeVelocity, swipeWidth from "@k3th3r/exact-ui-sdk/swipe-actions"
 
-shape Message
-  key: string
-  subject: string
-  read: bool
-  flagged: bool
+type Message = {
+  key: string,
+  subject: string,
+  read: bool,
+  flagged: bool,
+}
 
-fn swipeRowId(key: string): string = `mail-${encodeURIComponent(key)}`
-fn swipeEndActions(): string[] = ["Flag", "Archive"]
-fn swipeStartActions(): string[] = ["Read"]
-fn swipeActionsOf(side: string): string[] = side == "start" ? swipeStartActions() : swipeEndActions()
+fn swipeRowId(key: string) -> string = `mail-${encodeURIComponent(key)}`
+fn swipeEndActions() -> string[] = ["Flag", "Archive"]
+fn swipeStartActions() -> string[] = ["Read"]
+fn swipeActionsOf(side: string) -> string[] = side == "start" ? swipeStartActions() : swipeEndActions()
 
-component SwipeList
-  props
+component SwipeList:
+  props:
     label: string
     messages: Message[]
     disabled: string[]
     direction: enum<"ltr", "rtl">
     onAction: action
     onOpen: action
-  state swOpen: option<SwipeOpen> = none
+  state swOpen: SwipeOpen? = none
   state swOpenWidth = 0
-  state swDraft: option<SwipeDraft> = none
+  state swDraft: SwipeDraft? = none
   state swPhase = ""
   state swKey = ""
   state swPointer = 0 - 1
@@ -4632,15 +4940,15 @@ component SwipeList
   state swSamples: SwipeSample[] = []
   state swSwallow = false
   state swReleased = false
-  action swDown(k: string, e: PointerEvent)
+  action swDown(k: string, e: PointerEvent):
     let swR = swipeRoom(frame(`${swipeRowId(k)}-start`).width, frame(`${swipeRowId(k)}-end`).width, frame(swipeRowId(k)).width)
     let swShown = match swOpen { case some(o) => o.key == k, case none => false }
     let swF = swipeOpenOffset(swOpen, k, swipeRoom(swShown ? swOpenWidth : 0, swShown ? swOpenWidth : 0, 1), direction == "rtl")
     swReleased = false
     swSwallow = false
-    if swOpen != none and not swShown
+    if swOpen != none && !swShown:
       swClosed(false)
-    if e.button == 0 and swPhase == "" and not disabled.includes(k) and swipeCanStart(swF, swR)
+    if e.button == 0 && swPhase == "" && !disabled.includes(k) && swipeCanStart(swF, swR):
       swPhase = "wait"
       swKey = k
       swPointer = e.pointerId
@@ -4649,102 +4957,136 @@ component SwipeList
       swFrom = swF
       swRoom = swR
       swSamples = swipeSampled([], performanceNow(), e.clientX)
-  action swMoved(e: PointerEvent)
+  action swMoved(e: PointerEvent):
     let swNow = performanceNow()
-    if e.pointerId == swPointer and swPhase == "wait"
-      if swipePicks(e.clientX - swPressX, e.clientY - swPressY) == "scroll"
+    if e.pointerId == swPointer && swPhase == "wait":
+      if swipePicks(e.clientX - swPressX, e.clientY - swPressY) == "scroll":
         swPhase = "scroll"
-      else if swipePicks(e.clientX - swPressX, e.clientY - swPressY) == "swipe"
+      elif swipePicks(e.clientX - swPressX, e.clientY - swPressY) == "swipe":
         swPhase = "swipe"
         swSamples = swipeSampled(swSamples, swNow, e.clientX)
         swDraft = some(swipePlaced(swKey, swFrom, e.clientX - swPressX, swRoom, direction == "rtl", true, 0.6))
-    else if e.pointerId == swPointer and swPhase == "swipe"
+    elif e.pointerId == swPointer && swPhase == "swipe":
       swSamples = swipeSampled(swSamples, swNow, e.clientX)
       swDraft = some(swipePlaced(swKey, swFrom, e.clientX - swPressX, swRoom, direction == "rtl", true, 0.6))
-  action swLifted(e: PointerEvent)
-    if e.pointerId == swPointer
+  action swLifted(e: PointerEvent):
+    if e.pointerId == swPointer:
       swReleased = true
-      if swPhase == "swipe"
+      if swPhase == "swipe":
         swSwallow = true
         swFinished(false)
-      else if swPhase == "wait" and swFrom != 0
+      elif swPhase == "wait" && swFrom != 0:
         swSwallow = true
         swClosed(false)
       swPhase = ""
       swPointer = 0 - 1
-  action swCanceled(e: PointerEvent)
-    if e.pointerId == swPointer
-      if swPhase == "swipe"
+  action swCanceled(e: PointerEvent):
+    if e.pointerId == swPointer:
+      if swPhase == "swipe":
         swFinished(true)
       swPhase = ""
       swPointer = 0 - 1
-  action swFinished(swCanceled: bool)
-    match swDraft
-      case some(d)
+  action swFinished(swCanceled: bool):
+    match swDraft:
+      some(d):
         swDraft = none
-        if disabled.includes(d.key)
+        if disabled.includes(d.key):
           swOpen = none
-        else if swipeRunsFull(d, swCanceled, true)
+        elif swipeRunsFull(d, swCanceled, true):
           swOpen = none
           onAction(d.key, d.side == "start" ? "Read" : "Archive")
-        else
+        else:
           swOpen = swipeSettles(d, swCanceled ? 0 : swipeVelocity(swSamples, performanceNow()), swRoom)
           swOpenWidth = swipeWidth(swRoom, d.side)
-      case none
+      none:
         swDraft = none
-  action swClosed(refocus: bool)
-    match swOpen
-      case some(o)
+  action swClosed(refocus: bool):
+    match swOpen:
+      some(o):
         swOpen = none
-        if refocus
+        if refocus:
           focus(`${swipeRowId(o.key)}-content`)
-      case none
+      none:
         swOpen = none
-  action swKeyed(k: string, at: number, name: string, e: KeyboardEvent)
+  action swKeyed(k: string, at: number, name: string, e: KeyboardEvent):
     let swR = swipeRoom(frame(`${swipeRowId(k)}-start`).width, frame(`${swipeRowId(k)}-end`).width, frame(swipeRowId(k)).width)
     let swStep = swipeKey(name, e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, k, swOpen, at, match swOpen { case some(o) => swipeActionsOf(o.side).length, case none => 0 }, swR, direction == "rtl", disabled.includes(k))
-    if swStep.handled
+    if swStep.handled:
       preventDefault()
-      if swStep.act == "open"
+      if swStep.act == "open":
         swOpen = some(SwipeOpen(key=k, side=swStep.side))
         swOpenWidth = swipeWidth(swR, swStep.side)
         focus(`${swipeRowId(k)}-${swStep.side}-0`)
-      else if swStep.act == "close"
+      elif swStep.act == "close":
         swClosed(true)
-      else if swStep.act == "focus"
+      elif swStep.act == "focus":
         focus(`${swipeRowId(k)}-${swStep.side}-${swStep.focus}`)
-  action swPressed(k: string)
-    if swSwallow
+  action swPressed(k: string):
+    if swSwallow:
       swSwallow = false
-    else
+    else:
       onOpen(k)
-  action swActed(k: string, name: string)
+  action swActed(k: string, name: string):
     swClosed(true)
     onAction(k, name)
-  action swCleared()
+  action swCleared():
     swSwallow = false
     swReleased = false
-  action swStopped(e: PointerEvent)
+  action swStopped(e: PointerEvent):
     stopPropagation()
-  action swDropped()
+  action swDropped():
     swPhase = ""
     swPointer = 0 - 1
     swDraft = none
-  task swExpire when swReleased and swSwallow
+  task swExpire when swReleased && swSwallow:
     after(1, swCleared)
-  task swGone when swPhase != "" and messages.filter(m => m.key == swKey).length == 0
+  task swGone when swPhase != "" && messages.filter(m => m.key == swKey).length == 0:
     after(1, swDropped)
-  view
-    column role="list" aria-label=label gap=1 direction=direction
-      for m in messages key=m.key
-        for x in [swipeOffset(swDraft, swOpen, m.key, swipeRoom(swOpenWidth, swOpenWidth, 1), direction == "rtl")] key=m.key
-          box id=swipeRowId(m.key) testId=swipeRowId(m.key) role="listitem" position="relative" overflow="hidden" background-color="-exact-fill"
-            for side in ["start", "end"] key=side
-              row id=`${swipeRowId(m.key)}-${side}` testId=`${swipeRowId(m.key)}-${side}` data-side=side position="absolute" top=0 bottom=0 left=((side == "start") != (direction == "rtl") ? "0px" : "auto") right=((side == "start") != (direction == "rtl") ? "auto" : "0px") inert=(match swOpen { case some(o) => not (o.key == m.key and o.side == side), case none => true })
-                for name, i in swipeActionsOf(side) key=name
-                  button name id=`${swipeRowId(m.key)}-${side}-${i}` testId=`${swipeRowId(m.key)}-${side}-${i}` min-width="5rem" padding=8 pointerdown=swStopped key=swKeyed(m.key, i) press=swActed(m.key, name)
-            button `${m.subject}${m.read ? "" : ", unread"}${m.flagged ? ", flagged" : ""}` id=`${swipeRowId(m.key)}-content` testId=`${swipeRowId(m.key)}-content` --swipe-x=`${x}px` data-swipe=(x == 0 ? none : some(swipeSideOf(x, direction == "rtl"))) data-swiping=(match swDraft { case some(d) => d.key == m.key ? some("") : none, case none => none }) data-full=(match swDraft { case some(d) => d.key == m.key and d.full ? some("") : none, case none => none }) position="relative" width="100%" box-sizing="border-box" text-align="start" padding=12 background-color="-exact-background" translate=`${x}px 0px` touch-action="pan-y" user-select="none" opacity=(disabled.includes(m.key) ? 0.6 : 1) pointerdown=swDown(m.key) pointermove=swMoved pointerup=swLifted pointercancel=swCanceled key=swKeyed(m.key, 0 - 1) press=swPressed(m.key)
-              if (match swDraft { case some(d) => d.key == m.key and d.full, case none => false })
+  view:
+    column role="list" aria-label=label gap=1 direction=direction:
+      for m in messages key=m.key:
+        for x in [swipeOffset(swDraft, swOpen, m.key, swipeRoom(swOpenWidth, swOpenWidth, 1), direction == "rtl")] key=m.key:
+          box id=swipeRowId(m.key) testId=swipeRowId(m.key) role="listitem" position="relative" overflow="hidden" background-color="-exact-fill":
+            for side in ["start", "end"] key=side:
+              row id=`${swipeRowId(m.key)}-${side}`
+                testId=`${swipeRowId(m.key)}-${side}`
+                data-side=side
+                position="absolute"
+                top=0
+                bottom=0
+                left=((side == "start") != (direction == "rtl") ? "0px" : "auto")
+                right=((side == "start") != (direction == "rtl") ? "auto" : "0px")
+                inert=(match swOpen { case some(o) => !(o.key == m.key && o.side == side), case none => true })
+                for name, i in swipeActionsOf(side) key=name:
+                  button name id=`${swipeRowId(m.key)}-${side}-${i}`
+                    testId=`${swipeRowId(m.key)}-${side}-${i}`
+                    min-width="5rem"
+                    padding=8
+                    pointerdown=swStopped
+                    keydown=swKeyed(m.key, i)
+                    press=swActed(m.key, name)
+            button `${m.subject}${m.read ? "" : ", unread"}${m.flagged ? ", flagged" : ""}` id=`${swipeRowId(m.key)}-content`
+              testId=`${swipeRowId(m.key)}-content`
+              --swipe-x=`${x}px`
+              data-swipe=(x == 0 ? none : some(swipeSideOf(x, direction == "rtl")))
+              data-swiping=(match swDraft { case some(d) => d.key == m.key ? some("") : none, case none => none })
+              data-full=(match swDraft { case some(d) => d.key == m.key && d.full ? some("") : none, case none => none })
+              position="relative"
+              width="100%"
+              box-sizing="border-box"
+              text-align="start"
+              padding=12
+              background-color="-exact-background"
+              translate=`${x}px 0px`
+              touch-action="pan-y"
+              user-select="none"
+              opacity=(disabled.includes(m.key) ? 0.6 : 1)
+              pointerdown=swDown(m.key)
+              pointermove=swMoved
+              pointerup=swLifted
+              keydown=swKeyed(m.key, 0 - 1)
+              press=swPressed(m.key)
+              if (match swDraft { case some(d) => d.key == m.key && d.full, case none => false })
                 text (match swDraft { case some(d) => d.side == "start" ? " Release to mark read" : " Release to archive", case none => "" }) testId=`${swipeRowId(m.key)}-full`
 ```
 
@@ -4762,14 +5104,16 @@ Not implemented in `createSwipeActions`:
 ```contract
 use HoldStep, holdCancel, holdCanceled, holdDown, holdHeld, holdIdle, holdInput, holdKeyDown, holdKeys, holdKeyTakes, holdKeyUp, holdMove, holdSwallowed, holdSwallows, holdTick, holdTicking, holdTolerance, holdUp from "@k3th3r/exact-ui-sdk/hold"
 
-shape HoldPageFacts
-  hasFocus: bool
+type HoldPageFacts = {
+  hasFocus: bool,
+}
 
-shape HoldMotion
-  prefersReducedMotion: bool
+type HoldMotion = {
+  prefersReducedMotion: bool,
+}
 
-component HoldButton
-  props
+component HoldButton:
+  props:
     id: string
     label: string
     hint: string
@@ -4785,75 +5129,93 @@ component HoldButton
   state hbHold = holdIdle()
   state hbReleased = false
   state hbProgress = 0
-  action hbDown(e: PointerEvent)
-    let hbSt = holdDown(hbHold, e.button, e.pointerId, e.pointerType, e.clientX, e.clientY, performanceNow(), not disabled and inputs.includes(holdInput(e.pointerType)))
+  action hbDown(e: PointerEvent):
+    let hbSt = holdDown(hbHold, e.button, e.pointerId, e.pointerType, e.clientX, e.clientY, performanceNow(), !disabled && inputs.includes(holdInput(e.pointerType)))
     hbHold = hbSt.state
     hbReleased = false
-  action hbMoved(e: PointerEvent)
+  action hbMoved(e: PointerEvent):
     hbEnded(holdMove(hbHold, e.pointerId, e.pointerType, e.buttons, e.clientX, e.clientY, holdTolerance()))
-  action hbLifted(e: PointerEvent)
+  action hbLifted(e: PointerEvent):
     hbReleased = true
     hbEnded(holdUp(hbHold, e.pointerId))
-  action hbCanceled(e: PointerEvent)
+  action hbCanceled(e: PointerEvent):
     hbEnded(holdCancel(hbHold, e.pointerId))
-  action hbEscaped()
+  action hbEscaped():
     hbEnded(holdCanceled(hbHold))
-  action hbLeft(e: FocusEvent)
+  action hbLeft(e: FocusEvent):
     hbEnded(holdCanceled(hbHold))
-  action hbKeyed(k: string, e: KeyboardEvent)
-    let hbSt = holdKeyDown(hbHold, k, keys ? holdKeys() : [], e.repeat, e.altKey, e.ctrlKey, e.metaKey, performanceNow(), not disabled and inputs.includes("keyboard"))
-    if holdKeyTakes(hbHold, k, keys ? holdKeys() : [], not disabled and inputs.includes("keyboard"))
+  action hbKeyed(k: string, e: KeyboardEvent):
+    let hbSt = holdKeyDown(hbHold, k, keys ? holdKeys() : [], e.repeat, e.altKey, e.ctrlKey, e.metaKey, performanceNow(), !disabled && inputs.includes("keyboard"))
+    if holdKeyTakes(hbHold, k, keys ? holdKeys() : [], !disabled && inputs.includes("keyboard")):
       preventDefault()
     hbHold = hbSt.state
-  action hbKeyedUp(k: string, e: KeyboardEvent)
-    if holdKeyTakes(hbHold, k, keys ? holdKeys() : [], not disabled and inputs.includes("keyboard"))
+  action hbKeyedUp(k: string, e: KeyboardEvent):
+    if holdKeyTakes(hbHold, k, keys ? holdKeys() : [], !disabled && inputs.includes("keyboard")):
       preventDefault()
     hbEnded(holdKeyUp(hbHold, k))
-  action hbEnded(hbSt: HoldStep)
+  action hbEnded(hbSt: HoldStep):
     hbHold = hbSt.state
-    if hbSt.state.press == none
+    if hbSt.state.press == none:
       hbProgress = 0
-    if hbSt.effect == "end" or hbSt.effect == "end-click"
+    if hbSt.effect == "end" || hbSt.effect == "end-click":
       onEnd(hbSt.held, hbSt.canceled)
-    if hbSt.effect == "end-click"
+    if hbSt.effect == "end-click":
       onClick()
-  action hbTicked()
+  action hbTicked():
     let hbNow = performanceNow()
-    let hbSt = holdTick(hbHold, hbNow, delay, 0, not disabled)
+    let hbSt = holdTick(hbHold, hbNow, delay, 0, !disabled)
     hbHold = hbSt.state
     hbProgress = match hbSt.state.press { case some(p) => min(1, max(0, (hbNow - p.since) / (delay > 0 ? delay : 1))), case none => 0 }
-    if hbSt.effect == "hold"
+    if hbSt.effect == "hold":
       onHold(hbSt.count)
-  action hbPressed()
-    if holdSwallows(hbHold)
+  action hbPressed():
+    if holdSwallows(hbHold):
       hbHold = holdSwallowed(hbHold)
-    else
+    else:
       onClick()
-  action hbForget()
+  action hbForget():
     hbHold = holdSwallowed(hbHold)
     hbReleased = false
-  action hbMenu(e: PointerEvent)
-    if hbHold.press != none and e.pointerType != "mouse"
+  action hbMenu(e: PointerEvent):
+    if hbHold.press != none && e.pointerType != "mouse":
       preventDefault()
-  action hbSwitched()
-    if disabled
+  action hbSwitched():
+    if disabled:
       hbEnded(holdCanceled(hbHold))
-  task hbRun when holdTicking(hbHold)
+  task hbRun when holdTicking(hbHold):
     every(frame, hbTicked)
-  task hbExpire when hbReleased and holdSwallows(hbHold)
+  task hbExpire when hbReleased && holdSwallows(hbHold):
     after(1, hbForget)
-  task hbAway when holdTicking(hbHold) and not hbPage.hasFocus
+  task hbAway when holdTicking(hbHold) && !hbPage.hasFocus:
     after(1, hbEscaped)
-  task hbOff key=disabled
+  task hbOff key=disabled:
     change(hbSwitched)
-  view
-    column position="relative" align-items="start"
-      button id=id testId=id data-holding=(hbHold.press != none ? some("") : none) data-held=(holdHeld(hbHold) ? some("") : none) --hold-delay=some(`${delay}ms`) aria-describedby=`${id}-hint` disabled=disabled position="relative" overflow="hidden" touch-action="manipulation" user-select="none" pointerdown=hbDown pointermove=hbMoved pointerup=hbLifted pointercancel=hbCanceled key=hbKeyed keyup=hbKeyedUp focusout=hbLeft press=hbPressed contextmenu=hbMenu
-        box testId=`${id}-fill` aria-hidden=true position="absolute" left=0 top=0 bottom=0 width="100%" transform-origin="0% 50%" scale=(hbMotion.prefersReducedMotion ? (holdHeld(hbHold) ? "1 1" : "0 1") : `${hbProgress} 1`) background-color="-exact-fill"
+  view:
+    column position="relative" align-items="start":
+      button id=id testId=id data-holding=(hbHold.press != none ? some("") : none) data-held=(holdHeld(hbHold) ? some("") : none) --hold-delay=some(`${delay}ms`) aria-describedby=`${id}-hint` disabled=disabled position="relative" overflow="hidden" touch-action="manipulation" user-select="none" pointerdown=hbDown pointermove=hbMoved pointerup=hbLifted keydown=hbKeyed keyup=hbKeyedUp focusout=hbLeft press=hbPressed contextmenu=hbMenu:
+        box testId=`${id}-fill`
+          aria-hidden=true
+          position="absolute"
+          left=0
+          top=0
+          bottom=0
+          width="100%"
+          transform-origin="0% 50%"
+          scale=(hbMotion.prefersReducedMotion ? (holdHeld(hbHold) ? "1 1" : "0 1") : `${hbProgress} 1`)
+          background-color="-exact-fill"
         text (holdHeld(hbHold) ? `${label}, held` : hbHold.press != none ? `${label}, holding` : label) position="relative"
       text hint id=`${id}-hint` testId=`${id}-hint`
-      if hbHold.press != none
-        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=hbEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+      if hbHold.press != none:
+        button aria-keyshortcuts="Escape"
+          aria-hidden=true
+          tabindex=-1
+          press=hbEscaped
+          position="absolute"
+          width=1
+          height=1
+          overflow="hidden"
+          opacity=0
+          pointer-events="none"
 ```
 
 A task's millisecond interval is a literal (docs/contract-grammar.md, Components and actions), so a delay the caller gives is counted in an `every(frame, …)` task that runs while the button is pressed: a hold comes on the first frame at or after its time, and the fill grows from that task, since a CSS `transition` over the delay moves the driver's clock to its end (DirectManipulation). Space and Enter keep their keydown's default from the button, so a short key press clicks once through `onClick` when it comes up and a held one doesn't, and Escape, which the hidden `aria-keyshortcuts` button takes wherever focus is while the button is pressed, reaches no key handler around it. `focusout` and `exactPage().hasFocus` going false cancel a press; a `contextmenu` while a finger or a pen presses is prevented, and so is every other the button hears, since Exact's web host prevents each `contextmenu` that reaches a handler (host/web-js/events.js, `onContextmenu`). The button carries upstream's `data-holding` while it is pressed, `data-held` once it holds and `--hold-delay`, its delay, for a style to read, the words declared in the app's app.json `data` (KernelHelpers). `inputs` names the inputs that may press, as the Photo button takes only touch and pen and lets a mouse click through; `keys=false` leaves Space and Enter to the browser. A disabled button hears no lift, so disabling it ends a press under way as cancelled. The component owns tasks, so it can't be used under a `for` over data (`type-child-resource`). The hold app's checks hold and release with a mouse, a finger and the keyboard, cancel by the tolerance, Escape, focus leaving, the window losing focus and a cancel from the browser, keep the released click of a held or cancelled press from the page, take only touch and pen on one button, disable a button mid-press, read the press and the hold on the button and keep a touch's long press from opening the browser's menu, and the WebKit check holds on Playwright's clock. Its presses answer as upstream's `bindHold` does over a recorded corpus of presses, moves, keys, cancels, waits and clicks with delays of 300, 500 and 800 ms, repeats, tolerances and refused inputs, whose script and assistive clicks follow a wait after a release, since a `press` action can't tell such a click from the release's own ([exact-requests](exact-requests.md)).
@@ -4874,8 +5236,8 @@ hold.contract holds upstream's `bindRepeat` too, as a `RepeatState` over the hol
 ```contract
 use RepeatState, RepeatStep, holdBounds, holdKeys, holdSwallowed, holdTicking, repeatCancel, repeatCanceled, repeatClick, repeatDown, repeatForget, repeatIdle, repeatKeyDown, repeatKeyUp, repeatMove, repeatTick, repeatUp, holdHeld, holdSwallows from "@k3th3r/exact-ui-sdk/hold"
 
-component RepeatButton
-  props
+component RepeatButton:
+  props:
     id: string
     label: string
     delay: number
@@ -4887,68 +5249,92 @@ component RepeatButton
   resource rbPage = exactPage() as shape HoldPageFacts
   state rbRep = repeatIdle()
   state rbReleased = false
-  action rbDown(e: PointerEvent)
-    if e.isPrimary
+  action rbDown(e: PointerEvent):
+    if e.isPrimary:
       let rbF = frame(id)
-      rbStepped(repeatDown(rbRep, e.button, e.pointerId, e.pointerType, e.clientX, e.clientY, performanceNow(), not disabled, holdBounds(rbF.x, rbF.y, rbF.width, rbF.height)))
+      rbStepped(repeatDown(rbRep, e.button, e.pointerId, e.pointerType, e.clientX, e.clientY, performanceNow(), !disabled, holdBounds(rbF.x, rbF.y, rbF.width, rbF.height)))
       rbReleased = false
-  action rbMoved(e: PointerEvent)
-    rbStepped(repeatMove(rbRep, e.pointerId, e.pointerType, e.buttons, e.clientX, e.clientY, not disabled))
-  action rbLifted(e: PointerEvent)
+  action rbMoved(e: PointerEvent):
+    rbStepped(repeatMove(rbRep, e.pointerId, e.pointerType, e.buttons, e.clientX, e.clientY, !disabled))
+  action rbLifted(e: PointerEvent):
     rbReleased = true
-    rbStepped(repeatUp(rbRep, e.pointerId, not disabled))
-  action rbCanceled(e: PointerEvent)
+    rbStepped(repeatUp(rbRep, e.pointerId, !disabled))
+  action rbCanceled(e: PointerEvent):
     rbReleased = true
-    rbStepped(repeatCancel(rbRep, e.pointerId, not disabled))
-  action rbEscaped()
-    rbStepped(repeatCanceled(rbRep, not disabled))
-  action rbLeft(e: FocusEvent)
-    rbStepped(repeatCanceled(RepeatState(rbRep, refusedKey=false), not disabled))
-  action rbKeyed(k: string, e: KeyboardEvent)
-    if keys and holdKeys().includes(k)
+    rbStepped(repeatCancel(rbRep, e.pointerId, !disabled))
+  action rbEscaped():
+    rbStepped(repeatCanceled(rbRep, !disabled))
+  action rbLeft(e: FocusEvent):
+    rbStepped(repeatCanceled((rbRep with { refusedKey: false }), !disabled))
+  action rbKeyed(k: string, e: KeyboardEvent):
+    if keys && holdKeys().includes(k):
       preventDefault()
-      rbStepped(repeatKeyDown(rbRep, k, holdKeys(), e.repeat, e.altKey, e.ctrlKey, e.metaKey, performanceNow(), not disabled))
-  action rbKeyedUp(k: string, e: KeyboardEvent)
-    if keys and holdKeys().includes(k)
+      rbStepped(repeatKeyDown(rbRep, k, holdKeys(), e.repeat, e.altKey, e.ctrlKey, e.metaKey, performanceNow(), !disabled))
+  action rbKeyedUp(k: string, e: KeyboardEvent):
+    if keys && holdKeys().includes(k):
       preventDefault()
-      rbStepped(repeatKeyUp(rbRep, k, not disabled))
-  action rbStepped(rbSt: RepeatStep)
+      rbStepped(repeatKeyUp(rbRep, k, !disabled))
+  action rbStepped(rbSt: RepeatStep):
     rbRep = rbSt.state
-    if rbSt.effect == "step" or rbSt.effect == "step-end" or rbSt.effect == "click"
+    if rbSt.effect == "step" || rbSt.effect == "step-end" || rbSt.effect == "click":
       onStep(rbSt.count, rbSt.input)
-    if rbSt.effect == "end" or rbSt.effect == "step-end" or rbSt.effect == "click"
+    if rbSt.effect == "end" || rbSt.effect == "step-end" || rbSt.effect == "click":
       onEnd(rbSt.count, rbSt.input)
-  action rbTicked()
-    rbStepped(repeatTick(rbRep, performanceNow(), delay, interval, not disabled))
-  action rbPressed()
-    rbStepped(repeatClick(rbRep, not disabled))
-  action rbForget()
-    rbRep = repeatForget(RepeatState(rbRep, hold=holdSwallowed(rbRep.hold)))
+  action rbTicked():
+    rbStepped(repeatTick(rbRep, performanceNow(), delay, interval, !disabled))
+  action rbPressed():
+    rbStepped(repeatClick(rbRep, !disabled))
+  action rbForget():
+    rbRep = repeatForget((rbRep with { hold: holdSwallowed(rbRep.hold) }))
     rbReleased = false
-  action rbMenu(e: PointerEvent)
-    if rbRep.hold.press != none and e.pointerType != "mouse"
+  action rbMenu(e: PointerEvent):
+    if rbRep.hold.press != none && e.pointerType != "mouse":
       preventDefault()
-  action rbSwitched()
+  action rbSwitched():
     let rbSt = repeatCanceled(rbRep, false)
-    if disabled and rbSt.effect == "end"
+    if disabled && rbSt.effect == "end":
       rbRep = rbSt.state
       onEnd(rbSt.count, rbSt.input)
-  derive rbPending = match rbRep.hold.press { case some(p) => not p.stopped, case none => false }
+  derive rbPending = match rbRep.hold.press { case some(p) => !p.stopped, case none => false }
   derive rbKey = match rbRep.hold.press { case some(p) => `${p.since}:${p.count}`, case none => "" }
   derive rbMs = match rbRep.hold.press { case some(p) => p.count == 0 ? delay : interval, case none => delay }
-  task rbRun when rbPending key=rbKey
+  task rbRun when rbPending key=rbKey:
     after(max(1, ceil(rbMs)), rbTicked)
-  task rbExpire when rbReleased and (rbRep.pressed or holdSwallows(rbRep.hold))
+  task rbExpire when rbReleased && (rbRep.pressed || holdSwallows(rbRep.hold)):
     after(1, rbForget)
-  task rbAway when holdTicking(rbRep.hold) and not rbPage.hasFocus
+  task rbAway when holdTicking(rbRep.hold) && !rbPage.hasFocus:
     after(1, rbEscaped)
-  task rbOff key=disabled
+  task rbOff key=disabled:
     change(rbSwitched)
-  view
-    column position="relative" align-items="start"
-      button label id=id testId=id data-holding=(rbRep.hold.press != none ? some("") : none) data-held=(holdHeld(rbRep.hold) ? some("") : none) --hold-delay=some(`${delay}ms`) disabled=disabled touch-action="manipulation" user-select="none" pointerdown=rbDown pointermove=rbMoved pointerup=rbLifted pointercancel=rbCanceled key=rbKeyed keyup=rbKeyedUp focusout=rbLeft press=rbPressed contextmenu=rbMenu
-      if rbRep.hold.press != none
-        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=rbEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+  view:
+    column position="relative" align-items="start":
+      button label id=id
+        testId=id
+        data-holding=(rbRep.hold.press != none ? some("") : none)
+        data-held=(holdHeld(rbRep.hold) ? some("") : none)
+        --hold-delay=some(`${delay}ms`)
+        disabled=disabled
+        touch-action="manipulation"
+        user-select="none"
+        pointerdown=rbDown
+        pointermove=rbMoved
+        pointerup=rbLifted
+        keydown=rbKeyed
+        keyup=rbKeyedUp
+        focusout=rbLeft
+        press=rbPressed
+        contextmenu=rbMenu
+      if rbRep.hold.press != none:
+        button aria-keyshortcuts="Escape"
+          aria-hidden=true
+          tabindex=-1
+          press=rbEscaped
+          position="absolute"
+          width=1
+          height=1
+          overflow="hidden"
+          opacity=0
+          pointer-events="none"
 ```
 
 `RepeatButton` is the same component as `HoldButton` around these transitions, with the same `data-holding`, `data-held` and `--hold-delay` and the same `contextmenu` guard, as upstream's `bindRepeat` presses through `bindHold`; `keys=false` leaves Space and Enter to the browser, whose click steps once a press. A first step whose caller moves focus away ends the press at the `focusout` that follows, so it repeats no more. The caller stops the repeats at a bound by disabling the button, as Zoom in does at 400%. NumberInput's step buttons keep stepping once a press ([Enter a number](#enter-a-number)), since a frame task would keep NumberInput out of the rows of a `for` over data. The hold app's checks step and repeat with a mouse, a finger and the keyboard, wait while the pointer is off the button, never step for a cancelled finger or one lifted off the button, stop at the release, at focus leaving, at a first step that moves focus and at the bound, keep a held pen's menu closed, read the press and the hold on the button, take keys left to the browser, step once for a script's click and not for the click after a press, and step for nothing while disabled. Its steps answer as upstream's `bindRepeat` does over the same recorded corpus; each repeat comes on the first frame at or after its time.
@@ -4967,8 +5353,8 @@ Not implemented in `bindRepeat`:
 use DragPointer, dragOwns, dragPress, dragTakes from "@k3th3r/exact-ui-sdk/drag"
 use AreaAxis, AreaValue, areaAt, areaFraction, areaKey, areaSnapped, areaStart, areaText, areaTop from "@k3th3r/exact-ui-sdk/area"
 
-component Pad
-  props
+component Pad:
+  props:
     id: string
     label: string
     value: AreaValue
@@ -4979,79 +5365,104 @@ component Pad
     valueText: string
     onChange: action
     onCommit: action
-  state pdDrag: option<DragPointer> = none
+  state pdDrag: DragPointer? = none
   state pdReason = "track-press"
-  state pdAsked: option<AreaValue> = none
-  state pdKeyFrom: option<AreaValue> = none
-  action pdDown(e: PointerEvent)
+  state pdAsked: AreaValue? = none
+  state pdKeyFrom: AreaValue? = none
+  action pdDown(e: PointerEvent):
     let pdF = frame(id)
     let pdNext = areaSnapped(areaAt(e.clientX, e.clientY, pdF.x, pdF.y, pdF.width, pdF.height, direction == "rtl", x, y), x, y)
-    if e.button == 0 and dragTakes(pdDrag, e.pointerId, e.pointerType) and not disabled
+    if e.button == 0 && dragTakes(pdDrag, e.pointerId, e.pointerType) && !disabled:
       pdDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, 0, false))
       pdReason = "track-press"
       pdAsked = none
       preventDefault()
-      focus(`${id}-thumb`, preventScroll=true)
-      if pdNext != value
+      focus(`${id}-thumb`)
+      if pdNext != value:
         onChange(pdNext, "track-press")
-  action pdMoved(e: PointerEvent)
+  action pdMoved(e: PointerEvent):
     let pdF = frame(id)
     let pdNext = areaSnapped(areaAt(e.clientX, e.clientY, pdF.x, pdF.y, pdF.width, pdF.height, direction == "rtl", x, y), x, y)
     let pdTaken = match pdAsked { case some(v) => value != v, case none => false }
-    match pdDrag
-      case some(d)
-        if dragOwns(d, e.pointerId)
-          if pdTaken
+    match pdDrag:
+      some(d):
+        if dragOwns(d, e.pointerId):
+          if pdTaken:
             pdReason = "drag"
-          if pdNext != value
+          if pdNext != value:
             pdAsked = some(value)
             onChange(pdNext, "drag")
-          else
+          else:
             pdAsked = none
-      case none
+      none:
         pdDrag = none
-  action pdEnded(e: PointerEvent)
+  action pdEnded(e: PointerEvent):
     let pdTaken = match pdAsked { case some(v) => value != v, case none => false }
-    match pdDrag
-      case some(d)
-        if dragOwns(d, e.pointerId)
+    match pdDrag:
+      some(d):
+        if dragOwns(d, e.pointerId):
           pdDrag = none
           pdAsked = none
           onCommit(value, pdTaken ? "drag" : pdReason)
-      case none
+      none:
         pdDrag = none
-  action pdStopped()
+  action pdStopped():
     let pdTaken = match pdAsked { case some(v) => value != v, case none => false }
-    if disabled and pdDrag != none
+    if disabled && pdDrag != none:
       pdDrag = none
       pdAsked = none
       onCommit(value, pdTaken ? "drag" : pdReason)
-  action pdKeySettled()
-    match pdKeyFrom
-      case some(v)
+  action pdKeySettled():
+    match pdKeyFrom:
+      some(v):
         pdKeyFrom = none
-        if value != v
+        if value != v:
           onCommit(value, "step-key")
-      case none
+      none:
         pdKeyFrom = none
-  action pdKeyed(k: string, e: KeyboardEvent)
+  action pdKeyed(k: string, e: KeyboardEvent):
     pdKeySettled()
-    if not disabled
-      match areaKey(k, e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, direction == "rtl", value, x, y)
-        case some(t)
+    if !disabled:
+      match areaKey(k, e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, direction == "rtl", value, x, y):
+        some(t):
           preventDefault()
-          if areaSnapped(t, x, y) != value
+          if areaSnapped(t, x, y) != value:
             pdKeyFrom = some(value)
             onChange(areaSnapped(t, x, y), "step-key")
-        case none
+        none:
           pdDrag = pdDrag
-  task pdDisabling key=disabled
+  task pdDisabling key=disabled:
     change(pdStopped)
-  task pdKeySettle when pdKeyFrom != none
+  task pdKeySettle when pdKeyFrom != none:
     after(1, pdKeySettled)
-  view
-    box id=id testId=id position="relative" width="100%" box-sizing="border-box" height=160 border-radius=6 border="1px solid -exact-separator" background-color="-exact-fill" touch-action="none" user-select="none" pointerdown=pdDown pointermove=pdMoved pointerup=pdEnded pointercancel=pdEnded
-      box id=`${id}-thumb` testId=`${id}-thumb` role="slider" aria-roledescription="2D slider" tabindex=(disabled ? -1 : 0) aria-label=label aria-valuemin=x.min aria-valuemax=x.max aria-valuenow=value.x aria-valuetext=(valueText == "" ? areaText(value, x, y) : valueText) aria-disabled=disabled key=pdKeyed position="absolute" left=(direction == "rtl" ? "auto" : areaStart(value, x)) right=(direction == "rtl" ? areaStart(value, x) : "auto") top=areaTop(value, y) translate=(direction == "rtl" ? "50% -50%" : "-50% -50%") width=20 height=20 border-radius=10 box-sizing="border-box" border="2px solid Canvas" box-shadow="0px 0px 0px 1px CanvasText" background-color="AccentColor" --area-x=`${areaFraction(value.x, x)}` --area-y=`${areaFraction(value.y, y)}`
+  view:
+    box id=id testId=id position="relative" width="100%" box-sizing="border-box" height=160 border-radius=6 border="1px solid -exact-separator" background-color="-exact-fill" touch-action="none" user-select="none" pointerdown=pdDown pointermove=pdMoved pointerup=pdEnded:
+      box id=`${id}-thumb`
+        testId=`${id}-thumb`
+        role="slider"
+        aria-roledescription="2D slider"
+        tabindex=(disabled ? -1 : 0)
+        aria-label=label
+        aria-valuemin=x.min
+        aria-valuemax=x.max
+        aria-valuenow=value.x
+        aria-valuetext=(valueText == "" ? areaText(value, x, y) : valueText)
+        aria-disabled=disabled
+        keydown=pdKeyed
+        position="absolute"
+        left=(direction == "rtl" ? "auto" : areaStart(value, x))
+        right=(direction == "rtl" ? areaStart(value, x) : "auto")
+        top=areaTop(value, y)
+        translate=(direction == "rtl" ? "50% -50%" : "-50% -50%")
+        width=20
+        height=20
+        border-radius=10
+        box-sizing="border-box"
+        border="2px solid Canvas"
+        box-shadow="0px 0px 0px 1px CanvasText"
+        background-color="AccentColor"
+        --area-x=`${areaFraction(value.x, x)}`
+        --area-y=`${areaFraction(value.y, y)}`
 ```
 
 `Pad` jumps the thumb to a press and focuses it with `preventScroll=true`, keeping the press from moving focus elsewhere, follows the drag with no threshold, measuring the pad at each move as upstream's does, so a page scrolled mid-drag keeps the thumb under the pointer, and commits at the lift or a cancel with the reason of the last change the caller took, `track-press` or `drag`, as a slider reports: a drag move counts once the caller's value has changed by the next move or the lift. A key commits its change a task later, and only if the caller's value changed by then, with that value, as upstream commits a key only when `set` takes it. A keyed `change` task on `disabled` ends a drag at once and commits where it was, and a pad that leaves the page mid-drag commits nothing. The thumb is a `slider` with `aria-roledescription="2D slider"`, named by the caller, reading both axes in its value text. The area app's checks press, drag, step with the keys, clamp, work in right to left with the caller's value text, disable mid-drag, remove the pad mid-drag, refuse a key and a drag and commit neither, drag after the page scrolls, drag with a finger and a pen, end a drag on the window's `blur` and set a value from code. Its keys, presses, drags and values set from code answer as upstream's `createArea` does over a recorded corpus of 500 on axes of different ranges and steps, in both directions.
@@ -5064,17 +5475,17 @@ component Pad
 use DragPointer, dragFollowed, dragListens, dragOwns, dragPress, dragReaches, dragTakes, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
 use Span, SpanTrackFrame, SpansDraft, SpansGrid, span, spanAlong, spanLength, spanTrackFrame, spansAllowed, spansClicked, spansDrafted, spansDrawStart, spansDrawn, spansFrameOf, spansKey, spansKeyMoves, spansMessage, spansMoved, spansOf, spansRebased, spansReplaced, spansResized, spansShown, spansTrackAt, spansValueAt, spansHas from "@k3th3r/exact-ui-sdk/spans"
 
-fn bookingId(id: string, s: string): string = `${id}-${encodeURIComponent(s)}`
-fn bookingClock(m: number): string = `${floor(m / 60)}:${m - floor(m / 60) * 60 < 10 ? "0" : ""}${m - floor(m / 60) * 60}`
-fn bookingName(s: Span): string = `${s.id}, ${s.track} ${bookingClock(s.start)} to ${bookingClock(s.end)}`
-fn bookingFrame(frames: SpanTrackFrame[], track: string): SpanTrackFrame = match spansFrameOf(frames, track) { case some(f) => f, case none => spanTrackFrame(track, 0, 0, 0, 0) }
-fn bookingAt(tracks: string[], track: string): string = `${max(0, tracks.indexOf(track)) * 100 / (tracks.length > 0 ? tracks.length : 1)}%`
-fn bookingBreadth(tracks: string[]): string = `${100 / (tracks.length > 0 ? tracks.length : 1)}%`
-fn bookingHint(axis: string): string = axis == "y" ? "Arrows move a booking, Shift with Up and Down moves its end, Left and Right move it to another day, Delete removes it." : "Arrows move a booking, Shift with Left and Right moves its end, Up and Down move it to another row, Delete removes it."
-fn bookingText(spans: Span[]): string = spans.map(s => `${s.id}:${s.track}:${s.start}:${s.end}`).join(",")
+fn bookingId(id: string, s: string) -> string = `${id}-${encodeURIComponent(s)}`
+fn bookingClock(m: number) -> string = `${floor(m / 60)}:${m - floor(m / 60) * 60 < 10 ? "0" : ""}${m - floor(m / 60) * 60}`
+fn bookingName(s: Span) -> string = `${s.id}, ${s.track} ${bookingClock(s.start)} to ${bookingClock(s.end)}`
+fn bookingFrame(frames: SpanTrackFrame[], track: string) -> SpanTrackFrame = match spansFrameOf(frames, track) { case some(f) => f, case none => spanTrackFrame(track, 0, 0, 0, 0) }
+fn bookingAt(tracks: string[], track: string) -> string = `${max(0, tracks.indexOf(track)) * 100 / (tracks.length > 0 ? tracks.length : 1)}%`
+fn bookingBreadth(tracks: string[]) -> string = `${100 / (tracks.length > 0 ? tracks.length : 1)}%`
+fn bookingHint(axis: string) -> string = axis == "y" ? "Arrows move a booking, Shift with Up and Down moves its end, Left and Right move it to another day, Delete removes it." : "Arrows move a booking, Shift with Left and Right moves its end, Up and Down move it to another row, Delete removes it."
+fn bookingText(spans: Span[]) -> string = spans.map(s => `${s.id}:${s.track}:${s.start}:${s.end}`).join(",")
 
-component Bookings
-  props
+component Bookings:
+  props:
     id: string
     label: string
     tracks: string[]
@@ -5088,8 +5499,8 @@ component Bookings
     made: string
     onChange: action
     onSay: action
-  state bkDrag: option<DragPointer> = none
-  state bkDraft: option<SpansDraft> = none
+  state bkDrag: DragPointer? = none
+  state bkDraft: SpansDraft? = none
   state bkMoved = false
   state bkAction = ""
   state bkKey = ""
@@ -5102,9 +5513,9 @@ component Bookings
   state bkSaid = ""
   state bkSaidAction = ""
   state bkSaidFrom: Span[] = []
-  action bkPress(e: PointerEvent, key: string, action: string, edge: string, track: string)
+  action bkPress(e: PointerEvent, key: string, action: string, edge: string, track: string):
     let frames = tracks.map(t => spanTrackFrame(t, frame(bookingId(id, t)).x, frame(bookingId(id, t)).y, frame(bookingId(id, t)).width, frame(bookingId(id, t)).height))
-    if e.button == 0 and dragTakes(bkDrag, e.pointerId, e.pointerType) and bkDraft == none
+    if e.button == 0 && dragTakes(bkDrag, e.pointerId, e.pointerType) && bkDraft == none:
       bkDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
       bkMoved = false
       bkAction = action
@@ -5114,140 +5525,181 @@ component Bookings
       bkFrames = frames
       bkBefore = spans
       bkGrabbed = match spansOf(spans, key) { case some(s) => spansValueAt(bookingFrame(frames, s.track), axis, direction == "rtl", e.clientX, e.clientY, grid) - s.start, case none => 0 }
-  action bkSpanDown(key: string, edge: string, e: PointerEvent)
+  action bkSpanDown(key: string, edge: string, e: PointerEvent):
     stopPropagation()
-    match spansOf(spans, key)
-      case some(s)
-        if not locked.includes(key)
+    match spansOf(spans, key):
+      some(s):
+        if !locked.includes(key):
           bkPress(e, key, edge == "" ? "move" : "resize", edge, s.track)
-      case none
+      none:
         bkDrag = bkDrag
-  action bkTrackDown(track: string, e: PointerEvent)
+  action bkTrackDown(track: string, e: PointerEvent):
     bkPress(e, made, "draw", "", track)
-  action bkMovedTo(e: PointerEvent)
-    match bkDrag
-      case some(d)
-        if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+  action bkMovedTo(e: PointerEvent):
+    match bkDrag:
+      some(d):
+        if dragOwns(d, e.pointerId) && dragReaches(d, e.clientX, e.clientY):
           bkDrag = some(dragFollowed(d, e.clientX, e.clientY))
           bkFollow(match bkDraft { case some(x) => x, case none => SpansDraft(id=bkKey, action=bkAction, spans=spans) }, tracks.map(t => spanTrackFrame(t, frame(bookingId(id, t)).x, frame(bookingId(id, t)).y, frame(bookingId(id, t)).width, frame(bookingId(id, t)).height)), e.clientX, e.clientY, d.x, d.y)
-      case none
+      none:
         bkDrag = none
-  action bkFollow(cur: SpansDraft, frames: SpanTrackFrame[], x: number, y: number, px: number, py: number)
+  action bkFollow(cur: SpansDraft, frames: SpanTrackFrame[], x: number, y: number, px: number, py: number):
     let at = spansDrawStart(bookingFrame(bkFrames, bkTrack), axis, direction == "rtl", px, py, grid)
     let base = span(bkKey, bkTrack, at, at + grid.step)
     let onTrack = match spansTrackAt(frames, axis, x, y) { case some(f) => f.track, case none => bkTrack }
     let next = bkAction == "draw" ? spansDrawn(base, at, spansValueAt(bookingFrame(frames, bkTrack), axis, direction == "rtl", x, y, grid), grid) : match spansOf(spans, bkKey) { case some(s) => bkAction == "resize" ? spansResized(s, bkEdge, spansValueAt(bookingFrame(frames, s.track), axis, direction == "rtl", x, y, grid), grid) : spansMoved(s, onTrack, spansValueAt(bookingFrame(frames, onTrack), axis, direction == "rtl", x, y, grid), bkGrabbed, grid), case none => base }
-    match spansDrafted(cur, next, overlap)
-      case some(nd)
+    match spansDrafted(cur, next, overlap):
+      some(nd):
         bkDraft = some(nd)
         bkMoved = true
-      case none
+      none:
         bkDraft = some(cur)
-  action bkLifted(e: PointerEvent)
+  action bkLifted(e: PointerEvent):
     let was = bkDraft
-    match bkDrag
-      case some(d)
-        if dragOwns(d, e.pointerId)
+    match bkDrag:
+      some(d):
+        if dragOwns(d, e.pointerId):
           bkDrag = none
           bkDraft = none
-          if not d.started
+          if !d.started:
             bkClicked(d)
-          else
-            match was
-              case some(x)
-                if bkMoved
+          else:
+            match was:
+              some(x):
+                if bkMoved:
                   bkCommit(x.spans, x.id, x.action, "drag")
-              case none
+              none:
                 bkDrag = none
-      case none
+      none:
         bkDrag = none
-  action bkClicked(d: DragPointer)
+  action bkClicked(d: DragPointer):
     let at = spansDrawStart(bookingFrame(bkFrames, bkTrack), axis, direction == "rtl", d.x, d.y, grid)
     let s = spansClicked(span(bkKey, bkTrack, at, at + grid.step), at, size, grid)
-    if bkAction == "draw" and size > 0 and spansAllowed(spansReplaced(spans, s), s, overlap)
+    if bkAction == "draw" && size > 0 && spansAllowed(spansReplaced(spans, s), s, overlap):
       bkCommit(spansReplaced(spans, s), s.id, "draw", "drag")
-  action bkCommit(next: Span[], key: string, action: string, reason: string)
+  action bkCommit(next: Span[], key: string, action: string, reason: string):
     bkSaid = key
     bkSaidAction = action
     bkSaidFrom = spans
     onChange(next, reason, action, key)
-  action bkSettled()
-    match spansOf(spans, bkSaid)
-      case some(s)
-        if bkSaidAction != "delete" and spansOf(bkSaidFrom, bkSaid) != some(s)
+  action bkSettled():
+    match spansOf(spans, bkSaid):
+      some(s):
+        if bkSaidAction != "delete" && spansOf(bkSaidFrom, bkSaid) != some(s):
           onSay(spansMessage(bkSaidAction, bookingName(s)))
-      case none
-        match spansOf(bkSaidFrom, bkSaid)
-          case some(s)
-            if bkSaidAction == "delete"
+      none:
+        match spansOf(bkSaidFrom, bkSaid):
+          some(s):
+            if bkSaidAction == "delete":
               onSay(spansMessage("delete", bookingName(s)))
-          case none
+          none:
             bkSaid = ""
     bkSaid = ""
     bkSaidFrom = []
-  action bkEnded(e: PointerEvent)
-    match bkDrag
-      case some(d)
-        if dragOwns(d, e.pointerId)
+  action bkEnded(e: PointerEvent):
+    match bkDrag:
+      some(d):
+        if dragOwns(d, e.pointerId):
           bkCanceled()
-      case none
+      none:
         bkDrag = none
-  action bkCanceled()
-    match bkDrag
-      case some(d)
-        if d.started and bkAction != "draw"
+  action bkCanceled():
+    match bkDrag:
+      some(d):
+        if d.started && bkAction != "draw":
           onSay(spansMessage("cancel", match spansOf(bkBefore, bkKey) { case some(s) => bookingName(s), case none => bkKey }))
-      case none
+      none:
         bkDrag = none
     bkDrag = none
     bkDraft = none
-  action bkKeyed(key: string, k: string, e: KeyboardEvent)
-    match spansOf(spans, key)
-      case some(s)
+  action bkKeyed(key: string, k: string, e: KeyboardEvent):
+    match spansOf(spans, key):
+      some(s):
         let step = spansKey(s, k, e.shiftKey, e.altKey, e.ctrlKey, e.metaKey, axis, direction == "rtl", tracks, grid)
-        if step.handled and bkDraft == none and not locked.includes(key)
+        if step.handled && bkDraft == none && !locked.includes(key):
           preventDefault()
-          if step.action == "delete"
+          if step.action == "delete":
             bkCommit(spans.filter(o => o.id != key), key, "delete", "remove-press")
-          else if spansKeyMoves(step, s) and spansAllowed(spansReplaced(spans, step.span), step.span, overlap)
+          elif spansKeyMoves(step, s) && spansAllowed(spansReplaced(spans, step.span), step.span, overlap):
             bkCommit(spansReplaced(spans, step.span), key, step.action, "move-key")
-            if step.span.track != s.track
+            if step.span.track != s.track:
               bkFocus = key
-      case none
+      none:
         bkDrag = bkDrag
-  action bkRefocus()
-    if bkFocus != ""
+  action bkRefocus():
+    if bkFocus != "":
       focus(bookingId(id, `span-${bkFocus}`))
       bkFocus = ""
-  action bkRebase()
-    match bkDraft
-      case some(x)
-        match spansRebased(x, spans, bkMoved, overlap)
-          case some(nd)
+  action bkRebase():
+    match bkDraft:
+      some(x):
+        match spansRebased(x, spans, bkMoved, overlap):
+          some(nd):
             bkDraft = some(nd)
-          case none
+          none:
             bkDrag = none
             bkDraft = none
-      case none
-        if bkDrag != none and bkAction != "draw" and not spansHas(spans, bkKey)
+      none:
+        if bkDrag != none && bkAction != "draw" && !spansHas(spans, bkKey):
           bkDrag = none
-  task bkSettle when bkSaid != ""
+  task bkSettle when bkSaid != "":
     after(1, bkSettled)
-  task bkRefocusing when bkFocus != ""
+  task bkRefocusing when bkFocus != "":
     after(1, bkRefocus)
-  task bkRebasing key=bookingText(spans)
+  task bkRebasing key=bookingText(spans):
     change(bkRebase)
-  view
-    box role="group" aria-label=label direction=direction position="relative"
-      box position="relative" height=(axis == "y" ? 600 : tracks.length * 48) touch-action="none" user-select="none"
-        for t, i in tracks key=t
-          box id=bookingId(id, t) testId=bookingId(id, t) role="group" aria-label=t position="absolute" left=(axis == "y" ? bookingAt(tracks, t) : "0%") width=(axis == "y" ? bookingBreadth(tracks) : "100%") top=(axis == "y" ? 0 : i * 48) height=(axis == "y" ? 600 : 44) box-sizing="border-box" border="1px solid -exact-separator" background-color="-exact-fill" pointerdown=bkTrackDown(t) pointermove=bkMovedTo pointerup=bkLifted pointercancel=bkEnded
-        for s in spansShown(spans, bkDraft) key=s.id
-          button s.id id=bookingId(id, `span-${s.id}`) aria-label=bookingName(s) testId=bookingId(id, `span-${s.id}`) aria-describedby=bookingId(id, "hint") position="absolute" inset-inline-start=(axis == "y" ? bookingAt(tracks, s.track) : spanAlong(s, grid)) width=(axis == "y" ? bookingBreadth(tracks) : spanLength(s, grid)) top=(axis == "y" ? spanAlong(s, grid) : `${max(0, tracks.indexOf(s.track)) * 48}px`) height=(axis == "y" ? spanLength(s, grid) : "44px") box-sizing="border-box" padding=1 overflow="hidden" font-size="min(-exact-caption2, 11px)" line-height=1.1 text-align="start" opacity=(locked.includes(s.id) ? 0.6 : 1) touch-action="none" pointerdown=bkSpanDown(s.id, "") pointermove=bkMovedTo pointerup=bkLifted pointercancel=bkEnded key=bkKeyed(s.id)
-            box testId=bookingId(id, `end-${s.id}`) aria-hidden=true position="absolute" inset-inline-start=(axis == "y" ? "0%" : "auto") inset-inline-end=(axis == "y" ? "auto" : "0px") bottom=0 top=(axis == "y" ? "auto" : "0px") width=(axis == "y" ? "100%" : "8px") height=(axis == "y" ? "8px" : "100%") cursor=(axis == "y" ? "ns-resize" : "ew-resize") touch-action="none" pointerdown=bkSpanDown(s.id, "end") pointermove=bkMovedTo pointerup=bkLifted pointercancel=bkEnded
-      text bookingHint(axis) id=bookingId(id, "hint") position="absolute" width=1 height=1 overflow="hidden" opacity=0
+  view:
+    box role="group" aria-label=label direction=direction position="relative":
+      box position="relative" height=(axis == "y" ? 600 : tracks.length * 48) touch-action="none" user-select="none":
+        for t, i in tracks key=t:
+          box id=bookingId(id, t)
+            testId=bookingId(id, t)
+            role="group"
+            aria-label=t
+            position="absolute"
+            left=(axis == "y" ? bookingAt(tracks, t) : "0%")
+            width=(axis == "y" ? bookingBreadth(tracks) : "100%")
+            top=(axis == "y" ? 0 : i * 48)
+            height=(axis == "y" ? 600 : 44)
+            box-sizing="border-box"
+            border="1px solid -exact-separator"
+            background-color="-exact-fill"
+            pointerdown=bkTrackDown(t)
+            pointermove=bkMovedTo
+            pointerup=bkLifted
+        for s in spansShown(spans, bkDraft) key=s.id:
+          button s.id id=bookingId(id, `span-${s.id}`) aria-label=bookingName(s) testId=bookingId(id, `span-${s.id}`) aria-describedby=bookingId(id, "hint") position="absolute" inset-inline-start=(axis == "y" ? bookingAt(tracks, s.track) : spanAlong(s, grid)) width=(axis == "y" ? bookingBreadth(tracks) : spanLength(s, grid)) top=(axis == "y" ? spanAlong(s, grid) : `${max(0, tracks.indexOf(s.track)) * 48}px`) height=(axis == "y" ? spanLength(s, grid) : "44px") box-sizing="border-box" padding=1 overflow="hidden" font-size="min(-exact-caption2, 11px)" line-height=1.1 text-align="start" opacity=(locked.includes(s.id) ? 0.6 : 1) touch-action="none" pointerdown=bkSpanDown(s.id, "") pointermove=bkMovedTo pointerup=bkLifted keydown=bkKeyed(s.id):
+            box testId=bookingId(id, `end-${s.id}`)
+              aria-hidden=true
+              position="absolute"
+              inset-inline-start=(axis == "y" ? "0%" : "auto")
+              inset-inline-end=(axis == "y" ? "auto" : "0px")
+              bottom=0
+              top=(axis == "y" ? "auto" : "0px")
+              width=(axis == "y" ? "100%" : "8px")
+              height=(axis == "y" ? "8px" : "100%")
+              cursor=(axis == "y" ? "ns-resize" : "ew-resize")
+              touch-action="none"
+              pointerdown=bkSpanDown(s.id, "end")
+              pointermove=bkMovedTo
+              pointerup=bkLifted
+      text bookingHint(axis) id=bookingId(id, "hint")
+        position="absolute"
+        width=1
+        height=1
+        overflow="hidden"
+        opacity=0
       if (match bkDrag { case some(d) => dragListens(d), case none => false })
-        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=bkCanceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+        button aria-keyshortcuts="Escape"
+          aria-hidden=true
+          tabindex=-1
+          press=bkCanceled
+          position="absolute"
+          width=1
+          height=1
+          overflow="hidden"
+          opacity=0
+          pointer-events="none"
 ```
 
 `Bookings` draws its tracks side by side, or one under another for a horizontal timeline, and every booking in one keyed `for` placed by its track's place, so a booking moved to another day keeps its element and the pointer it holds (DragHelpers). A press on a booking stops at it, so its track draws nothing, as upstream's track ignores presses on its spans; its end is a handle of its own. A keyed `change` task on the caller's spans rebases the draft whenever they change. A drop asks once, through `onChange` with its reason, action and id, and a task later reads the caller's spans and says what that booking is then, if it changed: what was added, moved or resized, or that it was deleted, so a refused change says nothing, as upstream announces only when `set` takes it; Escape, from the hidden button, puts a drag back and says so. A drag measures the tracks at each move, as upstream's does, so a page scrolled mid-drag drops where the pointer is, and a press on a booking the caller removes before the drag starts lets go of its pointer, so the next finger can drag. `made` is the id the next drawn booking takes, new for each draw, as upstream's `create` gives each span its own id; the page counts its draws for it. In a horizontal timeline from right to left a booking's end is its left edge, so its end handle sits there, and each timeline's hint names the keys that move along it, Shift with Up and Down on a vertical one and with Left and Right on a horizontal one. A booking moved to another track by the keys keeps focus. Each booking shows its id and reads its whole label. The spans app's checks move a booking across days, resize its end within the limits, cancel with Escape, draw and click to make bookings, step with the keys, refuse an overlap, keep the bookings the caller adds mid-drag, end a drag whose booking the caller removes or whose place it takes, make and say nothing for a press the browser takes over and make one booking for a tap after it, drag with a finger and a pen while a second finger presses, let a finger drag after the caller removes the booking another finger pressed, refuse a delete and a move and say nothing, drop where the pointer is after the page scrolls, make two bookings in an empty room, and make, step and resize bookings on a right-to-left timeline. Its keys, drags, draws, clicks, updates, removals, values and styles answer as upstream's `createSpans` and `isSpanFree` do over a recorded corpus of 700 on vertical and horizontal tracks, in both directions, with and without overlap, owner changes and sizes, and its messages are upstream's. A booking's keyboard move with its overlap test and a drag's step took one evaluation each over 10,000 bookings (probe, DirectManipulation); the recipe draws every booking, so what the page can draw bounds it first. A drag near a track's edge can scroll it with [auto-scroll.contract](#scroll-while-dragging).
@@ -5261,37 +5713,54 @@ Upstream's `stackSpans` lays overlapping spans side by side: each span takes the
 ```contract
 use Span, SpansGrid, spanAlong, spanLaneAt, spanLength, spansStack, spansStackLane, spansStacked from "@k3th3r/exact-ui-sdk/spans"
 
-fn agendaId(id: string, s: string): string = `${id}-${encodeURIComponent(s)}`
-fn agendaLeft(tracks: string[], track: string, lane: number, lanes: number): string = `${(max(0, tracks.indexOf(track)) + (lanes > 0 ? lane / lanes : 0)) * 100 / max(1, tracks.length)}%`
-fn agendaWidth(tracks: string[], lanes: number): string = `${100 / max(1, tracks.length) / max(1, lanes)}%`
+fn agendaId(id: string, s: string) -> string = `${id}-${encodeURIComponent(s)}`
+fn agendaLeft(tracks: string[], track: string, lane: number, lanes: number) -> string = `${(max(0, tracks.indexOf(track)) + (lanes > 0 ? lane / lanes : 0)) * 100 / max(1, tracks.length)}%`
+fn agendaWidth(tracks: string[], lanes: number) -> string = `${100 / max(1, tracks.length) / max(1, lanes)}%`
 
-component Agenda
-  props
+component Agenda:
+  props:
     id: string
     label: string
     tracks: string[]
     spans: Span[]
     grid: SpansGrid
-  view
-    box role="group" aria-label=label position="relative" height=600
-      for t in tracks key=t
-        box testId=agendaId(id, t) position="absolute" left=agendaLeft(tracks, t, 0, 0) width=agendaWidth(tracks, 0) top=0 height=600 box-sizing="border-box" border="1px solid -exact-separator"
-      for st0 in [spansStack(spans)] key="stack"
-        for st1 in [spansStackLane(st0, 0)] key="lane-0"
-          for st2 in [spansStackLane(st1, 1)] key="lane-1"
-            for st3 in [spansStackLane(st2, 2)] key="lane-2"
-              for st4 in [spansStackLane(st3, 3)] key="lane-3"
-                for st5 in [spansStackLane(st4, 4)] key="lane-4"
-                  for st6 in [spansStackLane(st5, 5)] key="lane-5"
-                    for st7 in [spansStackLane(st6, 6)] key="lane-6"
-                      for st8 in [spansStackLane(st7, 7)] key="lane-7"
-                        for st9 in [spansStackLane(st8, 8)] key="lane-8"
-                          for st10 in [spansStackLane(st9, 9)] key="lane-9"
-                            for st11 in [spansStackLane(st10, 10)] key="lane-10"
-                              for st12 in [spansStackLane(st11, 11)] key="lane-11"
-                                for lanes in [spansStacked(st12)] key="lanes"
-                                  for s, i in spans key=s.id
-                                    text s.id testId=agendaId(id, `span-${s.id}`) position="absolute" left=agendaLeft(tracks, s.track, spanLaneAt(lanes, i).lane, spanLaneAt(lanes, i).lanes) width=agendaWidth(tracks, spanLaneAt(lanes, i).lanes) top=spanAlong(s, grid) height=spanLength(s, grid) box-sizing="border-box" padding=1 overflow="hidden" border="1px solid -exact-separator" background-color="-exact-fill"
+  view:
+    box role="group" aria-label=label position="relative" height=600:
+      for t in tracks key=t:
+        box testId=agendaId(id, t)
+          position="absolute"
+          left=agendaLeft(tracks, t, 0, 0)
+          width=agendaWidth(tracks, 0)
+          top=0
+          height=600
+          box-sizing="border-box"
+          border="1px solid -exact-separator"
+      for st0 in [spansStack(spans)] key="stack":
+        for st1 in [spansStackLane(st0, 0)] key="lane-0":
+          for st2 in [spansStackLane(st1, 1)] key="lane-1":
+            for st3 in [spansStackLane(st2, 2)] key="lane-2":
+              for st4 in [spansStackLane(st3, 3)] key="lane-3":
+                for st5 in [spansStackLane(st4, 4)] key="lane-4":
+                  for st6 in [spansStackLane(st5, 5)] key="lane-5":
+                    for st7 in [spansStackLane(st6, 6)] key="lane-6":
+                      for st8 in [spansStackLane(st7, 7)] key="lane-7":
+                        for st9 in [spansStackLane(st8, 8)] key="lane-8":
+                          for st10 in [spansStackLane(st9, 9)] key="lane-9":
+                            for st11 in [spansStackLane(st10, 10)] key="lane-10":
+                              for st12 in [spansStackLane(st11, 11)] key="lane-11":
+                                for lanes in [spansStacked(st12)] key="lanes":
+                                  for s, i in spans key=s.id:
+                                    text s.id testId=agendaId(id, `span-${s.id}`)
+                                      position="absolute"
+                                      left=agendaLeft(tracks, s.track, spanLaneAt(lanes, i).lane, spanLaneAt(lanes, i).lanes)
+                                      width=agendaWidth(tracks, spanLaneAt(lanes, i).lanes)
+                                      top=spanAlong(s, grid)
+                                      height=spanLength(s, grid)
+                                      box-sizing="border-box"
+                                      padding=1
+                                      overflow="hidden"
+                                      border="1px solid -exact-separator"
+                                      background-color="-exact-fill"
 ```
 
 The supported input is up to 12 lanes on a track, one stage each, and up to 1,400 spans in all, with distinct ids: 1,400 stacked into 12 lanes in a stage each, and 1,600 stopped the page, past the 65,536 list steps one evaluation may take (`EvaluationBudget` in the Exact knowledge). A span past the twelfth lane gets `lanes` 0, which `spanStyle` and `spanBreadth` read as no lane, so it shows across its track. `Bookings` refuses overlaps and draws no lanes; a calendar whose bookings may overlap wraps its `for` over the shown spans in the same stages. The spans app's checks lay out upstream's example, stack 1,400 overlapping spans into 12 lanes and a row of 1,400 touching ones into one, and show a thirteenth span past the lanes across its track, and its stacks answer as upstream's `stackSpans` does over a recorded corpus of 500, `spans-stack-corpus.mjs`, on one to three tracks, with equal, touching and empty spans, up to 89 spans on one track and up to 12 lanes.
@@ -5311,16 +5780,17 @@ A step that changes nothing returns an equal viewport, so a component asks only 
 use CanvasPoint, Viewport, viewport, viewportBox, viewportDrag, viewportKey, viewportMaxZoom, viewportMessage, viewportMinZoom, viewportPanBy, viewportRectOf, viewportReveal, viewportToCanvas, viewportTranslate, viewportWheel from "@k3th3r/exact-ui-sdk/viewport"
 use idPart from "@k3th3r/exact-ui-sdk/attrs"
 
-shape Sight
-  key: string
-  x: number
-  y: number
+type Sight = {
+  key: string,
+  x: number,
+  y: number,
+}
 
-fn boardArrowX(k: string): number = k == "ArrowLeft" ? 40 : k == "ArrowRight" ? 0 - 40 : 0
-fn boardArrowY(k: string): number = k == "ArrowUp" ? 40 : k == "ArrowDown" ? 0 - 40 : 0
+fn boardArrowX(k: string) -> number = k == "ArrowLeft" ? 40 : k == "ArrowRight" ? 0 - 40 : 0
+fn boardArrowY(k: string) -> number = k == "ArrowUp" ? 40 : k == "ArrowDown" ? 0 - 40 : 0
 
-component Board
-  props
+component Board:
+  props:
     id: string
     label: string
     sights: Sight[]
@@ -5329,7 +5799,7 @@ component Board
     onView: action
     onPoint: action
     onSay: action
-  state bdFrom: option<Viewport> = none
+  state bdFrom: Viewport? = none
   state bdX = 0
   state bdY = 0
   state bdPointer = 0 - 1
@@ -5337,73 +5807,88 @@ component Board
   state bdFocused = false
   state bdZoomed = false
   state bdBefore = viewport(0, 0, 1)
-  action bdAsk(next: Viewport, reason: string)
-    if next != view
+  action bdAsk(next: Viewport, reason: string):
+    if next != view:
       onView(next, reason)
-  action bdDown(e: PointerEvent)
-    if (e.pointerType != "mouse" or e.button == 0 or e.button == 1) and bdFrom == none and elementFromPoint(e.clientX, e.clientY) == some(id)
+  action bdDown(e: PointerEvent):
+    if (e.pointerType != "mouse" || e.button == 0 || e.button == 1) && bdFrom == none && elementFromPoint(e.clientX, e.clientY) == some(id):
       preventDefault()
       bdFrom = some(view)
       bdX = e.clientX
       bdY = e.clientY
       bdPointer = e.pointerId
       bdMoved = false
-  action bdMove(e: PointerEvent)
-    match bdFrom
-      case some(v)
-        if e.pointerId == bdPointer
-          bdMoved = bdMoved or e.clientX != bdX or e.clientY != bdY
+  action bdMove(e: PointerEvent):
+    match bdFrom:
+      some(v):
+        if e.pointerId == bdPointer:
+          bdMoved = bdMoved || e.clientX != bdX || e.clientY != bdY
           bdAsk(viewportDrag(v, bdX, bdY, e.clientX, e.clientY), "drag")
-      case none
+      none:
         bdFrom = none
-  action bdUp(e: PointerEvent)
-    if bdFrom != none and e.pointerId == bdPointer and not bdMoved
+  action bdUp(e: PointerEvent):
+    if bdFrom != none && e.pointerId == bdPointer && !bdMoved:
       onPoint(viewportToCanvas(view, viewportBox(frame(id)), e.clientX, e.clientY))
-    if e.pointerId == bdPointer
+    if e.pointerId == bdPointer:
       bdFrom = none
-  action bdCancel(e: PointerEvent)
-    if e.pointerId == bdPointer
+  action bdCancel(e: PointerEvent):
+    if e.pointerId == bdPointer:
       bdFrom = none
-  action bdWheel(e: WheelEvent)
+  action bdWheel(e: WheelEvent):
     let box = viewportBox(frame(id))
     preventDefault()
-    bdAsk(viewportWheel(view, box, box.left + e.offsetX, box.top + e.offsetY, e.deltaX, e.deltaY, e.deltaMode, e.ctrlKey or e.metaKey, viewportMinZoom(), viewportMaxZoom()), "wheel")
-  action bdKey(k: string, e: KeyboardEvent)
-    let r = viewportKey(view, viewportBox(frame(id)), k, e.altKey or e.ctrlKey or e.metaKey, viewportMinZoom(), viewportMaxZoom())
-    if r.handled
+    bdAsk(viewportWheel(view, box, box.left + e.offsetX, box.top + e.offsetY, e.deltaX, e.deltaY, e.deltaMode, e.ctrlKey || e.metaKey, viewportMinZoom(), viewportMaxZoom()), "wheel")
+  action bdKey(k: string, e: KeyboardEvent):
+    let r = viewportKey(view, viewportBox(frame(id)), k, e.altKey || e.ctrlKey || e.metaKey, viewportMinZoom(), viewportMaxZoom())
+    if r.handled:
       preventDefault()
       stopPropagation()
-      if r.next != view
+      if r.next != view:
         bdBefore = view
         bdZoomed = true
         onView(r.next, "zoom-key")
-    else if bdFocused and (boardArrowX(k) != 0 or boardArrowY(k) != 0) and not (e.altKey or e.ctrlKey or e.metaKey or e.shiftKey)
+    elif bdFocused && (boardArrowX(k) != 0 || boardArrowY(k) != 0) && !(e.altKey || e.ctrlKey || e.metaKey || e.shiftKey):
       preventDefault()
       stopPropagation()
       bdAsk(viewportPanBy(view, boardArrowX(k), boardArrowY(k)), "pan-key")
-  action bdSettled()
+  action bdSettled():
     bdZoomed = false
-    if view != bdBefore
+    if view != bdBefore:
       onSay(viewportMessage(view.zoom))
-  action bdReveal(key: string)
+  action bdReveal(key: string):
     let box = viewportBox(frame(id))
     bdAsk(viewportReveal(view, box, viewportRectOf(view, box, frame(`${id}-sight-${idPart(key)}`)), 16), "focus-in")
-  action bdFocus()
+  action bdFocus():
     bdFocused = true
-  action bdBlur()
+  action bdBlur():
     bdFocused = false
-  task bdSettle when bdZoomed
+  task bdSettle when bdZoomed:
     after(1, bdSettled)
-  view
-    column gap=4
-      column border="1px solid -exact-separator"
-        box id=id testId=id role="group" aria-label=label aria-describedby=`${id}-hint` tabindex=0 position="relative" overflow="clip" height=300 touch-action="none" user-select="none" background-color="-exact-fill" wheel=bdWheel pointerdown=bdDown pointermove=bdMove pointerup=bdUp pointercancel=bdCancel key=bdKey focus=bdFocus blur=bdBlur
-          box id=`${id}-world` testId=`${id}-world` position="absolute" left=0 top=0 translate=viewportTranslate(view) scale=view.zoom transform-origin="0px 0px" --canvas-zoom=view.zoom
-            for s in sights key=s.key
-              button s.key id=`${id}-sight-${idPart(s.key)}` testId=`${id}-sight-${idPart(s.key)}` position="absolute" left=s.x top=s.y white-space="nowrap" focus=bdReveal(s.key)
-            for d, i in dots key=i
-              box aria-hidden=true testId=`${id}-dot-${i}` position="absolute" left=(d.x - 4) top=(d.y - 4) width=8 height=8 border-radius=4 background-color="AccentColor"
-      text "Drag empty space or scroll to pan, or focus the map and use the arrows. Control or Command with the wheel, a trackpad pinch, or + and - zoom; 0 goes back to 100%." id=`${id}-hint` font-size="-exact-footnote"
+  view:
+    column gap=4:
+      column border="1px solid -exact-separator":
+        box id=id testId=id role="group" aria-label=label aria-describedby=`${id}-hint` tabindex=0 position="relative" overflow="clip" height=300 touch-action="none" user-select="none" background-color="-exact-fill" wheel=bdWheel pointerdown=bdDown pointermove=bdMove pointerup=bdUp keydown=bdKey focus=bdFocus blur=bdBlur:
+          box id=`${id}-world` testId=`${id}-world` position="absolute" left=0 top=0 translate=viewportTranslate(view) scale=view.zoom transform-origin="0px 0px" --canvas-zoom=view.zoom:
+            for s in sights key=s.key:
+              button s.key id=`${id}-sight-${idPart(s.key)}`
+                testId=`${id}-sight-${idPart(s.key)}`
+                position="absolute"
+                left=s.x
+                top=s.y
+                white-space="nowrap"
+                focus=bdReveal(s.key)
+            for d, i in dots key=i:
+              box aria-hidden=true
+                testId=`${id}-dot-${i}`
+                position="absolute"
+                left=(d.x - 4)
+                top=(d.y - 4)
+                width=8
+                height=8
+                border-radius=4
+                background-color="AccentColor"
+      text "Drag empty space or scroll to pan, or focus the map and use the arrows. Control or Command with the wheel, a trackpad pinch, or + and - zoom; 0 goes back to 100%." id=`${id}-hint`
+        font-size="-exact-footnote"
 ```
 
 `Board` pans when a press lands on the frame itself, `elementFromPoint` naming its own `id`, so a press on a sight starts nothing, as upstream's `pointerdown` runs only when the target is the surface; a mouse pans with its main or middle button. The frame holds the pointer from its `pointerdown`, so its moves follow the pointer wherever it goes, and each move asks for the viewport the drag leads to from the one at the press, with the reason `drag`. Exact hands the frame none of a second touch's events while the first is down, so a second finger leaves the pan to the first, as the viewport app checks. The wheel's `offsetX` and `offsetY` are from the frame's content box, so the frame has no border or padding, a column around it draws its border, and `preventDefault()` keeps the page from scrolling; a trackpad's pinch reaches it as a Control-held wheel. A zoom key asks once and, a task later, announces the zoom the caller then holds if it changed, so a refused zoom says nothing. The arrows pan 40 px while the frame itself has focus, which its `focus` and `blur` track, a keyboard path for the drag that upstream leaves to its component, with a reason of the recipe's own, `pan-key`; an arrow on a sight is left alone. A sight's `focus` reveals it with 16 px around it, the reason `focus-in`, and the frame's `overflow="clip"` keeps the browser from scrolling it for focus. A press that doesn't move hands `onPoint` its point in canvas units, where the viewport app adds a dot that lands under the pointer after a pan and a zoom. The frame names itself and is described by the hint beside it, and a second `Board` on the page keeps its own IDs, each prefixed with its `id`.
@@ -5418,10 +5903,10 @@ Find in page reveals a match by scrolling, so upstream's `bindFindable` turns th
 use Viewport, viewportPanBy from "@k3th3r/exact-ui-sdk/viewport"
 use idPart from "@k3th3r/exact-ui-sdk/attrs"
 
-fn findRest(): number = 100000
+fn findRest() -> number = 100000
 
-component FindBoard
-  props
+component FindBoard:
+  props:
     id: string
     label: string
     direction: string
@@ -5429,31 +5914,42 @@ component FindBoard
     view: Viewport
     onView: action
   state fbFocusing = false
-  action fbScrolled(left: number, top: number, e: ScrollEvent)
+  action fbScrolled(left: number, top: number, e: ScrollEvent):
     let restX = direction == "rtl" ? 0 - findRest() : findRest()
-    if left == 0 and top == 0
+    if left == 0 && top == 0:
       scrollBy(`${id}-pane`, restX, findRest())
-    else if left != restX or top != findRest()
+    elif left != restX || top != findRest():
       scrollBy(`${id}-pane`, restX - left, findRest() - top)
       onView(viewportPanBy(view, restX - left, findRest() - top), fbFocusing ? "focus-in" : "find-in-page")
-  action fbResized(width: number, height: number)
-    if width > 0 and height > 0
+  action fbResized(width: number, height: number):
+    if width > 0 && height > 0:
       let port = frame(id)
       let world = frame(`${id}-world`)
       scrollBy(`${id}-pane`, round(world.x - port.x - view.x), round(world.y - port.y - view.y))
-  action fbFocusIn()
+  action fbFocusIn():
     fbFocusing = true
-  action fbFocused()
+  action fbFocused():
     fbFocusing = false
-  task fbFrame when fbFocusing
+  task fbFrame when fbFocusing:
     every(frame, fbFocused)
-  view
-    box id=id testId=id role="group" aria-label=label direction=direction position="relative" overflow="clip" height=300 resize=fbResized background-color="-exact-fill"
-      scroll id=`${id}-pane` testId=`${id}-pane` position="absolute" left=0 top=0 right=0 bottom=0 overflow="scroll" scrollbar-width="none" pointer-events="none" scrollLeft=(direction == "rtl" ? 0 - findRest() : findRest()) scrollTop=findRest() scroll=fbScrolled focusin=fbFocusIn
-        box id=`${id}-world` testId=`${id}-world` position="absolute" left=0 top=0 pointer-events="auto" translate=`${view.x + (direction == "rtl" ? 0 - findRest() : findRest())}px ${view.y + findRest()}px` scale=view.zoom transform-origin="0px 0px"
-          for s in sights key=s.key
-            button s.key id=`${id}-sight-${idPart(s.key)}` testId=`${id}-sight-${idPart(s.key)}` position="absolute" left=s.x top=s.y
-        box aria-hidden=true position="absolute" left=(direction == "rtl" ? 0 - findRest() * 2 : findRest() * 2) top=(findRest() * 2) width=1 height=1 visibility="hidden" pointer-events="none"
+  view:
+    box id=id testId=id role="group" aria-label=label direction=direction position="relative" overflow="clip" height=300 resize=fbResized background-color="-exact-fill":
+      scroll id=`${id}-pane` testId=`${id}-pane` position="absolute" left=0 top=0 right=0 bottom=0 overflow="scroll" scrollbar-width="none" pointer-events="none" scrollLeft=(direction == "rtl" ? 0 - findRest() : findRest()) scrollTop=findRest() scroll=fbScrolled focusin=fbFocusIn:
+        box id=`${id}-world` testId=`${id}-world` position="absolute" left=0 top=0 pointer-events="auto" translate=`${view.x + (direction == "rtl" ? 0 - findRest() : findRest())}px ${view.y + findRest()}px` scale=view.zoom transform-origin="0px 0px":
+          for s in sights key=s.key:
+            button s.key id=`${id}-sight-${idPart(s.key)}`
+              testId=`${id}-sight-${idPart(s.key)}`
+              position="absolute"
+              left=s.x
+              top=s.y
+        box aria-hidden=true
+          position="absolute"
+          left=(direction == "rtl" ? 0 - findRest() * 2 : findRest() * 2)
+          top=(findRest() * 2)
+          width=1
+          height=1
+          visibility="hidden"
+          pointer-events="none"
 ```
 
 The viewport app brings a sight into view with `scrollIntoView` and by setting the pane's scroll from a script, each one pan, `find-in-page`, with the pane back at rest; Tab to a sight out of view pans as `focus-in`, right to left the pane rests on the negative side and a sight to the left comes into view, and a board mounted in a closed tab shows its sights where a visible one does once the tab opens, with no pan, and pans nothing at a later resize. Chromium's `window.find` reports a match in the driven browser without scrolling to it, and the driver can't use the browser's own find bar, so find in page itself is checked through those scrolls.
@@ -5477,36 +5973,38 @@ use ConnectDraft, ConnectKey, ConnectPort, connectArrowX, connectArrowY, connect
 use Viewport, viewportBox, viewportToCanvas from "@k3th3r/exact-ui-sdk/viewport"
 use idPart from "@k3th3r/exact-ui-sdk/attrs"
 
-shape WirePort
-  key: string
-  node: string
-  side: string
-  label: string
-  x: number
-  y: number
+type WirePort = {
+  key: string,
+  node: string,
+  side: string,
+  label: string,
+  x: number,
+  y: number,
+}
 
-shape Wire
-  from: string
-  to: string
-  x1: number
-  y1: number
-  x2: number
-  y2: number
+type Wire = {
+  from: string,
+  to: string,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+}
 
-fn wirePort(p: WirePort): ConnectPort = connectPortAt(p.key, p.x, p.y, 24, 24)
-fn wireCan(from: WirePort, to: WirePort): bool = from.side == "out" and to.side == "in" and from.node != to.node
-fn wireOf(ports: WirePort[], key: string): option<WirePort> = ports.filter(p => p.key == key).at(0)
-fn wireLabel(ports: WirePort[], key: string): string = match wireOf(ports, key) { case some(p) => p.label, case none => key }
-fn wireMarks(ports: WirePort[]): string = `|${ports.map(p => encodeURIComponent(p.key)).join("|")}|`
-fn wireStarts(ports: WirePort[], p: WirePort): bool = connectCanStart(p.key, [wirePort(p)], ports.filter(t => wireCan(p, t)).map(t => wirePort(t)))
-fn wireAhead(src: WirePort, at: WirePort, d: ConnectDraft, t: WirePort, k: string): bool = t.key != d.to and t.key != d.from and wireCan(src, t) and connectScore(wirePort(at), wirePort(t), connectArrowX(k), connectArrowY(k)).ahead > 0
-fn wireSource(ports: WirePort[], d: option<ConnectDraft>): option<WirePort> = match d { case some(c) => wireOf(ports, c.from), case none => none }
-fn wireCandidate(c: ConnectDraft, src: option<WirePort>, marks: string, p: WirePort): bool = c.keyboard ? (match src { case some(s) => wireCan(s, p), case none => false }) : connectMarked(marks, p.key)
-fn wirePart(d: option<ConnectDraft>, src: option<WirePort>, marks: string, p: WirePort): option<string> = match d { case some(c) => c.from == p.key ? some("source") : c.to == p.key ? some("target") : wireCandidate(c, src, marks, p) ? some("candidate") : none, case none => none }
-fn wireCount(wires: Wire[], to: string): number = wires.filter(w => w.to == to).length
+fn wirePort(p: WirePort) -> ConnectPort = connectPortAt(p.key, p.x, p.y, 24, 24)
+fn wireCan(from: WirePort, to: WirePort) -> bool = from.side == "out" && to.side == "in" && from.node != to.node
+fn wireOf(ports: WirePort[], key: string) -> WirePort? = ports.filter(p => p.key == key).at(0)
+fn wireLabel(ports: WirePort[], key: string) -> string = match wireOf(ports, key) { case some(p) => p.label, case none => key }
+fn wireMarks(ports: WirePort[]) -> string = `|${ports.map(p => encodeURIComponent(p.key)).join("|")}|`
+fn wireStarts(ports: WirePort[], p: WirePort) -> bool = connectCanStart(p.key, [wirePort(p)], ports.filter(t => wireCan(p, t)).map(t => wirePort(t)))
+fn wireAhead(src: WirePort, at: WirePort, d: ConnectDraft, t: WirePort, k: string) -> bool = t.key != d.to && t.key != d.from && wireCan(src, t) && connectScore(wirePort(at), wirePort(t), connectArrowX(k), connectArrowY(k)).ahead > 0
+fn wireSource(ports: WirePort[], d: ConnectDraft?) -> WirePort? = match d { case some(c) => wireOf(ports, c.from), case none => none }
+fn wireCandidate(c: ConnectDraft, src: WirePort?, marks: string, p: WirePort) -> bool = c.keyboard ? (match src { case some(s) => wireCan(s, p), case none => false }) : connectMarked(marks, p.key)
+fn wirePart(d: ConnectDraft?, src: WirePort?, marks: string, p: WirePort) -> string? = match d { case some(c) => c.from == p.key ? some("source") : c.to == p.key ? some("target") : wireCandidate(c, src, marks, p) ? some("candidate") : none, case none => none }
+fn wireCount(wires: Wire[], to: string) -> number = wires.filter(w => w.to == to).length
 
-component Wires
-  props
+component Wires:
+  props:
     id: string
     label: string
     ports: WirePort[]
@@ -5514,22 +6012,22 @@ component Wires
     view: Viewport
     onConnect: action
     onSay: action
-  state wiDraft: option<ConnectDraft> = none
-  state wiRole: option<ConnectDraft> = none
+  state wiDraft: ConnectDraft? = none
+  state wiRole: ConnectDraft? = none
   state wiTargets: ConnectPort[] = []
   state wiMarks = ""
   state wiPointer = 0 - 1
   state wiKind = ""
   state wiFocused = ""
-  state wiAsked: option<ConnectDraft> = none
+  state wiAsked: ConnectDraft? = none
   state wiBefore: Wire[] = []
-  action wiShow(next: option<ConnectDraft>)
+  action wiShow(next: ConnectDraft?):
     wiDraft = next
-    if (match next { case some(d) => d.from, case none => "" }) != (match wiRole { case some(r) => r.from, case none => "" }) or (match next { case some(d) => d.to, case none => "" }) != (match wiRole { case some(r) => r.to, case none => "" })
+    if (match next { case some(d) => d.from, case none => "" }) != (match wiRole { case some(r) => r.from, case none => "" }) || (match next { case some(d) => d.to, case none => "" }) != (match wiRole { case some(r) => r.to, case none => "" })
       wiRole = next
-  action wiDown(p: WirePort, e: PointerEvent)
+  action wiDown(p: WirePort, e: PointerEvent):
     let at = viewportToCanvas(view, viewportBox(frame(id)), e.clientX, e.clientY)
-    if e.button == 0 and (match wiDraft { case some(d) => d.keyboard or (e.pointerType == wiKind and e.pointerType != "touch"), case none => true })
+    if e.button == 0 && (match wiDraft { case some(d) => d.keyboard || (e.pointerType == wiKind && e.pointerType != "touch"), case none => true })
       let targets = ports.filter(t => wireCan(p, t))
       preventDefault()
       stopPropagation()
@@ -5538,160 +6036,194 @@ component Wires
       wiPointer = e.pointerId
       wiKind = e.pointerType
       wiShow(some(connectPress(p.key, at.x, at.y)))
-  action wiMove(e: PointerEvent)
+  action wiMove(e: PointerEvent):
     let at = viewportToCanvas(view, viewportBox(frame(id)), e.clientX, e.clientY)
-    match wiDraft
-      case some(d)
-        if not d.keyboard and e.pointerId == wiPointer and e.pointerType == wiKind
+    match wiDraft:
+      some(d):
+        if !d.keyboard && e.pointerId == wiPointer && e.pointerType == wiKind:
           wiShow(some(connectMoved(d.from, wiTargets, at.x, at.y, connectRadius() / view.zoom)))
-      case none
+      none:
         wiPointer = wiPointer
-  action wiUp(e: PointerEvent)
-    match wiDraft
-      case some(d)
-        if not d.keyboard and e.pointerId == wiPointer and e.pointerType == wiKind
+  action wiUp(e: PointerEvent):
+    match wiDraft:
+      some(d):
+        if !d.keyboard && e.pointerId == wiPointer && e.pointerType == wiKind:
           wiEnd(d, "drag")
-      case none
+      none:
         wiPointer = wiPointer
-  action wiCancel(e: PointerEvent)
-    match wiDraft
-      case some(d)
-        if not d.keyboard and e.pointerId == wiPointer and e.pointerType == wiKind
+  action wiCancel(e: PointerEvent):
+    match wiDraft:
+      some(d):
+        if !d.keyboard && e.pointerId == wiPointer && e.pointerType == wiKind:
           wiShow(none)
-      case none
+      none:
         wiPointer = wiPointer
-  action wiEnd(d: ConnectDraft, reason: string)
+  action wiEnd(d: ConnectDraft, reason: string):
     wiShow(none)
-    if d.to != ""
+    if d.to != "":
       wiBefore = wires
       wiAsked = some(d)
       onConnect(d.from, d.to, reason)
-  action wiSettled()
-    match wiAsked
-      case some(d)
+  action wiSettled():
+    match wiAsked:
+      some(d):
         let had = wiBefore.filter(w => w.from == d.from)
         let made = wires.filter(w => w.from == d.from)
         let tos = `|${had.map(w => encodeURIComponent(w.to)).join("|")}|`
-        let to = wireCount(made, d.to) > wireCount(had, d.to) ? d.to : (match made.filter(w => not connectMarked(tos, w.to)).at(0) { case some(w) => w.to, case none => "" })
-        if to != ""
+        let to = wireCount(made, d.to) > wireCount(had, d.to) ? d.to : (match made.filter(w => !connectMarked(tos, w.to)).at(0) { case some(w) => w.to, case none => "" })
+        if to != "":
           onSay(connectMessage(connectMessageOf("connect", d.from, to), wireLabel(ports, d.from), wireLabel(ports, to)))
-      case none
+      none:
         wiPointer = wiPointer
     wiAsked = none
     wiBefore = []
-  action wiStart(p: WirePort)
-    if wireStarts(ports, p)
+  action wiStart(p: WirePort):
+    if wireStarts(ports, p):
       preventDefault()
       stopPropagation()
       focus(`${id}-port-${idPart(p.key)}`)
       wiShow(some(connectStart(p.key, wirePort(p))))
       onSay(connectMessage(connectMessageOf("start", p.key, ""), p.label, ""))
-  action wiKey(k: string, e: KeyboardEvent)
-    match wiDraft
-      case some(d)
-        if d.keyboard and (connectArrowX(k) != 0 or connectArrowY(k) != 0)
+  action wiKey(k: string, e: KeyboardEvent):
+    match wiDraft:
+      some(d):
+        if d.keyboard && (connectArrowX(k) != 0 || connectArrowY(k) != 0):
           preventDefault()
           stopPropagation()
           wiArrow(d, k)
-        else if d.keyboard
+        elif d.keyboard:
           wiKeyed(d, connectKey(d, k, [], []))
-      case none
-        if (k == "Enter" or k == " ") and not e.repeat
-          match wireOf(ports, wiFocused)
-            case some(p)
+      none:
+        if (k == "Enter" || k == " ") && !e.repeat:
+          match wireOf(ports, wiFocused):
+            some(p):
               wiStart(p)
-            case none
+            none:
               wiPointer = wiPointer
-  action wiArrow(d: ConnectDraft, k: string)
-    let ends = ports.filter(p => p.key == d.from or p.key == d.to)
-    match wireOf(ends, d.from)
-      case some(src)
-        match wireOf(ends, d.to == "" ? d.from : d.to)
-          case some(at)
+  action wiArrow(d: ConnectDraft, k: string):
+    let ends = ports.filter(p => p.key == d.from || p.key == d.to)
+    match wireOf(ends, d.from):
+      some(src):
+        match wireOf(ends, d.to == "" ? d.from : d.to):
+          some(at):
             let pool = ports.filter(t => wireAhead(src, at, d, t, k))
-            match connectPick(wirePort(at), pool.map(t => wirePort(t)), connectArrowX(k), connectArrowY(k))
-              case some(c)
+            match connectPick(wirePort(at), pool.map(t => wirePort(t)), connectArrowX(k), connectArrowY(k)):
+              some(c):
                 wiShow(some(connectTarget(d, c)))
                 onSay(connectMessage(connectMessageOf("target", d.from, c.key), "", wireLabel(pool, c.key)))
-              case none
+              none:
                 wiPointer = wiPointer
-          case none
+          none:
             wiPointer = wiPointer
-      case none
+      none:
         wiShow(none)
-  action wiKeyed(d: ConnectDraft, r: ConnectKey)
-    if r.prevent
+  action wiKeyed(d: ConnectDraft, r: ConnectKey):
+    if r.prevent:
       preventDefault()
-    if r.handled
+    if r.handled:
       stopPropagation()
-    if r.commit
+    if r.commit:
       wiCommit(d)
-    else if r.cancel
+    elif r.cancel:
       wiLetGo()
-  action wiCommit(d: ConnectDraft)
-    let ends = ports.filter(p => p.key == d.from or p.key == d.to)
-    match wireOf(ends, d.from)
-      case some(src)
-        match wireOf(ends, d.to)
-          case some(t)
-            if wireCan(src, t)
+  action wiCommit(d: ConnectDraft):
+    let ends = ports.filter(p => p.key == d.from || p.key == d.to)
+    match wireOf(ends, d.from):
+      some(src):
+        match wireOf(ends, d.to):
+          some(t):
+            if wireCan(src, t):
               wiEnd(connectTarget(d, wirePort(t)), "connect-key")
-            else
+            else:
               wiShow(some(connectTargetNone(d)))
-          case none
+          none:
             wiShow(some(connectTargetNone(d)))
-      case none
+      none:
         wiShow(none)
-  action wiLetGo()
-    match wiDraft
-      case some(d)
+  action wiLetGo():
+    match wiDraft:
+      some(d):
         wiShow(none)
-        if d.keyboard
+        if d.keyboard:
           onSay(connectMessage(connectMessageOf("cancel", d.from, ""), "", ""))
-      case none
+      none:
         wiPointer = wiPointer
-  action wiPressed(p: WirePort, e: MouseEvent)
-    if e.clientX == 0 and e.clientY == 0 and wiDraft == none
+  action wiPressed(p: WirePort, e: MouseEvent):
+    if e.clientX == 0 && e.clientY == 0 && wiDraft == none:
       wiStart(p)
-  action wiFocus(key: string)
+  action wiFocus(key: string):
     wiFocused = key
-  action wiBlur()
+  action wiBlur():
     wiFocused = ""
-  action wiGone()
-    match wiDraft
-      case some(d)
+  action wiGone():
+    match wiDraft:
+      some(d):
         let keys = wireMarks(ports)
-        if not connectMarked(keys, d.from)
+        if !connectMarked(keys, d.from):
           wiShow(none)
-        else
-          if not d.keyboard
+        else:
+          if !d.keyboard:
             let kept = wiTargets.filter(t => connectMarked(keys, t.key))
             wiTargets = kept
             wiMarks = `|${kept.map(t => encodeURIComponent(t.key)).join("|")}|`
-          if d.to != "" and not connectMarked(keys, d.to)
+          if d.to != "" && !connectMarked(keys, d.to):
             wiShow(some(connectTargetNone(d)))
-      case none
+      none:
         wiPointer = wiPointer
-  task wiSettle when wiAsked != none
+  task wiSettle when wiAsked != none:
     after(1, wiSettled)
-  task wiPorts key=wireMarks(ports)
+  task wiPorts key=wireMarks(ports):
     change(wiGone)
-  view
-    column gap=4
-      column border="1px solid -exact-separator"
-        box id=id testId=id role="group" aria-label=label aria-describedby=`${id}-hint` position="relative" overflow="clip" height=280 touch-action="none" user-select="none" background-color="-exact-fill" key=wiKey
-          box testId=`${id}-world` position="absolute" left=0 top=0 translate=`${view.x}px ${view.y}px` scale=view.zoom transform-origin="0px 0px"
-            for src in [wireSource(ports, wiRole)] key=0
-              svg aria-hidden=true position="absolute" left=0 top=0 width=1 height=1 overflow="visible"
-                for w in wires key=`${w.from}>${w.to}`
+  view:
+    column gap=4:
+      column border="1px solid -exact-separator":
+        box id=id testId=id role="group" aria-label=label aria-describedby=`${id}-hint` position="relative" overflow="clip" height=280 touch-action="none" user-select="none" background-color="-exact-fill" keydown=wiKey:
+          box testId=`${id}-world` position="absolute" left=0 top=0 translate=`${view.x}px ${view.y}px` scale=view.zoom transform-origin="0px 0px":
+            for src in [wireSource(ports, wiRole)] key=0:
+              svg aria-hidden=true position="absolute" left=0 top=0 width=1 height=1 overflow="visible":
+                for w in wires key=`${w.from}>${w.to}`:
                   line x1=w.x1 y1=w.y1 x2=w.x2 y2=w.y2 stroke="CanvasText" stroke-width=2
                 for d in (match wiDraft { case some(x) => [x], case none => [] }) key=0
-                  line testId=`${id}-draft` x1=(match src { case some(s) => s.x + 12, case none => d.x }) y1=(match src { case some(s) => s.y + 12, case none => d.y }) x2=d.x y2=d.y stroke="AccentColor" stroke-width=2 stroke-dasharray="4 3"
-              for p in ports key=p.key
-                button "" id=`${id}-port-${idPart(p.key)}` testId=`${id}-port-${idPart(p.key)}` aria-label=p.label position="absolute" left=p.x top=p.y width=24 height=24 padding=0 border-radius=12 touch-action="none" data-connect=wirePart(wiRole, src, wiMarks, p) pointerdown=wiDown(p) pointermove=wiMove pointerup=wiUp pointercancel=wiCancel focus=wiFocus(p.key) blur=wiBlur press=wiPressed(p)
-        if wiDraft != none
-          button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=wiLetGo position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
-      text "Drag from an output to an input, or focus an output and press Enter, choose an input with the arrows and press Enter again. Escape cancels." id=`${id}-hint` font-size="-exact-footnote"
+                  line testId=`${id}-draft`
+                    x1=(match src { case some(s) => s.x + 12, case none => d.x })
+                    y1=(match src { case some(s) => s.y + 12, case none => d.y })
+                    x2=d.x
+                    y2=d.y
+                    stroke="AccentColor"
+                    stroke-width=2
+                    stroke-dasharray="4 3"
+              for p in ports key=p.key:
+                button "" id=`${id}-port-${idPart(p.key)}`
+                  testId=`${id}-port-${idPart(p.key)}`
+                  aria-label=p.label
+                  position="absolute"
+                  left=p.x
+                  top=p.y
+                  width=24
+                  height=24
+                  padding=0
+                  border-radius=12
+                  touch-action="none"
+                  data-connect=wirePart(wiRole, src, wiMarks, p)
+                  pointerdown=wiDown(p)
+                  pointermove=wiMove
+                  pointerup=wiUp
+                  focus=wiFocus(p.key)
+                  blur=wiBlur
+                  press=wiPressed(p)
+        if wiDraft != none:
+          button aria-keyshortcuts="Escape"
+            aria-hidden=true
+            tabindex=-1
+            press=wiLetGo
+            position="absolute"
+            width=1
+            height=1
+            overflow="hidden"
+            opacity=0
+            pointer-events="none"
+      text "Drag from an output to an input, or focus an output and press Enter, choose an input with the arrows and press Enter again. Escape cancels." id=`${id}-hint`
+        font-size="-exact-footnote"
 ```
 
 `Wires` reads its ports from the caller's layout, in canvas units, so nothing is measured but the frame, which each pointer event reads again and `viewportToCanvas` turns the pointer into canvas units with, and the radius is 28 screen pixels at any zoom. A press on an output holds the pointer and stops there, so nothing around it pans, and reads the targets once, as upstream's drag does; while it is drawn, a press of another kind of pointer, such as a mouse while a finger drags, is left alone, as upstream's drag session leaves it, and a press of the same kind starts again, as after a release that never came. The port keeps its element while the connection is drawn and draws its part as `data-connect`, from a copy of the draft that changes only when its source or target does, so a pointer's move evaluates no port again; a drag's candidates are the targets its press read, the keyboard's the ports the source can take as they are now. Letting go on a target asks the caller once through `onConnect`, with the reason `drag`, and a task later announces the connection the caller then holds from that source: the input asked for if the caller's wires to it from there grew, else an input newly wired from there, so a caller that stores another input is heard naming it and a refused connection says nothing, even when the caller stores another wire meanwhile; letting go elsewhere asks nothing. Enter or Space on a focused port starts a connection from it, and so does a press whose event has no position, `clientX` and `clientY` both 0, as an assistive technology's activation and a script's `click()` report, which also moves focus to the source so the keys steer it; a pointer's own click has a position and is left to its press and lift. The arrows choose a target and Enter or Space connects with the reason `connect-key`, each reading the caller's ports as they are at that key, as upstream's keyboard does, so a port moved, swapped in or turned into an output is found as it is now, and Enter connects nothing to a target that can no longer take the connection; Escape or Tab cancels. While a connection is drawn the editor renders a hidden button with `aria-keyshortcuts="Escape"`, which Exact's web host presses for Escape wherever focus is, as upstream's drag listens on the document. A change task keyed on the ports' keys, joined once, so a swap that keeps their count changes it too, ends a connection whose source the caller removes and drops a port it removes from a drag's targets, so the drag neither snaps to it nor connects to it; upstream's drag keeps the targets its press read, and connects to one whose element is gone when the pointer lets go where it was. Each step is announced assertively, as upstream's are, with the labels the caller gave, and the page lists its connections in words beside the lines.
@@ -5710,12 +6242,12 @@ Upstream's `createPreview` keeps a preview beside the chosen value, so the page 
 use DragPointer, dragOwns, dragPress, dragTakes from "@k3th3r/exact-ui-sdk/drag"
 use RovingItem, rovingKey, rovingStop from "@k3th3r/exact-ui-sdk/roving"
 
-fn previewId(id: string, key: string): string = `${id}-${encodeURIComponent(key)}`
-fn previewShows(key: string, value: string, disabled: string[]): string = key != "" and not disabled.includes(key) and key != value ? key : ""
-fn previewUnder(id: string, options: string[], hit: option<string>): string = match hit { case some(h) => match options.filter(o => previewId(id, o) == h).at(0) { case some(o) => o, case none => "" }, case none => "" }
+fn previewId(id: string, key: string) -> string = `${id}-${encodeURIComponent(key)}`
+fn previewShows(key: string, value: string, disabled: string[]) -> string = key != "" && !disabled.includes(key) && key != value ? key : ""
+fn previewUnder(id: string, options: string[], hit: string?) -> string = match hit { case some(h) => match options.filter(o => previewId(id, o) == h).at(0) { case some(o) => o, case none => "" }, case none => "" }
 
-component PreviewPicker
-  props
+component PreviewPicker:
+  props:
     id: string
     label: string
     options: string[]
@@ -5726,7 +6258,7 @@ component PreviewPicker
     onPreview: action
     onChoose: action
     onSay: action
-  state pvDrag: option<DragPointer> = none
+  state pvDrag: DragPointer? = none
   state pvFocused = ""
   state pvSwallow = false
   state pvReleased = false
@@ -5734,126 +6266,145 @@ component PreviewPicker
   state pvSaying = false
   state pvKey = ""
   state pvSaidFrom = ""
-  action pvShow(key: string, reason: string)
+  action pvShow(key: string, reason: string):
     let next = previewShows(key, value, disabled)
-    if next != preview
-      pvSaying = next != "" and reason == "list-navigation"
+    if next != preview:
+      pvSaying = next != "" && reason == "list-navigation"
       pvSaidFrom = preview
       onPreview(next, reason)
-  action pvSettled()
-    if pvSaying and preview != pvSaidFrom and preview != ""
+  action pvSettled():
+    if pvSaying && preview != pvSaidFrom && preview != "":
       onSay(`Previewing ${preview}. Enter to keep it.`)
     pvSaying = false
-  action pvClear(reason: string)
-    if preview != ""
+  action pvClear(reason: string):
+    if preview != "":
       onPreview("", reason)
-  action pvChoose(key: string)
+  action pvChoose(key: string):
     let target = key == "" ? preview : key
-    if target != "" and not disabled.includes(target)
+    if target != "" && !disabled.includes(target):
       onChoose(target)
     pvClear("item-press")
-  action pvDown(e: PointerEvent)
+  action pvDown(e: PointerEvent):
     let key = previewUnder(id, options, elementFromPoint(e.clientX, e.clientY))
     pvReleased = false
     pvSwallow = false
-    if e.pointerId == pvEscapedPointer
+    if e.pointerId == pvEscapedPointer:
       pvEscapedPointer = 0 - 1
-    if key != "" and e.button == 0 and dragTakes(pvDrag, e.pointerId, e.pointerType)
+    if key != "" && e.button == 0 && dragTakes(pvDrag, e.pointerId, e.pointerType):
       pvDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, 0, false))
       pvKey = key
       pvShow(key, "item-hover")
-  action pvMoved(e: PointerEvent)
+  action pvMoved(e: PointerEvent):
     let under = previewUnder(id, options, elementFromPoint(e.clientX, e.clientY))
-    match pvDrag
-      case some(d)
-        if dragOwns(d, e.pointerId) and previewShows(under, value, disabled) != preview
+    match pvDrag:
+      some(d):
+        if dragOwns(d, e.pointerId) && previewShows(under, value, disabled) != preview:
           pvShow(under, "item-hover")
-      case none
+      none:
         pvDrag = none
-  action pvLifted(e: PointerEvent)
+  action pvLifted(e: PointerEvent):
     let landed = previewUnder(id, options, elementFromPoint(e.clientX, e.clientY))
-    if e.pointerId == pvEscapedPointer
+    if e.pointerId == pvEscapedPointer:
       pvReleased = true
       pvSwallow = true
       pvEscapedPointer = 0 - 1
-    match pvDrag
-      case some(d)
-        if dragOwns(d, e.pointerId)
+    match pvDrag:
+      some(d):
+        if dragOwns(d, e.pointerId):
           pvDrag = none
           pvReleased = true
           pvSwallow = true
-          if landed != "" and landed != value
+          if landed != "" && landed != value:
             pvChoose(landed)
-          else
+          else:
             pvClear(landed != "" ? "item-press" : "focus-out")
-      case none
+      none:
         pvDrag = none
-  action pvCanceled(e: PointerEvent)
-    match pvDrag
-      case some(d)
-        if dragOwns(d, e.pointerId)
+  action pvCanceled(e: PointerEvent):
+    match pvDrag:
+      some(d):
+        if dragOwns(d, e.pointerId):
           pvDrag = none
           pvClear("focus-out")
-      case none
+      none:
         pvDrag = none
-  action pvEscaped()
-    match pvDrag
-      case some(d)
+  action pvEscaped():
+    match pvDrag:
+      some(d):
         pvEscapedPointer = d.pointer
-      case none
+      none:
         pvEscapedPointer = 0 - 1
     pvDrag = none
     pvClear("escape-key")
-  action pvKeyed(key: string, k: string, e: KeyboardEvent)
-    let next = rovingKey(options.map(o => RovingItem(key=o, disabled=false, focusable=true, preferred=false)), key, k, "horizontal", false, false, e.altKey, e.ctrlKey or e.metaKey)
-    if k == "Enter" or k == " "
+  action pvKeyed(key: string, k: string, e: KeyboardEvent):
+    let next = rovingKey(options.map(o => RovingItem(key=o, disabled=false, focusable=true, preferred=false)), key, k, "horizontal", false, false, e.altKey, e.ctrlKey || e.metaKey)
+    if k == "Enter" || k == " ":
       preventDefault()
       pvChoose(preview != "" ? preview : key)
-    else if k == "Escape" and preview != ""
+    elif k == "Escape" && preview != "":
       preventDefault()
       pvClear("escape-key")
-    else if next != ""
+    elif next != "":
       preventDefault()
       pvFocused = next
       focus(previewId(id, next))
       pvShow(next, "list-navigation")
-  action pvPressed(key: string)
-    if pvSwallow
+  action pvPressed(key: string):
+    if pvSwallow:
       pvSwallow = false
-    else
+    else:
       pvChoose(key)
-  action pvHovered(key: string, on: bool)
-    if hover and pvDrag == none
-      if on
+  action pvHovered(key: string, on: bool):
+    if hover && pvDrag == none:
+      if on:
         pvShow(key, "item-hover")
-      else
+      else:
         pvClear("item-hover")
-  action pvLeft(e: FocusEvent)
-    if pvDrag == none and not (match e.relatedTarget { case some(t) => t.startsWith(`${id}-`), case none => false })
+  action pvLeft(e: FocusEvent):
+    if pvDrag == none && !(match e.relatedTarget { case some(t) => t.startsWith(`${id}-`), case none => false })
       pvClear("focus-out")
-  action pvDropped()
-    match pvDrag
-      case some(d)
+  action pvDropped():
+    match pvDrag:
+      some(d):
         pvEscapedPointer = d.pointer
-      case none
+      none:
         pvEscapedPointer = 0 - 1
     pvDrag = none
     pvClear("focus-out")
-  action pvForget()
+  action pvForget():
     pvSwallow = false
     pvReleased = false
-  task pvExpire when pvReleased and pvSwallow
+  task pvExpire when pvReleased && pvSwallow:
     after(1, pvForget)
-  task pvSettle when pvSaying
+  task pvSettle when pvSaying:
     after(1, pvSettled)
-  task pvGone when pvDrag != none and not options.includes(pvKey)
+  task pvGone when pvDrag != none && !options.includes(pvKey):
     after(1, pvDropped)
-  view
-    row id=id role="radiogroup" aria-label=label gap=4 flex-wrap="wrap" position="relative" touch-action="none" pointerdown=pvDown pointermove=pvMoved pointerup=pvLifted pointercancel=pvCanceled
-      for o in options key=o
-        button o id=previewId(id, o) testId=previewId(id, o) role="radio" aria-checked=(o == value) aria-disabled=disabled.includes(o) tabindex=(o == rovingStop(options.map(p => RovingItem(key=p, disabled=false, focusable=true, preferred=(p == value))), pvFocused) ? 0 : -1) user-select="none" key=pvKeyed(o) press=pvPressed(o) hover=pvHovered(o) focusout=pvLeft
-      if pvDrag != none
-        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=pvEscaped position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+  view:
+    row id=id role="radiogroup" aria-label=label gap=4 flex-wrap="wrap" position="relative" touch-action="none" pointerdown=pvDown pointermove=pvMoved pointerup=pvLifted:
+      for o in options key=o:
+        button o id=previewId(id, o)
+          testId=previewId(id, o)
+          role="radio"
+          aria-checked=(o == value)
+          aria-disabled=disabled.includes(o)
+          tabindex=(o == rovingStop(options.map(p => RovingItem(key=p, disabled=false, focusable=true, preferred=(p == value))), pvFocused) ? 0 : -1)
+          user-select="none"
+          keydown=pvKeyed(o)
+          press=pvPressed(o)
+          hover=pvHovered(o)
+          focusout=pvLeft
+      if pvDrag != none:
+        button aria-keyshortcuts="Escape"
+          aria-hidden=true
+          tabindex=-1
+          press=pvEscaped
+          position="absolute"
+          width=1
+          height=1
+          overflow="hidden"
+          opacity=0
+          pointer-events="none"
 ```
 
 A press on an option previews it and the option holds the pointer, so `elementFromPoint` names the option under it as it slides; releasing over one chooses it and takes the click of that release, and releasing off them, Escape from the hidden button or a cancel from the browser puts the chosen one back, the release after Escape clicking nothing. An option the caller removes while a pointer slides from it ends the slide a task later and puts the chosen one back, since its lift no longer reaches the picker, so the next finger can slide. The arrows move focus through roving.contract and preview the option they reach, and a task later, if the caller shows that preview, say "Previewing Sans. Enter to keep it." with what it shows, as upstream announces only the keyboard previews `set` takes; Enter and Space choose the preview or the focused option, Escape clears the preview, and focus leaving the group clears it unless a pointer is sliding. With `hover`, a pointer over an option previews it and leaving puts the chosen one back. The radio buttons handle their own arrows, so the host's moves the choice on none. The preview app's checks slide with a mouse and a finger, cancel three ways, drive the keys, refuse a keyboard preview and say nothing, remove the font a finger slides from and choose with the next finger, hover the themes, and preview and keep nothing for the chosen and the disabled themes.
@@ -5863,42 +6414,44 @@ A press on an option previews it and the option holds the pointer, so `elementFr
 Upstream's `animateIn` and `animateOut` are a recipe in Exact. An element's entrance is an `animation`, a `keyframes` it plays as it mounts. Its exit is a `transition` the component runs on the element itself: the component keeps the keys it shows in its own state, so a key the caller removes stays in the page, `inert`, while its `opacity` runs to 0, and leaves once a frame task has waited out the 200 ms the transition declares, as upstream's `animateOut` keeps an element with `data-ending-style` and `inert` until its `done` unmounts it. Since the leaving element is the one that was shown, a key the caller brings back during its exit takes it back: its opacity turns around and runs back to 1 from where the exit had reached, as upstream's `animateIn` lets a leaving element ease back. Exact's own `-exact-exit-animation` keeps a leaving element too, but a key brought back while it plays mounts a new copy beside the leaving one (MotionHelpers), so the recipe keeps the element itself. Keyframes and transitions animate paint and transform properties, such as `opacity`, `translate` and `scale`, not layout ones. `exactViewport().prefersReducedMotion` is the person's reduced-motion preference, which Exact hands the app to honour and does not apply itself: while it holds, the recipe binds the animation and the transition to `"none"` and shows the caller's keys as they are, so an element comes and goes at once, as upstream's reduced-motion rule leaves it.
 
 ```contract
-keyframes noteIn
+keyframes noteIn:
   from opacity=0 translate="0px 8px"
   to opacity=1 translate="0px 0px"
 
-shape Motion
-  prefersReducedMotion: bool
+type Motion = {
+  prefersReducedMotion: bool,
+}
 
-shape NoteEnd
-  key: string
-  at: number
+type NoteEnd = {
+  key: string,
+  at: number,
+}
 
-component SavedNotes
-  props
+component SavedNotes:
+  props:
     notes: string[]
     onDismiss: action
   resource snMotion = exactViewport() as shape Motion
   state snShown: string[] = notes
   state snEnds: NoteEnd[] = []
-  derive snRows = snMotion.prefersReducedMotion ? notes : snShown.concat(notes.filter(k => not snShown.includes(k)))
-  action snSynced()
+  derive snRows = snMotion.prefersReducedMotion ? notes : snShown.concat(notes.filter(k => !snShown.includes(k)))
+  action snSynced():
     let rows = snRows
-    let kept = snEnds.filter(e => not notes.includes(e.key))
+    let kept = snEnds.filter(e => !notes.includes(e.key))
     snShown = rows
-    snEnds = kept.concat(rows.filter(k => not notes.includes(k) and not kept.map(e => e.key).includes(k)).map(k => NoteEnd(key=k, at=performanceNow() + 200)))
-  action snTick()
+    snEnds = kept.concat(rows.filter(k => !notes.includes(k) && !kept.map(e => e.key).includes(k)).map(k => NoteEnd(key=k, at=performanceNow() + 200)))
+  action snTick():
     let gone = snEnds.filter(e => e.at <= performanceNow()).map(e => e.key)
-    snShown = snShown.filter(k => not gone.includes(k))
-    snEnds = snEnds.filter(e => not gone.includes(e.key))
-  task snWatch key=notes.join("\u{1F}")
+    snShown = snShown.filter(k => !gone.includes(k))
+    snEnds = snEnds.filter(e => !gone.includes(e.key))
+  task snWatch key=notes.join("\u{1F}"):
     change(snSynced)
-  task snEnding when snEnds.length > 0
+  task snEnding when snEnds.length > 0:
     every(frame, snTick)
-  view
-    column gap=8
-      for key in snRows key=key
-        row testId=key role="status" gap=8 align-items="center" flex-wrap="wrap" padding=8 background-color="-exact-fill" animation=(snMotion.prefersReducedMotion ? "none" : "noteIn 200ms ease-out") opacity=(notes.includes(key) ? 1 : 0) transition=(snMotion.prefersReducedMotion ? "none" : "opacity 200ms ease-in") inert=(not notes.includes(key))
+  view:
+    column gap=8:
+      for key in snRows key=key:
+        row testId=key role="status" gap=8 align-items="center" flex-wrap="wrap" padding=8 background-color="-exact-fill" animation=(snMotion.prefersReducedMotion ? "none" : "noteIn 200ms ease-out") opacity=(notes.includes(key) ? 1 : 0) transition=(snMotion.prefersReducedMotion ? "none" : "opacity 200ms ease-in") inert=(!notes.includes(key)):
           text "Saved"
           button "Dismiss" testId=`${key}-dismiss` aria-label="Dismiss" press=onDismiss(key)
 ```
@@ -5918,29 +6471,32 @@ Upstream's `bindPanel` animates a panel's height between 0 and its content as it
 ```contract
 use idPart from "@k3th3r/exact-ui-sdk/attrs"
 
-shape Question
-  key: string
-  question: string
-  answer: string
+type Question = {
+  key: string,
+  question: string,
+  answer: string,
+}
 
-shape PanelSettle
-  key: string
-  open: bool
-  at: number
-  px: number
+type PanelSettle = {
+  key: string,
+  open: bool,
+  at: number,
+  px: number,
+}
 
-shape PanelMotion
-  prefersReducedMotion: bool
+type PanelMotion = {
+  prefersReducedMotion: bool,
+}
 
-fn faqKeys(keys: string[]): string = `\u{1F}${keys.join("\u{1F}")}\u{1F}`
-fn faqHas(keys: string, key: string): bool = keys.includes(`\u{1F}${key}\u{1F}`)
-fn faqIdle(): PanelSettle = PanelSettle(key="", open=false, at=0, px=0)
-fn faqClosing(s: PanelSettle, now: number): PanelSettle = s.key == "" or s.open or s.px <= 0 ? s : PanelSettle(key=s.key, open=false, at=now + 200, px=0)
-fn faqKept(s: option<PanelSettle>, key: string): PanelSettle = match s { case some(m) => m.key == key ? m : faqIdle(), case none => faqIdle() }
-fn faqHeight(s: option<PanelSettle>, key: string, open: bool): string = match s { case some(m) => m.key == key and m.open == open ? `${m.px}px` : (open ? "auto" : "0px"), case none => open ? "auto" : "0px" }
+fn faqKeys(keys: string[]) -> string = `\u{1F}${keys.join("\u{1F}")}\u{1F}`
+fn faqHas(keys: string, key: string) -> bool = keys.includes(`\u{1F}${key}\u{1F}`)
+fn faqIdle() -> PanelSettle = PanelSettle(key="", open=false, at=0, px=0)
+fn faqClosing(s: PanelSettle, now: number) -> PanelSettle = s.key == "" || s.open || s.px <= 0 ? s : PanelSettle(key=s.key, open=false, at=now + 200, px=0)
+fn faqKept(s: PanelSettle?, key: string) -> PanelSettle = match s { case some(m) => m.key == key ? m : faqIdle(), case none => faqIdle() }
+fn faqHeight(s: PanelSettle?, key: string, open: bool) -> string = match s { case some(m) => m.key == key && m.open == open ? `${m.px}px` : (open ? "auto" : "0px"), case none => open ? "auto" : "0px" }
 
-component Faq
-  props
+component Faq:
+  props:
     id: string
     questions: Question[]
     expanded: string[]
@@ -5952,69 +6508,74 @@ component Faq
   state fqInstant = false
   state fqMoving: PanelSettle[] = []
   state fqSizes: PanelSettle[] = []
-  action fqToggled(key: string)
+  action fqToggled(key: string):
     fqAsk(expanded.includes(key) ? expanded.filter(k => k != key) : expanded.concat([key]), false)
-  action fqClosed(key: string)
+  action fqClosed(key: string):
     focus(`${id}-${idPart(key)}-trigger`)
     fqAsk(expanded.filter(k => k != key), false)
-  action fqAll(open: bool)
+  action fqAll(open: bool):
     let had = faqKeys(expanded)
-    fqAsk(open ? expanded.concat(questions.map(q => q.key).filter(k => not faqHas(had, k))) : [], true)
-  action fqAsk(next: string[], instant: bool)
+    fqAsk(open ? expanded.concat(questions.map(q => q.key).filter(k => !faqHas(had, k))) : [], true)
+  action fqAsk(next: string[], instant: bool):
     let had = faqKeys(expanded)
     let has = faqKeys(next)
-    let still = instant or fqMotion.prefersReducedMotion
+    let still = instant || fqMotion.prefersReducedMotion
     let moved = still ? questions.map(q => q.key).filter(k => faqHas(had, k) != faqHas(has, k)) : []
     fqAsked = still ? has : ""
-    onExpanded(next, moved.filter(k => faqHas(has, k)), moved.filter(k => not faqHas(has, k)))
-  action fqSynced()
+    onExpanded(next, moved.filter(k => faqHas(has, k)), moved.filter(k => !faqHas(has, k)))
+  action fqSynced():
     let has = faqKeys(expanded)
     let moved = questions.map(q => q.key).filter(k => faqHas(fqShown, k) != faqHas(has, k))
     let movedKeys = faqKeys(moved)
-    let asked = fqAsked != "" and questions.filter(q => faqHas(fqAsked, q.key) != faqHas(has, q.key)).length == 0
-    let still = asked or fqMotion.prefersReducedMotion
+    let asked = fqAsked != "" && questions.filter(q => faqHas(fqAsked, q.key) != faqHas(has, q.key)).length == 0
+    let still = asked || fqMotion.prefersReducedMotion
     let at = performanceNow() + 200
     fqShown = has
     fqAsked = ""
     fqInstant = still
     let sizes = questions.map((q, i) => faqHas(movedKeys, q.key) ? (still ? faqIdle() : PanelSettle(key=q.key, open=faqHas(has, q.key), at=at, px=frame(`${id}-${idPart(q.key)}-${faqHas(has, q.key) ? "content" : "panel"}`).height)) : faqKept(fqSizes.at(i), q.key))
-    let moving = fqMoving.filter(s => not faqHas(movedKeys, s.key)).concat(sizes.filter(s => s.key != "" and faqHas(movedKeys, s.key)))
+    let moving = fqMoving.filter(s => !faqHas(movedKeys, s.key)).concat(sizes.filter(s => s.key != "" && faqHas(movedKeys, s.key)))
     fqMoving = moving
     fqSizes = moving.length == 0 ? [] : sizes
-    if still and not asked and moved.length > 0
-      onSettled(moved.filter(k => faqHas(has, k)), moved.filter(k => not faqHas(has, k)))
-  action fqTick()
+    if still && !asked && moved.length > 0:
+      onSettled(moved.filter(k => faqHas(has, k)), moved.filter(k => !faqHas(has, k)))
+  action fqTick():
     let now = performanceNow()
-    if fqMoving.filter(s => s.at <= now or (not s.open and s.px > 0)).length > 0
+    if fqMoving.filter(s => s.at <= now || (!s.open && s.px > 0)).length > 0:
       fqStep(now)
-  action fqStep(now: number)
+  action fqStep(now: number):
     let open = faqKeys(expanded)
     let present = faqKeys(questions.map(q => q.key))
-    let due = fqMoving.filter(s => s.at <= now and faqHas(open, s.key) == s.open and faqHas(present, s.key))
+    let due = fqMoving.filter(s => s.at <= now && faqHas(open, s.key) == s.open && faqHas(present, s.key))
     let moving = fqMoving.filter(s => s.at > now).map(s => faqClosing(s, now))
     fqMoving = moving
     fqSizes = moving.length == 0 ? [] : fqSizes.map(s => s.at > now ? faqClosing(s, now) : faqIdle())
-    if due.length > 0
-      onSettled(due.filter(s => s.open).map(s => s.key), due.filter(s => not s.open).map(s => s.key))
-  action fqLeft(key: string, e: FocusEvent)
+    if due.length > 0:
+      onSettled(due.filter(s => s.open).map(s => s.key), due.filter(s => !s.open).map(s => s.key))
+  action fqLeft(key: string, e: FocusEvent):
     let dropped = match e.relatedTarget { case some(t) => false, case none => true }
-    if dropped and not expanded.includes(key)
+    if dropped && !expanded.includes(key):
       focus(`${id}-${idPart(key)}-trigger`)
-  task fqWatch key=faqKeys(expanded)
+  task fqWatch key=faqKeys(expanded):
     change(fqSynced)
-  task fqSettles when fqMoving.length > 0
+  task fqSettles when fqMoving.length > 0:
     every(frame, fqTick)
-  view
-    column gap=4
-      row gap=8
+  view:
+    column gap=4:
+      row gap=8:
         button "Open all" testId=`${id}-open-all` press=fqAll(true)
         button "Close all" testId=`${id}-close-all` press=fqAll(false)
-      for q, i in questions key=q.key
-        for part in [`${id}-${idPart(q.key)}`] key=0
-          column
-            button q.question id=`${part}-trigger` testId=`${part}-trigger` aria-expanded=expanded.includes(q.key) aria-controls=`${part}-panel` text-align="start" press=fqToggled(q.key)
-            column id=`${part}-panel` testId=`${part}-panel` role="region" aria-labelledby=`${part}-trigger` height=(fqSizes.length == 0 ? (faqHas(fqShown, q.key) ? "auto" : "0px") : faqHeight(fqSizes.at(i), q.key, faqHas(fqShown, q.key))) box-sizing="border-box" overflow="hidden" transition=(fqInstant or fqMotion.prefersReducedMotion ? "none" : "height 200ms ease-out") inert=(not expanded.includes(q.key)) focusout=fqLeft(q.key)
-              column id=`${part}-content` testId=`${part}-content` gap=4 padding=8
+      for q, i in questions key=q.key:
+        for part in [`${id}-${idPart(q.key)}`] key=0:
+          column:
+            button q.question id=`${part}-trigger`
+              testId=`${part}-trigger`
+              aria-expanded=expanded.includes(q.key)
+              aria-controls=`${part}-panel`
+              text-align="start"
+              press=fqToggled(q.key)
+            column id=`${part}-panel` testId=`${part}-panel` role="region" aria-labelledby=`${part}-trigger` height=(fqSizes.length == 0 ? (faqHas(fqShown, q.key) ? "auto" : "0px") : faqHeight(fqSizes.at(i), q.key, faqHas(fqShown, q.key))) box-sizing="border-box" overflow="hidden" transition=(fqInstant || fqMotion.prefersReducedMotion ? "none" : "height 200ms ease-out") inert=(!expanded.includes(q.key)) focusout=fqLeft(q.key):
+              column id=`${part}-content` testId=`${part}-content` gap=4 padding=8:
                 text q.answer role="paragraph"
                 button "Got it" testId=`${part}-done` press=fqClosed(q.key)
 ```
@@ -6049,21 +6610,22 @@ Not implemented in `supportsHiddenUntilFound`:
 use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
 use SpringAt, createVelocityTracker, projectDistance, solveSpring, springAt, velocityAdd, velocityOf, velocityReset from "@k3th3r/exact-ui-sdk/gesture"
 
-shape GestureMotion
-  prefersReducedMotion: bool
+type GestureMotion = {
+  prefersReducedMotion: bool,
+}
 
-fn fanSpeeds(): string[] = ["Off", "Low", "Medium", "High"]
-fn fanName(speed: number): string = match fanSpeeds().at(speed) { case some(name) => name, case none => "" }
-fn fanClamp(v: number): number = max(0, min(1, v))
+fn fanSpeeds() -> string[] = ["Off", "Low", "Medium", "High"]
+fn fanName(speed: number) -> string = match fanSpeeds().at(speed) { case some(name) => name, case none => "" }
+fn fanClamp(v: number) -> number = max(0, min(1, v))
 
-component FanSpeed
-  props
+component FanSpeed:
+  props:
     id: string
     speed: number
     direction: enum<"ltr", "rtl">
     onSpeed: action
   resource fsMotion = exactViewport() as shape GestureMotion
-  state fsDrag: option<DragPointer> = none
+  state fsDrag: DragPointer? = none
   state fsFrom = 0
   state fsSpan = 1
   state fsAt = 0 - 1
@@ -6075,82 +6637,114 @@ component FanSpeed
   state fsAimed = false
   state fsStart = 0
   state fsSettling = false
-  action fsDown(e: PointerEvent)
-    if e.button == 0 and fsDrag == none
+  action fsDown(e: PointerEvent):
+    if e.button == 0 && fsDrag == none:
       fsSettling = false
       fsAt = 0 - 1
       fsSpan = (frame(`${id}-track`).width - frame(`${id}-thumb`).width) * (direction == "rtl" ? 0 - 1 : 1)
       fsFrom = speed / 3
       fsTracker = velocityReset(fsTracker)
       fsDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, dragThreshold(), false))
-  action fsMoved(e: PointerEvent)
-    match fsDrag
-      case some(d)
-        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+  action fsMoved(e: PointerEvent):
+    match fsDrag:
+      some(d):
+        if dragOwns(d, e.pointerId) && dragLost(e.pointerType, e.buttons):
           fsLifted(e)
-        else if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+        elif dragOwns(d, e.pointerId) && dragReaches(d, e.clientX, e.clientY):
           fsDrag = some(dragFollowed(d, e.clientX, e.clientY))
           fsTracker = velocityAdd(fsTracker, performanceNow(), e.clientX)
           fsAt = fanClamp(fsFrom + (e.clientX - d.x) / fsSpan)
-      case none
+      none:
         fsDrag = none
-  action fsLifted(e: PointerEvent)
-    match fsDrag
-      case some(d)
-        if dragOwns(d, e.pointerId)
+  action fsLifted(e: PointerEvent):
+    match fsDrag:
+      some(d):
+        if dragOwns(d, e.pointerId):
           fsDrag = none
-          if fsAt >= 0
+          if fsAt >= 0:
             fsThrown(velocityOf(fsTracker, performanceNow()))
-      case none
+      none:
         fsDrag = none
-  action fsThrown(v: number)
+  action fsThrown(v: number):
     let goal = round(fanClamp(fsAt + projectDistance(v / fsSpan, 0.994)) * 3)
-    if goal != speed
+    if goal != speed:
       onSpeed(goal)
     fsSettleTo(goal, (fsAt - goal / 3) * fsSpan, v)
-  action fsSettleTo(goal: number, offset: number, v: number)
+  action fsSettleTo(goal: number, offset: number, v: number):
     fsGoal = goal
     fsOffset = offset
     fsSpeed = v
     fsAimed = false
-    fsSettling = not fsMotion.prefersReducedMotion
+    fsSettling = !fsMotion.prefersReducedMotion
     fsAt = fsMotion.prefersReducedMotion ? 0 - 1 : fsAt
-  action fsTick()
-    if not fsAimed
+  action fsTick():
+    if !fsAimed:
       fsAimed = true
       fsSpring = solveSpring(0.4, 0.8, fsOffset, fsSpeed)
       fsStart = performanceNow()
-    else
+    else:
       fsFollowed(springAt(fsSpring, performanceNow() - fsStart), performanceNow() - fsStart)
-  action fsFollowed(now: SpringAt, t: number)
-    if fsGoal != speed
+  action fsFollowed(now: SpringAt, t: number):
+    if fsGoal != speed:
       fsSettleTo(speed, ((fsGoal - speed) / 3) * fsSpan + now.position, now.velocity)
-    else if t > 1000 or now.rest
+    elif t > 1000 || now.rest:
       fsSettling = false
       fsAt = 0 - 1
-    else
+    else:
       fsAt = fsGoal / 3 + now.position / fsSpan
-  action fsCanceled()
+  action fsCanceled():
     fsDrag = none
     fsSettling = false
     fsAt = 0 - 1
-  action fsKeyed(k: string, e: KeyboardEvent)
+  action fsKeyed(k: string, e: KeyboardEvent):
     let step = k == "Home" ? 0 - 3 : k == "End" ? 3 : k == "ArrowRight" ? (direction == "rtl" ? 0 - 1 : 1) : k == "ArrowLeft" ? (direction == "rtl" ? 1 : 0 - 1) : 0
-    if step != 0 and not e.altKey and not e.ctrlKey and not e.metaKey
+    if step != 0 && !e.altKey && !e.ctrlKey && !e.metaKey:
       preventDefault()
       stopPropagation()
       fsCanceled()
-      if max(0, min(3, speed + step)) != speed
+      if max(0, min(3, speed + step)) != speed:
         onSpeed(max(0, min(3, speed + step)))
-  task fsSettle when fsSettling
+  task fsSettle when fsSettling:
     every(frame, fsTick)
-  view
-    column gap=4 width="100%" max-width="20rem"
+  view:
+    column gap=4 width="100%" max-width="20rem":
       text fanName(speed) testId=`${id}-name` aria-hidden=true
-      row id=`${id}-track` testId=`${id}-track` position="relative" height="2.75rem" width="100%" background-color="-exact-fill" border-radius=22 direction=direction
-        box id=`${id}-thumb` testId=`${id}-thumb` role="slider" tabindex=0 aria-label="Fan speed" aria-valuemin=0 aria-valuemax=3 aria-valuenow=speed aria-valuetext=fanName(speed) position="absolute" top=0 bottom=0 width="2.75rem" left=(direction == "rtl" ? "auto" : `${(fsAt >= 0 ? fsAt : speed / 3) * 100}%`) right=(direction == "rtl" ? `${(fsAt >= 0 ? fsAt : speed / 3) * 100}%` : "auto") translate=`${(direction == "rtl" ? 1 : 0 - 1) * (fsAt >= 0 ? fsAt : speed / 3) * 100}% 0px` border-radius=22 background-color="AccentColor" touch-action="none" user-select="none" pointerdown=fsDown pointermove=fsMoved pointerup=fsLifted pointercancel=fsCanceled key=fsKeyed
+      row id=`${id}-track` testId=`${id}-track` position="relative" height="2.75rem" width="100%" background-color="-exact-fill" border-radius=22 direction=direction:
+        box id=`${id}-thumb`
+          testId=`${id}-thumb`
+          role="slider"
+          tabindex=0
+          aria-label="Fan speed"
+          aria-valuemin=0
+          aria-valuemax=3
+          aria-valuenow=speed
+          aria-valuetext=fanName(speed)
+          position="absolute"
+          top=0
+          bottom=0
+          width="2.75rem"
+          left=(direction == "rtl" ? "auto" : `${(fsAt >= 0 ? fsAt : speed / 3) * 100}%`)
+          right=(direction == "rtl" ? `${(fsAt >= 0 ? fsAt : speed / 3) * 100}%` : "auto")
+          translate=`${(direction == "rtl" ? 1 : 0 - 1) * (fsAt >= 0 ? fsAt : speed / 3) * 100}% 0px`
+          border-radius=22
+          background-color="AccentColor"
+          touch-action="none"
+          user-select="none"
+          pointerdown=fsDown
+          pointermove=fsMoved
+          pointerup=fsLifted
+          keydown=fsKeyed
       if (match fsDrag { case some(d) => dragListens(d), case none => false })
-        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=fsCanceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+        button aria-keyshortcuts="Escape"
+          aria-hidden=true
+          tabindex=-1
+          press=fsCanceled
+          position="absolute"
+          width=1
+          height=1
+          overflow="hidden"
+          opacity=0
+          pointer-events="none"
 ```
 
 `FanSpeed` is upstream's fan control, a slider whose thumb a drag moves along its track and a release throws. At the lift the speed of the drag in track lengths a millisecond goes `projectDistance(…, 0.994)` further, rounds to the nearest speed and asks for it through `onSpeed`, once, and a spring with a 0.4 s response and a damping ratio of 0.8 carries the thumb there from where it was let go at the speed it was let go, in an `every(frame, …)` task, until it rests or 1 s has passed. The spring works in pixels, the track's length from `frame()` at the press, so `springAt`'s rest is upstream's. `id` names the control: its track and thumb are `<id>-track` and `<id>-thumb`, which the press measures, so two fan controls on a page each measure their own. While it settles the thumb follows the caller's speed: a caller that keeps the old speed has the spring turn toward it from where the thumb is, so the thumb ends on the speed the caller holds. With reduced motion the thumb goes there at once. Left and Right step the speed, flipped in right to left, and Home and End go to the ends, each asking once and nothing past an end; the fan stops each of these keys, without Alt, Control or Meta, from reaching a key handler around it (`stopPropagation()`), and leaves every other key to it. Escape, through a hidden button with `aria-keyshortcuts` as [Follow a dragged pointer](#follow-a-dragged-pointer) has, and a cancel put the thumb back and ask nothing, and Exact gives the thumb no other pointer while it holds one.
@@ -6165,15 +6759,15 @@ Contract has no `exp`, so gesture.contract builds it from arithmetic, a Taylor p
 use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
 use SpringAt, rubberBand, solveSpring, springAt, velocityAdd, velocityOf, velocityReset, velocityTracker from "@k3th3r/exact-ui-sdk/gesture"
 
-fn inboxHold(): number = 48
+fn inboxHold() -> number = 48
 
-component Inbox
-  props
+component Inbox:
+  props:
     id: string
     messages: string[]
     onRefresh: action
   resource ibMotion = exactViewport() as shape GestureMotion
-  state ibDrag: option<DragPointer> = none
+  state ibDrag: DragPointer? = none
   state ibFrom = 0
   state ibPull = 0
   state ibTracker = velocityTracker(70, 40, 4, 20)
@@ -6184,84 +6778,93 @@ component Inbox
   state ibStart = 0
   state ibSettling = false
   state ibRefreshing = false
-  action ibDown(e: PointerEvent)
-    if e.button == 0 and ibDrag == none and not ibRefreshing
+  action ibDown(e: PointerEvent):
+    if e.button == 0 && ibDrag == none && !ibRefreshing:
       ibSettling = false
       ibFrom = ibPull
       ibTracker = velocityReset(ibTracker)
       ibDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, 4, false))
-  action ibMoved(e: PointerEvent)
-    match ibDrag
-      case some(d)
-        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+  action ibMoved(e: PointerEvent):
+    match ibDrag:
+      some(d):
+        if dragOwns(d, e.pointerId) && dragLost(e.pointerType, e.buttons):
           ibLifted(e)
-        else if dragOwns(d, e.pointerId) and dragReaches(d, e.clientX, e.clientY)
+        elif dragOwns(d, e.pointerId) && dragReaches(d, e.clientX, e.clientY):
           let pull = rubberBand(e.clientY - d.y + ibFrom, frame(`${id}-list`).height)
           ibDrag = some(dragFollowed(d, e.clientX, e.clientY))
           ibPull = pull
           ibTracker = velocityAdd(ibTracker, performanceNow(), pull)
-      case none
+      none:
         ibDrag = none
-  action ibLifted(e: PointerEvent)
-    match ibDrag
-      case some(d)
-        if dragOwns(d, e.pointerId)
+  action ibLifted(e: PointerEvent):
+    match ibDrag:
+      some(d):
+        if dragOwns(d, e.pointerId):
           ibDrag = none
           ibReleased(velocityOf(ibTracker, performanceNow()))
-      case none
+      none:
         ibDrag = none
-  action ibReleased(speed: number)
-    if ibPull > inboxHold() or speed > 0.6
+  action ibReleased(speed: number):
+    if ibPull > inboxHold() || speed > 0.6:
       ibRefresh(speed)
-    else
+    else:
       ibSpringTo(0, speed)
-  action ibCanceled()
-    if ibDrag != none
+  action ibCanceled():
+    if ibDrag != none:
       ibDrag = none
       ibSpringTo(0, 0)
-  action ibRefresh(speed: number)
-    if not ibRefreshing
+  action ibRefresh(speed: number):
+    if !ibRefreshing:
       ibRefreshing = true
       ibSpringTo(inboxHold(), speed)
-  action ibPressed()
+  action ibPressed():
     ibRefresh(0)
-  action ibLoaded()
+  action ibLoaded():
     ibRefreshing = false
     onRefresh()
     ibSpringTo(0, 0)
-  action ibSpringTo(goal: number, speed: number)
+  action ibSpringTo(goal: number, speed: number):
     ibGoal = goal
     ibSpeed = speed
     ibAimed = false
-    ibSettling = not ibMotion.prefersReducedMotion
+    ibSettling = !ibMotion.prefersReducedMotion
     ibPull = ibMotion.prefersReducedMotion ? goal : ibPull
-  action ibTick()
-    if not ibAimed
+  action ibTick():
+    if !ibAimed:
       ibAimed = true
       ibSpring = solveSpring(0.35, 1, ibPull - ibGoal, ibSpeed)
       ibStart = performanceNow()
-    else
+    else:
       ibFollowed(springAt(ibSpring, performanceNow() - ibStart), performanceNow() - ibStart)
-  action ibFollowed(now: SpringAt, t: number)
-    if t > 800 or now.rest
+  action ibFollowed(now: SpringAt, t: number):
+    if t > 800 || now.rest:
       ibSettling = false
       ibPull = ibGoal
-    else
+    else:
       ibPull = ibGoal + now.position
-  task ibSpringing when ibSettling
+  task ibSpringing when ibSettling:
     every(frame, ibTick)
-  task ibLoading when ibRefreshing
+  task ibLoading when ibRefreshing:
     after(800, ibLoaded)
-  view
-    column gap=8 width="100%" max-width="22rem"
+  view:
+    column gap=8 width="100%" max-width="22rem":
       button "Refresh" testId=`${id}-refresh` press=ibPressed
       text (ibRefreshing ? "Refreshing…" : "Pull to refresh") testId=`${id}-status` role="status"
-      column testId=`${id}-frame` overflow="hidden" background-color="-exact-fill"
-        column id=`${id}-list` testId=`${id}-list` role="list" aria-label="Inbox" aria-busy=ibRefreshing background-color="-exact-background" translate=`0px ${ibPull}px` touch-action="none" user-select="none" pointerdown=ibDown pointermove=ibMoved pointerup=ibLifted pointercancel=ibCanceled
-          for message in messages key=message
+      column testId=`${id}-frame` overflow="hidden" background-color="-exact-fill":
+        column id=`${id}-list` testId=`${id}-list` role="list" aria-label="Inbox" aria-busy=ibRefreshing background-color="-exact-background" translate=`0px ${ibPull}px` touch-action="none" user-select="none" pointerdown=ibDown pointermove=ibMoved pointerup=ibLifted:
+          for message in messages key=message:
             text message role="listitem" padding=12
       if (match ibDrag { case some(d) => dragListens(d), case none => false })
-        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=ibCanceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+        button aria-keyshortcuts="Escape"
+          aria-hidden=true
+          tabindex=-1
+          press=ibCanceled
+          position="absolute"
+          width=1
+          height=1
+          overflow="hidden"
+          opacity=0
+          pointer-events="none"
 ```
 
 `Inbox` is upstream's pull to refresh, with the `GestureMotion` shape above: the list follows a pull down through `rubberBand` of the list's height, read with `frame()` at each move as upstream reads `clientHeight`, so a list the caller shortens or lengthens mid-pull resists by its height then, a tracker of at most 4 px/ms follows the pull it shows, and a release past 48 px or faster than 0.6 px/ms refreshes, springing to 48 px, and back once the refresh ends 800 ms later and `onRefresh` has told the caller. A short pull held still before the release reads 0, since its newest sample is stale, and springs back without refreshing. The Refresh button refreshes too, once however often it is pressed during a refresh, while the list says it is busy and the status says `Refreshing…`. Escape and a cancel spring the list back. `id` names the inbox: its list, the frame around it, its status and its Refresh button are `<id>-list`, `<id>-frame`, `<id>-status` and `<id>-refresh`, so two inboxes on a page each resist by their own list's height.
@@ -6274,59 +6877,92 @@ component Inbox
 use DragPointer, dragFollowed, dragListens, dragLost, dragOwns, dragPress, dragReaches, dragThreshold from "@k3th3r/exact-ui-sdk/drag"
 use sectorOfWith from "@k3th3r/exact-ui-sdk/gesture"
 
-fn reactionNames(): string[] = ["Like", "Celebrate", "Laugh", "Fire", "Sad", "Love"]
-fn reactionGlyphs(): string[] = ["👍", "🎉", "😂", "🔥", "😢", "❤️"]
-fn reactionAt(index: number): string = match reactionNames().at(index) { case some(name) => name, case none => "" }
-fn reactionGlyph(index: number): string = match reactionGlyphs().at(index) { case some(glyph) => glyph, case none => "" }
-fn reactionTurn(index: number): number = (index / 6 + 1 / 12) * 2 * 3.141592653589793
+fn reactionNames() -> string[] = ["Like", "Celebrate", "Laugh", "Fire", "Sad", "Love"]
+fn reactionGlyphs() -> string[] = ["👍", "🎉", "😂", "🔥", "😢", "❤️"]
+fn reactionAt(index: number) -> string = match reactionNames().at(index) { case some(name) => name, case none => "" }
+fn reactionGlyph(index: number) -> string = match reactionGlyphs().at(index) { case some(glyph) => glyph, case none => "" }
+fn reactionTurn(index: number) -> number = (index / 6 + 1 / 12) * 2 * 3.141592653589793
 
-component Reactions
-  props
+component Reactions:
+  props:
     id: string
     picked: string
     onPick: action
-  state rcDrag: option<DragPointer> = none
+  state rcDrag: DragPointer? = none
   state rcPointing = 0 - 1
   state rcX = 0
   state rcY = 0
-  action rcDown(e: PointerEvent)
-    if e.button == 0 and rcDrag == none
+  action rcDown(e: PointerEvent):
+    if e.button == 0 && rcDrag == none:
       preventDefault()
       rcX = frame(`${id}-handle`).x
       rcY = frame(`${id}-handle`).y
       rcDrag = some(dragPress(e.clientX, e.clientY, e.pointerId, e.pointerType, 0, false))
-  action rcMoved(e: PointerEvent)
-    match rcDrag
-      case some(d)
-        if dragOwns(d, e.pointerId) and dragLost(e.pointerType, e.buttons)
+  action rcMoved(e: PointerEvent):
+    match rcDrag:
+      some(d):
+        if dragOwns(d, e.pointerId) && dragLost(e.pointerType, e.buttons):
           rcLifted(e)
-        else if dragOwns(d, e.pointerId)
+        elif dragOwns(d, e.pointerId):
           let at = frame(`${id}-handle`)
           rcDrag = some(dragFollowed(d, e.clientX, e.clientY))
           rcPointing = sectorOfWith(e.clientX - d.x - (at.x - rcX), e.clientY - d.y - (at.y - rcY), 6, 24, 1 / 12)
-      case none
+      none:
         rcDrag = none
-  action rcLifted(e: PointerEvent)
+  action rcLifted(e: PointerEvent):
     let chosen = rcPointing
-    match rcDrag
-      case some(d)
-        if dragOwns(d, e.pointerId)
+    match rcDrag:
+      some(d):
+        if dragOwns(d, e.pointerId):
           rcDrag = none
           rcPointing = 0 - 1
-          if chosen != 0 - 1
+          if chosen != 0 - 1:
             onPick(reactionAt(chosen))
-      case none
+      none:
         rcDrag = none
-  action rcCanceled()
+  action rcCanceled():
     rcDrag = none
     rcPointing = 0 - 1
-  view
-    box position="relative" width="100%" max-width="14rem" aspect-ratio="1"
-      for name, i in reactionNames() key=name
-        button reactionGlyph(i) testId=`${id}-${name}` aria-label=name aria-pressed=(picked == name) position="absolute" left=`${50 + sin(reactionTurn(i)) * 36}%` top=`${50 - cos(reactionTurn(i)) * 36}%` translate="-50% -50%" font-size="min(-exact-subheadline, 24px)" padding=6 scale=(rcPointing == i ? 1.2 : 1) press=onPick(name)
-      box id=`${id}-handle` testId=`${id}-handle` aria-hidden=true position="absolute" left="50%" top="50%" width="3rem" height="3rem" translate="-50% -50%" border-radius=24 background-color="AccentColor" touch-action="none" pointerdown=rcDown pointermove=rcMoved pointerup=rcLifted pointercancel=rcCanceled
-      if rcDrag != none
-        button aria-keyshortcuts="Escape" aria-hidden=true tabindex=-1 press=rcCanceled position="absolute" width=1 height=1 overflow="hidden" opacity=0 pointer-events="none"
+  view:
+    box position="relative" width="100%" max-width="14rem" aspect-ratio="1":
+      for name, i in reactionNames() key=name:
+        button reactionGlyph(i) testId=`${id}-${name}`
+          aria-label=name
+          aria-pressed=(picked == name)
+          position="absolute"
+          left=`${50 + sin(reactionTurn(i)) * 36}%`
+          top=`${50 - cos(reactionTurn(i)) * 36}%`
+          translate="-50% -50%"
+          font-size="min(-exact-subheadline, 24px)"
+          padding=6
+          scale=(rcPointing == i ? 1.2 : 1)
+          press=onPick(name)
+      box id=`${id}-handle`
+        testId=`${id}-handle`
+        aria-hidden=true
+        position="absolute"
+        left="50%"
+        top="50%"
+        width="3rem"
+        height="3rem"
+        translate="-50% -50%"
+        border-radius=24
+        background-color="AccentColor"
+        touch-action="none"
+        pointerdown=rcDown
+        pointermove=rcMoved
+        pointerup=rcLifted
+      if rcDrag != none:
+        button aria-keyshortcuts="Escape"
+          aria-hidden=true
+          tabindex=-1
+          press=rcCanceled
+          position="absolute"
+          width=1
+          height=1
+          overflow="hidden"
+          opacity=0
+          pointer-events="none"
 ```
 
 `Reactions` is upstream's reaction picker: a press on the handle in the middle and a stroke toward a reaction grows the reaction it points at, and the lift chooses it through `onPick`, once; a stroke within 24 px of the handle or one Escape cancels chooses nothing, and each reaction is also a button a press, Enter or Space chooses. The reactions sit around the handle by `sin` and `cos` of their turn. A stroke is measured from where it started, less how far the handle `<id>-handle` has moved since the press, read with `frame()`, so a picker that scrolls under a stroke points from where the handle now is; upstream's example measures from where the press was alone, so a scroll mid-stroke turns its wedge. `id` names the picker, its handle and its reactions, `<id>-<name>`.
@@ -6348,26 +6984,26 @@ Not implemented in `solveSpring`:
 ```contract
 use createTypeahead, isTypeaheadKey, labelOf, typeaheadActive, typeaheadSearch from "@k3th3r/exact-ui-sdk/typeahead"
 
-component Fruits
-  props
+component Fruits:
+  props:
     fruits: string[]
     onPick: action
   state typeahead = createTypeahead(500)
-  action typed(at: number, k: string, e: KeyboardEvent)
-    if k == "Enter" or (k == " " and not typeaheadActive(typeahead, performanceNow()))
+  action typed(at: number, k: string, e: KeyboardEvent):
+    if k == "Enter" || (k == " " && !typeaheadActive(typeahead, performanceNow())):
       preventDefault()
       onPick(at)
-    else if isTypeaheadKey(k, e)
-      if k == " "
+    elif isTypeaheadKey(k, e):
+      if k == " ":
         preventDefault()
       let found = typeaheadSearch(typeahead, k, fruits.map(f => labelOf(f, "")), at, performanceNow())
       typeahead = found.typeahead
-      if found.index != -1
+      if found.index != -1:
         focus(`fruit-${found.index}`)
-  view
-    column role="listbox" aria-label="Fruit"
-      for f, i in fruits key=f
-        text f role="option" id=`fruit-${i}` tabindex=(i == 0 ? 0 : -1) key=typed(i)
+  view:
+    column role="listbox" aria-label="Fruit":
+      for f, i in fruits key=f:
+        text f role="option" id=`fruit-${i}` tabindex=(i == 0 ? 0 : -1) keydown=typed(i)
 ```
 
 `isTypeaheadKey(key, e)` says whether a key types a character a search should take: one character, without Control, Command or Alt, so arrows and shortcuts stay out of it. `labelOf(text, ariaLabel)` is what someone types to find an item: its text, with each run of whitespace, any character JavaScript's `\s` matches, the Unicode spaces and line and paragraph separators included, collapsed to one space and trimmed, or its `aria-label` when it shows none, as an icon item does. Upstream reads the text from the element, skipping parts marked `aria-hidden` such as a shortcut hint; a Contract component holds its items' labels as data, so pass the text the item shows without its hints. Listbox, VirtualizedListbox, Menubar, Tree and Waterfall run this search, through typeahead.contract, with a `Typeahead` in each one's own state, and Exact's host gives an open menu's items a typeahead of its own (MenubarTree). The supported input is labels whose letters lowercase to what upstream's folding gives: each letter folds as Unicode's default lowercase of that letter alone, as upstream's does, so a capital sigma is `σ` at the end of a word too, where lowercasing the whole word gives the final `ς`, and `ΩΣ` matches `Ω` then `Σ`; Cyrillic, Greek and other scripts without accents match as upstream's do, final sigma included, while an accented letter matches only itself, so `e` does not find `Éditer` here. The searches, `isTypeaheadKey` and `labelOf` answer as upstream's do over a recorded corpus.
@@ -6452,35 +7088,35 @@ The history takes text, since Contract has no type parameters. Entries of anothe
 ```contract
 use createInputHistory, inputHistoryKey, inputHistoryReset from "@k3th3r/exact-ui-sdk/input-history"
 
-fn tokensText(tokens: string[]): string = tokens.join("\u{1f}")
-fn tokensOf(text: string): string[] = text == "" ? [] : text.split("\u{1f}")
+fn tokensText(tokens: string[]) -> string = tokens.join("\u{1f}")
+fn tokensOf(text: string) -> string[] = text == "" ? [] : text.split("\u{1f}")
 
-component Recipients
-  props
+component Recipients:
+  props:
     sent: string[][]
   state tokens: string[] = []
   state typing = ""
   state history = createInputHistory()
-  action edited(next: string)
+  action edited(next: string):
     typing = next
-  action keyed(k: string, e: KeyboardEvent)
+  action keyed(k: string, e: KeyboardEvent):
     let step = inputHistoryKey(history, sent.map(t => tokensText(t)), [], tokensText(tokens), k, e, false, typing == "")
     history = step.history
-    if step.moved
+    if step.moved:
       preventDefault()
       tokens = tokensOf(step.value)
-    else if k == "Enter" and not e.isComposing and typing.trim() != ""
+    elif k == "Enter" && !e.isComposing && typing.trim() != "":
       preventDefault()
       tokens = tokens.concat([typing.trim()])
       typing = ""
-  action restart()
+  action restart():
     history = inputHistoryReset(sent.map(t => tokensText(t)), [])
-  view
-    column gap=4
-      row gap=4 flex-wrap="wrap" testId="recipients-tokens"
-        for t, i in tokens key=i
+  view:
+    column gap=4:
+      row gap=4 flex-wrap="wrap" testId="recipients-tokens":
+        for t, i in tokens key=i:
           text t padding=4 background-color="-exact-fill"
-      input aria-label="Recipient" testId="recipients" value=typing input=edited key=keyed
+      input aria-label="Recipient" testId="recipients" value=typing input=edited keydown=keyed
       button "Start over" testId="recipients-reset" press=restart
 ```
 
@@ -6662,26 +7298,26 @@ Upstream's `isRTL(el)` reads the direction an element lays out in from its compu
 A component that wants the direction it inherits reads it from layout instead. It renders a row of two one-pixel boxes, hidden from the accessibility tree and from the pointer, which a row lays out from its start edge: in a right-to-left context the first box sits to the right of the second. `isRTL` compares their `frame()`s, which only an action reads, so the component asks as upstream's components do, in the handler that needs the answer. Stepper below steps on with the arrow that points along its text, whatever direction a section or the document gives it:
 
 ```contract
-fn isRTL(start: Geometry, end: Geometry): bool = not start.unavailable and not end.unavailable and start.x > end.x
+fn isRTL(start: Geometry, end: Geometry) -> bool = !start.unavailable && !end.unavailable && start.x > end.x
 
-component Stepper
-  props
+component Stepper:
+  props:
     id: string
   state step = 0
   state rtl = false
-  action keyed(k: string)
+  action keyed(k: string):
     let backwards = isRTL(frame(`${id}-start`), frame(`${id}-end`))
     rtl = backwards
-    if k == (backwards ? "ArrowLeft" : "ArrowRight")
+    if k == (backwards ? "ArrowLeft" : "ArrowRight"):
       step = step + 1
-    else if k == (backwards ? "ArrowRight" : "ArrowLeft")
+    elif k == (backwards ? "ArrowRight" : "ArrowLeft"):
       step = step - 1
-  view
-    column gap=4
-      row aria-hidden=true width=2 height=1 opacity=0 pointer-events="none"
+  view:
+    column gap=4:
+      row aria-hidden=true width=2 height=1 opacity=0 pointer-events="none":
         box id=`${id}-start` width=1 height=1
         box id=`${id}-end` width=1 height=1
-      button `Step ${step}` id=id testId=id key=keyed
+      button `Step ${step}` id=id testId=id keydown=keyed
       text (rtl ? "rtl" : "ltr") testId=`${id}-read`
 ```
 
@@ -7099,68 +7735,69 @@ use PasswordInput from "@k3th3r/exact-ui-sdk/password-input"
 use Label from "@k3th3r/exact-ui-sdk/label"
 use ChangeDetails, PressInput, changeDetails, changeSource, pressInput, pressKeyDown, pressPointerDown, pressSource from "@k3th3r/exact-ui-sdk/change"
 
-shape Observed
-  at: number
-  component: string
-  id: string
-  label: string
-  key: string
-  value: string
-  previous: string
-  reason: string
-  source: string
+type Observed = {
+  at: number,
+  component: string,
+  id: string,
+  label: string,
+  key: string,
+  value: string,
+  previous: string,
+  reason: string,
+  source: string,
+}
 
-fn observed(component: string, id: string, label: string, key: string, value: string, previous: string, reason: string, source: string): Observed = Observed(at=0, component=component, id=id, label=label, key=key, value=value, previous=previous, reason=reason, source=source)
-fn observedText(c: Observed): string = `${c.label}: ${c.key} ${c.previous} to ${c.value} (${c.reason == "" ? "-" : c.reason}, ${c.source == "" ? "-" : c.source})`
+fn observed(component: string, id: string, label: string, key: string, value: string, previous: string, reason: string, source: string) -> Observed = Observed(at=0, component=component, id=id, label=label, key=key, value=value, previous=previous, reason=reason, source=source)
+fn observedText(c: Observed) -> string = `${c.label}: ${c.key} ${c.previous} to ${c.value} (${c.reason == "" ? "-" : c.reason}, ${c.source == "" ? "-" : c.source})`
 
-component PressButton
-  props
+component PressButton:
+  props:
     id: string
     label: string
     toggle: bool
     pressed: bool
     onPress: action
   state pbPress = pressInput()
-  action pbDown(e: PointerEvent)
+  action pbDown(e: PointerEvent):
     pbPress = pressPointerDown(e.pointerType)
-  action pbKey(k: string)
+  action pbKey(k: string):
     pbPress = pressKeyDown(pbPress, k)
-  action pbPressed()
+  action pbPressed():
     let source = pressSource(pbPress)
     pbPress = pressInput()
     onPress(changeDetails("press", source, ""))
-  view
-    if toggle
-      button label id=id testId=id aria-pressed=pressed pointerdown=pbDown key=pbKey press=pbPressed
-    else
-      button label id=id testId=id pointerdown=pbDown key=pbKey press=pbPressed
+  view:
+    if toggle:
+      button label id=id testId=id aria-pressed=pressed pointerdown=pbDown keydown=pbKey press=pbPressed
+    else:
+      button label id=id testId=id pointerdown=pbDown keydown=pbKey press=pbPressed
 
-component TaxRegion
-  props
+component TaxRegion:
+  props:
     id: string
     marked: bool
     tax: string
     onTax: action
-  provide
+  provide:
     secretRegion = marked
-  view
-    column id=id testId=id gap=4
+  view:
+    column id=id testId=id gap=4:
       TaxField(value=tax, onInput=onTax)
 
-component TaxField
-  props
+component TaxField:
+  props:
     value: string
     onInput: action
-  inject
+  inject:
     secretRegion: bool
-  action tfTyped(next: string)
+  action tfTyped(next: string):
     onInput(next, secretRegion)
-  view
-    column gap=4
+  view:
+    column gap=4:
       Label(id="tax-label", control="tax", label="Tax ID", disabled=false)
       input id="tax" testId="tax" aria-labelledby="tax-label" value=value input=tfTyped min-width=0
 
-component ObservePage
+component ObservePage:
   state digest = false
   state volume = 20
   state committed = 20
@@ -7178,88 +7815,136 @@ component ObservePage
   state within = false
   state revealed = false
   state submits = 0
-  action heard(c: Observed, inSettings: bool)
-    if not stopped and (inSettings or not within)
-      log = log.concat([Observed(c, at=log.length)])
-  action digestChanged(next: bool)
-    if not locked
+  action heard(c: Observed, inSettings: bool):
+    if !stopped && (inSettings || !within):
+      log = log.concat([(c with { at: log.length })])
+  action digestChanged(next: bool):
+    if !locked:
       heard(observed("checkbox", "digest", "Send a weekly digest", "checked", `${next}`, `${digest}`, "", ""), true)
       digest = next
-  action volumeChanged(next: number)
-    if live
+  action volumeChanged(next: number):
+    if live:
       heard(observed("slider", "volume-thumb", "Volume", "value", `${next}`, `${volume}`, "", ""), false)
     stepped = true
     volume = next
-  action volumeCommitted(next: number)
-    if not live and stepped
+  action volumeCommitted(next: number):
+    if !live && stepped:
       heard(observed("slider", "volume-thumb", "Volume", "value", `${next}`, `${committed}`, "", ""), false)
     stepped = false
     committed = next
-  action secretTyped(next: string)
+  action secretTyped(next: string):
     heard(observed("password-input", "password", "Password", "value", "[redacted]", "[redacted]", "", ""), true)
     secret = next
-  action taxTyped(next: string, hidden: bool)
+  action taxTyped(next: string, hidden: bool):
     heard(observed("input", "tax", "Tax ID", "value", hidden ? "[redacted]" : next, hidden ? "[redacted]" : tax, "", ""), true)
     tax = next
-  action notifyChanged(d: ChangeDetails)
-    heard(observed("toggle", "notify", "Notify me", "pressed", `${not notify}`, `${notify}`, d.reason, d.source), true)
-    notify = not notify
-  action saved(d: ChangeDetails)
-    if saving == ""
+  action notifyChanged(d: ChangeDetails):
+    heard(observed("toggle", "notify", "Notify me", "pressed", `${!notify}`, `${notify}`, d.reason, d.source), true)
+    notify = !notify
+  action saved(d: ChangeDetails):
+    if saving == "":
       heard(observed("status", "status", "Status", "value", "Saving", status, d.reason, d.source), true)
       status = "Saving"
       saving = d.source
-  action finished()
+  action finished():
     heard(observed("status", "status", "Status", "value", "Saved", status, "save", changeSource("save", "", saving)), true)
     status = "Saved"
     saving = ""
-  action volumeSet()
-    if volume != 50
+  action volumeSet():
+    if volume != 50:
       heard(observed("slider", "volume-thumb", "Volume", "value", "50", `${volume}`, "imperative", changeSource("imperative", "", "")), false)
       volume = 50
       committed = 50
-  action shown(id: string)
+  action shown(id: string):
     scrollIntoView(id)
     focus(id)
-  action revealedChanged(next: bool)
+  action revealedChanged(next: bool):
     revealed = next
-  action submitted()
+  action submitted():
     submits = submits + 1
-  action markToggled()
-    marked = not marked
-  action liveToggled()
-    live = not live
-  action stopToggled()
-    stopped = not stopped
-  action lockToggled()
-    locked = not locked
-  action withinToggled()
-    within = not within
-  task savingTask when saving != ""
+  action markToggled():
+    marked = !marked
+  action liveToggled():
+    live = !live
+  action stopToggled():
+    stopped = !stopped
+  action lockToggled():
+    locked = !locked
+  action withinToggled():
+    within = !within
+  task savingTask when saving != "":
     after(300, finished)
-  view
-    column gap=12 testId="observe-page"
-      column gap=8 id="settings" testId="observe-settings" role="group" aria-label="Settings"
-        Checkbox(id="digest", label="Send a weekly digest", hint="", error="", checked=digest, disabled=false, onChange=digestChanged)
-        PasswordInput(id="password", label="Password", hint="", error="", value=secret, visible=revealed, toggleLabel="Show password", autocomplete="new-password", disabled=false, readOnly=false, onInput=secretTyped, onVisibleChange=revealedChanged, onSubmit=submitted)
+  view:
+    column gap=12 testId="observe-page":
+      column gap=8 id="settings" testId="observe-settings" role="group" aria-label="Settings":
+        Checkbox(
+          id="digest",
+          label="Send a weekly digest",
+          hint="",
+          error="",
+          checked=digest,
+          disabled=false,
+          onChange=digestChanged
+        )
+        PasswordInput(
+          id="password",
+          label="Password",
+          hint="",
+          error="",
+          value=secret,
+          visible=revealed,
+          toggleLabel="Show password",
+          autocomplete="new-password",
+          disabled=false,
+          readOnly=false,
+          onInput=secretTyped,
+          onVisibleChange=revealedChanged,
+          onSubmit=submitted
+        )
         TaxRegion(id="tax-region", marked=marked, tax=tax, onTax=taxTyped)
-        PressButton(id="notify", label="Notify me", toggle=true, pressed=notify, onPress=notifyChanged)
-        row gap=8 align-items="center"
+        PressButton(
+          id="notify",
+          label="Notify me",
+          toggle=true,
+          pressed=notify,
+          onPress=notifyChanged
+        )
+        row gap=8 align-items="center":
           PressButton(id="save", label="Save", toggle=false, pressed=false, onPress=saved)
           text status id="status" testId="observe-status" tabindex=-1
-      column gap=8 role="group" aria-label="Sound"
-        Slider(id="volume", label="Volume", hint="", value=volume, min=0, max=100, step=1, largeStep=10, format="decimal", orientation="horizontal", direction="ltr", disabled=false, readOnly=false, onChange=volumeChanged, onCommit=volumeCommitted)
-      row gap=8 flex-wrap="wrap"
+      column gap=8 role="group" aria-label="Sound":
+        Slider(
+          id="volume",
+          label="Volume",
+          hint="",
+          value=volume,
+          min=0,
+          max=100,
+          step=1,
+          largeStep=10,
+          format="decimal",
+          orientation="horizontal",
+          direction="ltr",
+          disabled=false,
+          readOnly=false,
+          onChange=volumeChanged,
+          onCommit=volumeCommitted
+        )
+      row gap=8 flex-wrap="wrap":
         button "Set the volume to 50" testId="observe-fifty" press=volumeSet
-        button (marked ? "Unmark the tax ID" : "Mark the tax ID secret") testId="observe-mark" press=markToggled
-        button (live ? "Report commits" : "Report every step") testId="observe-live" press=liveToggled
+        button (marked ? "Unmark the tax ID" : "Mark the tax ID secret") testId="observe-mark"
+          press=markToggled
+        button (live ? "Report commits" : "Report every step") testId="observe-live"
+          press=liveToggled
         button (stopped ? "Start the log" : "Stop the log") testId="observe-stop" press=stopToggled
-        button (locked ? "Unlock the digest" : "Lock the digest") testId="observe-lock" press=lockToggled
-        button (within ? "Every part of the page" : "Only the settings") testId="observe-within" press=withinToggled
-      column gap=4 testId="observe-log"
+        button (locked ? "Unlock the digest" : "Lock the digest") testId="observe-lock"
+          press=lockToggled
+        button (within ? "Every part of the page" : "Only the settings") testId="observe-within"
+          press=withinToggled
+      column gap=4 testId="observe-log":
         text `${log.length}` testId="observe-count"
-        for c, i in log key=c.at
-          row gap=8 align-items="center"
+        for c, i in log key=c.at:
+          row gap=8 align-items="center":
             text observedText(c) testId=`observe-entry-${i}`
             button "Show" aria-label=`Show ${c.label}` testId=`observe-show-${i}` press=shown(c.id)
 ```
@@ -7351,14 +8036,14 @@ use Field from "@k3th3r/exact-ui-sdk/field"
 use PasswordInput from "@k3th3r/exact-ui-sdk/password-input"
 use HistoryChange, HistoryLog, HistoryStep, StageChange, StageControl, StageField, StagedChange, StagedChanges, describeEntry, history, historyAnswers, historyBusy, historyChange, historyRecord, historyResult, historySeek, historyUndoSource, historyValueOf, stageApplied, stageChanges, stageRevert, stageReverted, stageWanted from "@k3th3r/exact-ui-sdk/history"
 
-fn settingsTakes(locked: bool, off: string[], s: HistoryStep): bool = not (locked and s.ref == "name") and not off.includes(s.ref)
-fn settingsStep(log: HistoryLog, locked: bool, off: string[], ref: string, key: string, current: string): string = settingsTakes(locked, off, HistoryStep(ref=ref, key=key, value=current)) ? historyValueOf(log, ref, key, current) : current
-fn settingsControls(name: string, wifi: bool, pin: string): StageControl[] = [StageControl(ref="name", label="Project name", secret=false, fields=[StageField(key="value", value=name)]), StageControl(ref="wifi", label="Wi-Fi", secret=false, fields=[StageField(key="checked", value=`${wifi}`)]), StageControl(ref="pin", label="PIN", secret=true, fields=[StageField(key="value", value=pin)])]
-fn settingsStaged(changes: StagedChange[], ref: string, current: string, before: bool): string = match first(sortBy(changes.filter(c => c.ref == ref and (not before or stageWanted(c))), (c, i) => i, "desc")) { case some(c) => (before ? c.before : c.value), case none => current }
-fn settingsRecord(log: HistoryLog, c: HistoryChange): HistoryLog = c.value == c.previous ? log : historyRecord(log, c)
-fn settingsNotBack(log: HistoryLog): string = log.finished == 0 ? "" : historyResult(log).length == 0 ? "Everything went back." : `Not put back: ${historyResult(log).map(s => s.ref).join(", ")}.`
+fn settingsTakes(locked: bool, off: string[], s: HistoryStep) -> bool = !(locked && s.ref == "name") && !off.includes(s.ref)
+fn settingsStep(log: HistoryLog, locked: bool, off: string[], ref: string, key: string, current: string) -> string = settingsTakes(locked, off, HistoryStep(ref=ref, key=key, value=current)) ? historyValueOf(log, ref, key, current) : current
+fn settingsControls(name: string, wifi: bool, pin: string) -> StageControl[] = [StageControl(ref="name", label="Project name", secret=false, fields=[StageField(key="value", value=name)]), StageControl(ref="wifi", label="Wi-Fi", secret=false, fields=[StageField(key="checked", value=`${wifi}`)]), StageControl(ref="pin", label="PIN", secret=true, fields=[StageField(key="value", value=pin)])]
+fn settingsStaged(changes: StagedChange[], ref: string, current: string, before: bool) -> string = match first(sortBy(changes.filter(c => c.ref == ref && (!before || stageWanted(c))), (c, i) => i, "desc")) { case some(c) => (before ? c.before : c.value), case none => current }
+fn settingsRecord(log: HistoryLog, c: HistoryChange) -> HistoryLog = c.value == c.previous ? log : historyRecord(log, c)
+fn settingsNotBack(log: HistoryLog) -> string = log.finished == 0 ? "" : historyResult(log).length == 0 ? "Everything went back." : `Not put back: ${historyResult(log).map(s => s.ref).join(", ")}.`
 
-component Settings
+component Settings:
   state name = "Apollo"
   state wifi = false
   state pin = ""
@@ -7376,94 +8061,145 @@ component Settings
     returns wifi
   action readSettings
   action submitted
-  action agentRenamed(value: string)
+  action agentRenamed(value: string):
     log = settingsRecord(log, historyChange("name", "Project name", "value", value, name, "agent", "imperative", false))
     name = value
-  action agentWifi(on: bool)
+  action agentWifi(on: bool):
     log = settingsRecord(log, historyChange("wifi", "Wi-Fi", "checked", `${on}`, `${wifi}`, "agent", "imperative", false))
     wifi = on
-  action typed(next: string)
+  action typed(next: string):
     log = settingsRecord(log, historyChange("name", "Project name", "value", next, name, "keyboard", "input", false))
     name = next
-  action wifiPressed(next: bool)
+  action wifiPressed(next: bool):
     log = settingsRecord(log, historyChange("wifi", "Wi-Fi", "checked", `${next}`, `${wifi}`, "", "press", false))
     wifi = next
-  action pinTyped(next: string)
+  action pinTyped(next: string):
     log = settingsRecord(log, historyChange("pin", "PIN", "value", next, pin, "keyboard", "input", true))
     pin = next
-  action restore(next: HistoryLog)
+  action restore(next: HistoryLog):
     off = []
-    if ask
+    if ask:
       log = next
-    else
+    else:
       wrote(next, [])
-  action wrote(next: HistoryLog, keep: string[])
+  action wrote(next: HistoryLog, keep: string[]):
     name = settingsStep(next, locked, keep, "name", "value", name)
     wifi = settingsStep(next, locked, keep, "wifi", "checked", `${wifi}`) == "true"
     log = historyAnswers(next, next.steps.slice(next.at).map(s => settingsTakes(locked, keep, s)))
-  action undid()
+  action undid():
     restore(historySeek(log, log.position - 1))
-  action redid()
+  action redid():
     restore(historySeek(log, log.position + 1))
-  action agentUndone()
+  action agentUndone():
     restore(historyUndoSource(log, "agent"))
-  action wentTo(i: number)
+  action wentTo(i: number):
     restore(historySeek(log, i + 1))
-  action answered()
+  action answered():
     wrote(log, off)
-  action declined()
+  action declined():
     log = historyAnswers(log, [])
-  action stepToggled(ref: string)
+  action stepToggled(ref: string):
     off = off.includes(ref) ? off.filter(r => r != ref) : off.concat([ref])
-  action tried()
+  action tried():
     let next = stageChanges(settingsControls(name, wifi, pin), [StageChange(ref="Project name", key="", value="Atlas"), StageChange(ref="wifi", key="checked", value="true")])
     log = settingsRecord(settingsRecord(log, historyChange("name", "Project name", "value", settingsStaged(next.steps, "name", name, false), name, "agent", "imperative", false)), historyChange("wifi", "Wi-Fi", "checked", settingsStaged(next.steps, "wifi", `${wifi}`, false), `${wifi}`, "agent", "imperative", false))
     name = settingsStaged(next.steps, "name", name, false)
     wifi = settingsStaged(next.steps, "wifi", `${wifi}`, false) == "true"
     staged = stageApplied(next, next.steps.map(s => true))
-  action putBack()
+  action putBack():
     let back = stageRevert(staged)
     log = settingsRecord(settingsRecord(log, historyChange("name", "Project name", "value", settingsStaged(back.back, "name", name, true), name, "agent", "imperative", false)), historyChange("wifi", "Wi-Fi", "checked", settingsStaged(back.back, "wifi", `${wifi}`, true), `${wifi}`, "agent", "imperative", false))
     name = settingsStaged(back.back, "name", name, true)
     wifi = settingsStaged(back.back, "wifi", `${wifi}`, true) == "true"
     staged = stageReverted(back, back.back.map(s => true))
-  action kept()
+  action kept():
     staged = stageChanges([], [])
-  action revealedChanged(next: bool)
+  action revealedChanged(next: bool):
     revealed = next
-  action lockToggled()
-    locked = not locked
-  action askToggled()
-    ask = not ask
-  view
-    column gap=12 testId="page-root"
-      column gap=8 role="group" aria-label="Settings"
-        Field(id="name", label="Project name", hint="", error="", value=name, autocomplete="off", inputMode="text", onInput=typed, onSubmit=submitted)
-        Checkbox(id="wifi", label="Wi-Fi", hint="", error="", checked=wifi, disabled=false, onChange=wifiPressed)
-        PasswordInput(id="pin", label="PIN", hint="", error="", value=pin, visible=revealed, toggleLabel="Show PIN", autocomplete="off", disabled=false, readOnly=false, onInput=pinTyped, onVisibleChange=revealedChanged, onSubmit=submitted)
-      row gap=8 flex-wrap="wrap"
-        button "Undo" testId="history-undo" disabled=(log.position == 0 or historyBusy(log)) press=undid
-        button "Redo" testId="history-redo" disabled=(log.position == log.entries.length or historyBusy(log)) press=redid
-        button "Undo the agent's changes" testId="history-undo-agent" disabled=historyBusy(log) press=agentUndone
-        button (locked ? "Let the name go back" : "Keep the name as it is") testId="history-lock" press=lockToggled
-        button (ask ? "Put values back without asking" : "Ask before putting a value back") testId="history-ask" press=askToggled
-      row gap=8 flex-wrap="wrap"
-        button "Try the suggested settings" testId="history-try" disabled=(staged.steps.length > 0 and not staged.reverted) press=tried
-        button "Keep them" testId="history-keep" disabled=(staged.applied.length == 0 or staged.reverted) press=kept
-        button "Put them back" testId="history-put-back" disabled=(staged.applied.length == 0 or staged.reverted) press=putBack
-      column gap=4 role="list" aria-label="History" testId="history-list"
-        for e, i in log.entries key=e.id
-          row gap=8 role="listitem"
+  action lockToggled():
+    locked = !locked
+  action askToggled():
+    ask = !ask
+  view:
+    column gap=12 testId="page-root":
+      column gap=8 role="group" aria-label="Settings":
+        Field(
+          id="name",
+          label="Project name",
+          hint="",
+          error="",
+          value=name,
+          autocomplete="off",
+          inputMode="text",
+          onInput=typed,
+          onSubmit=submitted
+        )
+        Checkbox(
+          id="wifi",
+          label="Wi-Fi",
+          hint="",
+          error="",
+          checked=wifi,
+          disabled=false,
+          onChange=wifiPressed
+        )
+        PasswordInput(
+          id="pin",
+          label="PIN",
+          hint="",
+          error="",
+          value=pin,
+          visible=revealed,
+          toggleLabel="Show PIN",
+          autocomplete="off",
+          disabled=false,
+          readOnly=false,
+          onInput=pinTyped,
+          onVisibleChange=revealedChanged,
+          onSubmit=submitted
+        )
+      row gap=8 flex-wrap="wrap":
+        button "Undo" testId="history-undo"
+          disabled=(log.position == 0 || historyBusy(log))
+          press=undid
+        button "Redo" testId="history-redo"
+          disabled=(log.position == log.entries.length || historyBusy(log))
+          press=redid
+        button "Undo the agent's changes" testId="history-undo-agent"
+          disabled=historyBusy(log)
+          press=agentUndone
+        button (locked ? "Let the name go back" : "Keep the name as it is") testId="history-lock"
+          press=lockToggled
+        button (ask ? "Put values back without asking" : "Ask before putting a value back") testId="history-ask"
+          press=askToggled
+      row gap=8 flex-wrap="wrap":
+        button "Try the suggested settings" testId="history-try"
+          disabled=(staged.steps.length > 0 && !staged.reverted)
+          press=tried
+        button "Keep them" testId="history-keep"
+          disabled=(staged.applied.length == 0 || staged.reverted)
+          press=kept
+        button "Put them back" testId="history-put-back"
+          disabled=(staged.applied.length == 0 || staged.reverted)
+          press=putBack
+      column gap=4 role="list" aria-label="History" testId="history-list":
+        for e, i in log.entries key=e.id:
+          row gap=8 role="listitem":
             text `${describeEntry(e)}${e.reverted ? " (undone)" : ""}${i >= log.position ? " (redo)" : ""}` testId=`history-entry-${i}`
-            button "Go here" aria-label=`Go to after: ${describeEntry(e)}` testId=`history-go-${i}` disabled=historyBusy(log) press=wentTo(i)
-      if historyBusy(log)
-        column gap=8 role="group" aria-label="Put values back"
-          for s, i in log.steps.slice(log.at) key=s.ref
-            button `Put ${s.ref} back to ${s.value}` aria-pressed=(not off.includes(s.ref)) testId=`history-step-${i}` press=stepToggled(s.ref)
-          row gap=8 flex-wrap="wrap"
+            button "Go here" aria-label=`Go to after: ${describeEntry(e)}`
+              testId=`history-go-${i}`
+              disabled=historyBusy(log)
+              press=wentTo(i)
+      if historyBusy(log):
+        column gap=8 role="group" aria-label="Put values back":
+          for s, i in log.steps.slice(log.at) key=s.ref:
+            button `Put ${s.ref} back to ${s.value}` aria-pressed=(!off.includes(s.ref))
+              testId=`history-step-${i}`
+              press=stepToggled(s.ref)
+          row gap=8 flex-wrap="wrap":
             button "Put back" testId="history-yes" press=answered
             button "Keep them all" testId="history-no" press=declined
-      else
+      else:
         text settingsNotBack(log) role="status" testId="history-status"
 ```
 
@@ -7499,14 +8235,14 @@ use Field from "@k3th3r/exact-ui-sdk/field"
 use PasswordInput from "@k3th3r/exact-ui-sdk/password-input"
 use Select, SelectOption from "@k3th3r/exact-ui-sdk/select"
 
-fn regionLabel(value: string): string = value == "north-america" ? "North America" : value == "asia-pacific" ? "Asia Pacific" : "Europe"
-fn regionValue(label: string): string = label == "North America" ? "north-america" : label == "Asia Pacific" ? "asia-pacific" : "europe"
-fn regions(): SelectOption[] = [SelectOption(value="europe", label="Europe", disabled=false), SelectOption(value="north-america", label="North America", disabled=false), SelectOption(value="asia-pacific", label="Asia Pacific", disabled=false)]
-fn settingsText(name: string, region: string, locked: bool, pin: string, asking: bool, credits: number): string = [`Project name: ${name}`, `Region: ${regionLabel(region)}${locked ? " (locked, so setRegion is unavailable)" : ""}`, `PIN: ${pin == "" ? "empty" : "[redacted]"}`, `Credits: ${credits}`, `Buy credits needs a person: Charges $20 to your card for 1,000 credits.${asking ? " Waiting for them." : ""}`].join("\n")
-fn changesText(changes: string[], from: number, to: number): string = to == from ? "No changes since your last readChanges." : changes.slice(from, to).join("\n")
-fn pinFits(value: string): bool = value.length == 4 and value.split("").filter(c => "0123456789".includes(c)).length == 4
+fn regionLabel(value: string) -> string = value == "north-america" ? "North America" : value == "asia-pacific" ? "Asia Pacific" : "Europe"
+fn regionValue(label: string) -> string = label == "North America" ? "north-america" : label == "Asia Pacific" ? "asia-pacific" : "europe"
+fn regions() -> SelectOption[] = [SelectOption(value="europe", label="Europe", disabled=false), SelectOption(value="north-america", label="North America", disabled=false), SelectOption(value="asia-pacific", label="Asia Pacific", disabled=false)]
+fn settingsText(name: string, region: string, locked: bool, pin: string, asking: bool, credits: number) -> string = [`Project name: ${name}`, `Region: ${regionLabel(region)}${locked ? " (locked, so setRegion is unavailable)" : ""}`, `PIN: ${pin == "" ? "empty" : "[redacted]"}`, `Credits: ${credits}`, `Buy credits needs a person: Charges $20 to your card for 1,000 credits.${asking ? " Waiting for them." : ""}`].join("\n")
+fn changesText(changes: string[], from: number, to: number) -> string = to == from ? "No changes since your last readChanges." : changes.slice(from, to).join("\n")
+fn pinFits(value: string) -> bool = value.length == 4 && value.split("").filter(c => "0123456789".includes(c)).length == 4
 
-component ProjectSettings
+component ProjectSettings:
   state name = "Apollo"
   state region = "europe"
   state locked = false
@@ -7529,7 +8265,7 @@ component ProjectSettings
   tool setRegion writes idempotent closed "Choose the project's region by its name, as the page shows it." = agentRegion
     returns regionLabel(region)
     fails when refused
-    available when not locked
+    available when !locked
   tool setPin writes idempotent closed "Type the project's PIN, four digits, which no tool reads back." = agentPin
     returns pin == "" ? "empty" : "[redacted]"
     fails when refused
@@ -7539,73 +8275,110 @@ component ProjectSettings
   tool askToBuyCredits writes idempotent closed "Ask the person to buy 1,000 credits, which charges $20 to their card. Only the person can confirm it." = agentAsked
     returns asking ? "Waiting for the person to confirm: Charges $20 to your card for 1,000 credits." : `Credits: ${credits}`
   action readSettings
-  action readChanges
+  action readChanges:
     readFrom = readTo
     readTo = changes.length
-  action agentRenamed(value: string)
+  action agentRenamed(value: string):
     let refuse = value.trim() == ""
     refused = refuse
-    if not refuse
+    if !refuse:
       renamed(value, "agent")
-  action typed(next: string)
+  action typed(next: string):
     renamed(next, "keyboard")
-  action renamed(next: string, source: string)
-    if next != name
+  action renamed(next: string, source: string):
+    if next != name:
       changes = changes.concat([`${source}: name ${name} to ${next}`])
       name = next
-  action agentRegion(value: enum<"Europe", "North America", "Asia Pacific">)
+  action agentRegion(value: enum<"Europe", "North America", "Asia Pacific">):
     regionChanged(regionValue(value), "agent")
-  action picked(next: string)
+  action picked(next: string):
     regionChanged(next, "")
-  action regionChanged(next: string, source: string)
-    let refuse = locked or (source == "agent" and next == "asia-pacific")
+  action regionChanged(next: string, source: string):
+    let refuse = locked || (source == "agent" && next == "asia-pacific")
     refused = refuse
-    if not refuse and next != region
+    if !refuse && next != region:
       changes = changes.concat([`${source == "" ? "person" : source}: region ${regionLabel(region)} to ${regionLabel(next)}`])
       region = next
-  action agentPin(value: string)
+  action agentPin(value: string):
     pinSet(value, true)
-  action browserPin(value: string)
+  action browserPin(value: string):
     pinSet(value, browserPins)
-  action pinSet(value: string, allowed: bool)
-    let refuse = not pinFits(value) or not allowed
+  action pinSet(value: string, allowed: bool):
+    let refuse = !pinFits(value) || !allowed
     refused = refuse
-    if not refuse
+    if !refuse:
       pin = value
-  action pinTyped(next: string)
+  action pinTyped(next: string):
     pin = next
-  action agentAsked()
+  action agentAsked():
     asking = true
-  action confirmed(yes: bool)
-    if asking and yes
+  action confirmed(yes: bool):
+    if asking && yes:
       credits = credits + 1000
     asking = false
   action submitted
-  action revealedChanged(next: bool)
+  action revealedChanged(next: bool):
     revealed = next
-  action lockToggled()
-    locked = not locked
-  action browserPinsToggled()
-    browserPins = not browserPins
-  view
-    column gap=12 testId="page-root"
-      column gap=8 role="group" aria-label="Project"
-        Field(id="name", label="Project name", hint="", error=(name.trim() == "" ? "Enter a name." : ""), value=name, autocomplete="off", inputMode="text", onInput=typed, onSubmit=submitted)
-        Select(id="region", label="Region", hint=(locked ? "Locked by your administrator." : ""), error="", placeholder="", value=region, options=regions(), disabled=locked, onChange=picked)
-        PasswordInput(id="pin", label="PIN", hint="", error="", value=pin, visible=revealed, toggleLabel="Show PIN", autocomplete="off", disabled=false, readOnly=false, onInput=pinTyped, onVisibleChange=revealedChanged, onSubmit=submitted)
-        button (locked ? "Unlock the region" : "Lock the region") testId="agent-lock" press=lockToggled
-        button (browserPins ? "Stop the browser's assistant typing the PIN" : "Let the browser's assistant type the PIN") aria-pressed=browserPins testId="agent-browser-pin" press=browserPinsToggled
-      column gap=8 role="group" aria-label="Recovery codes"
+  action lockToggled():
+    locked = !locked
+  action browserPinsToggled():
+    browserPins = !browserPins
+  view:
+    column gap=12 testId="page-root":
+      column gap=8 role="group" aria-label="Project":
+        Field(
+          id="name",
+          label="Project name",
+          hint="",
+          error=(name.trim() == "" ? "Enter a name." : ""),
+          value=name,
+          autocomplete="off",
+          inputMode="text",
+          onInput=typed,
+          onSubmit=submitted
+        )
+        Select(
+          id="region",
+          label="Region",
+          hint=(locked ? "Locked by your administrator." : ""),
+          error="",
+          placeholder="",
+          value=region,
+          options=regions(),
+          disabled=locked,
+          onChange=picked
+        )
+        PasswordInput(
+          id="pin",
+          label="PIN",
+          hint="",
+          error="",
+          value=pin,
+          visible=revealed,
+          toggleLabel="Show PIN",
+          autocomplete="off",
+          disabled=false,
+          readOnly=false,
+          onInput=pinTyped,
+          onVisibleChange=revealedChanged,
+          onSubmit=submitted
+        )
+        button (locked ? "Unlock the region" : "Lock the region") testId="agent-lock"
+          press=lockToggled
+        button (browserPins ? "Stop the browser's assistant typing the PIN" : "Let the browser's assistant type the PIN") aria-pressed=browserPins
+          testId="agent-browser-pin"
+          press=browserPinsToggled
+      column gap=8 role="group" aria-label="Recovery codes":
         text "ABCD-1234 EFGH-5678" testId="agent-codes"
-      column gap=8 role="group" aria-label="Credits"
+      column gap=8 role="group" aria-label="Credits":
         text `${credits} ${credits == 1 ? "credit" : "credits"}` testId="agent-credits"
-        if asking
-          row gap=8 flex-wrap="wrap" role="group" aria-label="The assistant asks to buy credits"
+        if asking:
+          row gap=8 flex-wrap="wrap" role="group" aria-label="The assistant asks to buy credits":
             text "Buy 1,000 credits? This charges $20 to your card." testId="agent-question"
             button "Buy" testId="agent-buy" press=confirmed(true)
             button "Don't buy" testId="agent-decline" press=confirmed(false)
-      column gap=4 role="list" aria-label="Changes"
-        for c, i in changes key=i
+      column gap=4 role="list" aria-label="Changes":
+        for c, i in changes key=i:
           text c role="listitem" testId=`agent-change-${i}`
 ```
 
@@ -7621,10 +8394,11 @@ component ProjectSettings
 A tool waits for the person's answer by sending a mutation whose `then` ends the call. The data source answers the first send with a promise that the person's press settles through a second mutation, so the call, and a browser's `execute`, waits while the question shows: Don't buy answers `failed` with no credits, Buy answers `ok` with 1,000, once for a double click, as the agent wait app checks in WebKit through the tool's `execute`:
 
 ```contract
-shape PurchaseAnswer
-  yes: bool
+type PurchaseAnswer = {
+  yes: bool,
+}
 
-component Credits
+component Credits:
   state asking = false
   state declined = false
   state credits = 0
@@ -7633,24 +8407,24 @@ component Credits
   tool askToBuyCredits writes closed "Ask the person to buy 1,000 credits, which charges $20 to their card, and wait for their answer. Fails when they decline." = agentAsked
     returns `Credits: ${credits}`
     fails when declined
-  action agentAsked()
+  action agentAsked():
     declined = false
     asking = true
     send purchase = personDecides()
-  action confirmed(yes: bool)
-    if asking
+  action confirmed(yes: bool):
+    if asking:
       asking = false
       send answer = personAnswered(yes)
-  action purchased
+  action purchased:
     let yes = match purchase { case some(a) => a.yes, case none => false }
-    declined = not yes
-    if yes
+    declined = !yes
+    if yes:
       credits = credits + 1000
-  view
-    column gap=8 role="group" aria-label="Credits" testId="page-root"
+  view:
+    column gap=8 role="group" aria-label="Credits" testId="page-root":
       text `${credits} ${credits == 1 ? "credit" : "credits"}` testId="agent-credits"
-      if asking
-        row gap=8 flex-wrap="wrap" role="group" aria-label="The assistant asks to buy credits"
+      if asking:
+        row gap=8 flex-wrap="wrap" role="group" aria-label="The assistant asks to buy credits":
           text "Buy 1,000 credits? This charges $20 to your card." testId="agent-question"
           button "Buy" testId="agent-buy" press=confirmed(true)
           button "Don't buy" testId="agent-decline" press=confirmed(false)
@@ -7703,34 +8477,35 @@ use Field from "@k3th3r/exact-ui-sdk/field"
 use Select, SelectOption from "@k3th3r/exact-ui-sdk/select"
 use StageChange, StageControl, StageField, stageChanges, stageNamed, stageWords from "@k3th3r/exact-ui-sdk/history"
 
-shape ProfileEdit
-  target: string
-  value: string
+type ProfileEdit = {
+  target: string,
+  value: string,
+}
 
-fn plans(): SelectOption[] = [SelectOption(value="free", label="Free", disabled=false), SelectOption(value="team", label="Team", disabled=false), SelectOption(value="enterprise", label="Enterprise", disabled=false)]
-fn planLabel(value: string): string = match first(plans().filter(o => o.value == value)) { case some(o) => o.label, case none => value }
-fn planValue(label: string): string = match first(plans().filter(o => o.label == label)) { case some(o) => o.value, case none => label }
-fn profileControls(name: string, email: string, company: string, billing: string, plan: string): StageControl[] = [StageControl(ref="display-name", label="Display name", secret=false, fields=[StageField(key="value", value=name)]), StageControl(ref="email", label="Email address", secret=false, fields=[StageField(key="value", value=email)]), StageControl(ref="company", label="Company name", secret=false, fields=[StageField(key="value", value=company)]), StageControl(ref="billing", label="Billing email", secret=false, fields=[StageField(key="value", value=billing)]), StageControl(ref="plan", label="Plan", secret=false, fields=[StageField(key="value", value=planLabel(plan))])]
-fn profileKind(ref: string): string = ref == "plan" ? "select" : "field"
-fn profileRow(ref: string): string = ref == "company" or ref == "billing" or ref == "plan" ? "Billing" : "Profile"
-fn profileItems(ref: string): string[] = ref == "plan" ? plans().map(o => o.label) : []
-fn profileOff(locked: bool, ref: string): bool = locked and profileRow(ref) == "Billing"
-fn profileGone(shown: bool, ref: string): bool = not shown and ref == "email"
-fn profileTakes(c: StageControl, locked: bool, shown: bool): string = profileGone(shown, c.ref) ? " (off the page, takes nothing)" : profileOff(locked, c.ref) ? " (disabled, takes nothing)" : profileKind(c.ref) == "select" ? ` (takes setValue: ${profileItems(c.ref).join(", ")})` : " (takes setValue)"
-fn profileLine(c: StageControl, locked: bool, shown: bool): string = `${c.ref} "${c.label}": ${c.fields.map(f => f.value).join("")}${profileTakes(c, locked, shown)}`
-fn profileSingleLine(value: string): string = value.replaceAll("\u{d}", "").replaceAll("\u{a}", "")
-fn profileItemRefusal(c: StageControl, value: string): string = profileKind(c.ref) == "select" and not profileItems(c.ref).includes(value) ? `${c.label} has no item "${value}": ${profileItems(c.ref).join(", ")}.` : ""
-fn profileStateRefusal(c: StageControl, locked: bool, shown: bool, value: string): string = profileGone(shown, c.ref) ? `${c.label} is off the page: it takes no setValue now.` : profileOff(locked, c.ref) ? `${c.label} is disabled: it takes no setValue now.` : profileItemRefusal(c, value)
-fn profileRefusal(found: StageControl[], target: string, locked: bool, shown: bool, value: string): string = found.length == 0 ? `No control is named "${target}".` : found.length > 1 ? `"${target}" names ${found.length} controls: ${found.map(c => `${c.ref} ${c.label}`).join(", ")}. Use a ref.` : found.map(c => profileStateRefusal(c, locked, shown, value)).join("")
-fn profileRefOf(controls: StageControl[], target: string): string = match first(stageNamed(controls, target)) { case some(c) => c.ref, case none => target }
-fn profileLast(edits: ProfileEdit[], ref: string, current: string): string = match first(sortBy(edits.filter(e => e.target == ref), (e, i) => i, "desc")) { case some(e) => e.value, case none => current }
-fn profileActText(applied: ProfileEdit[], refusal: string, at: number, controls: StageControl[]): string = [`Applied: ${applied.length == 0 ? "none" : applied.map(e => `${e.target}: ${e.value}`).join(", ")}.`, at < 0 ? "" : `Stopped at edit ${at + 1}: ${refusal}`, `Values: ${controls.map(c => `${c.ref}: ${c.fields.map(f => f.value).join("")}`).join(", ")}.`].filter(t => t != "").join("\n")
-fn profileMatches(c: StageControl, text: string): bool = text.trim() == "" or stageWords(`${c.label} ${profileRow(c.ref)}`).includes(stageWords(text))
-fn profileItemsMatching(c: StageControl, text: string): string[] = text.trim() == "" ? [] : profileItems(c.ref).filter(i => stageWords(i).includes(stageWords(text)))
-fn profileFoundLine(c: StageControl, text: string, locked: bool, shown: bool): string = profileMatches(c, text) ? profileLine(c, locked, shown) : profileItemsMatching(c, text).length > 0 ? `${profileLine(c, locked, shown)}, matching items: ${profileItemsMatching(c, text).join(", ")}` : ""
-fn profileFound(controls: StageControl[], text: string, kind: string, locked: bool, shown: bool): string = text.trim() == "" and kind == "" ? "query takes text or a kind. snapshot lists everything." : controls.filter(c => kind == "" or profileKind(c.ref) == kind).map(c => profileFoundLine(c, text, locked, shown)).filter(t => t != "").join("\n")
+fn plans() -> SelectOption[] = [SelectOption(value="free", label="Free", disabled=false), SelectOption(value="team", label="Team", disabled=false), SelectOption(value="enterprise", label="Enterprise", disabled=false)]
+fn planLabel(value: string) -> string = match first(plans().filter(o => o.value == value)) { case some(o) => o.label, case none => value }
+fn planValue(label: string) -> string = match first(plans().filter(o => o.label == label)) { case some(o) => o.value, case none => label }
+fn profileControls(name: string, email: string, company: string, billing: string, plan: string) -> StageControl[] = [StageControl(ref="display-name", label="Display name", secret=false, fields=[StageField(key="value", value=name)]), StageControl(ref="email", label="Email address", secret=false, fields=[StageField(key="value", value=email)]), StageControl(ref="company", label="Company name", secret=false, fields=[StageField(key="value", value=company)]), StageControl(ref="billing", label="Billing email", secret=false, fields=[StageField(key="value", value=billing)]), StageControl(ref="plan", label="Plan", secret=false, fields=[StageField(key="value", value=planLabel(plan))])]
+fn profileKind(ref: string) -> string = ref == "plan" ? "select" : "field"
+fn profileRow(ref: string) -> string = ref == "company" || ref == "billing" || ref == "plan" ? "Billing" : "Profile"
+fn profileItems(ref: string) -> string[] = ref == "plan" ? plans().map(o => o.label) : []
+fn profileOff(locked: bool, ref: string) -> bool = locked && profileRow(ref) == "Billing"
+fn profileGone(shown: bool, ref: string) -> bool = !shown && ref == "email"
+fn profileTakes(c: StageControl, locked: bool, shown: bool) -> string = profileGone(shown, c.ref) ? " (off the page, takes nothing)" : profileOff(locked, c.ref) ? " (disabled, takes nothing)" : profileKind(c.ref) == "select" ? ` (takes setValue: ${profileItems(c.ref).join(", ")})` : " (takes setValue)"
+fn profileLine(c: StageControl, locked: bool, shown: bool) -> string = `${c.ref} "${c.label}": ${c.fields.map(f => f.value).join("")}${profileTakes(c, locked, shown)}`
+fn profileSingleLine(value: string) -> string = value.replaceAll("\u{d}", "").replaceAll("\u{a}", "")
+fn profileItemRefusal(c: StageControl, value: string) -> string = profileKind(c.ref) == "select" && !profileItems(c.ref).includes(value) ? `${c.label} has no item "${value}": ${profileItems(c.ref).join(", ")}.` : ""
+fn profileStateRefusal(c: StageControl, locked: bool, shown: bool, value: string) -> string = profileGone(shown, c.ref) ? `${c.label} is off the page: it takes no setValue now.` : profileOff(locked, c.ref) ? `${c.label} is disabled: it takes no setValue now.` : profileItemRefusal(c, value)
+fn profileRefusal(found: StageControl[], target: string, locked: bool, shown: bool, value: string) -> string = found.length == 0 ? `No control is named "${target}".` : found.length > 1 ? `"${target}" names ${found.length} controls: ${found.map(c => `${c.ref} ${c.label}`).join(", ")}. Use a ref.` : found.map(c => profileStateRefusal(c, locked, shown, value)).join("")
+fn profileRefOf(controls: StageControl[], target: string) -> string = match first(stageNamed(controls, target)) { case some(c) => c.ref, case none => target }
+fn profileLast(edits: ProfileEdit[], ref: string, current: string) -> string = match first(sortBy(edits.filter(e => e.target == ref), (e, i) => i, "desc")) { case some(e) => e.value, case none => current }
+fn profileActText(applied: ProfileEdit[], refusal: string, at: number, controls: StageControl[]) -> string = [`Applied: ${applied.length == 0 ? "none" : applied.map(e => `${e.target}: ${e.value}`).join(", ")}.`, at < 0 ? "" : `Stopped at edit ${at + 1}: ${refusal}`, `Values: ${controls.map(c => `${c.ref}: ${c.fields.map(f => f.value).join("")}`).join(", ")}.`].filter(t => t != "").join("\n")
+fn profileMatches(c: StageControl, text: string) -> bool = text.trim() == "" || stageWords(`${c.label} ${profileRow(c.ref)}`).includes(stageWords(text))
+fn profileItemsMatching(c: StageControl, text: string) -> string[] = text.trim() == "" ? [] : profileItems(c.ref).filter(i => stageWords(i).includes(stageWords(text)))
+fn profileFoundLine(c: StageControl, text: string, locked: bool, shown: bool) -> string = profileMatches(c, text) ? profileLine(c, locked, shown) : profileItemsMatching(c, text).length > 0 ? `${profileLine(c, locked, shown)}, matching items: ${profileItemsMatching(c, text).join(", ")}` : ""
+fn profileFound(controls: StageControl[], text: string, kind: string, locked: bool, shown: bool) -> string = text.trim() == "" && kind == "" ? "query takes text or a kind. snapshot lists everything." : controls.filter(c => kind == "" || profileKind(c.ref) == kind).map(c => profileFoundLine(c, text, locked, shown)).filter(t => t != "").join("\n")
 
-component Profile
+component Profile:
   state name = "Ada"
   state email = "ada@example.com"
   state company = "Acme"
@@ -7752,33 +8527,33 @@ component Profile
     returns last
     fails when refused
   action readControls
-  action readQuery(text: string, kind: enum<"", "field", "select">)
+  action readQuery(text: string, kind: enum<"", "field", "select">):
     queried = profileFound(profileControls(name, email, company, billing, plan), text, kind, locked, emailShown)
-  action agentSet(target: string, value: string)
+  action agentSet(target: string, value: string):
     let controls = profileControls(name, email, company, billing, plan)
     let found = stageNamed(controls, target)
     let refusal = profileRefusal(found, target, locked, emailShown, value)
     refused = refusal != ""
     last = refusal
-    match first(stageChanges(controls, found.map(c => StageChange(ref=c.ref, key="", value=profileSingleLine(value)))).steps)
-      case some(s)
-        if refusal == ""
+    match first(stageChanges(controls, found.map(c => StageChange(ref=c.ref, key="", value=profileSingleLine(value)))).steps):
+      some(s):
+        if refusal == "":
           wrote(s.ref, s.value)
-      case none
+      none:
         last = refusal
-  action wrote(ref: string, value: string)
+  action wrote(ref: string, value: string):
     last = `${ref}: ${value}`
-    if ref == "display-name"
+    if ref == "display-name":
       name = value
-    if ref == "email"
+    if ref == "email":
       email = value
-    if ref == "company"
+    if ref == "company":
       company = value
-    if ref == "billing"
+    if ref == "billing":
       billing = value
-    if ref == "plan"
+    if ref == "plan":
       plan = planValue(value)
-  action agentAct(edits: ProfileEdit[])
+  action agentAct(edits: ProfileEdit[]):
     let controls = profileControls(name, email, company, billing, plan)
     let refusals = edits.map(e => profileRefusal(stageNamed(controls, e.target), e.target, locked, emailShown, e.value))
     let at = refusals.map(r => r != "").indexOf(true)
@@ -7791,33 +8566,84 @@ component Profile
     company = profileLast(applied, "company", company)
     billing = profileLast(applied, "billing", billing)
     plan = planValue(profileLast(applied, "plan", planLabel(plan)))
-  action named(next: string)
+  action named(next: string):
     name = next
-  action emailed(next: string)
+  action emailed(next: string):
     email = next
-  action companyTyped(next: string)
+  action companyTyped(next: string):
     company = next
-  action billingTyped(next: string)
+  action billingTyped(next: string):
     billing = next
-  action planPicked(next: string)
+  action planPicked(next: string):
     plan = next
   action submitted
-  action lockToggled()
-    locked = not locked
-  action emailToggled()
-    emailShown = not emailShown
-  view
-    column gap=12 testId="page-root"
-      column gap=8 role="group" aria-label="Profile"
-        Field(id="name", label="Display name", hint="", error="", value=name, autocomplete="off", inputMode="text", onInput=named, onSubmit=submitted)
-        if emailShown
-          Field(id="email", label="Email address", hint="", error="", value=email, autocomplete="off", inputMode="email", onInput=emailed, onSubmit=submitted)
-        button (emailShown ? "Remove the email address" : "Add the email address") testId="profile-email" press=emailToggled
+  action lockToggled():
+    locked = !locked
+  action emailToggled():
+    emailShown = !emailShown
+  view:
+    column gap=12 testId="page-root":
+      column gap=8 role="group" aria-label="Profile":
+        Field(
+          id="name",
+          label="Display name",
+          hint="",
+          error="",
+          value=name,
+          autocomplete="off",
+          inputMode="text",
+          onInput=named,
+          onSubmit=submitted
+        )
+        if emailShown:
+          Field(
+            id="email",
+            label="Email address",
+            hint="",
+            error="",
+            value=email,
+            autocomplete="off",
+            inputMode="email",
+            onInput=emailed,
+            onSubmit=submitted
+          )
+        button (emailShown ? "Remove the email address" : "Add the email address") testId="profile-email"
+          press=emailToggled
       button (locked ? "Unlock billing" : "Lock billing") testId="profile-lock" press=lockToggled
-      column gap=8 role="group" aria-label="Billing" inert=locked testId="profile-billing"
-        Field(id="company", label="Company name", hint="", error="", value=company, autocomplete="off", inputMode="text", onInput=companyTyped, onSubmit=submitted)
-        Field(id="billing", label="Billing email", hint="", error="", value=billing, autocomplete="off", inputMode="email", onInput=billingTyped, onSubmit=submitted)
-        Select(id="plan", label="Plan", hint="", error="", placeholder="", value=plan, options=plans(), disabled=false, onChange=planPicked)
+      column gap=8 role="group" aria-label="Billing" inert=locked testId="profile-billing":
+        Field(
+          id="company",
+          label="Company name",
+          hint="",
+          error="",
+          value=company,
+          autocomplete="off",
+          inputMode="text",
+          onInput=companyTyped,
+          onSubmit=submitted
+        )
+        Field(
+          id="billing",
+          label="Billing email",
+          hint="",
+          error="",
+          value=billing,
+          autocomplete="off",
+          inputMode="email",
+          onInput=billingTyped,
+          onSubmit=submitted
+        )
+        Select(
+          id="plan",
+          label="Plan",
+          hint="",
+          error="",
+          placeholder="",
+          value=plan,
+          options=plans(),
+          disabled=false,
+          onChange=planPicked
+        )
 ```
 
 `act` takes a list of edits, each a `target` as `setValue` takes it and a `value`, checks each against the page as the call found it, and makes those before the first that fails, in order, so a control edited twice keeps the later value; it answers the edits it made, where it stopped and why, and every control's value, as upstream's `act` runs its steps in order, stops at the first that fails and reports the changes and the values. `query` finds controls by whole words of their label or of their group, Profile or Billing, which stand for upstream's row text, by their kind, `field` or `select`, and a select by whole words of an item, listing the items that match. The email address can leave the page: `snapshot` and `query` list it off the page with its ref and the value it had, `setValue` and `act` refuse it, and it comes back with both, as upstream keeps an off-page component's ref. Both tools store a value as the single-line field holds it, without the line breaks a browser strips from a text input's value, and answer what the field shows.
@@ -7859,19 +8685,19 @@ Not implemented in `@ui-sdk/core/agent`: the lists of `createAgent` and `registe
 Upstream's `@ui-sdk/core/testing` mounts a primitive from markup without a framework, types, presses and drags, checks a widget against its WAI-ARIA pattern, and renders it on the server and in both directions. An Exact component is tested in a running app, as this package's apps are: a fixture app holds the component, the `test` blocks of its `app.test.contract` tap, type and press keys and `expect` what it shows, and the checks in its `app.ax.mjs` read the accessibility tree the driver gives, each element's role, name and states, Exact's findings and the layout at the largest text size. The mute button upstream's guide builds as a primitive, with an `id` for its element's id and test id, as this package's `Input` takes one, so two on one page stay apart:
 
 ```contract
-component MuteButtons
-  view
-    row gap=8 flex-wrap="wrap" testId="page-root"
+component MuteButtons:
+  view:
+    row gap=8 flex-wrap="wrap" testId="page-root":
       MuteButton(id="mute")
       MuteButton(id="mute-voice")
 
-component MuteButton
-  props
+component MuteButton:
+  props:
     id: string
   state muted = false
-  action toggled()
-    muted = not muted
-  view
+  action toggled():
+    muted = !muted
+  view:
     button (muted ? "Unmute" : "Mute") id=id testId=id aria-pressed=muted press=toggled
 ```
 
@@ -8237,25 +9063,30 @@ Not implemented in `createPopup`:
 Upstream's modal popup stops the document scrolling while it is open, keeping a classic scrollbar's gutter so the page does not shift, and contains a touch scroll inside the popup. Task stops the scroll of a page it wraps; a page that scrolls as the document, `scroll document`, has no element of its own to stop. On the web a stylesheet does it: the app's `app.json` loads one into the page's head through `host.web.head`, as Exact's docs site loads its own, and a rule keyed on the popup being open hides the document's overflow while it is. FiltersPage below opens a modal popup named `filters` over a page that scrolls as the document:
 
 ```contract
-component FiltersPage
+component FiltersPage:
   state open = false
-  action show
+  action show:
     open = true
     showPopover("filters")
     focus("filters-done")
-  action done
+  action done:
     open = false
     hidePopover("filters")
     focus("filters-trigger")
-  action keys(k: string)
-    if k == "Escape" and open
+  action keys(k: string):
+    if k == "Escape" && open:
       done()
-  view
-    column keycapture=keys
-      column gap=8 padding=24 inert=open
-        button "Filters" id="filters-trigger" testId="filters-trigger" aria-haspopup="dialog" aria-expanded=open aria-controls="filters" press=show
+  view:
+    column keycapture=keys:
+      column gap=8 padding=24 inert=open:
+        button "Filters" id="filters-trigger"
+          testId="filters-trigger"
+          aria-haspopup="dialog"
+          aria-expanded=open
+          aria-controls="filters"
+          press=show
         box height="300vh"
-      column id="filters" testId="filters" popover="manual" role="dialog" aria-modal=true aria-labelledby="filters-title" padding=16 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background"
+      column id="filters" testId="filters" popover="manual" role="dialog" aria-modal=true aria-labelledby="filters-title" padding=16 gap=8 border-width=1 border-style="solid" border-color="-exact-separator" border-radius=8 background-color="-exact-background":
         text "Filters" id="filters-title" role="heading" aria-level=2 font="-exact-headline"
         button "Done" id="filters-done" testId="filters-done" press=done
 ```
@@ -8294,27 +9125,37 @@ The scroll-lock app is FiltersPage on a route whose page scrolls as the document
 Upstream's `supportsTopLayer()` says whether the browser has `showPopover`, so popups render in the top layer, and its adapters portal them to the body where it doesn't. Exact's web host shows a popover by calling the element's `showPopover`, and when there is none it refuses the call and the popover's `toggle` never comes (host/web/navigation/popover.js `popoverCommand`). So a component asks by showing a probe popover of its own as it mounts: TopLayerProbe hands its caller `true` once the probe's `toggle` says it opened, and hides it again; the probe is 1 px, transparent, takes no presses and is hidden from the accessibility tree. A caller that has not heard `true` shows its popups in the page:
 
 ```contract
-component TopLayerProbe
-  props
+component TopLayerProbe:
+  props:
     id: string
     onAnswer: action
-  action ask
+  action ask:
     showPopover(id)
-  action toggled(e: ToggleEvent)
-    if e.newState == "open"
+  action toggled(e: ToggleEvent):
+    if e.newState == "open":
       hidePopover(id)
       onAnswer(true)
-  task asking key=true
+  task asking key=true:
     change(ask)
-  view
-    column id=id testId=id popover="manual" aria-hidden=true toggle=toggled width=1 height=1 padding=0 border-width=0 opacity=0 pointer-events="none"
+  view:
+    column id=id
+      testId=id
+      popover="manual"
+      aria-hidden=true
+      toggle=toggled
+      width=1
+      height=1
+      padding=0
+      border-width=0
+      opacity=0
+      pointer-events="none"
 
-component TopLayerPage
+component TopLayerPage:
   state topLayer = false
-  action answered(yes: bool)
+  action answered(yes: bool):
     topLayer = yes
-  view
-    column gap=8
+  view:
+    column gap=8:
       TopLayerProbe(id="top-layer-probe", onAnswer=answered)
       text (topLayer ? "Popups use the top layer." : "Popups show in the page.") testId="top-layer"
 ```
@@ -8385,46 +9226,50 @@ Upstream's `bindLayer` puts an element of your own in the stack its popups share
 Upstream's `bindPersistentLayer` keeps an element usable across layers, such as a toast region or a player that stays usable while a modal popup is open, and a press in it dismisses no layer. A popup whose modality its component decides, as Task's does, makes inert only the page it wraps, so an element outside it is such a layer: it stays usable, in the accessibility tree, while Task is modal, a press on it reaches it, and Task, which closes on a press on the page it wraps, stays open. To stay above popups opened after it, the element is a `popover="manual"` that shows itself again whenever another popup opens, as upstream shows its persistent layers again: the top layer stacks popovers in the order they were shown. PlayerPage below puts a Player pinned to the bottom of the window beside a modal Task and a window-sized Queue popover, and counts each opening it hears, from Task's `onOpenChange` and the Queue's `toggle`, in `raised`; the Player hides and shows itself each time that count changes, and once as it mounts:
 
 ```contract
-component Player
-  props
+component Player:
+  props:
     id: string
     raised: number
   state playing = false
-  action toggled
-    playing = not playing
-  action raise
+  action toggled:
+    playing = !playing
+  action raise:
     hidePopover(id)
     showPopover(id)
-  task raising key=raised
+  task raising key=raised:
     change(raise)
-  view
-    row id=id testId=id popover="manual" role="region" aria-label="Player" margin=0 top="auto" left=0 right=0 bottom=0 width="100%" box-sizing="border-box" gap=8 align-items="center" padding=8 border-width=0 border-top-width=1 border-style="solid" border-color="-exact-separator" background-color="-exact-background"
+  view:
+    row id=id testId=id popover="manual" role="region" aria-label="Player" margin=0 top="auto" left=0 right=0 bottom=0 width="100%" box-sizing="border-box" gap=8 align-items="center" padding=8 border-width=0 border-top-width=1 border-style="solid" border-color="-exact-separator" background-color="-exact-background":
       text (playing ? "Playing" : "Paused") testId=`${id}-state`
       button (playing ? "Pause" : "Play") id=`${id}-play` testId=`${id}-play` press=toggled
 
-component PlayerPage
+component PlayerPage:
   state open = false
   state heard = ""
   state queued = false
   state raised = 0
-  action changed(next: bool, reason: string)
+  action changed(next: bool, reason: string):
     heard = `${heard}${next ? "open" : "closed"} ${reason};`
     open = next
-    if next
+    if next:
       raised = raised + 1
-  action queueToggled(e: ToggleEvent)
+  action queueToggled(e: ToggleEvent):
     queued = e.newState == "open"
-    if e.newState == "open"
+    if e.newState == "open":
       raised = raised + 1
-  action escaped(k: string)
-    if k == "Escape" and open and not queued
+  action escaped(k: string):
+    if k == "Escape" && open && !queued:
       changed(false, "escape-key")
-  view
-    column position="relative" height="100vh" overflow="hidden" key=escaped
-      Task(id="listen", open=open, modal="modal", onOpenChange=changed)
+  view:
+    column position="relative" height="100vh" overflow="hidden" keydown=escaped:
+      Task(id="listen", open=open, modal="modal", onOpenChange=changed):
         text heard testId="listen-heard" aria-label="Task changes"
-        button "Queue" id="queue-trigger" testId="queue-trigger" aria-haspopup="dialog" aria-expanded=queued popovertarget="queue"
-      column id="queue" testId="queue" popover="auto" role="dialog" aria-labelledby="queue-title" toggle=queueToggled margin=0 width="100%" height="100%" box-sizing="border-box" padding=16 gap=8 background-color="-exact-background"
+        button "Queue" id="queue-trigger"
+          testId="queue-trigger"
+          aria-haspopup="dialog"
+          aria-expanded=queued
+          popovertarget="queue"
+      column id="queue" testId="queue" popover="auto" role="dialog" aria-labelledby="queue-title" toggle=queueToggled margin=0 width="100%" height="100%" box-sizing="border-box" padding=16 gap=8 background-color="-exact-background":
         text "Up next" id="queue-title" role="heading" aria-level=2 font="-exact-headline"
         button "Close" testId="queue-close" popovertarget="queue" popovertargetaction="hide"
       Player(id="player", raised=raised)

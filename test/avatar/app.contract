@@ -1,57 +1,93 @@
 use Avatar, AvatarDelayed from "@k3th3r/exact-ui-sdk/avatar"
 
-component Fixture
+component Fixture:
   state lastAction = ""
   state page = "all"
-  action report(text: string)
+  action report(text: string):
     lastAction = text
-  action showPage(name: string)
+  action showPage(name: string):
     page = name
-  view
-    column testId="page-root"
-      if page == "avatar"
+  view:
+    column testId="page-root":
+      if page == "avatar":
         AvatarPage(onReport=report)
-      else if page == "avatar-delays"
+      elif page == "avatar-delays":
         AvatarDelaysPage(onReport=report)
-      else
+      else:
         button "Avatar page" testId="page-avatar" press=showPage("avatar")
-        button "Avatar page with fallback delays" testId="page-avatar-delays" press=showPage("avatar-delays")
+        button "Avatar page with fallback delays" testId="page-avatar-delays"
+          press=showPage("avatar-delays")
       text lastAction testId="last-action" role="status" aria-label="Last action"
 
-component AvatarPage
-  props
+component AvatarPage:
+  props:
     onReport: action
   state src = "assets/avatars/ada.png"
   state missing = "assets/avatars/broken.png"
   state mounts = 0
   state log: string[] = []
-  action changeImage
+  action changeImage:
     src = "assets/avatars/ada-2.png"
-  action nextImage
+  action nextImage:
     src = "assets/avatars/ada-3.png"
-  action removeImage
+  action removeImage:
     src = ""
-  action restoreImage
+  action restoreImage:
     src = "assets/avatars/ada.png"
-  action breakImage
+  action breakImage:
     src = missing
-  action remount
+  action remount:
     mounts = mounts + 1
-  action adaStatus(s: string)
+  action adaStatus(s: string):
     onReport(`ada: ${s}`)
     log = log.concat([`ada:${s}`])
-  action noted(who: string, s: string)
+  action noted(who: string, s: string):
     log = log.concat([`${who}:${s}`])
-  view
-    column gap=8 align-items="flex-start"
+  view:
+    column gap=8 align-items="flex-start":
       button "Before" testId="avatar-before"
-      row gap=8 flex-wrap="wrap"
-        for m in [mounts] key=`${m}`
-          Avatar(id="avatar-ada", src=src, alt="Ada Lovelace", fallback="AL", size="2.5rem", onStatus=adaStatus)
-        Avatar(id="avatar-grace", src=missing, alt="Grace Hopper", fallback="GH", size="2.5rem", onStatus=noted("grace"))
-        Avatar(id="avatar-alan", src="", alt="Alan Turing", fallback="AT", size="2.5rem", onStatus=noted("alan"))
-        Avatar(id="avatar-katherine", src="assets/avatars/slow.png", alt="Katherine Johnson", fallback="KJ", size="2.5rem", onStatus=noted("katherine"))
-        Avatar(id="avatar-hedy", src="assets/avatars/private.png", alt="Hedy Lamarr", fallback="HL", size="2.5rem", onStatus=noted("hedy"))
+      row gap=8 flex-wrap="wrap":
+        for m in [mounts] key=`${m}`:
+          Avatar(
+            id="avatar-ada",
+            src=src,
+            alt="Ada Lovelace",
+            fallback="AL",
+            size="2.5rem",
+            onStatus=adaStatus
+          )
+        Avatar(
+          id="avatar-grace",
+          src=missing,
+          alt="Grace Hopper",
+          fallback="GH",
+          size="2.5rem",
+          onStatus=noted("grace")
+        )
+        Avatar(
+          id="avatar-alan",
+          src="",
+          alt="Alan Turing",
+          fallback="AT",
+          size="2.5rem",
+          onStatus=noted("alan")
+        )
+        Avatar(
+          id="avatar-katherine",
+          src="assets/avatars/slow.png",
+          alt="Katherine Johnson",
+          fallback="KJ",
+          size="2.5rem",
+          onStatus=noted("katherine")
+        )
+        Avatar(
+          id="avatar-hedy",
+          src="assets/avatars/private.png",
+          alt="Hedy Lamarr",
+          fallback="HL",
+          size="2.5rem",
+          onStatus=noted("hedy")
+        )
       button "Change image" testId="avatar-change" press=changeImage
       button "Next image" testId="avatar-next" press=nextImage
       button "Remove image" testId="avatar-remove" press=removeImage
@@ -61,46 +97,141 @@ component AvatarPage
       button "After" testId="avatar-after"
       text log.join(", ") testId="avatar-log" overflow-wrap="anywhere"
 
-component AvatarDelaysPage
-  props
+component AvatarDelaysPage:
+  props:
     onReport: action
   state src = "assets/avatars/ada.png"
   state late = ""
   state card = "assets/avatars/ada.png"
   state changingDelay = 1000
-  action shortenDelay
+  action shortenDelay:
     changingDelay = 200
-  action cardSource(next: string)
+  action cardSource(next: string):
     card = next
-  action changeImage
+  action changeImage:
     src = "assets/avatars/ada-2.png"
-  action addLateImage
+  action addLateImage:
     late = "assets/avatars/ada.png"
-  action adaStatus(s: string)
+  action adaStatus(s: string):
     onReport(`ada: ${s}`)
-  view
-    column gap=8 align-items="flex-start"
+  view:
+    column gap=8 align-items="flex-start":
       button "Before" testId="delayed-before"
-      row gap=8 flex-wrap="wrap"
-        Avatar(id="delayed-ada", src=src, alt="Ada Lovelace", fallback="AL", size="2.5rem", onStatus=adaStatus)
-        Avatar(id="delayed-grace", src="assets/avatars/broken.png", alt="Grace Hopper", fallback="GH", size="2.5rem", onStatus=onReport)
-        Avatar(id="delayed-alan", src="", alt="Alan Turing", fallback="AT", size="2.5rem", onStatus=onReport)
-        AvatarDelayed(id="delayed-katherine", src="assets/avatars/slow.png", alt="Katherine Johnson", fallback="KJ", size="2.5rem", fallbackDelay=600, onStatus=onReport)
-        Avatar(id="delayed-hedy", src="assets/avatars/private.png", alt="Hedy Lamarr", fallback="HL", size="2.5rem", onStatus=onReport)
+      row gap=8 flex-wrap="wrap":
+        Avatar(
+          id="delayed-ada",
+          src=src,
+          alt="Ada Lovelace",
+          fallback="AL",
+          size="2.5rem",
+          onStatus=adaStatus
+        )
+        Avatar(
+          id="delayed-grace",
+          src="assets/avatars/broken.png",
+          alt="Grace Hopper",
+          fallback="GH",
+          size="2.5rem",
+          onStatus=onReport
+        )
+        Avatar(
+          id="delayed-alan",
+          src="",
+          alt="Alan Turing",
+          fallback="AT",
+          size="2.5rem",
+          onStatus=onReport
+        )
+        AvatarDelayed(
+          id="delayed-katherine",
+          src="assets/avatars/slow.png",
+          alt="Katherine Johnson",
+          fallback="KJ",
+          size="2.5rem",
+          fallbackDelay=600,
+          onStatus=onReport
+        )
+        Avatar(
+          id="delayed-hedy",
+          src="assets/avatars/private.png",
+          alt="Hedy Lamarr",
+          fallback="HL",
+          size="2.5rem",
+          onStatus=onReport
+        )
       button "Change image" testId="delayed-change" press=changeImage
-      row gap=8 flex-wrap="wrap"
-        AvatarDelayed(id="delay-0", src="assets/avatars/broken.png", alt="Broken at once", fallback="B0", size="2.5rem", fallbackDelay=0, onStatus=onReport)
-        AvatarDelayed(id="delay-300", src="assets/avatars/broken.png", alt="Broken after 300 ms", fallback="B3", size="2.5rem", fallbackDelay=300, onStatus=onReport)
-        AvatarDelayed(id="delay-1000", src="assets/avatars/broken.png", alt="Broken after 1000 ms", fallback="B1", size="2.5rem", fallbackDelay=1000, onStatus=onReport)
-        AvatarDelayed(id="delay-loaded", src="assets/avatars/ada.png", alt="Fast with a delay", fallback="FD", size="2.5rem", fallbackDelay=1000, onStatus=onReport)
-        AvatarDelayed(id="delay-late", src=late, alt="Late with a delay", fallback="LD", size="2.5rem", fallbackDelay=300, onStatus=onReport)
+      row gap=8 flex-wrap="wrap":
+        AvatarDelayed(
+          id="delay-0",
+          src="assets/avatars/broken.png",
+          alt="Broken at once",
+          fallback="B0",
+          size="2.5rem",
+          fallbackDelay=0,
+          onStatus=onReport
+        )
+        AvatarDelayed(
+          id="delay-300",
+          src="assets/avatars/broken.png",
+          alt="Broken after 300 ms",
+          fallback="B3",
+          size="2.5rem",
+          fallbackDelay=300,
+          onStatus=onReport
+        )
+        AvatarDelayed(
+          id="delay-1000",
+          src="assets/avatars/broken.png",
+          alt="Broken after 1000 ms",
+          fallback="B1",
+          size="2.5rem",
+          fallbackDelay=1000,
+          onStatus=onReport
+        )
+        AvatarDelayed(
+          id="delay-loaded",
+          src="assets/avatars/ada.png",
+          alt="Fast with a delay",
+          fallback="FD",
+          size="2.5rem",
+          fallbackDelay=1000,
+          onStatus=onReport
+        )
+        AvatarDelayed(
+          id="delay-late",
+          src=late,
+          alt="Late with a delay",
+          fallback="LD",
+          size="2.5rem",
+          fallbackDelay=300,
+          onStatus=onReport
+        )
       button "Add the late image" testId="delay-late-add" press=addLateImage
-      row gap=8 flex-wrap="wrap"
-        AvatarDelayed(id="delay-sources", src=card, alt="Changes with a delay", fallback="CD", size="2.5rem", fallbackDelay=600, onStatus=onReport)
-      button "Give the changing card a slow source" testId="delay-sources-slow" press=cardSource("assets/avatars/slow.png")
-      button "Break the changing card's image" testId="delay-sources-break" press=cardSource("assets/avatars/broken.png")
+      row gap=8 flex-wrap="wrap":
+        AvatarDelayed(
+          id="delay-sources",
+          src=card,
+          alt="Changes with a delay",
+          fallback="CD",
+          size="2.5rem",
+          fallbackDelay=600,
+          onStatus=onReport
+        )
+      button "Give the changing card a slow source" testId="delay-sources-slow"
+        press=cardSource("assets/avatars/slow.png")
+      button "Break the changing card's image" testId="delay-sources-break"
+        press=cardSource("assets/avatars/broken.png")
       button "Remove the changing card's source" testId="delay-sources-remove" press=cardSource("")
-      button "Give the changing card Ada's image" testId="delay-sources-ada" press=cardSource("assets/avatars/ada.png")
-      row gap=8 flex-wrap="wrap"
-        AvatarDelayed(id="delay-prop", src="", alt="Delay changed after mount", fallback="DC", size="2.5rem", fallbackDelay=changingDelay, onStatus=onReport)
+      button "Give the changing card Ada's image" testId="delay-sources-ada"
+        press=cardSource("assets/avatars/ada.png")
+      row gap=8 flex-wrap="wrap":
+        AvatarDelayed(
+          id="delay-prop",
+          src="",
+          alt="Delay changed after mount",
+          fallback="DC",
+          size="2.5rem",
+          fallbackDelay=changingDelay,
+          onStatus=onReport
+        )
       button "Shorten the changing delay to 200 ms" testId="delay-prop-shorten" press=shortenDelay

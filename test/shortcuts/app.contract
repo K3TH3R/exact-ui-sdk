@@ -1,125 +1,152 @@
 use Popover from "@k3th3r/exact-ui-sdk/popover"
 use ariaKeyshortcuts, exactShortcut, matchesShortcut, matchesShortcutWith, shortcutApple, shortcutLabel from "@k3th3r/exact-ui-sdk/shortcuts"
 
-component Fixture
+component Fixture:
   state page = "all"
-  action showPage(name: string)
+  action showPage(name: string):
     page = name
-  view
-    column testId="page-root"
-      if page == "shortcuts"
+  view:
+    column testId="page-root":
+      if page == "shortcuts":
         ShortcutsPage()
-      else if page == "shortcuts-native"
+      elif page == "shortcuts-native":
         NativePage()
-      else if page == "shortcuts-corpus"
+      elif page == "shortcuts-corpus":
         CorpusPage()
-      else if page == "shortcuts-layers"
+      elif page == "shortcuts-layers":
         LayersPage()
-      else if page == "shortcuts-typing"
+      elif page == "shortcuts-typing":
         TypingPage()
-      else if page == "shortcuts-same-chord"
+      elif page == "shortcuts-same-chord":
         SameChordPage()
-      else
+      else:
         button "Shortcuts page" testId="page-shortcuts" press=showPage("shortcuts")
-        button "Native shortcuts page" testId="page-shortcuts-native" press=showPage("shortcuts-native")
-        button "Shortcuts corpus page" testId="page-shortcuts-corpus" press=showPage("shortcuts-corpus")
-        button "Shortcut layers page" testId="page-shortcuts-layers" press=showPage("shortcuts-layers")
-        button "Shortcuts while typing page" testId="page-shortcuts-typing" press=showPage("shortcuts-typing")
-        button "Same chord page" testId="page-shortcuts-same-chord" press=showPage("shortcuts-same-chord")
+        button "Native shortcuts page" testId="page-shortcuts-native"
+          press=showPage("shortcuts-native")
+        button "Shortcuts corpus page" testId="page-shortcuts-corpus"
+          press=showPage("shortcuts-corpus")
+        button "Shortcut layers page" testId="page-shortcuts-layers"
+          press=showPage("shortcuts-layers")
+        button "Shortcuts while typing page" testId="page-shortcuts-typing"
+          press=showPage("shortcuts-typing")
+        button "Same chord page" testId="page-shortcuts-same-chord"
+          press=showPage("shortcuts-same-chord")
 
-fn plainLabel(text: string): string = text.replaceAll("\u{2066}", "").replaceAll("\u{2069}", "")
-fn labels(shortcuts: string[], apple: bool): string = shortcuts.map(s => plainLabel(shortcutLabel(s, apple))).join(" ")
-fn heardOn(e: KeyboardEvent, shortcuts: string[], apple: bool): string = shortcuts.filter(s => matchesShortcut(e, s, apple)).join(" ")
+fn plainLabel(text: string) -> string = text.replaceAll("\u{2066}", "").replaceAll("\u{2069}", "")
+fn labels(shortcuts: string[], apple: bool) -> string = shortcuts.map(s => plainLabel(shortcutLabel(s, apple))).join(" ")
+fn heardOn(e: KeyboardEvent, shortcuts: string[], apple: bool) -> string = shortcuts.filter(s => matchesShortcut(e, s, apple)).join(" ")
 
-component ShortcutsPage
+component ShortcutsPage:
   state heardApple = ""
   state heardOther = ""
   state heardKey = ""
   state heardSpelled = ""
-  action pressed(k: string, e: KeyboardEvent)
+  action pressed(k: string, e: KeyboardEvent):
     heardKey = `${e.key}|${e.code}`
     heardSpelled = `${ariaKeyshortcuts("mod+k", k == "k")} ${plainLabel(shortcutLabel("mod+k", k == "k"))} ${matchesShortcut(e, "mod+k", k == "k")}`
     heardApple = heardOn(e, ["mod+n", "mod+shift+n", "mod+k", "alt+n", "alt+1", "mod+backspace", "esc", "alt+up", "ctrl+space", "mod+/", "mod+z"], true)
     heardOther = heardOn(e, ["mod+n", "mod+shift+n", "mod+k", "mod+a", "shift+1", "mod+z", "esc", "ctrl+space"], false)
-  view
-    column gap=8 testId="shortcuts-page"
-      text labels(["mod+shift+n", "mod+n", "alt+n", "mod+backspace", "delete", "shift+enter", "esc", "ctrl+tab", "alt+up", "mod+down", "mod+left", "mod+right", "ctrl+space"], true) testId="labels-apple" overflow-wrap="anywhere"
-      text labels(["mod+n", "mod+backspace", "delete", "shift+enter", "esc", "ctrl+tab", "alt+up", "ctrl+space"], false) testId="labels-other" overflow-wrap="anywhere"
-      text [shortcutLabel("mod+n", true), shortcutLabel("mod+n", false)].join(" ") testId="labels-isolated" overflow-wrap="anywhere"
-      text [ariaKeyshortcuts("mod+backspace", true), ariaKeyshortcuts("option+esc", false), ariaKeyshortcuts("cmd+up", false), ariaKeyshortcuts("shift+space", true)].join(" ") testId="aria-examples" overflow-wrap="anywhere"
-      text [exactShortcut("mod+shift+n"), exactShortcut("cmd+k"), exactShortcut("option+esc")].join(" ") testId="exact-examples" overflow-wrap="anywhere"
-      text `${shortcutApple()} ${ariaKeyshortcuts("mod+k", shortcutApple())} ${plainLabel(shortcutLabel("mod+k", shortcutApple()))}` testId="this-platform" overflow-wrap="anywhere"
-      text [matchesShortcutWith("z", "", true, false, false, false, "mod+z", true), matchesShortcutWith("z", "", false, true, false, false, "mod+z", false), matchesShortcutWith("z", "", false, true, false, true, "mod+z", false)].map(b => `${b}`).join(" ") testId="undo-examples" overflow-wrap="anywhere"
-      text `${plainLabel(shortcutLabel("g then i", true))}|${plainLabel(shortcutLabel("g then i", false))}|${ariaKeyshortcuts("g then i", true)}|${ariaKeyshortcuts("g then i mod+i", true)}|${matchesShortcutWith("g", "KeyG", false, false, false, false, "g then i", true)}|${matchesShortcutWith("i", "KeyI", true, false, false, false, "g then i mod+i", true)}` testId="sequence-examples" overflow-wrap="anywhere"
-      input testId="shortcut-field" aria-label="Press a shortcut" value="" key=pressed
+  view:
+    column gap=8 testId="shortcuts-page":
+      text labels(["mod+shift+n", "mod+n", "alt+n", "mod+backspace", "delete", "shift+enter", "esc", "ctrl+tab", "alt+up", "mod+down", "mod+left", "mod+right", "ctrl+space"], true) testId="labels-apple"
+        overflow-wrap="anywhere"
+      text labels(["mod+n", "mod+backspace", "delete", "shift+enter", "esc", "ctrl+tab", "alt+up", "ctrl+space"], false) testId="labels-other"
+        overflow-wrap="anywhere"
+      text [shortcutLabel("mod+n", true), shortcutLabel("mod+n", false)].join(" ") testId="labels-isolated"
+        overflow-wrap="anywhere"
+      text [ariaKeyshortcuts("mod+backspace", true), ariaKeyshortcuts("option+esc", false), ariaKeyshortcuts("cmd+up", false), ariaKeyshortcuts("shift+space", true)].join(" ") testId="aria-examples"
+        overflow-wrap="anywhere"
+      text [exactShortcut("mod+shift+n"), exactShortcut("cmd+k"), exactShortcut("option+esc")].join(" ") testId="exact-examples"
+        overflow-wrap="anywhere"
+      text `${shortcutApple()} ${ariaKeyshortcuts("mod+k", shortcutApple())} ${plainLabel(shortcutLabel("mod+k", shortcutApple()))}` testId="this-platform"
+        overflow-wrap="anywhere"
+      text [matchesShortcutWith("z", "", true, false, false, false, "mod+z", true), matchesShortcutWith("z", "", false, true, false, false, "mod+z", false), matchesShortcutWith("z", "", false, true, false, true, "mod+z", false)].map(b => `${b}`).join(" ") testId="undo-examples"
+        overflow-wrap="anywhere"
+      text `${plainLabel(shortcutLabel("g then i", true))}|${plainLabel(shortcutLabel("g then i", false))}|${ariaKeyshortcuts("g then i", true)}|${ariaKeyshortcuts("g then i mod+i", true)}|${matchesShortcutWith("g", "KeyG", false, false, false, false, "g then i", true)}|${matchesShortcutWith("i", "KeyI", true, false, false, false, "g then i mod+i", true)}` testId="sequence-examples"
+        overflow-wrap="anywhere"
+      input testId="shortcut-field" aria-label="Press a shortcut" value="" keydown=pressed
       text heardKey testId="heard-key" overflow-wrap="anywhere"
       text heardApple testId="heard-apple" overflow-wrap="anywhere"
       text heardOther testId="heard-other" overflow-wrap="anywhere"
       text heardSpelled testId="heard-spelled" overflow-wrap="anywhere"
 
-component NativePage
+component NativePage:
   state chord = ""
   state shown = true
   state presses = 0
-  action ran
+  action ran:
     presses = presses + 1
-  action give
+  action give:
     chord = "mod+k"
-  action change
+  action change:
     chord = "mod+j"
-  action drop
+  action drop:
     chord = ""
-  action toggle
-    shown = not shown
-  view
-    column gap=8 testId="native-page"
-      row gap=8 flex-wrap="wrap"
+  action toggle:
+    shown = !shown
+  view:
+    column gap=8 testId="native-page":
+      row gap=8 flex-wrap="wrap":
         button "Give mod+k" testId="give-chord" press=give
         button "Change to mod+j" testId="change-chord" press=change
         button "Drop the chord" testId="drop-chord" press=drop
         button "Show or hide the trigger" testId="toggle-trigger" press=toggle
-      if shown
+      if shown:
         button "Search" testId="search-trigger" aria-keyshortcuts=exactShortcut(chord) press=ran
       text `${presses}` testId="search-presses"
       text formatShortcut(exactShortcut("mod+shift+o")) testId="exact-cap" overflow-wrap="anywhere"
       input testId="native-field" aria-label="Somewhere to type" value=""
 
-component LayersPage
+component LayersPage:
   state onPage = 0
   state inPopover = 0
   state inOuter = 0
   state aboveOuter = 0
   state inInner = 0
-  action ranPage
+  action ranPage:
     onPage = onPage + 1
-  action ranPopover
+  action ranPopover:
     inPopover = inPopover + 1
-  action ranOuter
+  action ranOuter:
     inOuter = inOuter + 1
-  action ranAbove
+  action ranAbove:
     aboveOuter = aboveOuter + 1
-  action ranInner
+  action ranInner:
     inInner = inInner + 1
-  view
-    column gap=8 testId="layers-page"
-      button "Search the page" testId="layers-page-trigger" aria-keyshortcuts="Control+K" press=ranPage
+  view:
+    column gap=8 testId="layers-page":
+      button "Search the page" testId="layers-page-trigger"
+        aria-keyshortcuts="Control+K"
+        press=ranPage
       button "Open the popover" testId="layers-open-popover" popovertarget="layers-popover"
-      button "Open the dialog" testId="layers-open-outer" commandfor="layers-outer" command="show-modal"
+      button "Open the dialog" testId="layers-open-outer"
+        commandfor="layers-outer"
+        command="show-modal"
       text `${onPage} ${inPopover} ${inOuter} ${aboveOuter} ${inInner}` testId="layers-counts"
-      column id="layers-popover" testId="layers-popover" popover="auto" aria-label="Page popover" padding=12
-        button "Popover action" testId="layers-popover-trigger" aria-keyshortcuts="Control+P" press=ranPopover
-      dialog id="layers-outer" testId="layers-outer" aria-label="Outer dialog"
-        column gap=8 padding=12
-          button "Dialog action" testId="layers-outer-trigger" aria-keyshortcuts="Control+J" press=ranOuter
+      column id="layers-popover" testId="layers-popover" popover="auto" aria-label="Page popover" padding=12:
+        button "Popover action" testId="layers-popover-trigger"
+          aria-keyshortcuts="Control+P"
+          press=ranPopover
+      dialog id="layers-outer" testId="layers-outer" aria-label="Outer dialog":
+        column gap=8 padding=12:
+          button "Dialog action" testId="layers-outer-trigger"
+            aria-keyshortcuts="Control+J"
+            press=ranOuter
           button "Open the dialog's popover" testId="layers-open-above" popovertarget="layers-above"
-          button "Open the inner dialog" testId="layers-open-inner" commandfor="layers-inner" command="show-modal"
-          column id="layers-above" testId="layers-above" popover="auto" aria-label="Dialog popover" padding=12
-            button "Dialog popover action" testId="layers-above-trigger" aria-keyshortcuts="Control+O" press=ranAbove
-          dialog id="layers-inner" testId="layers-inner" aria-label="Inner dialog"
-            column gap=8 padding=12
-              button "Inner action" testId="layers-inner-trigger" aria-keyshortcuts="Control+L" press=ranInner
+          button "Open the inner dialog" testId="layers-open-inner"
+            commandfor="layers-inner"
+            command="show-modal"
+          column id="layers-above" testId="layers-above" popover="auto" aria-label="Dialog popover" padding=12:
+            button "Dialog popover action" testId="layers-above-trigger"
+              aria-keyshortcuts="Control+O"
+              press=ranAbove
+          dialog id="layers-inner" testId="layers-inner" aria-label="Inner dialog":
+            column gap=8 padding=12:
+              button "Inner action" testId="layers-inner-trigger"
+                aria-keyshortcuts="Control+L"
+                press=ranInner
 
-component TypingPage
+component TypingPage:
   state find = 0
   state palette = 0
   state slash = 0
@@ -127,25 +154,27 @@ component TypingPage
   state altN = 0
   state escape = 0
   state agreed = false
-  action ranFind
+  action ranFind:
     find = find + 1
-  action ranPalette
+  action ranPalette:
     palette = palette + 1
-  action ranSlash
+  action ranSlash:
     slash = slash + 1
-  action ranShiftG
+  action ranShiftG:
     shiftG = shiftG + 1
-  action ranAltN
+  action ranAltN:
     altN = altN + 1
-  action ranEscape
+  action ranEscape:
     escape = escape + 1
-  action agree(checked: bool)
+  action agree(checked: bool):
     agreed = checked
-  view
-    column gap=8 testId="typing-page"
-      row gap=8 flex-wrap="wrap"
+  view:
+    column gap=8 testId="typing-page":
+      row gap=8 flex-wrap="wrap":
         button "Find" testId="typing-find" aria-keyshortcuts="Control+K" press=ranFind
-        button "Palette" testId="typing-palette" aria-keyshortcuts="Control+Shift+P" press=ranPalette
+        button "Palette" testId="typing-palette"
+          aria-keyshortcuts="Control+Shift+P"
+          press=ranPalette
         button "Search" testId="typing-slash" aria-keyshortcuts="/" press=ranSlash
         button "Go" testId="typing-shift-g" aria-keyshortcuts="Shift+G" press=ranShiftG
         button "New" testId="typing-alt-n" aria-keyshortcuts="Alt+N" press=ranAltN
@@ -154,50 +183,82 @@ component TypingPage
       input type="search" testId="typing-search" aria-label="Search text" value=""
       textarea testId="typing-area" aria-label="Notes" value=""
       textarea markup="markdown" testId="typing-editable" aria-label="Formatted notes" value=""
-      row gap=8 align-items="center"
-        input type="checkbox" id="typing-check" testId="typing-check" checked=agreed change=agree aria-label="Agree"
+      row gap=8 align-items="center":
+        input type="checkbox"
+          id="typing-check"
+          testId="typing-check"
+          checked=agreed
+          change=agree
+          aria-label="Agree"
       button "Somewhere else" testId="typing-button"
       text `${find} ${palette} ${slash} ${shiftG} ${altN} ${escape}` testId="typing-counts"
 
-component SameChordPage
+component SameChordPage:
   state bothPage = 0
   state bothPopover = 0
   state recipePage = 0
   state recipePopover = 0
   state recipeOpen = false
-  action ranBothPage
+  action ranBothPage:
     bothPage = bothPage + 1
-  action ranBothPopover
+  action ranBothPopover:
     bothPopover = bothPopover + 1
-  action ranRecipePage
+  action ranRecipePage:
     recipePage = recipePage + 1
-  action ranRecipePopover
+  action ranRecipePopover:
     recipePopover = recipePopover + 1
-  action recipeOpened(open: bool)
+  action recipeOpened(open: bool):
     recipeOpen = open
-  view
-    column gap=8 testId="same-chord-page"
-      button "Search the page" testId="same-both-page" aria-keyshortcuts="Control+K" press=ranBothPage
+  view:
+    column gap=8 testId="same-chord-page":
+      button "Search the page" testId="same-both-page"
+        aria-keyshortcuts="Control+K"
+        press=ranBothPage
       button "Open the popover" testId="same-both-open" popovertarget="same-both-popover"
-      column id="same-both-popover" testId="same-both-popover" popover="auto" aria-label="Popover with the page's chord" padding=12
-        button "Search the popover" testId="same-both-action" aria-keyshortcuts="Control+K" press=ranBothPopover
-      button "Find on the page" testId="same-recipe-page" aria-keyshortcuts=(recipeOpen ? "" : exactShortcut("mod+j")) press=ranRecipePage
-      Popover(id="same-recipe", label="Find", title="Find in the popover", description="", side="bottom", align="start", sideOffset=8, initialFocus="same-recipe-action", disabled=false, onOpenChange=recipeOpened)
-        button "Find in the popover" id="same-recipe-action" testId="same-recipe-action" aria-keyshortcuts=exactShortcut("mod+j") press=ranRecipePopover
+      column id="same-both-popover" testId="same-both-popover" popover="auto" aria-label="Popover with the page's chord" padding=12:
+        button "Search the popover" testId="same-both-action"
+          aria-keyshortcuts="Control+K"
+          press=ranBothPopover
+      button "Find on the page" testId="same-recipe-page"
+        aria-keyshortcuts=(recipeOpen ? "" : exactShortcut("mod+j"))
+        press=ranRecipePage
+      Popover(
+        id="same-recipe",
+        label="Find",
+        title="Find in the popover",
+        description="",
+        side="bottom",
+        align="start",
+        sideOffset=8,
+        initialFocus="same-recipe-action",
+        disabled=false,
+        onOpenChange=recipeOpened
+      ):
+        button "Find in the popover" id="same-recipe-action"
+          testId="same-recipe-action"
+          aria-keyshortcuts=exactShortcut("mod+j")
+          press=ranRecipePopover
       text `${bothPage} ${bothPopover} ${recipePage} ${recipePopover}` testId="same-chord-counts"
 
-fn yes(b: bool): string = b ? "1" : "0"
-fn field(f: string[], at: number): string = match f.at(at) { case some(v) => v, case none => "" }
-fn corpusAnswer(f: string[], shortcut: string, apple: bool): string = `${ariaKeyshortcuts(shortcut, apple)}\u{1f}${shortcutLabel(shortcut, apple)}\u{1f}${yes(matchesShortcutWith(field(f, 2), field(f, 3), field(f, 4) == "1", field(f, 5) == "1", field(f, 6) == "1", field(f, 7) == "1", shortcut, apple))}`
-fn corpusFields(f: string[]): string = corpusAnswer(f, field(f, 0), field(f, 1) == "1")
-fn corpusRow(line: string): string = corpusFields(line.split("\u{1f}"))
+fn yes(b: bool) -> string = b ? "1" : "0"
+fn field(f: string[], at: number) -> string = match f.at(at) { case some(v) => v, case none => "" }
+fn corpusAnswer(f: string[], shortcut: string, apple: bool) -> string = `${ariaKeyshortcuts(shortcut, apple)}\u{1f}${shortcutLabel(shortcut, apple)}\u{1f}${yes(matchesShortcutWith(field(f, 2), field(f, 3), field(f, 4) == "1", field(f, 5) == "1", field(f, 6) == "1", field(f, 7) == "1", shortcut, apple))}`
+fn corpusFields(f: string[]) -> string = corpusAnswer(f, field(f, 0), field(f, 1) == "1")
+fn corpusRow(line: string) -> string = corpusFields(line.split("\u{1f}"))
 
-component CorpusPage
+component CorpusPage:
   state corpus = ""
-  action feed(text: string)
+  action feed(text: string):
     corpus = text
-  view
-    column gap=4
-      textarea id="shortcuts-corpus" testId="shortcuts-corpus" aria-label="Shortcuts corpus" value=corpus input=feed width="100%" min-width=0 box-sizing="border-box"
-      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i
+  view:
+    column gap=4:
+      textarea id="shortcuts-corpus"
+        testId="shortcuts-corpus"
+        aria-label="Shortcuts corpus"
+        value=corpus
+        input=feed
+        width="100%"
+        min-width=0
+        box-sizing="border-box"
+      for line, i in (corpus == "" ? [] : corpus.split("\u{1c}")) key=i:
         text corpusRow(line) testId=`shortcuts-corpus-${i}`

@@ -1,44 +1,52 @@
 use DateParts, addDays, addMonths, addYears, clampDate, dateParts, daysBetween, daysInMonth, endOfMonth, endOfWeek, firstDayOfWeek, isISODate, isSameMonth, isoDate, monthGrid, startOfMonth, startOfWeek, toISODate, weekday from "@k3th3r/exact-ui-sdk/date"
 
-shape ClockState
-  epochAtZero: number
-  utcOffset: number
+type ClockState = {
+  epochAtZero: number,
+  utcOffset: number,
+}
 
-component Fixture
+component Fixture:
   state lastAction = ""
   state page = "all"
-  action showPage(name: string)
+  action showPage(name: string):
     page = name
-  view
-    column testId="page-root"
-      if page == "date"
+  view:
+    column testId="page-root":
+      if page == "date":
         DatePage()
-      else
+      else:
         button "Date page" testId="page-date" press=showPage("date")
       text lastAction testId="last-action" role="status" aria-label="Last action"
 
-fn shownNumber(n: option<number>): string = match n { case some(v) => `${v}`, case none => "none" }
-fn shownParts(p: option<DateParts>): string = match p { case some(v) => `${v.year}/${v.month}/${v.day}`, case none => "none" }
-fn shownWeek(g: string[][], i: number): string = match g.at(i) { case some(w) => w.join(","), case none => "none" }
-fn shownCell(g: string[][], i: number, j: number): string = match g.at(i) { case some(w) => match w.at(j) { case some(d) => d, case none => "none" }, case none => "none" }
+fn shownNumber(n: number?) -> string = match n { case some(v) => `${v}`, case none => "none" }
+fn shownParts(p: DateParts?) -> string = match p { case some(v) => `${v.year}/${v.month}/${v.day}`, case none => "none" }
+fn shownWeek(g: string[][], i: number) -> string = match g.at(i) { case some(w) => w.join(","), case none => "none" }
+fn shownCell(g: string[][], i: number, j: number) -> string = match g.at(i) { case some(w) => match w.at(j) { case some(d) => d, case none => "none" }, case none => "none" }
 
-component DatePage
+component DatePage:
   resource time = exactTime() as shape ClockState
-  action german
+  action german:
     setLocale("de")
-  action system
+  action system:
     setLocale("")
-  action british
+  action british:
     setLocale("en-GB")
   state weekCorpus = ""
-  action weekEdited(value: string)
+  action weekEdited(value: string):
     weekCorpus = value
-  view
-    column gap=4 align-items="flex-start"
+  view:
+    column gap=4 align-items="flex-start":
       button "Deutsch" testId="date-german" press=german
       button "System language" testId="date-system" press=system
       button "British English" testId="date-british" press=british
-      textarea id="week-corpus" testId="week-corpus" aria-label="First-day corpus" value=weekCorpus input=weekEdited width="100%" min-width=0 box-sizing="border-box"
+      textarea id="week-corpus"
+        testId="week-corpus"
+        aria-label="First-day corpus"
+        value=weekCorpus
+        input=weekEdited
+        width="100%"
+        min-width=0
+        box-sizing="border-box"
       text weekCorpus.split("\n").map(t => `${firstDayOfWeek(t)}`).join("") testId="week-answers"
       text `${isISODate("2026-10-16")} ${isISODate("2028-02-29")} ${isISODate("2026-02-29")} ${isISODate("2026-13-01")} ${isISODate("2026-1-16")} ${isISODate("2026-10-16T00:00")} ${isISODate("")} ${isISODate("October 16")}` testId="date-iso"
       text `${shownParts(dateParts("2026-10-16"))} ${isoDate(2026, 10, 16)} ${isoDate(33, 1, 5)} [${isoDate(2026, 2, 30)}] ${shownParts(dateParts("2026-02-30"))}` testId="date-parts"
