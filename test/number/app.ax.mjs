@@ -143,6 +143,12 @@ export default [
     },
   },
   {
+    name: 'Number parseNumberText refuses a group separator where the locale does not group digits, and isPartialNumber accepts a short last group while typing',
+    async run(s) {
+      s.equal(await inLocale(s, 'en', ['number-parse-grouping']), ['null null 1234 true false'], 'parseNumberText of 1,5, 1,23, 1,234 and isPartialNumber of 1,2 and 1,2345 in English');
+    },
+  },
+  {
     name: 'Number wrap keeps a value in a loop, as an angle or a carousel index',
     async run(s) {
       s.equal(await inLocale(s, 'en', ['number-wrap']), ['10 350 0 2 2'], 'wrap of 370, -10 and 360 into 0 to 360, 7 into 0 to 5 and 3 into 2 to 2');

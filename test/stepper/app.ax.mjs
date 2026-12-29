@@ -255,6 +255,22 @@ export default [
     },
   },
   {
+    name: 'Stepper moves focus to the current step trigger when a focused field leaves with its panel, and leaves focus alone when outside',
+    async run({ tap, focus, keyAtFocus, press, focusedId, visible, equal }) {
+      await tap('page-stepper-focus-recovery');
+      await focus('recovery-note');
+      await keyAtFocus('Enter');
+      equal(await visible('recovery-shipping-text'), true, 'submitting the field advances to Shipping');
+      equal(await focusedId(), trigger('shipping'), 'focus moves to the new current step trigger when the focused field leaves with its panel');
+      await tap('stepper-back');
+      await tap('page-stepper-focus-recovery');
+      await focus('recovery-outside');
+      await press('button', 'Outside advance', EXACT);
+      equal(await visible('recovery-shipping-text'), true, 'Outside advance moves to Shipping');
+      equal(await focusedId(), 'recovery-outside', 'focus stays on Outside advance when the leaving panel did not hold focus');
+    },
+  },
+  {
     name: 'Stepper has zero accessibility findings across horizontal, vertical, RTL, non-linear, and keepMounted configurations',
     async run({ tap, findings, equal }) {
       for (const page of ['page-stepper', 'page-stepper-vertical', 'page-stepper-free', 'page-stepper-rtl', 'page-stepper-keep-mounted']) {

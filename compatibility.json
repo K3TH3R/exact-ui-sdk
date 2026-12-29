@@ -1,5 +1,5 @@
 {
-  "upstream": "2a56517229e010de193ccfef3430bd0f41fe78da",
+  "upstream": "15e4f4b19f7c0f1efaa51ce092f0d967758267c9",
   "exact": "83a3c4f89a4629112ce03d86db538dfdd53f6eab",
   "components": {
     "accordion": {
@@ -2167,7 +2167,9 @@
           "agent act behind a closed tab or section › two controls on one row count as one of a closed place's three rows": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
           "agent act behind a closed tab or section › a long list of what left the page stops at ten and counts the rest": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
           "agent rows › a row holding many components reads only as much of its text as it keeps": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
-          "agent act › setOpen by label on a Button with a tooltip opens the tooltip": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK"
+          "agent act › setOpen by label on a Button with a tooltip opens the tooltip": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "agent rows › a press with nothing but text from a button's row is refused, and names the button's ref": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent rows › a press by row text behind a closed tab opens it, and is refused with the button's ref": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
         },
         "packages/core/test/button.test.ts": {
           "button › debug logs the pending and error changes a press makes": "inapplicable: tests the JavaScript debug logging option",
@@ -4843,6 +4845,14 @@
         },
         "packages/core/test/controlled-chain-toggles.test.ts": {
           "a controlled checkbox toggled twice in one tick asks to check, then to uncheck": "inapplicable: tests upstream's JavaScript same-tick controlled-change batching (createChange latest), which belongs to its imperative JS runtime"
+        },
+        "packages/core/test/agent-modal-opening.test.ts": {
+          "a step after one that opens a modal waits until it's drawn and the page behind it is inert": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a step after one that opens a modal that never draws doesn't run": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a modal the agent can't see that never draws isn't named": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/author-tabindex.test.ts": {
+          "a checkbox rendered as a custom element leaves the tab order when the author asks": "gap: custom rendering"
         }
       },
       "tests": [
@@ -9599,6 +9609,11 @@
         },
         "packages/core/test/field-closed.test.ts": {
           "a field doesn't reach the controls inside a bound dialog": "inapplicable: tests upstream's JavaScript DOM/popover/sheet/renderer layer, which belongs to its own runtime"
+        },
+        "packages/core/test/stepper-agent-confirm.test.ts": {
+          "a dialog's press on Next that leaves a marked step needs a person": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a dialog's press on Back or on a step that enters or leaves a marked step needs a person": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a dialog's press on Next between unmarked steps runs": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
         }
       },
       "tests": [
@@ -10749,7 +10764,8 @@
           "state and forms › a required empty field blocks the form": "gap: fields around controls other than text inputs",
           "state and forms › the mouse wheel steps a focused field when turned on": "unrelated: uses 'field' for the control's own input",
           "state and forms › a controlled field follows its value": "unrelated: uses 'field' for the control's own input",
-          "web.css › a field without step buttons fills its group, and one with them stays a stepper": "unrelated: a case of number-input, which uses field only as a supporting fixture"
+          "web.css › a field without step buttons fills its group, and one with them stays a stepper": "unrelated: a case of number-input, which uses field only as a supporting fixture",
+          "keyboard › the focused field shows its value without group separators": "unrelated: uses 'field' for the control's own input"
         },
         "tests/specs/password-input.a11y.spec.ts": {
           "the field is named by its label, and the toggle by its aria-label": "gap: fields around controls other than text inputs"
@@ -16438,7 +16454,7 @@
               "Number input ArrowDown at the minimum of Quantity keeps 1",
               "Number input Decrease quantity at the minimum is disabled, and Increase quantity is not",
               "Number input End and Home go to the maximum and the minimum of Quantity",
-              "Number input three ArrowUps keep the cents of Amount exact, $1,234.53",
+              "Number input three ArrowUps keep the cents of Amount exact, $1234.53 while focused",
               "Number input Alt with ArrowUp and ArrowDown steps Width by the small step",
               "Number input in German writes Amount as 1.234,50 $ and reads 2.000,25 typed into it",
               "Number input with the wheel turned on steps a focused Quantity up and down, and commits as focus leaves",
@@ -16468,7 +16484,7 @@
               "Number input ArrowDown at the minimum of Quantity keeps 1",
               "Number input Decrease quantity at the minimum is disabled, and Increase quantity is not",
               "Number input End and Home go to the maximum and the minimum of Quantity",
-              "Number input three ArrowUps keep the cents of Amount exact, $1,234.53",
+              "Number input three ArrowUps keep the cents of Amount exact, $1234.53 while focused",
               "Number input Alt with ArrowUp and ArrowDown steps Width by the small step",
               "Number input in German writes Amount as 1.234,50 $ and reads 2.000,25 typed into it",
               "Number input with the wheel turned on steps a focused Quantity up and down, and commits as focus leaves",
@@ -16498,7 +16514,7 @@
               "Number input ArrowDown at the minimum of Quantity keeps 1",
               "Number input Decrease quantity at the minimum is disabled, and Increase quantity is not",
               "Number input End and Home go to the maximum and the minimum of Quantity",
-              "Number input three ArrowUps keep the cents of Amount exact, $1,234.53",
+              "Number input three ArrowUps keep the cents of Amount exact, $1234.53 while focused",
               "Number input Alt with ArrowUp and ArrowDown steps Width by the small step",
               "Number input in German writes Amount as 1.234,50 $ and reads 2.000,25 typed into it",
               "Number input with the wheel turned on steps a focused Quantity up and down, and commits as focus leaves",
@@ -16528,7 +16544,7 @@
               "Number input ArrowDown at the minimum of Quantity keeps 1",
               "Number input Decrease quantity at the minimum is disabled, and Increase quantity is not",
               "Number input End and Home go to the maximum and the minimum of Quantity",
-              "Number input three ArrowUps keep the cents of Amount exact, $1,234.53",
+              "Number input three ArrowUps keep the cents of Amount exact, $1234.53 while focused",
               "Number input Alt with ArrowUp and ArrowDown steps Width by the small step",
               "Number input in German writes Amount as 1.234,50 $ and reads 2.000,25 typed into it",
               "Number input with the wheel turned on steps a focused Quantity up and down, and commits as focus leaves",
@@ -16558,7 +16574,7 @@
               "Number input ArrowDown at the minimum of Quantity keeps 1",
               "Number input Decrease quantity at the minimum is disabled, and Increase quantity is not",
               "Number input End and Home go to the maximum and the minimum of Quantity",
-              "Number input three ArrowUps keep the cents of Amount exact, $1,234.53",
+              "Number input three ArrowUps keep the cents of Amount exact, $1234.53 while focused",
               "Number input Alt with ArrowUp and ArrowDown steps Width by the small step",
               "Number input in German writes Amount as 1.234,50 $ and reads 2.000,25 typed into it",
               "Number input with the wheel turned on steps a focused Quantity up and down, and commits as focus leaves",
@@ -16729,7 +16745,7 @@
             "Number input ArrowDown at the minimum of Quantity keeps 1"
           ],
           "keyboard › steps keep cents exact": [
-            "Number input three ArrowUps keep the cents of Amount exact, $1,234.53"
+            "Number input three ArrowUps keep the cents of Amount exact, $1234.53 while focused"
           ],
           "keyboard › the buttons aren't in the tab order": [
             "Number input Tab from Before reaches Quantity, then Amount, passing over the step buttons and the scrub area"
@@ -16832,7 +16848,13 @@
           "state and forms › reads and writes the locale's format": [
             "Number input in German writes Amount as 1.234,50 $ and reads 2.000,25 typed into it"
           ],
-          "web.css › a field without step buttons fills its group, and one with them stays a stepper": "inapplicable: tests upstream's JavaScript primitive DOM lifecycle or browser adapter details not modeled in the Contract component"
+          "web.css › a field without step buttons fills its group, and one with them stays a stepper": "inapplicable: tests upstream's JavaScript primitive DOM lifecycle or browser adapter details not modeled in the Contract component",
+          "keyboard › the focused field shows its value without group separators": [
+            "Number input focused field shows its value without group separators and restores them on blur"
+          ],
+          "typing › a comma where English doesn't group goes back to the value": [
+            "Number input a comma where English does not group goes back to the value on blur"
+          ]
         },
         "tests/specs/number-input.sr.spec.ts": {
           "announcements while moving to a number input with a keyboard": {
@@ -16913,6 +16935,25 @@
         },
         "packages/core/test/field-selects.test.ts": {
           "number input parts skip what they don't show › no part misses a change": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation"
+        },
+        "packages/core/test/number-input-grouping.test.ts": {
+          "a focused field shows its value without group separators": [
+            "Number input focused field shows its value without group separators and restores them on blur"
+          ],
+          "a focused field keeps the locale's decimal separator": [
+            "Number input focused field shows its value without group separators and restores them on blur"
+          ],
+          "the caret stays at the same digit when the separators go": "inapplicable: tests upstream's JavaScript input.setRangeText caret preservation helper on focusin",
+          "a selection made before focus lands still covers the value": "inapplicable: tests upstream's JavaScript input.setRangeText selection preservation helper on focusin",
+          "a digit typed after a grouped value makes a larger number": [
+            "Number input focused field shows its value without group separators and restores them on blur"
+          ],
+          "a step while focused shows the value without group separators": [
+            "Number input three ArrowUps keep the cents of Amount exact, $1234.53 while focused"
+          ],
+          "a comma where English doesn't group goes back to the value": [
+            "Number input a comma where English does not group goes back to the value on blur"
+          ]
         }
       },
       "tests": [
@@ -16922,7 +16963,7 @@
         "Number input Shift with ArrowUp steps Quantity by the large step, to 11",
         "Number input End and Home go to the maximum and the minimum of Quantity",
         "Number input ArrowDown at the minimum of Quantity keeps 1",
-        "Number input three ArrowUps keep the cents of Amount exact, $1,234.53",
+        "Number input three ArrowUps keep the cents of Amount exact, $1234.53 while focused",
         "Number input Tab from Before reaches Quantity, then Amount, passing over the step buttons and the scrub area",
         "Number input typing 42 into Quantity reports quantity:42 at once, and commits nothing until Enter",
         "Number input a typed 150 in Quantity is lowered to 99 when focus leaves",
@@ -17013,7 +17054,9 @@
         "Number input with a built-in drag handle starts a drag after its caller resets the value from that value, not the dropped text",
         "WebKit: number input steps on ArrowUp and a press, refuses a letter, and formats what is typed as focus leaves",
         "Server markup of NumberInput shows each value formatted, a decrement at the minimum disabled, and has the roles and states of the browser's build",
-        "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works"
+        "Server forms page served by render.mjs --serve: the browser takes it over keeping every element and the markup's roles, tab stops and states, and each field and control then works",
+        "Number input focused field shows its value without group separators and restores them on blur",
+        "Number input a comma where English does not group goes back to the value on blur"
       ],
       "include": [
         "tests/docs/number-input.spec.ts: every number-input example works in react",
@@ -19830,7 +19873,8 @@
           "combobox › the content's --available-height is the room the sheet has, so a popover's max-height fits it": "gap: sheet presentation",
           "autocomplete › the content's --available-height is the room the sheet has, so a popover's max-height fits it": "gap: sheet presentation",
           "web.css › a sheet's background reaches past its bottom edge, so a drag past its largest snap point shows no gap": "inapplicable: tests upstream's optional web.css stylesheet, which Exact Contract does not ship",
-          "web.css › a popup inside a styled table header keeps its own text styles": "inapplicable: tests upstream's optional web.css stylesheet and CSS hit-target rules, which Contract components do not ship"
+          "web.css › a popup inside a styled table header keeps its own text styles": "inapplicable: tests upstream's optional web.css stylesheet and CSS hit-target rules, which Contract components do not ship",
+          "popover on an iPhone › a native checkbox or radio in the sheet takes the first tap": "gap: sheet presentation"
         },
         "tests/specs/reopen.counts.spec.ts": {
           "frames to reopen a popup › a popover settles in the frame it reopens (n=10)": "inapplicable: counts the JavaScript primitive's renders, restyles or subscriptions, which belong to its own implementation",
@@ -19939,6 +19983,11 @@
         },
         "packages/core/test/shadow-root-styles.test.ts": {
           "a popover's content in a shadow root gets the hidden rule and the popover reset there": "gap: rendering into a container or in place"
+        },
+        "packages/core/test/agent-modal-opening.test.ts": {
+          "a step after one that opens a modal waits until it's drawn and the page behind it is inert": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a step after one that opens a modal that never draws doesn't run": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a modal the agent can't see that never draws isn't named": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
         }
       },
       "include": [
@@ -24921,7 +24970,8 @@
           "an agent lists a component with display: contents when a child shows, and not when none does": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
           "an agent can't change a component with display: contents whose children are inert": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
           "an agent can't change a component with display: contents whose controls are inert: Contents slider, inert beside text": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
-          "an agent can't change a component with display: contents whose controls are inert: Contents slider, inert in a wrapper": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK"
+          "an agent can't change a component with display: contents whose controls are inert: Contents slider, inert in a wrapper": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "an agent can't change a component with display: contents whose controls are inert: Contents slider, inert beside its value": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
         },
         "tests/specs/web-lifecycle.spec.ts": {
           "a label built on a native label names and reaches the control inside a slider, number input or checkbox group": "inapplicable: tests upstream's JavaScript DOM binding, adapter attribute forwarding, or browser lifecycle internals rather than Contract component behavior"
@@ -24931,6 +24981,10 @@
         },
         "packages/core/test/controlled-chain-steps.test.ts": {
           "a controlled slider adjusted by a screen reader commits what it asked for": "inapplicable: tests upstream's JavaScript same-tick controlled-change batching (createChange latest), which belongs to its imperative JS runtime"
+        },
+        "packages/core/test/agent-inert-value.test.ts": {
+          "an agent can't change a slider with display: contents whose controls are inert beside its value": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "an agent changes a slider with display: contents whose controls take input": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
         }
       },
       "tests": [
@@ -25016,7 +25070,10 @@
         "packages/core/test/stepper-agent-confirm.test.ts": {
           "leaving a marked first step that's current by default needs a person": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
           "allow sees the marked first step a change leaves": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
-          "leaving a marked step that stands in for a controlled one that left needs a person": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+          "leaving a marked step that stands in for a controlled one that left needs a person": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a dialog's press on Next that leaves a marked step needs a person": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a dialog's press on Back or on a step that enters or leaves a marked step needs a person": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "a dialog's press on Next between unmarked steps runs": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
         },
         "packages/core/test/stepper.test.ts": {
           "stepper › the list is a list of steps, horizontal by default": {
@@ -25202,6 +25259,14 @@
           "a step that left a stepper with no triggers no longer counts": "inapplicable: tests upstream's JavaScript DOM/popover/sheet/renderer layer, which belongs to its own runtime",
           "steps of a render that was thrown away are gone once a step binds": "inapplicable: tests upstream's JavaScript DOM/popover/sheet/renderer layer, which belongs to its own runtime",
           "a stepper whose steps all left has no next step": "inapplicable: tests upstream's JavaScript DOM/popover/sheet/renderer layer, which belongs to its own runtime"
+        },
+        "packages/core/test/stepper-focus-recovery.test.ts": {
+          "a field whose panel leaves with its step hands focus to the new current step": [
+            "Stepper moves focus to the current step trigger when a focused field leaves with its panel, and leaves focus alone when outside"
+          ],
+          "a panel that leaves without focus inside leaves focus where it is": [
+            "Stepper moves focus to the current step trigger when a focused field leaves with its panel, and leaves focus alone when outside"
+          ]
         }
       },
       "tests": [
@@ -25222,7 +25287,8 @@
         "Stepper has zero accessibility findings across horizontal, vertical, RTL, non-linear, and keepMounted configurations",
         "Stepper has zero layout findings at the largest text size in horizontal and vertical layouts",
         "WebKit: Stepper moves focus with arrows, focuses clicked reachable steps, activates via Enter/Space, ignores unreachable steps, and advances via Next/Back",
-        "WebKit: Stepper RTL reverses horizontal arrows and keepMounted preserves typed input across step switches"
+        "WebKit: Stepper RTL reverses horizontal arrows and keepMounted preserves typed input across step switches",
+        "Stepper moves focus to the current step trigger when a focused field leaves with its panel, and leaves focus alone when outside"
       ]
     },
     "switch": {
@@ -25615,7 +25681,8 @@
           "agent act behind a closed tab or section › a listing of the whole page shows three rows of each closed place and counts the rest, and text finds them all": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
           "agent act behind a closed tab or section › a listing of one kind shows every row of a closed place": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
           "agent act behind a closed tab or section › two controls on one row count as one of a closed place's three rows": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
-          "agent act behind a closed tab or section › a long list of what left the page stops at ten and counts the rest": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+          "agent act behind a closed tab or section › a long list of what left the page stops at ten and counts the rest": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "agent rows › a press by row text behind a closed tab opens it, and is refused with the button's ref": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
         },
         "packages/core/test/alignment.test.ts": {
           "controllers › expose only the component's methods": "gap: a controller"
@@ -25667,7 +25734,12 @@
           "the indicator keeps its box while an ancestor hides the list": "gap: an indicator"
         },
         "packages/core/test/tabs-links.test.ts": {
-          "a tab rendered as a link drops the button type once it binds, and a button keeps it": "gap: tabs rendered as links"
+          "a tab rendered as a link drops the button type once it binds, and a button keeps it": "gap: tabs rendered as links",
+          "an agent's change to a link tab follows the link, as an arrow key does": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "an agent's change follows a link tab when no tab is selected yet": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "an agent's change to a link tab that the page refuses doesn't follow the link": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "an agent's change to a link tab reports one change before it follows the link": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "an agent's change doesn't follow a link tab that is inert or hidden": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
         },
         "packages/core/test/tabs-streamed-default.test.ts": {
           "a default tab the server streamed in keeps the selection until it hydrates": "inapplicable: tests the JavaScript primitive binding to markup a server streamed in before it, where Exact's app takes over the markup its own server rendered",
@@ -26105,6 +26177,11 @@
         "tests/specs/agent.rules.spec.ts": {
           "an agent reaches what tabs lists by name, and reads the page React renders": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
           "an agent reaches what tabs-render lists by name, and reads the page React renders": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
+        },
+        "packages/core/test/agent-tabs-inert.test.ts": {
+          "an agent can't select an inert a tab beside panels that take input": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "an agent can't select an inert button tab beside panels that take input": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "an agent selects a tab in a tab list that takes input": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
         }
       },
       "tests": [
@@ -32453,7 +32530,11 @@
           "createReorder with step › Escape puts the item back in one step": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
           "createReorder with step › a refused drop goes back in its one step": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
           "createReorder with step › a controlled list's new value arriving after the drop runs no step": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
-          "createReorder with step › each pointer move runs in step, and the drop lets go of --drag-x and --drag-y inside its step": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive"
+          "createReorder with step › each pointer move runs in step, and the drop lets go of --drag-x and --drag-y inside its step": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
+          "createReorder with a pointer › a drag moves past an item once its leading edge passes the item's middle, wherever it was grabbed": "unrelated: reaches createRovingFocus only through createReorder",
+          "createReorder with a pointer › an item still gliding to its new place doesn't send the dragged item back until the pointer turns": "unrelated: reaches createRovingFocus only through createReorder",
+          "createReorder in a grid › a tile dragged up a row and along it goes back to that row": "unrelated: reaches createRovingFocus only through createReorder",
+          "createReorder in a grid › a tile dragged by its corner takes a neighbor's place once its edge passes the neighbor's middle": "unrelated: reaches createRovingFocus only through createReorder"
         },
         "packages/core/test/roving-rebind.test.ts": {
           "a move waiting for its item ignores the element it left rebinding under another key": "inapplicable: binds one element again under another key, as a framework that reuses elements does; a keyed `for` renders a new element for a new key",
@@ -32477,6 +32558,9 @@
           "a group destroyed while a move waits leaves focus alone": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
           "the row focus was on, rendered again as a new element while a move waits, takes focus back": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
           "a row the move's own render blurs and keeps still hands focus to the row it waits for": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive"
+        },
+        "packages/core/test/author-tabindex.test.ts": {
+          "an item of createRovingFocus keeps its tabindex without declaring it roving": "inapplicable: tests upstream's JavaScript primitive attribute merging for author tabindex"
         }
       }
     },
@@ -33042,7 +33126,8 @@
         "Shortcuts trigger takes its chord once a render gives it, the new one once a render changes it, and none once a render drops it",
         "Shortcuts Exact's formatShortcut shows an exactShortcut chord in this platform's notation",
         "Shortcuts pages have no findings, and no layout finding at the largest text size",
-        "Shortcuts functions called with a platform that reads the caller's own k keep their own key names apart from it"
+        "Shortcuts functions called with a platform that reads the caller's own k keep their own key names apart from it",
+        "Shortcuts formatShortcut shows a sequence with spaces, ariaKeyshortcuts leaves it out, and matchesShortcut never matches a sequence on a single press"
       ],
       "upstream": {
         "packages/core/test/shortcuts.test.ts": {
@@ -33058,6 +33143,11 @@
           "a hint shows the first of several shortcuts, and aria-keyshortcuts lists them all": [
             "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
           ]
+        },
+        "packages/core/test/shortcut-sequence.test.ts": {
+          "a hint shows a sequence's steps with a space between, and aria-keyshortcuts leaves it out": [
+            "Shortcuts formatShortcut shows a sequence with spaces, ariaKeyshortcuts leaves it out, and matchesShortcut never matches a sequence on a single press"
+          ]
         }
       }
     },
@@ -33071,7 +33161,8 @@
         "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus",
         "Shortcuts Exact's formatShortcut shows an exactShortcut chord in this platform's notation",
         "Shortcuts pages have no findings, and no layout finding at the largest text size",
-        "Shortcuts functions called with a platform that reads the caller's own k keep their own key names apart from it"
+        "Shortcuts functions called with a platform that reads the caller's own k keep their own key names apart from it",
+        "Shortcuts formatShortcut shows a sequence with spaces, ariaKeyshortcuts leaves it out, and matchesShortcut never matches a sequence on a single press"
       ],
       "upstream": {
         "packages/core/test/shortcuts.test.ts": {
@@ -33098,6 +33189,11 @@
           "a hint shows the first of several shortcuts, and aria-keyshortcuts lists them all": [
             "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
           ]
+        },
+        "packages/core/test/shortcut-sequence.test.ts": {
+          "a hint shows a sequence's steps with a space between, and aria-keyshortcuts leaves it out": [
+            "Shortcuts formatShortcut shows a sequence with spaces, ariaKeyshortcuts leaves it out, and matchesShortcut never matches a sequence on a single press"
+          ]
         }
       }
     },
@@ -33117,7 +33213,8 @@
         "WebKit: shortcuts match Control+K in a field, and an exactShortcut trigger takes it",
         "Shortcuts functions called with a platform that reads the caller's own k keep their own key names apart from it",
         "Undo stack walks forward with redo, and a new edit after undoing drops what was undone",
-        "Undo stack records, seals, undoes, redoes, maps and resets as upstream's createUndoStack over every sequence in the recorded corpus"
+        "Undo stack records, seals, undoes, redoes, maps and resets as upstream's createUndoStack over every sequence in the recorded corpus",
+        "Shortcuts formatShortcut shows a sequence with spaces, ariaKeyshortcuts leaves it out, and matchesShortcut never matches a sequence on a single press"
       ],
       "upstream": {
         "packages/core/test/rebuilt-blocks.test.ts": {
@@ -33171,6 +33268,11 @@
           ],
           "matching shortcuts › punctuation with Option or Shift matches by physical key": [
             "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ]
+        },
+        "packages/core/test/shortcut-sequence.test.ts": {
+          "a sequence never matches a single press": [
+            "Shortcuts formatShortcut shows a sequence with spaces, ariaKeyshortcuts leaves it out, and matchesShortcut never matches a sequence on a single press"
           ]
         }
       }
@@ -33946,7 +34048,11 @@
           ],
           "createReorder with step › each pointer move runs in step, and the drop lets go of --drag-x and --drag-y inside its step": [
             "Change sources answer as upstream's for every reason, event source and cause in the recorded corpus"
-          ]
+          ],
+          "createReorder with a pointer › a drag moves past an item once its leading edge passes the item's middle, wherever it was grabbed": "unrelated: reaches createChange only through createReorder",
+          "createReorder with a pointer › an item still gliding to its new place doesn't send the dragged item back until the pointer turns": "unrelated: reaches createChange only through createReorder",
+          "createReorder in a grid › a tile dragged up a row and along it goes back to that row": "unrelated: reaches createChange only through createReorder",
+          "createReorder in a grid › a tile dragged by its corner takes a neighbor's place once its edge passes the neighbor's middle": "unrelated: reaches createChange only through createReorder"
         },
         "packages/core/test/tree-reorder.test.ts": {
           "createTreeReorder with the keyboard › Up and Down move an item and its children between rows, and Space drops it in one change": "unrelated: a createTreeReorder case; the tree it reorders reports its changes through createChange",
@@ -34346,6 +34452,11 @@
           "a command follows the keyboard in its search field and the pointer on its list": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
           "a virtual focus listbox is keyboard when tabbed into, and pointer when focused after a press": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
           "a listbox focused after a screen reader's press is keyboard": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive"
+        },
+        "packages/core/test/key-click-source.test.ts": {
+          "Enter on a link is the keyboard when its click has a click count, after a mouse press": "inapplicable: tests upstream's JavaScript DOM click-event modality heuristic for links",
+          "Enter on a link is the keyboard when its click has a click count, after a touch press": "inapplicable: tests upstream's JavaScript DOM click-event modality heuristic for links",
+          "a click with a click count and no key behind it takes the last press's kind": "inapplicable: tests upstream's JavaScript DOM click-event modality heuristic for links"
         }
       }
     },
@@ -34769,7 +34880,11 @@
           "createReorder with step › Escape puts the item back in one step": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
           "createReorder with step › a refused drop goes back in its one step": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
           "createReorder with step › a controlled list's new value arriving after the drop runs no step": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
-          "createReorder with step › each pointer move runs in step, and the drop lets go of --drag-x and --drag-y inside its step": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive"
+          "createReorder with step › each pointer move runs in step, and the drop lets go of --drag-x and --drag-y inside its step": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive",
+          "createReorder with a pointer › a drag moves past an item once its leading edge passes the item's middle, wherever it was grabbed": "unrelated: reaches definePrimitive only through createReorder",
+          "createReorder with a pointer › an item still gliding to its new place doesn't send the dragged item back until the pointer turns": "unrelated: reaches definePrimitive only through createReorder",
+          "createReorder in a grid › a tile dragged up a row and along it goes back to that row": "unrelated: reaches definePrimitive only through createReorder",
+          "createReorder in a grid › a tile dragged by its corner takes a neighbor's place once its edge passes the neighbor's middle": "unrelated: reaches definePrimitive only through createReorder"
         },
         "packages/core/test/selects.test.ts": {
           "grid cells read the active cell and the range by name › no cell misses a change": "unrelated: a selects case, about the cells a change reaches, which the selects recipe maps"
@@ -34938,6 +35053,14 @@
         "packages/core/test/spans-update.test.ts": {
           "update keeps a span within maxSize and minSize": "inapplicable: tests upstream's imperative spans.update() method",
           "update says whether it moved or resized the span": "inapplicable: tests upstream's imperative spans.update() method"
+        },
+        "packages/core/test/author-tabindex.test.ts": {
+          "an author's tabindex replaces a part's own": "inapplicable: tests upstream's JavaScript primitive attribute merging for author tabindex",
+          "a roving item keeps the tabindex its group gives it": "inapplicable: tests upstream's JavaScript primitive attribute merging for author tabindex",
+          "an item of createRovingFocus keeps its tabindex without declaring it roving": "inapplicable: tests upstream's JavaScript primitive attribute merging for author tabindex",
+          "core keeps an author's tabindex on an element it writes to itself": "inapplicable: tests upstream's JavaScript primitive attribute merging for author tabindex",
+          "an author's tabindex stays theirs once the part's own matches it and changes again": "inapplicable: tests upstream's JavaScript primitive attribute merging for author tabindex",
+          "a tabindex the element had before any write stays the author's, even matching the part's": "inapplicable: tests upstream's JavaScript primitive attribute merging for author tabindex"
         }
       }
     },
@@ -35891,6 +36014,10 @@
           "measuring rows in a list of lanes doesn't read every row's key again": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
           "a new number of lanes lays the list out again": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
           "the last row measured bigger grows the list": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list"
+        },
+        "packages/core/test/virtualizer-measure-in-place.test.ts": {
+          "a row above the view measured at its estimate leaves the scroller alone": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list",
+          "a row above the view that measures taller keeps what's in view still": "inapplicable: tests upstream's JavaScript createVirtualizer driver; Contract uses Exact's native virtualized list"
         }
       }
     },
@@ -36612,7 +36739,11 @@
           ],
           "createReorder with step › each pointer move runs in step, and the drop lets go of --drag-x and --drag-y inside its step": [
             "Reorder picks up, moves and drops as upstream's createReorder over every session in the recorded corpus"
-          ]
+          ],
+          "createReorder with a pointer › a drag moves past an item once its leading edge passes the item's middle, wherever it was grabbed": "inapplicable: tests upstream's JavaScript pointer-drag DOM box geometry and gliding-item turn hysteresis",
+          "createReorder with a pointer › an item still gliding to its new place doesn't send the dragged item back until the pointer turns": "inapplicable: tests upstream's JavaScript pointer-drag DOM box geometry and gliding-item turn hysteresis",
+          "createReorder in a grid › a tile dragged up a row and along it goes back to that row": "inapplicable: tests upstream's JavaScript pointer-drag DOM box geometry and gliding-item turn hysteresis",
+          "createReorder in a grid › a tile dragged by its corner takes a neighbor's place once its edge passes the neighbor's middle": "inapplicable: tests upstream's JavaScript pointer-drag DOM box geometry and gliding-item turn hysteresis"
         }
       }
     },
@@ -38354,6 +38485,13 @@
         },
         "packages/core/test/tree.test.ts": {
           "keyboard › onAction hears how its item was chosen": "inapplicable: tests upstream's JavaScript DOM helper or adapter internals not exposed as a Contract primitive"
+        },
+        "packages/core/test/tabs-links.test.ts": {
+          "an agent's change to a link tab follows the link, as an arrow key does": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "an agent's change follows a link tab when no tab is selected yet": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "an agent's change to a link tab that the page refuses doesn't follow the link": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "an agent's change to a link tab reports one change before it follows the link": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with",
+          "an agent's change doesn't follow a link tab that is inert or hidden": "inapplicable: tests upstream's page agent bridge, which Contract components do not register with"
         }
       }
     },
@@ -38824,7 +38962,9 @@
           "agent rows › a row holding many components reads only as much of its text as it keeps": "inapplicable: tests upstream's JavaScript page-agent bridge internals, which Exact's native agent protocol replaces",
           "agent act › setOpen by label on a Button with a tooltip opens the tooltip": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
           "agent act behind a closed tab or section › a wrong item reads two other pages of a long pagination and counts the rest": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
-          "agent act behind a closed tab or section › a wrong guess looks through nothing under an open modal": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK"
+          "agent act behind a closed tab or section › a wrong guess looks through nothing under an open modal": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "agent rows › a press with nothing but text from a button's row is refused, and names the button's ref": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "agent rows › a press by row text behind a closed tab opens it, and is refused with the button's ref": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK"
         },
         "packages/core/test/canvas-blocks.test.ts": {
           "createHistory › records changes with their source, seeks back and forth, and undoes only the agent's": "unrelated: createHistory's case, which uses the bridge only to put values back",
@@ -39454,12 +39594,29 @@
         "packages/core/test/stepper-agent-confirm.test.ts": {
           "leaving a marked first step that's current by default needs a person": "inapplicable: tests upstream's JavaScript page-agent bridge internals, which Exact's native agent protocol replaces",
           "allow sees the marked first step a change leaves": "inapplicable: tests upstream's JavaScript page-agent bridge internals, which Exact's native agent protocol replaces",
-          "leaving a marked step that stands in for a controlled one that left needs a person": "inapplicable: tests upstream's JavaScript page-agent bridge internals, which Exact's native agent protocol replaces"
+          "leaving a marked step that stands in for a controlled one that left needs a person": "inapplicable: tests upstream's JavaScript page-agent bridge internals, which Exact's native agent protocol replaces",
+          "a dialog's press on Next that leaves a marked step needs a person": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "a dialog's press on Back or on a step that enters or leaves a marked step needs a person": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "a dialog's press on Next between unmarked steps runs": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK"
         },
         "packages/core/test/agent-trigger-menu-filtered.test.ts": {
           "an agent can't choose a marked suggestion the query filtered out": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
           "an agent can't choose a suggestion the menu doesn't render, since its marks can't be read": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
           "an agent can't choose a suggestion that is on the page but hidden": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK"
+        },
+        "packages/core/test/agent-inert-value.test.ts": {
+          "an agent can't change a slider with display: contents whose controls are inert beside its value": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "an agent changes a slider with display: contents whose controls take input": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK"
+        },
+        "packages/core/test/agent-modal-opening.test.ts": {
+          "a step after one that opens a modal waits until it's drawn and the page behind it is inert": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "a step after one that opens a modal that never draws doesn't run": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "a modal the agent can't see that never draws isn't named": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK"
+        },
+        "packages/core/test/agent-tabs-inert.test.ts": {
+          "an agent can't select an inert a tab beside panels that take input": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "an agent can't select an inert button tab beside panels that take input": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "an agent selects a tab in a tab list that takes input": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK"
         }
       }
     },
@@ -39903,7 +40060,8 @@
         "Shortcuts trigger takes its chord once a render gives it, the new one once a render changes it, and none once a render drops it",
         "Shortcuts trigger the page removes takes its chord no more, and takes it again once shown",
         "Shortcuts Exact's formatShortcut shows an exactShortcut chord in this platform's notation",
-        "Shortcuts functions called with a platform that reads the caller's own k keep their own key names apart from it"
+        "Shortcuts functions called with a platform that reads the caller's own k keep their own key names apart from it",
+        "Shortcuts formatShortcut shows a sequence with spaces, ariaKeyshortcuts leaves it out, and matchesShortcut never matches a sequence on a single press"
       ],
       "upstream": {
         "packages/core/test/part-shortcut.test.ts": {
@@ -40049,6 +40207,14 @@
         "packages/core/test/shortcut-keys.test.ts": {
           "a hint shows the first of several shortcuts, and aria-keyshortcuts lists them all": [
             "Shortcuts ariaKeyshortcuts, formatShortcut and matchesShortcut answer as upstream's over every shortcut and key press in the recorded corpus"
+          ]
+        },
+        "packages/core/test/shortcut-sequence.test.ts": {
+          "a hint shows a sequence's steps with a space between, and aria-keyshortcuts leaves it out": [
+            "Shortcuts formatShortcut shows a sequence with spaces, ariaKeyshortcuts leaves it out, and matchesShortcut never matches a sequence on a single press"
+          ],
+          "a sequence never matches a single press": [
+            "Shortcuts formatShortcut shows a sequence with spaces, ariaKeyshortcuts leaves it out, and matchesShortcut never matches a sequence on a single press"
           ]
         }
       },
@@ -40382,7 +40548,8 @@
         "Number stepFromKey with horizontal arrows leaves Up and Down to the page",
         "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German",
         "WebKit: number parsing, formatting, steps, scales and keys follow upstream's over the English answers in the recorded corpus",
-        "Number stepValue, maxOnGrid and snapToStep step through decimals on grids starting off zero and cap large maximums"
+        "Number stepValue, maxOnGrid and snapToStep step through decimals on grids starting off zero and cap large maximums",
+        "Number parseNumberText refuses a group separator where the locale does not group digits, and isPartialNumber accepts a short last group while typing"
       ],
       "upstream": {
         "packages/core/test/number.test.ts": {
@@ -40518,6 +40685,21 @@
           ],
           "steps › keeps the top of the grid within a large max": [
             "Number stepValue, maxOnGrid and snapToStep step through decimals on grids starting off zero and cap large maximums",
+            "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+          ],
+          "parsing › reads a group separator only where the locale writes one": [
+            "Number parseNumberText refuses a group separator where the locale does not group digits, and isPartialNumber accepts a short last group while typing",
+            "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+          ],
+          "parsing › reads the locale's group sizes": [
+            "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+          ],
+          "parsing › counts digits written outside the basic plane as one each": "inapplicable: tests non-BMP astral numbering system code points beyond Contract's BMP character indexing",
+          "parsing › reads a group separator the locale only writes in longer numbers": [
+            "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
+          ],
+          "parsing › accepts a short last group while typing, until it can't grow": [
+            "Number parseNumberText refuses a group separator where the locale does not group digits, and isPartialNumber accepts a short last group while typing",
             "Number parsing, formatting, steps, scales and keys follow upstream's number functions over every answer in the recorded corpus, in English, German, French and Austrian German"
           ]
         }
@@ -41188,7 +41370,9 @@
           "agent rows › a row holding many components reads only as much of its text as it keeps": "inapplicable: tests upstream's JavaScript page-agent bridge internals, which Exact's native agent protocol replaces",
           "agent act › setOpen by label on a Button with a tooltip opens the tooltip": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
           "agent act behind a closed tab or section › a wrong item reads two other pages of a long pagination and counts the rest": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
-          "agent act behind a closed tab or section › a wrong guess looks through nothing under an open modal": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK"
+          "agent act behind a closed tab or section › a wrong guess looks through nothing under an open modal": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "agent rows › a press with nothing but text from a button's row is refused, and names the button's ref": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "agent rows › a press by row text behind a closed tab opens it, and is refused with the button's ref": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK"
         },
         "packages/core/test/canvas-blocks.test.ts": {
           "createHistory › records changes with their source, seeks back and forth, and undoes only the agent's": "unrelated: createHistory's case, which uses the bridge only to put values back",
@@ -41825,12 +42009,29 @@
         "packages/core/test/stepper-agent-confirm.test.ts": {
           "leaving a marked first step that's current by default needs a person": "inapplicable: tests upstream's JavaScript page-agent bridge internals, which Exact's native agent protocol replaces",
           "allow sees the marked first step a change leaves": "inapplicable: tests upstream's JavaScript page-agent bridge internals, which Exact's native agent protocol replaces",
-          "leaving a marked step that stands in for a controlled one that left needs a person": "inapplicable: tests upstream's JavaScript page-agent bridge internals, which Exact's native agent protocol replaces"
+          "leaving a marked step that stands in for a controlled one that left needs a person": "inapplicable: tests upstream's JavaScript page-agent bridge internals, which Exact's native agent protocol replaces",
+          "a dialog's press on Next that leaves a marked step needs a person": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "a dialog's press on Back or on a step that enters or leaves a marked step needs a person": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "a dialog's press on Next between unmarked steps runs": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK"
         },
         "packages/core/test/agent-trigger-menu-filtered.test.ts": {
           "an agent can't choose a marked suggestion the query filtered out": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
           "an agent can't choose a suggestion the menu doesn't render, since its marks can't be read": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
           "an agent can't choose a suggestion that is on the page but hidden": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK"
+        },
+        "packages/core/test/agent-inert-value.test.ts": {
+          "an agent can't change a slider with display: contents whose controls are inert beside its value": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "an agent changes a slider with display: contents whose controls take input": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK"
+        },
+        "packages/core/test/agent-modal-opening.test.ts": {
+          "a step after one that opens a modal waits until it's drawn and the page behind it is inert": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "a step after one that opens a modal that never draws doesn't run": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "a modal the agent can't see that never draws isn't named": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK"
+        },
+        "packages/core/test/agent-tabs-inert.test.ts": {
+          "an agent can't select an inert a tab beside panels that take input": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "an agent can't select an inert button tab beside panels that take input": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK",
+          "an agent selects a tab in a tab list that takes input": "inapplicable: tests upstream's browser agent bridge (@ui-sdk/core/agent), which is not part of this Contract SDK"
         }
       }
     },
@@ -42636,7 +42837,9 @@
           "agent rows › a row holding many components reads only as much of its text as it keeps": "inapplicable: tests upstream's framework renderer adapter, which Exact Contract replaces natively",
           "agent act › setOpen by label on a Button with a tooltip opens the tooltip": "inapplicable: tests upstream's JavaScript renderer package (@ui-sdk/core/renderer), which is not part of this Contract SDK",
           "agent act behind a closed tab or section › a wrong item reads two other pages of a long pagination and counts the rest": "inapplicable: tests upstream's JavaScript renderer package (@ui-sdk/core/renderer), which is not part of this Contract SDK",
-          "agent act behind a closed tab or section › a wrong guess looks through nothing under an open modal": "inapplicable: tests upstream's JavaScript renderer package (@ui-sdk/core/renderer), which is not part of this Contract SDK"
+          "agent act behind a closed tab or section › a wrong guess looks through nothing under an open modal": "inapplicable: tests upstream's JavaScript renderer package (@ui-sdk/core/renderer), which is not part of this Contract SDK",
+          "agent rows › a press with nothing but text from a button's row is refused, and names the button's ref": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "agent rows › a press by row text behind a closed tab opens it, and is refused with the button's ref": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
         },
         "packages/core/test/alert-dialog.test.ts": {
           "confirm with your own alert dialog › a question asked while another is open waits for it, and gets its own answer": "unrelated: a case of alert-dialog, which reaches the renderer entry only through the kernel pieces it binds its parts with",
@@ -43546,7 +43749,11 @@
           "createReorder with step › Escape puts the item back in one step": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
           "createReorder with step › a refused drop goes back in its one step": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
           "createReorder with step › a controlled list's new value arriving after the drop runs no step": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
-          "createReorder with step › each pointer move runs in step, and the drop lets go of --drag-x and --drag-y inside its step": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with"
+          "createReorder with step › each pointer move runs in step, and the drop lets go of --drag-x and --drag-y inside its step": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with",
+          "createReorder with a pointer › a drag moves past an item once its leading edge passes the item's middle, wherever it was grabbed": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "createReorder with a pointer › an item still gliding to its new place doesn't send the dragged item back until the pointer turns": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "createReorder in a grid › a tile dragged up a row and along it goes back to that row": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "createReorder in a grid › a tile dragged by its corner takes a neighbor's place once its edge passes the neighbor's middle": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
         },
         "packages/core/test/resizable-props.test.ts": {
           "a panel whose minimum grows past its size while mounted grows to it": "unrelated: a case of resizable, which reaches the renderer entry only through the kernel pieces it binds its parts with",
@@ -43706,7 +43913,12 @@
           "the indicator keeps its box while an ancestor hides the list": "unrelated: reaches the renderer entry only through the kernel pieces upstream's test mounts with"
         },
         "packages/core/test/tabs-links.test.ts": {
-          "a tab rendered as a link drops the button type once it binds, and a button keeps it": "unrelated: a case of tabs, which reaches the renderer entry only through the kernel pieces it binds its parts with"
+          "a tab rendered as a link drops the button type once it binds, and a button keeps it": "unrelated: a case of tabs, which reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "an agent's change to a link tab follows the link, as an arrow key does": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "an agent's change follows a link tab when no tab is selected yet": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "an agent's change to a link tab that the page refuses doesn't follow the link": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "an agent's change to a link tab reports one change before it follows the link": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "an agent's change doesn't follow a link tab that is inert or hidden": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
         },
         "packages/core/test/tabs-streamed-default.test.ts": {
           "a default tab the server streamed in keeps the selection until it hydrates": "unrelated: a case of tabs, which reaches the renderer entry only through the kernel pieces it binds its parts with",
@@ -44575,7 +44787,10 @@
         "packages/core/test/stepper-agent-confirm.test.ts": {
           "leaving a marked first step that's current by default needs a person": "inapplicable: tests upstream's framework renderer adapter, which Exact Contract replaces natively",
           "allow sees the marked first step a change leaves": "inapplicable: tests upstream's framework renderer adapter, which Exact Contract replaces natively",
-          "leaving a marked step that stands in for a controlled one that left needs a person": "inapplicable: tests upstream's framework renderer adapter, which Exact Contract replaces natively"
+          "leaving a marked step that stands in for a controlled one that left needs a person": "inapplicable: tests upstream's framework renderer adapter, which Exact Contract replaces natively",
+          "a dialog's press on Next that leaves a marked step needs a person": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "a dialog's press on Back or on a step that enters or leaves a marked step needs a person": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "a dialog's press on Next between unmarked steps runs": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
         },
         "packages/core/test/stepper.test.ts": {
           "stepper › the list is a list of steps, horizontal by default": "inapplicable: tests upstream's framework renderer adapter, which Exact Contract replaces natively",
@@ -44647,6 +44862,33 @@
         "packages/core/test/tooltip-escape-handled.test.ts": {
           "the trigger's ancestors hear the Escape that closes a tooltip as handled": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
           "Escape on the trigger of a closed tooltip stays the page's": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
+        },
+        "packages/core/test/agent-inert-value.test.ts": {
+          "an agent can't change a slider with display: contents whose controls are inert beside its value": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "an agent changes a slider with display: contents whose controls take input": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
+        },
+        "packages/core/test/agent-modal-opening.test.ts": {
+          "a step after one that opens a modal waits until it's drawn and the page behind it is inert": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "a step after one that opens a modal that never draws doesn't run": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "a modal the agent can't see that never draws isn't named": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
+        },
+        "packages/core/test/agent-tabs-inert.test.ts": {
+          "an agent can't select an inert a tab beside panels that take input": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "an agent can't select an inert button tab beside panels that take input": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "an agent selects a tab in a tab list that takes input": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
+        },
+        "packages/core/test/author-tabindex.test.ts": {
+          "an author's tabindex replaces a part's own": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "a roving item keeps the tabindex its group gives it": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "an item of createRovingFocus keeps its tabindex without declaring it roving": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "core keeps an author's tabindex on an element it writes to itself": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "a checkbox rendered as a custom element leaves the tab order when the author asks": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "an author's tabindex stays theirs once the part's own matches it and changes again": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "a tabindex the element had before any write stays the author's, even matching the part's": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
+        },
+        "packages/core/test/stepper-focus-recovery.test.ts": {
+          "a field whose panel leaves with its step hands focus to the new current step": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with",
+          "a panel that leaves without focus inside leaves focus where it is": "unrelated: reaches the renderer entry only through the kernel pieces it binds its parts with"
         }
       }
     },
@@ -45937,7 +46179,11 @@
           "createReorder with step › Escape puts the item back in one step": "unrelated: uses upstream's testing kit only to mount and drive what the test checks",
           "createReorder with step › a refused drop goes back in its one step": "unrelated: uses upstream's testing kit only to mount and drive what the test checks",
           "createReorder with step › a controlled list's new value arriving after the drop runs no step": "unrelated: uses upstream's testing kit only to mount and drive what the test checks",
-          "createReorder with step › each pointer move runs in step, and the drop lets go of --drag-x and --drag-y inside its step": "unrelated: uses upstream's testing kit only to mount and drive what the test checks"
+          "createReorder with step › each pointer move runs in step, and the drop lets go of --drag-x and --drag-y inside its step": "unrelated: uses upstream's testing kit only to mount and drive what the test checks",
+          "createReorder with a pointer › a drag moves past an item once its leading edge passes the item's middle, wherever it was grabbed": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "createReorder with a pointer › an item still gliding to its new place doesn't send the dragged item back until the pointer turns": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "createReorder in a grid › a tile dragged up a row and along it goes back to that row": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "createReorder in a grid › a tile dragged by its corner takes a neighbor's place once its edge passes the neighbor's middle": "unrelated: uses the testing kit only to mount and drive what it tests"
         },
         "packages/core/test/resizable-selects.test.ts": {
           "resizable panels and handles select on what they show › no part misses a change": "unrelated: a case of resizable, which uses the testing kit only to mount and drive what it tests",
@@ -47064,7 +47310,10 @@
         "packages/core/test/stepper-agent-confirm.test.ts": {
           "leaving a marked first step that's current by default needs a person": "inapplicable: tests upstream's @ui-sdk/core/testing DOM pattern checker, which Exact's built-in verify/ax checks replace",
           "allow sees the marked first step a change leaves": "inapplicable: tests upstream's @ui-sdk/core/testing DOM pattern checker, which Exact's built-in verify/ax checks replace",
-          "leaving a marked step that stands in for a controlled one that left needs a person": "inapplicable: tests upstream's @ui-sdk/core/testing DOM pattern checker, which Exact's built-in verify/ax checks replace"
+          "leaving a marked step that stands in for a controlled one that left needs a person": "inapplicable: tests upstream's @ui-sdk/core/testing DOM pattern checker, which Exact's built-in verify/ax checks replace",
+          "a dialog's press on Next that leaves a marked step needs a person": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a dialog's press on Back or on a step that enters or leaves a marked step needs a person": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a dialog's press on Next between unmarked steps runs": "unrelated: uses the testing kit only to mount and drive what it tests"
         },
         "packages/core/test/stepper.test.ts": {
           "stepper › the list is a list of steps, horizontal by default": "inapplicable: tests upstream's @ui-sdk/core/testing DOM pattern checker, which Exact's built-in verify/ax checks replace",
@@ -47129,6 +47378,28 @@
         },
         "packages/core/test/trigger-menu-status-option.test.ts": {
           "the empty part waits for the status option to be idle": "unrelated: uses the testing kit only to mount and drive what it tests"
+        },
+        "packages/core/test/agent-inert-value.test.ts": {
+          "an agent can't change a slider with display: contents whose controls are inert beside its value": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "an agent changes a slider with display: contents whose controls take input": "unrelated: uses the testing kit only to mount and drive what it tests"
+        },
+        "packages/core/test/author-tabindex.test.ts": {
+          "an author's tabindex replaces a part's own": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a roving item keeps the tabindex its group gives it": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "an item of createRovingFocus keeps its tabindex without declaring it roving": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "core keeps an author's tabindex on an element it writes to itself": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a checkbox rendered as a custom element leaves the tab order when the author asks": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "an author's tabindex stays theirs once the part's own matches it and changes again": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a tabindex the element had before any write stays the author's, even matching the part's": "unrelated: uses the testing kit only to mount and drive what it tests"
+        },
+        "packages/core/test/number-input-grouping.test.ts": {
+          "a focused field shows its value without group separators": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a focused field keeps the locale's decimal separator": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "the caret stays at the same digit when the separators go": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a selection made before focus lands still covers the value": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a digit typed after a grouped value makes a larger number": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a step while focused shows the value without group separators": "unrelated: uses the testing kit only to mount and drive what it tests",
+          "a comma where English doesn't group goes back to the value": "unrelated: uses the testing kit only to mount and drive what it tests"
         }
       }
     },
