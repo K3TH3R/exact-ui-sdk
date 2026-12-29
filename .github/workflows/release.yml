@@ -42,10 +42,10 @@ jobs:
           npm run catalog:check
           npm run docs:verify
 
-      - name: Install Rust toolchain (1.100.1)
+      - name: Install Rust toolchain (1.101.0)
         uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: 1.100.1
+          toolchain: 1.101.0
           targets: wasm32-unknown-unknown
 
       - name: Read pinned Exact commit
@@ -64,6 +64,8 @@ jobs:
             ${{ runner.os }}-exact3-web-
 
       - name: Setup pinned Expo Exact checkout & build CLI
+        env:
+          RUSTUP_TOOLCHAIN: 1.101.0
         run: npm run exact:setup
 
       - name: Install Playwright Chromium

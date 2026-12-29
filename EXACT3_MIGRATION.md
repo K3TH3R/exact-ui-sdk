@@ -79,7 +79,7 @@ Verified against `expo/exact@11656a3a48` compiler rules (no upstream issues need
 Exact 3 replaces Exact 2's `scripts/agent.mjs`, `scripts/app-cli.mjs`, `scripts/app.mjs`, and `scripts/agent-launch.mjs` with the Rust `exact` CLI (`cargo build --bin exact` with `CARGO_NET_GIT_FETCH_WITH_CLI=true`):
 
 - **`docs/scripts/sync-docs-data.mjs`**: already updated to parse both Exact 2 (`shape` / `: RetType`) and Exact 3 Slate v1 (`type Name = { ... }` / `-> RetType`) syntax.
-- **`scripts/setup-exact.mjs`**: extend to build `exact` with Rust `1.100.1` (`CARGO_NET_GIT_FETCH_WITH_CLI=true cargo build --bin exact`) and run `bun install --frozen-lockfile`.
+- **`scripts/setup-exact.mjs`**: extend to build `exact` with Rust `1.101.0` (`CARGO_NET_GIT_FETCH_WITH_CLI=true cargo build --bin exact`) and run `bun install --frozen-lockfile`.
 - **`test-web.mjs`, `scripts/test-properties.mjs`, `scripts/fuzz-ui.mjs`, `docs/scripts/build-previews.mjs`**: build apps with `exact --static-web build <dir> --out <dist> [--dev] --json`, serve `<dist>` over loopback HTTP, run authored tests via `exact test`, and drive Chromium/WebKit checks via `tools/browser/launch.mjs` (`cdpBrowser()`) + `globalThis.exactClock` virtual time.
 - **`.github/workflows/{ci,fuzz-ui,release}.yml`**: replace `bun .exact/checkout/scripts/exact.mjs setup --platform web` with Exact 3 CLI build + Playwright Chromium install.
 
@@ -87,4 +87,4 @@ Exact 3 replaces Exact 2's `scripts/agent.mjs`, `scripts/app-cli.mjs`, `scripts/
 
 1. Run `exact migrate --write` across all 320 `.contract` files (updating `persist window` → `restore` in `test/preferences/app.contract`), and apply the mechanical renames (`key=` → `keydown=`, remove `pointercancel=`, `with { ... }`).
 2. Apply the SDK-side adaptations for intentional Exact 3 compiler rules listed in Section 3 (clickable `text`/`row` → `button`/widget role, literal `.toFixed(N)`, positional `focus(id)`, `web_mounted_references`, hoisted `task` state, root `exactTime`, etc.).
-3. Port the test/preview harnesses and CI workflows (including Cargo/binary caching for `cargo build --bin exact` on Rust `1.100.1` and `globalThis.exactClock` injection for timer-driven checks), verify all gates (`catalog:check`, `docs:check`, `docs:verify`, `test:pbt`, `test-web.mjs`, `docs:build`), and bump `compatibility.json` `"exact"`.
+3. Port the test/preview harnesses and CI workflows (including Cargo/binary caching for `cargo build --bin exact` on Rust `1.101.0` and `globalThis.exactClock` injection for timer-driven checks), verify all gates (`catalog:check`, `docs:check`, `docs:verify`, `test:pbt`, `test-web.mjs`, `docs:build`), and bump `compatibility.json` `"exact"`.
