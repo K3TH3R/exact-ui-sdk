@@ -1,5 +1,5 @@
 {
-  "revision": "2a56517229e010de193ccfef3430bd0f41fe78da",
+  "revision": "15e4f4b19f7c0f1efaa51ce092f0d967758267c9",
   "name": "@ui-sdk/core",
   "version": "0.1.0-beta.26",
   "components": [
@@ -1762,6 +1762,14 @@
         "accordion"
       ]
     },
+    "packages/core/test/agent-inert-value.test.ts": {
+      "an agent can't change a slider with display: contents whose controls are inert beside its value": [
+        "slider"
+      ],
+      "an agent changes a slider with display: contents whose controls take input": [
+        "slider"
+      ]
+    },
     "packages/core/test/agent-late-take.test.ts": {
       "a step after a change its parent takes late waits for the page to render it": [
         "checkbox"
@@ -1927,6 +1935,20 @@
     "packages/core/test/agent-menu-item-values.test.ts": {
       "a menu's items read their value, or their label, never a made id": [
         "menu"
+      ]
+    },
+    "packages/core/test/agent-modal-opening.test.ts": {
+      "a step after one that opens a modal waits until it's drawn and the page behind it is inert": [
+        "checkbox",
+        "popover"
+      ],
+      "a step after one that opens a modal that never draws doesn't run": [
+        "checkbox",
+        "popover"
+      ],
+      "a modal the agent can't see that never draws isn't named": [
+        "checkbox",
+        "popover"
       ]
     },
     "packages/core/test/agent-number-labels.test.ts": {
@@ -2439,6 +2461,17 @@
         "textarea"
       ]
     },
+    "packages/core/test/agent-tabs-inert.test.ts": {
+      "an agent can't select an inert a tab beside panels that take input": [
+        "tabs"
+      ],
+      "an agent can't select an inert button tab beside panels that take input": [
+        "tabs"
+      ],
+      "an agent selects a tab in a tab list that takes input": [
+        "tabs"
+      ]
+    },
     "packages/core/test/agent-toggle-value.test.ts": {
       "a switch or checkbox lists no value when it submits the default": [
         "checkbox",
@@ -2923,6 +2956,13 @@
       ],
       "agent rows › a row's text is whole on its first component and brief on the next, and a press with the row's name and a button's text is on that button": [
         "button"
+      ],
+      "agent rows › a press with nothing but text from a button's row is refused, and names the button's ref": [
+        "button"
+      ],
+      "agent rows › a press by row text behind a closed tab opens it, and is refused with the button's ref": [
+        "button",
+        "tabs"
       ],
       "agent rows › a row holding many components reads only as much of its text as it keeps": [
         "button"
@@ -3628,6 +3668,18 @@
       "writing attributes keeps the author's for on a label": [],
       "references follow an author's id after its bound element moves into a shadow root": [],
       "two parts sharing one element both follow its id, and unbinding one leaves the other watching": []
+    },
+    "packages/core/test/author-tabindex.test.ts": {
+      "an author's tabindex replaces a part's own": [],
+      "a roving item keeps the tabindex its group gives it": [],
+      "an item of createRovingFocus keeps its tabindex without declaring it roving": [],
+      "core keeps an author's tabindex on an element it writes to itself": [],
+      "a checkbox rendered as a custom element leaves the tab order when the author asks": [
+        "checkbox"
+      ],
+      "an author's tabindex stays theirs once the part's own matches it and changes again": [],
+      "a combobox's select-all option is the list's roving item while focus is in it": [],
+      "a tabindex the element had before any write stays the author's, even matching the part's": []
     },
     "packages/core/test/auto-scroll.test.ts": {
       "a drag held past the list's edge keeps scrolling it at full speed": [],
@@ -8109,6 +8161,11 @@
         "trigger-menu"
       ]
     },
+    "packages/core/test/key-click-source.test.ts": {
+      "Enter on a link is the keyboard when its click has a click count, after a mouse press": [],
+      "Enter on a link is the keyboard when its click has a click count, after a touch press": [],
+      "a click with a click count and no key behind it takes the last press's kind": []
+    },
     "packages/core/test/keyless-keydown-everywhere.test.ts": {
       "tabs, as it starts: a keydown with no key throws nothing": [
         "tabs"
@@ -9451,6 +9508,29 @@
         "navigation-menu"
       ]
     },
+    "packages/core/test/number-input-grouping.test.ts": {
+      "a focused field shows its value without group separators": [
+        "number-input"
+      ],
+      "a focused field keeps the locale's decimal separator": [
+        "number-input"
+      ],
+      "the caret stays at the same digit when the separators go": [
+        "number-input"
+      ],
+      "a selection made before focus lands still covers the value": [
+        "number-input"
+      ],
+      "a digit typed after a grouped value makes a larger number": [
+        "number-input"
+      ],
+      "a step while focused shows the value without group separators": [
+        "number-input"
+      ],
+      "a comma where English doesn't group goes back to the value": [
+        "number-input"
+      ]
+    },
     "packages/core/test/number-input-press.test.ts": {
       "a controlled value commits a key's press on a step button before its owner passes it back": [
         "number-input"
@@ -9548,6 +9628,11 @@
       "formatting › shows a currency's own decimals unless the step needs more": [],
       "parsing › reads plain and grouped numbers": [],
       "parsing › rejects a group separator after the decimal one": [],
+      "parsing › reads a group separator only where the locale writes one": [],
+      "parsing › reads the locale's group sizes": [],
+      "parsing › counts digits written outside the basic plane as one each": [],
+      "parsing › reads a group separator the locale only writes in longer numbers": [],
+      "parsing › accepts a short last group while typing, until it can't grow": [],
       "parsing › reads the locale's separators": [],
       "parsing › reads the locale's decimal separator in formats that show no decimals": [],
       "parsing › reads the full-width digits East Asian input methods commit": [],
@@ -10716,6 +10801,8 @@
       "createReorder with the keyboard › move() commits at once, for a menu item like Move to top": [],
       "createReorder with a pointer › a drag past the threshold picks the item up, reorders by the items' middles, and drops in one change": [],
       "createReorder with a pointer › the dragged element gets --drag-x and --drag-y that keep it under the pointer, cleared on drop": [],
+      "createReorder with a pointer › a drag moves past an item once its leading edge passes the item's middle, wherever it was grabbed": [],
+      "createReorder with a pointer › an item still gliding to its new place doesn't send the dragged item back until the pointer turns": [],
       "createReorder with a pointer › a press that doesn't move is a click, and changes nothing": [],
       "createReorder with a pointer › a press something else already handled, like a toggle inside the item, doesn't start a drag": [],
       "createReorder with a pointer › Escape during a drag puts the item back": [],
@@ -10736,6 +10823,8 @@
       "createReorder with groups › announcements count the items that move together": [],
       "createReorder in a grid › Left and Right move by one, Up and Down by a row, and a row past either end stays put": [],
       "createReorder in a grid › a drag finds its place by rows, then by the middles on the pointer's row": [],
+      "createReorder in a grid › a tile dragged up a row and along it goes back to that row": [],
+      "createReorder in a grid › a tile dragged by its corner takes a neighbor's place once its edge passes the neighbor's middle": [],
       "createReorder with a preview › a copy follows the pointer above the page with the group's count, and goes on drop": [],
       "bindDrag › reports nothing before the threshold, then starts once and moves once per frame": [],
       "bindDrag › a press canceled before the threshold ends once, as canceled": [],
@@ -12166,6 +12255,38 @@
       "a held key runs only a shortcut that opts into repeat": [],
       "a held key doesn't fall through to an older shortcut that the newer one replaced": []
     },
+    "packages/core/test/shortcut-sequence.test.ts": {
+      "a sequence runs when its steps are pressed one after the other": [],
+      "a sequence waits a second for its next step": [],
+      "another key between the steps breaks the sequence": [],
+      "a modifier pressed between the steps leaves the sequence going": [],
+      "a sequence can have more than two steps": [],
+      "a shortcut on the first step of a sequence waits until the sequence can't follow": [],
+      "a held shortcut runs as soon as the next press goes on to something else": [],
+      "a held shortcut that was unregistered meanwhile doesn't run": [],
+      "a sequence of plain keys waits while someone types in a text field": [],
+      "a sequence with Command, Control or Option at every step runs in a text field": [],
+      "a sequence sits beside other shortcuts for the same action": [],
+      "a hint shows a sequence's steps with a space between, and aria-keyshortcuts leaves it out": [],
+      "a sequence never matches a single press": [],
+      "list includes a sequence with its formatted hint": [],
+      "a sequence in progress goes on when the page's only shortcut registers again": [],
+      "a held shortcut runs when the page's only shortcut registers again": [],
+      "a sequence in progress ends a second after its last shortcut left": [],
+      "a finished sequence wins over a shortcut on its last key": [],
+      "a sequence that a longer one starts with waits for the longer one": [],
+      "a held shortcut runs when the next press starts another sequence": [],
+      "a held shortcut gets its press with the path it had": [],
+      "a held shortcut registered again while it waits still runs": [],
+      "a held shortcut that leaves while it waits doesn't run": [],
+      "the first step of a sequence held with a modifier is claimed from the browser": [],
+      "two held shortcuts both run, in the order they were pressed": [],
+      "a held shortcut runs before a sequence that began after it finishes": [],
+      "a lock or AltGr key pressed between the steps leaves the sequence going": [],
+      "a held shortcut that leaves doesn't hand its press to an older one": [],
+      "a held shortcut whose keys changed while it waits doesn't run": [],
+      "a finished sequence wins over other keys for the same action on its last key": []
+    },
     "packages/core/test/shortcut-slot.test.ts": {
       "shortcut slot › shows the keys with neutral names until the client binds, hidden from screen readers": [],
       "shortcut slot › a part's own shortcut wins over the one it inherits": [],
@@ -12328,6 +12449,26 @@
         "stepper"
       ],
       "leaving a marked step that stands in for a controlled one that left needs a person": [
+        "stepper"
+      ],
+      "a dialog's press on Next that leaves a marked step needs a person": [
+        "dialog",
+        "stepper"
+      ],
+      "a dialog's press on Back or on a step that enters or leaves a marked step needs a person": [
+        "dialog",
+        "stepper"
+      ],
+      "a dialog's press on Next between unmarked steps runs": [
+        "dialog",
+        "stepper"
+      ]
+    },
+    "packages/core/test/stepper-focus-recovery.test.ts": {
+      "a field whose panel leaves with its step hands focus to the new current step": [
+        "stepper"
+      ],
+      "a panel that leaves without focus inside leaves focus where it is": [
         "stepper"
       ]
     },
@@ -12583,6 +12724,21 @@
     },
     "packages/core/test/tabs-links.test.ts": {
       "a tab rendered as a link drops the button type once it binds, and a button keeps it": [
+        "tabs"
+      ],
+      "an agent's change to a link tab follows the link, as an arrow key does": [
+        "tabs"
+      ],
+      "an agent's change follows a link tab when no tab is selected yet": [
+        "tabs"
+      ],
+      "an agent's change to a link tab that the page refuses doesn't follow the link": [
+        "tabs"
+      ],
+      "an agent's change to a link tab reports one change before it follows the link": [
+        "tabs"
+      ],
+      "an agent's change doesn't follow a link tab that is inert or hidden": [
         "tabs"
       ]
     },
@@ -14256,6 +14412,10 @@
     "packages/core/test/virtualizer-measure-cost.test.ts": {
       "measuring a row doesn't read every row's key again": [],
       "rows after a measured one move by its new size": []
+    },
+    "packages/core/test/virtualizer-measure-in-place.test.ts": {
+      "a row above the view measured at its estimate leaves the scroller alone": [],
+      "a row above the view that measures taller keeps what's in view still": []
     },
     "packages/core/test/virtualizer-resize.test.ts": {
       "a row that resizes is recorded in the next frame, not inside the observer's callback": []
@@ -16306,6 +16466,12 @@
         "names": []
       },
       "an agent can't change a component with display: contents whose controls are inert: Contents slider, inert in a wrapper": {
+        "fixtures": [
+          "agent-reach"
+        ],
+        "names": []
+      },
+      "an agent can't change a component with display: contents whose controls are inert: Contents slider, inert beside its value": {
         "fixtures": [
           "agent-reach"
         ],
@@ -28093,6 +28259,12 @@
         ],
         "names": []
       },
+      "keyboard › the focused field shows its value without group separators": {
+        "fixtures": [
+          "number-input"
+        ],
+        "names": []
+      },
       "keyboard › the buttons aren't in the tab order": {
         "fixtures": [
           "number-input"
@@ -28142,6 +28314,12 @@
         "names": [
           "number-input"
         ]
+      },
+      "typing › a comma where English doesn't group goes back to the value": {
+        "fixtures": [
+          "number-input"
+        ],
+        "names": []
       },
       "typing › the value commits when focus leaves": {
         "fixtures": [
@@ -30888,6 +31066,12 @@
       "select on an iPhone › a pull down on a list inside it, scrolled to the top, moves the sheet": {
         "fixtures": [
           "select"
+        ],
+        "names": []
+      },
+      "popover on an iPhone › a native checkbox or radio in the sheet takes the first tap": {
+        "fixtures": [
+          "popover"
         ],
         "names": []
       },
@@ -39839,6 +40023,20 @@
         "createAgent"
       ]
     },
+    "packages/core/test/agent-inert-value.test.ts": {
+      "an agent can't change a slider with display: contents whose controls are inert beside its value": [
+        "./agent",
+        "./renderer",
+        "./testing",
+        "createAgent"
+      ],
+      "an agent changes a slider with display: contents whose controls take input": [
+        "./agent",
+        "./renderer",
+        "./testing",
+        "createAgent"
+      ]
+    },
     "packages/core/test/agent-late-take.test.ts": {
       "a step after a change its parent takes late waits for the page to render it": [
         "./agent",
@@ -40120,6 +40318,23 @@
     },
     "packages/core/test/agent-menu-item-values.test.ts": {
       "a menu's items read their value, or their label, never a made id": [
+        "./agent",
+        "./renderer",
+        "createAgent"
+      ]
+    },
+    "packages/core/test/agent-modal-opening.test.ts": {
+      "a step after one that opens a modal waits until it's drawn and the page behind it is inert": [
+        "./agent",
+        "./renderer",
+        "createAgent"
+      ],
+      "a step after one that opens a modal that never draws doesn't run": [
+        "./agent",
+        "./renderer",
+        "createAgent"
+      ],
+      "a modal the agent can't see that never draws isn't named": [
         "./agent",
         "./renderer",
         "createAgent"
@@ -41021,6 +41236,23 @@
         "createAgent"
       ]
     },
+    "packages/core/test/agent-tabs-inert.test.ts": {
+      "an agent can't select an inert a tab beside panels that take input": [
+        "./agent",
+        "./renderer",
+        "createAgent"
+      ],
+      "an agent can't select an inert button tab beside panels that take input": [
+        "./agent",
+        "./renderer",
+        "createAgent"
+      ],
+      "an agent selects a tab in a tab list that takes input": [
+        "./agent",
+        "./renderer",
+        "createAgent"
+      ]
+    },
     "packages/core/test/agent-toggle-value.test.ts": {
       "a switch or checkbox lists no value when it submits the default": [
         "./agent",
@@ -41784,6 +42016,16 @@
         "createAgent"
       ],
       "agent rows › a row's text is whole on its first component and brief on the next, and a press with the row's name and a button's text is on that button": [
+        "./agent",
+        "./renderer",
+        "createAgent"
+      ],
+      "agent rows › a press with nothing but text from a button's row is refused, and names the button's ref": [
+        "./agent",
+        "./renderer",
+        "createAgent"
+      ],
+      "agent rows › a press by row text behind a closed tab opens it, and is refused with the button's ref": [
         "./agent",
         "./renderer",
         "createAgent"
@@ -42804,6 +43046,43 @@
         "./testing",
         "definePrimitive",
         "live"
+      ]
+    },
+    "packages/core/test/author-tabindex.test.ts": {
+      "an author's tabindex replaces a part's own": [
+        "./renderer",
+        "./testing",
+        "definePrimitive"
+      ],
+      "a roving item keeps the tabindex its group gives it": [
+        "./renderer",
+        "./testing",
+        "definePrimitive"
+      ],
+      "an item of createRovingFocus keeps its tabindex without declaring it roving": [
+        "./renderer",
+        "./testing",
+        "createRovingFocus",
+        "definePrimitive"
+      ],
+      "core keeps an author's tabindex on an element it writes to itself": [
+        "./renderer",
+        "./testing",
+        "definePrimitive"
+      ],
+      "a checkbox rendered as a custom element leaves the tab order when the author asks": [
+        "./renderer",
+        "./testing"
+      ],
+      "an author's tabindex stays theirs once the part's own matches it and changes again": [
+        "./renderer",
+        "./testing",
+        "definePrimitive"
+      ],
+      "a tabindex the element had before any write stays the author's, even matching the part's": [
+        "./renderer",
+        "./testing",
+        "definePrimitive"
       ]
     },
     "packages/core/test/auto-scroll.test.ts": {
@@ -48109,6 +48388,17 @@
         "./renderer"
       ]
     },
+    "packages/core/test/key-click-source.test.ts": {
+      "Enter on a link is the keyboard when its click has a click count, after a mouse press": [
+        "sourceOf"
+      ],
+      "Enter on a link is the keyboard when its click has a click count, after a touch press": [
+        "sourceOf"
+      ],
+      "a click with a click count and no key behind it takes the last press's kind": [
+        "sourceOf"
+      ]
+    },
     "packages/core/test/keyless-keydown-everywhere.test.ts": {
       "tabs, as it starts: a keydown with no key throws nothing": [
         "./testing"
@@ -49314,6 +49604,29 @@
         "./testing"
       ]
     },
+    "packages/core/test/number-input-grouping.test.ts": {
+      "a focused field shows its value without group separators": [
+        "./testing"
+      ],
+      "a focused field keeps the locale's decimal separator": [
+        "./testing"
+      ],
+      "the caret stays at the same digit when the separators go": [
+        "./testing"
+      ],
+      "a selection made before focus lands still covers the value": [
+        "./testing"
+      ],
+      "a digit typed after a grouped value makes a larger number": [
+        "./testing"
+      ],
+      "a step while focused shows the value without group separators": [
+        "./testing"
+      ],
+      "a comma where English doesn't group goes back to the value": [
+        "./testing"
+      ]
+    },
     "packages/core/test/number-input-press.test.ts": {
       "a controlled value commits a key's press on a step button before its owner passes it back": [
         "./testing"
@@ -49414,6 +49727,21 @@
         "./number"
       ],
       "parsing › rejects a group separator after the decimal one": [
+        "./number"
+      ],
+      "parsing › reads a group separator only where the locale writes one": [
+        "./number"
+      ],
+      "parsing › reads the locale's group sizes": [
+        "./number"
+      ],
+      "parsing › counts digits written outside the basic plane as one each": [
+        "./number"
+      ],
+      "parsing › reads a group separator the locale only writes in longer numbers": [
+        "./number"
+      ],
+      "parsing › accepts a short last group while typing, until it can't grow": [
         "./number"
       ],
       "parsing › reads the locale's separators": [
@@ -50992,6 +51320,22 @@
         "createRovingFocus",
         "definePrimitive"
       ],
+      "createReorder with a pointer › a drag moves past an item once its leading edge passes the item's middle, wherever it was grabbed": [
+        "./renderer",
+        "./testing",
+        "createChange",
+        "createReorder",
+        "createRovingFocus",
+        "definePrimitive"
+      ],
+      "createReorder with a pointer › an item still gliding to its new place doesn't send the dragged item back until the pointer turns": [
+        "./renderer",
+        "./testing",
+        "createChange",
+        "createReorder",
+        "createRovingFocus",
+        "definePrimitive"
+      ],
       "createReorder with a pointer › a press that doesn't move is a click, and changes nothing": [
         "./renderer",
         "./testing",
@@ -51105,6 +51449,22 @@
         "definePrimitive"
       ],
       "createReorder in a grid › a drag finds its place by rows, then by the middles on the pointer's row": [
+        "./renderer",
+        "./testing",
+        "createChange",
+        "createReorder",
+        "createRovingFocus",
+        "definePrimitive"
+      ],
+      "createReorder in a grid › a tile dragged up a row and along it goes back to that row": [
+        "./renderer",
+        "./testing",
+        "createChange",
+        "createReorder",
+        "createRovingFocus",
+        "definePrimitive"
+      ],
+      "createReorder in a grid › a tile dragged by its corner takes a neighbor's place once its edge passes the neighbor's middle": [
         "./renderer",
         "./testing",
         "createChange",
@@ -52194,6 +52554,17 @@
         "formatShortcut"
       ]
     },
+    "packages/core/test/shortcut-sequence.test.ts": {
+      "a hint shows a sequence's steps with a space between, and aria-keyshortcuts leaves it out": [
+        "./shortcuts",
+        "ariaKeyshortcuts",
+        "formatShortcut"
+      ],
+      "a sequence never matches a single press": [
+        "./shortcuts",
+        "matchesShortcut"
+      ]
+    },
     "packages/core/test/shortcut-slot.test.ts": {
       "shortcut slot › shows the keys with neutral names until the client binds, hidden from screen readers": [
         "./renderer",
@@ -52448,6 +52819,32 @@
         "./renderer",
         "./testing",
         "createAgent"
+      ],
+      "a dialog's press on Next that leaves a marked step needs a person": [
+        "./agent",
+        "./renderer",
+        "./testing",
+        "createAgent"
+      ],
+      "a dialog's press on Back or on a step that enters or leaves a marked step needs a person": [
+        "./agent",
+        "./renderer",
+        "./testing",
+        "createAgent"
+      ],
+      "a dialog's press on Next between unmarked steps runs": [
+        "./agent",
+        "./renderer",
+        "./testing",
+        "createAgent"
+      ]
+    },
+    "packages/core/test/stepper-focus-recovery.test.ts": {
+      "a field whose panel leaves with its step hands focus to the new current step": [
+        "./renderer"
+      ],
+      "a panel that leaves without focus inside leaves focus where it is": [
+        "./renderer"
       ]
     },
     "packages/core/test/stepper-render-yield.test.ts": {
@@ -52800,6 +53197,26 @@
       "a tab rendered as a link drops the button type once it binds, and a button keeps it": [
         "./renderer",
         "./testing"
+      ],
+      "an agent's change to a link tab follows the link, as an arrow key does": [
+        "./renderer",
+        "withSource"
+      ],
+      "an agent's change follows a link tab when no tab is selected yet": [
+        "./renderer",
+        "withSource"
+      ],
+      "an agent's change to a link tab that the page refuses doesn't follow the link": [
+        "./renderer",
+        "withSource"
+      ],
+      "an agent's change to a link tab reports one change before it follows the link": [
+        "./renderer",
+        "withSource"
+      ],
+      "an agent's change doesn't follow a link tab that is inert or hidden": [
+        "./renderer",
+        "withSource"
       ]
     },
     "packages/core/test/tabs-streamed-default.test.ts": {
@@ -54643,6 +55060,14 @@
         "createVirtualizer"
       ],
       "rows after a measured one move by its new size": [
+        "createVirtualizer"
+      ]
+    },
+    "packages/core/test/virtualizer-measure-in-place.test.ts": {
+      "a row above the view measured at its estimate leaves the scroller alone": [
+        "createVirtualizer"
+      ],
+      "a row above the view that measures taller keeps what's in view still": [
         "createVirtualizer"
       ]
     },

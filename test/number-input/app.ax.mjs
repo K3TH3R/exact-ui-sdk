@@ -130,12 +130,31 @@ export default [
     },
   },
   {
-    name: 'Number input three ArrowUps keep the cents of Amount exact, $1,234.53',
+    name: 'Number input three ArrowUps keep the cents of Amount exact, $1234.53 while focused',
     async run(s) {
       await s.tap('page-number-input');
       await s.focus('amount');
       for (let at = 0; at < 3; at += 1) await chord(s, 'ArrowUp');
-      s.equal([await s.value('amount'), await s.lastAction()], ['$1,234.53', 'amount:1234.53'], 'Amount and the last action after three ArrowUps');
+      s.equal([await s.value('amount'), await s.lastAction()], ['$1234.53', 'amount:1234.53'], 'Amount and the last action after three ArrowUps');
+    },
+  },
+  {
+    name: 'Number input focused field shows its value without group separators and restores them on blur',
+    async run(s) {
+      await s.tap('page-number-input');
+      await s.focus('amount');
+      s.equal(await s.value('amount'), '$1234.50', 'Amount without group separators while focused');
+      await s.focus('quantity');
+      s.equal(await s.value('amount'), '$1,234.50', 'Amount with group separators once blurred');
+    },
+  },
+  {
+    name: 'Number input a comma where English does not group goes back to the value on blur',
+    async run(s) {
+      await s.tap('page-number-input');
+      await fill(s, 'amount', '12,5');
+      await s.focus('quantity');
+      s.equal(await s.value('amount'), '$1,234.50', 'Amount reverts when a comma is placed where English does not group');
     },
   },
   {
@@ -1013,7 +1032,7 @@ export default [
       await s.tap('page-number-input-scrub');
       await fill(s, 'height', '1010');
       await drag(s, 'height-scrub', -20, { steps: 1 });
-      s.equal([await s.value('height'), await s.statusText('Height saves')], ['1,000', '1000'], 'Height and its commits after typing 1010 and a 20 px drag left in one move');
+      s.equal([await s.value('height'), await s.statusText('Height saves')], ['1000', '1000'], 'Height and its commits after typing 1010 and a 20 px drag left in one move');
     },
   },
   {

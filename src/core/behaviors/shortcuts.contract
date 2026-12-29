@@ -13,16 +13,21 @@ fn shortcutAliasAt(lower: string, at: number, fallback: string): string = at < 0
 fn shortcutPartWith(key: string, lower: string, mod: string): string = lower == "mod" ? mod : shortcutAliasAt(lower, shortcutTable().indexOf(`|${lower}=`), shortcutCased(key))
 fn shortcutPart(key: string, mod: string): string = shortcutPartWith(key, key.toLowerCase(), mod)
 fn shortcutSpaces(): string = " \t\n\u{B}\u{C}\u{D}\u{A0}"
-fn shortcutEach(shortcut: string): string[] = shortcut.split("").map(c => shortcutSpaces().includes(c) ? " " : c).join("").split(" ").filter(s => s != "")
+fn shortcutTokens(shortcut: string): string[] = shortcut.split("").map(c => shortcutSpaces().includes(c) ? " " : c).join("").split(" ").filter(s => s != "")
+fn shortcutTokenAt(tokens: string[], at: number): string = at < 0 ? "" : match tokens.at(at) { case some(t) => t, case none => "" }
+fn shortcutEachFrom(tokens: string[]): string[] = tokens.map((t, i) => i == 0 ? t : (t == "then" or shortcutTokenAt(tokens, i - 1) == "then" ? ` ${t}` : `\n${t}`)).join("").split("\n").filter(s => s != "")
+fn shortcutEach(shortcut: string): string[] = shortcutEachFrom(shortcutTokens(shortcut))
+fn shortcutIsSequence(shortcut: string): bool = shortcut.includes(" then ")
+fn shortcutSteps(shortcut: string): string[] = shortcut.split(" then ")
 fn shortcutKeysAs(shortcut: string, mod: string): string[] = shortcut.split("+").map(shortcutWritten => shortcutPart(shortcutWritten, mod))
 fn shortcutMod(apple: bool): string = apple ? "Meta" : "Control"
 fn shortcutApple(): bool = formatShortcut("Mod+A").startsWith("⌘")
-fn ariaKeyshortcuts(shortcut: string, apple: bool): string = shortcutEach(shortcut).map(one => shortcutKeysAs(one, shortcutMod(apple)).join("+")).join(" ")
-fn exactShortcut(shortcut: string): string = shortcutEach(shortcut).map(one => shortcutKeysAs(one, "Mod").join("+")).join(" ")
+fn ariaKeyshortcuts(shortcut: string, apple: bool): string = shortcutEach(shortcut).filter(one => not shortcutIsSequence(one)).map(one => shortcutKeysAs(one, shortcutMod(apple)).join("+")).join(" ")
+fn exactShortcut(shortcut: string): string = shortcutEach(shortcut).filter(one => not shortcutIsSequence(one)).map(one => shortcutKeysAs(one, "Mod").join("+")).join(" ")
 fn shortcutGlyph(key: string): string = shortcutLookup(shortcutGlyphs(), shortcutGlyphKeys().indexOf(key), key)
 fn shortcutWord(key: string): string = shortcutLookup(shortcutWords(), shortcutWordKeys().indexOf(key), key)
 fn shortcutLabelOf(keys: string[], apple: bool): string = apple ? sortBy(keys, shortcutKey => shortcutAppleRank(shortcutKey), "asc").map(shortcutKey => shortcutGlyph(shortcutKey)).join("") : keys.map(shortcutKey => shortcutWord(shortcutKey)).join("+")
-fn shortcutLabel(shortcut: string, apple: bool): string = match shortcutEach(shortcut).at(0) { case some(one) => `\u{2066}${shortcutLabelOf(shortcutKeysAs(one, shortcutMod(apple)), apple)}\u{2069}`, case none => "" }
+fn shortcutLabel(shortcut: string, apple: bool): string = match shortcutEach(shortcut).at(0) { case some(one) => `\u{2066}${shortcutSteps(one).map(step => shortcutLabelOf(shortcutKeysAs(step, shortcutMod(apple)), apple)).join(" ")}\u{2069}`, case none => "" }
 fn shortcutUpperKeys(): string = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 fn shortcutLowerKeys(): string = "abcdefghijklmnopqrstuvwxyz0123456789"
 fn shortcutLatin(text: string, letters: string): bool = text.length == 1 and letters.includes(text)
@@ -38,5 +43,5 @@ fn shortcutIsSymbol(target: string, shift: bool): bool = not shift and target.le
 fn shortcutLast(keys: string[]): string = match keys.at(-1) { case some(shortcutKey) => shortcutKey, case none => "" }
 fn shortcutKeysMatchWith(keys: string[], target: string, typed: bool, key: string, code: string, meta: bool, ctrl: bool, alt: bool, shift: bool, wantAlt: bool, wantShift: bool): bool = (typed or ((wantShift or wantAlt) and shortcutPunctMatches(key, code, target))) and meta == keys.includes("Meta") and ctrl == keys.includes("Control") and alt == wantAlt and ((typed and shortcutIsSymbol(target, wantShift)) or shift == wantShift)
 fn shortcutKeysMatch(keys: string[], key: string, code: string, meta: bool, ctrl: bool, alt: bool, shift: bool): bool = shortcutKeysMatchWith(keys, shortcutLast(keys), shortcutTypedMatches(key.length == 1 ? key.toLowerCase() : key, code, shortcutLast(keys)), key, code, meta, ctrl, alt, shift, keys.includes("Alt"), keys.includes("Shift"))
-fn matchesShortcutWith(key: string, code: string, meta: bool, ctrl: bool, alt: bool, shift: bool, shortcut: string, apple: bool): bool = shortcutEach(shortcut).filter(one => shortcutKeysMatch(shortcutKeysAs(one, shortcutMod(apple)), key, code, meta, ctrl, alt, shift)).length > 0
+fn matchesShortcutWith(key: string, code: string, meta: bool, ctrl: bool, alt: bool, shift: bool, shortcut: string, apple: bool): bool = shortcutEach(shortcut).filter(one => not shortcutIsSequence(one) and shortcutKeysMatch(shortcutKeysAs(one, shortcutMod(apple)), key, code, meta, ctrl, alt, shift)).length > 0
 fn matchesShortcut(e: KeyboardEvent, shortcut: string, apple: bool): bool = matchesShortcutWith(e.key, e.code, e.metaKey, e.ctrlKey, e.altKey, e.shiftKey, shortcut, apple)

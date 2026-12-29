@@ -37,6 +37,8 @@ component Fixture
         StepperPage(onBack=showPage("all"), start="address", orientation="horizontal", linear=true, loop=true, rtl=false, keepMounted=false, completedShipping=false, disabledPayment=false, disabledShipping=true, cancel="")
       else if page == "stepper-ids"
         StepperIdsPage(onBack=showPage("all"))
+      else if page == "stepper-focus-recovery"
+        StepperFocusRecoveryPage(onBack=showPage("all"))
       else
         button "Stepper page" testId="page-stepper" press=showPage("stepper")
         button "Stepper completed page" testId="page-stepper-completed" press=showPage("stepper-completed")
@@ -49,6 +51,7 @@ component Fixture
         button "Stepper cancel page" testId="page-stepper-cancel" press=showPage("stepper-cancel")
         button "Stepper disabled-skip page" testId="page-stepper-disabled-skip" press=showPage("stepper-disabled-skip")
         button "Stepper special IDs page" testId="page-stepper-ids" press=showPage("stepper-ids")
+        button "Stepper focus recovery page" testId="page-stepper-focus-recovery" press=showPage("stepper-focus-recovery")
 
 component StepperAddressDraft
   state note = ""
@@ -113,6 +116,32 @@ component StepperPage
         button "Back to all pages" id="stepper-back" testId="stepper-back" press=onBack
       text changes testId="changes"
       text lastAction testId="last-action" role="status" aria-label="Last action"
+
+component StepperFocusRecoveryPage
+  props
+    onBack: action
+  state value = "address"
+  state note = ""
+  derive steps = checkoutSteps(false, false, false)
+  derive current = stepperCurrent(steps, value)
+  action changed(next: string, reason: string)
+    value = next
+  action edit(next: string)
+    note = next
+  action submitStep
+    value = "shipping"
+  view
+    column gap=12 testId="stepper-recovery-page"
+      Stepper(id="checkout", label="Checkout", steps=steps, value=value, orientation="horizontal", linear=true, loop=true, rtl=false, onValueChange=changed)
+        StepperPanel(id="checkout", value="address", current=current, keepMounted=false)
+          Label(id="recovery-note-label", control="recovery-note", label="Street address", disabled=false)
+          Input(id="recovery-note", value=note, type="text", autocomplete="street-address", inputMode="text", labelledBy="recovery-note-label", describedBy="", invalid=false, disabled=false, readOnly=false, onInput=edit, onSubmit=submitStep)
+        StepperPanel(id="checkout", value="shipping", current=current, keepMounted=false)
+          text "Shipping form" testId="recovery-shipping-text"
+        row gap=8
+          StepperNext(id="checkout-next", steps=steps, current=current, label="Next", onValueChange=changed)
+      button "Outside advance" id="recovery-outside" testId="recovery-outside" press=submitStep
+      button "Back to all pages" id="stepper-back" testId="stepper-back" press=onBack
 
 component StepperIdsPage
   props

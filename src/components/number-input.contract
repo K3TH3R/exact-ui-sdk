@@ -1,6 +1,6 @@
 use FieldMessages, fieldDescription from "./field.contract"
 use Label from "./label.contract"
-use NumberSymbols, decimalsOf, formatNumberWith, isPartialNumberWith, maxOnGrid, numberBase, numberPrecision, numberSnapAt, numberStepAt, numberSymbols, numberTopOf, numberWithin, parseNumberWith, roundTo, stepFromKey from "../core/utilities/number.contract"
+use NumberSymbols, decimalsOf, formatNumberWith, isPartialNumberWith, maxOnGrid, numberBase, numberPrecision, numberSnapAt, numberStepAt, numberSymbols, numberTopOf, numberUngroupDisplay, numberWithin, parseNumberWith, roundTo, stepFromKey from "../core/utilities/number.contract"
 
 fn numberInputStep(step: number, format: string): number = step > 0 ? step : format == "percent" ? 0.01 : 1
 fn numberInputLarge(largeStep: number, step: number): number = largeStep > 0 ? largeStep : step * 10
@@ -324,7 +324,7 @@ component NumberInputField
   view
     column gap=4 min-width=0
       Label(id=`${id}-label`, control=id, label=label, disabled=disabled)
-      NumberInputControl(id=id, error=error, shown=numberInputShown(numberInputLive(draft, seen, value, typed, confirmed), displayed), mode=mode, disabled=disabled, readOnly=readOnly, decrementLabel=decrementLabel, incrementLabel=incrementLabel, decrementDisabled=decrementDisabled, incrementDisabled=incrementDisabled, lowered=(decrementDisabled or disabled or readOnly or numberInputBelow(value, min)), raised=(incrementDisabled or disabled or readOnly or numberInputAbove(value, grid.top)), moves=numberInputMoves(numberInputLive(draft, seen, value, typed, confirmed), value, min, max, grid, symbols), onRefuse=refused, onEdit=edited, onKey=keyedDown, onKeyUp=keyedUp, onFocus=gained, onBlur=lost, onWheel=wheeled, onHeld=held, onHover=hovered, onReleased=released, onCancelled=cancelled, onClicked=clicked)
+      NumberInputControl(id=id, error=error, shown=numberInputShown(numberInputLive(draft, seen, value, typed, confirmed), focused ? numberUngroupDisplay(displayed, symbols) : displayed), mode=mode, disabled=disabled, readOnly=readOnly, decrementLabel=decrementLabel, incrementLabel=incrementLabel, decrementDisabled=decrementDisabled, incrementDisabled=incrementDisabled, lowered=(decrementDisabled or disabled or readOnly or numberInputBelow(value, min)), raised=(incrementDisabled or disabled or readOnly or numberInputAbove(value, grid.top)), moves=numberInputMoves(numberInputLive(draft, seen, value, typed, confirmed), value, min, max, grid, symbols), onRefuse=refused, onEdit=edited, onKey=keyedDown, onKeyUp=keyedUp, onFocus=gained, onBlur=lost, onWheel=wheeled, onHeld=held, onHover=hovered, onReleased=released, onCancelled=cancelled, onClicked=clicked)
       FieldMessages(id=id, hint=hint, error=error)
 
 component NumberInputControl

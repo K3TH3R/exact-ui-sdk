@@ -96,9 +96,22 @@ component StepperPanel
   slot
   derive part = idPart(value)
   derive active = value == current
+  state hadFocus = false
+  action panelFocused
+    hadFocus = true
+  action panelBlurred(e: FocusEvent)
+    if not e.within and active
+      hadFocus = false
+  action recoverFocus
+    if hadFocus and not active
+      hadFocus = false
+      if current != ""
+        focus(`${id}-trigger-${idPart(current)}`)
+  task recover when (not active) key=current
+    change(recoverFocus)
   view
     if active or keepMounted
-      column id=`${id}-panel-${part}` testId=`${id}-panel-${part}` role="group" aria-labelledby=`${id}-title-${part}` display=(active ? "flex" : "none") gap=8 min-width=0
+      column id=`${id}-panel-${part}` testId=`${id}-panel-${part}` role="group" aria-labelledby=`${id}-title-${part}` display=(active ? "flex" : "none") focusin=panelFocused focusout=panelBlurred gap=8 min-width=0
         children
 
 component StepperPrevious

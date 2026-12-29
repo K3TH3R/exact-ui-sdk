@@ -86,6 +86,13 @@ export default [
     },
   },
   {
+    name: 'Shortcuts formatShortcut shows a sequence with spaces, ariaKeyshortcuts leaves it out, and matchesShortcut never matches a sequence on a single press',
+    async run({ tap, text, equal }) {
+      await tap('page-shortcuts');
+      equal(await text('sequence-examples'), 'G I|G I||Meta+I|false|true', 'sequence hint, ariaKeyshortcuts omitting sequences, and single-press matching');
+    },
+  },
+  {
     name: 'Shortcuts shortcutApple reads this Linux Chromium as another platform, through Exact\'s own formatShortcut',
     async run({ tap, text, equal }) {
       await tap('page-shortcuts');
