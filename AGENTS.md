@@ -2,7 +2,7 @@
 
 Concise operating instructions for coding agents working in `K3TH3R/exact-ui-sdk` (Expo Exact `.contract` UI SDK + Astro docs site in `docs/`).
 
-For review-only quality, accessibility, WebKit, CSS cascade, and DOM XSS standards, read [CODING_STANDARDS.md](CODING_STANDARDS.md).
+For review-only quality, accessibility, WebKit, CSS cascade, and DOM XSS standards, read [CODING_STANDARDS.md](CODING_STANDARDS.md). For multi-model delegation and review routing, read [.agents/skills/model-guidelines/SKILL.md](.agents/skills/model-guidelines/SKILL.md).
 
 ## First-Time Setup
 
